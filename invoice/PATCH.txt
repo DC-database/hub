@@ -3,6 +3,24 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 177 (29-Nov-2026)  - quiet update
+  IRIS smarter and more human (martin). IRIS stays Super Admin only for now.
+  - Fix: a missing comma in IRIS's AI instructions made every AI question fail for users who are not Super Admin,
+    and the Talk mode voice rules never reached the AI.
+  - IRIS has a name and a personality: answers like a colleague (answer first, then the reason), asks one short
+    question when something can mean two things, says plainly when something looks wrong.
+  - New IRIS notes sent with every AI answer (never shown as cards, edit in Obsidian + "refresh brain"):
+    "IRIS personality", "How IRIS thinks" (office rules: only Paid = paid, Accounts mark Paid, Sat/Tue payment days,
+    CEO signs on paper, never mix INV/SRV names, companies or same-name people), "IRIS examples" (Q:/A: pairs, the 4
+    closest are sent so the tone is copied). Brain build: frontmatter iris-role: always | example.
+  - Memory: quick answers without the AI (PO cards, note cards, skills) now enter IRIS's memory too, the lookups made
+    are kept with each answer, and IRIS tracks what you are talking about (PO / invoice / vendor / person / transfer,
+    45 min) so "who has it now?", "remind him", "and the other one?" work. Last 6 turns kept (was 4). New chat clears it.
+  - Lookups: 1-3 natural sentences. Why / how / what should I questions: a real explanation, and on Groq the AI thinks
+    harder (reasoning medium, a second or two slower).
+  No Firebase reads added.
+  Files: js/iba-assistant.js, js/iba-iris-brain.js, index.html, PATCH.txt (+ 3 new Iris Knowledge notes)
+
 18.0.0 patch 176 (29-Nov-2026)  - quiet update
   AI Office: MY DESK (martin's sample v9). Main system stays the data centre; the desk = only work under your name.
   - js/iba-desk.js + css/iba-desk.css (NEW, loaded by the office boot): URGENT For Approval in its own red box on top,

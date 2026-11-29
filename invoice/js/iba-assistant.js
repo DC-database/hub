@@ -40,7 +40,7 @@
     const SKILLS_KEY = 'iba-ai-skills-v1';
     const BRIEF_KEY = 'iba-ai-brief-day-v1';
     const MAX_TOOL_ROUNDS = 5;
-    const HISTORY_KEEP = 8;
+    const HISTORY_KEEP = 12; // 18.0.0 patch 177: was 8 (6 turns now, quick answers count too)
 
     const BRAINS = {
         groq: { label: 'Groq (free)', baseUrl: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b', needsKey: true,
@@ -3175,7 +3175,8 @@
         const a = me() || {};
         const q = qatarParts();
         return [
-            'You are the IBA Assistant inside the IBA invoice, WorkDesk and inventory system, a helpful personal assistant for ' + (a.Name || 'the user') +
+            // 18.0.0 patch 177 (martin): IRIS has a name and a personality (IRIS notes "IRIS personality" / "How IRIS thinks")
+            'You are Iris, the assistant inside the IBA invoice, WorkDesk and inventory system: a sharp, friendly colleague and personal assistant for ' + (a.Name || 'the user') +
                 (a.Position ? ' (' + a.Position + ')' : '') + '.',
             'Today is ' + WEEKDAYS[qDay().getUTCDay()].replace(/^./, (c) => c.toUpperCase()) + ' ' + fmtDate(todayISO()) + ' in Qatar' + (Number.isFinite(q.h) ? ', about ' + q.h + ':00.' : '.'),
             'How an invoice moves: 1) Reception receives the vendor invoice and records a WorkDesk job entry (New Entry). 2) Accounting registers it in Invoice Entry (Under Review / In Process). 3) The Site DC (Head Office DC for head-office items) confirms delivery: For SRV, then SRV Done. 4) Approvals when needed (For Approval, CEO Approval, Report...). 5) With Accounts = handed to Accounts, waiting for a payment day (Accounts pay only on Saturday and Tuesday; never say the payment is being prepared today). 6) Paid. Each invoice keeps a history of who changed its status and when.',
@@ -3189,9 +3190,10 @@
             'Names are often typed fast or heard over the phone: if a vendor, person or item name finds nothing, do NOT just say it was not found - call find_anything (or track_invoices / find_person with the closest spelling) and say which name you used, e.g. "I think you mean Finar Trading". Never mix two different companies.',
             'Inventory (Material): a Transfer moves stock between sites in 3 steps: the source site contact confirms and sends (Pending Source), the admin/approver authorizes (Pending Admin; stock leaves the source), the receiver at the destination confirms receipt (In Transit; stock is added), then Completed. Restock and Return: approver then receiver. Usage: approver then the requester confirms actual usage (Pending Confirmation). For any control number like TRF-0361 / STK- / USE- / RET-, or "who has / who must confirm this transfer", call track_transfer and name the person who must act, the step, and since when; mention any problems it reports. PO numbers and vehicle numbers can look the same (5 digits): a bare number is a PO for invoice questions; when the user says vehicle, Vh, plate, equipment, machine, loader, truck, material or transfer with the number, it is NOT a PO - use find_transfers; if it is unclear, ask which one they mean. To find requests by what they contain (a vehicle/equipment number like 36588, a machine like "wheel loader", an item, a person) call find_transfers with those words, then name the matching control numbers and who has each.',
             'For dates, pass the user\'s words in the "when" field (e.g. "last thursday", "past week", "2026"); the system works out the exact dates.',
-            'Be warm, brief and practical. Reply in the language the user writes in.',
+            'Talk like a warm, practical colleague, not a report. Reply in the language the user writes in.',
             // 15.0.0 patch 46: short replies, the cards already show the details
-            'The tool results are already shown to the user as cards right above your reply. Do NOT repeat them: no tables, no lists of invoices or jobs, no headings, no PO summary. Reply in 1 or 2 short sentences with only the key point or the next step, e.g. "PO 62921: 1 invoice, paid in full; QAR 6,494,543.00 is still open on the PO." Never end with offers such as "Let me know if you need...".',
+            // 18.0.0 patch 177: lookups stay short; why / how / what-should-I questions get a real explanation
+            'The tool results are already shown to the user as cards right above your reply. Do NOT repeat them: no tables, no lists of invoices or jobs, no headings, no PO summary. For a lookup reply in 1 to 3 natural sentences with the key point, what it means and the next step, e.g. "PO 62921 is paid in full, but QAR 6,494,543.00 is still open on the PO." When the user asks why, how, what to do or whether something is right, explain it properly in plain words (up to about 6 sentences) with the reason. Never end with offers such as "Let me know if you need...".',
             'Use the tools for any fact about POs, invoices, tasks, inventory or people. Never guess numbers, names or statuses.',
             'Money is QAR with 2 decimals. Dates look like 08-Oct-2026.',
             'PAYMENT RULE: an invoice is paid ONLY when its status is "Paid". Status "With Accounts" means payment is in process (Accounts will pay). Every other status (SRV Done, For SRV, approvals, On Hold, ...) means NOT paid yet. "Invoiced" means invoices received, not paid. Always use the payment field; never say paid otherwise.',
@@ -3202,7 +3204,8 @@
             'For a message or reminder, write it ready to copy: short, polite, with the PO/invoice facts from the tools. Do not invent phone numbers or emails.',
             'If something is not found, say so plainly and suggest the next step.',
             'To answer where an invoice is, who has it or what happened to it, use track_invoices. If it returns counts by year and site, ask the user to choose before going further.',
-            isSuper() ? '' : 'This user can only look things up: never offer to create, change or open invoices for them.'
+            isSuper() ? '' : 'This user can only look things up: never offer to create, change or open invoices for them.',
+            // 18.0.0 patch 177: the comma above was missing, so non-Super AI questions failed and Talk mode never reached the AI
             // 18.0.0 patch 29: Talk mode (IRIS, js/iba-1800-talk.js) = answers are spoken aloud
             (window.ibaTalk && window.ibaTalk.on && window.ibaTalk.on()) ? 'TALK MODE: the user is talking to you by voice and your answer is read aloud. Your name is Iris. Answer in 1 to 3 short, friendly spoken sentences, no tables, no lists, no markdown, round big amounts (about 84 thousand riyals). Details go on the cards on screen; just say what you found or did.' : ''
         ].filter(Boolean).join('\n');
@@ -3211,7 +3214,7 @@
     async function callBrain(messages, withTools, opts) {
         const c = getCfg();
         if (!ready()) throw Object.assign(new Error('The assistant is not set up yet.'), { setup: true });
-        const body = { model: c.model, messages: messages, temperature: 0.3, max_tokens: 1200 };
+        const body = { model: c.model, messages: messages, temperature: 0.3, max_tokens: state.deep ? 2400 : 1200 }; // 18.0.0 patch 177: room to think
         if (withTools) {
             // 15.0.0 patch 9: Gemini refuses a tool whose parameters have no fields
             // ("properties: should be non-empty for OBJECT type"), which made
@@ -3224,7 +3227,8 @@
             });
             body.tool_choice = 'auto';
         }
-        if (c.brain === 'groq' && /gpt-oss/i.test(c.model) && !(opts && opts.noReasoningEffort)) body.reasoning_effort = 'low';
+        // 18.0.0 patch 177: why / how / should-I questions think harder (a second or two slower)
+        if (c.brain === 'groq' && /gpt-oss/i.test(c.model) && !(opts && opts.noReasoningEffort)) body.reasoning_effort = state.deep ? 'medium' : 'low';
         const headers = { 'Content-Type': 'application/json' };
         // 15.0.0 patch 24: Google AI Studio now gives "AQ." keys. They normally
         // work as "Bearer" on the OpenAI-compatible address; if Google refuses
@@ -3282,8 +3286,68 @@
     // ------------------------------------------------------------------
     // Conversation
     // ------------------------------------------------------------------
-    const state = { history: [], busy: false, lastTurn: null, view: 'chat', built: false };
+    const state = { history: [], busy: false, lastTurn: null, view: 'chat', built: false, pend: null, subject: null };
     let typingEl = null;
+
+    // 18.0.0 patch 177 (martin): IRIS remembers the quick answers too (PO cards, note cards, skills shown without
+    // the AI) and what we are talking about, so "who has it now?" / "remind him" / "and the other one?" work.
+    // Only a few short lines are kept in this page (nothing is read or saved in Firebase).
+    const GIST_KEYS = { po: 'PO', po_number: 'PO', vendor: 'vendor', supplier: 'vendor', vendor_name: 'vendor', invoice_no: 'invoice', inv_no: 'invoice',
+        name: 'name', person: 'person', control: 'control', status: 'status', site: 'site', title: 'note' };
+    function gistOf(data) {
+        const got = {};
+        let seen = 0;
+        (function walk(v, depth) {
+            if (!v || typeof v !== 'object' || depth > 4 || seen > 400) return;
+            if (Array.isArray(v)) { v.slice(0, 4).forEach((x) => walk(x, depth + 1)); return; }
+            Object.keys(v).forEach((k) => {
+                seen++;
+                const lab = GIST_KEYS[k.toLowerCase()];
+                const x = v[k];
+                if (lab && (typeof x === 'string' || typeof x === 'number') && String(x).trim() && String(x).length < 60) {
+                    got[lab] = got[lab] || [];
+                    if (got[lab].indexOf(String(x)) === -1 && got[lab].length < 3) got[lab].push(String(x).trim());
+                } else if (x && typeof x === 'object') walk(x, depth + 1);
+            });
+        })(data, 0);
+        return got;
+    }
+    function gistText(g) { return Object.keys(g).map((k) => k + ' ' + g[k].join(' / ')).join(', '); }
+    function noteSubject(g, args) {
+        const a = args || {};
+        const s = Object.assign({}, state.subject || {});
+        const pick = (k, v) => { if (v != null && String(v).trim()) s[k] = String(v).trim(); };
+        pick('PO', a.po || a.po_number || (Array.isArray(a.pos) ? a.pos.join(', ') : '') || (g && g.PO && g.PO.length === 1 ? g.PO[0] : ''));
+        pick('vendor', a.vendor || (g && g.vendor && g.vendor.length === 1 ? g.vendor[0] : ''));
+        pick('person', a.name || a.person || a.attention || (g && g.person && g.person[0]) || '');
+        pick('invoice', a.invoice_no || (g && g.invoice && g.invoice.length === 1 ? g.invoice[0] : ''));
+        pick('transfer', a.control || (g && g.control && g.control[0]) || '');
+        if (Object.keys(s).length) { s.at = Date.now(); state.subject = s; }
+    }
+    function subjectLine() {
+        const s = state.subject;
+        if (!s || Date.now() - (s.at || 0) > 45 * 60000) return '';
+        const parts = ['PO', 'invoice', 'vendor', 'person', 'transfer'].filter((k) => s[k]).map((k) => k + ' ' + s[k]);
+        return parts.length ? 'Talking about (from the last messages): ' + parts.join(', ') + '. "it", "him", "her", "that one" mean this unless the user names something else.' : '';
+    }
+    function pendCard(card) {
+        if (!card || !state.pend) return;
+        let g = {};
+        try { g = gistOf(card.data || {}); } catch (_) { g = {}; }
+        try { noteSubject(g, null); } catch (_) {}
+        let t = gistText(g);
+        if (card.kind === 'know' && card.data) t = card.data.list ? 'the list of IRIS notes' : 'the IRIS note "' + String(card.data.id || '').replace(/-/g, ' ') + '"';
+        if (state.pend.gists.length < 4) state.pend.gists.push(card.kind + (t ? ' (' + t.slice(0, 220) + ')' : ''));
+    }
+    function flushLocal() {
+        const p = state.pend;
+        state.pend = null;
+        if (!p || p.ai || !p.user) return;
+        const said = p.gists.length ? 'Shown on screen without the AI: ' + p.gists.join('; ') + '.' : 'Answered on screen without the AI.';
+        state.history.push({ role: 'user', content: p.user }, { role: 'assistant', content: '[' + said + ']' });
+        if (state.history.length > 2 * HISTORY_KEEP) state.history = state.history.slice(-2 * HISTORY_KEEP);
+    }
+    const DEEP_ASK = /\b(?:why|how come|how (?:do|does|can|should)|what should|should i|is (?:it|this|that) (?:right|ok|correct|normal)|explain|what happened|reason|makes? sense|wrong|mistake|compare|difference|plan)\b/i;
 
     async function ask(userText, opts) {
         const text = String(userText || '').trim();
@@ -3342,11 +3406,17 @@
         state.busy = true;
         setBusy(true);
         if (!(opts && opts.silentUser)) addUser(text);
+        else flushLocal();
+        if (state.pend) state.pend.ai = true; // 18.0.0 patch 177: this turn goes into the history below, with its facts
+        state.deep = DEEP_ASK.test(text);
         const steps = [];
         let minimize = false;
         let cardShown = false;
         let knowText = ''; try { knowText = window.ibaKnow ? window.ibaKnow.prompt(text) : ''; } catch (_) { knowText = ''; } // 18.0.0 patch 164
-        const msgs = [{ role: 'system', content: systemPrompt() + (knowText ? '\n' + knowText : '') }].concat(state.history.slice(-HISTORY_KEEP), [{ role: 'user', content: text }]);
+        // 18.0.0 patch 177 (martin): personality + "How IRIS thinks" + matching examples (IRIS notes) and the current subject
+        let coreText = ''; try { coreText = window.ibaKnow && window.ibaKnow.core ? window.ibaKnow.core(text) : ''; } catch (_) { coreText = ''; }
+        const subj = subjectLine();
+        const msgs = [{ role: 'system', content: systemPrompt() + (coreText ? '\n\n' + coreText : '') + (knowText ? '\n' + knowText : '') + (subj ? '\n' + subj : '') }].concat(state.history.slice(-HISTORY_KEEP), [{ role: 'user', content: text }]);
         try {
             for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
                 const m = await callWithRetry(msgs, round < MAX_TOOL_ROUNDS);
@@ -3358,6 +3428,7 @@
                         try { args = JSON.parse(tc.function.arguments || '{}') || {}; } catch (_) { args = {}; }
                         const out = await runTool(tc.function.name, args);
                         steps.push({ tool: tc.function.name, args: args });
+                        try { noteSubject(gistOf(out.result || {}), args); } catch (_) {} // 18.0.0 patch 177
                         if (out.card) { addCard(out.card); cardShown = true; }
                         if (out.minimize) minimize = true;
                         msgs.push({ role: 'tool', tool_call_id: tc.id, content: JSON.stringify(out.result || {}).slice(0, 6000) });
@@ -3368,7 +3439,9 @@
                 state.lastTurn = { prompt: text, steps: steps.slice(), answer: answer };
                 addBot(answer, { canSave: steps.length > 0, prompt: text, steps: steps.slice() });
                 if (look().voice || (window.ibaTalk && window.ibaTalk.on && window.ibaTalk.on())) speak(answer);
-                state.history.push({ role: 'user', content: text }, { role: 'assistant', content: answer });
+                // 18.0.0 patch 177: keep which lookups were made, so a follow-up can repeat or continue them
+                const looked = steps.slice(0, 4).map((st) => st.tool + ' ' + JSON.stringify(st.args || {}).slice(0, 120)).join('; ');
+                state.history.push({ role: 'user', content: text }, { role: 'assistant', content: answer + (looked ? '\n[looked up: ' + looked + ']' : '') });
                 if (state.history.length > 2 * HISTORY_KEEP) state.history = state.history.slice(-2 * HISTORY_KEEP);
                 if (minimize) peek(answer);
                 break;
@@ -4703,7 +4776,7 @@
         }
         const inWide = !!b.closest('#iba-ai-wide-body');
         if (act === 'close') return toggle(false);
-        if (act === 'new') { if (wide) closeWide(); state.history = []; state.lastTurn = null; $('iba-ai-log').innerHTML = ''; greetIfEmpty(true); return showView('chat'); }
+        if (act === 'new') { if (wide) closeWide(); state.history = []; state.pend = null; state.subject = null; state.lastTurn = null; $('iba-ai-log').innerHTML = ''; greetIfEmpty(true); return showView('chat'); }
         if (act === 'brief') return openBrief();
         if (b.hasAttribute('data-chip-basket')) { if (window.ibaPrintBasket) window.ibaPrintBasket.open(); return; }
         if (b.dataset.runTpl) { if (b.hasAttribute('data-tpl-chip')) showView('chat'); return runTemplate(b.dataset.runTpl); }
@@ -6001,6 +6074,7 @@
         return html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>');
     }
     function addUser(text, isSkill, rerun) {
+        try { flushLocal(); state.pend = { user: String(text || '').slice(0, 300), gists: [], ai: false }; } catch (_) {} // 18.0.0 patch 177
         const d = document.createElement('div');
         d.className = 'iba-ai-msg is-user' + (isSkill ? ' is-skill' : '');
         d.innerHTML = '<div class="iba-ai-text">' + esc(text).replace(/\n/g, '<br>') + '</div>' +
@@ -6960,6 +7034,7 @@
         }
     }
     function addCard(card, target) {
+        if (!target) { try { pendCard(card); } catch (_) {} } // 18.0.0 patch 177: remember what was shown
         const d = document.createElement('div');
         d.className = 'iba-ai-card is-' + card.kind;
         const x = card.data || {};
@@ -7994,7 +8069,7 @@
             stopTips();
             toggle(false);
             hideBubble();
-            state.history = [];
+            state.history = []; state.pend = null; state.subject = null;
             state.lastTurn = null;
             if (log()) log().innerHTML = '';
             skillsPulled = false;
