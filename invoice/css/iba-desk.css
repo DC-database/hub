@@ -1,0 +1,73 @@
+/* css/iba-desk.css — 18.0.0 patch 176: My Desk (js/iba-desk.js). Same dark glass look as the office. */
+#iba-desk{position:fixed;inset:4vh 5vw;z-index:2147480020;display:flex;flex-direction:column;border-radius:18px;border:1px solid rgba(227,201,138,.35);
+  background:rgba(14,18,26,.94);color:#EEF2F7;box-shadow:0 24px 70px rgba(0,0,0,.55);font:14px/1.45 system-ui,"Segoe UI",Arial,sans-serif;overflow:hidden}
+#iba-desk[hidden]{display:none!important}
+#iba-desk.is-phone{inset:0;border-radius:0;border:0}
+#iba-desk button{font:inherit;cursor:pointer;border-radius:9px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#EEF2F7;padding:6px 11px;min-height:32px}
+#iba-desk button:hover:not([disabled]){background:rgba(255,255,255,.14)}
+#iba-desk button[disabled]{opacity:.45;cursor:default}
+#iba-desk .ibd-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.1);flex-wrap:wrap}
+#iba-desk .ibd-title b{font-size:18px;color:#E3C98A;margin-right:10px}
+#iba-desk .ibd-hello{color:#A9B4C2;font-size:13px}
+#iba-desk .ibd-ctl{display:flex;gap:6px;flex-wrap:wrap}
+#iba-desk .ibd-iris{border-color:rgba(143,179,217,.6)!important;color:#BFD6F0!important}
+#iba-desk .ibd-x{border-color:rgba(255,120,120,.45)!important}
+#iba-desk .ibd-tiles{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px 0}
+#iba-desk .ibd-tiles[hidden]{display:none}
+#iba-desk .ibd-tile{display:flex;flex-direction:column;align-items:flex-start;min-width:120px;padding:8px 12px!important;border-color:rgba(227,201,138,.35)!important}
+#iba-desk .ibd-tile b{font-size:20px;color:#E3C98A}
+#iba-desk .ibd-tile span{font-size:11.5px;color:#A9B4C2}
+#iba-desk .ibd-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-left:auto}
+#iba-desk .ibd-body{flex:1;overflow:auto;padding:12px 16px 24px;display:flex;flex-direction:column;gap:14px}
+#iba-desk .ibd-empty{color:#A9B4C2;text-align:center;margin:40px 0}
+#iba-desk .ibd-grp{border:1px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(255,255,255,.03);padding:10px 12px}
+#iba-desk .ibd-grp header{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+#iba-desk .ibd-grp h3{margin:0;font-size:15px;color:#E3C98A}
+#iba-desk .ibd-n{background:rgba(227,201,138,.16);color:#E3C98A;border-radius:20px;padding:1px 9px;font-size:12px;font-weight:700}
+/* URGENT: its own red box on top, impossible to miss */
+#iba-desk .ibd-grp.is-urgent{border:2px solid #E5484D;background:linear-gradient(180deg,rgba(229,72,77,.22),rgba(229,72,77,.07));box-shadow:0 0 0 3px rgba(229,72,77,.15),0 8px 26px rgba(229,72,77,.18)}
+#iba-desk .ibd-grp.is-urgent h3{color:#FF8A8D;font-size:16px;letter-spacing:.03em}
+#iba-desk .ibd-grp.is-urgent .ibd-n{background:#E5484D;color:#fff}
+#iba-desk .ibd-grp.is-trf{border-color:rgba(143,179,217,.4)}
+#iba-desk .ibd-grp ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+#iba-desk .ibd-card,#iba-desk .ibd-trf-h,#iba-desk .ibd-it{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)}
+#iba-desk .ibd-card.is-done,#iba-desk .ibd-trf.is-done,#iba-desk .ibd-it.is-done{opacity:.55}
+#iba-desk .ibd-c-main{flex:1;min-width:200px;display:flex;flex-direction:column}
+#iba-desk .ibd-c-main small{color:#A9B4C2;font-size:12px}
+#iba-desk .ibd-urg{background:#E5484D;color:#fff;border-radius:5px;padding:0 6px;font-size:11px;margin-left:6px}
+#iba-desk .ibd-tick input{width:20px;height:20px;accent-color:#E3C98A;cursor:pointer}
+#iba-desk .ibd-acts{display:flex;gap:6px;flex-wrap:wrap}
+#iba-desk .ibd-ok{background:rgba(46,160,90,.25)!important;border-color:rgba(46,160,90,.65)!important}
+#iba-desk .ibd-no{background:rgba(229,72,77,.18)!important;border-color:rgba(229,72,77,.55)!important}
+#iba-desk .ibd-pdf{border-color:rgba(143,179,217,.5)!important;color:#BFD6F0!important;min-width:46px}
+#iba-desk .ibd-sm{padding:3px 9px!important;min-height:28px!important;font-size:12.5px!important}
+#iba-desk .ibd-big{font-weight:700;padding:8px 16px!important}
+#iba-desk .ibd-foot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+#iba-desk .ibd-ask{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:rgba(227,201,138,.12);border:1px solid rgba(227,201,138,.4);border-radius:10px;padding:6px 10px}
+#iba-desk .ibd-ask[hidden]{display:none}
+#iba-desk .ibd-note{flex-basis:100%;font-size:12.5px;color:#A9B4C2}
+#iba-desk .ibd-note:empty{display:none}
+#iba-desk .ibd-note.is-error{color:#FF8A8D}
+#iba-desk .ibd-note.is-done{color:#7FD99F}
+#iba-desk .ibd-note.is-ask textarea{width:100%;box-sizing:border-box;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.3);color:#EEF2F7;padding:6px 8px;font:inherit}
+#iba-desk .ibd-note.is-ask div{display:flex;gap:6px;margin-top:6px}
+#iba-desk .ibd-trf{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+#iba-desk .ibd-items{margin-left:30px}
+#iba-desk .ibd-items summary{cursor:pointer;color:#BFD6F0;font-size:12.5px;padding:4px 0}
+#iba-desk .ibd-items .ibd-it{margin-top:5px}
+#iba-desk .ibd-it-n{flex:1;min-width:140px}
+#iba-desk .ibd-qty{width:90px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.3);color:#EEF2F7;padding:5px 7px;font:inherit}
+#iba-desk .ibd-toast{position:absolute;left:50%;bottom:18px;transform:translate(-50%,30px);opacity:0;pointer-events:none;background:#1F2937;border:1px solid rgba(227,201,138,.5);border-radius:12px;padding:9px 16px;transition:.25s;max-width:90%}
+#iba-desk .ibd-toast.on{opacity:1;transform:translate(-50%,0)}
+/* phone: thumb-size */
+#iba-desk.is-phone .ibd-body{padding:10px 10px 90px}
+#iba-desk.is-phone button{min-height:44px;padding:8px 13px}
+#iba-desk.is-phone .ibd-c-main{min-width:0;flex-basis:calc(100% - 40px)}
+#iba-desk.is-phone .ibd-acts{flex-basis:100%}
+#iba-desk.is-phone .ibd-tick input{width:26px;height:26px}
+#iba-desk.is-phone .ibd-items{margin-left:0}
+/* IRIS: the round button is hidden in the office / desk (it covered the phone office); open it from the IRIS button there */
+body.iba-office-on #iba-ai-fab,body.iba-desk-on #iba-ai-fab{display:none!important}
+body.iba-ai-front #iba-ai-panel{z-index:2147480060!important}
+/* page windows opened from a desk button (Active Task modals) come on top */
+body.iba-ai-acting #iba-desk{z-index:60!important}
