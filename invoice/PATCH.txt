@@ -3,6 +3,54 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 176 (29-Nov-2026)  - quiet update
+  AI Office: MY DESK (martin's sample v9). Main system stays the data centre; the desk = only work under your name.
+  - js/iba-desk.js + css/iba-desk.css (NEW, loaded by the office boot): URGENT For Approval in its own red box on top,
+    then For Approval; tick boxes + "Approve urgent (N)" / "Approve ticked (N)" with one Yes (shows total); Reject one by
+    one with a required note. Same routine as Active Task (ibaApprovals.decide: reads that one invoice, own ESN).
+  - Transfer approval (the approver, normally E.Ali; Pending Admin step only): grouped by TRF number, tick whole TRFs
+    ("Approve ticked TRFs (N)") or "Pick items one by one" (tick / approved qty / Reject item); "Reject TRF". Uses
+    handleTransferAction (Active Job routine, reads that one transfer). No other transfer steps on the desk.
+  - For SRV / SRV Done / In Process / other: the usual Active Task buttons (phone variant on the phone). INV / SRV in the
+    side panel. Irwin only: count tiles + Under Review CSV / Which POs to pull / PO Pull Out.
+  - Phone: the Home card is now "My Desk" (Super Admin + IBA Office guests) and opens the desk first (no 3D, no timers);
+    Irwin: "View the office". Guests: office stays PC only.
+  - Office bar: My Desk + IRIS buttons; your own avatar / "my desk" open My Desk. Round IRIS button hidden while the
+    office or desk is open (it covered the phone office); IRIS button opens IRIS on top.
+  - Phone 3D: tap a person / bot = the wheel; long-press the floor = Go here (right-click only on PC before).
+  - "what can I do" / "help": commands by position. PO / Vendor report: Super Admin, CEO, COO, Managing Director,
+    Finance (new Skill access row "Office: PO / Vendor report", office_report), now also from the guest office.
+  - New A4 report: header, 4 totals, BAR by amount per status, columns Invoice / Invoice date / Amount / Status / Now
+    with, history as a chronological list (date · step · to whom, Paid names nobody) + gold "Next: step · who".
+    Vendor report: one line per PO, then open invoices per PO; fully paid POs show totals only.
+  - Firebase: guests have NO timed downloads (presence live from IBA chat; their task list re-read from memory each
+    minute). Print queue, bots, 3-minute refresh stay Super Admin only.
+  - IRIS brain: new note "My Desk", Office commands + PO report updated (25 notes).
+  Files: js/iba-desk.js (NEW), css/iba-desk.css (NEW), js/iba-office.js, js/iba-office-boot.js, js/iba-office-3d.js,
+         js/iba-assistant.js, js/iba-iris-brain.js, index.html, PATCH.txt (+ Iris Knowledge notes)
+
+18.0.0 patch 175 (29-Nov-2026)  - quiet update
+  Logs the work ChatGPT added after patch 174 (it was not in PATCH.txt; tags p174-report / p174-pullout / p174-office-chat):
+  - IBA Office (Super Admin): "PO report 66850" / "Vendor report Oscar" = preview with status pie chart, totals, invoice
+    history, Print report (uses the Iris tracker, no full invoice_entries read).
+  - Your desk: tabs Desk / Active Tasks (SRV Done, In Process, CEO Approval, Other) with the usual task buttons.
+  - Under Review tools on your desk: Download Under Review CSV (saved set, vendor A-Z), Add Waiting POs to Pull Out,
+    Open PO Pull Out. Command "under review csv", "which POs should I pull?".
+  - After every Rina collect, the collected POs still Active in Progress-PO go on the PO pull-out list and the list opens
+    inside the office (iba-1705-release.js openList host). A PO turns Inactive only with Pulled + Proceed.
+  - Chat: the main Messages pop-up does not open by itself while the office is open (app-chat.js).
+  Fixes by Claude (martin's rules):
+  - PO report history showed who CLICKED each step ("Paid · Irwin"). Now it shows who HAS it after the step (like the
+    Iris tracker); a Paid step names nobody and the With column shows "-" for Paid (Paid = Accounts' job).
+  - Rina reassign "to <name>": exact name first; a first name only when ONE person has it, else Rina asks for the full
+    name (same-name users like Asif / Asif.2 are never mixed).
+  - "move ..." is read as a reassign only when it says returned / back / Hafiz / Reception.
+  - Under Review CSV command is Super Admin only (was also open to guest office).
+  - IRIS brain rebuilt from Iris Knowledge (24 notes, was 22): Export saved Under Review CSV and PO Pull Out now marked
+    built, Office commands lists report / CSV / pull-out commands, PO report note explains the Paid rule.
+  Files: js/iba-office.js, js/iba-office-boot.js, js/iba-iris-brain.js, index.html, PATCH.txt (+ Iris Knowledge notes)
+  Also upload (changed after 174, unchanged by 175): js/iba-assistant.js, js/iba-1705-release.js, js/app-chat.js
+
 18.0.0 patch 174 (28-Nov-2026)  - quiet update
   IBA Office, Rina (martin, from the ChatGPT note): "reassign today's returned entries from Hafiz to Irwin" /
   "rina move returned to me" / "rina reassign oscar to irwin" / "rina move po 67486 back to me". Rina lists the
