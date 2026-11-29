@@ -8,9 +8,12 @@
    the buttons they already have, search and chat. No bots, no setup, no extra Firebase reads. */
 (function () {
     'use strict';
-    var V = '18.0.0-p174-report', loading = null;
+    var V = '18.0.0-p176', loading = null;
     window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'iba_office', name: 'IBA Office (guest)', group: 'Office',
-        desc: 'Who sees the Office menu. They get their own desk only: their tasks and transfers, the buttons they already have, INV / SRV in the side panel. No bots.', built: 'Only the Super Admin' }]);
+        desc: 'Who sees the Office menu. They get their own desk only: their tasks and transfers, the buttons they already have, INV / SRV in the side panel. No bots.', built: 'Only the Super Admin' },
+        // p176: who may type "PO report N" / "Vendor report X" in the office (no rule = CEO, COO, Managing Director, Finance by Position)
+        { id: 'office_report', name: 'Office: PO / Vendor report', group: 'Office',
+        desc: 'PO and vendor reports inside the office (A4, history, totals). Each report reads only the POs asked for.', built: 'Super Admin, CEO, COO, Managing Director, Finance' }]);
     function isSuper() {
         try { if (window.ibaTestAs) return false; return typeof imIsCurrentUserSuperAdmin === 'function' && !!imIsCurrentUserSuperAdmin(); } catch (_) { return false; }
     }
@@ -43,10 +46,24 @@
         });
         return loading;
     }
+    // p176: My Desk (js/iba-desk.js + css/iba-desk.css) is small and loads without the 3D office (phone opens it first)
+    var deskLoading = null;
+    function loadDesk() {
+        if (window.ibaDesk) return Promise.resolve();
+        if (deskLoading) return deskLoading;
+        deskLoading = new Promise(function (res, rej) {
+            var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/iba-desk.css?v=' + V; document.head.appendChild(l);
+            var s = document.createElement('script'); s.src = 'js/iba-desk.js?v=' + V; s.onload = res; s.onerror = function () { deskLoading = null; rej(new Error('Could not load My Desk')); }; document.head.appendChild(s);
+        });
+        return deskLoading;
+    }
+    function openDesk() { if (!allowed()) return Promise.resolve(); return loadDesk().then(function () { if (window.ibaDesk) window.ibaDesk.open({ inOffice: false }); }); }
+    window.ibaDeskOpen = openDesk;
     function openOffice() {
         if (!allowed()) return;
         var b = document.getElementById('iba-office-nav'); if (b) b.disabled = true;
-        load().then(function () { if (window.ibaOffice) window.ibaOffice.open(); })
+        loadDesk().catch(function () {});
+        load().then(function () { if (window.ibaDesk) try { window.ibaDesk.close(); } catch (_) {} if (window.ibaOffice) window.ibaOffice.open(); })
             .catch(function (e) { console.warn('Office: could not load', e); })
             .then(function () { if (b) b.disabled = false; });
     }
@@ -75,8 +92,9 @@
         '#iba-office-phone[disabled]{opacity:.6}';
     function phoneText() {
         try {
+            if (!isSuper()) return 'Tap to open your desk: For Approval, For SRV and your other tasks';
             var s = window.ibaOffice && window.ibaOffice.summary ? window.ibaOffice.summary() : null;
-            if (!s || !s.at) return 'Tap to open: your desk, cabinets, Ready to Print and the 4 bots';
+            if (!s || !s.at) return 'Tap to open your desk: approvals, tasks, transfers. The office is one tap away';
             var n = function (id) { var c = s.cabs.filter(function (q) { return q.id === id; })[0]; return c ? c.n : 0; };
             var t = new Date(s.at), hh = t.getHours(), mm = ('0' + t.getMinutes()).slice(-2);
             var rina = s.bots.filter(function (b) { return b.name === 'Rina'; })[0];
@@ -87,15 +105,16 @@
     function phoneCard() {
         var ph = document.getElementById('iba-phone');
         var card = document.getElementById('iba-office-phone');
-        if (!ph || !isSuper()) { if (card) card.remove(); return; }
+        if (!ph || !allowed()) { if (card) card.remove(); return; } // p176: guests too (their My Desk)
         var counts = ph.querySelector('.iba-mh-counts');
         if (!counts) return;
         if (!document.getElementById('iba-office-phone-css')) { var st = document.createElement('style'); st.id = 'iba-office-phone-css'; st.textContent = PHONE_CSS; document.head.appendChild(st); }
         if (!card || card.previousElementSibling !== counts) {
             if (card) card.remove();
             card = document.createElement('button'); card.type = 'button'; card.id = 'iba-office-phone';
-            card.innerHTML = '<i class="fa-solid fa-building"></i><span><b>My office</b><small></small></span><i class="fa-solid fa-chevron-right"></i>';
-            card.addEventListener('click', function () { card.disabled = true; card.querySelector('small').textContent = 'Opening the office...'; load().then(function () { if (window.ibaOffice) window.ibaOffice.open(); }).catch(function (e) { console.warn('Office: could not load', e); }).then(function () { card.disabled = false; card.querySelector('small').innerHTML = phoneText(); }); });
+            card.innerHTML = '<i class="fa-solid fa-building"></i><span><b>My Desk</b><small></small></span><i class="fa-solid fa-chevron-right"></i>';
+            // p176 (martin): the phone opens MY DESK first (no 3D, no office timers); "View the office" on the desk loads the office
+            card.addEventListener('click', function () { card.disabled = true; card.querySelector('small').textContent = 'Opening your desk...'; openDesk().catch(function (e) { console.warn('My Desk: could not load', e); }).then(function () { card.disabled = false; card.querySelector('small').innerHTML = phoneText(); }); });
             counts.parentNode.insertBefore(card, counts.nextSibling);
         }
         if (!card.disabled) { var h = phoneText(); if (card.querySelector('small').innerHTML !== h) card.querySelector('small').innerHTML = h; }
@@ -107,7 +126,7 @@
         phoneWatch = new MutationObserver(function () { if (queued) return; queued = true; requestAnimationFrame(function () { queued = false; phoneCard(); }); });
         phoneWatch.observe(ph, { childList: true, subtree: true });
     }
-    window.ibaOfficeOpen = openOffice;
+    window.ibaOfficeOpen = function () { openOffice(); }; // p176: ({ full: true }) from My Desk = the same office
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint); else paint();
     setInterval(function () { paint(); watchPhone(); phoneCard(); }, 2000);
 })();

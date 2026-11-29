@@ -8024,7 +8024,7 @@
     window.ibaOfficeReportData = (query) => trackSearch(query);
     window.ibaAssistantSkillList = () => Object.keys(SKILL_TPL).map((id) => ({ id: id, name: SKILL_TPL[id].name, superOnly: !!SKILL_TPL[id].superOnly, adminOnly: !!SKILL_TPL[id].adminOnly }));
     window.ibaTaskActions = {
-        html: (t) => taskActionsHtml(t),
+        html: (t, phone) => taskActionsHtml(t, phone),
         run: (btn) => taskAct(btn),
         open: (q) => openTaskPage(q),
         // 18.0.0 patch 172: guest IBA Office "Open in Active Job" for a transfer

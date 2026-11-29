@@ -41,6 +41,8 @@ root.innerHTML = `
     <button type="button" data-act="me">My office</button>
     <button type="button" data-act="all">Whole office</button>
    <button type="button" data-act="theme" class="iba-off-theme" hidden title="Pixel office is switched off for now">Clean · Walnut</button>
+    <button type="button" data-act="mydesk" class="iba-off-mydesk" title="Everything under your name: approve, SRV Done, transfers">My Desk</button>
+    <button type="button" data-act="iris" class="iba-off-iris" title="Open IRIS on top of the office">IRIS</button>
     <button type="button" data-act="refresh" title="Read the latest changes">Refresh</button>
     <button type="button" data-act="away" class="iba-off-away" title="Lunch, toilet, meeting or out: the office shows you are away">I'm in</button>
     <button type="button" data-act="setup" title="Put people in rooms">Setup</button>
@@ -879,50 +881,88 @@ function openPdf(btn) {
   window.ibaPdfPanel.open({ kind: k, name: k === 'INV' ? r.invName : k === 'SRV' ? r.srvName : '', po: r.po, site: pi.site, invEntryID: r.invEntryID || '', title: `${k} · PO ${r.po}${r.invNumber ? ' · ' + r.invNumber : ''}` });
 }
 let officeReportRequest = 0;
+// p176 (martin): who may run "PO report N" / "Vendor report X" in the office. Super Admin always; Skill access row
+// "Office: PO / Vendor report" (office_report) when the Super Admin set one; else CEO / COO / Managing Director / Finance by Position.
+function reportAllowed() {
+  if (isSuperNow()) return true;
+  try { const a = window.ibaSkillAccess; const d = a && a.decide ? a.decide('office_report') : null; if (d === true || d === false) return d; } catch (_) {}
+  let pos = ''; try { pos = String((typeof currentApprover !== 'undefined' && currentApprover && currentApprover.Position) || (window.currentApprover && window.currentApprover.Position) || ''); } catch (_) {}
+  return /\b(ceo|coo|managing director|chief|finance)\b/i.test(pos);
+}
+// p176: new A4 report. Header, PO box, 4 totals, bar by amount per status, invoice table with a chronological history
+// list (date · step · to whom; Paid names nobody) and a gold "Next". Vendor report: one line per PO first, then the
+// open invoices of each PO; a fully paid PO shows its totals only.
+const RPT_COL = { 'paid': '#2E8B57', 'with accounts': '#2F6FB2', 'for approval': '#C9A227', 'ceo approval': '#B8860B', 'in process': '#7A5BB5', 'for srv': '#D2691E', 'srv done': '#3A9E9E', 'under review': '#8A94A3', 'on hold': '#B03850', 'report': '#4F7F2F' };
+const rptCol = (s, i) => RPT_COL[norm(s)] || ['#1765a6', '#ae6019', '#268466', '#8849a4', '#b03850', '#397a85'][i % 6];
+const rptNum = (v) => { const n = Number(String(v == null ? '' : v).replace(/,/g, '').trim()); return Number.isFinite(n) ? n : 0; };
+const rptAmt = (n) => Number(n || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const REPORT_CSS = `.rp{font:12px/1.45 system-ui,Segoe UI,Arial;color:#182536}.rp h2{margin:0;font-size:19px}.rp .rp-h{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #1B2A3D;padding-bottom:6px;margin-bottom:10px}
+.rp .rp-h small{color:#5b6878}.rp .rp-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.rp .rp-sum div{border:1px solid #c9d2dc;border-radius:8px;padding:7px 9px;background:#f6f8fa}
+.rp .rp-sum b{display:block;font-size:15px}.rp .rp-sum span{font-size:10.5px;color:#5b6878;text-transform:uppercase;letter-spacing:.04em}.rp .rp-bar{display:flex;height:16px;border-radius:5px;overflow:hidden;border:1px solid #c9d2dc;margin:8px 0 4px}
+.rp .rp-leg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 10px;padding:0;list-style:none;font-size:11px}.rp .rp-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.rp section{margin:14px 0;break-inside:auto}.rp h4{margin:0 0 4px;font-size:13.5px;background:#1B2A3D;color:#fff;padding:5px 8px;border-radius:5px}.rp .rp-po{font-size:11.5px;color:#33404f;margin:4px 0 6px}
+.rp table{width:100%;border-collapse:collapse}.rp td,.rp th{border:1px solid #c9d2dc;text-align:left;padding:5px 6px;vertical-align:top}.rp th{background:#e9eef3;font-size:11px}.rp td.n,.rp th.n{text-align:right;white-space:nowrap}
+.rp tr{break-inside:avoid}.rp ol.tl{margin:5px 0 0;padding-left:16px;font-size:10.5px;color:#3d4a5a}.rp ol.tl li{margin:1px 0}.rp .rp-next{display:inline-block;margin-top:4px;padding:2px 7px;border-radius:4px;background:#F6E7B8;color:#5a4300;font-size:10.5px;font-weight:600}
+.rp .rp-paid{color:#2E8B57;font-weight:600}.rp .rp-note{font-size:11px;color:#5b6878}`;
+function reportContent(title, result, query) {
+  const stamp = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Qatar' });
+  const show = (v) => esc(v == null || v === '' ? '—' : v);
+  const allInv = result.pos.flatMap((po) => po.items.filter((it) => it.kind === 'invoice'));
+  const isPaid = (it) => norm(it.status) === 'paid';
+  let poVal = 0, inv = 0, paid = 0; let anyVal = false;
+  result.pos.forEach((po) => { if (po.po_value != null) { anyVal = true; poVal += rptNum(po.po_value); } });
+  allInv.forEach((it) => { inv += rptNum(it.value); if (isPaid(it)) paid += rptNum(it.value); });
+  // bar by amount per status
+  const by = new Map(); allInv.forEach((it) => { const k = it.status || 'Unknown'; const o = by.get(k) || { n: 0, a: 0 }; o.n++; o.a += rptNum(it.value); by.set(k, o); });
+  const segs = [...by.entries()].sort((a, b) => b[1].a - a[1].a).map(([s, o], i) => ({ s, n: o.n, a: o.a, c: rptCol(s, i) }));
+  const tot = segs.reduce((x, g) => x + (g.a || 0), 0) || 1;
+  const bar = segs.length ? `<div class="rp-bar">${segs.map((g) => `<span title="${esc(g.s)}" style="width:${Math.max(1.5, g.a / tot * 100).toFixed(2)}%;background:${g.c}"></span>`).join('')}</div>
+    <ul class="rp-leg">${segs.map((g) => `<li><i style="background:${g.c}"></i>${esc(g.s)} · ${g.n} · QAR ${rptAmt(g.a)}</li>`).join('')}</ul>` : '';
+  const hist = (it) => {
+    const steps = (it.steps || []).map((st) => { const who = norm(st.status) === 'paid' ? '' : String(st.to || '').trim(); return `<li>${esc([st.date, st.status].filter(Boolean).join(' · '))}${who ? ' · to ' + esc(who) : ''}</li>`; }).join('');
+    const next = isPaid(it) ? '' : `<span class="rp-next">Next: ${esc(it.status || '?')}${it.with ? ' · ' + esc(it.with) : ''}</span>`;
+    return (steps ? `<ol class="tl">${steps}</ol>` : '') + next;
+  };
+  const invRows = (items) => items.map((it) => `<tr><td><b>${show(it.invoice_no)}</b>${hist(it)}</td><td>${show(it.invoice_date)}</td><td class="n">${show(it.value)}</td><td${isPaid(it) ? ' class="rp-paid"' : ''}>${show(it.status)}</td><td>${isPaid(it) ? '—' : show(it.with)}</td></tr>`).join('');
+  const table = (items) => `<table><thead><tr><th>Invoice</th><th>Invoice date</th><th class="n">Amount</th><th>Status</th><th>Now with</th></tr></thead><tbody>${invRows(items)}</tbody></table>`;
+  const poLine = (po, items) => { const p = items.filter(isPaid).reduce((x, it) => x + rptNum(it.value), 0), iv = items.reduce((x, it) => x + rptNum(it.value), 0);
+    return `PO value ${show(po.po_value)} · Invoiced ${show(po.invoiced)} · Paid ${rptAmt(p)} · Unpaid ${rptAmt(iv - p)} · Not yet invoiced ${show(po.balance)}`; };
+  let body = '';
+  if (query.po) {
+    body = result.pos.map((po) => { const items = po.items.filter((it) => it.kind === 'invoice');
+      return `<section><h4>PO ${esc(po.po)} · ${show(po.vendor)} · Site ${show(po.site)}</h4><div class="rp-po">${poLine(po, items)}</div>${items.length ? table(items) : '<p class="rp-note">No invoices yet.</p>'}</section>`; }).join('');
+  } else {
+    const rowsPo = result.pos.map((po) => { const items = po.items.filter((it) => it.kind === 'invoice'); const p = items.filter(isPaid).reduce((x, it) => x + rptNum(it.value), 0), iv = items.reduce((x, it) => x + rptNum(it.value), 0);
+      const open = items.filter((it) => !isPaid(it)).length;
+      return `<tr><td><b>${esc(po.po)}</b></td><td>${show(po.site)}</td><td class="n">${show(po.po_value)}</td><td class="n">${rptAmt(iv)}</td><td class="n">${rptAmt(p)}</td><td class="n">${rptAmt(iv - p)}</td><td>${open ? open + ' open' : '<span class="rp-paid">Fully paid</span>'}</td></tr>`; }).join('');
+    body = `<section><h4>POs of this vendor</h4><table><thead><tr><th>PO</th><th>Site</th><th class="n">PO value</th><th class="n">Invoiced</th><th class="n">Paid</th><th class="n">Unpaid</th><th>Invoices</th></tr></thead><tbody>${rowsPo}</tbody></table></section>` +
+      result.pos.map((po) => { const items = po.items.filter((it) => it.kind === 'invoice'); const open = items.filter((it) => !isPaid(it)); if (!open.length) return '';
+        return `<section><h4>PO ${esc(po.po)} · Site ${show(po.site)} · open invoices</h4><div class="rp-po">${poLine(po, items)}</div>${table(open)}</section>`; }).join('');
+  }
+  const vendor = result.vendor || (result.pos[0] && result.pos[0].vendor) || query.vendor || '';
+  return `<div class="rp"><div class="rp-h"><div><h2>${esc(title)}</h2><small>${esc(vendor)}${query.po && result.pos[0] && result.pos[0].site ? ' · Site ' + esc(result.pos[0].site) : ''}</small></div><small>IBA · ${esc(stamp)} Qatar time</small></div>
+    <div class="rp-sum"><div><span>PO value</span><b>${anyVal ? rptAmt(poVal) : '—'}</b></div><div><span>Invoiced</span><b>${rptAmt(inv)}</b></div><div><span>Paid</span><b>${rptAmt(paid)}</b></div><div><span>Unpaid</span><b>${rptAmt(inv - paid)}</b></div></div>
+    <div class="rp-note">${allInv.length} invoice(s) · ${result.pos.length} PO(s)${result.more ? ' · ' + esc(result.more) + ' more POs are not in this report, run a PO report for them' : ''}</div>${bar}${body}</div>`;
+}
 async function openOfficeReport(query) {
-  if (!isSuperNow() || root.hidden) return;
+  if (root.hidden) return;
+  if (!reportAllowed()) { log('Reports are not available for your position.'); return; }
   const request = ++officeReportRequest;
   log('Preparing the invoice report…');
   try {
     const result = await window.ibaOfficeReportData(query);
-    if (request !== officeReportRequest || root.hidden || !isSuperNow()) return;
+    if (request !== officeReportRequest || root.hidden || !reportAllowed()) return;
     if (result.mode !== 'pos' || !result.pos.length) {
       const choices = result.suggestions?.join('; ') || (result.mode === 'summary' ? 'Try a specific PO number for this vendor.' : '');
       log(esc([result.message || 'Could not narrow the report to a PO.', choices].filter(Boolean).join(' ')));
       return;
     }
     const title = query.po ? 'PO ' + query.po + ' report' : 'Vendor report · ' + (result.vendor || query.vendor);
-    const invoices = result.pos.flatMap((po) => po.items.filter((item) => item.kind === 'invoice'));
-    const counts = new Map();
-    invoices.forEach((item) => counts.set(item.status || 'Unknown', (counts.get(item.status || 'Unknown') || 0) + 1));
-    const colors = ['#1765a6', '#ae6019', '#268466', '#8849a4', '#b03850', '#397a85'];
-    let offset = 0;
-    const segments = Array.from(counts, ([status, count], i) => {
-      const start = offset;
-      offset += count / invoices.length * 100;
-      return { status, count, start, end: offset, color: colors[i % colors.length] };
-    });
-    const gradient = segments.map((s) => `${s.color} ${s.start}% ${s.end}%`).join(',');
-    const chart = segments.length ? `<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin:12px 0"><div aria-hidden="true" style="width:115px;height:115px;border-radius:50%;background:conic-gradient(${gradient})"></div><ul style="margin:0;padding:0;list-style:none">${segments.map((s) => `<li><span style="color:${s.color}">■</span> ${esc(s.status)} · ${s.count}</li>`).join('')}</ul></div>` : '';
-    const stamp = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Qatar' });
-    const display = (value) => esc(value ?? 'Not available');
-    const asAmount = (value) => Number(String(value || '').replace(/,/g, '').trim());
-    const amount = (value) => value.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const sections = result.pos.map((po) => {
-      const items = po.items.filter((item) => item.kind === 'invoice');
-      const paid = items.filter((item) => norm(item.status) === 'paid').reduce((total, item) => total + asAmount(item.value), 0);
-      const hasTotals = po.invoiced != null && Number.isFinite(asAmount(po.invoiced)) && Number.isFinite(paid);
-      const details = items.map((item) => {
-        const steps = (item.steps || []).map((step) => [step.date, step.status, step.by].filter(Boolean).join(' · '));
-        return `<tr><td>${display(item.invoice_no)}${steps.length ? `<details open><summary>Recorded history</summary><small>${steps.map(esc).join('<br>')}</small></details>` : ''}</td><td>${display(item.invoice_date)}</td><td>${display(item.value)}</td><td>${display(item.status)}</td><td>${display(item.with)}</td></tr>`;
-      }).join('');
-      return `<section><h4>PO ${esc(po.po)} · ${display(po.vendor || null)} · Site ${display(po.site)}</h4><p>PO value: ${display(po.po_value)} · Invoiced: ${display(po.invoiced)} · Paid invoice value: ${display(hasTotals ? amount(paid) : null)} · Uninvoiced PO balance: ${display(po.balance)} · Unpaid invoice value: ${display(hasTotals ? amount(asAmount(po.invoiced) - paid) : null)}</p>${items.length ? `<table><thead><tr><th>Invoice</th><th>Date</th><th>Amount</th><th>Status</th><th>With</th></tr></thead><tbody>${details}</tbody></table>` : '<p>No invoice records returned.</p>'}</section>`;
-    }).join('');
-    const content = `<p>${esc(stamp)} Qatar time · ${invoices.length} invoice(s) · ${result.pos.length} PO(s)</p>${result.more ? `<p>${esc(result.more)} more POs are outside this preview. Run a specific PO report to see its details.</p>` : ''}${chart}${sections}`;
+    const content = reportContent(title, result, query);
     const panel = Q('.iba-off-pop');
     Q('.iba-off-pop h3').textContent = title;
-    Q('.iba-off-pop p').textContent = 'Review the chart and invoice details before printing.';
-    Q('.iba-off-popb').innerHTML = '<button type="button" class="iba-off-sm" data-office-report-print>Print report</button>' + content;
+    Q('.iba-off-pop p').textContent = 'Check it, then press Print report (A4).';
+    Q('.iba-off-popb').innerHTML = `<style>${REPORT_CSS}.iba-off-popb .rp{background:#fff;border-radius:10px;padding:14px;margin-top:8px}</style><button type="button" class="iba-off-sm" data-office-report-print>Print report</button>` + content;
     Q('[data-office-report-print]').addEventListener('click', () => printOfficeReport(title, content));
     panel.hidden = false;
   } catch (error) {
@@ -931,11 +971,11 @@ async function openOfficeReport(query) {
   }
 }
 function printOfficeReport(title, content) {
-  if (!isSuperNow() || root.hidden) return;
+  if (!reportAllowed() || root.hidden) return;
   const page = window.open('', '_blank');
   if (!page) { log('Allow pop-ups to open the report print preview.'); return; }
   page.opener = null;
-  page.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:A4;margin:12mm}body{font:12px system-ui;color:#182536}table{width:100%;border-collapse:collapse}td,th{border:1px solid #bdc4cc;text-align:left;padding:5px;vertical-align:top}thead{display:table-header-group}tr{break-inside:avoid}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}</style></head><body><h2>${esc(title)}</h2>${content}</body></html>`);
+  page.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:A4;margin:12mm}body{margin:0}thead{display:table-header-group}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}${REPORT_CSS}</style></head><body>${content}</body></html>`);
   page.document.close();
   page.focus();
   page.print();
@@ -968,6 +1008,7 @@ const ROLE_ST = {
 };
 // p157: your own avatar = the IRWIN print card (Reset lives there); a bot = its card (Rina = the set table)
 function openPerson(p) {
+  if (p.me && openMyDesk()) return; // p176: your own avatar opens My Desk
   if (GUEST) { if (p.me) { mwCab = null; mwQ = ''; paintMyWork(true); return; } if (BOTS.includes(p)) return; return ocOpen(p, false); } // p172
   if (p.me) { btTab = 'me'; paintBots(true); log('Your IRWIN card is open on the right: print History and Reset.'); return; }
   const bot = BOTS.indexOf(p) >= 0;
@@ -1037,15 +1078,40 @@ function findAny(term, bot) {
   showList(`Found: ${term}`, `${pos.size} PO · ${hit.length} invoice(s)${vendors.length ? ' · ' + vendors.slice(0, 3).join(', ') + (vendors.length > 3 ? ' and more' : '') : ''}. Newest first. Type to narrow it down.`, hit, false);
 }
 function findBot(s) { s = s.toLowerCase().trim(); const m = s.match(/bot\s*(\d)/); if (m) return BOTS[+m[1] - 1]; return BOTS.find((b) => s.includes(b.name.toLowerCase())); }
+// p176: My Desk (js/iba-desk.js) over the office; returns false when it is not loaded
+function openMyDesk() { if (!window.ibaDesk) return false; window.ibaDesk.open({ inOffice: true }); return true; }
+// p176: My Desk tiles / tools call back into the office (Super Admin only)
+window.ibaOfficeDesk = {
+  openCab: (id) => { const c = CABS.find((q) => q.id === id); if (c) openCab(c); },
+  tool: async (k) => { if (!isSuperNow() || GUEST) return;
+    if (k === 'csv') return exportRinaCsv();
+    if (k === 'queue') return checkWaitingPullOut();
+    if (k === 'pull') { const file = window.ibaPoFile; if (file && file.openList) return file.openList({ host: root }); log('The PO Pull Out list is not loaded on this page.'); } }
+};
+// p176: "what can I do" = the commands for this person's position (Super Admin gets the bot commands too)
+function helpText() {
+  const L = [['my desk', 'Opens My Desk: everything under your name (approve, SRV Done, transfers)'], ['<word / PO / vendor>', 'Searches your own work']];
+  if (reportAllowed()) L.push(['po report 67486', 'A4 report of one PO (history, totals, bar)'], ['vendor report oscar', 'All POs of a vendor, then the open invoices']);
+  if (isSuperNow() && !GUEST) L.push(['rina collect [vendor | site N | PO | today]', 'Rina collects Reception jobs to your tray'], ['rina return today\'s to hafiz', 'Sends today\'s collected ones back (asks Yes)'],
+    ['reassign returned to <name>', 'Moves returned entries to that person (asks Yes)'], ['find <vendor | site N | person | PO>', 'Searches every cabinet'], ['call rina / sami / rafi / ana', 'Calls a bot to your office'],
+    ['under review csv', 'Downloads the saved Under Review list'], ['which po do i need to pull', 'PO Pull Out check']);
+  return '<b>You can type:</b><br>' + L.map(([c, d]) => `<code>${esc(c)}</code> · ${esc(d)}`).join('<br>');
+}
 async function command(txt) {
-  if (GUEST) { mwQ = String(txt || '').trim(); mwCab = null; paintMyWork(true); return; } // p172: guests search their own work
-  const s = String(txt || '').trim(); if (!s) return; log(`You: "${esc(s)}"`); const low = s.toLowerCase(); let m;
+  const s = String(txt || '').trim(); if (!s) return;
+  // p176 (martin): "what can I do" lists only the commands this person's position allows
+  if (/^(?:my desk|open my desk|desk)[.!]*$/i.test(s)) { if (!openMyDesk()) log('My Desk is not loaded yet. Press Refresh on the page.'); return; }
+  if (/^(?:what can i do|what i can do|help|commands?|what can i type|what can you do)[?!.]*$/i.test(s)) { log(esc(`You: "${s}"`)); log(helpText()); return; }
   const report = s.match(/^(?:po report\s+|(?:make a )?report (?:for )?po\s+)(\d{4,7})[?.]?$/i);
   const vendorReport = s.match(/^(?:vendor report\s+|(?:make a )?report (?:for )?vendor\s+)(.+)$/i);
   if (report || vendorReport) {
+    log(`You: "${esc(s)}"`);
+    if (!reportAllowed()) { log('PO and vendor reports are not available for your position. Ask Irwin if you need one.'); return; }
     await openOfficeReport(report ? { po: report[1] } : { vendor: vendorReport[1].trim() });
     return;
   }
+  if (GUEST) { mwQ = s; mwCab = null; paintMyWork(true); return; } // p172: guests search their own work
+  log(`You: "${esc(s)}"`); const low = s.toLowerCase(); let m;
   if (/^(?:download my saved under review csv|under review list|under review csv)[.!?]?$/.test(low)) { exportRinaCsv(); return; }
   if (/^(?:which pos? (?:do i need to |should i )?pull|check po pull[- ]out)[?!.]?$/.test(low)) { await checkWaitingPullOut(); return; }
   // p162 (martin): "rina collect", "rina collect po 67486 from reception please", "collect now" = Rina collects now,
@@ -1054,7 +1120,8 @@ async function command(txt) {
   // filter (PO / site N / vendor, fuzzy); only plain "collect" / "collect now" / "collect all" takes everything, and a
   // name that matches nothing collects nothing.
   // p174 (martin + ChatGPT note "Reassign returned invoices"): move entries Rina returned back onto a person's Reception list (no collecting)
-  if ((m = low.match(/^(?:(?:bot\s*1|rina)\s*,?\s+)?(?:please\s+)?(?:reassign|move|take\s+back|bring\s+back)\b(.*)$/)) && /\b(returned|hafiz|reception|irwin|me|my)\b/.test(low)) { await reassignAsk(m[1]); return; }
+  // p175: "move ..." only when it talks about returned / back / Hafiz / Reception, so other "move" sentences are not taken as a reassign
+  if ((m = low.match(/^(?:(?:bot\s*1|rina)\s*,?\s+)?(?:please\s+)?(reassign|move|take\s+back|bring\s+back)\b(.*)$/)) && (m[1] === 'reassign' ? /\b(returned|hafiz|reception|irwin|me|my|to)\b/ : /\b(returned|back|hafiz|reception)\b/).test(low)) { await reassignAsk(m[2]); return; }
   if ((m = low.match(/^(?:(?:bot\s*1|rina)\s*,?\s+)?(?:please\s+)?(?:return|send\s+back|give\s+back|put\s+back|undo)\b(.*)$/)) && /\b(rina|bot\s*1|today|collect|reception|hafiz|back)\b/.test(low)) { await rinaReturnAsk(m[1]); return; }
   if (rinaAsk && /^(yes|ok|okay|confirm|go|do it|yes please|sure)\b/.test(low)) { if (rinaAsk.kind === 'reassign') await reassignDo(); else await rinaReturnDo(); return; }
   if (rinaAsk && /^(no|cancel|stop|leave it)\b/.test(low)) { const k = rinaAsk.kind; rinaAsk = null; log(k === 'reassign' ? '<b>Rina</b>: OK, nothing moved.' : '<b>Rina</b>: OK, nothing returned.'); return; }
@@ -1134,6 +1201,8 @@ root.addEventListener('click', (e) => {
   else if (act === 'zin') zoom = Math.min(1, zoom + .25);
   else if (act === 'zout') zoom = Math.max(0, zoom - .25);
   else if (act === 'me' || act === 'all') { zoom = act === 'me' ? 1 : 0; try { localStorage.setItem(START_KEY, act); } catch (_) {} log(act === 'me' ? 'Opens on your office from now on.' : 'Opens on the whole office from now on.'); }
+  else if (act === 'mydesk') openMyDesk();
+  else if (act === 'iris') { if (window.ibaOpenIrisFront) window.ibaOpenIrisFront(); else { const f = document.getElementById('iba-ai-fab'); if (f) f.click(); } }
   else if (act === 'refresh') { if (GUEST) loadMyWork(false); else loadData().then(botsReport); }
   else if (act === 'setup') { if (!GUEST) openSetup(); }
   else if (act === 'away') openAway();
@@ -1423,10 +1492,19 @@ async function rinaReturnDo() {
 // A day word = the day Reception made the entry; "returned today / yesterday / nov 27" = the day Rina returned it.
 // Reads the Job Records pocket first (loadReturned), shows the list, waits for "yes", rechecks each entry before writing.
 function retDay(j) { let t = 0; Object.values((j && j.history) || {}).forEach((h) => { if (h && h.action === 'Returned to Reception') t = Math.max(t, Number(h.timestamp) || 0); }); return t; }
+// p175: same-name users are never mixed: the exact name wins; a first name only counts when ONE person has it,
+// otherwise Rina asks which one (personFor.many)
 function personFor(name) {
+  personFor.many = null;
   const n = norm(name); if (!n || /^(me|my|myself|irwin'?s? desk|my desk|my reception)$/.test(n)) return meName();
-  const all = approvers(); const hit = all.find((a) => norm(a.Name) === n) || all.find((a) => norm(a.Name).split(' ')[0] === n.split(' ')[0]);
-  return hit ? String(hit.Name).trim() : '';
+  const all = approvers();
+  const uniq = (list) => { const seen = {}; return list.filter((a) => { const k = String(a.Name).trim(); if (seen[k]) return false; seen[k] = 1; return true; }); };
+  const exact = uniq(all.filter((a) => norm(a.Name) === n));
+  if (exact.length === 1) return String(exact[0].Name).trim();
+  const first = exact.length ? exact : uniq(all.filter((a) => norm(a.Name).split(' ')[0] === n.split(' ')[0]));
+  if (first.length === 1) return String(first[0].Name).trim();
+  if (first.length > 1) personFor.many = first.map((a) => String(a.Name).trim());
+  return '';
 }
 async function reassignAsk(txt) {
   let words = String(txt || '').toLowerCase().replace(/[?.!,;:]+/g, ' ');
@@ -1436,6 +1514,7 @@ async function reassignAsk(txt) {
   const byReturn = /\breturned\s+(today|yesterday|on|last|this|\d|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|sun|mon|tue|wed|thu|fri|sat)/.test(words);
   const flt = collectFilter(words.replace(/\b(reassign|move|take|bring|back|returned|return|entries|entry|invoices?|rina|bot|today'?s|two|three|four|five|\d+\s+of)\b/g, (w) => (w === "today's" || w === 'todays') ? 'today' : ' '));
   const b = BOTS[0];
+  if (!target && personFor.many) { log(`<b>Rina</b>: more than one person fits "${esc(tm ? tm[1] : '')}": <b>${personFor.many.map(esc).join('</b>, <b>')}</b>. Say it again with the full name, e.g. <b>to ${esc(personFor.many[0])}</b>.`); return; }
   if (!target) { log(`<b>Rina</b>: I don't know who "${esc(tm ? tm[1] : '')}" is. Use the name as it is in the app, e.g. <b>to Irwin</b>.`); return; }
   let list = await loadReturned();
   list = list.filter((r) => norm(r.job.attention) !== norm(target) && (!from || norm(r.job.attention).includes(norm(from))));
@@ -1623,7 +1702,7 @@ function summaryRows(invoices, nameFor) {
 }
 function rinaCsvKey() { return 'iba-office-under-review-csv:' + encodeURIComponent(meName()); }
 function exportRinaCsv() {
-  if (!allowed()) return;
+  if (!isSuperNow()) return; // p175: Rina's sets are Irwin's only (guests have no Rina)
   let snapshot;
   try { snapshot = JSON.parse(localStorage.getItem(rinaCsvKey()) || 'null'); } catch (_) {}
   const batchAt = Math.max(SET.savedAt, SET.startedAt);
@@ -1938,6 +2017,7 @@ Q('.iba-off-side').addEventListener('click', async (e) => {
   if (t.dataset.bt) return btAction(t.dataset.bt);
 });
 async function btAction(act) {
+  if (act === 'desk' && openMyDesk()) return; // p176: My Desk
   if (GUEST) { if (act === 'desk') { mwCab = null; mwQ = ''; paintMyWork(true); } else if (act === 'look' && window.ibaOffice3DLooks) { const m = staff.find((p) => p.me); if (m) window.ibaOffice3DLooks(m); } return; } // p172
   if (act === 'set') { if (setRows().length) openTray(); else log('<b>Rina</b>: nothing in Under Review right now.'); return; }
   if (act === 'start') return setStart();
@@ -2316,7 +2396,9 @@ async function openGuest() {
   paintMyWork(true);
   if (!cfg) await loadCfg();
   await loadPresence(true); try { ocPills(); ocWatchPublic(); } catch (_) {}
-  timers.push(setInterval(() => { if (!document.hidden) loadPresence(false); }, 60000), setInterval(() => { if (!document.hidden) loadMyWork(true); }, 60000));
+  // p176 (martin): guests make NO timed Firebase reads. Online / offline comes live from IBA chat (presence watch, re-painted here);
+  // new tasks: loadMyWork re-reads the Active Task / Active Job lists the app already keeps in memory (no download).
+  timers.push(setInterval(() => { if (!document.hidden) { try { presApply(true); } catch (_) {} } }, 60000), setInterval(() => { if (!document.hidden) loadMyWork(true); }, 60000));
   if (!staff.some((p) => p.me)) zoom = 0; // not placed in a room yet (Irwin's Setup): the whole office
   cam = camTarget(); Q('.iba-off-load').hidden = true;
   await loadMyWork(false);
