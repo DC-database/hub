@@ -235,7 +235,7 @@
         return prevPick(earlierOf(list, me));
     }
 
-    async function verifiedPrevious(cur, limit = 3, checked = new Map(), list = null) {
+    async function verifiedPrevious(cur, limit = 3, checked = new Map(), list = null, signal) {
         const text = String(cur || '').trim();
         if (!text || typeof loadSummaryNoteInvoicesFromIndex !== 'function') return [];
         const meta = noteMeta();
@@ -243,6 +243,7 @@
         const current = list.find(n => n.text.toLowerCase() === text.toLowerCase()) || noteObj(text, meta);
         const verified = [];
         for (const note of earlierOf(list, current)) {
+            if (signal?.aborted) throw signal.reason;
             const key = note.text.toLowerCase();
             if (!checked.has(key)) checked.set(key, (async () => {
                 const result = await loadSummaryNoteInvoicesFromIndex('', note.text, {
@@ -261,13 +262,17 @@
     // ---- the window ---------------------------------------------------------------
     let win = null;
     function close() { if (win) { win.remove(); win = null; } }
-    async function savedPrintGroups(all, todayOnly, activeNotes) {
+    async function savedPrintGroups(all, todayOnly, activeNotes, progress, signal) {
         const qatar = new Date(Date.now() + 3 * 3600e3);
         const today = Date.UTC(qatar.getUTCFullYear(), qatar.getUTCMonth(), qatar.getUTCDate());
         const groups = Object.create(null);
         const active = new Set((activeNotes || []).map(note => note.toLowerCase()));
         const candidates = all.filter(n => todayOnly ? n.date === today : active.has(n.text.toLowerCase()));
-        for (const note of candidates) {
+        let completed = 0;
+        progress(`Checking saved groups (0 of ${candidates.length})…`);
+        for (let i = 0; i < candidates.length; i += 4) {
+            if (signal.aborted) throw signal.reason;
+            await Promise.all(candidates.slice(i, i + 4).map(async note => {
             const result = await loadSummaryNoteInvoicesFromIndex('', note.text, {
                 exactNoteOnly: true, noteOnly: true, disableVendorBackfill: true,
                 allowBroadNoteIndex: false, strictFresh: true, trustMemory: false
@@ -276,6 +281,8 @@
             if (items.length && items.every(r => /^(for summary|ceo approval)$/i.test(String(r.status || '').trim()))) {
                 groups[note.text.toLowerCase()] = { text: note.text, n: items.length, items };
             }
+                progress(`Checking saved groups (${++completed} of ${candidates.length})…`);
+            }));
         }
         return groups;
     }
@@ -299,23 +306,38 @@
         win.addEventListener('change', count);
         // 18.0.0 patch 104: the notes in CEO Approval (not "dated today" any more)
         const dialog = win;
+        const body = dialog.querySelector('.iba-esn-body');
+        const controller = new AbortController();
+        const signal = controller.signal;
+        const progress = message => { if (win === dialog && !signal.aborted) body.textContent = message; };
+        const check = async work => {
+            let timer;
+            try {
+                return await Promise.race([work, new Promise((_, reject) => {
+                    timer = setTimeout(() => {
+                        const error = new Error('The summary list took too long to load.');
+                        controller.abort(error);
+                        reject(error);
+                    }, 30000);
+                })]);
+            } finally { clearTimeout(timer); }
+        };
         let all, ceo;
         try {
-            const [known, approvals, activeNotes] = await Promise.all([names(false), reviewSaved ? null : ceoNotes(), refreshActive(activeOnly).catch(() => null)]);
+            const [known, approvals, activeNotes] = await check(Promise.all([names(false), reviewSaved ? null : ceoNotes(), refreshActive(activeOnly).catch(() => null)]));
             all = known;
             if (activeOnly && !activeNotes) throw new Error('Could not load active summary notes.');
             if (activeOnly) {
                 const knownKeys = new Set(all.map(n => n.text.toLowerCase()));
                 all = all.concat(activeNotes.filter(text => !knownKeys.has(text.toLowerCase())).map(text => noteObj(text, noteMeta())));
             }
-            ceo = reviewSaved ? await savedPrintGroups(all, todayOnly, activeNotes) : approvals;
+            ceo = reviewSaved ? await check(savedPrintGroups(all, todayOnly, activeNotes, progress, signal)) : approvals;
         } catch (error) {
             console.warn('[IBA summary] list unavailable', error);
-            if (win === dialog) win.querySelector('.iba-esn-body').textContent = 'Could not read the summary notes. Try again.';
+            if (win === dialog) body.textContent = signal.aborted ? 'Loading timed out. Close this window and reopen Rafi’s Summary notes to retry.' : 'Could not read the summary notes. Try again.';
             return;
         }
         if (win !== dialog) return;
-        const body = win.querySelector('.iba-esn-body');
         if (ceo === null) { body.innerHTML = '<p class="iba-esn-sub">Could not read the CEO Approval list. Check the connection and try again.</p>'; return; }
         const ceoKeys = Object.keys(ceo);
         if (!ceoKeys.length) { body.textContent = todayOnly ? 'No notes dated today were found with all invoices in For Summary or CEO Approval.' : activeOnly ? 'No saved groups were found in For Summary or CEO Approval.' : 'No summary note is in CEO Approval right now.'; return; }
@@ -323,12 +345,15 @@
         const checked = new Map();
         let rows;
         try {
-            rows = await Promise.all(all.filter(n => ceo[n.text.toLowerCase()])
+            let verified = 0;
+            progress(`Checking Previous notes (0 of ${ceoKeys.length})…`);
+            rows = await check(Promise.all(all.filter(n => ceo[n.text.toLowerCase()])
                 .sort((a, b) => (b.date - a.date) || a.text.localeCompare(b.text)).map(async n => {
-                    const options = await verifiedPrevious(n.text, 3, checked, all);
+                    const options = await verifiedPrevious(n.text, 3, checked, all, signal);
+                    progress(`Checking Previous notes (${++verified} of ${ceoKeys.length})…`);
                     const group = ceo[n.text.toLowerCase()];
                     return { cur: n.text, prev: options[0] || '', options, count: group.n, items: group.items };
-                }));
+                })));
         } catch (error) {
             console.warn('[IBA summary] previous notes could not be verified', error);
             if (win === dialog) body.textContent = 'Could not verify Previous notes. Try again before printing.';
