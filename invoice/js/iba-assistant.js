@@ -8152,8 +8152,8 @@
                 notAdded.push({ po: it.po, reason: 'Invoice status changed since review' });
                 continue;
             }
-            if (it.expectedSummaryNote && (typeof ibaSumNoteOf !== 'function' || norm(ibaSumNoteOf(inv)) !== norm(it.expectedSummaryNote))) {
-                notAdded.push({ po: it.po, reason: 'Summary note changed since printing' });
+            if (it.expectedSummaryNote !== undefined && (typeof ibaSumNoteOf !== 'function' || norm(ibaSumNoteOf(inv)) !== norm(it.expectedSummaryNote))) {
+                notAdded.push({ po: it.po, reason: 'Summary note changed since review' });
                 continue;
             }
             const rec = poMap()[String(it.po).toUpperCase()] || poMap()[it.po] || {};

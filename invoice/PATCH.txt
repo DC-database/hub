@@ -3,6 +3,9 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 189 (30-Nov-2026)
+  Rafi flags summary reviews on the 8th, 18th and 28th in Qatar and preserves saved groups.
+
 18.0.0 patch 188 (30-Nov-2026)
   Verify current SUM membership and recover missing index candidates from the saved office copy.
 

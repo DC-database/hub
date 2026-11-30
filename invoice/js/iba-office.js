@@ -1334,9 +1334,9 @@ async function stageInvoiceQueue(entries, action) {
   if (action === 'release' && selection.some(e => !e.printedNote)) throw new Error('Start printing first and check the paper against the reviewed list.');
   if (action === 'release' && !window.confirm('Have you checked the printed notes against the invoice list?')) return;
   if (!window.ibaAddToBatch) throw new Error('Batch Entry is unavailable.');
-  const result = await window.ibaAddToBatch(selection.map(({row, printedNote}) => ({
+  const result = await window.ibaAddToBatch(selection.map(({row, printedNote, requireUnassigned}) => ({
     po: row.po, key: row.key, expectedStatus: action === 'release' ? 'For Summary' : row.status,
-    expectedSummaryNote: action === 'release' ? printedNote : undefined
+    expectedSummaryNote: action === 'release' ? printedNote : action === 'summary' && requireUnassigned ? '' : undefined
   })), { officeAction: action });
   if (result.error) throw new Error(result.error);
   const staged = (result.added?.length || 0) + (result.already_in_batch?.length || 0);
@@ -1353,6 +1353,30 @@ async function printInvoiceQueue(entries) {
   const notes = await window.ibaSummaryBatch.printReviewed(entries.map(e => e.row), close);
   if (notes) entries.forEach(e => { e.printedNote = notes.get(queueKey(e.row)) || ''; });
 }
+const SUMMARY_REVIEW_DAYS = [8, 18, 28];
+function summaryReviewDate(now = Date.now()) {
+  const qatar = new Date(now + 3 * 3600e3);
+  const day = qatar.getUTCDate();
+  const nextDay = SUMMARY_REVIEW_DAYS.find(d => d >= day);
+  return {
+    due: SUMMARY_REVIEW_DAYS.includes(day),
+    next: new Date(Date.UTC(qatar.getUTCFullYear(), qatar.getUTCMonth() + (nextDay ? 0 : 1), nextDay || SUMMARY_REVIEW_DAYS[0]))
+  };
+}
+function unassignedSummaryRows(invoices) {
+  return invoices.filter(row => summaryEligible(row) && !window.ibaSumNoteOf(row));
+}
+function reviewNextSummary() {
+  if (!isSuperNow() || GUEST) { log('Summary review is available to Super Admins.'); return; }
+  if (!window.ibaSumNoteOf) { log('Summary note lookup is unavailable. Refresh the page and try again.'); return; }
+  const eligible = unassignedSummaryRows(rows);
+  const date = summaryReviewDate();
+  const next = date.next.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Qatar' });
+  const title = date.due ? 'Summary review · due today' : 'Summary review · next date ' + next;
+  if (!eligible.length) { showList(title, 'No eligible invoices without a saved SUM note.', [], false); return; }
+  reviewOfficeBatch(eligible, title,
+    'Pick the invoices for this set. Leave other invoices for the next review. Saved SUM groups stay as you selected them.', '', true, true);
+}
 function openOfficeBatch(posText, summary) {
   if (!isSuperNow() || GUEST) { log('Batch Entry is available to Super Admins.'); return; }
   const pos = new Set(posText.match(/\d+/g));
@@ -1362,7 +1386,7 @@ function openOfficeBatch(posText, summary) {
   reviewOfficeBatch(matches, summary ? 'Add to Summary list' : 'Add to invoice batch list',
     'Select the exact invoice rows. You can search another PO and add more to the same list.', '', summary);
 }
-function reviewOfficeBatch(matches, title, note, next, summary) {
+function reviewOfficeBatch(matches, title, note, next, summary, requireUnassigned = false) {
   showList(title, note, matches, false);
   const choices = document.createElement('fieldset');
   const legend = document.createElement('legend');
@@ -1392,7 +1416,7 @@ function reviewOfficeBatch(matches, title, note, next, summary) {
     if (summary !== undefined) {
       matches.filter((_, i) => checked[i].checked).forEach(row => {
         const existing = invoiceQueue.get(queueKey(row));
-        if (!existing || summary) invoiceQueue.set(queueKey(row), { row, summary });
+        if (!existing || summary) invoiceQueue.set(queueKey(row), { row, summary, requireUnassigned });
       });
       openInvoiceQueue();
       return;
@@ -1442,7 +1466,7 @@ window.ibaOfficeDesk = {
 function helpText() {
   const L = [['my desk', 'Opens My Desk: everything under your name (approve, SRV Done, transfers)'], ['my tasks / show active jobs', 'Opens the work assigned to you'], ['<word / PO / vendor>', 'Searches your own work']];
   if (reportAllowed()) L.push(['po report 67486', 'A4 report of one PO (history, totals, bar)'], ['vendor report oscar', 'All POs of a vendor, then the open invoices']);
-  if (isSuperNow() && !GUEST) L.push(['hafiz drawer', 'Shows invoice entries Hafiz recorded at Reception'], ['open batch', 'Searches POs and adds exact invoice rows to your running list'], ['add PO 66447 to batch', 'Adds selected invoices to your running list'], ['batch list', 'Reviews the Batch and Summary lists'], ['start summary printing', 'Prints reviewed and saved summary notes'], ['prepare summary for PO 66447', 'Reviews eligible invoices for SUM'], ['Rafi collect summary notes', 'Open Rafi’s review list for For Summary or CEO Approval groups'], ['print today’s summary notes', 'Reviews notes dated today in For Summary or CEO Approval'], ['print summary notes', 'Opens the CEO Approval summary print list'], ['move PO 66447 from SRV Done to In Process', 'Reviews matching invoice rows for Batch Entry'], ['admin tasks', 'Shows open invoice tasks across assignees'], ["show Awais's tasks", 'Shows open invoice tasks for one assignee'], ['rina collect [vendor | site N | PO | today]', 'Rina collects Reception jobs to your tray'], ['rina return today\'s to hafiz', 'Sends today\'s collected ones back (asks Yes)'],
+  if (isSuperNow() && !GUEST) L.push(['hafiz drawer', 'Shows invoice entries Hafiz recorded at Reception'], ['open batch', 'Searches POs and adds exact invoice rows to your running list'], ['add PO 66447 to batch', 'Adds selected invoices to your running list'], ['batch list', 'Reviews the Batch and Summary lists'], ['start summary printing', 'Prints reviewed and saved summary notes'], ['prepare summary for PO 66447', 'Reviews eligible invoices for SUM'], ['review next summary', 'Review invoices outside saved summary groups'], ['Rafi collect summary notes', 'Open Rafi’s review list for For Summary or CEO Approval groups'], ['print today’s summary notes', 'Reviews notes dated today in For Summary or CEO Approval'], ['print summary notes', 'Opens the CEO Approval summary print list'], ['move PO 66447 from SRV Done to In Process', 'Reviews matching invoice rows for Batch Entry'], ['admin tasks', 'Shows open invoice tasks across assignees'], ["show Awais's tasks", 'Shows open invoice tasks for one assignee'], ['rina collect [vendor | site N | PO | today]', 'Rina collects Reception jobs to your tray'], ['rina return today\'s to hafiz', 'Sends today\'s collected ones back (asks Yes)'],
     ['reassign returned to <name>', 'Moves returned entries to that person (asks Yes)'], ['find <vendor | site N | person | PO>', 'Searches every cabinet'], ['call rina / sami / rafi / ana', 'Calls a bot to your office'],
     ['under review csv', 'Downloads the saved Under Review list'], ['which po do i need to pull', 'PO Pull Out check']);
   return '<b>You can type:</b><br>' + L.map(([c, d]) => `<code>${esc(c)}</code> · ${esc(d)}`).join('<br>');
@@ -1458,6 +1482,7 @@ async function command(txt) {
     else if (!openMyDesk()) log('My Desk is not loaded yet. Press Refresh on the page.');
     return;
   }
+  if (/^(?:review|prepare) next summary(?: set)?[.!?]*$/i.test(s)) { reviewNextSummary(); return; }
   const todaySummary = /^(?:print today['’]?s summary notes?|print summary notes?(?: (?:list )?made)? today)[.!?]*$/i.test(s);
   const activeSummary = /^(?:(?:rafi[ ,]+)?(?:print (?:waiting|saved|pending)|collect) summary notes?|print (?:those|the) summary notes? you have|review summary notes?)[.!?]*$/i.test(s);
   if (activeSummary || todaySummary || /^print summary notes?[.!?]*$/i.test(s)) {
@@ -2365,6 +2390,7 @@ function botsHtml() {
   if (B.name === 'Sami' && runWaiting().length) acts.push(`<button type="button" class="iba-off-sm" data-bt="check">Check PDFs now</button>`);
   if (B.name === 'Rafi') acts.push(
     `<button type="button" class="iba-off-sm" data-bt="rafi-summary">Summary notes (${waitingSummaryCount()})</button>`,
+    `<button type="button" class="iba-off-sm" data-bt="rafi-cycle">${summaryReviewDate().due ? 'Summary review due today' : 'Review next summary'}</button>`,
     '<button type="button" class="iba-off-sm" data-bt="rtp">Ready to Print</button>');
   const prof = `<div class="iba-off-prof" style="--c:${c}"><button type="button" class="iba-off-port" data-bt="${B.name === 'Rina' ? 'set' : 'none'}" title="${B.name === 'Rina' ? 'Open the Under Review set' : esc(B.name)}">${faceUrl(B.name) ? `<img src="${faceUrl(B.name)}" alt="">` : botFace(c)}</button><div><h4>${B.name === 'Rina' ? `<button type="button" class="iba-off-link" data-bt="set">${esc(B.name)}</button>` : esc(B.name)} <small>${esc(B.tag)}</small></h4><div class="iba-off-role">${esc(BOTROLE[B.name] || B.role)}</div><span class="iba-off-live"><i></i>LIVE · <span data-bot="${esc(B.name)}">${esc(btStatus(B.name))}</span></span><div class="iba-off-acts">${acts.join('')}</div></div></div>`;
   // Needs your answer: what any bot is waiting on you for
@@ -2429,6 +2455,7 @@ async function btAction(act) {
   if (act === 'check') { log('<b>Rina</b> checks the INVOICE folder now.'); return setTick(true); }
   if (act === 'collect') { rinaCollect(true); paintBots(true); return; }
   if (act === 'call') { const B = BOTS.find((b) => b.name.toLowerCase() === btSel) || BOTS[0]; command('call ' + B.name); return; }
+  if (act === 'rafi-cycle') return reviewNextSummary();
   if (act === 'rafi-summary') return command('print waiting summary notes');
   if (act === 'rtp') return openRtp();
   if (act === 'desk') { const m = staff.find((p) => p.me); if (m) openPersonDesk(m); return; }
