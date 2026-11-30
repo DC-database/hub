@@ -942,9 +942,14 @@ async function loadInvoicesByNoteIndex(note, options = {}) {
         }
     } catch (_) {}
 
+    // The Office's saved copy can contain rows missing from the note index.
+    // Use it only to discover candidate IDs. Every candidate still gets an exact live check.
+    const officeCandidates = (window.ibaOfficeData?.rows?.() || [])
+        .filter(inv => strictFresh && imNoteIndexIsExactNote(inv, text))
+        .map(inv => ({ po: inv.po, invoiceKey: inv.key }));
     const refs = await loadInvoiceNoteRefs(text);
     const candidateMap = new Map();
-    [...memoryCandidates, ...refs].forEach(r => {
+    [...memoryCandidates, ...officeCandidates, ...refs].forEach(r => {
         const po = imNormalizeIndexText(r && r.po);
         const invoiceKey = imNormalizeIndexText((r && (r.invoiceKey || r.key)) || '');
         if (po && invoiceKey) candidateMap.set(`${po}::${invoiceKey}`, { po, invoiceKey });

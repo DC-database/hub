@@ -326,12 +326,21 @@
         try {
             const [known, approvals, activeNotes] = await check(Promise.all([names(false), reviewSaved ? null : ceoNotes(), refreshActive(activeOnly).catch(() => null)]));
             all = known;
-            if (activeOnly && !activeNotes) throw new Error('Could not load active summary notes.');
-            if (activeOnly) {
+            const officeRows = window.ibaOfficeData?.rows?.() || [];
+            if (activeOnly && !activeNotes && !officeRows.length) throw new Error('Could not load active summary notes.');
+            const candidates = new Map();
+            if (reviewSaved) {
+                for (const note of activeNotes || []) candidates.set(note.toLowerCase(), note);
+                for (const row of officeRows) {
+                    if (!/^(for summary|ceo approval)$/i.test(String(row.status || '').trim())) continue;
+                    const note = String(window.ibaSumNoteOf?.(row) || '').trim();
+                    if (note) candidates.set(note.toLowerCase(), note);
+                }
                 const knownKeys = new Set(all.map(n => n.text.toLowerCase()));
-                all = all.concat(activeNotes.filter(text => !knownKeys.has(text.toLowerCase())).map(text => noteObj(text, noteMeta())));
+                const meta = noteMeta();
+                all = all.concat([...candidates].filter(([key]) => !knownKeys.has(key)).map(([, text]) => noteObj(text, meta)));
             }
-            ceo = reviewSaved ? await check(savedPrintGroups(all, todayOnly, activeNotes, progress, signal)) : approvals;
+            ceo = reviewSaved ? await check(savedPrintGroups(all, todayOnly, [...candidates.values()], progress, signal)) : approvals;
         } catch (error) {
             console.warn('[IBA summary] list unavailable', error);
             if (win === dialog) body.textContent = signal.aborted ? 'Loading timed out. Close this window and reopen Rafi’s Summary notes to retry.' : 'Could not read the summary notes. Try again.';
