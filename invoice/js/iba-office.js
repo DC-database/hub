@@ -44,7 +44,6 @@ root.innerHTML = `
     <button type="button" data-act="mydesk" class="iba-off-mydesk" title="Everything under your name: approve, SRV Done, transfers">My Desk</button>
     <button type="button" data-act="iris" class="iba-off-iris" title="Open IRIS on top of the office">IRIS</button>
     <button type="button" data-act="refresh" title="Read the latest changes">Refresh</button>
-    <button type="button" data-act="away" class="iba-off-away" title="Lunch, toilet, meeting or out: the office shows you are away">I'm in</button>
     <button type="button" data-act="setup" title="Put people in rooms">Setup</button>
     <button type="button" data-act="close" class="iba-off-x">Close</button>
   </div>
@@ -59,7 +58,34 @@ root.innerHTML = `
     </form>
   </div>
   <aside class="iba-off-side">
-    <section class="iba-off-bt"><div class="iba-off-bt-tabs"><button type="button" class="on" data-bt-tab="bots">Bot tasks</button><button type="button" data-bt-tab="me">IRWIN · my prints</button></div><div class="iba-off-bt-body"></div></section>
+    <section class="iba-off-bt">
+    <div class="iba-off-bt-tabs"><button type="button" class="on" data-bt-tab="bots">Bot tasks</button><button type="button" data-bt-tab="me">IRWIN · my prints</button><button type="button" data-act="away" class="iba-off-away" title="Set your office availability">I'm in</button></div>
+    <details class="iba-off-settings">
+      <summary><span aria-hidden="true">⚙</span> Office settings</summary>
+      <div class="iba-off-settings-actions">
+        <button type="button" data-office-control="me">My office</button>
+        <button type="button" data-office-control="mydesk">My Desk</button>
+        <button type="button" data-office-control="all">Whole office</button>
+        <button type="button" data-office-control="iris">IRIS</button>
+        <button type="button" data-office-control="refresh">Refresh</button>
+        <button type="button" data-office-control="build">Build</button>
+        <button type="button" data-office-control="setup">Setup</button>
+        <label class="iba-off-quality">Graphics
+          <select data-office-quality aria-label="Graphics quality">
+            <option value="performance">Performance</option>
+            <option value="high">High</option>
+          </select>
+        </label>
+        <label class="iba-off-quality">View
+          <select data-office-view aria-label="Office view">
+            <option value="realistic">Realistic</option>
+            <option value="classic">Classic</option>
+          </select>
+        </label>
+      </div>
+    </details>
+    <button type="button" class="iba-off-sm iba-off-panel-close" data-act="close">Close office</button>
+    <div class="iba-off-bt-body"></div></section>
     <details class="iba-off-cabs"><summary>In the cabinets</summary><div class="iba-off-sum"></div></details>
     <section><h3>Office log</h3><ul class="iba-off-feed"></ul></section>
   </aside>
@@ -67,6 +93,43 @@ root.innerHTML = `
 <div class="iba-off-pop" hidden><div class="iba-off-box" role="dialog" aria-modal="true"><button type="button" class="iba-off-popx">Close</button><h3></h3><p></p><div class="iba-off-popb"></div></div></div>`;
 document.body.appendChild(root);
 const Q = (s) => root.querySelector(s);
+const officeSettings = Q('.iba-off-settings');
+officeSettings.addEventListener('click', (event) => {
+  const action = event.target.closest('[data-office-control]')?.dataset.officeControl;
+  if (!action || root.hidden || (!isSuperNow() && !['me', 'looks', 'close'].includes(action))) return;
+  if (action === 'build' && root.classList.contains('iba-real')) {
+    if (window.ibaOfficeReal?.api()?.openRealBuild()) officeSettings.open = false;
+    else log('Realistic Build is not ready yet.');
+    return;
+  }
+  const control = action === 'build' ? Q('.iba-off-ctrl .iba-off-build')
+    : action === 'looks' ? Q('.iba-off-ctrl .iba-off-looks') : Q('.iba-off-ctrl [data-act="' + action + '"]');
+  if (control) { officeSettings.open = false; control.click(); }
+});
+officeSettings.addEventListener('toggle', () => {
+  const graphics = window.ibaOfficeReal;
+  const quality = Q('[data-office-quality]');
+  const mode = graphics?.quality?.();
+  const view = Q('[data-office-view]');
+  const activeView = graphics?.view?.();
+  view.disabled = !activeView;
+  if (activeView) view.value = activeView;
+  quality.disabled = !mode || activeView === 'classic';
+  if (mode) quality.value = mode;
+  Q('[data-office-control="build"]').disabled = root.classList.contains('iba-real')
+    ? !graphics?.api()?.openRealBuild : !Q('.iba-off-ctrl .iba-off-build');
+});
+Q('[data-office-quality]').addEventListener('change', (event) => {
+  if (isSuperNow() && !root.hidden) window.ibaOfficeReal?.setQuality(event.target.value);
+});
+Q('[data-office-view]').addEventListener('change', (event) => {
+  if (!isSuperNow() || root.hidden) return;
+  const graphics = window.ibaOfficeReal;
+  if (!graphics) return;
+  if (event.target.value === 'classic') graphics.off();
+  else graphics.on();
+  officeSettings.open = false;
+});
 let GUEST = false, myWork = null, mwAt = 0, mwQ = '', mwCab = null, mwBusy = false;
 let mwShown = [], guestLogged = false; // p172 guest office (see openGuest)
 let officeTheme = 'clean'; // p159 (martin): Pixel office switched off for now, Clean · Walnut only
@@ -127,7 +190,7 @@ const ROOMS=[
   {id:'log',name:'Logistics',x:23,y:10,w:4,h:6,floor:'#4B5D7A',kind:'carpet',wall:'glass'},
   {id:'archive',name:'Archive',x:27,y:10,w:5,h:6,floor:'#B7BEC6',kind:'tile',wall:'solid'},
   {id:'acc',name:'Accounts',x:0,y:10,w:8,h:6,floor:'#C9935A',kind:'wood',wall:'glass'},
-  {id:'spB',name:'Spare room',x:0,y:16,w:8,h:3,floor:'#4A4F5E',kind:'carpet',wall:'glass'},
+  {id:'spB',name:'Architect & Designer',x:0,y:16,w:8,h:3,floor:'#4A4F5E',kind:'carpet',wall:'glass'},
   {id:'hrd',name:'HR',x:0,y:19,w:8,h:5,floor:'#4E5A6E',kind:'carpet',wall:'frost'},
   {id:'site',name:'Site room',depts:['Site DC','QS · Head Draftsman'],x:34,y:10,w:8,h:7,floor:'#A9824F',kind:'wood',wall:'glass'},
   {id:'wh',name:'Warehouse',x:34,y:17,w:8,h:3,floor:'#B7BEC6',kind:'tile',wall:'solid'},
@@ -157,7 +220,7 @@ const WALLS=(()=>{const edges=new Map();
   ROOMS.forEach((r)=>{if(r.id==='plaza')return;const d=ROOM_DOORS[r.id]||{},kd=r.wall||'solid';
     for(let x=r.x;x<r.x+r.w;x++){if(r.y>0)put('h',r.y,x,(d.N||[]).includes(x),kd);if(r.y+r.h<GH)put('h',r.y+r.h,x,(d.S||[]).includes(x),kd);}
     for(let y=r.y;y<r.y+r.h;y++){if(r.x>0)put('v',r.x,y,(d.W||[]).includes(y),kd);if(r.x+r.w<GW)put('v',r.x+r.w,y,(d.E||[]).includes(y),kd);}});
-  for(let y=0;y<3;y++)put('v',3,y,y===1,null,1);for(let x=0;x<3;x++)put('h',3,x,false,null,1); // the MD's private toilet (toilet + sink)
+  for(let y=0;y<2;y++)put('v',6,y,false,null,1);for(let x=6;x<8;x++)put('h',2,x,x===7,null,1); // compact MD WC, door toward the office entrance
   edges.forEach((e)=>{if(e.g)return;const ks=e.kinds;e.g=ks.length>1?(ks.some((q)=>q!=='glass')?1:2):(ks[0]==='glass'?2:ks[0]==='frost'?3:1);});
   const lines=new Map();edges.forEach((e)=>{const key=e.k+'|'+e.line+'|'+e.g;if(!lines.has(key))lines.set(key,[]);lines.get(key).push(e);});
   const out=[];lines.forEach((list)=>{list.sort((a,b)=>a.c-b.c);let run=null;list.forEach((e)=>{if(run&&e.c===run.end){run.end++;if(e.open)run.doors.push(e.c);}else{if(run)out.push(run);run={k:e.k,line:e.line,g:e.g,start:e.c,end:e.c+1,doors:e.open?[e.c]:[]};}});if(run)out.push(run);});
@@ -184,9 +247,9 @@ const RUG=(x,y,w,d)=>F({x,y,w,d,h:1,col:'#3C4A66',t:'rug',block:false});
 const BOOKS=(x,y,w,d,face)=>F({x,y,w,d,h:62,col:'#6B4A2E',t:'books',face});
  // Managing Director (north-west corner): desk facing his door, two visitor chairs, sofa + table, books, his cabinet,
  // and his private toilet in the window corner (toilet + sink behind a solid wall).
-F({x:4,y:4,w:3,d:1,h:24,col:'#7A4A2A',t:'exec'});BOOKS(4,0,2,1,'S');CAB(7,0,'S');
+F({x:1,y:2,w:3,d:1,h:24,col:'#7A4A2A',t:'exec'});BOOKS(3,0,1,1,'S');CAB(4,0,'S');
 RUG(0,4,3,4);F({x:0,y:5,w:1,d:3,h:16,col:'#7152A3',t:'sofa',face:'E'});F({x:1,y:6,w:1,d:1,h:12,col:'#E9E2D2',t:'table'});PLANT(3,7);
-F({x:1,y:0,w:1,d:1,h:26,col:'#E6EAEE',t:'sink',face:'S'});F({x:0,y:1,w:1,d:1,h:22,col:'#F4F6F8',t:'toilet',face:'E'});F({x:0,y:0,w:3,d:3,h:1,col:'#DCE7EE',t:'tilefloor',block:false});
+F({x:6,y:0,w:1,d:1,h:26,col:'#E6EAEE',t:'sink',face:'S'});F({x:7,y:0,w:1,d:1,h:22,col:'#F4F6F8',t:'toilet',face:'S'});F({x:6,y:0,w:2,d:2,h:1,col:'#DCE7EE',t:'tilefloor',block:false});
  // COO, Project Director, MEP Manager, Finance Manager: the same private office (desk facing the door, two visitor
  // chairs, cabinet, books, plants).
 [['coo',8],['pd',14],['spA',30],['fin',36]].forEach(([id,X])=>{F({x:X+2,y:3,w:3,d:1,h:24,col:'#8A5A35',t:'exec'});CAB(X+5,0,'S');BOOKS(X,0,1,2,'E');PLANT(X,6);PLANT(X+5,6);});
@@ -243,11 +306,29 @@ F({x:13,y:19,w:1,d:3,h:16,col:'#7152A3',t:'sofa',face:'E'});F({x:28,y:19,w:1,d:3
 F({x:33,y:9,w:1,d:1,h:30,col:'#E0E6EC',t:'cooler',face:'W'}); // water dispenser in the north corridor
 // ---------- path finding ----------
 function walkable(x,y){return x>=0&&y>=0&&x<GW&&y<GH&&!blocked.has(tk(x,y));}
-function findPath(from,to){const s=tk(from[0],from[1]),g=tk(to[0],to[1]);if(s===g)return [];
+window.ibaOfficeWalkTo = (x, y) => {
+  if (root.hidden || !isSuperNow() || !root.classList.contains('iba-real') || !Number.isInteger(x) || !Number.isInteger(y)) return false;
+  const model = window.ibaOfficeReal?.api();
+  const canWalk = (tx, ty) => walkable(tx, ty) && !model?.blocksRealFurniture(tx + .5 - GW / 2, ty + .5 - GH / 2);
+  if (!canWalk(x, y)) return false;
+  const me = staff.find((person) => person.me);
+  if (!me || me.hidden || me.inside === false || me.path.length) return false;
+  let previous = [Math.round(me.x), Math.round(me.y)];
+  const path = findPath(previous, [x, y], canWalk);
+  if (!path.length) return false;
+  for (const step of path) {
+    const adjacent = Math.abs(step[0] - previous[0]) + Math.abs(step[1] - previous[1]) === 1;
+    if (!adjacent || !canWalk(...step) || blockedEdge.has(edgeKey(tk(...previous), tk(...step)))) return false;
+    previous = step;
+  }
+  me.path = path;
+  return true;
+};
+function findPath(from,to,canWalk=walkable){const s=tk(from[0],from[1]),g=tk(to[0],to[1]);if(s===g)return [];
   const q=[from],prev=new Map([[s,null]]);
   while(q.length){const [x,y]=q.shift();const k=tk(x,y);if(k===g)break;
     for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,nk=tk(nx,ny);
-      if(prev.has(nk))continue;if(!walkable(nx,ny)&&nk!==g)continue;if(blockedEdge.has(edgeKey(k,nk)))continue;prev.set(nk,k);q.push([nx,ny]);}}
+      if(prev.has(nk))continue;if(!canWalk(nx,ny)&&nk!==g)continue;if(blockedEdge.has(edgeKey(k,nk)))continue;prev.set(nk,k);q.push([nx,ny]);}}
   if(!prev.has(g))return [to];const out=[];let k=g;while(k&&k!==s){out.unshift(k.split(',').map(Number));k=prev.get(k);}return out;}
 // ---------- static layer ----------
 const st=document.createElement('canvas');st.width=CW*DPR;st.height=CH*DPR;const sc=st.getContext('2d');sc.scale(DPR,DPR);
@@ -474,7 +555,7 @@ const MEET_SEATS = [[22, 2, 'S'], [23, 2, 'S'], [24, 2, 'S'], [25, 2, 'S'], [26,
 const SEATS = {
   rec: [[17, 29, 'S']], // Hafiz; Rina (bot) has the 2nd chair at the same front desk
   log: [[24, 11, 'S'], [25, 11, 'S'], [24, 13, 'N'], [25, 13, 'N']],
-  me: [[1, 30, 'E']], md: [[5, 3, 'S']], spA: [[33, 2, 'S']], fin: [[39, 2, 'S']], coo: [[11, 2, 'S']], pd: [[17, 2, 'S']],
+  me: [[1, 30, 'E']], md: [[2, 1, 'S']], spA: [[33, 2, 'S']], fin: [[39, 2, 'S']], coo: [[11, 2, 'S']], pd: [[17, 2, 'S']],
   acc: [[2, 11, 'S'], [3, 11, 'S'], [4, 11, 'S'], [2, 13, 'N'], [3, 13, 'N'], [4, 13, 'N']],
   hr: [[40, 22, 'W'], [36, 21, 'S'], [37, 21, 'S'], [36, 23, 'N'], [37, 23, 'N']], // lead, team of 3, architect
   site: [[36, 11, 'S'], [37, 11, 'S'], [36, 13, 'N'], [37, 13, 'N'], [39, 11, 'S'], [40, 11, 'S'], [39, 13, 'N'], [40, 13, 'N'], [36, 14, 'S'], [37, 14, 'S'], [36, 16, 'N'], [37, 16, 'N'], [40, 15, 'W']], // 8 Site DC, 4 QS, head draftsman
@@ -640,7 +721,7 @@ const CABS = [
   { id: 'me', at: [0, 27], title: 'Your office · For Approval', st: ['For Approval'] },
   { id: 'rtp', at: [3, 33], rtp: true, title: 'Printer · Ready to Print' },
   { id: 'print', at: [-1, -1], printer: true, title: 'Print basket' },
-  { id: 'md', at: [7, 0], title: 'Managing Director · CEO Approval', st: ['CEO Approval'] },
+  { id: 'md', at: [4, 0], title: 'Managing Director · CEO Approval', st: ['CEO Approval'] },
   { id: 'acc', at: [0, 11], title: 'Accounts · With Accounts', st: ['With Accounts'] },
   { id: 'rep', at: [0, 15], title: 'Accounts · Reports', st: ['Report', 'Report Approval'] },
   { id: 'coo', at: [13, 0], title: 'COO office · In Process', st: ['In Process'] },
@@ -870,7 +951,7 @@ function renderRows(q) {
   const MAX = 150; const shown = pick.slice(0, MAX); popShown = shown;
   Q('.iba-off-cnt').textContent = (t ? `${pick.length} found in ${list.length}` : recent ? `${pick.length} changed today or yesterday · ${list.length} in this cabinet · type to search them all` : `${list.length} in total`) + (pick.length > MAX ? ` · showing the newest ${MAX}` : '');
   Q('.iba-off-rows').innerHTML = shown.length ? `<table><thead><tr><th>PO</th><th>Invoice</th><th>Vendor</th><th>Site</th><th>Value</th><th>Status</th><th>Attention</th><th></th></tr></thead><tbody>${shown.map((r) => { const pi = poInfo(r.po, r);
-    return `<tr><td><b>${esc(r.po)}</b></td><td>${esc(r.invNumber || r.key)}</td><td>${esc(pi.vendor || '')}</td><td>${esc(pi.site)}</td><td class="n">${esc(money(r.invValue))}</td><td><span class="iba-off-st">${esc(r.status || '')}</span></td><td>${esc(r.attention || '')}</td><td class="iba-off-acts">${pdfBtns(r, shown.indexOf(r))}<button type="button" class="iba-off-open" data-po="${esc(r.po)}">Open</button></td></tr>`; }).join('')}</tbody></table>`
+    return `<tr><td><b>${esc(r.po)}</b></td><td>${esc(r.invNumber || r.key)}</td><td>${esc(pi.vendor || '')}</td><td>${esc(pi.site)}</td><td class="n">${esc(money(r.invValue))}</td><td><span class="iba-off-st">${esc(r.status || '')}</span></td><td>${esc(r.attention || '')}</td><td class="iba-off-acts">${r.receptionHistory ? esc(r.releaseDate || (r.timestamp ? new Date(r.timestamp).toLocaleDateString("en-GB", { timeZone: "Asia/Qatar" }) : "")) : `${pdfBtns(r, shown.indexOf(r))}<button type="button" class="iba-off-open" data-po="${esc(r.po)}">Open</button>`}</td></tr>`; }).join('')}</tbody></table>`
     : `<div class="iba-off-empty">${t ? 'Nothing found.' : recent ? 'Nothing changed today or yesterday. Type above to search the whole cabinet.' : 'Nothing here right now.'}</div>`;
 }
 // p165 (martin): INV / SRV / LPO in every cabinet list, same PDF panel as the info robot (js/iba-1800-pdfpanel.js)
@@ -878,12 +959,12 @@ let popShown = [];
 const hasPdf = (n) => { const t = String(n || '').trim(); return !!t && !/^nil$/i.test(t); };
 function pdfBtns(r, i) {
   if (!window.ibaPdfPanel) return '';
-  const b = (k, ok, tip) => `<button type="button" class="iba-off-pdf" data-pv="${k}" data-ri="${i}"${ok ? '' : ` disabled title="${tip}"`}>${k}</button>`;
-  return b('INV', hasPdf(r.invName), 'No invoice PDF name yet') + b('SRV', hasPdf(r.srvName), 'No SRV PDF name yet') + b('LPO', !!r.po, '');
+  const b = (k, ok) => (k === "INV" || ok) ? `<button type="button" class="iba-off-pdf" data-pv="${k}" data-ri="${i}"${ok ? '' : ' disabled title="No invoice scan"'}>${k}</button>` : '';
+  return b('INV', hasPdf(r.invName)) + b('SRV', hasPdf(r.srvName)) + b('LPO', !!r.po);
 }
 function openPdf(btn) {
   const r = popShown[+btn.dataset.ri]; if (!r || !window.ibaPdfPanel) return; const k = btn.dataset.pv, pi = poInfo(r.po, r);
-  if (k === 'LPO' && !window.ibaPdfPanel.inPanel('LPO')) { if (window.ibaFindLpo && window.ibaFindLpo.open) window.ibaFindLpo.open(String(r.po)); return; }
+
   window.ibaPdfPanel.open({ kind: k, name: k === 'INV' ? r.invName : k === 'SRV' ? r.srvName : '', po: r.po, site: pi.site, invEntryID: r.invEntryID || '', title: `${k} · PO ${r.po}${r.invNumber ? ' · ' + r.invNumber : ''}` });
 }
 let officeReportRequest = 0;
@@ -993,6 +1074,37 @@ function openRecords(po) {
   if (nav) nav.click();
   setTimeout(() => { const inp = document.getElementById('im-reporting-search'); if (inp) { inp.value = po; inp.dispatchEvent(new Event('input', { bubbles: true })); const b = document.getElementById('im-reporting-search-btn'); if (b) b.click(); } }, 600);
 }
+async function openHafizDrawer(button) {
+  if (GUEST || !isSuperNow() || button?.disabled) return;
+  if (button) button.disabled = true;
+  const isHafizInvoice = job => job && job.for === 'Invoice' && !job.archived &&
+    /(?:^|[^a-z])hafiz(?:$|[^a-z])/i.test(String(job.enteredBy || ''));
+  try {
+    let jobs = await window.ibaJobsFromPocketWhere?.(isHafizInvoice);
+    if (!jobs) {
+      const db = mainDb();
+      if (!db) throw new Error('WorkDesk Job Records are unavailable.');
+      jobs = (await db.ref('job_entries').orderByChild('for').equalTo('Invoice').once('value')).val() || {};
+    }
+    if (root.hidden || GUEST || !isSuperNow() || (button && (!button.isConnected || Q('.iba-off-pop').hidden))) return;
+    const received = Object.entries(jobs).filter(([, job]) => isHafizInvoice(job)).map(([key, job]) => ({
+      po: String(job.po || '').trim(), key, invNumber: job.ref || '', invValue: job.amount || '',
+      status: job.convertedToInvoice ? 'Converted to Invoice' : job.remarks || job.status || 'New Entry',
+      attention: job.attention || '', site_name: job.site || '', vendor_name: job.vendorName || job.vendor || '',
+      timestamp: Number(job.timestamp) || 0, releaseDate: job.jobRecordDateEntered || job.dateEntered || job.date || '', receptionHistory: true
+    })).sort((a, b) => dateOf(b) - dateOf(a));
+    showList('Reception · Hafiz drawer',
+      received.length ? 'Invoice entries recorded by Hafiz, newest first. Search by PO, invoice, vendor or status.' : 'No invoice entries recorded by Hafiz were found.',
+      received, false);
+    const back = document.createElement('button');
+    back.type = 'button'; back.className = 'iba-off-sm'; back.textContent = 'Back to Reception';
+    back.addEventListener('click', () => openCab(CABS.find(c => c.jobs)));
+    Q('.iba-off-popb').prepend(back);
+  } catch (error) {
+    log('Could not open Hafiz’s Reception drawer. Check the connection and try again.');
+    console.warn('Office: Hafiz drawer failed', error);
+  } finally { if (button) button.disabled = false; }
+}
 function openCab(c) {
   if (GUEST) { if (c.st) { mwCab = c; paintMyWork(true); log(`<b>${esc(c.title.split('·').pop().trim())}</b>: ${cabNewN[CABS.indexOf(c)] || 0} of your tasks are in this step.`); } else log('That cabinet is Irwin\'s.'); return; } // p172
   if (c.rtp) return openRtp();
@@ -1002,7 +1114,16 @@ function openCab(c) {
     return;
   }
   if (c.tray) return openTray();
-  if (c.jobs) return showList(c.title, 'Reception entries waiting to become invoices. Rina collects them to your desk Sunday to Wednesday 4:00-4:30 PM and Thursday 1:00-1:30 PM (Qatar time) while the Office is open, or when you press Collect now on her card. The ones she is not sure about stay here.', cabRows(c), false);
+  if (c.jobs) {
+    showList(c.title, 'Reception entries waiting to become invoices. Open the Hafiz drawer to see invoice entries he recorded.', cabRows(c), false);
+    if (isSuperNow()) {
+      const drawer = document.createElement('button');
+      drawer.type = 'button'; drawer.className = 'iba-off-sm'; drawer.textContent = 'Hafiz drawer';
+      drawer.addEventListener('click', () => openHafizDrawer(drawer));
+      Q('.iba-off-popb').prepend(drawer);
+    }
+    return;
+  }
   showList(c.title, 'Shows what changed today and yesterday. Search finds anything in this cabinet. Read only.', cabRows(c), true);
   log(`Opened the cabinet: <b>${esc(c.title)}</b>.`);
 }
@@ -1085,6 +1206,229 @@ function findAny(term, bot) {
 }
 function findBot(s) { s = s.toLowerCase().trim(); const m = s.match(/bot\s*(\d)/); if (m) return BOTS[+m[1] - 1]; return BOTS.find((b) => s.includes(b.name.toLowerCase())); }
 // p176: My Desk (js/iba-desk.js) over the office; returns false when it is not loaded
+async function openInvoiceTransition(command) {
+  if (!isSuperNow() || GUEST) { log('Only Super Admins can prepare invoice status changes.'); return; }
+  const [, numbers, from, to] = command;
+  const source = norm(from) === 'approve' ? 'approved' : norm(from);
+  const target = norm(to) === 'in process' ? 'In Process' : 'CEO Approval';
+  if (!(source === 'in process' ? target === 'CEO Approval' : target === 'In Process')) {
+    log('Use SRV Done or Approved to In Process, or In Process to CEO Approval.');
+    return;
+  }
+  const pos = new Set(numbers.match(/\d+/g));
+  const matches = rows.filter(r => pos.has(String(r.po)) && norm(r.status) === source);
+  if (!matches.length) { log('No invoices with that current status were found for those POs.'); return; }
+  reviewOfficeBatch(matches, `Review invoices for ${target}`,
+    'Check the invoice numbers below. Open Batch Entry to set Status and Attention before saving.',
+    `Check the rows, set ${target} and Attention, then save.`);
+}
+const invoiceQueue = new Map();
+const queueKey = r => JSON.stringify([String(r.po), String(r.key)]);
+const summaryEligible = r => ['srv done', 'in process', 'for summary'].includes(norm(r.status));
+function openBatchPicker() {
+  if (!isSuperNow() || GUEST) { log('The invoice batch list is available to Super Admins.'); return; }
+  hidePop();
+  Q('.iba-off-pop h3').textContent = 'Open batch';
+  Q('.iba-off-pop p').textContent = 'Search an exact PO and add the invoice rows you need. Search the next PO when ready.';
+  const body = Q('.iba-off-popb');
+  body.innerHTML = '<form class="iba-off-search"><input type="search" inputmode="numeric" aria-label="PO number" placeholder="PO number" required><button type="submit" class="iba-off-sm">Search</button><button type="button" class="iba-off-sm" data-batch-review></button></form><p role="status" data-batch-feedback></p><div data-batch-results></div>';
+  const form = body.querySelector('form');
+  const input = form.querySelector('input');
+  const review = form.querySelector('[data-batch-review]');
+  const feedback = body.querySelector('[data-batch-feedback]');
+  const results = body.querySelector('[data-batch-results]');
+  function updateCount() { review.textContent = 'Review batch list (' + invoiceQueue.size + ')'; }
+  updateCount();
+  review.addEventListener('click', () => openInvoiceQueue());
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (!isSuperNow() || GUEST) return;
+    results.replaceChildren();
+    const po = input.value.trim().replace(/^po\s*#?\s*/i, '');
+    if (!/^\d+$/.test(po)) { feedback.textContent = 'Enter a PO number.'; return; }
+    const matches = rows.filter(r => String(r.po) === po && !CLOSED.test(String(r.status || '').trim()));
+    feedback.textContent = matches.length ? `${matches.length} open invoice(s) for PO ${po}.` : `No open invoices found for PO ${po}.`;
+    for (const row of matches) {
+      const item = document.createElement('div');
+      item.className = 'iba-off-trayhead';
+      const label = document.createElement('span');
+      const amount = money(row.invValue);
+      label.textContent = [row.invNumber || row.invEntryID || row.key, poInfo(row.po, row).vendor,
+        amount && 'QAR ' + amount, row.status, row.attention && 'Attention: ' + row.attention].filter(Boolean).join(' · ');
+      const add = document.createElement('button');
+      add.type = 'button'; add.className = 'iba-off-sm';
+      const key = queueKey(row);
+      const update = () => {
+        add.disabled = invoiceQueue.has(key);
+        add.textContent = add.disabled ? 'Added' : 'Add';
+      };
+      update();
+      add.addEventListener('click', () => {
+        if (!isSuperNow() || GUEST || invoiceQueue.has(key)) return;
+        invoiceQueue.set(key, { row, summary: false });
+        update(); updateCount();
+        feedback.textContent = 'Added ' + (row.invNumber || row.invEntryID || row.key) + '.';
+      });
+      item.append(label, add);
+      results.append(item);
+    }
+    input.select();
+  });
+  Q('.iba-off-pop').hidden = false;
+  input.focus();
+}
+function openInvoiceQueue() {
+  if (!isSuperNow() || GUEST) { log('The invoice batch list is available to Super Admins.'); return; }
+  const entries = [...invoiceQueue.values()];
+  const regular = entries.filter(e => !e.summary);
+  const summaries = entries.filter(e => e.summary);
+  showList('Invoice batch list', 'Add invoices from several PO searches, then choose the next step.', entries.map(e => e.row), false);
+  const panel = document.createElement('div');
+  Q('.iba-off-popb').prepend(panel);
+  const button = (parent, title, action) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'iba-off-sm'; b.textContent = title;
+    b.addEventListener('click', async () => {
+      if (!isSuperNow() || GUEST || panel.dataset.busy) return;
+      panel.dataset.busy = '1'; b.disabled = true;
+      try { await action(); } catch (error) { log(esc(error.message || String(error))); }
+      finally { delete panel.dataset.busy; b.disabled = false; }
+    });
+    parent.append(b);
+  };
+  const section = (title, group) => {
+    const box = document.createElement('fieldset');
+    const label = document.createElement('legend');
+    label.textContent = title + ' (' + group.length + ')';
+    box.append(label);
+    for (const e of group) {
+      const row = document.createElement('div');
+      row.textContent = `PO ${e.row.po} · ${e.row.invNumber || e.row.key} · ${e.row.status} `;
+      if (e.summary || summaryEligible(e.row)) button(row, e.summary ? 'Move to Batch' : 'Move to Summary', () => {
+        e.printedNote = '';
+        e.summary = !e.summary; openInvoiceQueue();
+      });
+      button(row, 'Remove', () => { invoiceQueue.delete(queueKey(e.row)); openInvoiceQueue(); });
+      box.append(row);
+    }
+    panel.append(box);
+    return box;
+  };
+  button(panel, 'Search another PO', openBatchPicker);
+  const batch = section('Batch', regular);
+  if (regular.length) {
+    button(batch, 'Prepare In Process', () => stageInvoiceQueue(regular, 'In Process'));
+    button(batch, 'Prepare CEO Approval', () => stageInvoiceQueue(regular, 'CEO Approval'));
+  }
+  const summary = section('Summary', summaries);
+  if (summaries.length) {
+    button(summary, 'Prepare SUM notes', () => stageInvoiceQueue(summaries, 'summary'));
+    button(summary, 'Start summary printing', () => printInvoiceQueue(summaries));
+    button(summary, 'Prepare printed summaries for CEO Approval', () => stageInvoiceQueue(summaries, 'release'));
+  }
+}
+async function stageInvoiceQueue(entries, action) {
+  const selection = entries.filter(e => action === 'summary' || action === 'release' ||
+    (action === 'In Process' ? ['srv done', 'approved'].includes(norm(e.row.status)) : norm(e.row.status) === 'in process'));
+  if (!selection.length) throw new Error('None of these invoices are eligible for that next step.');
+  if (action === 'release' && selection.some(e => !e.printedNote)) throw new Error('Start printing first and check the paper against the reviewed list.');
+  if (action === 'release' && !window.confirm('Have you checked the printed notes against the invoice list?')) return;
+  if (!window.ibaAddToBatch) throw new Error('Batch Entry is unavailable.');
+  const result = await window.ibaAddToBatch(selection.map(({row, printedNote}) => ({
+    po: row.po, key: row.key, expectedStatus: action === 'release' ? 'For Summary' : row.status,
+    expectedSummaryNote: action === 'release' ? printedNote : undefined
+  })), { officeAction: action });
+  if (result.error) throw new Error(result.error);
+  const staged = (result.added?.length || 0) + (result.already_in_batch?.length || 0);
+  if (!staged) throw new Error('No invoices could be opened. Check their current status and try again.');
+  close();
+  const instruction = action === 'summary' ? 'Check each SUM note and vendor group, then Save as For Summary. Return to AI Office and type start summary printing.' :
+    'Review only the intended rows, set ' + (action === 'release' ? 'CEO Approval' : action) + ' and Attention, then Save.';
+  window.alert(`${staged} invoice(s) in Batch Entry. ${entries.length - staged} not staged. ${instruction}`);
+}
+async function printInvoiceQueue(entries) {
+  if (!entries.length) throw new Error('Add invoices to the Summary list first.');
+  if (!window.ibaSummaryBatch?.printReviewed) throw new Error('Summary printing is unavailable.');
+  entries.forEach(e => { e.printedNote = ''; });
+  const notes = await window.ibaSummaryBatch.printReviewed(entries.map(e => e.row), close);
+  if (notes) entries.forEach(e => { e.printedNote = notes.get(queueKey(e.row)) || ''; });
+}
+function openOfficeBatch(posText, summary) {
+  if (!isSuperNow() || GUEST) { log('Batch Entry is available to Super Admins.'); return; }
+  const pos = new Set(posText.match(/\d+/g));
+  const matches = rows.filter(r => pos.has(String(r.po)) &&
+    (summary ? summaryEligible(r) : !CLOSED.test(String(r.status || '').trim())));
+  if (!matches.length) { log('No matching invoices found for those POs.'); return; }
+  reviewOfficeBatch(matches, summary ? 'Add to Summary list' : 'Add to invoice batch list',
+    'Select the exact invoice rows. You can search another PO and add more to the same list.', '', summary);
+}
+function reviewOfficeBatch(matches, title, note, next, summary) {
+  showList(title, note, matches, false);
+  const choices = document.createElement('fieldset');
+  const legend = document.createElement('legend');
+  legend.textContent = 'Invoices to add';
+  choices.append(legend);
+  const checked = matches.map(r => {
+    const label = document.createElement('label');
+    label.style.display = 'block';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    const vendor = poInfo(r.po, r).vendor;
+    const amount = money(r.invValue);
+    const detail = [`PO ${r.po}`, r.invNumber || r.invEntryID || r.key, vendor, amount && `QAR ${amount}`, r.status, r.attention && `Attention: ${r.attention}`];
+    label.append(input, ' ' + detail.filter(Boolean).join(' · '));
+    choices.append(label);
+    return input;
+  });
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'iba-off-sm';
+  button.textContent = summary === undefined ? 'Add selected to Batch Entry' : 'Add selected to list';
+  button.disabled = true;
+  choices.addEventListener('change', () => { button.disabled = !checked.some(input => input.checked); });
+  Q('.iba-off-popb').prepend(choices, button);
+  button.addEventListener('click', async () => {
+    if (!isSuperNow() || GUEST || button.disabled) return;
+    if (summary !== undefined) {
+      matches.filter((_, i) => checked[i].checked).forEach(row => {
+        const existing = invoiceQueue.get(queueKey(row));
+        if (!existing || summary) invoiceQueue.set(queueKey(row), { row, summary });
+      });
+      openInvoiceQueue();
+      return;
+    }
+    if (!window.ibaAddToBatch) { log('Batch Entry is unavailable.'); return; }
+    button.disabled = true;
+    try {
+      choices.disabled = true;
+      const result = await window.ibaAddToBatch(matches.filter((_, i) => checked[i].checked)
+        .map(r => ({ po: r.po, key: r.key, expectedStatus: r.status })));
+      if (result.error) throw new Error(result.error);
+      const added = result.added?.length || 0, existing = result.already_in_batch?.length || 0;
+      const skipped = result.not_added?.length || 0;
+      if (added || existing) close();
+      const status = `${added} added, ${existing} already in Batch Entry, ${skipped} skipped. ` +
+        (added || existing ? next : 'Refresh and check the current status.');
+      if (added || existing) window.alert(status);
+      else log(esc(status));
+    } catch (error) { log(esc(error.message || String(error))); }
+    finally { choices.disabled = false; button.disabled = !checked.some(input => input.checked); }
+  });
+}
+function openAdminTasks(name) {
+  if (!isSuperNow() || GUEST) { log('Admin tasks are available to Super Admins. Type "my tasks" to see your own work.'); return; }
+  const assignees = Object.keys(byAtt);
+  const query = norm(name);
+  const matches = assignees.includes(query) ? [query] : assignees.filter((person) => person.includes(query));
+  if (query && matches.length !== 1) {
+    log(matches.length ? 'More than one assignee matches. Type the full name.' : 'No open invoice tasks found for ' + esc(name) + '.');
+    return;
+  }
+  const tasks = query ? byAtt[matches[0]] : assignees.flatMap((person) => byAtt[person]);
+  showList(query ? `Active invoice tasks · ${tasks[0].attention}` : 'Admin tasks',
+    'Open invoices with an Attention assignee. Search to narrow the list.',
+    tasks.slice().sort((a, b) => dateOf(b) - dateOf(a)), false);
+}
 function openMyDesk() { if (!window.ibaDesk) return false; window.ibaDesk.open({ inOffice: true }); return true; }
 // p176: My Desk tiles / tools call back into the office (Super Admin only)
 window.ibaOfficeDesk = {
@@ -1096,9 +1440,9 @@ window.ibaOfficeDesk = {
 };
 // p176: "what can I do" = the commands for this person's position (Super Admin gets the bot commands too)
 function helpText() {
-  const L = [['my desk', 'Opens My Desk: everything under your name (approve, SRV Done, transfers)'], ['<word / PO / vendor>', 'Searches your own work']];
+  const L = [['my desk', 'Opens My Desk: everything under your name (approve, SRV Done, transfers)'], ['my tasks / show active jobs', 'Opens the work assigned to you'], ['<word / PO / vendor>', 'Searches your own work']];
   if (reportAllowed()) L.push(['po report 67486', 'A4 report of one PO (history, totals, bar)'], ['vendor report oscar', 'All POs of a vendor, then the open invoices']);
-  if (isSuperNow() && !GUEST) L.push(['rina collect [vendor | site N | PO | today]', 'Rina collects Reception jobs to your tray'], ['rina return today\'s to hafiz', 'Sends today\'s collected ones back (asks Yes)'],
+  if (isSuperNow() && !GUEST) L.push(['hafiz drawer', 'Shows invoice entries Hafiz recorded at Reception'], ['open batch', 'Searches POs and adds exact invoice rows to your running list'], ['add PO 66447 to batch', 'Adds selected invoices to your running list'], ['batch list', 'Reviews the Batch and Summary lists'], ['start summary printing', 'Prints reviewed and saved summary notes'], ['prepare summary for PO 66447', 'Reviews eligible invoices for SUM'], ['print summary notes', 'Opens the CEO Approval summary print list'], ['move PO 66447 from SRV Done to In Process', 'Reviews matching invoice rows for Batch Entry'], ['admin tasks', 'Shows open invoice tasks across assignees'], ["show Awais's tasks", 'Shows open invoice tasks for one assignee'], ['rina collect [vendor | site N | PO | today]', 'Rina collects Reception jobs to your tray'], ['rina return today\'s to hafiz', 'Sends today\'s collected ones back (asks Yes)'],
     ['reassign returned to <name>', 'Moves returned entries to that person (asks Yes)'], ['find <vendor | site N | person | PO>', 'Searches every cabinet'], ['call rina / sami / rafi / ana', 'Calls a bot to your office'],
     ['under review csv', 'Downloads the saved Under Review list'], ['which po do i need to pull', 'PO Pull Out check']);
   return '<b>You can type:</b><br>' + L.map(([c, d]) => `<code>${esc(c)}</code> · ${esc(d)}`).join('<br>');
@@ -1108,6 +1452,34 @@ async function command(txt) {
   // p176 (martin): "what can I do" lists only the commands this person's position allows
   if (/^(?:my desk|open my desk|desk)[.!]*$/i.test(s)) { if (!openMyDesk()) log('My Desk is not loaded yet. Press Refresh on the page.'); return; }
   if (/^(?:what can i do|what i can do|help|commands?|what can i type|what can you do)[?!.]*$/i.test(s)) { log(esc(`You: "${s}"`)); log(helpText()); return; }
+  if (/^(?:show (?:me )?)?(?:my (?:active )?(?:tasks|jobs)|active (?:tasks|jobs))[.!?]*$/i.test(s)) {
+    const self = !GUEST && isSuperNow() && staff.find((person) => person.me);
+    if (self) openPersonDesk(self, true);
+    else if (!openMyDesk()) log('My Desk is not loaded yet. Press Refresh on the page.');
+    return;
+  }
+  if (/^print summary notes?[.!?]*$/i.test(s)) {
+    if (!isSuperNow() || GUEST) { log('Print summary notes is available to Super Admins.'); return; }
+    if (!window.ibaSummaryBatch?.open) { log('Print summary notes is unavailable.'); return; }
+    close();
+    await window.ibaSummaryBatch.open();
+    return;
+  }
+  if (/^open batch[.!?]*$/i.test(s)) { openBatchPicker(); return; }
+  if (/^(?:show |open )?(?:invoice batch list|batch list|summary list)[.!?]*$/i.test(s)) { openInvoiceQueue(); return; }
+  if (/^start (?:printing summary notes|summary printing)[.!?]*$/i.test(s)) {
+    if (!isSuperNow() || GUEST) { log('Summary printing is available to Super Admins.'); return; }
+    try { await printInvoiceQueue([...invoiceQueue.values()].filter(e => e.summary)); }
+    catch (error) { log(esc(error.message || String(error))); }
+    return;
+  }
+  const batch = s.match(/^(add|prepare summary for)\s+pos?\s+(\d+(?:(?:\s*,\s*|\s+and\s+|\s+)\d+)*)(?:\s+to batch(?: entry)?)?[.!?]*$/i);
+  if (batch) { openOfficeBatch(batch[2], norm(batch[1]) !== 'add'); return; }
+  if (/^(?:open |show )?(?:hafiz drawer|hafiz reception)[.!?]*$/i.test(s)) { await openHafizDrawer(); return; }
+  const transition = s.match(/^(?:move|mark)\s+pos?\s+((?:\d+)(?:(?:\s*,\s*|\s+and\s+|\s+)\d+)*)\s+from\s+(srv done|approved?|in process)\s+to\s+(in process|ceo approval)[.!?]*$/i);
+  if (transition) { await openInvoiceTransition(transition); return; }
+  const personTasks = s.match(/^show (.+?)(?:['’]s)? (?:active )?(?:tasks|jobs)[.!?]*$/i);
+  if (personTasks || /^admin tasks[.!?]*$/i.test(s)) { openAdminTasks(personTasks?.[1] || ''); return; }
   const report = s.match(/^(?:po report\s+|(?:make a )?report (?:for )?po\s+)(\d{4,7})[?.]?$/i);
   const vendorReport = s.match(/^(?:vendor report\s+|(?:make a )?report (?:for )?vendor\s+)(.+)$/i);
   if (report || vendorReport) {
@@ -1118,6 +1490,7 @@ async function command(txt) {
   }
   if (GUEST) { mwQ = s; mwCab = null; paintMyWork(true); return; } // p172: guests search their own work
   log(`You: "${esc(s)}"`); const low = s.toLowerCase(); let m;
+  if (window.ibaOfficeInfo?.isReference?.(s)) { window.ibaOfficeInfo.open(s); return; }
   if (/^(?:download my saved under review csv|under review list|under review csv)[.!?]?$/.test(low)) { exportRinaCsv(); return; }
   if (/^(?:which pos? (?:do i need to |should i )?pull|check po pull[- ]out)[?!.]?$/.test(low)) { await checkWaitingPullOut(); return; }
   // p162 (martin): "rina collect", "rina collect po 67486 from reception please", "collect now" = Rina collects now,
@@ -1154,7 +1527,7 @@ Q('#iba-off-in').addEventListener('input', () => { const a = ocApi(); if (a && O
 const CFG_PATH = 'system_settings/office_v1';
 const ROOM_SETUP = ['me', 'md', 'coo', 'pd', 'fin', 'hr', 'hrd', 'acc', 'log', 'rec', 'site', 'wh', 'spA', 'spB'];
 const BASE_NAMES = {}; ROOMS.forEach((r) => { BASE_NAMES[r.id] = r.name; });
-const FIXED_ROOM_NAMES={meet:'Boardroom',rec:'Reception',me:'IRWIN',md:'Managing Director',spA:'MEP Manager',fin:'Finance Manager',coo:'COO office',pd:'Project Director',hr:'Procurement',hrd:'HR',acc:'Accounts',site:'Site room',break:'Lounge'};
+const FIXED_ROOM_NAMES={meet:'Boardroom',rec:'Reception',me:'IRWIN',md:'Managing Director',spA:'MEP Manager',fin:'Finance Manager',coo:'COO office',pd:'Project Director',hr:'Procurement',hrd:'HR',acc:'Accounts',site:'Site room',break:'Lounge',spB:'Architect & Designer'};
 function applyNames(){const n=(cfg&&cfg.names)||{};ROOMS.forEach((r)=>{r.name=FIXED_ROOM_NAMES[r.id]||n[r.id]||BASE_NAMES[r.id]||'';});}
 
 async function loadCfg() {
@@ -1200,7 +1573,7 @@ root.addEventListener('click', (e) => {
   if (t.closest('.iba-off-pdf')) { const pb = t.closest('.iba-off-pdf'); if (!pb.disabled) openPdf(pb); return; }
   if (t.closest('.iba-off-popx') || t.classList.contains('iba-off-pop')) { hidePop(); return; }
   const sr = t.closest('.iba-off-sumrow'); if (sr) { openCab(CABS[+sr.dataset.cab]); return; }
-  const b = t.closest('.iba-off-ctrl button'); if (!b) return;
+  const b = t.closest('.iba-off-ctrl button, .iba-off-bt-tabs .iba-off-away, .iba-off-panel-close'); if (!b) return;
   const act = b.dataset.act;
   if (act === 'close') close();
   else if (act === 'theme') setOfficeTheme(officeTheme === 'pixel' ? 'clean' : 'pixel');
@@ -1927,15 +2300,20 @@ function nextCollect() {
 }
 const botFace = (c) => `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="6" width="14" height="12" rx="3" fill="${c}"/><rect x="7.5" y="9" width="3" height="3" fill="#0E1117"/><rect x="13.5" y="9" width="3" height="3" fill="#0E1117"/><rect x="9" y="14.5" width="6" height="1.6" fill="#0E1117"/><rect x="11" y="2.5" width="2" height="3.5" fill="${c}"/><circle cx="12" cy="2.5" r="1.6" fill="#F3C45B"/><rect x="3" y="10" width="2" height="4" fill="${c}"/><rect x="19" y="10" width="2" height="4" fill="${c}"/></svg>`;
 // 18.0.0 patch 159 (martin): the real 3D face of each bot and of you in the panel (letters until the 3D is ready)
-function faceUrl(name) { try { return window.ibaOffice3DPortrait ? window.ibaOffice3DPortrait(name) : ''; } catch (_) { return ''; } }
+function faceUrl(name) {
+  try {
+    if (name === '@me' && root.classList.contains('iba-real')) return window.ibaOfficeReal?.profilePortrait() || '';
+    return window.ibaOffice3DPortrait?.(name) || '';
+  } catch (_) { return ''; }
+}
 function av(name, c, letter) { const u = faceUrl(name); return `<span class="iba-off-av${u ? ' has-face' : ''}" style="background:${c}">${u ? `<img src="${u}" alt="">` : esc(letter || String(name || '?')[0])}</span>`; }
 function meHead() {
   const m = staff.find((p) => p.me); if (!m) return '';
   const u = faceUrl('@me'), a = awayOf(m), r = ROOMS.find((q) => q.id === m.room);
   const where = a ? awayText(a) : m.inside === false ? 'Not in yet' : 'At your desk' + (r ? ' · ' + roomName(r) : '');
-  return `<div class="iba-off-me"><button type="button" class="iba-off-port" data-bt="desk" title="Your desk">${u ? `<img src="${u}" alt="">` : '<b>' + esc(String(m.name || 'I')[0]) + '</b>'}</button>
+  return `<div class="iba-off-me"><button type="button" class="iba-off-port" data-bt="look" title="Change your character" aria-label="Change your character">${u ? `<img src="${u}" alt="">` : '<b>' + esc(String(m.name || 'I')[0]) + '</b>'}</button>
     <div><h4>${esc(m.full || m.name || 'You')} <small>Your world · Super Admin</small></h4><span class="iba-off-live"><i></i>${esc(where)}</span>
-    <div class="iba-off-acts"><button type="button" class="iba-off-sm" data-bt="desk">My desk</button><button type="button" class="iba-off-sm" data-bt="look">Change my look</button></div></div></div>`;
+    <div class="iba-off-acts"><button type="button" class="iba-off-sm" data-bt="desk">My desk</button></div></div></div>`;
 }
 function prints() { try { return window.ibaOfficePrint && window.ibaOfficePrint.list ? window.ibaOfficePrint.list() : []; } catch (_) { return []; } }
 function btStatus(name) {
@@ -1953,6 +2331,7 @@ function paintBots(force) {
   const html = meHead() + (btTab === 'me' ? meHtml() : botsHtml());
   if (html === btHtml && !force) return; btHtml = html; box.innerHTML = html;
 }
+window.ibaOfficeRefreshProfile = () => { if (!root.hidden) paintBots(true); };
 function meHtml() {
   const P = window.ibaOfficePrint; if (!P || !P.list) return '<div class="iba-off-empty">Ready to Print is still loading.</div>';
   const done = prints().filter((x) => x.state === 'printed' || x.state === 'skipped').sort((a, b) => (b.printedAt || b.skippedAt || 0) - (a.printedAt || a.skippedAt || 0)).slice(0, 25);
@@ -2034,7 +2413,11 @@ async function btAction(act) {
   if (act === 'call') { const B = BOTS.find((b) => b.name.toLowerCase() === btSel) || BOTS[0]; command('call ' + B.name); return; }
   if (act === 'rtp') return openRtp();
   if (act === 'desk') { const m = staff.find((p) => p.me); if (m) openPersonDesk(m); return; }
-  if (act === 'look') { const m = staff.find((p) => p.me); if (window.ibaOffice3DLooks) window.ibaOffice3DLooks(m); return; }
+  if (act === 'look') {
+    if (root.classList.contains('iba-real')) { window.ibaOfficeReal?.editProfile(); return; }
+    const m = staff.find((p) => p.me); if (m) window.ibaOffice3DLooks?.(m);
+    return;
+  }
 }
 
 // ==========================================================================
@@ -2208,7 +2591,7 @@ window.ibaOfficeWheel = (name, cx, cy) => {
 document.addEventListener('pointerdown', (e) => { if (wheel && !wheel.contains(e.target)) hideWheel(); }, true);
 document.addEventListener('keydown', (e) => { if (wheel && e.key === 'Escape') hideWheel(); });
 // your own avatar / a bot avatar in the office
-function openPersonDesk(p) {
+function openPersonDesk(p, active = false) {
   openPersonOld(p);
   if (!p.me || !isSuperNow()) return;
   const tools = document.createElement('div');
@@ -2258,6 +2641,7 @@ function openPersonDesk(p) {
   taskTab.addEventListener('click', () => selectTasks(true));
   tasks.addEventListener('click', (event) => handleDeskTask(tasks, event.target.closest('button')));
   body.append(tabs, tools, desk, tasks);
+  if (active) selectTasks(true);
 }
 
 const DESK_TASK_GROUPS = ['SRV Done', 'In Process', 'CEO Approval'];
@@ -2351,7 +2735,7 @@ function mwMatch(x, q) { return !q || [x.po, x.ref, x.vendor, x.site, x.status, 
 function mwAge(at) { const d = at ? Math.floor((Date.now() - Number(at)) / 864e5) : null; return d === null || !isFinite(d) ? '' : d <= 0 ? 'today' : d === 1 ? '1 day' : d + ' days'; }
 function mwTaskLi(x, i) {
   const acts = (window.ibaTaskActions && window.ibaTaskActions.html(x)) || '';
-  const pdf = window.ibaPdfPanel ? `<button type="button" class="iba-off-pdf" data-mw-pdf="INV" data-mi="${i}"${hasPdf(x.invName) ? '' : ' disabled title="No invoice PDF name yet"'}>INV</button><button type="button" class="iba-off-pdf" data-mw-pdf="SRV" data-mi="${i}"${hasPdf(x.srvName) ? '' : ' disabled title="No SRV PDF name yet"'}>SRV</button>` : '';
+  const pdf = window.ibaPdfPanel ? [['INV', x.invName], ['SRV', x.srvName]].filter(([kind, name]) => kind === "INV" || hasPdf(name)).map(([kind, name]) => `<button type="button" class="iba-off-pdf" data-mw-pdf="${kind}" data-mi="${i}"${hasPdf(name) ? '' : ' disabled title="No invoice scan"'}>${kind}</button>`).join('') : '';
   const bits = [x.status, x.site ? 'Site ' + x.site : '', x.amount ? 'QAR ' + money(x.amount) : '', mwAge(x.at)].filter(Boolean).map(esc).join(' · ');
   return `<li class="iba-off-mw-row"><div class="iba-ai-grow"><b>PO ${esc(x.po)}${x.ref ? ' · ' + esc(x.ref) : ''}</b>${x.vendor ? `<span class="iba-off-mw-v">${esc(x.vendor)}</span>` : ''}<small>${bits}</small></div>`
     + `<div class="iba-off-mw-b">${pdf}${acts}<button type="button" class="iba-ai-mini" data-mw-open="${i}" title="Open it in Active Task">Open</button></div></li>`;
@@ -2367,7 +2751,8 @@ function paintMyWork(force) {
   const q = norm(mwQ), all = (myWork && myWork.tasks) || [], jobsAll = (myWork && myWork.jobs) || [];
   const tasks = all.filter((x) => (!mwCab || mwSt(mwCab, x)) && mwMatch(x, q)), jobs = mwCab ? [] : jobsAll.filter((x) => mwMatch(x, q));
   mwShown = tasks.slice(0, 120);
-  const head = `<div class="iba-off-mw-h"><b>My work</b><span>${all.length} invoice task${all.length === 1 ? '' : 's'} · ${jobsAll.length} transfer${jobsAll.length === 1 ? '' : 's'}${mwAt ? ' · ' + ampm(mwAt) : ''}</span><button type="button" class="iba-ai-mini" data-mw-refresh title="Show the latest from your Active Task (no download)">Refresh</button></div>`
+  const profile = staff.some((person) => person.me) ? '<button type="button" class="iba-off-port" data-mw-look title="Change your character" aria-label="Change your character">' + av('@me', '#E3C98A') + '</button>' : '';
+  const head = `<div class="iba-off-mw-h">${profile}<b>My work</b><span>${all.length} invoice task${all.length === 1 ? '' : 's'} · ${jobsAll.length} transfer${jobsAll.length === 1 ? '' : 's'}${mwAt ? ' · ' + ampm(mwAt) : ''}</span><button type="button" class="iba-ai-mini" data-mw-refresh title="Show the latest from your Active Task (no download)">Refresh</button></div>`
     + `<div class="iba-off-mw-s"><input type="search" placeholder="Search my work: PO, vendor, site, status" value="${esc(mwQ)}" aria-label="Search my work"></div>`
     + (mwCab ? `<div class="iba-off-mw-f">Cabinet: <b>${esc(mwCab.title.split('·').pop().trim())}</b> <button type="button" data-mw-all>Show all</button></div>` : '');
   let body;
@@ -2380,10 +2765,15 @@ function paintMyWork(force) {
   inp.addEventListener('input', () => { mwQ = inp.value; const pos = inp.selectionStart; paintMyWork(true); const n = Q('.iba-off-mw-s input'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (_) {} } });
 }
 function guestTabs() {
-  const tabs = Q('.iba-off-bt-tabs'); if (tabs) tabs.innerHTML = '<button type="button" class="on" data-bt-tab="mw">My work</button>';
+  const tabs = Q('.iba-off-bt-tabs');
+  if (tabs) {
+    tabs.querySelectorAll('[data-bt-tab]').forEach((button) => button.remove());
+    tabs.insertAdjacentHTML('afterbegin', '<button type="button" class="on" data-bt-tab="mw">My work</button>');
+  }
   const i = Q('#iba-off-in'); if (i) { i.dataset.ph = 'Search my work: PO, vendor, site, status'; i.placeholder = i.dataset.ph; }
 }
 async function guestClick(t) {
+  if (t.hasAttribute('data-mw-look')) { const me = staff.find((person) => person.me); if (me) window.ibaOffice3DLooks?.(me); return true; }
   if (t.dataset.mwRefresh !== undefined) { loadMyWork(false); return true; }
   if (t.dataset.mwAll !== undefined) { mwCab = null; paintMyWork(true); return true; }
   if (t.dataset.mwPdf) { const x = mwShown[+t.dataset.mi]; if (!x || !window.ibaPdfPanel) return true; const k = t.dataset.mwPdf;
@@ -2438,7 +2828,8 @@ function close() {
 window.ibaOfficeLog = (h) => { try { log(h); } catch (_) {} }; // p161: Build mode tells you where it saved
 window.ibaOffice3DState = () => ({ gw: GW, gh: GH, rooms: ROOMS, walls: WALLS, furniture: FURN, chairs: CHAIRS, people, cabs: CABS, door: DOOR, oct: OCT, plates: PLATES, counts: cabNewN, currentRoom: myRoom(), theme: officeTheme, zoom });
 window.ibaOffice3DSelectKiosk = () => { if (GUEST) { const i = Q('.iba-off-mw-s input'); if (i) i.focus(); log('<b>Info desk</b>: type a PO, vendor or site in <b>Search my work</b>.'); return; } if (window.ibaOfficeInfo) { window.ibaOfficeInfo.open(); return; } btTab = 'bots'; btSel = 'ana'; paintBots(true); log('<b>Info desk</b>: type a vendor, PO or invoice no. and Ana shows where it is now.'); setTimeout(() => { const i = Q('.iba-off-ana input'); if (i) i.focus(); }, 80); };
-window.ibaOffice3DSelectCab = (id) => { const c = CABS.find((q) => q.id === id); if (c) openCab(c); };
+window.ibaOfficeCanOpenHafizDrawer = () => !GUEST && isSuperNow();
+window.ibaOffice3DSelectCab = (id) => { if (id === 'hafiz-drawer') return openHafizDrawer(); const c = CABS.find((q) => q.id === id); if (c) openCab(c); };
 window.ibaOffice3DSelectPerson = (name) => { const p = people.find((q) => q.name === name); if (p) openPerson(p); };
 window.ibaOffice3DSetZoom = (value) => { zoom = Math.max(0, Math.min(1, Number(value) || 0)); };
 // 18.0.0 patch 155: a short summary for the phone "My office" card (filled once the office has been opened)

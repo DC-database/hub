@@ -68,14 +68,12 @@
         const bits = (r.pos || []).concat((r.ppl || []).map((p) => p.name));
         return bits.length ? bits.join(', ') : 'Only the Super Admin';
     }
-    // 18.0.0 patch 7 (martin): the skill list shows a short label, not every name (the row got wide).
-    // One pick = its name; more = "3 positions" / "2 positions + 1 person". Full names on hover and in the right side.
+    // Keep the skill list compact. The right pane shows the selected positions and people.
     function label(r) {
         if (!r) return '';
         if (r.who === 'all') return 'Everyone';
         const np = (r.pos || []).length, nm = (r.ppl || []).length;
         if (!np && !nm) return 'Only the Super Admin';
-        if (np + nm === 1) return summary(r);
         const a = np ? np + (np === 1 ? ' position' : ' positions') : '', b = nm ? nm + (nm === 1 ? ' person' : ' people') : '';
         return a && b ? a + ' + ' + b : (a || b);
     }
@@ -89,12 +87,13 @@
             'html body #iba-esn .iba-esn-box.iba-sa-box { width: min(980px, 100%); height: min(680px, calc(100vh - 36px)); }' +
             'html body #iba-esn .iba-sa-box .iba-esn-body { padding: 0; }' +
             '.iba-sa { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); min-height: 0; flex: 1; height: 100%; }' +
-            '.iba-sa-list { border-right: 1px solid rgba(255,255,255,.1); padding: 10px; overflow: auto; display: grid; gap: 3px; align-content: start; }' +
+            '.iba-sa-list { border-right: 1px solid rgba(255,255,255,.1); padding: 10px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 3px; }' +
+            '.iba-sa-list > * { flex-shrink: 0; }' +
             '.iba-sa-find { height: 36px; border-radius: 10px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.05); color: inherit; padding: 0 10px; font: inherit; margin-bottom: 4px; }' +
             '.iba-sa-gt { font-size: 11px; letter-spacing: .14em; color: #e8c547; font-weight: 800; margin: 10px 6px 2px; text-transform: uppercase; }' +
             '.iba-sa-sk { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; cursor: pointer; border: 1px solid transparent; background: none; color: inherit; font: inherit; text-align: left; width: 100%; }' +
             '.iba-sa-sk:hover { background: rgba(255,255,255,.06); } .iba-sa-sk.is-on { background: rgba(232,197,71,.12); border-color: rgba(232,197,71,.55); }' +
-            '.iba-sa-sk span { font-weight: 700; font-size: 13.5px; } .iba-sa-sk em { font-style: normal; font-size: 11.5px; color: #cfd6df; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 130px; }' +
+            '.iba-sa-sk span { min-width: 0; font-weight: 700; font-size: 13.5px; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; } .iba-sa-sk em { flex: 0 0 auto; font-style: normal; font-size: 11.5px; color: #cfd6df; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: min(130px, 42%); }' +
             '.iba-sa-sk.is-changed em { color: #7FE3D6; } .iba-sa-sk.is-lock span { opacity: .6; }' +
             '.iba-sa-ed { padding: 16px 20px; display: grid; gap: 14px; align-content: start; overflow: auto; }' +
             '.iba-sa-ed h3 { margin: 0; font-size: 18px; } .iba-sa-ed p { margin: 0; color: #cfd6df; font-size: 13.5px; }' +
@@ -111,7 +110,8 @@
             '.iba-sa-add { height: 38px; border-radius: 10px; border: 1px dashed rgba(255,255,255,.3); background: rgba(255,255,255,.03); color: inherit; padding: 0 12px; font: inherit; }' +
             '.iba-sa-sum { padding: 10px 12px; border-radius: 10px; background: rgba(127,227,214,.08); border: 1px solid rgba(127,227,214,.35); font-size: 13.5px; } .iba-sa-sum b { color: #7FE3D6; }' +
             '.iba-sa-lock { padding: 12px; border-radius: 10px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.14); font-size: 13.5px; color: #dfe5ec; }' +
-            '@media (max-width: 760px) { .iba-sa { grid-template-columns: 1fr; } .iba-sa-list { max-height: 34vh; border-right: 0; border-bottom: 1px solid rgba(255,255,255,.1); } }';
+            '@media (max-width: 760px) { .iba-sa { grid-template-columns: 1fr; grid-template-rows: minmax(0, 34vh) minmax(0, 1fr); } .iba-sa-list { border-right: 0; border-bottom: 1px solid rgba(255,255,255,.1); } }' +
+            '@media (max-width: 420px) { .iba-sa-sk { flex-direction: column; align-items: flex-start; gap: 3px; } .iba-sa-sk em { max-width: 100%; } }';
         document.head.appendChild(st);
     }
     // catalog comes from the assistant: [{id, name, group, built, lock}]
@@ -148,13 +148,12 @@
         const L = W.w.querySelector('[data-sa-list]'), E = W.w.querySelector('[data-sa-ed]');
         const changed = (id) => JSON.stringify(draft[id] || null) !== JSON.stringify(rule(id) || null);
         function short(s) { if (s.lock) return '🔒 ' + s.lockShort; const r = draft[s.id]; return r ? label(r) : s.built; }
-        function full(s) { if (s.lock) return ''; const r = draft[s.id]; return r && r.who === 'only' ? summary(r) : ''; }
         function drawList() {
             let g = '', h = '<input type="search" class="iba-sa-find" data-sa-find placeholder="Find a skill" value="' + esc(q) + '">';
             list.forEach((s) => {
                 if (q && norm(s.name).indexOf(norm(q)) === -1) return;
                 if (s.group !== g) { g = s.group; h += '<div class="iba-sa-gt">' + esc(g) + '</div>'; }
-                h += '<button type="button" class="iba-sa-sk' + (s.id === cur ? ' is-on' : '') + (s.lock ? ' is-lock' : '') + (changed(s.id) ? ' is-changed' : '') + '" data-sa-sk="' + s.id + '"' + (full(s) ? ' title="' + esc(full(s)) + '"' : '') + '><span>' + esc(s.name) + '</span><em>' + esc(short(s)) + '</em></button>';
+                h += '<button type="button" class="iba-sa-sk' + (s.id === cur ? ' is-on' : '') + (s.lock ? ' is-lock' : '') + (changed(s.id) ? ' is-changed' : '') + '" data-sa-sk="' + s.id + '"><span>' + esc(s.name) + '</span><em>' + esc(short(s)) + '</em></button>';
             });
             L.innerHTML = h;
             const fi = L.querySelector('[data-sa-find]');

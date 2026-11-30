@@ -2706,11 +2706,25 @@
             for (const f of found) {
                 const row = { po: f.po, invoice_no: f.inv.invNumber || f.inv.invEntryID || '—', status: f.inv.status || '', with: f.inv.attention || undefined,
                     changed_at: f.at ? fmtDate(f.at) + ' ' + fmtClock(f.at) : undefined, changed_by: f.by || undefined };
-                const already = Array.from(body.querySelectorAll('.batch-invoice-card')).some((c) => c.getAttribute('data-key') === f.key);
-                if (already) { result.already_in_batch.push(row); continue; }
-                // the same data the Batch Entry search window gives
-                await addInvoiceToBatchTable(Object.assign({ key: f.key, po: f.po, site: f.site, vendor: f.vendor }, f.inv));
-                result.added.push(row);
+                const cardForInvoice = () => Array.from(body.querySelectorAll('.batch-invoice-card')).find(c =>
+                    c.dataset.key === String(f.key) && c.dataset.po === String(f.po));
+                let card = cardForInvoice();
+                const already = !!card;
+                if (!card) {
+                    await addInvoiceToBatchTable(Object.assign({}, f.inv, { key: f.key, po: f.po, site: f.site, vendor: f.vendor }));
+                    card = cardForInvoice();
+                }
+                if (!card) { notAdded.push({ po: f.po, reason: 'Invoice could not be added' }); continue; }
+                if (a.officeAction === 'summary') card.querySelector('.btn-quick-status-sum')?.click();
+                else if (a.officeAction) {
+                    const target = a.officeAction === 'release' ? 'CEO Approval' : a.officeAction;
+                    const select = card.querySelector('select[name="status"]');
+                    if (select && [...select.options].some(o => o.value === target)) {
+                        select.value = target;
+                        select.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                }
+                (already ? result.already_in_batch : result.added).push(row);
             }
         }
         // optional: fill the "Set All" boxes (nothing is saved)
@@ -8097,6 +8111,7 @@
     // 17.0.0 patch 21: the same task buttons on the Dashboard cards
     // (js/iba-17-p21.js), running the same routines as the brief
     window.ibaOfficeReportData = (query) => trackSearch(query);
+    window.ibaOfficeMaterialSearch = (term, control) => control ? transferSearch({ control }) : transferFind({ text: term });
     window.ibaAssistantSkillList = () => Object.keys(SKILL_TPL).map((id) => ({ id: id, name: SKILL_TPL[id].name, superOnly: !!SKILL_TPL[id].superOnly, adminOnly: !!SKILL_TPL[id].adminOnly }));
     window.ibaTaskActions = {
         html: (t, phone) => taskActionsHtml(t, phone),
@@ -8119,7 +8134,11 @@
         return { tasks: tasks.sort(oldestFirst), jobs: l.jobs.slice().sort(oldestFirst), me: myName() };
     };
 
-    window.ibaAddToBatch = async function (items) {
+    window.ibaAddToBatch = async function (items, options = {}) {
+        const officeAction = options.officeAction;
+        if (officeAction && (!isSuper() || !['summary', 'In Process', 'CEO Approval', 'release'].includes(officeAction))) {
+            throw new Error('This batch action is unavailable.');
+        }
         let idb = null;
         try { if (typeof invoiceDb !== 'undefined' && invoiceDb && invoiceDb.ref) idb = invoiceDb; } catch (_) {}
         if (!idb) throw new Error('The invoice database is not available.');
@@ -8129,10 +8148,18 @@
             let inv = null;
             try { const s = await idb.ref('invoice_entries/' + it.po + '/' + it.key).once('value'); inv = s && s.val(); } catch (_) {}
             if (!inv) { notAdded.push({ po: it.po, reason: 'Invoice not found' }); continue; }
+            if (it.expectedStatus && norm(inv.status) !== norm(it.expectedStatus)) {
+                notAdded.push({ po: it.po, reason: 'Invoice status changed since review' });
+                continue;
+            }
+            if (it.expectedSummaryNote && (typeof ibaSumNoteOf !== 'function' || norm(ibaSumNoteOf(inv)) !== norm(it.expectedSummaryNote))) {
+                notAdded.push({ po: it.po, reason: 'Summary note changed since printing' });
+                continue;
+            }
             const rec = poMap()[String(it.po).toUpperCase()] || poMap()[it.po] || {};
             found.push({ key: it.key, po: it.po, site: inv.site || rec['Project ID'] || 'N/A', vendor: inv.vendorName || rec['Supplier Name'] || 'N/A', inv: inv });
         }
-        const r = await batchAdd(found, {}, notAdded, {});
+        const r = await batchAdd(found, { officeAction }, notAdded, {});
         return (r && r.result) || {};
     };
     // 17.0.5 patch 117: the phone Home (js/iba-1705-mhome.js) uses the same

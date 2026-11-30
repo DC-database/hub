@@ -8,7 +8,7 @@
    the buttons they already have, search and chat. No bots, no setup, no extra Firebase reads. */
 (function () {
     'use strict';
-    var V = '18.0.0-p178', loading = null;
+    var V = '18.0.0-p182-open-batch', loading = null;
     window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'iba_office', name: 'IBA Office (guest)', group: 'Office',
         desc: 'Who sees the Office menu. They get their own desk only: their tasks and transfers, the buttons they already have, INV / SRV in the side panel. No bots.', built: 'Only the Super Admin' },
         // p176: who may type "PO report N" / "Vendor report X" in the office (no rule = CEO, COO, Managing Director, Finance by Position)
@@ -40,8 +40,9 @@
             three().then(function () { return script('js/iba-office-layout.js?t=' + Date.now()).catch(function () { window.IBA_OFFICE_LAYOUT = window.IBA_OFFICE_LAYOUT || null; }); })
               .then(function () { return script('js/iba-office.js?v=' + V); })
               .then(function () { return script('js/iba-office-3d.js?v=' + V); })
+              .then(function () { return script('js/iba-office-real.js?v=' + V).catch(function (e) { console.warn('IBA Office: realistic office not loaded, classic office only', e); }); }) // p180
               .then(function () { return script('js/iba-office-print.js?v=' + V); })
-              .then(function () { return script('js/iba-office-info.js?v=' + V); }) // p163: info robot search window
+              .then(function () { return script('js/iba-office-info.js?v=' + V + '-p181'); }) // p163: info robot search window (p181: transfers)
               .then(res).catch(function (e) { loading = null; rej(e); });
         });
         return loading;

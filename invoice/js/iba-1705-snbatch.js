@@ -356,7 +356,46 @@
         for (let i = 0; i < 30; i++) { await wait(200); if (sec && sec.getClientRects().length) break; }
         void area;
     }
-    async function printAll(list) {
+    let reviewedPrinting = false;
+    async function printReviewed(items, beforePrint) {
+        if (!isSuper() || reviewedPrinting) throw new Error('Summary printing is already running or unavailable.');
+        if (!items.length || typeof loadSummaryNoteInvoicesFromIndex !== 'function') throw new Error('Summary lookup is unavailable.');
+        reviewedPrinting = true;
+        try {
+            const keyOf = r => JSON.stringify([String(r.po), String(r.key)]);
+            const normalize = text => String(text || '').trim().replace(/\s+/g, ' ').toLowerCase();
+            const selected = new Map();
+            const groups = new Map();
+            for (const item of items) {
+                const snapshot = await invoiceDb.ref('invoice_entries/' + item.po + '/' + item.key).once('value');
+                const invoice = snapshot.val();
+                const note = invoice && ibaSumNoteOf(invoice);
+                if (!note || normalize(invoice.status) !== 'for summary') {
+                    throw new Error('Save every selected invoice as For Summary with a SUM note before printing.');
+                }
+                selected.set(keyOf(item), note);
+                const label = normalize(note);
+                if (!groups.has(label)) groups.set(label, { note, keys: new Set() });
+                groups.get(label).keys.add(keyOf(item));
+            }
+            await Promise.all([names(false), refreshActive().catch(() => null)]);
+            const plan = [];
+            for (const { note, keys } of groups.values()) {
+                const exact = await loadSummaryNoteInvoicesFromIndex('', note, {
+                    exactNoteOnly: true, noteOnly: true, disableVendorBackfill: true,
+                    allowBroadNoteIndex: false, strictFresh: true, trustMemory: false
+                });
+                const current = exact.current || [];
+                if (current.length !== keys.size || current.some(row => !keys.has(keyOf(row)) || normalize(row.status) !== 'for summary')) {
+                    throw new Error('The saved rows for "' + note + '" differ from the selected list. Review the full group before printing.');
+                }
+                plan.push({ cur: note, prev: previousPick(note) });
+            }
+            if (typeof beforePrint === 'function') beforePrint();
+            return await printAll(plan, true) ? selected : null;
+        } finally { reviewedPrinting = false; }
+    }
+    async function printAll(list, requireAll = false) {
         if (!list.length || typeof handleGenerateSummary !== 'function' || typeof window.ibaSummaryPrintBuild !== 'function') { say('The Summary Note is not ready on this page.'); return; }
         const go = win && win.querySelector('[data-snb-go]');
         if (go) go.disabled = true;
@@ -397,6 +436,10 @@
         } finally {
             window.alert = oldAlert;
         }
+        if (requireAll && (skipped.length || pages.length !== list.length)) {
+            if (go) go.disabled = false;
+            throw new Error('A summary page could not be prepared. Review the saved notes and try again.');
+        }
         if (!pages.length) { msg(''); if (go) go.disabled = false; say('Nothing to print: ' + (skipped.join('; ') || 'no invoices found')); return; }
         // one shadow page with every summary; each has its own named @page (own bottom line)
         const host = $('sn-c');
@@ -427,8 +470,9 @@
         if (skipped.length) say('Not printed (no invoices): ' + skipped.join('; '));
         await wait(60);
         window.print();
+        return true;
     }
 
-    window.ibaSummaryBatch = { currentOptions, previousOptions, previousPick, refreshActive, // p105, p160
+    window.ibaSummaryBatch = { printReviewed, currentOptions, previousOptions, previousPick, refreshActive, // p105, p160
         open: open, _plan: plan, _vendorKey: vendorKey, _names: names, _print: printAll };
 })();

@@ -87,9 +87,9 @@
     function pdfBtns(t, i) {
         if (!window.ibaPdfPanel || t.kind !== 'invoice') return '';
         const f = fullOf(t) || {}; const inv = t.invName || f.invName || '', srv = t.srvName || f.srvName || '';
-        const ok = (n) => !!String(n || '').trim() && !/^n\/?a$/i.test(String(n).trim());
-        return '<button type="button" class="ibd-pdf" data-pdf="INV" data-i="' + i + '"' + (ok(inv) ? '' : ' disabled title="No invoice file name yet"') + '>INV</button>' +
-            '<button type="button" class="ibd-pdf" data-pdf="SRV" data-i="' + i + '"' + (ok(srv) ? '' : ' disabled title="No SRV file name yet"') + '>SRV</button>';
+        const ok = (name) => !!String(name || '').trim() && !/^(nil|n\/?a)$/i.test(String(name).trim());
+        return [['INV', inv], ['SRV', srv]].filter(([kind, name]) => kind === "INV" || ok(name)).map(([kind, name]) =>
+            `<button type="button" class="ibd-pdf" data-pdf="${kind}" data-i="${i}"${ok(name) ? '' : ' disabled title="No invoice scan"'}>${kind}</button>`).join('');
     }
     function head(t) {
         const bits = [t.ref, t.site ? 'Site ' + t.site : '', t.amount ? 'QAR ' + money(t.amount) : '', ageTxt(t.at)].filter(Boolean).map(esc).join(' · ');

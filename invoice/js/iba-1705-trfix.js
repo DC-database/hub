@@ -21,6 +21,25 @@
         try { if (typeof getInventoryDatabase === 'function') return getInventoryDatabase(); } catch (_) {}
         return null;
     }
+    // p182 (martin): the window was too see-through over the page / rain video / office. Near-solid dark box,
+    // solid inputs and table, no blur. The light dim behind the box stays.
+    (function solidCss() {
+        if (document.getElementById('iba-trfix-solid')) return;
+        const P = 'html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #iba-trfix';
+        const s = document.createElement('style'); s.id = 'iba-trfix-solid';
+        s.textContent = [
+            P + '{background:rgba(4,8,14,.55) !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}',
+            P + ' .iba-pb-box.iba-tx-box{background:#0e1218 !important;background-image:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;opacity:1 !important;border:1px solid rgba(227,201,138,.40) !important;box-shadow:0 28px 70px rgba(0,0,0,.65) !important}',
+            P + ' .iba-pb-head,' + P + ' .iba-pb-sub{background:transparent !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}',
+            P + ' .iba-tx-find input,' + P + ' select{background:#171c24 !important;background-image:none !important;color:#EEF3F8 !important;-webkit-text-fill-color:#EEF3F8 !important;opacity:1}',
+            P + ' select:disabled{opacity:.6 !important}',
+            P + ' .iba-tx-lines{background:#12161d !important}',
+            P + ' .iba-tx-lines th{background:#0b0e13 !important}',
+            P + ' .iba-tx-lines td{background:#12161d !important}',
+            P + ' .iba-tx-btn:not(.is-go){background:#1b212b !important}'
+        ].join('\n');
+        (document.head || document.documentElement).appendChild(s);
+    })();
     const EARLY = ['pending', 'pending source', 'pending admin', 'pending confirmation'];
     const MOVING = ['approved', 'in transit'];
     function stepOf(e) { return String((e && (e.remarks || e.status)) || '').trim(); }
@@ -33,14 +52,37 @@
 
     // ---- lists ------------------------------------------------------------------------
     function store(ch) { try { return (ch && ch._store && ch._store.getState().choices) || (ch && ch.config && ch.config.choices) || []; } catch (_) { return []; } }
-    function sites() {
-        let sc = [];
-        try { sc = store(typeof tfToSiteChoices !== 'undefined' ? tfToSiteChoices : null); } catch (_) {}
-        let out = sc.filter((c) => c && c.value && !c.placeholder).map((c) => ({ value: String(c.value), label: String(c.label || c.value) }));
+    // p181: the site list no longer depends on the Transfer form having been opened first
+    // (before, To site / From site showed only the current site, e.g. "170 (now)", and could not be changed).
+    let SITE_CACHE = null;
+    async function sites() {
+        const clean = (l) => (l || []).filter((c) => c && c.value && !c.placeholder && !c.disabled)
+            .map((c) => ({ value: String(c.value).trim(), label: String(c.label || c.value).trim() }));
+        let out = [];
+        try { out = clean(store(typeof tfToSiteChoices !== 'undefined' ? tfToSiteChoices : null)); } catch (_) {}
+        if (!out.length) { const sel = $('tf-to') || $('tf-from'); if (sel) out = clean(Array.from(sel.options).map((o) => ({ value: o.value, label: o.textContent || o.value }))); }
+        if (!out.length) { try { if (typeof allSitesCache !== 'undefined') out = clean(allSitesCache); } catch (_) {} }
         if (!out.length) {
-            const sel = $('tf-to') || $('tf-from');
-            if (sel) out = Array.from(sel.options).filter((o) => o.value).map((o) => ({ value: o.value, label: o.textContent || o.value }));
+            try {
+                if (typeof allSitesCSVData !== 'undefined' && Array.isArray(allSitesCSVData))
+                    out = clean(allSitesCSVData.map((s) => s && s.site ? { value: s.site, label: s.description ? s.site + ' - ' + s.description : s.site } : null));
+            } catch (_) {}
         }
+        if (!out.length && SITE_CACHE) out = SITE_CACHE;
+        if (!out.length) {
+            try {
+                const txt = await (await fetch('https://cdn.jsdelivr.net/gh/DC-database/Hub@main/Site.csv')).text();
+                txt.split('\n').slice(1).forEach((ln) => {
+                    const c = ln.split(','); if (c.length < 2) return;
+                    const v = c[0].replace(/"/g, '').trim(), d = c[1].replace(/"/g, '').trim();
+                    if (v) out.push({ value: v, label: v + ' - ' + d });
+                });
+            } catch (_) {}
+        }
+        const seen = new Set();
+        out = out.filter((o) => !seen.has(o.value) && seen.add(o.value))
+            .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+        if (out.length) SITE_CACHE = out;
         return out;
     }
     function people() {
@@ -117,7 +159,7 @@
         const L = LINES, first = L[0];
         const lv = Math.min.apply(null, L.map(level));
         const type = String(first.for || first.jobType || 'Transfer');
-        const S = sites(), P = people(), A = await approvers();
+        const S = await sites(), P = people(), A = await approvers();
         const steps = Array.from(new Set(L.map(stepOf))).join(', ');
         const note = lv === 2 ? 'Stock has not moved yet: you can change the people and the sites.'
             : lv === 1 ? 'Stock already left the source: only the receiver and the To site can change.'

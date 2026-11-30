@@ -25,6 +25,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 const CSS = `
 #iba-pdfp{position:fixed;top:0;right:0;bottom:0;width:min(46vw,760px);z-index:2147480060;display:flex;flex-direction:column;background:rgba(18,23,36,.97);color:#EEF2FA;border-left:1px solid rgba(255,255,255,.14);box-shadow:-18px 0 50px rgba(0,0,0,.45);font:14px/1.45 Inter,"Segoe UI",Arial,sans-serif;animation:pdfpIn .2s ease-out both}
 #iba-pdfp[hidden]{display:none}
+#iba-pdfp[data-kind="LPO"]{z-index:2147482700}
 @keyframes pdfpIn{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
 #iba-pdfp .h{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.12)}
 #iba-pdfp .h b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:700 14px "Space Grotesk",Inter,sans-serif}
@@ -62,11 +63,11 @@ function isPc() { try { return !(document.body && document.body.classList.contai
 function folderOk() { return typeof window.showDirectoryPicker === 'function'; }
 function canPanel(kind) { return kind !== 'LPO' && !!KINDS[kind] && (!!token() || folderOk()) && isPc() && !!window.pdfjsLib; }
 // Invoice Records keeps its old behaviour until this PC has the helper or a picked folder (no new step for anyone)
-function readyPanel(kind) { return canPanel(kind) && (!!token() || !!dcSaved); }
+function readyPanel(kind) { return canPanel(kind) && (!!token() || !!dcHandles[kind]); }
 
 // ---- p172: the user's own DC Files folder (File System Access API) ----
 const SUB = { INV: 'INVOICE', SRV: 'SRV' };
-let dcHandle = null, dcSaved = false; const dcList = {};
+const dcHandles = {}, dcList = {};
 function idb(mode, fn) {
   return new Promise((res) => {
     let rq; try { rq = indexedDB.open('iba-pdfp', 1); } catch (_) { res(null); return; }
@@ -75,25 +76,46 @@ function idb(mode, fn) {
     rq.onsuccess = () => { try { const tx = rq.result.transaction('h', mode); const r = fn(tx.objectStore('h')); tx.oncomplete = () => res(r && 'result' in r ? r.result : null); tx.onerror = () => res(null); } catch (_) { res(null); } };
   });
 }
-async function dcLoad() { if (dcHandle) return dcHandle; const h = await idb('readonly', (st) => st.get('dc')); if (h) { dcHandle = h; dcSaved = true; } return dcHandle; }
-dcLoad().catch(() => {});
-async function dcPerm(ask) {
-  const h = await dcLoad(); if (!h) return 'none';
+async function dcLoad(kind) {
+  if (!SUB[kind]) return null;
+  if (dcHandles[kind]) return dcHandles[kind];
+  const saved = await idb('readonly', (st) => st.get('dc-' + kind));
+  if (saved) return (dcHandles[kind] ||= saved);
+  const legacy = await idb('readonly', (st) => st.get('dc'));
+  if (!legacy) return null;
+  if (String(legacy.name).toUpperCase() === SUB[kind]) return (dcHandles[kind] ||= legacy);
+  try {
+    const child = await legacy.getDirectoryHandle(SUB[kind]);
+    return (dcHandles[kind] ||= child);
+  } catch (_) { return null; }
+}
+Object.keys(SUB).forEach((kind) => dcLoad(kind).catch(() => {}));
+async function dcPerm(kind, ask) {
+  const h = await dcLoad(kind); if (!h) return 'none';
   try { let p = await h.queryPermission({ mode: 'read' }); if (p !== 'granted' && ask) p = await h.requestPermission({ mode: 'read' }); return p; } catch (_) { return 'prompt'; }
 }
-async function dcPick() {
-  const h = await window.showDirectoryPicker({ id: 'iba-dc-files', mode: 'read' });
-  let ok = false; for (const n of ['INVOICE', 'SRV']) { try { await h.getDirectoryHandle(n); ok = true; } catch (_) {} }
-  if (!ok) throw new Error('That folder has no INVOICE or SRV folder inside. Pick the "DC Files" folder itself (OneDrive - IBA \\ DC Files).');
-  dcHandle = h; dcSaved = true; Object.keys(dcList).forEach((k) => delete dcList[k]);
-  await idb('readwrite', (st) => st.put(h, 'dc')); return h;
+async function dcPick(kind = 'INV') {
+  const folder = SUB[kind];
+  if (!folder) throw new Error('Unknown PDF folder.');
+  const picked = await window.showDirectoryPicker({ id: 'iba-dc-' + kind.toLowerCase(), mode: 'read' });
+  let handle = picked;
+  if (String(picked.name).toUpperCase() !== folder) {
+    try { handle = await picked.getDirectoryHandle(folder); }
+    catch (_) { throw new Error('Choose the ' + folder + ' folder in OneDrive - IBA > DC Files.'); }
+  }
+  dcHandles[kind] = handle; delete dcList[kind];
+  await idb('readwrite', (st) => st.put(handle, 'dc-' + kind));
+  return handle;
 }
-async function dcForget() { dcHandle = null; dcSaved = false; Object.keys(dcList).forEach((k) => delete dcList[k]); await idb('readwrite', (st) => st.delete('dc')); }
+async function dcForget() {
+  Object.keys(SUB).forEach((kind) => { delete dcHandles[kind]; delete dcList[kind]; });
+  await idb('readwrite', (st) => { st.delete('dc-INV'); st.delete('dc-SRV'); st.delete('dc'); });
+}
 const norm = (x) => String(x || '').replace(/\s*\.pdf\s*$/i, '').replace(/\s+/g, ' ').trim().toLowerCase();
 const loose = (x) => norm(x).replace(/[^a-z0-9]/g, '');
 async function dcFiles(kind) {
   const c = dcList[kind]; if (c && Date.now() - c.at < 60000) return c.files;
-  const root = await dcHandle.getDirectoryHandle(SUB[kind]); const files = [];
+  const root = dcHandles[kind]; const files = [];
   async function walk(dir, path, depth) {
     for await (const [n, h] of dir.entries()) {
       if (h.kind === 'file') { if (/\.pdf$/i.test(n)) files.push({ rel: path + n, h }); }
@@ -106,7 +128,7 @@ async function dcFiles(kind) {
 // same rules as the helper: exact, then other spaces/capitals; never guess (similar names are only listed)
 async function dcFind(kind, name, prefix) {
   const file = name + '.pdf';
-  try { const root = await dcHandle.getDirectoryHandle(SUB[kind]); const h = await root.getFileHandle(file); return { found: file, h, candidates: [] }; } catch (e) { if (e && e.name === 'NotAllowedError') throw e; }
+  try { const h = await dcHandles[kind].getFileHandle(file); return { found: file, h, candidates: [] }; } catch (e) { if (e && e.name === 'NotAllowedError') throw e; }
   const all = await dcFiles(kind); const leaf = (f) => f.rel.split('\\').pop();
   let hit = all.filter((f) => leaf(f) === file); if (hit.length === 1) return { found: hit[0].rel, h: hit[0].h, candidates: [] };
   const n = norm(name); hit = all.filter((f) => norm(leaf(f)) === n); if (hit.length === 1) return { found: hit[0].rel, h: hit[0].h, candidates: [] };
@@ -136,25 +158,109 @@ function build() {
   el.innerHTML = '<div class="h"><b></b><button type="button" class="pr" disabled>Print</button><button type="button" class="full">Open full size</button><button type="button" class="x" aria-label="Close preview">✕</button></div><div class="b"></div><div class="f"></div>';
   document.body.appendChild(el);
   el.querySelector('.x').addEventListener('click', close);
-  el.querySelector('.full').addEventListener('click', () => { if (cur && cur.url) outside(cur.url); });
+  el.querySelector('.full').addEventListener('click', () => {
+    if (!cur) return;
+    if (cur.bytes) {
+      const url = URL.createObjectURL(new Blob([cur.bytes], { type: 'application/pdf' }));
+      window.open(url, '_blank', 'noopener');
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } else if (cur.url) outside(cur.url);
+  });
   el.querySelector('.pr').addEventListener('click', print);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && el && !el.hidden && !document.getElementById('iba-oinfo')) close(); });
   return el;
 }
 function msg(html, bad) { el.querySelector('.b').innerHTML = `<p class="m${bad ? ' bad' : ''}">${html}</p>`; }
+function startPreview(me, where) {
+  build(); cur = me; el.dataset.kind = me.kind; el.hidden = false;
+  document.body.classList.add('iba-pdfp-on');
+  el.querySelector('.h b').textContent = me.title;
+  el.querySelector('.pr').disabled = true;
+  el.querySelector('.full').disabled = !me.url;
+  el.querySelector('.f').textContent = where;
+  msg('Opening the PDF…');
+}
+async function drawPdf(me, bytes, where) {
+  if (cur !== me) return;
+  if (!window.pdfjsLib) throw new Error('PDF preview could not load. Reload the page and try again.');
+  const task = window.pdfjsLib.getDocument({ data: bytes.slice(0) });
+  try {
+    const doc = await task.promise;
+    if (cur !== me) return;
+    const box = el.querySelector('.b'); box.innerHTML = '';
+    const n = Math.min(doc.numPages, MAX_PAGES), width = Math.max(320, box.clientWidth - 28);
+    for (let p = 1; p <= n; p++) {
+      const pg = await doc.getPage(p);
+      if (cur !== me) return;
+      const ratio = window.devicePixelRatio || 1;
+      const view = pg.getViewport({ scale: Math.min(2.2, width * ratio / pg.getViewport({ scale: 1 }).width) });
+      const c = document.createElement('canvas');
+      c.width = Math.round(view.width); c.height = Math.round(view.height);
+      c.style.width = Math.round(view.width / ratio) + 'px'; box.appendChild(c);
+      await pg.render({ canvasContext: c.getContext('2d'), viewport: view }).promise;
+    }
+    if (cur !== me) return;
+    if (doc.numPages > n) box.insertAdjacentHTML('beforeend', `<p class="m">${doc.numPages - n} more page(s). Print or Open full size for all pages.</p>`);
+    me.bytes = bytes;
+    el.querySelector('.f').textContent = where;
+    el.querySelector('.pr').disabled = false;
+    el.querySelector('.full').disabled = false;
+  } finally { await task.destroy().catch(() => {}); }
+}
+async function previewLocal(o, read) {
+  const me = { kind: 'LPO', url: o.url, title: o.title || 'LPO' };
+  startPreview(me, o.where);
+  try { await drawPdf(me, await read(), o.where); }
+  catch (error) { if (cur === me) msg(esc(error.message || error) + (me.url ? ' Choose <b>Open full size</b> to open the file link.' : ''), true); }
+}
+async function supportsLegacySrv() {
+  const health = await helper('/health');
+  const match = String(health.version || '').match(/-p(\d+)/i);
+  return !!match && Number(match[1]) >= 163;
+}
+async function openOfficeLpo(o) {
+  const po = String(o.po || '').trim();
+  const me = { kind: 'LPO', title: 'LPO · PO ' + po };
+  startPreview(me, 'Proc - LPO');
+  const box = el.querySelector('.b');
+  const addButton = (label, action) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.addEventListener('click', action);
+    box.appendChild(button);
+  };
+  async function find(pick) {
+    if (!pick) msg('Looking for the LPO…');
+    try {
+      const matches = await window.ibaFindLpo.officeMatches(po, pick);
+      if (cur !== me) return;
+      if (matches && matches.length === 1) return show(matches[0]);
+      msg(!matches ? 'Allow the Proc - LPO folder to view this purchase order.' :
+        matches.length ? 'Choose the LPO to preview.' : 'No LPO found for PO ' + esc(po) + '.');
+      if (matches) matches.forEach(file => addButton(file.label, () => show(file)));
+    } catch (error) {
+      if (cur !== me) return;
+      msg(esc(error.name === 'AbortError' ? 'No folder was picked.' : error.message), true);
+    }
+    addButton('Pick Proc - LPO folder', () => find(true));
+  }
+  function show(file) {
+    return previewLocal({ title: me.title, url: file.url, where: 'Proc - LPO · ' + file.label }, file.read);
+  }
+  if (!window.pdfjsLib || !window.ibaFindLpo?.officeMatches) msg('PDF preview could not load. Reload the page and try again.', true);
+  else await find(false);
+  return true;
+}
 async function open(o) {
   o = o || {}; const kind = String(o.kind || 'INV').toUpperCase();
   const url = o.url || (kind === 'LPO' ? '' : spUrl(kind, o.name));
   if (!url && !o.name && !o.po) return false;
-  // p167 (martin): file names in Proc - LPO are too mixed to guess one PDF (a CVS invoice opened for Khalifa),
-  // so LPO always opens the Find LPO window (invoice skill) already searching this PO; you pick the right file there.
-  if (kind === 'LPO') { if (window.ibaFindLpo && window.ibaFindLpo.open) { window.ibaFindLpo.open(String(o.po || '')); return true; } return false; }
-  if (!canPanel(kind)) return outside(url); // everyone else + SRV: the docked PDF window, as before
-  build(); const K = KINDS[kind]; const me = cur = { kind, url, name: base(o.name), title: o.title || kind, o };
-  el.hidden = false; document.body.classList.add('iba-pdfp-on');
-  el.querySelector('.h b').textContent = me.title; el.querySelector('.pr').disabled = true;
-  el.querySelector('.f').textContent = K.dir + ' · ' + me.name + '.pdf';
-  msg('Opening the PDF…');
+  if (kind === 'LPO') return openOfficeLpo(o);
+  if (kind !== 'INV' && kind !== 'SRV') return outside(url);
+  const K = KINDS[kind]; const me = { kind, url, name: base(o.name), title: o.title || kind, o };
+  startPreview(me, K.dir + ' · ' + me.name + '.pdf');
+  if (!window.pdfjsLib) { msg('PDF preview could not load. Reload the page or choose <b>Open full size</b>.', true); return true; }
   if (!me.name || /^nil$/i.test(me.name)) { msg(kind === 'SRV' ? 'This invoice has no SRV file name yet.' : 'This invoice has no PDF name yet.', true); return true; }
   try {
     // p170 (martin): INVOICE and SRV are named differently in the invoice system, never mix them:
@@ -169,40 +275,43 @@ async function open(o) {
       try {
         const f = await helper('/find?kind=' + K.k + '&name=' + encodeURIComponent(me.name + '.pdf') + '&prefix=' + encodeURIComponent(prefix));
         if (cur !== me) return true;
-        if (!f.found) { notFound(me, K, f.candidates); return true; }
-        bytes = await helper('/pdf?kind=' + K.k + '&file=' + encodeURIComponent(f.found), true); where = K.dir + '\\' + f.found;
-      } catch (e) { if (!folderOk() || !(await dcLoad())) throw e; }
+        if (kind === 'SRV' && f.kind !== 'srv' && !(f.kind == null && await supportsLegacySrv())) throw new Error('This helper does not support SRV preview. Pick your DC Files folder or update the helper.');
+        if (cur !== me) return true;
+        if (f.found) { bytes = await helper('/pdf?kind=' + K.k + '&file=' + encodeURIComponent(f.found), true); where = K.dir + '\\' + f.found; }
+        else if (!folderOk() || !(await dcLoad(kind))) { if (cur === me) notFound(me, K, f.candidates); return true; }
+      } catch (e) {
+        if (cur !== me) return true;
+        if (!folderOk()) throw e;
+        if (!(await dcLoad(kind))) { if (cur === me) askFolder(me, 'pick', e.message); return true; }
+      }
     }
     // 2) p172: the user's own DC Files folder
     if (!bytes) {
       if (!folderOk()) throw new Error('This browser cannot open your folder. Use Chrome or Edge.');
-      if (!(await dcLoad())) { if (cur === me) askFolder(me, 'pick'); return true; }
-      const perm = await dcPerm(true);
+      if (!(await dcLoad(kind))) { if (cur === me) askFolder(me, 'pick'); return true; }
+      const perm = await dcPerm(kind, false);
       if (cur !== me) return true;
       if (perm !== 'granted') { askFolder(me, 'allow'); return true; }
-      const f = await dcFind(kind, me.name, prefix);
+      let f = await dcFind(kind, me.name, prefix);
       if (cur !== me) return true;
       if (!f.found) { notFound(me, K, f.candidates); return true; }
-      bytes = await dcBytes(f.h); where = (dcHandle.name || 'DC Files') + '\\' + SUB[kind] + '\\' + f.found;
+      try { bytes = await dcBytes(f.h); }
+      catch (error) {
+        if (error.name !== 'NotFoundError') throw error;
+        delete dcList[kind];
+        f = await dcFind(kind, me.name, prefix);
+        if (cur !== me) return true;
+        if (!f.found) { notFound(me, K, f.candidates); return true; }
+        bytes = await dcBytes(f.h);
+      }
+      where = 'DC Files\\' + (dcHandles[kind].name || SUB[kind]) + '\\' + f.found;
     }
     if (cur !== me) return true;
-    el.querySelector('.f').textContent = where;
-    me.bytes = bytes;
-    const doc = await window.pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
-    const box = el.querySelector('.b'); box.innerHTML = '';
-    const n = Math.min(doc.numPages, MAX_PAGES), W = Math.max(320, box.clientWidth - 28);
-    for (let p = 1; p <= n; p++) {
-      if (cur !== me) return true;
-      const pg = await doc.getPage(p); const v0 = pg.getViewport({ scale: 1 }); const v = pg.getViewport({ scale: Math.min(2.2, (W / v0.width) * (window.devicePixelRatio || 1)) });
-      const c = document.createElement('canvas'); c.width = Math.round(v.width); c.height = Math.round(v.height); c.style.width = Math.round(v.width / (window.devicePixelRatio || 1)) + 'px'; box.appendChild(c);
-      await pg.render({ canvasContext: c.getContext('2d'), viewport: v }).promise;
-    }
-    if (doc.numPages > n) box.insertAdjacentHTML('beforeend', `<p class="m">${doc.numPages - n} more page(s): Print prints them all, or Open full size.</p>`);
-    el.querySelector('.pr').disabled = false;
+    await drawPdf(me, bytes, where);
   } catch (e) {
     if (cur !== me) return true;
-    msg(esc((e && e.message) || e) + '<br><br>Opening it in the PDF window instead.', true);
-    setTimeout(() => { if (cur === me && me.url) { outside(me.url); } }, 900);
+    if (e.name === 'NotFoundError' && folderOk()) { askFolder(me, 'pick', 'The saved folder or file has moved. Select your current ' + SUB[kind] + ' folder.'); return true; }
+    msg(esc((e && e.message) || e) + (me.url ? '<br><br>Choose <b>Open full size</b> to use the file link.' : ''), true);
   }
   return true;
 }
@@ -210,16 +319,19 @@ function notFound(me, K, cand) {
   msg(`No PDF called <b>${esc(me.name)}.pdf</b> in ${esc(K.dir)}${(cand || []).length ? ' (similar: ' + esc(cand.slice(0, 3).join(', ')) + ')' : ''}.` + (me.url ? ' Try <b>Open full size</b>.' : ''), true);
 }
 // p172: first time on this PC (pick) or a new browser session (allow): one click, then the PDF opens
-function askFolder(me, why) {
+function askFolder(me, why, helperError) {
   const box = el.querySelector('.b');
-  box.innerHTML = why === 'pick'
-    ? `<div class="m"><p>To see invoices and SRVs here, pick your <b>DC Files</b> folder once.<br><small>It is the shared OneDrive folder on your PC: OneDrive - IBA \\ DC Files. Nothing is uploaded, the PDF is only read on your PC.</small></p><p><button type="button" class="pk">Pick my DC Files folder</button></p><p><button type="button" class="ow">Open in the PDF window instead</button></p></div>`
-    : `<div class="m"><p>Allow the page to read your <b>${esc((dcHandle && dcHandle.name) || 'DC Files')}</b> folder again (the browser asks once each time it restarts).</p><p><button type="button" class="pk">Allow folder</button></p><p><button type="button" class="ow">Open in the PDF window instead</button> <button type="button" class="ch">Pick another folder</button></p></div>`;
+  const folder = SUB[me.kind];
+  const prompt = why === 'pick' ? 'Choose your <b>' + folder + '</b> folder under OneDrive - IBA → DC Files.'
+    : 'Allow access to your <b>' + folder + '</b> folder.';
+  const label = why === 'pick' ? 'Pick ' + folder + ' folder' : 'Allow ' + folder + ' folder';
+  box.innerHTML = `<div class="m"><p>${prompt}</p><p><button type="button" class="pk">${label}</button></p><p><button type="button" class="ow">Open in the PDF window instead</button>${why === 'pick' ? '' : ' <button type="button" class="ch">Pick another folder</button>'}</p></div>`;
+  if (helperError) box.insertAdjacentHTML('afterbegin', '<p class="m bad">' + esc(helperError) + '</p>');
   const go = async (pick) => {
     try {
-      if (pick) await dcPick(); else if ((await dcPerm(true)) !== 'granted') throw new Error('The folder was not allowed.');
+      if (pick) await dcPick(me.kind); else if ((await dcPerm(me.kind, true)) !== 'granted') throw new Error('The ' + folder + ' folder was not allowed.');
       if (cur === me) open(me.o);
-    } catch (e) { if (e && e.name === 'AbortError') return; msg(esc((e && e.message) || e), true); setTimeout(() => { if (cur === me) askFolder(me, dcSaved ? 'allow' : 'pick'); }, 2600); }
+    } catch (e) { if (cur === me && e?.name !== 'AbortError') askFolder(me, pick ? 'pick' : 'allow', e.message || e); }
   };
   box.querySelector('.pk').onclick = () => go(why === 'pick');
   box.querySelector('.ow').onclick = () => { if (me.url) outside(me.url); close(); };
@@ -251,5 +363,5 @@ window.addEventListener('click', (e) => {
   open({ kind, name, url: a.href, title: kind + (no ? ' · ' + no : '') });
 }, true);
 
-window.ibaPdfPanel = { open, close, url: spUrl, inPanel: canPanel, pickFolder: dcPick, forgetFolder: dcForget, folderName: () => (dcHandle && dcHandle.name) || '' };
+window.ibaPdfPanel = { open, previewLocal, close, url: spUrl, inPanel: canPanel, pickFolder: dcPick, forgetFolder: dcForget, folderName: (kind = 'INV') => dcHandles[kind]?.name || '' };
 })();

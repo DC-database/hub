@@ -1,5 +1,5 @@
 /* ==========================================================================
-   js/iba-office-3d.js — 18.0.0 patch 153 (IBA Office new look, Super Admin only)
+   js/iba-office-3d.js — 18.0.0 patch 153 (p180: classic drawing, used for Build mode / Classic view) (IBA Office new look, Super Admin only)
    Draws the same office as js/iba-office.js (rooms, walls, desks, chairs, people,
    bots, cabinets) in the look martin picked:
      Clean  = "Walnut and navy"  (warm wood, navy carpet, gold trim)
@@ -1018,7 +1018,7 @@ function defaultLook(p) {
 }
 function lookOf(p) { const saved = LOOKS[keyOf(p)]; return Object.assign({}, defaultLook(p), saved || {}); }
 function loadLooks() { const d = fdb(); if (!d || looksLoaded) return Promise.resolve(); looksLoaded = true;
-  return d.ref(LOOK_PATH).once('value').then((s) => { LOOKS = s.val() || {}; actors.forEach((a, p) => { if (p.human) rebuildActor(p); }); }).catch((e) => { looksLoaded = false; console.warn('Office 3D: looks', e); }); }
+  return d.ref(LOOK_PATH).once('value').then((s) => { LOOKS = s.val() || {}; [...actors.keys()].forEach((p) => { if (p.human) rebuildActor(p); }); }).catch((e) => { looksLoaded = false; console.warn('Office 3D: looks', e); }); }
 const BOTLOOK = { Rina: { bow: true, skirt: true }, Sami: { tie: true }, Rafi: { glasses: true }, Ana: { heart: true, skirt: true } };
 
 // ---------------------------------------------------------------- scene
@@ -1236,8 +1236,12 @@ function addLookButton() {
   const setupB = ctrl.querySelector('[data-act="setup"]'); ctrl.insertBefore(b, setupB || null);
 }
 function humans() { const s = window.ibaOffice3DState(); return (s.people || []).filter((p) => p.human); }
+function canEditAllLooks() {
+  try { return !window.ibaTestAs && !!window.imIsCurrentUserSuperAdmin?.(); } catch (_) { return false; }
+}
+function editableLooks() { return humans().filter((person) => person.me || canEditAllLooks()); }
 function openLooks(who) {
-  const list = humans(); if (!list.length) { alertBox('Nobody is in the office yet. Put people in rooms with Setup first.'); return; }
+  const list = editableLooks(); if (!list.length) { alertBox('Your character is not available yet.'); return; }
   if (!lookUI) lookUI = makeLookUI();
   const sel = lookUI.querySelector('.ilk-who'); sel.innerHTML = list.map((p, i) => `<option value="${i}">${esc(p.full || p.name)}${p.me ? ' (you)' : ''}</option>`).join('');
   const i = Math.max(0, list.findIndex((p) => who ? p === who : p.me)); sel.value = String(i);
@@ -1302,7 +1306,7 @@ function makeLookUI() {
     if (k === 'outfit') { delete cur.top; delete cur.bottom; if (v === 'site') { cur.hat = 'helmet'; cur.vest = cur.vest || '#D8F020'; } }
     paintLook();
   });
-  d.querySelector('.ilk-who').addEventListener('change', (e) => pickPerson(humans()[+e.target.value]));
+  d.querySelector('.ilk-who').addEventListener('change', (e) => pickPerson(editableLooks()[+e.target.value]));
   d.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeLooks(); } });
   // preview: its own small renderer
   const can = d.querySelector('canvas'); const r = new T.WebGLRenderer({ canvas: can, antialias: true, alpha: true }); r.outputColorSpace = T.SRGBColorSpace; r.setPixelRatio(1); r.setSize(512, 680, false);
@@ -1328,6 +1332,7 @@ function paintLook() {
 }
 function closeLooks() { if (!lookUI) return; lookUI.hidden = true; cancelAnimationFrame(prev.raf); }
 function saveLook() {
+  if (!curP || (!curP.me && !canEditAllLooks())) { msg('You can only save your own character.'); return; }
   const p = curP, k = keyOf(p), d = fdb(); if (!k) { msg('This person has no user key, so the look cannot be saved.'); return; }
   const clean = {}; ['g', 'skin', 'hair', 'hairC', 'eyes', 'outfit', 'top', 'tie', 'glasses', 'mustache', 'beard', 'hat', 'hatC', 'vest', 'hijab', 'mood'].forEach((f) => { if (cur[f] != null && cur[f] !== false && cur[f] !== '') clean[f] = cur[f]; });
   clean.by = (window.ibaOffice3DState().people.find((q) => q.me) || {}).name || ''; clean.at = Date.now();
@@ -1638,5 +1643,5 @@ function bldPaintUI() {
     <div class="ibld-acts"><button type="button" data-s="turn">&#10227; Turn <kbd>R</kbd></button><button type="button" data-s="del" class="ibld-del">Remove <kbd>Del</kbd></button></div>`; box.hidden = false;
 }
 
-window.ibaOffice3DInit = setup; window.ibaOffice3DFrame = frame; window.ibaOffice3DLooks = openLooks;
+window.ibaOffice3DInit = setup; window.ibaOffice3DFrame = frame; window.ibaOffice3DLooks = openLooks; window.ibaOffice3DLook = (p) => lookOf(p); // p180: the realistic office uses the same Characters looks
 })();

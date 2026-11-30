@@ -3,6 +3,51 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 183 (30-Nov-2026)
+  AI Office: added the Hafiz drawer, invoice batch and summary commands, PDF folder handling,
+  and Walking-in keyboard controls. Includes the realistic office and avatar models.
+
+18.0.0 patch 182 (30-Nov-2026)  - quiet update (Super Admin only)
+  Fix transfer window easier to read (martin: "too transparent, I can barely read it"): the box is now near-solid dark
+  (#0e1218) with solid dark boxes, lists and table rows, no blur, so the page, the rain video and the IBA Office no
+  longer show through. The light dim behind the window stays. Same look from Work History, Material Stock and the
+  IBA Office info desk.
+  Files: js/iba-1705-trfix.js, index.html (trfix ?v only), PATCH.txt
+
+18.0.0 patch 181 (30-Nov-2026)  - quiet update (Super Admin only)
+  Fix transfer (martin, TRF-1295: To site 170 had to be 183 but could not be changed):
+  - The To site and From site lists were empty unless the Transfer form had been opened first in the same session,
+    so the box showed only the current site ("170 (now)"). The list now loads by itself (Transfer form list, then the
+    Job Entry site list, then the saved site list, then Site.csv), so every site can be picked.
+  - IBA Office info desk (IBA Information window): type a transfer ID (TRF-1295, also STK / USE / RET, "trf 1295"
+    works) and Search opens Fix transfer for it over the office. New "Fix transfer" button next to Clear.
+  Files: js/iba-1705-trfix.js, js/iba-office-info.js, js/iba-office-boot.js (info script ?v only), index.html (trfix ?v),
+         PATCH.txt
+
+18.0.0 patch 180 (30-Nov-2026)  - quiet update (Super Admin only, like the whole office)
+  IBA Office: the office screen is now martin's approved realistic sample (the 3D preview page), running on the real
+  office. Patch 178 only moved the floor plan; patch 179 (a re-skin of the old drawing) was skipped.
+  - js/iba-office-real.js (new) = the sample's building, furniture, stone / oak / carpet / glass,
+    soft corner shadows, realistic people (models/man.glb, models/woman.glb), cute round bots, hologram over the info
+    desk with live numbers (records in the cabinets, people in, bots on duty), reception video wall, sun through the
+    day with lamps at night. Time of day bar: Morning / Noon / Afternoon / Evening / Night / Now (Doha clock).
+  - Full screen: the top bar, the side panel (Bot tasks, profile, bots, Rina, Needs your answer, cabinets, office log)
+    and the command bar float over the office as see-through dark panels. Buttons bottom right: zoom, slow turn, whole
+    office, hide/show the side panel, Classic view.
+  - Driven by the real office (js/iba-office.js unchanged): everyone sits at a desk in their own room when they are in,
+    walks when the office moves them, bots move and work, chat / talk bubbles show over heads. Click a person or bot =
+    their card, click the info desk robot = search window, click a cabinet = its records (red number = records), click
+    a room = fly there, double-click = whole office. My office / Whole office buttons fly the camera.
+  - Characters: man/woman and a dark suit colour are used for the realistic people.
+  - Build mode, the Pixel theme and guests' offices use the classic drawing (js/iba-office-3d.js), so they keep
+    working. Build changes move the classic plan only (the realistic building keeps the sample's furniture).
+  - "Classic view" button: back to the old drawing; "Realistic view" button brings it back. If the realistic office
+    cannot start on a PC, the classic one shows by itself.
+  - Fix (classic): a loop that could freeze the office when saved Characters looks arrived after people were drawn.
+  No Firebase reads added. The three.js add-ons come from the same three.js 0.187 CDN the office already uses.
+  Files: js/iba-office-real.js (new), js/iba-office-3d.js, js/iba-office-boot.js, index.html, PATCH.txt,
+         models/man.glb + models/woman.glb (new folder models\, 6.5 MB, loaded once by Super Admin only)
+
 18.0.0 patch 178 (29-Nov-2026)  - quiet update (Super Admin only, like the whole office)
   IBA Office: martin's new floor plan (the architect plan he approved). The building is now a rectangle 42 x 34 m with
   the entrance in the middle of the south wall (Reception), no more octagon.

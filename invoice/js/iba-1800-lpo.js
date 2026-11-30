@@ -75,12 +75,14 @@
     i.addEventListener('change', async function () {
       var files = Array.from(i.files || []); i.remove();
       if (!files.length) { S.msg = 'No folder was picked.'; return paint(); }
+      var localFiles = new Map();
       var list = files.filter(function (f) { return /\.pdf$/i.test(f.name); }).map(function (f) {
-        var rel = String(f.webkitRelativePath || f.name); var cut = rel.indexOf('/'); return cut > -1 ? rel.slice(cut + 1) : rel;
+        var rel = String(f.webkitRelativePath || f.name); var cut = rel.indexOf('/'); var path = cut > -1 ? rel.slice(cut + 1) : rel;
+        localFiles.set(path, f); return path;
       });
       var top = String(files[0].webkitRelativePath || '').split('/')[0];
       if (!list.length) { S.msg = 'No PDF files in "' + top + '". Pick the "Proc - LPO" folder (OneDrive - IBA › Proc - LPO).'; return paint(); }
-      S.names = list; S.at = Date.now(); S.parsed = null; S.msg = ''; S.byInput = true;
+      S.names = list; S.at = Date.now(); S.parsed = null; S.msg = ''; S.byInput = true; S.inputFiles = localFiles;
       await put('names', { list: list, at: S.at, byInput: true });
       paint();
     });
@@ -97,7 +99,7 @@
       S.busy = 'Reading the LPO names…'; paint();
       var list = await readFolder(h);
       if (!list.length) { S.busy = ''; S.msg = 'No PDF files in "' + h.name + '". Pick the "Proc - LPO" folder (OneDrive - IBA › Proc - LPO).'; return paint(); }
-      S.handle = h; S.names = list; S.at = Date.now(); S.parsed = null; S.msg = ''; S.byInput = false;
+      S.handle = h; S.names = list; S.at = Date.now(); S.parsed = null; S.msg = ''; S.byInput = false; S.inputFiles = null;
       await put('handle', h); await put('names', { list: list, at: S.at });
     } catch (e) {
       if (e && e.name === 'AbortError') S.msg = 'No folder was picked. If Chrome would not open it, use “Other way to pick”.';
@@ -154,6 +156,7 @@
     return S.parsed;
   }
   function search(q) {
+    if (S.officePO && String(q).trim() === S.officePO) return parsedAll().filter(function (p) { return p.po === S.officePO; });
     var words = norm(q).split(' ').filter(Boolean);
     if (!words.length) return [];
     return parsedAll().filter(function (p) {
@@ -163,6 +166,23 @@
 
   // ---------- links and messages ----------
   function urlOf(p) { return BASE + String(p.path || p.name).split('/').map(encodeURIComponent).join('/'); }
+  async function readSelectedLpo(p) {
+    const selected = S.inputFiles?.get(p.path);
+    if (selected) return new Uint8Array(await selected.arrayBuffer());
+    if (S.byInput || !S.handle) throw new Error('Pick the Proc - LPO folder again to preview this file.');
+    if (!(await permitted(S.handle, true))) throw new Error('Allow the Proc - LPO folder, then open the file again.');
+    const segments = String(p.path).split('/');
+    if (segments.some((segment) => !segment || segment === '.' || segment === '..')) throw new Error('Invalid LPO file path.');
+    let folder = S.handle;
+    try {
+      for (const segment of segments.slice(0, -1)) folder = await folder.getDirectoryHandle(segment);
+      const handle = await folder.getFileHandle(segments[segments.length - 1]);
+      return new Uint8Array(await (await handle.getFile()).arrayBuffer());
+    } catch (error) {
+      if (error.name === 'NotFoundError') throw new Error('This LPO has moved or is unavailable locally. Use Re-read folder in Find LPO and pick the file again.');
+      throw error;
+    }
+  }
   function lineOf(p) { return 'LPO ' + (p.po || '') + (p.vendor ? ' · ' + p.vendor : '') + (p.siteNo ? ' · Site ' + p.siteNo : '') + (p.siteName ? ' ' + p.siteName : ''); }
   function textOf(p) { return lineOf(p) + '\n' + urlOf(p); }
   function emailUrl(p) {
@@ -244,6 +264,8 @@
   function isPhone() { return !!(document.body && document.body.classList.contains('iba-mobile-ui')); }
 
   async function open(q) {
+    const office = document.body.classList.contains('iba-office-on');
+    S.officePO = office && /^\d{5,6}$/.test(String(q || '').trim()) ? String(q).trim() : '';
     if (typeof q === 'string' && q.trim()) { S.q = q.trim(); S.copied = ''; } // p167: IBA Office / IBA Information LPO button = search this PO
     if (isPhone()) { alert('Find LPO works on the PC (it reads the synced Proc - LPO folder).'); return; }
     close();
@@ -297,7 +319,12 @@
     if (b.hasAttribute('data-lpo-allow')) { S.needAllow = false; return refresh(true, false); }
     if (b.hasAttribute('data-lpo-reread')) { return S.handle ? refresh(true, false) : (S.byInput || !window.showDirectoryPicker ? pickByInput() : refresh(true, true)); }
     var i, p;
-    if ((i = b.getAttribute('data-lpo-open')) != null && (p = shown[+i])) return void window.open(urlOf(p), '_blank');
+    if ((i = b.getAttribute('data-lpo-open')) != null && (p = shown[+i])) {
+      if (document.body.classList.contains('iba-office-on') && window.ibaPdfPanel?.previewLocal) {
+        return void window.ibaPdfPanel.previewLocal({ title: 'LPO · PO ' + (p.po || S.officePO || ''), where: 'Proc - LPO · ' + p.path, url: urlOf(p) }, () => readSelectedLpo(p));
+      }
+      return void window.open(urlOf(p), '_blank', 'noopener');
+    }
     if ((i = b.getAttribute('data-lpo-mail')) != null && (p = shown[+i])) return void window.open(emailUrl(p), '_blank');
     if ((i = b.getAttribute('data-lpo-wa')) != null && (p = shown[+i])) return void window.open(waUrl(p), '_blank');
     if ((i = b.getAttribute('data-lpo-copy')) != null && (p = shown[+i])) return copy(textOf(p), function () { S.copied = p.name; paint(); });
@@ -329,5 +356,27 @@
     (document.head || document.documentElement).appendChild(st);
   })();
 
-  window.ibaFindLpo = { open: open, close: close, _parse: parse, _search: search, _url: urlOf, _state: S };
+  async function officeMatches(po, pick) {
+    await loadSaved();
+    let h = S.handle;
+    if (pick) {
+      if (!window.showDirectoryPicker) throw new Error('Use Chrome or Edge to pick the Proc - LPO folder.');
+      h = await window.showDirectoryPicker({ id: 'iba-proc-lpo', mode: 'read' });
+      if (!/^Proc - LPO$/i.test(h.name)) throw new Error('Pick the Proc - LPO folder.');
+    }
+    if (h && await permitted(h, pick)) {
+      if (pick || !S.names || S.byInput || !S.at || Date.now() - S.at > 300000) {
+        S.names = await readFolder(h);
+        S.handle = h; S.at = Date.now(); S.parsed = null; S.byInput = false; S.inputFiles = null;
+        await put('handle', h);
+        await put('names', { list: S.names, at: S.at });
+      }
+    } else if (!S.inputFiles) {
+      return null;
+    }
+    return parsedAll().filter(p => p.po === po).map(p => ({
+      label: p.path, url: urlOf(p), read: () => readSelectedLpo(p)
+    }));
+  }
+  window.ibaFindLpo = { officeMatches, open: open, close: close, _parse: parse, _search: search, _url: urlOf, _state: S };
 })();

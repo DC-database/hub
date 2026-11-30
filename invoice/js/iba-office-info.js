@@ -53,6 +53,10 @@ const CSS = `
 #iba-oinfo form input{flex:1;min-width:0;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.14);color:#EEF2FA;border-radius:11px;padding:10px 12px;font:600 14px Inter,sans-serif;outline:none}
 #iba-oinfo form input:focus{border-color:#E0B04F}
 #iba-oinfo .oi-clear{border:1px solid rgba(255,255,255,.18);border-radius:11px;background:rgba(255,255,255,.06);color:#EEF2FA;font:800 13px Inter,sans-serif;padding:0 14px;cursor:pointer}
+#iba-oinfo .oi-scope{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#iba-oinfo .oi-scope button{padding:8px 12px;border:1px solid rgba(120,202,207,.5);border-radius:9px;background:#20343d;color:#eff8fa;cursor:pointer}
+#iba-oinfo .oi-material{list-style:none;padding:0;margin:10px 0}
+#iba-oinfo .oi-material li{padding:8px 0;border-bottom:1px solid rgba(255,255,255,.15)}
 #iba-oinfo .oi-go{border:0;border-radius:11px;background:#E0B04F;color:#1B2030;font:800 13px Inter,sans-serif;padding:0 18px;cursor:pointer}
 #iba-oinfo .oi-status{padding:2px 14px 10px;color:#9DA8BD;font-size:12.5px;min-height:20px}
 #iba-oinfo .oi-vend{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px}
@@ -116,8 +120,8 @@ function build() {
   if (!document.getElementById('iba-oinfo-css')) { const s = document.createElement('style'); s.id = 'iba-oinfo-css'; s.textContent = CSS; document.head.appendChild(s); }
   el = document.createElement('div'); el.id = 'iba-oinfo'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'IBA Information');
   el.innerHTML = `<div class="oi-win">
-    <div class="oi-head"><div class="oi-bot"><i><b></b><b></b></i></div><div class="oi-t"><b>IBA Information</b><span>Ask me where an invoice is: vendor, PO, invoice no. or site</span></div><button type="button" class="oi-x" aria-label="Close">✕</button></div>
-    <form autocomplete="off"><input type="search" aria-label="Search vendor, PO, invoice no. or site" placeholder="e.g. khalifa · 67486 · site 175"><button type="button" class="oi-clear" title="Clear the search and the folders">Clear</button><button type="submit" class="oi-go">Search</button></form>
+    <div class="oi-head"><div class="oi-bot"><i><b></b><b></b></i></div><div class="oi-t"><b>IBA Information</b><span>Search invoices or material jobs by reference.</span></div><button type="button" class="oi-x" aria-label="Close">✕</button></div>
+    <form autocomplete="off"><input type="search" aria-label="Search invoice or material references" placeholder="e.g. Khalifa · 67486 · vehicle 36588 · TRF-1295"><button type="button" class="oi-clear" title="Clear the search and the folders">Clear</button><button type="submit" class="oi-go">Search</button></form>
     <div class="oi-status"></div><div class="oi-vend"></div>
     <div class="oi-body"><div class="oi-left"><p class="oi-empty">Type a vendor and press Search. I look in every cabinet and put a folder on the desk for each department that has it.</p></div></div></div>`;
   host.appendChild(el);
@@ -158,8 +162,45 @@ function match(term) {
   }).filter((r) => deptOf(r)).sort((a, b) => when(b) - when(a));
 }
 let searching = false;
-async function search(q) {
+const TRF_RE = /^(TRF|STK|USE|RET)[-\s]?(X?\d+)$/i;
+function trfId(q) { const m = String(q || '').trim().match(TRF_RE); if (!m) return ''; const n = m[2].toUpperCase(); return m[1].toUpperCase() + '-' + (/^\d+$/.test(n) ? n.padStart(4, '0') : n); }
+let reference = '', referenceRequest = 0;
+function referenceTerm(query) {
+  return query.replace(/^(?:find\s+)?(?:po|purchase order|transfer|vehicle|plate|material(?: stock)?|item|stock)(?:\s+(?:number|no\.?|code))?\s*[:#-]?\s+/i, '').trim();
+}
+function isReference(query) {
+  const q = String(query || '').trim().replace(/[?!.]+$/, '');
+  return /^fix\s+transfer(?:\s+.+)?$/i.test(q)
+    || /^(?:find\s+)?(?:po|purchase order|transfer|vehicle|plate|material(?: stock)?|item|stock)\s+.+$/i.test(q)
+    || !!trfId(q) || /^(?=.*\d)[a-z\d]+(?:[-/][a-z\d]+)*$/i.test(q);
+}
+function openTrFix(cid) {
+  if (!window.ibaTrFix || typeof window.ibaTrFix.open !== 'function') { setStatus('Fix transfer is not loaded on this page.'); return; }
+  const d = D(); if (d && d.log) d.log(cid ? `Info robot opened <b>Fix transfer</b> for ${esc(cid)}.` : 'Info robot opened <b>Fix transfer</b>.');
+  window.ibaTrFix.open(cid || '');
+}
+async function search(q, scope) {
   if (searching) return; searching = true;
+  const req = ++referenceRequest;
+  q = q.trim().replace(/[?!.]+$/, '');
+  const fix = !scope && q.match(/^fix\s+transfer(?:\s+(.+))?$/i);
+  if (fix) {
+    searching = false;
+    if (fix[1] && !trfId(fix[1])) { setStatus('Enter an exact transfer ID, such as TRF-1295.'); return; }
+    openTrFix(trfId(fix[1])); return;
+  }
+  if (!scope && isReference(q)) {
+    reference = referenceTerm(q);
+    setStatus('Where should I search for <b>' + esc(reference) + '</b>?');
+    el.querySelector('.oi-vend').innerHTML = '';
+    el.querySelector('.oi-left').innerHTML = '<div class="oi-scope"><button type="button" data-scope="invoice">Invoice Management</button><button type="button" data-scope="material">Material Stock</button></div>';
+    searching = false; return;
+  }
+  if (scope === 'material') {
+    searching = false;
+    await searchMaterial(q, req);
+    return;
+  }
   st = Object.assign(st, { q, hits: [], vendors: [], vendor: '', dept: '', older: false, ask: null, msg: '' });
   const bot = el.querySelector('.oi-bot'), left = el.querySelector('.oi-left');
   bot.classList.add('look'); setStatus('Looking through the cabinets…'); el.querySelector('.oi-vend').innerHTML = '';
@@ -176,6 +217,27 @@ async function search(q) {
   const cnt = {}; hits.forEach((r) => { const v = info(r).vendor || '(no vendor)'; cnt[v] = (cnt[v] || 0) + 1; });
   st.vendors = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).map((v) => [v, cnt[v]]);
   searching = false; paint();
+}
+async function searchMaterial(q, request) {
+  setStatus('Searching Material Stock jobs…');
+  el.querySelector('.oi-vend').innerHTML = '';
+  const body = el.querySelector('.oi-left');
+  body.textContent = '';
+  try {
+    if (!window.ibaOfficeMaterialSearch) throw new Error('Material Stock search is not loaded.');
+    const result = await window.ibaOfficeMaterialSearch(q, trfId(q));
+    if (request !== referenceRequest || el.hidden) return;
+    if (result.error) throw new Error(result.error);
+    const rows = result.transfers ? result.transfers.filter((x) => x.found && !x.hidden).flatMap((x) =>
+      x.items.map((item) => ({ control: x.control, products: item.product || item.product_id, from: x.from, to: x.to, status: item.step, waiting_for: item.waiting_for }))) : result.items || [];
+    setStatus(rows.length ? '<b>Material Stock</b> · ' + (result.total ?? rows.length) + ' result(s)' : 'No matching Material Stock jobs you can view.');
+    body.innerHTML = (rows.length ? '<ul class="oi-material">' + rows.map((row) =>
+      '<li><b>' + esc(row.control) + '</b> · ' + esc(row.products || '') + '<br><small>' +
+      esc([row.from && row.to ? row.from + ' → ' + row.to : '', row.status, row.waiting_for ? 'With ' + row.waiting_for : ''].filter(Boolean).join(' · ')) + '</small></li>').join('') + '</ul>' : '')
+      + (result.note ? '<p class="oi-empty">' + esc(result.note) + '</p>' : '');
+  } catch (error) {
+    if (request === referenceRequest && !el.hidden) setStatus(esc(error.message || 'Material Stock search failed.'));
+  }
 }
 function setStatus(t) { const s = el && el.querySelector('.oi-status'); if (s) s.innerHTML = t; }
 function shown() { return st.vendor ? st.hits.filter((r) => (info(r).vendor || '(no vendor)') === st.vendor) : st.hits; }
@@ -222,7 +284,7 @@ function rowHtml(r, i) {
       <div class="r"><button type="button" data-cancel>Cancel</button><button type="button" class="send${st.ask.kind === 'now' ? ' now' : ''}" data-send="${i}">Send to ${esc(who)}</button></div></div>` : '';
   return `<div class="oi-row"><div class="l"><b>PO ${esc(r.po)} · ${esc(r.invNumber || (r.job ? 'new entry' : r.key))}</b><span class="oi-pill">${esc(r.job ? 'Reception' : r.status || '')}</span>${askPill(r)}
       <small>QAR ${esc(money(r.invValue))} · ${esc(pi.vendor || '')}${pi.site ? ' · site ' + esc(pi.site) : ''} · with ${esc(who || 'nobody')} · ${esc(fmt(when(r)))}</small></div>
-    <div class="oi-acts"><button type="button" class="pdf" data-pv="INV" data-i="${i}"${hasName(r.invName) ? '' : ' disabled title="No invoice PDF name yet"'}>INV</button><button type="button" class="pdf" data-pv="SRV" data-i="${i}"${hasName(r.srvName) ? '' : ' disabled title="No SRV PDF name yet"'}>SRV</button>
+    <div class="oi-acts">${[['INV', r.invName], ['SRV', r.srvName]].filter(([kind, name]) => kind === "INV" || hasName(name)).map(([kind, name]) => `<button type="button" class="pdf" data-pv="${kind}" data-i="${i}"${hasName(name) ? '' : ' disabled title="No invoice scan"'}>${kind}</button>`).join('')}
 <button type="button" class="pdf" data-pv="LPO" data-i="${i}" title="The LPO of PO ${esc(r.po)}">LPO</button>
       <button type="button" class="ask" data-ask="remind" data-i="${i}"${canAsk ? '' : ` disabled title="${esc(noAsk)}"`}>Remind</button><button type="button" class="now" data-ask="now" data-i="${i}"${canAsk ? '' : ` disabled title="${esc(noAsk)}"`}>Do this now</button>
       ${r.job ? '' : `<button type="button" data-open="${i}" title="Invoice Records with this PO">Open</button>`}</div>${form}</div>`;
@@ -264,6 +326,7 @@ function onClick(e) {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.classList.contains('oi-x')) return close();
   if (b.classList.contains('oi-clear')) return clear();
+  if (b.dataset.scope && reference) return search(reference, b.dataset.scope);
   if (b.hasAttribute('data-v')) { st.vendor = b.getAttribute('data-v'); st.dept = ''; st.older = false; st.ask = null; st.msg = ''; return paint(); }
   if (b.classList.contains('oi-fold')) { st.dept = b.dataset.d; st.older = false; st.ask = null; st.msg = ''; el.querySelectorAll('.oi-fold').forEach((x) => x.classList.toggle('on', x === b)); el.querySelectorAll('.oi-older').forEach((x) => x.classList.remove('on')); paintList(''); return scrollList(); }
   if (b.classList.contains('oi-older')) { st.older = true; st.dept = ''; st.ask = null; st.msg = ''; el.querySelectorAll('.oi-fold').forEach((x) => x.classList.remove('on')); b.classList.add('on'); paintList(''); return scrollList(); }
@@ -275,7 +338,7 @@ function onClick(e) {
   if (b.dataset.pv) {
     const P = window.ibaPdfPanel; const pi = info(r);
     const name = b.dataset.pv === 'INV' ? r.invName : b.dataset.pv === 'SRV' ? r.srvName : '';
-    if (P && b.dataset.pv === 'LPO' && !P.inPanel('LPO')) { if (window.ibaFindLpo && window.ibaFindLpo.open) { window.ibaFindLpo.open(String(r.po)); } return; }
+
     if (P) P.open({ kind: b.dataset.pv, name, po: r.po, site: pi.site, invEntryID: r.invEntryID || '', title: `${b.dataset.pv} · PO ${r.po}${r.invNumber ? ' · ' + r.invNumber : ''}` });
     return;
   }
@@ -285,6 +348,7 @@ function onClick(e) {
 const EMPTY = '<p class="oi-empty">Type a vendor and press Search. I look in every cabinet and put a folder on the desk for each department that has it.</p>';
 function clear() {
   if (searching) return;
+  reference = ''; referenceRequest++;
   st = Object.assign(st, { q: '', hits: [], vendors: [], vendor: '', dept: '', older: false, ask: null, msg: '' });
   const inp = el.querySelector('form input'); inp.value = ''; setStatus(''); el.querySelector('.oi-vend').innerHTML = '';
   el.querySelector('.oi-left').innerHTML = EMPTY; if (window.ibaPdfPanel) window.ibaPdfPanel.close(); try { inp.focus(); } catch (_) {}
@@ -296,7 +360,7 @@ function open(q) {
   setTimeout(() => { try { inp.focus(); inp.select(); } catch (_) {} }, 60);
   loadSent();
 }
-function close() { if (!el) return; el.hidden = true; try { window.ibaOfficeKioskBusy = false; } catch (_) {} if (window.ibaPdfPanel) window.ibaPdfPanel.close(); }
+function close() { if (!el) return; referenceRequest++; el.hidden = true; try { window.ibaOfficeKioskBusy = false; } catch (_) {} if (window.ibaPdfPanel) window.ibaPdfPanel.close(); }
 window.addEventListener('iba-asks-back', () => { if (el && !el.hidden) loadSent(); });
-window.ibaOfficeInfo = { open, close, search: (q) => open(q), isOpen: () => !!(el && !el.hidden) };
+window.ibaOfficeInfo = { open, close, search: (q) => open(q), isReference, isOpen: () => !!(el && !el.hidden) };
 })();
