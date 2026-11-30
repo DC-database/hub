@@ -35,9 +35,9 @@ async function createScene() {
   const labelsEl = document.createElement('div');
 /* ====================================================================== the approved sample (unchanged except where marked p180) */
 /* ---------- quality ---------- */
-const coarse = matchMedia('(pointer:coarse)').matches || innerWidth < 820;
-const QUALITY_KEY = 'iba-office-graphics-v1';
-let quality = coarse ? 'performance' : 'high';
+
+const QUALITY_KEY = 'iba-office-graphics-v2';
+let quality = 'performance';
 try { const saved = localStorage.getItem(QUALITY_KEY); if (saved === 'high' || saved === 'performance') quality = saved; } catch (_) {}
 const PI = Math.PI, TAU = PI * 2, P8 = PI / 8, COS8 = Math.cos(P8);
 const rnd = (() => { let s = 1234567; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
