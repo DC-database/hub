@@ -3,6 +3,24 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 178 (29-Nov-2026)  - quiet update (Super Admin only, like the whole office)
+  IBA Office: martin's new floor plan (the architect plan he approved). The building is now a rectangle 42 x 34 m with
+  the entrance in the middle of the south wall (Reception), no more octagon.
+  - North row: Managing Director (own WC), COO, Project Director, Boardroom (16 seats), MEP Manager, Finance Manager.
+    Inner row on the hall: Meeting room 2, Bot room, IT room (server racks), Logistics, Archive.
+    West: Accounts (pod of 6), Spare room (empty), HR. East: Site room (Site DC + QS + head draftsman), Warehouse,
+    Procurement (team pod + Procurement Lead desk). South: IRWIN (full rectangle to the window corner), Lounge,
+    Reception, Pantry, Toilets (Men, Women, Accessible). Info desk robot in the middle of the hall.
+  - Walls ("Clear fronts, solid side walls"): between two rooms solid when either is private/solid, else glass; on a
+    corridor clear glass, private rooms get a frosted band at eye level. Inner walls are full height now (2.4 m) with a
+    header over each door. Toilet outside windows = strong frosted film.
+  - The car park, roads, taxis and managers' cars are turned to face the new south entrance.
+  - Build mode works on the new plan. A layout saved for the old octagon office (js/iba-office-layout.js) is ignored
+    automatically (layouts are now version 2), so the new plan shows until Build saves a new one.
+  No Firebase reads added.
+  Files: js/iba-office.js, js/iba-office-3d.js, js/iba-office-boot.js, index.html, PATCH.txt
+  (old js/iba-office-layout.js moved to others\ as a backup)
+
 18.0.0 patch 177 (29-Nov-2026)  - quiet update
   IRIS smarter and more human (martin). IRIS stays Super Admin only for now.
   - Fix: a missing comma in IRIS's AI instructions made every AI question fail for users who are not Super Admin,

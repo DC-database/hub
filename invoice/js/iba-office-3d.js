@@ -17,7 +17,9 @@ const T = window.THREE;
 
 // ---------------------------------------------------------------- small helpers
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-const W = (x, y) => [x - 23, y - 20]; // grid tile -> world metres (1 tile = 1 m)
+let GX2 = 21, GY2 = 17, GWD = 42, GHT = 34; // p178: half size of the plan (set from the office state)
+const W = (x, y) => [x - GX2, y - GY2]; // grid tile -> world metres (1 tile = 1 m)
+let FRAME = { rot: 0, oz: 0 }; // p178: the outside (car park, roads, park) was drawn for a door on the west wall; it is turned to the door's side
 function getUv(faceDir, normal, uvAxis, projAxis, radius, sideLength) {
   const tot = 2 * Math.PI * radius / 4, centre = Math.max(sideLength - 2 * radius, 0), half = Math.PI / 4;
   const n = normal.clone(); n[projAxis] = 0; n.normalize();
@@ -89,6 +91,8 @@ function materials() {
     woodTop: toon({ color: new T.Color(P.wood) }), woodDark: toon({ color: new T.Color(P.woodDark) }), wall: toon({ color: P.wall }), wallDark: toon({ color: P.wallDark }),
     trimA: glowM(P.trimA, P.glow), trimB: glowM(P.trimB, P.glow * .9), gold: glowM(0xF3C45B, P.glow),
     glass: new T.MeshPhongMaterial({ color: P.glass, transparent: true, opacity: DARK ? .28 : .3, shininess: 90, specular: 0xffffff, depthWrite: false }),
+    frost: new T.MeshPhongMaterial({ color: DARK ? 0xD8D0E0 : 0xF4F7F8, transparent: true, opacity: DARK ? .5 : .8, shininess: 30, depthWrite: false }), // p178: frosted band on private rooms
+    frostStrong: new T.MeshPhongMaterial({ color: DARK ? 0xC8C0D0 : 0xF2F5F6, transparent: true, opacity: .96, shininess: 20 }),
     metal: toon({ color: P.metal }), chrome: toon({ color: 0xD8DDE4 }), black: toon({ color: 0x22202C }),
     chair: toon({ color: P.chair }), leather: toon({ color: DARK ? 0x3A2E3A : 0x4A3A33 }),
     sofa: toon({ color: P.sofa }), sofa2: toon({ color: P.sofa2 }), pillow: toon({ color: P.accent }), pillow2: toon({ color: DARK ? 0x9B5CFF : 0xFFFFFF }),
@@ -271,8 +275,8 @@ function wallRun(parent, x0, z0, x1, z1, h, opens, outN, inSign) {
       add(d, RB(1.2, .28, .04, .01), toon({ map: ext, emissive: 0xffffff, emissiveMap: ext, emissiveIntensity: .4 }), 0, 2.62, .18 * inSign, { cast: false, noOutline: true });
     } else {
       add(g, new T.BoxGeometry(b - a, .85, T0), M.wall, (a + b) / 2, .425, 0); add(g, new T.BoxGeometry(b - a, h - 2.25, T0), M.wall, (a + b) / 2, 2.25 + (h - 2.25) / 2, 0);
-      add(g, new T.PlaneGeometry(b - a, 1.4), M.sky, (a + b) / 2, 1.55, -.08 * inSign, { ry: inSign > 0 ? 0 : Math.PI, cast: false, noOutline: true });
-      add(g, new T.BoxGeometry(b - a, 1.4, .03), M.glass, (a + b) / 2, 1.55, 0, { cast: false, noOutline: true });
+      if (!o.frost) add(g, new T.PlaneGeometry(b - a, 1.4), M.sky, (a + b) / 2, 1.55, -.08 * inSign, { ry: inSign > 0 ? 0 : Math.PI, cast: false, noOutline: true }); // p178: toilet windows = strong frosted film
+      add(g, new T.BoxGeometry(b - a, 1.4, .03), o.frost ? M.frostStrong : M.glass, (a + b) / 2, 1.55, 0, { cast: false, noOutline: true });
       add(g, new T.BoxGeometry(.06, 1.4, .3), M.black, (a + b) / 2, 1.55, 0); add(g, new T.BoxGeometry(b - a, .07, .34), M.black, (a + b) / 2, .85, 0);
     }
     s = b; });
@@ -281,7 +285,7 @@ function wallRun(parent, x0, z0, x1, z1, h, opens, outN, inSign) {
   return g;
 }
 // a room polygon cut to the octagon (corner diagonals x+y=c etc.)
-function clipOct(poly, c) { if (!c) return poly; const planes = [[1, 1, c], [-1, 1, c - 46], [1, -1, c - 40], [-1, -1, c - 86]]; // a*x + b*y >= k
+function clipOct(poly, c) { if (!c) return poly; const planes = [[1, 1, c], [-1, 1, c - GWD], [1, -1, c - GHT], [-1, -1, c - GWD - GHT]]; // a*x + b*y >= k
   planes.forEach(([a, b, k]) => { const out = []; for (let i = 0; i < poly.length; i++) { const P = poly[i], Q = poly[(i + 1) % poly.length]; const fp = a * P[0] + b * P[1] - k, fq = a * Q[0] + b * Q[1] - k;
     if (fp >= 0) out.push(P); if ((fp >= 0) !== (fq >= 0)) { const t = fp / (fp - fq); out.push([P[0] + (Q[0] - P[0]) * t, P[1] + (Q[1] - P[1]) * t]); } } poly = out; }); return poly; }
 function floorPoly(p, pts, mat, rep, y) { if (!pts || pts.length < 3) return; const sh = new T.Shape(); pts.forEach(([x, yy], i) => { const [wx, wz] = W(x, yy); i ? sh.lineTo(wx, -wz) : sh.moveTo(wx, -wz); }); sh.closePath();
@@ -294,6 +298,18 @@ function solidRun(p, x1, y1, x2, y2, doors, h = 1.35) {
   runs.forEach(([a, b]) => { const len = b - a + .16; const [cx, cz] = vertical ? W(x1, (a + b) / 2) : W((a + b) / 2, y1); const g = grp(p, cx, cz, vertical ? Math.PI / 2 : 0);
     add(g, new T.BoxGeometry(len, h, .16), M.wall, 0, h / 2, 0); add(g, new T.BoxGeometry(len + .02, .06, .2), M.trimA, 0, h + .03, 0, { cast: false, noOutline: true }); add(g, new T.BoxGeometry(len + .01, .1, .18), M.trimB, 0, .05, 0, { cast: false, noOutline: true }); });
 }
+const H_IN = 2.4; // p178: inner wall height (the outside wall is 2.8)
+function openRuns(x1, y1, x2, y2, doors) { const vertical = x1 === x2, start = vertical ? y1 : x1, end = vertical ? y2 : x2, open = new Set(doors || []), runs = []; let run = null;
+  for (let c = start; c < end; c++) { if (open.has(c)) { if (run && run[1] === c) run[1] = c + 1; else { run = [c, c + 1]; runs.push(run); } } } return runs; }
+function doorHeads(p, x1, y1, x2, y2, doors, h, solid) { const vertical = x1 === x2;
+  openRuns(x1, y1, x2, y2, doors).forEach(([a, b]) => { const len = b - a; const [cx, cz] = vertical ? W(x1, (a + b) / 2) : W((a + b) / 2, y1); const g = grp(p, cx, cz, vertical ? Math.PI / 2 : 0);
+    add(g, new T.BoxGeometry(len + .02, h - 2.2, solid ? .16 : .1), solid ? M.wall : M.metal, 0, 2.2 + (h - 2.2) / 2, 0);
+    [-1, 1].forEach((sd) => add(g, RB(.06, 2.2, solid ? .18 : .12, .01), M.metal, sd * (len / 2 - .03), 1.1, 0, { noOutline: true })); }); }
+function bandRun(p, x1, y1, x2, y2, doors) { const vertical = x1 === x2, start = vertical ? y1 : x1, end = vertical ? y2 : x2, open = new Set(doors || []); const runs = []; let run = start;
+  for (let c = start; c < end; c++) if (open.has(c)) { if (c > run) runs.push([run, c]); run = c + 1; }
+  if (run < end) runs.push([run, end]);
+  runs.forEach(([a, b]) => { const len = b - a; const [cx, cz] = vertical ? W(x1, (a + b) / 2) : W((a + b) / 2, y1); const g = grp(p, cx, cz, vertical ? Math.PI / 2 : 0);
+    add(g, new T.BoxGeometry(len - .02, .6, .045), M.frost, 0, 1.3, 0, { cast: false, noOutline: true }); }); }
 // low glass dividers between rooms; door cells stay open
 function glassRun(p, x1, y1, x2, y2, doors, h = 1.3) {
   const vertical = x1 === x2, start = vertical ? y1 : x1, end = vertical ? y2 : x2, open = new Set(doors || []); const runs = []; let run = start;
@@ -322,7 +338,7 @@ function wallPlaque(p, x, y, z, ry, text, textB, both, w = 1.15) { const g = grp
   return g; }
 function roomPlates(p, state) { const done = new Set();
   const inR = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
-  const Y = 1.0; // the inner walls are 1.35 m high: the plaque sits just under the top trim
+  const Y = 1.6; // p178: the inner walls are 2.4 m high: the plaque sits at eye level beside the door
   state.rooms.forEach((r) => { if (!r.name || r.id === 'plaza' || r.id === 'rec') return; let best = null; // reception: the name is on the front desk
     (state.walls || []).forEach(([x1, y1, x2, y2, g, doors]) => { if (!doors || !doors.length) return; const v = x1 === x2;
       const cells = doors.filter((c) => v ? (inR(r, x1 - 1, c) || inR(r, x1, c)) : (inR(r, c, y1 - 1) || inR(r, c, y1))); if (!cells.length) return;
@@ -335,9 +351,8 @@ function roomPlates(p, state) { const done = new Set();
     let off = best.sd * .09; let [x, z] = best.v ? W(best.line + off, at) : W(at, best.line + off);
     let ry = best.v ? (best.sd < 0 ? -Math.PI / 2 : Math.PI / 2) : (best.sd < 0 ? Math.PI : 0);
     // p161 (martin): IRWIN's plaque sat on the pantry side of his wall. It goes on the hub face of the wall beside his door.
-    if (r.id === 'me') { [x, z] = W(9, 7 + .09); ry = 0; }
     // martin: a room shared by two departments = two plaques, one above the other
-    if (r.depts && r.depts.length > 1) { wallPlaque(p, x, 1.14, z, ry, r.depts[0], null, false, 1.15); wallPlaque(p, x, .8, z, ry, r.depts[1], null, false, 1.15); }
+    if (r.depts && r.depts.length > 1) { wallPlaque(p, x, 1.78, z, ry, r.depts[0], null, false, 1.15); wallPlaque(p, x, 1.44, z, ry, r.depts[1], null, false, 1.15); }
     else wallPlaque(p, x, Y, z, ry, r.name, null, false, 1.3); });
   (state.plates || []).forEach(([px, py, k, text, textB, side]) => { const v = k === 'v';
     const doors = []; (state.walls || []).forEach(([x1, y1, x2, y2, g, ds]) => { if (v ? (x1 === x2 && x1 === px) : (y1 === y2 && y1 === py)) (ds || []).forEach((c) => doors.push(c)); });
@@ -388,7 +403,7 @@ function furniture(st, state, o) {
   const [cx, cz] = W(o.x + o.w / 2, o.y + o.d / 2), long = Math.max(o.w, o.d), alongZ = o.d > o.w;
   switch (o.t) {
     case 'desk': { const cs = chairsFor(state, o); if (!cs.length) return deskWork(st, cx, cz, 0); let g = null;
-      cs.forEach((c) => { c.deskH = .64; if (roomOf(state, c.x, c.y).id === 'rec' && c.dir === 'W') { c.deskH = .8; return; } const v = DIRV[c.dir] || DIRV.S; const [px, pz] = W(c.x + .5, c.y + .5); const k = cs.length > 1 ? .62 : .66; g = deskWork(st, px + v[0] * k, pz + v[1] * k, FACE[c.dir] + Math.PI, .8, .88); }); return g; }
+      cs.forEach((c) => { c.deskH = .64; if (roomOf(state, c.x, c.y).id === 'rec' && (c.dir === 'W' || c.dir === 'S')) { c.deskH = .8; return; } const v = DIRV[c.dir] || DIRV.S; const [px, pz] = W(c.x + .5, c.y + .5); const k = cs.length > 1 ? .62 : .66; g = deskWork(st, px + v[0] * k, pz + v[1] * k, FACE[c.dir] + Math.PI, .8, .88); }); return g; }
     case 'exec': { const c = chairFor(state, o); const s = Math.min(1, Math.max(o.w, o.d) / 2.2 + .05); if (!c) return deskExec(st, cx, cz, 0, s); c.deskH = .8; const v = DIRV[c.dir] || DIRV.S; const [px, pz] = W(c.x + .5, c.y + .5);
       return deskExec(st, v[0] ? px + v[0] * .85 : px, v[1] ? pz + v[1] * .85 : pz, FACE[c.dir] + Math.PI, s); }
     case 'counter': if (roomOf(state, Math.floor(o.x), Math.floor(o.y)).id === 'rec') return null; return receptionDesk(st, cx, cz, Math.PI, Math.min(1, long * .9 / 3));
@@ -404,13 +419,17 @@ function furniture(st, state, o) {
     case 'bar': return barCounter(st, cx, cz, alongZ ? Math.PI / 2 : 0, long * .95);
     case 'rack': { const n = Math.max(1, Math.round(long / 1.2)); for (let i = 0; i < n; i++) { const k = (i + .5) / n - .5; shelfBoxes(st, alongZ ? cx : cx + k * long, alongZ ? cz + k * long : cz, alongZ ? Math.PI / 2 : 0, Math.min(1.1, long / n - .1)); } return null; }
     case 'boxes': return boxes(st, cx, cz);
+    case 'server': { const g = grp(st, cx, cz, alongZ ? Math.PI / 2 : 0); const len = long * .96, n = Math.max(1, Math.round(len / .65)); const led = glowM(0x3FE08A, 1.2), led2 = glowM(0x3FB8F0, 1.2); // p178: IT room server racks
+      for (let i = 0; i < n; i++) { const x0 = -len / 2 + len * (i + .5) / n, w = len / n - .04; add(g, RB(w, 2.0, .9, .02), M.black, x0, 1.0, 0); add(g, RB(w - .08, 1.86, .02, .005), toon({ color: 0x2E3440 }), x0, 1.0, .455, { noOutline: true });
+        for (let k = 0; k < 9; k++) { add(g, RB(w - .14, .015, .01, .002), M.metal, x0, .2 + k * .2, .47, { cast: false, noOutline: true }); add(g, RB(.03, .03, .01, .005), (i + k) % 3 ? led : led2, x0 + w / 2 - .14, .24 + k * .2, .47, { cast: false, noOutline: true }); } }
+      return g; }
     case 'tv': return tv(st, cx, cz, faceIn(state, o, 1));
     case 'sink': return sink(st, cx, cz, faceIn(state, o, -1), long * .9);
     case 'toilet': return toilet(st, cx, cz, faceIn(state, o, 1) + Math.PI);
     case 'urinal': return urinal(st, cx, cz, faceIn(state, o, 1) + Math.PI);
     case 'stall': return partition(st, cx, cz, alongZ ? Math.PI / 2 : 0, long);
     case 'plant': return plantBig(st, cx, cz, 1.35);
-    case 'rug': { const r = roomOf(state, Math.floor(cx + 23), Math.floor(cz + 20)); const mat = r && (LEAD.includes(r.id) || r.id === 'meet') ? M.carpet2 : M.carpet; floorPoly(st, clipOct([[o.x, o.y], [o.x + o.w, o.y], [o.x + o.w, o.y + o.d], [o.x, o.y + o.d]], state.oct || 0), mat, 1.4, .02); return null; } // p156: rugs stop at the cut corners
+    case 'rug': { const r = roomOf(state, Math.floor(cx + GX2), Math.floor(cz + GY2)); const mat = r && (LEAD.includes(r.id) || r.id === 'meet') ? M.carpet2 : M.carpet; floorPoly(st, clipOct([[o.x, o.y], [o.x + o.w, o.y], [o.x + o.w, o.y + o.d], [o.x, o.y + o.d]], state.oct || 0), mat, 1.4, .02); return null; } // p156: rugs stop at the cut corners
     case 'tilefloor': floorPoly(st, clipOct([[o.x, o.y], [o.x + o.w, o.y], [o.x + o.w, o.y + o.d], [o.x, o.y + o.d]], state.oct || 0), M.tiles, 1.2, .012); return null;
     case 'lowcab': { const g = grp(st, cx, cz, faceIn(state, o, 1)); const len = Math.max(o.w, o.d) * .92; add(g, RB(len, .78, .46, .03), M.woodDark, 0, .39, 0); add(g, RB(len + .04, .04, .5, .01), M.woodTop || M.woodDark, 0, .8, 0, { noOutline: true });
       for (let i = 0; i < Math.max(2, Math.round(len / .45)); i++) { const n = Math.max(2, Math.round(len / .45)), x0 = -len / 2 + len * (i + .5) / n; add(g, RB(len / n - .04, .66, .02, .01), M.wood, x0, .4, .235, { noOutline: true }); add(g, RB(.1, .02, .02, .005), M.chrome, x0, .62, .25, { noOutline: true }); }
@@ -457,7 +476,7 @@ function chair(st, c) {
 let KIOSK = null;
 function kiosk(st, x, z) {
   const oct = { ry: Math.PI / 8, cast: false, noOutline: true };
-  add(st, cyl(7.3, 7.3, .03, 8), M.carpet, x, .015, z, oct); add(st, cyl(7.45, 7.45, .02, 8), M.trimA, x, .008, z, oct);
+  add(st, cyl(4.4, 4.4, .03, 8), M.carpet, x, .015, z, oct); add(st, cyl(4.55, 4.55, .02, 8), M.trimA, x, .008, z, oct); /* p178: smaller rug for the new hall */
   add(st, cyl(3.1, 3.25, .2, 8), M.wallDark, x, .1, z, { ry: Math.PI / 8 }); add(st, cyl(3.16, 3.16, .04, 8, true), M.trimA, x, .21, z, oct);
   // round counter (open at the back so the robot can walk in), wooden top, gold trim
   const ring = (r0, r1, h, y, mat, a0 = .5, len = Math.PI * 2 - 1) => { const sh = new T.Shape(); sh.absarc(0, 0, r1, a0, a0 + len, false); sh.absarc(0, 0, r0, a0 + len, a0, true);
@@ -561,12 +580,13 @@ function car(p, x, z, ry, col) { const g = grp(p, x, z, ry); const body = toon({
   add(g, RB(1.5, .12, .05, .02), M.lamp, 0, .62, -2.05, { cast: false, noOutline: true }); add(g, RB(1.5, .1, .05, .02), toon({ color: 0xC21A3A, emissive: 0xC21A3A, emissiveIntensity: .5 }), 0, .66, 2.05, { cast: false, noOutline: true }); return g; }
 function streetLamp(p, x, z) { const g = grp(p, x, z); add(g, cyl(.06, .08, 3.4, 8), M.black, 0, 1.7, 0); add(g, RB(.7, .1, .22, .03), M.black, .3, 3.4, 0); add(g, RB(.5, .04, .16, .02), M.lamp, .4, 3.34, 0, { cast: false, noOutline: true }); return g; }
 // outside the entrance wall: pavement, a walkway to the door, parking bays with cars
+function doorAlong(door) { return FRAME.rot ? W(door[0] + .5, 0)[0] : W(0, door[1] + .5)[1]; } // where the door is along the outside frame
 function outside(st, door) {
   const asph = toon({ color: DARK ? 0x141214 : 0x6B6E74 }), pave = toon({ color: DARK ? 0x2A2224 : 0xCFC6B8 }), grass = toon({ color: DARK ? 0x15241A : 0x7DAA5A }), line = DARK ? M.gold : M.white;
   add(st, new T.BoxGeometry(14, .3, 44), grass, -30, -.17, 0, { cast: false, noOutline: true });
   add(st, new T.BoxGeometry(2.4, .06, 40.4), pave, -24.4, .01, 0, { cast: false, noOutline: true });
   add(st, new T.BoxGeometry(9.4, .04, 38), asph, -30.4, 0, 0, { cast: false, noOutline: true });
-  const [, dz] = W(0, door[1] + .5); add(st, new T.BoxGeometry(9.6, .07, 2.2), pave, -30.3, .02, dz, { cast: false, noOutline: true });
+  const dz = doorAlong(door); add(st, new T.BoxGeometry(9.6, .07, 2.2), pave, -30.3, .02, dz, { cast: false, noOutline: true });
   for (let i = 0; i < 4; i++) add(st, new T.BoxGeometry(1.2, .02, .35), M.white, -27.6, .065, dz - .75 + i * .5, { cast: false, noOutline: true });
   const cols = DARK ? [0x8A1626, 0x22202C, 0xB88A2A, 0x2E4A5A, 0x5A5A60] : [0xF2F4F8, 0x22305A, 0x8A2D3A, 0x9AA3AD, 0x2F5A48, 0xC9A24A];
   // p157 (martin): the 6 bays nearest the door are reserved for the managers + Irwin (their own car shows while they are in)
@@ -596,7 +616,7 @@ function surroundings(st, door) {
   [[-(R0 + 2.4), 'z'], [R0 + 2.4, 'z'], [R0 + 2.4 + RW, 'z'], [-(R0 + 2.4 + RW), 'z']].forEach(([z]) => box(86, .12, .25, kerb, -6, -.01, z));
   [26.6, 33.6].forEach((x) => box(.25, .12, 74, kerb, x, -.01, 0));
   for (let x = -46; x < 36; x += 4) { box(2, .02, .18, line, x, -.02, -(R0 + 2.4 + RW / 2)); box(2, .02, .18, line, x, -.02, R0 + 2.4 + RW / 2); }
-  const [, DZ] = W(0, door[1] + .5);
+  const DZ = doorAlong(door);
   for (let z = -34; z < 34; z += 4) { box(.18, .02, 2, line, 30.1, -.02, z); if (Math.abs(z - DZ) > 8.5) box(.18, .02, 2, line, -42.5, -.02, z); }
   // zebra crossings at the front door road and the back park
   for (let i = 0; i < 6; i++) { box(.5, .02, 1.6, M.white, -2 + i * .9, -.02, R0 + 2.4 + RW / 2); box(1.6, .02, .5, M.white, 30.1, -.02, -2 + i * .9); }
@@ -657,7 +677,8 @@ function buildOffice(state, edit) {
   const st = new T.Group(), low = new T.Group();
   // ground + floors (wood / carpet / tiles, per room)
   // the building is an octagon: base slab, floors cut to the octagon, eight outside walls
-  const oc = state.oct || 0, OCTP = [[oc, 0], [46 - oc, 0], [46, oc], [46, 40 - oc], [46 - oc, 40], [oc, 40], [0, 40 - oc], [0, oc]];
+  GWD = state.gw || 46; GHT = state.gh || 40; GX2 = GWD / 2; GY2 = GHT / 2;
+  const oc = state.oct || 0, OCTP = oc ? [[oc, 0], [GWD - oc, 0], [GWD, oc], [GWD, GHT - oc], [GWD - oc, GHT], [oc, GHT], [0, GHT - oc], [0, oc]] : [[0, 0], [GWD, 0], [GWD, GHT], [0, GHT]]; // p178: a rectangle
   { const sh = new T.Shape(); OCTP.forEach(([x, y], i) => { const [wx, wz] = W(x, y), px = wx * 1.012, pz = wz * 1.014; i ? sh.lineTo(px, -pz) : sh.moveTo(px, -pz); }); sh.closePath();
     const geo = new T.ExtrudeGeometry(sh, { depth: .4, bevelEnabled: false }); geo.rotateX(-Math.PI / 2); add(st, geo, M.base, 0, -.42, 0, { cast: false }); }
   floorPoly(st, OCTP, M.tiles, 1.4, 0);
@@ -665,21 +686,24 @@ function buildOffice(state, edit) {
     floorPoly(st, clipOct([[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]], oc), mat, r.kind === 'wood' ? 2.4 : 1.4, .004); });
   // outside walls: windows along every side, the one door at the entrance (left wall, Reception)
   const H = 2.8, door = state.door || [0, 3];
-  OCTP.forEach((p0, i) => { const p1 = OCTP[(i + 1) % 8]; const [x0, z0] = W(p0[0], p0[1]), [x1, z1] = W(p1[0], p1[1]); const L = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(z1 - z0, x1 - x0);
+  OCTP.forEach((p0, i) => { const p1 = OCTP[(i + 1) % OCTP.length]; const [x0, z0] = W(p0[0], p0[1]), [x1, z1] = W(p1[0], p1[1]); const L = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(z1 - z0, x1 - x0);
     const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, nl = Math.hypot(mx, mz) || 1, n = { x: mx / nl, z: mz / nl }; if (Math.abs(n.x) > .9 || Math.abs(n.z) > .9) { n.x = Math.round(n.x); n.z = Math.round(n.z); } else { n.x = Math.sign(n.x) * Math.SQRT1_2; n.z = Math.sign(n.z) * Math.SQRT1_2; }
     const inSign = Math.sign(-Math.sin(ang) * -n.x + Math.cos(ang) * -n.z) || 1; const opens = []; let dA = -1, dB = -1;
     if (p0[0] === 0 && p1[0] === 0 && door[0] === 0) { const s0 = Math.abs(door[1] - .4 - p0[1]), s1 = Math.abs(door[1] + 1.4 - p0[1]); dA = Math.min(s0, s1); dB = Math.max(s0, s1); opens.push({ a: dA, b: dB, door: true }); }
+    else if (p0[1] === GHT && p1[1] === GHT && door[1] === GHT - 1) { const s0 = Math.abs(door[0] - .5 - p0[0]), s1 = Math.abs(door[0] + 1.5 - p0[0]); dA = Math.min(s0, s1); dB = Math.max(s0, s1); opens.push({ a: dA, b: dB, door: true }); } // p178: entrance on the south wall
     // windows: centred in each room along this side, so a room wall never cuts a window (diagonal sides: centred)
     const horiz = p0[1] === p1[1], vert = p0[0] === p1[0], spans = [];
     if (horiz || vert) { const lo = horiz ? Math.min(p0[0], p1[0]) : Math.min(p0[1], p1[1]), hi = horiz ? Math.max(p0[0], p1[0]) : Math.max(p0[1], p1[1]);
       state.rooms.forEach((r) => { if (r.id === 'plaza') return; const on = horiz ? (r.y === p0[1] || r.y + r.h === p0[1]) : (r.x === p0[0] || r.x + r.w === p0[0]); if (!on) return;
-        const a0 = Math.max(lo, horiz ? r.x : r.y), b0 = Math.min(hi, horiz ? r.x + r.w : r.y + r.h); if (b0 - a0 < 2.2) return; const c0 = horiz ? p0[0] : p0[1]; spans.push([Math.abs(a0 - c0), Math.abs(b0 - c0)].sort((u, v) => u - v)); }); }
+        const a0 = Math.max(lo, horiz ? r.x : r.y), b0 = Math.min(hi, horiz ? r.x + r.w : r.y + r.h); if (b0 - a0 < 2.2) return; const c0 = horiz ? p0[0] : p0[1]; spans.push([Math.abs(a0 - c0), Math.abs(b0 - c0)].sort((u, v) => u - v).concat([/^wc/.test(r.id)])); }); }
     else spans.push([0, L]);
-    spans.forEach(([sa, sb]) => { const span = sb - sa, n = span > 9 ? 2 : 1, w = Math.min(2.2, span / n - 1.4); if (w < .8) return;
-      for (let k = 0; k < n; k++) { const m = sa + span * (k + .5) / n, a = m - w / 2, b = m + w / 2; if (a < .5 || b > L - .5) continue; if (dA >= 0 && b > dA - .6 && a < dB + .6) continue; opens.push({ a, b }); } });
+    spans.forEach(([sa, sb, fz]) => { const span = sb - sa, n = span > 9 ? 2 : 1, w = Math.min(2.2, span / n - 1.4); if (w < .8) return;
+      for (let k = 0; k < n; k++) { const m = sa + span * (k + .5) / n, a = m - w / 2, b = m + w / 2; if (a < .5 || b > L - .5) continue; if (dA >= 0 && b > dA - .6 && a < dB + .6) continue; opens.push({ a, b, frost: !!fz }); } });
     wallRun(low, x0, z0, x1, z1, H, opens, n, inSign); });
   // walls between rooms: solid (cut low so you can see in); glass only where the plan says (the lead's room)
-  (state.walls || []).forEach(([x1, y1, x2, y2, g, doors]) => (g === 2 ? glassRun(st, x1, y1, x2, y2, doors) : solidRun(st, x1, y1, x2, y2, doors)));
+  // p178 (martin, "Clear fronts, solid side walls"): full-height inner walls. g 1 = solid, 2 = clear glass, 3 = glass with
+  // a frosted band at eye level (private rooms on a corridor). A header closes the wall over every door.
+  (state.walls || []).forEach(([x1, y1, x2, y2, g, doors]) => { if (g === 2 || g === 3) { glassRun(st, x1, y1, x2, y2, doors, H_IN); if (g === 3) bandRun(st, x1, y1, x2, y2, doors); } else solidRun(st, x1, y1, x2, y2, doors, H_IN); doorHeads(st, x1, y1, x2, y2, doors, H_IN, g === 1); });
   try { roomPlates(st, state); } catch (e) { console.warn('Office 3D: plates', e); }
   // furniture + chairs (every seat has its chair; desks face the chair that uses them)
   let ed = null; // p161: in Build mode every piece is its own group, so it can be picked and moved
@@ -689,13 +713,20 @@ function buildOffice(state, edit) {
   state.chairs.forEach((c) => { chairByTile.set(c.x + ',' + c.y, c); chair(st, c); }); }
   // Reception: one long front desk between the receptionists and the entrance, facing the door
   const recR = state.rooms.find((r) => r.id === 'rec'); if (recR) { const rs = state.chairs.filter((c) => c.x >= recR.x && c.x < recR.x + recR.w && c.y >= recR.y && c.y < recR.y + recR.h && c.dir === 'W' && !c.noDesk);
-    if (rs.length) { const y0 = Math.min(...rs.map((c) => c.y)), y1 = Math.max(...rs.map((c) => c.y)); const [rx, rz] = W(rs[0].x - .6, (y0 + y1) / 2 + .5); const sc = Math.min(1, (y1 - y0 + 1.6) / 3); receptionDesk(st, rx, rz, Math.PI / 2, sc, rs.map((c) => -(W(c.x + .5, c.y + .5)[1] - rz) / sc)); } }
-  outside(st, state.door || [0, 3]);
-  try { surroundings(st, state.door || [0, 3]); } catch (e) { console.warn('Office 3D: surroundings', e); }
+    if (rs.length) { const y0 = Math.min(...rs.map((c) => c.y)), y1 = Math.max(...rs.map((c) => c.y)); const [rx, rz] = W(rs[0].x - .6, (y0 + y1) / 2 + .5); const sc = Math.min(1, (y1 - y0 + 1.6) / 3); receptionDesk(st, rx, rz, Math.PI / 2, sc, rs.map((c) => -(W(c.x + .5, c.y + .5)[1] - rz) / sc)); }
+    const ss = state.chairs.filter((c) => c.x >= recR.x && c.x < recR.x + recR.w && c.y >= recR.y && c.y < recR.y + recR.h && c.dir === 'S' && !c.noDesk); // p178: the desk faces the south entrance
+    if (ss.length) { const x0 = Math.min(...ss.map((c) => c.x)), x1 = Math.max(...ss.map((c) => c.x)); const [rx, rz] = W((x0 + x1) / 2 + .5, ss[0].y + 1.6); const sc = Math.min(1, (x1 - x0 + 1.6) / 3); receptionDesk(st, rx, rz, Math.PI, sc, ss.map((c) => -(W(c.x + .5, c.y + .5)[0] - rx) / sc)); } }
+  // p178: the outside was drawn for a door on the west wall (x = -23); for a door on the south wall it is turned a
+  // quarter (its west side faces south) and moved so its front pavement meets the south wall.
+  const dr = state.door || [0, 3], south = dr[1] === GHT - 1 && dr[0] > 0; FRAME = south ? { rot: Math.PI / 2, oz: GY2 - 23 } : { rot: 0, oz: 0 };
+  const fr = new T.Group(); fr.rotation.y = FRAME.rot; fr.position.set(0, 0, FRAME.oz); st.add(fr);
+  outside(fr, dr);
+  try { surroundings(fr, dr); } catch (e) { console.warn('Office 3D: surroundings', e); }
+  fr.updateMatrix(); [IBA, FOUNT && FOUNT.g].forEach((o) => { if (!o || o.parent) return; o.position.applyMatrix4(fr.matrix); o.rotation.y += FRAME.rot; });
   // wall clocks over the back wall of the leaders' rooms
-  state.rooms.filter((r) => r.y === 0 && LEAD.includes(r.id) && r.x >= (state.oct || 0) && r.x + r.w <= 46 - (state.oct || 0)).forEach((r) => { const [x, z] = W(r.x + r.w / 2 + 1.2, 0); wallClock(st, x, 2.15, z + .16, 0); CLOCKS.push(hands(x, 2.15, z + .16, 0)); });
+  state.rooms.filter((r) => r.y === 0 && LEAD.includes(r.id) && r.x >= (state.oct || 0) && r.x + r.w <= GWD - (state.oct || 0)).forEach((r) => { const [x, z] = W(r.x + r.w / 2 + 1.2, 0); wallClock(st, x, 2.15, z + .16, 0); CLOCKS.push(hands(x, 2.15, z + .16, 0)); });
   // IBA in the middle of the plaza (its footprint is blocked in the plan)
-  let sign = SIGN; if (!sign) { const ib = W(23.5, 19.5); sign = ibaSign(st, ib[0], ib[1], .62); }
+  let sign = SIGN; if (!sign) { const ib = W(GX2 + .5, GY2 + .5); sign = ibaSign(st, ib[0], ib[1], .62); }
   const statics = mergeStatic(st);
   const lowM = new T.Group(); low.children.slice().forEach((g) => lowM.add(g)); // exterior walls stay separate groups (they lower)
   return { statics, low: lowM, sign, clocks: CLOCKS, fount: FOUNT, kiosk: KIOSK, edit: ed };
@@ -1013,7 +1044,7 @@ function build(state) {
   materials(); built = buildOffice(state, edit); addOutlines(built.low, OUT);
   scene.add(built.statics, built.low, built.sign); if (built.fount) scene.add(built.fount.g); if (built.kiosk && !edit) scene.add(built.kiosk.g); if (built.edit) scene.add(built.edit); built.clocks.forEach((c) => scene.add(c));
   people3 = new T.Group(); badges = new T.Group(); scene.add(people3, badges);
-  disposeTree(rideG); rideG = new T.Group(); scene.add(rideG); RIDES = []; PARKED = {}; parkT = 0; // p157 rides
+  disposeTree(rideG); rideG = new T.Group(); rideG.rotation.y = FRAME.rot; rideG.position.set(0, 0, FRAME.oz); scene.add(rideG); RIDES = []; PARKED = {}; parkT = 0; // p157 rides
   setLights(); if (!edit) addBadges(state); if (edit) bldAfterBuild();
   const px = P.px || 1; renderer.setPixelRatio(px > 1 ? 1 / px : Math.min(1.5, devicePixelRatio || 1)); renderer.domElement.style.imageRendering = px > 1 ? 'pixelated' : '';
   resize3d();
@@ -1072,10 +1103,10 @@ function stepActor(p, a, dt, t) {
 }
 // ---------------------------------------------------------------- camera: whole office <-> your room, drag to turn, right-drag to move
 function focusGoal(state) {
-  if (focusRoom) { const f = state.rooms.find((q) => q.id === focusRoom); if (f) { const hub = f.id === 'plaza'; const [fx, fz] = hub ? W(23.5, 19.5) : W(f.x + f.w / 2, f.y + f.h / 2); return { x: fx, z: fz, size: hub ? 20 : Math.max(8, f.w * 1.25, f.h * 1.2) }; } }
+  if (focusRoom) { const f = state.rooms.find((q) => q.id === focusRoom); if (f) { const hub = f.id === 'plaza'; const [fx, fz] = hub ? W(GX2, GY2 + 4) : W(f.x + f.w / 2, f.y + f.h / 2); return { x: fx, z: fz, size: hub ? 20 : Math.max(8, f.w * 1.25, f.h * 1.2) }; } }
   const r = state.rooms.find((q) => q.id === state.currentRoom) || state.rooms[0]; const [rx, rz] = W(r.x + r.w / 2, r.y + r.h / 2);
   const k = Math.max(0, Math.min(1, state.zoom || 0)), e = k * k * (3 - 2 * k); const room = Math.max(9, r.w * 1.3, r.h * 1.25);
-  return { x: rx * e - 3 * (1 - e), z: rz * e, size: 40 + (room - 40) * e }; // whole view also shows the parking
+  return { x: rx * e, z: rz * e + 3 * (1 - e), size: 42 + (room - 42) * e }; // whole view also shows the parking (p178: in front of the south entrance)
 }
 function placeCamera() {
   const aspect = Math.max(.6, stage.clientWidth / Math.max(1, stage.clientHeight)), half = view.size * zoomMul / 2;
@@ -1139,9 +1170,9 @@ function onUp(e) { touchUp(e); if (BLD && bldUp(e)) return; if (!drag) return; c
   if (e.button === 2 || touch) { raycaster.setFromCamera(pointer, camera); const ph = raycaster.intersectObjects(pickables, false).find((h) => h.object.userData.hit && h.object.userData.hit.type === 'person' && h.object.parent && h.object.parent.visible !== false);
     if (ph && window.ibaOfficeWheel && window.ibaOfficeWheel(ph.object.userData.hit.name, e.clientX, e.clientY)) return; // p159: right-click a person / bot = the wheel
     if (!ph && raycaster.intersectObjects(pickables, false).some((h) => h.object.userData.hit && h.object.userData.hit.type === 'kiosk')) { if (window.ibaOffice3DSelectKiosk) window.ibaOffice3DSelectKiosk(); return; } // p161: right-click the info robot = search too
-    if (!touch || long) { const g = groundAt(e); if (!g) return; const tx = Math.floor(g.x + 23), ty = Math.floor(g.z + 20); if (tx < 0 || ty < 0 || tx >= 46 || ty >= 40) return; if (window.ibaOfficeGoMenu) window.ibaOfficeGoMenu(tx, ty, e.clientX, e.clientY); return; } }
+    if (!touch || long) { const g = groundAt(e); if (!g) return; const tx = Math.floor(g.x + GX2), ty = Math.floor(g.z + GY2); if (tx < 0 || ty < 0 || tx >= GWD || ty >= GHT) return; if (window.ibaOfficeGoMenu) window.ibaOfficeGoMenu(tx, ty, e.clientX, e.clientY); return; } }
   raycaster.setFromCamera(pointer, camera); const hit = raycaster.intersectObjects(pickables, false).find((h) => { let o = h.object; while (o) { if (o.visible === false && !o.userData.hit) return false; o = o.parent; } return true; });
-  if (!hit) { const g = groundAt(e); if (!g) return; const s = window.ibaOffice3DState(); const tx = Math.floor(g.x + 23), ty = Math.floor(g.z + 20); if (tx < 0 || ty < 0 || tx >= 46 || ty >= 40) return;
+  if (!hit) { const g = groundAt(e); if (!g) return; const s = window.ibaOffice3DState(); const tx = Math.floor(g.x + GX2), ty = Math.floor(g.z + GY2); if (tx < 0 || ty < 0 || tx >= GWD || ty >= GHT) return;
     const room = roomOf(s, tx, ty); if (!room) return; if (focusRoom === room.id) return; focusRoom = room.id; pan.x = pan.z = 0; zoomMul = 1; return; } // click a room = zoom into it
   const q = hit.object.userData.hit; if (q.type === 'kiosk') { if (window.ibaOffice3DSelectKiosk) window.ibaOffice3DSelectKiosk(); return; } if (q.type === 'cab') window.ibaOffice3DSelectCab(q.id); else window.ibaOffice3DSelectPerson(q.name); }
 const groundPlane = new T.Plane(new T.Vector3(0, 1, 0), 0);
@@ -1334,13 +1365,13 @@ window.ibaOffice3DPortrait = portrait;
 // and paints room floors. Save writes js/iba-office-layout.js straight into the Live folder on this PC (the folder is
 // picked once), with the old file copied to Backup\office-layout first. Nothing goes to Firebase.
 let BLD = null; const BPIECES = new Map();
-const BLD_DRAFT = 'iba-office-build-draft-v1';
+const BLD_DRAFT = 'iba-office-build-draft-v2';
 const S3 = () => window.ibaOffice3DState();
 const isChairP = (o) => o && o.t === undefined;
 const ROTF = { N: 'E', E: 'S', S: 'W', W: 'N' };
 const FACE_T = new Set(['books', 'shelf', 'cabinet', 'cubby', 'printer', 'kitchen', 'fridge', 'tv', 'sink', 'toilet', 'urinal', 'lowcab', 'board', 'art', 'logo', 'cooler', 'vending', 'drinks', 'adtv', 'sofa']);
-const SIZE_T = new Set(['rug', 'tilefloor', 'table', 'sofa', 'books', 'bar', 'kitchen', 'rack', 'board', 'lowcab', 'divider', 'stall', 'sink', 'adtv', 'logo', 'exec', 'tv', 'boxes']);
-const PNAME = { desk: 'Work desk', exec: 'Manager desk', counter: 'Counter', table: 'Table', sofa: 'Sofa', books: 'Bookcase', shelf: 'Shelf', cabinet: 'Cabinet', cubby: 'Cubby', printer: 'Printer', kitchen: 'Coffee bar', fridge: 'Fridge', bar: 'High table', rack: 'Store rack', boxes: 'Boxes', tv: 'TV', sink: 'Sink', toilet: 'Toilet', urinal: 'Urinal', stall: 'Toilet wall', plant: 'Plant', rug: 'Rug', tilefloor: 'Tile patch', lowcab: 'Low cabinet', board: 'Whiteboard', art: 'Wall art', logo: 'IBA logo wall', divider: 'Glass divider', cooler: 'Water cooler', vending: 'Snack machine', drinks: 'Drinks fridge', adtv: 'Welcome screen', fountain: 'Info robot (kiosk)' };
+const SIZE_T = new Set(['rug', 'tilefloor', 'table', 'sofa', 'books', 'bar', 'kitchen', 'rack', 'board', 'lowcab', 'divider', 'stall', 'sink', 'adtv', 'logo', 'exec', 'tv', 'boxes', 'server']);
+const PNAME = { server: 'Server rack', desk: 'Work desk', exec: 'Manager desk', counter: 'Counter', table: 'Table', sofa: 'Sofa', books: 'Bookcase', shelf: 'Shelf', cabinet: 'Cabinet', cubby: 'Cubby', printer: 'Printer', kitchen: 'Coffee bar', fridge: 'Fridge', bar: 'High table', rack: 'Store rack', boxes: 'Boxes', tv: 'TV', sink: 'Sink', toilet: 'Toilet', urinal: 'Urinal', stall: 'Toilet wall', plant: 'Plant', rug: 'Rug', tilefloor: 'Tile patch', lowcab: 'Low cabinet', board: 'Whiteboard', art: 'Wall art', logo: 'IBA logo wall', divider: 'Glass divider', cooler: 'Water cooler', vending: 'Snack machine', drinks: 'Drinks fridge', adtv: 'Welcome screen', fountain: 'Info robot (kiosk)' };
 function pieceName(o) { if (!isChairP(o)) return PNAME[o.t] || o.t; return o.stool ? 'Bar stool' : o.hidden ? 'Sofa seat' : o.sprite === 'visitor' ? 'Visitor chair' : o.sprite === 'lounge' ? 'Armchair' : 'Work chair'; }
 const nid = (i) => 'n' + Date.now().toString(36) + (i || 0);
 // the catalog: [label, make(x, y) -> pieces]  (f = furniture, c = chair)
@@ -1365,6 +1396,7 @@ const CATALOG = [
     ['Low cabinet', (x, y) => [{ x, y, w: 2, d: 1, h: 30, col: '#6B4A2E', t: 'lowcab', face: 'S' }]],
     ['Shelf', (x, y) => [{ x, y, w: 1, d: 1, h: 56, col: '#7A5232', t: 'shelf', face: 'S' }]],
     ['Store rack', (x, y) => [{ x, y, w: 3, d: 1, h: 64, col: '#5A6470', t: 'rack' }]],
+    ['Server rack', (x, y) => [{ x, y, w: 1, d: 2, h: 64, col: '#2A2F3A', t: 'server' }]],
     ['Boxes', (x, y) => [{ x, y, w: 1, d: 1, h: 20, col: '#B08A5A', t: 'boxes' }]],
   ]],
   ['Office', [
@@ -1400,7 +1432,7 @@ function editPiece(parent, state, o, chairP) {
   parent.add(g); BPIECES.set(o, g); return g;
 }
 function bldFoot(o) { const w = isChairP(o) ? 1 : Math.max(1, Math.round(o.w)), d = isChairP(o) ? 1 : Math.max(1, Math.round(o.d)); const out = []; for (let i = 0; i < w; i++) for (let j = 0; j < d; j++) out.push([Math.floor(o.x) + i, Math.floor(o.y) + j]); return out; }
-function bldInside(o, dx = 0, dy = 0) { const L = window.ibaOfficeLayout; return bldFoot(o).every(([x, y]) => { x += dx; y += dy; return x >= 0 && y >= 0 && x < 46 && y < 40 && (!L || L.inOct(x, y)); }); }
+function bldInside(o, dx = 0, dy = 0) { const L = window.ibaOfficeLayout; return bldFoot(o).every(([x, y]) => { x += dx; y += dy; return x >= 0 && y >= 0 && x < GWD && y < GHT && (!L || L.inOct(x, y)); }); }
 function bldAttached(s, o) { // chairs that go with a desk / table / sofa when it moves
   if (isChairP(o) || ['rug', 'tilefloor', 'divider', 'stall', 'art', 'fountain'].includes(o.t)) return [];
   const x0 = Math.floor(o.x), y0 = Math.floor(o.y), x1 = x0 + Math.max(1, Math.round(o.w)), y1 = y0 + Math.max(1, Math.round(o.d)); const inF = (x, y) => x >= x0 && x < x1 && y >= y0 && y < y1;
@@ -1416,7 +1448,7 @@ function bldRefresh(list) { const s = S3(); const all = new Set(list); list.forE
   all.forEach((o) => { const g = BPIECES.get(o); if (g) { disposeTree(g); BPIECES.delete(o); } const alive = isChairP(o) ? s.chairs.includes(o) : s.furniture.includes(o); if (alive && built && built.edit) { const k0 = KIOSK; editPiece(built.edit, s, o, isChairP(o)); if (KIOSK !== k0) built.kiosk = KIOSK; } });
   bldMarks(); }
 function bldToast(t, ms = 4200) { const el = BLD && BLD.ui && BLD.ui.querySelector('.ibld-toast'); if (!el) return; el.innerHTML = t; el.hidden = false; clearTimeout(BLD.tt); BLD.tt = setTimeout(() => { el.hidden = true; }, ms); }
-function bldTile(e) { const g = groundAt(e); return g ? [Math.floor(g.x + 23), Math.floor(g.z + 20), g] : null; }
+function bldTile(e) { const g = groundAt(e); return g ? [Math.floor(g.x + GX2), Math.floor(g.z + GY2), g] : null; }
 function bldPick(e) {
   const r = renderer.domElement.getBoundingClientRect(); pointer.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); raycaster.setFromCamera(pointer, camera);
   const hits = built && built.edit ? raycaster.intersectObjects(built.edit.children, true) : [];
@@ -1434,7 +1466,7 @@ function bldMarks(dx = 0, dy = 0, bad = false) {
     if (i === 0) { const ag = new T.ConeGeometry(.14, .3, 12); const ar = new T.Mesh(ag, new T.MeshBasicMaterial({ color: col })); ar.rotation.x = Math.PI; ar.position.set(cx, 2.35, cz); m.add(ar); } });
 }
 function bldGrid() { const pts = [], L = window.ibaOfficeLayout, seen = new Set(); const seg = (x0, y0, x1, y1) => { const k = x0 + ',' + y0 + ',' + x1 + ',' + y1; if (seen.has(k)) return; seen.add(k); const a = W(x0, y0), b = W(x1, y1); pts.push(a[0], .03, a[1], b[0], .03, b[1]); };
-  for (let x = 0; x < 46; x++) for (let y = 0; y < 40; y++) { if (L && !L.inOct(x, y)) continue; seg(x, y, x + 1, y); seg(x, y + 1, x + 1, y + 1); seg(x, y, x, y + 1); seg(x + 1, y, x + 1, y + 1); }
+  for (let x = 0; x < GWD; x++) for (let y = 0; y < GHT; y++) { if (L && !L.inOct(x, y)) continue; seg(x, y, x + 1, y); seg(x, y + 1, x + 1, y + 1); seg(x, y, x, y + 1); seg(x + 1, y, x + 1, y + 1); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pts, 3)); return new T.LineSegments(g, new T.LineBasicMaterial({ color: 0xC9A24A, transparent: true, opacity: .45, depthWrite: false })); }
 function bldAfterBuild() { if (!BLD) return; if (people3) people3.visible = false; if (badges) badges.visible = false; if (rideG) rideG.visible = false; if (!BLD.grid) BLD.grid = bldGrid(); scene.add(BLD.grid, BLD.marks);
   const s = S3(); BLD.sel = BLD.sel.filter((o) => s.furniture.includes(o) || s.chairs.includes(o)); bldMarks(); }
@@ -1472,7 +1504,7 @@ function bldResize(dw, dd) {
 function bldHolds(id) { const o = BLD.sel[0]; if (!o || isChairP(o)) return; const s = S3(); bldPush(); s.furniture.forEach((f) => { if (f.cabs && f !== o) { f.cabs = f.cabs.filter((c) => c !== id); if (!f.cabs.length) delete f.cabs; } });
   if (id) o.cabs = [id]; else delete o.cabs; bldChanged(); bldToast(id ? 'These records now live in this piece.' : 'This piece holds no records now.'); }
 function bldAdd(make) {
-  const r = renderer.domElement.getBoundingClientRect(); const g = groundAt({ clientX: r.left + r.width * .55, clientY: r.top + r.height / 2 }); let x = g ? Math.floor(g.x + 23) : 23, y = g ? Math.floor(g.z + 20) : 20;
+  const r = renderer.domElement.getBoundingClientRect(); const g = groundAt({ clientX: r.left + r.width * .55, clientY: r.top + r.height / 2 }); let x = g ? Math.floor(g.x + GX2) : GX2, y = g ? Math.floor(g.z + GY2) : GY2;
   x = Math.max(9, Math.min(36, x)); y = Math.max(8, Math.min(30, y)); const s = S3(); const items = make(x, y); items.forEach((o, i) => { o.id = nid(i); });
   bldPush(); items.forEach((o) => (isChairP(o) ? s.chairs : s.furniture).push(o)); items.forEach((o) => editPiece(built.edit, s, o, isChairP(o))); bldRefresh(items.filter((o) => !isChairP(o)));
   BLD.sel = items.filter((o) => !isChairP(o)).concat(items.filter(isChairP)); if (!BLD.sel.length) BLD.sel = items; bldMarks(); bldChanged(); bldToast('Added in the middle of your view. Drag it to its place.');
@@ -1531,7 +1563,7 @@ function bldText(L) {
   const line = (o) => '    ' + JSON.stringify(o);
   return '/* js/iba-office-layout.js: the IBA Office arrangement, saved by Build mode (Super Admin) on ' + new Date().toString().replace(/ GMT.*/, '') + '.\n' +
     '   Leave this file out (or delete it) and the office goes back to the original plan in js/iba-office.js. */\n' +
-    'window.IBA_OFFICE_LAYOUT = {\n  "v": 1,\n  "savedAt": ' + JSON.stringify(L.savedAt || '') + ',\n  "by": ' + JSON.stringify(L.by || '') + ',\n  "floors": ' + JSON.stringify(L.floors || {}) + ',\n' +
+    'window.IBA_OFFICE_LAYOUT = {\n  "v": 2,\n  "savedAt": ' + JSON.stringify(L.savedAt || '') + ',\n  "by": ' + JSON.stringify(L.by || '') + ',\n  "floors": ' + JSON.stringify(L.floors || {}) + ',\n' +
     '  "furn": [\n' + L.furn.map(line).join(',\n') + '\n  ],\n  "chairs": [\n' + L.chairs.map(line).join(',\n') + '\n  ]\n};\n';
 }
 function idb(op, key, val) { return new Promise((ok) => { try { const rq = indexedDB.open('iba-office-build', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('h'); rq.onerror = () => ok(null);

@@ -81,7 +81,7 @@ setOfficeTheme(officeTheme);
 const ART={architecture:null,furniture:null,human:null,bot:null};
 function loadOfficeAtlas(key,file){const a=new Image();a.onload=()=>{ART[key]=a;if(staticDone){sc.clearRect(0,0,CW,CH);drawStatic(sc);}};a.onerror=()=>console.warn('Office art atlas unavailable:',file);a.src='design/ai-office/'+file;}
 function drawAtlasCell(c,a,col,row,x,y,w,h){if(!a||!a.complete||!a.naturalWidth)return false;const cw=a.naturalWidth/4,ch=a.naturalHeight/4,px=cw*.035,py=ch*.035;c.drawImage(a,col*cw+px,row*ch+py,cw-px*2,ch-py*2,x,y,w,h);return true;}
-const GW=46,GH=40,TW=60,TH=30,WALL=118,PART=44;
+const GW=42,GH=34,TW=60,TH=30,WALL=118,PART=44;
 const OX=GH*TW/2+30,OY=WALL+60;
 const CW=(GW+GH)*TW/2+60,CH=(GW+GH)*TH/2+WALL+90;
 const cv=Q('canvas'),vctx=cv.getContext('2d');const scene=document.createElement('canvas'),ctx=scene.getContext('2d');
@@ -105,51 +105,60 @@ function box(c,x,y,w,d,h,col,z=0,opts={}){
   c.globalAlpha=1;}
 function shadowAt(c,x,y,rx,ry,a=.28){const p=iso(x,y);c.fillStyle=`rgba(0,0,0,${a})`;c.beginPath();c.ellipse(p[0],p[1],rx,ry,0,0,Math.PI*2);c.fill();}
 // ---------- map ----------
-// 18.0.0 patch 154 (martin): the building is an OCTAGON (the four corners are cut on the diagonal). The middle is a
-// hub with an octagon fountain + the IBA sign and waiting sofas; every room has its own door onto the hub. Walls
-// between rooms are solid; glass is used only inside shared rooms (desk pod dividers, the Procurement lead's room).
-// Private offices are the same size; the Managing Director has the corner office with sofa + TV.
-const OCT = 8; // corner cut (tiles): a tile is inside when its outer corner is on the inside of every diagonal
-function inOct(x, y) { return x + y >= OCT && (GW - 1 - x) + y >= OCT && x + (GH - 1 - y) >= OCT && (GW - 1 - x) + (GH - 1 - y) >= OCT; }
+// 18.0.0 patch 178 (martin, his approved architect floor plan): the building is a RECTANGLE 42 x 34 m, entrance in the
+// middle of the south wall (Reception). North row = the managers + Boardroom, then a corridor, an inner row (Meeting
+// room 2, Bot room, IT, Logistics, Archive) facing the hall with the info desk in the middle; Accounts / Spare room / HR
+// on the west, Site / Warehouse / Procurement on the east; IRWIN, Lounge, Reception, Pantry and the toilets on the south.
+// Walls (martin picked "Clear fronts, solid side walls"): between two rooms = solid when either room is private or
+// solid, else glass; a wall facing a corridor = clear glass, private rooms get a frosted band at eye level (g 3).
+const OCT = 0; // p178: no cut corners any more (kept so Build mode / the 3D view keep working)
+function inOct(x, y) { return x >= 0 && y >= 0 && x < GW && y < GH; }
 const ROOMS=[
-  {id:'me',name:'IRWIN',x:0,y:0,w:8,h:9,floor:'#2E4C6E',kind:'carpet'},
-  {id:'pantry',name:'Pantry',x:8,y:0,w:6,h:7,floor:'#E9E2D2',kind:'tile'},
-  {id:'bot',name:'Bot room',x:14,y:0,w:6,h:7,floor:'#33465C',kind:'carpet'},
-  {id:'log',name:'Logistics',x:20,y:0,w:6,h:7,floor:'#4B5D7A',kind:'carpet'},
-  {id:'fin',name:'Finance Manager',x:26,y:0,w:6,h:7,floor:'#3E5A4E',kind:'carpet'},
-  {id:'coo',name:'COO office',x:32,y:0,w:6,h:7,floor:'#3E4A5E',kind:'carpet'},
-  {id:'md',name:'Managing Director',x:38,y:0,w:8,h:12,floor:'#5A4632',kind:'carpet'},
-  {id:'meet',name:'Meeting room',x:0,y:9,w:8,h:8,floor:'#B98A58',kind:'wood'},
-  {id:'rec',name:'Reception',x:0,y:17,w:8,h:9,floor:'#2F6468',kind:'carpet'},
-  {id:'wc',name:'Toilet',x:0,y:26,w:8,h:5,floor:'#DCE7EE',kind:'tile'},
-  {id:'pd',name:'Project Director',x:38,y:12,w:8,h:6,floor:'#4E3E5A',kind:'carpet'},
-  {id:'spA',name:'MEP Manager',x:38,y:18,w:8,h:7,floor:'#4A4F5E',kind:'carpet'},
-  {id:'spB',name:'Office B',x:34,y:25,w:4,h:6,floor:'#4A4F5E',kind:'carpet'},
-  {id:'wh',name:'Warehouse',x:38,y:25,w:8,h:6,floor:'#B7BEC6',kind:'tile'},
-  {id:'plaza',name:'',x:8,y:7,w:30,h:24,floor:'#243047',kind:'tile'},
-  {id:'hrd',name:'HR',x:0,y:31,w:7,h:9,floor:'#4E5A6E',kind:'carpet'}, // p157 (martin): the lounge's reading corner is now HR (pod of 4)
-  {id:'break',name:'Lounge',x:7,y:31,w:8,h:9,floor:'#7A5A86',kind:'carpet'},
-  {id:'acc',name:'Accounts',x:15,y:31,w:7,h:9,floor:'#C9935A',kind:'wood'},
-  {id:'hr',name:'Procurement',x:22,y:31,w:8,h:9,floor:'#5A4E3E',kind:'carpet'},
-  {id:'site',name:'Site room',depts:['Site DC','QS · Head Draftsman'],x:30,y:31,w:16,h:9,floor:'#A9824F',kind:'wood'}, // p157: 2 departments = 2 door plaques
+  {id:'plaza',name:'',x:0,y:0,w:42,h:34,floor:'#243047',kind:'tile'},
+  {id:'md',name:'Managing Director',x:0,y:0,w:8,h:8,floor:'#5A4632',kind:'carpet',wall:'frost'},
+  {id:'coo',name:'COO office',x:8,y:0,w:6,h:8,floor:'#3E4A5E',kind:'carpet',wall:'frost'},
+  {id:'pd',name:'Project Director',x:14,y:0,w:6,h:8,floor:'#4E3E5A',kind:'carpet',wall:'frost'},
+  {id:'meet',name:'Boardroom',x:20,y:0,w:10,h:8,floor:'#B98A58',kind:'wood',wall:'glass'},
+  {id:'spA',name:'MEP Manager',x:30,y:0,w:6,h:8,floor:'#4A4F5E',kind:'carpet',wall:'frost'},
+  {id:'fin',name:'Finance Manager',x:36,y:0,w:6,h:8,floor:'#3E5A4E',kind:'carpet',wall:'frost'},
+  {id:'meet2',name:'Meeting room 2',x:10,y:10,w:5,h:6,floor:'#B98A58',kind:'wood',wall:'glass'},
+  {id:'bot',name:'Bot room',x:15,y:10,w:4,h:6,floor:'#33465C',kind:'carpet',wall:'glass'},
+  {id:'it',name:'IT room',x:19,y:10,w:4,h:6,floor:'#2A3240',kind:'tile',wall:'solid'},
+  {id:'log',name:'Logistics',x:23,y:10,w:4,h:6,floor:'#4B5D7A',kind:'carpet',wall:'glass'},
+  {id:'archive',name:'Archive',x:27,y:10,w:5,h:6,floor:'#B7BEC6',kind:'tile',wall:'solid'},
+  {id:'acc',name:'Accounts',x:0,y:10,w:8,h:6,floor:'#C9935A',kind:'wood',wall:'glass'},
+  {id:'spB',name:'Spare room',x:0,y:16,w:8,h:3,floor:'#4A4F5E',kind:'carpet',wall:'glass'},
+  {id:'hrd',name:'HR',x:0,y:19,w:8,h:5,floor:'#4E5A6E',kind:'carpet',wall:'frost'},
+  {id:'site',name:'Site room',depts:['Site DC','QS · Head Draftsman'],x:34,y:10,w:8,h:7,floor:'#A9824F',kind:'wood',wall:'glass'},
+  {id:'wh',name:'Warehouse',x:34,y:17,w:8,h:3,floor:'#B7BEC6',kind:'tile',wall:'solid'},
+  {id:'hr',name:'Procurement',x:34,y:20,w:8,h:4,floor:'#5A4E3E',kind:'carpet',wall:'glass'},
+  {id:'me',name:'IRWIN',x:0,y:26,w:4,h:8,floor:'#2E4C6E',kind:'carpet',wall:'frost'},
+  {id:'break',name:'Lounge',x:4,y:26,w:12,h:8,floor:'#7A5A86',kind:'wood',wall:'glass'},
+  {id:'rec',name:'Reception',x:16,y:26,w:10,h:8,floor:'#2F6468',kind:'tile',wall:'glass'},
+  {id:'pantry',name:'Pantry',x:26,y:26,w:8,h:8,floor:'#E9E2D2',kind:'wood',wall:'glass'},
+  {id:'wc',name:'Men',x:34,y:26,w:3,h:8,floor:'#DCE7EE',kind:'tile',wall:'solid'},
+  {id:'wcl',name:'Toilets',x:37,y:26,w:2,h:6,floor:'#DCE7EE',kind:'tile',wall:'solid'},
+  {id:'wca',name:'Accessible',x:37,y:32,w:2,h:2,floor:'#DCE7EE',kind:'tile',wall:'solid'},
+  {id:'wcw',name:'Women',x:39,y:26,w:3,h:8,floor:'#DCE7EE',kind:'tile',wall:'solid'},
 ];
-// doors per room side: cells along that side that stay open (2 cells = a door), all onto the hub except Warehouse -> Site
+// doors per room side: cells along that side that stay open (private offices 1 cell, team rooms 2+)
 const ROOM_DOORS={
-  me:{E:[7,8]}, pantry:{S:[10,11]}, bot:{S:[16,17]}, log:{S:[22,23]}, fin:{S:[28,29]}, coo:{S:[34,35]}, md:{W:[7,8]},
-  meet:{E:[15,16]}, rec:{E:[17,18,19,20,21,22,23,24,25]}, wc:{E:[27,28]}, pd:{W:[14,15]}, spA:{W:[21,22]}, spB:{W:[27,28]}, wh:{S:[40,41,42,43]},
-  break:{N:[9,10]}, hrd:{E:[32,33]}, acc:{N:[16,17]}, hr:{N:[26,27]}, site:{N:[30,31]},
+  md:{S:[7]}, coo:{S:[13]}, pd:{S:[14]}, meet:{S:[28,29]}, spA:{S:[30]}, fin:{S:[36]},
+  meet2:{S:[13,14]}, bot:{S:[17,18]}, it:{S:[22]}, log:{S:[23,24]}, archive:{S:[30,31]},
+  acc:{E:[14,15]}, spB:{E:[18]}, hrd:{E:[19,20]},
+  site:{W:[10,11]}, wh:{W:[19]}, hr:{W:[20,21]},
+  me:{N:[3]}, break:{N:[4,5,6,10,11,12,13,14]}, rec:{N:[20,21,22]}, pantry:{N:[27,28,29]},
+  wcl:{N:[37,38]}, wc:{E:[27]}, wcw:{W:[27]}, wca:{N:[37]},
 };
-// Walls between rooms (shared sides once; the outside octagon wall is drawn by the 3D view). g: 1 = solid, 2 = glass.
-// Glass only inside rooms: Procurement split into team / lead / architect, Site room split into QS area / Site DC area,
-// and the Managing Director's private toilet (solid).
-const WALLS=(()=>{const GW0=46,GH0=40,edges=new Map();
-  const put=(k,line,c,open,g)=>{const key=k+'|'+line+'|'+c,e=edges.get(key);edges.set(key,{k,line,c,open:open||(e&&e.open),g:g||(e&&e.g)||1});};
-  ROOMS.forEach((r)=>{if(r.id==='plaza')return;const d=ROOM_DOORS[r.id]||{};
-    for(let x=r.x;x<r.x+r.w;x++){if(r.y>0)put('h',r.y,x,(d.N||[]).includes(x));if(r.y+r.h<GH0)put('h',r.y+r.h,x,(d.S||[]).includes(x));}
-    for(let y=r.y;y<r.y+r.h;y++){if(r.x>0)put('v',r.x,y,(d.W||[]).includes(y));if(r.x+r.w<GW0)put('v',r.x+r.w,y,(d.E||[]).includes(y));}});
-  for(let x=22;x<30;x++)put('h',37,x,x===24||x===27,2);for(let y=31;y<37;y++)put('v',26,y,y>=35,2); /* p157: glass round the Procurement team (door at the bottom) */for(let y=37;y<40;y++)put('v',26,y,false,2); // Procurement: lead | architect
-  for(let y=34;y<40;y++)put('v',35,y,false,2); // Site room: QS area | Site DC area (open at the top)
-  for(let x=44;x<46;x++)put('h',10,x,x===44);for(let y=10;y<12;y++)put('v',44,y,false); // MD's private toilet (toilet + sink)
+// Walls between rooms (shared sides once; the outside wall is drawn by the 3D view). g: 1 = solid, 2 = clear glass,
+// 3 = glass with a frosted band at eye level (private room facing a corridor).
+const WALLS=(()=>{const edges=new Map();
+  const put=(k,line,c,open,kind,g)=>{const key=k+'|'+line+'|'+c;const e=edges.get(key)||{k,line,c,open:false,kinds:[]};e.open=e.open||!!open;if(kind)e.kinds.push(kind);if(g)e.g=g;edges.set(key,e);};
+  ROOMS.forEach((r)=>{if(r.id==='plaza')return;const d=ROOM_DOORS[r.id]||{},kd=r.wall||'solid';
+    for(let x=r.x;x<r.x+r.w;x++){if(r.y>0)put('h',r.y,x,(d.N||[]).includes(x),kd);if(r.y+r.h<GH)put('h',r.y+r.h,x,(d.S||[]).includes(x),kd);}
+    for(let y=r.y;y<r.y+r.h;y++){if(r.x>0)put('v',r.x,y,(d.W||[]).includes(y),kd);if(r.x+r.w<GW)put('v',r.x+r.w,y,(d.E||[]).includes(y),kd);}});
+  for(let y=0;y<3;y++)put('v',3,y,y===1,null,1);for(let x=0;x<3;x++)put('h',3,x,false,null,1); // the MD's private toilet (toilet + sink)
+  edges.forEach((e)=>{if(e.g)return;const ks=e.kinds;e.g=ks.length>1?(ks.some((q)=>q!=='glass')?1:2):(ks[0]==='glass'?2:ks[0]==='frost'?3:1);});
   const lines=new Map();edges.forEach((e)=>{const key=e.k+'|'+e.line+'|'+e.g;if(!lines.has(key))lines.set(key,[]);lines.get(key).push(e);});
   const out=[];lines.forEach((list)=>{list.sort((a,b)=>a.c-b.c);let run=null;list.forEach((e)=>{if(run&&e.c===run.end){run.end++;if(e.open)run.doors.push(e.c);}else{if(run)out.push(run);run={k:e.k,line:e.line,g:e.g,start:e.c,end:e.c+1,doors:e.open?[e.c]:[]};}});if(run)out.push(run);});
   return out.map((r)=>r.k==='v'?[r.line,r.start,r.line,r.end,r.g,r.doors]:[r.start,r.line,r.end,r.line,r.g,r.doors]);})();
@@ -161,11 +170,10 @@ WALLS.forEach(([x1,y1,x2,y2,g,doors])=>{
   else{for(let x=x1;x<x2;x++){if(doors.includes(x))continue;blockedEdge.add(edgeKey(tk(x,y1-1),tk(x,y1)));}}
 });
 const blocked=new Set();
-for(let x=0;x<GW;x++)for(let y=0;y<GH;y++)if(!inOct(x,y))blocked.add(tk(x,y)); // outside the octagon
+for(let x=0;x<GW;x++)for(let y=0;y<GH;y++)if(!inOct(x,y))blocked.add(tk(x,y));
 const FURN=[];
 function F(o){FURN.push(o);if(o.block!==false)for(let i=0;i<Math.max(1,Math.round(o.w));i++)for(let j=0;j<Math.max(1,Math.round(o.d));j++)blocked.add(tk(Math.floor(o.x)+i,Math.floor(o.y)+j));}
-// p162 (martin): no plant in front of a door or its name plaque. A plant within 3 cells along the wall (door + its plaque) and 2 cells
-// either side of any room door is simply not placed.
+// p162 (martin): no plant in front of a door or its name plaque.
 const DOOR_CELLS=(()=>{const out=[];ROOMS.forEach((r)=>{const d=ROOM_DOORS[r.id];if(!d)return;
   (d.N||[]).forEach((x)=>out.push({h:1,line:r.y,c:x}));(d.S||[]).forEach((x)=>out.push({h:1,line:r.y+r.h,c:x}));
   (d.W||[]).forEach((y)=>out.push({h:0,line:r.x,c:y}));(d.E||[]).forEach((y)=>out.push({h:0,line:r.x+r.w,c:y}));});return out;})();
@@ -173,68 +181,66 @@ function nearDoor(x,y){return DOOR_CELLS.some((e)=>e.h?(Math.abs(x-e.c)<=3&&y>=e
 const PLANT=(x,y)=>{if(nearDoor(x,y))return;F({x,y,w:1,d:1,h:26,col:'#3E8E4A',t:'plant'});};
 const CAB=(x,y,face,t)=>F({x,y,w:1,d:1,h:56,col:'#7A5232',t:t||'cabinet',face});
 const RUG=(x,y,w,d)=>F({x,y,w,d,h:1,col:'#3C4A66',t:'rug',block:false});
- // Private offices (same for everyone): desk + chair facing the door, two visitor chairs, a cabinet, books, plants.
-[['fin',26],['coo',32]].forEach(([id,X])=>{F({x:X+2,y:3,w:3,d:1,h:24,col:'#8A5A35',t:'exec'});CAB(X+5,0,'S');F({x:X,y:0,w:1,d:2,h:62,col:'#6B4A2E',t:'books',face:'E'});PLANT(X,6);PLANT(X+5,6);});
- // Project Director + MEP Manager (right side, door on the west): the same set turned to face their door.
-[['pd',12],['spA',18]].forEach(([id,Y])=>{F({x:41,y:Y+2,w:1,d:3,h:24,col:'#8A5A35',t:'exec'});CAB(45,Y+1,'W');F({x:45,y:Y+3,w:1,d:2,h:62,col:'#6B4A2E',t:'books',face:'W'});PLANT(38,Y);PLANT(45,Y+5);});
- // IRWIN: the corner office. Desk facing the door, two visitor chairs, printer (Ready to Print), cabinet, books, rug.
-RUG(3,3,4,5);F({x:5,y:4,w:1,d:3,h:24,col:'#7A4A2A',t:'exec'});F({x:2,y:7,w:1,d:2,h:62,col:'#6B4A2E',t:'books',face:'E'});F({x:7,y:2,w:1,d:1,h:30,col:'#2D3550',t:'printer',face:'W'});F({x:3,y:6,w:1,d:1,h:12,col:'#E9E2D2',t:'table'});
- // Managing Director: the corner office. Desk, two visitor chairs, sofa facing his own TV over a rug, books, cabinet.
-F({x:39,y:4,w:3,d:1,h:24,col:'#7A4A2A',t:'exec'});F({x:38,y:1,w:1,d:2,h:62,col:'#6B4A2E',t:'books',face:'E'});
- // his sofa corner: a 2-seater facing the TV + a single by the door facing the window (L shape), further from the TV
-RUG(39,7,4,4);F({x:40,y:7,w:2,d:1,h:16,col:'#7152A3',t:'sofa',face:'S'});F({x:40.5,y:9,w:1,d:1,h:12,col:'#E9E2D2',t:'table'});F({x:40,y:11,w:2,d:1,h:40,col:'#2D3550',t:'tv',face:'N'});
-CAB(38,10,'E');PLANT(38,11);
- // his private toilet by the window corner: just a toilet and a sink
-F({x:45,y:10,w:1,d:1,h:26,col:'#E6EAEE',t:'sink',face:'W'});F({x:45,y:11,w:1,d:1,h:22,col:'#F4F6F8',t:'toilet',face:'W'});F({x:44,y:10,w:2,d:2,h:1,col:'#DCE7EE',t:'tilefloor',block:false});
- // Pantry: kitchen + fridge on the back wall, a high table with stools on both sides, water cooler; door kept clear.
-F({x:8,y:0,w:4,d:1,h:28,col:'#D7D2C6',t:'kitchen',face:'S'});F({x:12,y:0,w:1,d:1,h:56,col:'#EEF2F7',t:'fridge',face:'S'});F({x:9,y:3,w:3,d:1,h:30,col:'#5A4632',t:'bar'});F({x:13,y:5,w:1,d:1,h:30,col:'#E0E6EC',t:'cooler',face:'W'});PLANT(13,0);
- // Bot room: the three bots in a cubicle pod; Sami's cubby on the wall.
-CAB(19,0,'S','cubby');PLANT(14,6);PLANT(19,6);
- // Logistics (4): one cubicle pod, a low cabinet on the wall.
-F({x:25,y:1,w:1,d:2,h:30,col:'#6B4A2E',t:'lowcab',face:'W'});PLANT(20,6);PLANT(25,6);
- // Meeting room: one table, 12 chairs around it, screen on the wall; the door is at the far end.
-F({x:2,y:12,w:4,d:2,h:14,col:'#8A5A35',t:'table'});F({x:3,y:9,w:2,d:1,h:40,col:'#2D3550',t:'tv',face:'S'});PLANT(0,9);PLANT(7,9);PLANT(0,16);
- // Reception: open to the hub. One long desk facing the entrance door, a waiting corner, records shelf, plants.
-CAB(6,17,'S','shelf');PLANT(0,17);PLANT(0,25);PLANT(6,25);F({x:2,y:18,w:1,d:1,h:12,col:'#E9E2D2',t:'table'});
- // Toilet: sinks on the back wall, two cubicles, two urinals.
-F({x:2,y:26,w:3,d:1,h:26,col:'#E6EAEE',t:'sink',face:'S'});F({x:0,y:28,w:1,d:1,h:30,col:'#F4F6F8',t:'urinal',face:'E'});F({x:0,y:29,w:1,d:1,h:30,col:'#F4F6F8',t:'urinal',face:'E'});
-F({x:3,y:30,w:1,d:1,h:22,col:'#F4F6F8',t:'toilet',face:'N'});F({x:5,y:30,w:1,d:1,h:22,col:'#F4F6F8',t:'toilet',face:'N'});
-F({x:2,y:29,w:.12,d:2,h:46,col:'#C9D4DE',t:'stall',block:false});F({x:4,y:29,w:.12,d:2,h:46,col:'#C9D4DE',t:'stall',block:false});F({x:6,y:29,w:.12,d:2,h:46,col:'#C9D4DE',t:'stall',block:false});
- // Lounge (corner, the room for later): a U of sofas round a coffee table open to the TV, a reading corner, big plants.
-RUG(8,32,7,6);F({x:9,y:34,w:1,d:3,h:16,col:'#7C5CB0',t:'sofa',face:'E',block:false});F({x:11,y:33,w:3,d:1,h:16,col:'#7152A3',t:'sofa',face:'S',block:false});F({x:11,y:37,w:3,d:1,h:16,col:'#7152A3',t:'sofa',face:'N',block:false});
-F({x:12,y:35,w:1,d:1,h:12,col:'#E9E2D2',t:'table'});F({x:14,y:35,w:1,d:1,h:40,col:'#2D3550',t:'tv',face:'W'});
-PLANT(14,32);PLANT(14,39);PLANT(8,39);
- // HR (p157): one pod of four desks (glass dividers), cabinets on the back wall, a plant.
-CAB(1,31,'S');CAB(2,31,'S');PLANT(6,36);
- // Accounts (4): one pod of four desks (glass dividers), the six cabinets on one wall (incl. the reports shelf).
-[32,33,34,35,36].forEach((y)=>CAB(21,y,'W'));F({x:21,y:37,w:1,d:1,h:62,col:'#6B4A2E',t:'books',face:'W'});
- // their sofa corner by the window: a 2-seater on the window side + two singles = a U round a small table
-F({x:16,y:39,w:2,d:1,h:16,col:'#7152A3',t:'sofa',face:'N',block:false});F({x:16.5,y:38,w:1,d:1,h:12,col:'#E9E2D2',t:'table'});PLANT(15,32);PLANT(20,39);
- // Procurement: three areas behind glass: the team of 3 (pod, cabinets on the wall), the lead (own cabinet), the architect.
-CAB(23,31,'S');CAB(24,31,'S');CAB(25,31,'S');CAB(22,38,'E');CAB(29,39,'W');PLANT(22,33);
- // p157: the free side = a small meeting table for 4 + a small whiteboard (team area is behind glass)
-F({x:27,y:34,w:2,d:1,h:12,col:'#E9E2D2',t:'table'});F({x:28,y:31,w:2,d:1,h:40,col:'#F4F6F8',t:'board',face:'S'});PLANT(29,36);
- // p157: name plates for the areas inside shared rooms [x, y, wall 'h'|'v', text, text on the other side]
-const PLATES=[[24,37,'h','Procurement Lead',null,'a'],[27,37,'h','Architect',null,'b'],[26,35.5,'v','Procurement Team','Procurement Team','a'],[35,34.6,'v','QS · Head Draftsman','Site DC']]; // p157: 6th = which side of the opening the plaque sits (a = before, b = after)
- // Site room: QS area (pod of 4 + the head draftsman) | Site DC area (two pods of 4, whiteboard); opens to the Warehouse.
-[32,33,34,35,36].forEach((x)=>CAB(x,31,'S'));[31,32,33].forEach((x)=>CAB(x,39,'N'));F({x:37,y:31,w:3,d:1,h:40,col:'#F4F6F8',t:'board',face:'S'});PLANT(44,32);PLANT(38,38);PLANT(42,34);PLANT(36,39);
+const BOOKS=(x,y,w,d,face)=>F({x,y,w,d,h:62,col:'#6B4A2E',t:'books',face});
+ // Managing Director (north-west corner): desk facing his door, two visitor chairs, sofa + table, books, his cabinet,
+ // and his private toilet in the window corner (toilet + sink behind a solid wall).
+F({x:4,y:4,w:3,d:1,h:24,col:'#7A4A2A',t:'exec'});BOOKS(4,0,2,1,'S');CAB(7,0,'S');
+RUG(0,4,3,4);F({x:0,y:5,w:1,d:3,h:16,col:'#7152A3',t:'sofa',face:'E'});F({x:1,y:6,w:1,d:1,h:12,col:'#E9E2D2',t:'table'});PLANT(3,7);
+F({x:1,y:0,w:1,d:1,h:26,col:'#E6EAEE',t:'sink',face:'S'});F({x:0,y:1,w:1,d:1,h:22,col:'#F4F6F8',t:'toilet',face:'E'});F({x:0,y:0,w:3,d:3,h:1,col:'#DCE7EE',t:'tilefloor',block:false});
+ // COO, Project Director, MEP Manager, Finance Manager: the same private office (desk facing the door, two visitor
+ // chairs, cabinet, books, plants).
+[['coo',8],['pd',14],['spA',30],['fin',36]].forEach(([id,X])=>{F({x:X+2,y:3,w:3,d:1,h:24,col:'#8A5A35',t:'exec'});CAB(X+5,0,'S');BOOKS(X,0,1,2,'E');PLANT(X,6);PLANT(X+5,6);});
+ // Boardroom: one long table for 16, a screen on the back wall, plants in the corners.
+F({x:22,y:3,w:6,d:2,h:14,col:'#8A5A35',t:'table'});F({x:24,y:0,w:2,d:1,h:40,col:'#2D3550',t:'tv',face:'S'});PLANT(20,0);PLANT(29,0);PLANT(20,7);
+ // Meeting room 2: a table for 10 and a screen.
+F({x:11,y:12,w:3,d:2,h:14,col:'#8A5A35',t:'table'});F({x:11,y:10,w:2,d:1,h:40,col:'#2D3550',t:'tv',face:'S',block:false});
+ // Bot room: the three bots in a pod; Sami's cubby on the wall.
+CAB(18,10,'S','cubby');
+ // IT room: two server racks.
+F({x:19,y:10,w:1,d:4,h:64,col:'#2A2F3A',t:'server'});F({x:21,y:10,w:1,d:4,h:64,col:'#2A2F3A',t:'server'});
+ // Logistics: one pod of four, a low cabinet on the wall.
+F({x:26,y:10,w:1,d:2,h:30,col:'#6B4A2E',t:'lowcab',face:'W'});PLANT(26,13);
+ // Archive: rows of cabinets.
+[27,28,29,30,31].forEach((x)=>CAB(x,10,'S'));[27,28].forEach((x)=>CAB(x,13,'S'));BOOKS(31,12,1,2,'W');
+ // Accounts: a pod of six, the cabinets on the west wall (incl. the reports shelf).
+[10,11,12,13,14].forEach((y)=>CAB(0,y,'E'));BOOKS(0,15,1,1,'E');PLANT(7,10);
+ // Spare room: empty for now (martin will decide later).
+PLANT(0,16);
+ // HR: a pod of four, cabinets on the wall.
+CAB(0,19,'E');CAB(0,20,'E');PLANT(0,23);
+ // Site room: Site DC (two pods of four), QS (pod of four) + the head draftsman; cabinets on the east wall.
+[10,11,12].forEach((y)=>CAB(41,y,'W'));PLANT(41,16);
  // Warehouse: racks + boxes.
-F({x:45,y:25,w:1,d:5,h:64,col:'#5A6470',t:'rack'});F({x:38,y:25,w:2,d:1,h:20,col:'#B08A5A',t:'boxes'});
- // Office B.
-F({x:35,y:27,w:2,d:1,h:24,col:'#8A5A35',t:'exec'});CAB(37,25,'S');PLANT(37,30);
- // Finishing touches: art frames on the walls, water dispensers in the hub corners, IBA logo walls in Reception + Lounge.
+F({x:41,y:17,w:1,d:3,h:64,col:'#5A6470',t:'rack'});F({x:35,y:17,w:1,d:1,h:20,col:'#B08A5A',t:'boxes'});
+ // Procurement: the team pod + the Procurement Lead's desk by the window.
+F({x:39,y:21,w:1,d:3,h:24,col:'#8A5A35',t:'exec'});CAB(41,21,'W');PLANT(41,23);
+ // IRWIN (south-west corner, a full rectangle to the window corner): desk facing the door side, two visitor chairs,
+ // printer (Ready to Print), cabinet, books, rug.
+RUG(1,28,3,5);F({x:2,y:29,w:1,d:3,h:24,col:'#7A4A2A',t:'exec'});CAB(0,27,'E');BOOKS(0,32,1,2,'E');F({x:3,y:33,w:1,d:1,h:30,col:'#2D3550',t:'printer',face:'N'});
+ // Lounge: a U of sofas round a coffee table open to the TV, two single chairs, plants.
+RUG(7,27,6,6);F({x:8,y:29,w:1,d:3,h:16,col:'#7C5CB0',t:'sofa',face:'E',block:false});F({x:10,y:28,w:3,d:1,h:16,col:'#7152A3',t:'sofa',face:'S',block:false});F({x:10,y:32,w:3,d:1,h:16,col:'#7152A3',t:'sofa',face:'N',block:false});
+F({x:11,y:30,w:1,d:1,h:12,col:'#E9E2D2',t:'table'});F({x:13,y:30,w:1,d:1,h:40,col:'#2D3550',t:'tv',face:'W'});
+PLANT(15,33);PLANT(4,33);PLANT(15,30);
+ // Reception: the front desk facing the entrance, the records shelf, a waiting sofa, the IBA welcome screen.
+CAB(16,27,'E','shelf');F({x:24,y:29,w:1,d:3,h:16,col:'#7152A3',t:'sofa',face:'W'});F({x:23,y:30,w:1,d:1,h:12,col:'#E9E2D2',t:'table'});
+F({x:25,y:27,w:1,d:2,h:60,col:'#1E2433',t:'adtv',face:'W',block:false});PLANT(19,33);PLANT(23,33);PLANT(25,33);PLANT(16,33);
+ // Pantry: kitchen + fridge on the east wall, a high table with stools, water cooler, snacks + drinks.
+F({x:33,y:28,w:1,d:4,h:28,col:'#D7D2C6',t:'kitchen',face:'W'});F({x:33,y:32,w:1,d:1,h:56,col:'#EEF2F7',t:'fridge',face:'W'});F({x:29,y:30,w:3,d:1,h:30,col:'#5A4632',t:'bar'});
+F({x:27,y:33,w:1,d:1,h:30,col:'#E0E6EC',t:'cooler',face:'N'});F({x:30,y:33,w:1,d:1,h:60,col:'#C8323C',t:'vending',face:'N'});F({x:31,y:33,w:1,d:1,h:60,col:'#2A2F3A',t:'drinks',face:'N'});
+ // Toilets: Men (sinks, two urinals, two cubicles), Women (sinks, two cubicles), Accessible (toilet + sink).
+F({x:34,y:26,w:2,d:1,h:26,col:'#E6EAEE',t:'sink',face:'S'});F({x:34,y:28,w:1,d:1,h:30,col:'#F4F6F8',t:'urinal',face:'E'});F({x:34,y:29,w:1,d:1,h:30,col:'#F4F6F8',t:'urinal',face:'E'});
+F({x:35,y:33,w:1,d:1,h:22,col:'#F4F6F8',t:'toilet',face:'N'});F({x:36,y:33,w:1,d:1,h:22,col:'#F4F6F8',t:'toilet',face:'N'});F({x:36,y:32,w:.12,d:2,h:46,col:'#C9D4DE',t:'stall',block:false});
+F({x:40,y:26,w:2,d:1,h:26,col:'#E6EAEE',t:'sink',face:'S'});F({x:40,y:33,w:1,d:1,h:22,col:'#F4F6F8',t:'toilet',face:'N'});F({x:41,y:33,w:1,d:1,h:22,col:'#F4F6F8',t:'toilet',face:'N'});F({x:41,y:32,w:.12,d:2,h:46,col:'#C9D4DE',t:'stall',block:false});
+F({x:38,y:33,w:1,d:1,h:22,col:'#F4F6F8',t:'toilet',face:'W'});F({x:38,y:32,w:1,d:1,h:26,col:'#E6EAEE',t:'sink',face:'W'});
+ // name plates inside shared rooms [x, y, wall 'h'|'v', text, text on the other side, side]: none in this plan
+const PLATES=[];
 const FRAME=(x,y,face,k)=>F({x,y,w:1,d:1,h:1,col:'#C9A24A',t:'art',face,k,block:false});
- // (art frames removed 26-Nov per martin; FRAME helper kept for later)
-[[36,7,'S'],[8,30,'E'],[33,30,'N']].forEach(([x,y,f])=>F({x,y,w:1,d:1,h:30,col:'#E0E6EC',t:'cooler',face:f})); // water dispensers
- // snack vending machine + glass-door drinks fridge on the hub wall by the pantry
-F({x:13,y:7,w:1,d:1,h:60,col:'#C8323C',t:'vending',face:'S'});F({x:14,y:7,w:1,d:1,h:60,col:'#2A2F3A',t:'drinks',face:'S'});
-F({x:2,y:17,w:3,d:1,h:60,col:'#1E2433',t:'adtv',face:'S',block:false}); // p162: the IBA Welcome board in HR removed (martin)
- // The hub: octagon fountain with the IBA sign, long waiting sofas with small tables, big plants.
-F({x:20,y:16,w:7,d:7,h:20,col:'#2D3550',t:'fountain'});
-F({x:21,y:13,w:5,d:1,h:16,col:'#7152A3',t:'sofa',face:'S'});F({x:21,y:25,w:5,d:1,h:16,col:'#7152A3',t:'sofa',face:'N'});
-F({x:16,y:17,w:1,d:5,h:16,col:'#7152A3',t:'sofa',face:'E'});F({x:30,y:17,w:1,d:5,h:16,col:'#7152A3',t:'sofa',face:'W'});
-[[19,13],[27,13],[19,25],[27,25],[16,15],[16,23],[30,15],[30,23]].forEach(([x,y])=>F({x,y,w:1,d:1,h:12,col:'#E9E2D2',t:'table'}));
-[[17,13],[29,13],[17,25],[29,25],[9,8],[36,8],[9,29],[36,12]].forEach(([x,y])=>PLANT(x,y));
+ // The hall: the information desk (IBA robot) in the middle, waiting sofas facing east / west, planters.
+F({x:19,y:19,w:4,d:4,h:20,col:'#2D3550',t:'fountain'});
+F({x:13,y:19,w:1,d:3,h:16,col:'#7152A3',t:'sofa',face:'E'});F({x:28,y:19,w:1,d:3,h:16,col:'#7152A3',t:'sofa',face:'W'});
+[[13,22],[28,22]].forEach(([x,y])=>F({x,y,w:1,d:1,h:12,col:'#E9E2D2',t:'table'}));
+[[11,18],[31,18],[11,23],[31,23],[9,24],[33,24]].forEach(([x,y])=>PLANT(x,y));
+F({x:33,y:9,w:1,d:1,h:30,col:'#E0E6EC',t:'cooler',face:'W'}); // water dispenser in the north corridor
 // ---------- path finding ----------
 function walkable(x,y){return x>=0&&y>=0&&x<GW&&y<GH&&!blocked.has(tk(x,y));}
 function findPath(from,to){const s=tk(from[0],from[1]),g=tk(to[0],to[1]);if(s===g)return [];
@@ -452,27 +458,29 @@ const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
 const people = [];
 function person(o) { Object.assign(o, { px: o.x, py: o.y, path: [], res: null, carry: false, bubble: '', bubbleT: 0, hidden: false, face: 1, busy: false, sit: false }); people.push(o); return o; }
 const BOTS = [
-  person({ name: 'Rina', tag: 'Bot 1', role: 'Reception', room: 'rec', hair: '#3FD1C1', suit: '#1E7E75', style: 'twin', x: 5, y: 22, home: [5, 22], dir: 'W', cab: [6, 18] }),
-  person({ name: 'Sami', tag: 'Bot 2', role: 'Sorting', room: 'bot', hair: '#E3C98A', suit: '#8A6A2E', style: 'spike', x: 16, y: 2, home: [16, 2], cab: [19, 1] }),
-  person({ name: 'Rafi', tag: 'Bot 3', role: 'Printing', room: 'bot', hair: '#5AA9FF', suit: '#2F5F9C', style: 'spike', x: 17, y: 2, home: [17, 2], cab: [20, 37] }),
-  person({ name: 'Ana', tag: 'Bot 4', role: 'Accounts', room: 'bot', hair: '#FF7EB6', suit: '#A34676', style: 'bob', x: 16, y: 4, home: [16, 4], dir: 'N', cab: [20, 32] }),
+  person({ name: 'Rina', tag: 'Bot 1', role: 'Reception', room: 'rec', hair: '#3FD1C1', suit: '#1E7E75', style: 'twin', x: 18, y: 29, home: [18, 29], dir: 'S', cab: [17, 27] }),
+  person({ name: 'Sami', tag: 'Bot 2', role: 'Sorting', room: 'bot', hair: '#E3C98A', suit: '#8A6A2E', style: 'spike', x: 16, y: 11, home: [16, 11], cab: [18, 11] }),
+  person({ name: 'Rafi', tag: 'Bot 3', role: 'Printing', room: 'bot', hair: '#5AA9FF', suit: '#2F5F9C', style: 'spike', x: 17, y: 11, home: [17, 11], cab: [1, 15] }),
+  person({ name: 'Ana', tag: 'Bot 4', role: 'Accounts', room: 'bot', hair: '#FF7EB6', suit: '#A34676', style: 'bob', x: 16, y: 13, home: [16, 13], dir: 'N', cab: [1, 11] }),
 ];
 // lounge sofa seats [x, y, facing]
-const SOFA_SEATS = [[9, 34, 'E'], [9, 35, 'E'], [9, 36, 'E'], [11, 33, 'S'], [12, 33, 'S'], [13, 33, 'S'], [11, 37, 'N'], [12, 37, 'N'], [13, 37, 'N']];
-const SPOT = { myFront: [6, 5], sofa: SOFA_SEATS.map(([x, y]) => [x, y]), pantry: [[9, 2], [10, 2], [11, 2], [9, 4], [10, 4], [11, 4]], wc: [[3, 29], [5, 29]], cooler: [12, 5] };
-const MEET_SEATS = [[2, 11, 'S'], [3, 11, 'S'], [4, 11, 'S'], [5, 11, 'S'], [2, 14, 'N'], [3, 14, 'N'], [4, 14, 'N'], [5, 14, 'N'], [1, 12, 'E'], [1, 13, 'E'], [6, 12, 'W'], [6, 13, 'W']];
+const SOFA_SEATS = [[8, 29, 'E'], [8, 30, 'E'], [8, 31, 'E'], [10, 28, 'S'], [11, 28, 'S'], [12, 28, 'S'], [10, 32, 'N'], [11, 32, 'N'], [12, 32, 'N']];
+const PANTRY_SEATS = [[29, 29, 'S'], [30, 29, 'S'], [31, 29, 'S'], [29, 31, 'N'], [30, 31, 'N'], [31, 31, 'N']]; // stools round the high table
+const SPOT = { myFront: [3, 30], sofa: SOFA_SEATS.map(([x, y]) => [x, y]), pantry: PANTRY_SEATS.map(([x, y]) => [x, y]), wc: [[35, 32], [36, 32]], cooler: [27, 32] };
+// the Boardroom: 6 + 6 along the table, 2 at each end
+const MEET_SEATS = [[22, 2, 'S'], [23, 2, 'S'], [24, 2, 'S'], [25, 2, 'S'], [26, 2, 'S'], [27, 2, 'S'], [22, 5, 'N'], [23, 5, 'N'], [24, 5, 'N'], [25, 5, 'N'], [26, 5, 'N'], [27, 5, 'N'], [21, 3, 'E'], [21, 4, 'E'], [28, 3, 'W'], [28, 4, 'W']];
 // seats [x, y, facing]: facing = where the desk is (S = toward you, N = back to you, W / E = sideways).
 // Shared rooms: desks in pods (two rows back to back sharing one desk row, glass dividers between them).
 const SEATS = {
-  rec: [[5, 20, 'W']], // Hafiz; Rina (bot) has the 2nd chair at the same desk
-  log: [[22, 2, 'S'], [23, 2, 'S'], [22, 4, 'N'], [23, 4, 'N']],
-  me: [[4, 5, 'E']], md: [[40, 3, 'S']], spA: [[42, 21, 'W']], fin: [[29, 2, 'S']], coo: [[35, 2, 'S']], pd: [[42, 15, 'W']],
-  acc: [[17, 34, 'S'], [18, 34, 'S'], [17, 36, 'N'], [18, 36, 'N']],
-  hr: [[23, 39, 'N'], [23, 33, 'S'], [24, 33, 'S'], [23, 35, 'N'], [27, 39, 'N']], // lead, team of 3, architect
-  site: [[37, 33, 'S'], [38, 33, 'S'], [37, 35, 'N'], [38, 35, 'N'], [40, 33, 'S'], [41, 33, 'S'], [40, 35, 'N'], [41, 35, 'N'], [31, 33, 'S'], [32, 33, 'S'], [31, 35, 'N'], [32, 35, 'N'], [34, 37, 'W']], // 8 Site DC, 4 QS, head draftsman
-  wh: [[40, 26, 'S'], [41, 26, 'S'], [40, 28, 'N'], [41, 28, 'N']],
-  spB: [[36, 26, 'S']],
-  hrd: [[3, 32, 'S'], [4, 32, 'S'], [3, 34, 'N'], [4, 34, 'N']], // p157: HR pod of 4
+  rec: [[17, 29, 'S']], // Hafiz; Rina (bot) has the 2nd chair at the same front desk
+  log: [[24, 11, 'S'], [25, 11, 'S'], [24, 13, 'N'], [25, 13, 'N']],
+  me: [[1, 30, 'E']], md: [[5, 3, 'S']], spA: [[33, 2, 'S']], fin: [[39, 2, 'S']], coo: [[11, 2, 'S']], pd: [[17, 2, 'S']],
+  acc: [[2, 11, 'S'], [3, 11, 'S'], [4, 11, 'S'], [2, 13, 'N'], [3, 13, 'N'], [4, 13, 'N']],
+  hr: [[40, 22, 'W'], [36, 21, 'S'], [37, 21, 'S'], [36, 23, 'N'], [37, 23, 'N']], // lead, team of 3, architect
+  site: [[36, 11, 'S'], [37, 11, 'S'], [36, 13, 'N'], [37, 13, 'N'], [39, 11, 'S'], [40, 11, 'S'], [39, 13, 'N'], [40, 13, 'N'], [36, 14, 'S'], [37, 14, 'S'], [36, 16, 'N'], [37, 16, 'N'], [40, 15, 'W']], // 8 Site DC, 4 QS, head draftsman
+  wh: [[37, 17, 'S'], [38, 17, 'S'], [37, 19, 'N'], [38, 19, 'N']],
+  spB: [],
+  hrd: [[2, 20, 'S'], [3, 20, 'S'], [2, 22, 'N'], [3, 22, 'N']],
 };const DIRV = { S: [0, 1], N: [0, -1], W: [-1, 0], E: [1, 0] };
 // every seat = a chair + its own desk and PC in the facing direction (an existing desk/counter/table there is shared)
 const CHAIRS = [];
@@ -484,20 +492,17 @@ function addSeat(x, y, dir, col, opts) {
 }
 Object.keys(SEATS).forEach((rid) => SEATS[rid].forEach(([x, y, d], i) => addSeat(x, y, d, ['me', 'md', 'coo', 'pd', 'fin', 'spA', 'spB'].includes(rid) || (rid === 'hr' && i === 0) || (rid === 'site' && i === 12) ? '#3A2A20' : null, { seat: [rid, i] })));
 BOTS.forEach((b) => addSeat(b.home[0], b.home[1], b.dir || 'S', '#24303F', { bot: b.name }));
- // Pod dividers: glass along the middle of each shared desk row, and between the two desks of a row.
+ // Pod dividers: glass along the middle of each shared desk row, and between the desks of a row. [x, desk row y, desks]
 const DIV = (x, y, w, d) => F({ x, y, w, d, h: 20, col: '#C9D4DE', t: 'divider', block: false });
-[[17, 35, 2], [3, 33, 2], [23, 34, 2], [37, 34, 2], [40, 34, 2], [31, 34, 2], [22, 3, 2], [40, 27, 2], [16, 3, 2]].forEach(([x, y, n]) => { DIV(x, y + .46, n, .08); DIV(x + 1 - .04, y, .08, 1); });
- // Visitor chairs: two in front of every private desk, meeting table, reception waiting corner.
-[26, 32].forEach((X) => { addSeat(X + 2, 4, 'N', '#3A3F4A', { noDesk: true, sprite: 'visitor' }); addSeat(X + 4, 4, 'N', '#3A3F4A', { noDesk: true, sprite: 'visitor' }); });
-[[39, 5], [41, 5], [35, 28], [36, 28]].forEach(([x, y]) => addSeat(x, y, 'N', '#3A3F4A', { noDesk: true, sprite: 'visitor' }));
-[[40, 14], [40, 16], [40, 20], [40, 22]].forEach(([x, y]) => addSeat(x, y, 'E', '#3A3F4A', { noDesk: true, sprite: 'visitor' }));
-[[6, 4], [6, 6]].forEach(([x, y]) => addSeat(x, y, 'W', '#3A3F4A', { noDesk: true, sprite: 'visitor' }));
-[[15, 38, 'E'], [18, 38, 'W'], [39, 8, 'E']].forEach(([x, y, d]) => addSeat(x, y, d, '#69528C', { noDesk: true, sprite: 'lounge' })); // single sofas: Lounge reading corner, Accounts U, MD's L
-[[16, 39, 'N'], [17, 39, 'N']].forEach(([x, y, d]) => addSeat(x, y, d, '', { noDesk: true, hidden: true })); // Accounts 2-seater
-[[27, 33, 'S'], [28, 33, 'S'], [27, 35, 'N'], [28, 35, 'N']].forEach(([x, y, d]) => addSeat(x, y, d, '#3A3F4A', { noDesk: true, sprite: 'visitor' })); // p157: Procurement small meeting table
+[[2, 12, 3], [2, 21, 2], [24, 12, 2], [16, 12, 2], [36, 12, 2], [39, 12, 2], [36, 15, 2], [37, 18, 2], [36, 22, 2]].forEach(([x, y, n]) => { DIV(x, y + .46, n, .08); for (let i = 1; i < n; i++) DIV(x + i - .04, y, .08, 1); });
+ // Visitor chairs: two in front of every private desk; meeting tables; IRWIN's visitors.
+[[4, 5], [6, 5], [10, 4], [12, 4], [16, 4], [18, 4], [32, 4], [34, 4], [38, 4], [40, 4]].forEach(([x, y]) => addSeat(x, y, 'N', '#3A3F4A', { noDesk: true, sprite: 'visitor' }));
+[[3, 29], [3, 31]].forEach(([x, y]) => addSeat(x, y, 'W', '#3A3F4A', { noDesk: true, sprite: 'visitor' }));
+[[38, 22]].forEach(([x, y]) => addSeat(x, y, 'E', '#3A3F4A', { noDesk: true, sprite: 'visitor' })); // Procurement Lead's visitor
+[[5, 29, 'E'], [5, 31, 'E']].forEach(([x, y, d]) => addSeat(x, y, d, '#69528C', { noDesk: true, sprite: 'lounge' })); // Lounge single chairs
 MEET_SEATS.forEach(([x, y, d]) => addSeat(x, y, d, '#2E3A4E', { noDesk: true, sprite: 'visitor', spot: 'meet' }));
-[[1, 18, 'E'], [3, 18, 'W'], [2, 19, 'N']].forEach(([x, y, d]) => addSeat(x, y, d, '#3A3F4A', { noDesk: true, sprite: 'visitor' }));
-SPOT.pantry.forEach(([x, y]) => addSeat(x, y, y < 3 ? 'S' : 'N', '#5A4632', { noDesk: true, stool: true, spot: 'pantry' }));
+[[11, 11, 'S'], [12, 11, 'S'], [13, 11, 'S'], [11, 14, 'N'], [12, 14, 'N'], [13, 14, 'N'], [10, 12, 'E'], [10, 13, 'E'], [14, 12, 'W'], [14, 13, 'W']].forEach(([x, y, d]) => addSeat(x, y, d, '#2E3A4E', { noDesk: true, sprite: 'visitor' })); // Meeting room 2
+PANTRY_SEATS.forEach(([x, y, d]) => addSeat(x, y, d, '#5A4632', { noDesk: true, stool: true, spot: 'pantry' }));
 SOFA_SEATS.forEach(([x, y, d]) => addSeat(x, y, d, '', { noDesk: true, hidden: true, spot: 'sofa' }));
 function seatAt(p) { return CHAIRS.find((o) => Math.abs(p.x - o.x) < .05 && Math.abs(p.y - o.y) < .05); }
 function drawChair(c,o,t){
@@ -567,7 +572,7 @@ function isOnline(p) { if (p.me || !online) return true; return online.keys.has(
 // patch 141 (martin): everyone who signs in comes in through the entrance door and walks to their desk;
 // signing off = walks out through the door. Office closes at 6:00 PM (Qatar): whoever is still in goes home
 // then, so after 6 no one is in the office (until 6:00 AM). All times shown as 8:30 AM / 5:45 PM.
-const DOOR = [0, 21];
+const DOOR = [21, 33]; // p178: the main entrance in the middle of the south wall (Reception)
 function qatarMin() { try { const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Qatar', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date()); return (+p.find((x) => x.type === 'hour').value % 24) * 60 + (+p.find((x) => x.type === 'minute').value); } catch (_) { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); } }
 function officeClosed() { const m = qatarMin(); return m >= 18 * 60 || m < 6 * 60; }
 function awayHides(p) { return !!(p.away && AWAY[p.away.what] && AWAY[p.away.what].hide); }
@@ -628,17 +633,17 @@ function myRoom() { const m = staff.find((p) => p.me); return m ? m.room : 'me';
 // ---------- real data ----------
 const CLOSED = /^(with accounts|cancelled|paid|closed|original po|report approved)$/i;
 const CABS = [
-  { id: 'rec', at: [6, 17], title: 'Reception · New entries', jobs: true },
-  { id: 'tray', at: [5, 4], tray: true, title: 'Your desk · Under Review', st: ['Under Review'] },
-  { id: 'bot', at: [19, 0], title: 'Bot room · SRV / IPC / Summary', st: ['For SRV', 'For IPC', 'IPC Application', 'For Summary', 'Pending'] },
-  { id: 'log', at: [25, 1], title: 'Logistics · On hold / inquiry', st: ['On Hold', 'For Inquiry', 'Unresolved'] },
-  { id: 'me', at: [2, 7], title: 'Your office · For Approval', st: ['For Approval'] },
-  { id: 'rtp', at: [7, 2], rtp: true, title: 'Printer · Ready to Print' },
+  { id: 'rec', at: [16, 27], title: 'Reception · New entries', jobs: true },
+  { id: 'tray', at: [2, 29], tray: true, title: 'Your desk · Under Review', st: ['Under Review'] },
+  { id: 'bot', at: [18, 10], title: 'Bot room · SRV / IPC / Summary', st: ['For SRV', 'For IPC', 'IPC Application', 'For Summary', 'Pending'] },
+  { id: 'log', at: [26, 10], title: 'Logistics · On hold / inquiry', st: ['On Hold', 'For Inquiry', 'Unresolved'] },
+  { id: 'me', at: [0, 27], title: 'Your office · For Approval', st: ['For Approval'] },
+  { id: 'rtp', at: [3, 33], rtp: true, title: 'Printer · Ready to Print' },
   { id: 'print', at: [-1, -1], printer: true, title: 'Print basket' },
-  { id: 'md', at: [38, 10], title: 'Managing Director · CEO Approval', st: ['CEO Approval'] },
-  { id: 'acc', at: [21, 32], title: 'Accounts · With Accounts', st: ['With Accounts'] },
-  { id: 'rep', at: [21, 37], title: 'Accounts · Reports', st: ['Report', 'Report Approval'] },
-  { id: 'coo', at: [37, 0], title: 'COO office · In Process', st: ['In Process'] },
+  { id: 'md', at: [7, 0], title: 'Managing Director · CEO Approval', st: ['CEO Approval'] },
+  { id: 'acc', at: [0, 11], title: 'Accounts · With Accounts', st: ['With Accounts'] },
+  { id: 'rep', at: [0, 15], title: 'Accounts · Reports', st: ['Report', 'Report Approval'] },
+  { id: 'coo', at: [13, 0], title: 'COO office · In Process', st: ['In Process'] },
 ];// ---------- 18.0.0 patch 161 (martin): Build mode layout ----------
 // The plan above is the ORIGINAL layout. Irwin's Build mode saves his own arrangement into js/iba-office-layout.js
 // (window.IBA_OFFICE_LAYOUT = { furn, chairs, floors }); when that file is there it replaces the furniture, chairs and
@@ -648,12 +653,13 @@ const LAYOUT_FLOORS = ['wood', 'carpet', 'carpet2', 'carpet3', 'tiles'];
 const layoutClone = (o) => JSON.parse(JSON.stringify(o));
 FURN.forEach((o, i) => { o.id = 'f' + i; }); CHAIRS.forEach((c, i) => { c.id = 'c' + i; });
 CABS.forEach((cab) => { if (!cab.at || cab.at[0] < 0) return; const f = FURN.find((o) => Math.floor(o.x) === cab.at[0] && Math.floor(o.y) === cab.at[1]); if (f) (f.cabs = f.cabs || []).push(cab.id); });
-const LAYOUT_ORIG = { v: 1, furn: layoutClone(FURN), chairs: layoutClone(CHAIRS), floors: {} };
+const LAYOUT_ORIG = { v: 2, furn: layoutClone(FURN), chairs: layoutClone(CHAIRS), floors: {} };
 function roomAtTile(x, y) { return ROOMS.find((r) => r.id !== 'plaza' && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) || null; }
 function layoutClean(o) { const c = {}; Object.keys(o).forEach((k) => { if (k === 'deskH' || o[k] === undefined) return; const v = o[k]; c[k] = typeof v === 'number' ? Math.round(v * 1000) / 1000 : v; }); return c; }
-function layoutNow() { const floors = {}; ROOMS.forEach((r) => { if (r.mat) floors[r.id] = r.mat; }); return { v: 1, furn: FURN.map(layoutClean), chairs: CHAIRS.map(layoutClean), floors }; }
+function layoutNow() { const floors = {}; ROOMS.forEach((r) => { if (r.mat) floors[r.id] = r.mat; }); return { v: 2, furn: FURN.map(layoutClean), chairs: CHAIRS.map(layoutClean), floors }; }
 function applyLayout(L) {
   if (!L || !Array.isArray(L.furn) || !Array.isArray(L.chairs)) return false;
+  if (L !== LAYOUT_ORIG && !(+L.v >= 2)) { console.info('Office: the saved Build layout is for the old octagon office (before patch 178), so the new plan is used'); return false; }
   const furn = L.furn.filter((o) => o && o.t && Number.isFinite(+o.x) && Number.isFinite(+o.y) && Number.isFinite(+o.w) && Number.isFinite(+o.d));
   const chairs = L.chairs.filter((c) => c && Number.isFinite(+c.x) && Number.isFinite(+c.y));
   FURN.length = 0; furn.forEach((o) => FURN.push(Object.assign({}, o))); CHAIRS.length = 0; chairs.forEach((c) => CHAIRS.push(Object.assign({}, c)));
@@ -704,13 +710,13 @@ function relinkSpots() {
   const near = (t, list) => list.slice().sort((a, b) => Math.hypot(a.x - t[0], a.y - t[1]) - Math.hypot(b.x - t[0], b.y - t[1]))[0];
   const cool = near(SPOT.cooler || [12, 5], FURN.filter((o) => o.t === 'cooler')); const ct = besidePiece(cool); if (ct) SPOT.cooler = ct;
   if (!SPOT.wc.every((t) => walkable(t[0], t[1]))) { const w = FURN.filter((o) => o.t === 'toilet' || o.t === 'stall').map(besidePiece).filter(Boolean); if (w.length) SPOT.wc = w.length > 1 ? w : [w[0], w[0]]; }
-  const site = (SEATS.site || [])[0]; SPOT.siteDrop = site ? (tileFree(site[0], site[1]) || [31, 32]) : [31, 32];
-  const acc = (SEATS.acc || [])[0]; SPOT.accDrop = acc ? (tileFree(acc[0], acc[1]) || [16, 32]) : [16, 32];
+  const site = (SEATS.site || [])[0]; SPOT.siteDrop = site ? (tileFree(site[0], site[1]) || [35, 12]) : [35, 12];
+  const acc = (SEATS.acc || [])[0]; SPOT.accDrop = acc ? (tileFree(acc[0], acc[1]) || [5, 12]) : [5, 12];
 }
 function seatOwner(c) { if (!c) return ''; const p = people.find((q) => q.home && q.home[0] === c.x && q.home[1] === c.y && (q.human || q.tag)); return p ? (p.full || p.name) : ''; }
 window.ibaOfficeLayout = { now: layoutNow, original: () => layoutClone(LAYOUT_ORIG), apply: applyLayout, inOct, roomAt: roomAtTile, seatOwner, floors: LAYOUT_FLOORS.slice(), cabs: () => CABS.filter((c) => c.at && c.at[0] >= 0).map((c) => ({ id: c.id, title: c.title })) };
 if (!window.IBA_OFFICE_LAYOUT) { try { relinkSpots(); } catch (e) { console.warn('Office: spots', e); } }
-if (window.IBA_OFFICE_LAYOUT) { try { if (!applyLayout(window.IBA_OFFICE_LAYOUT)) console.warn('Office: the saved layout file looks broken, using the original layout'); } catch (e) { console.warn('Office: saved layout failed, using the original', e); applyLayout(LAYOUT_ORIG); } }
+if (window.IBA_OFFICE_LAYOUT) { try { if (!applyLayout(window.IBA_OFFICE_LAYOUT)) { console.warn('Office: the saved layout file is not for this plan, using the original layout'); relinkSpots(); } } catch (e) { console.warn('Office: saved layout failed, using the original', e); applyLayout(LAYOUT_ORIG); } }
 let rows = [];          // flat invoices
 let byStatus = {}, byAtt = {};
 let loadedAt = 0, loading = false;
@@ -1148,7 +1154,7 @@ Q('#iba-off-in').addEventListener('input', () => { const a = ocApi(); if (a && O
 const CFG_PATH = 'system_settings/office_v1';
 const ROOM_SETUP = ['me', 'md', 'coo', 'pd', 'fin', 'hr', 'hrd', 'acc', 'log', 'rec', 'site', 'wh', 'spA', 'spB'];
 const BASE_NAMES = {}; ROOMS.forEach((r) => { BASE_NAMES[r.id] = r.name; });
-const FIXED_ROOM_NAMES={rec:'Reception',me:'IRWIN',md:'Managing Director',spA:'MEP Manager',fin:'Finance Manager',coo:'COO office',pd:'Project Director',hr:'Procurement',hrd:'HR',acc:'Accounts',site:'Site room',break:'Lounge'};
+const FIXED_ROOM_NAMES={meet:'Boardroom',rec:'Reception',me:'IRWIN',md:'Managing Director',spA:'MEP Manager',fin:'Finance Manager',coo:'COO office',pd:'Project Director',hr:'Procurement',hrd:'HR',acc:'Accounts',site:'Site room',break:'Lounge'};
 function applyNames(){const n=(cfg&&cfg.names)||{};ROOMS.forEach((r)=>{r.name=FIXED_ROOM_NAMES[r.id]||n[r.id]||BASE_NAMES[r.id]||'';});}
 
 async function loadCfg() {
@@ -1799,8 +1805,8 @@ async function setTick(now) {
   } finally { setBusy = false; }
   if (sent.length) { const b = BOTS[1], srv = sent.filter((x) => x.task === 'For SRV').length, rep = sent.length - srv;
     busy(b, async () => { status(b, 'Delivering'); b.hidden = false; await go(b, SPOT.myFront); b.carry = true; say(b, `Taking ${sent.length}`, 1800); await wait(700);
-      if (srv) { await go(b, SPOT.siteDrop || [31, 32]); say(b, `${srv} For SRV delivered`, 2600); await wait(1400); }
-      if (rep) { const g = people.find((q) => q.human && /\bgio/i.test(q.full || q.name || '')); await go(b, (g && g.home && tileFree(g.home[0], g.home[1])) || SPOT.accDrop || [16, 32]); say(b, `${rep} for Gio`, 2600); await wait(1400); }
+      if (srv) { await go(b, SPOT.siteDrop || [35, 12]); say(b, `${srv} For SRV delivered`, 2600); await wait(1400); }
+      if (rep) { const g = people.find((q) => q.human && /\bgio/i.test(q.full || q.name || '')); await go(b, (g && g.home && tileFree(g.home[0], g.home[1])) || SPOT.accDrop || [5, 12]); say(b, `${rep} for Gio`, 2600); await wait(1400); }
       b.carry = false; status(b, b.role); await go(b, b.home); });
     loadData(true); }
   if (!runWaiting().length) finishSet(); else paintBots();
@@ -1840,7 +1846,7 @@ const AWAY = {
   lunch: { label: 'At lunch', btn: 'Lunch', spots: () => SPOT.pantry },
   toilet: { label: 'In the toilet', btn: 'Toilet', spots: () => SPOT.wc, hide: true },
   meeting: { label: 'In a meeting', btn: 'Meeting', spots: () => MEET_SEATS.map(([x, y]) => [x, y]) },
-  out: { label: 'Out of office', btn: 'Out of office', spots: () => [[0, 21]], hide: true },
+  out: { label: 'Out of office', btn: 'Out of office', spots: () => [[DOOR[0], DOOR[1]]], hide: true },
   room: { label: 'Away', btn: '', spots: () => [] }, // p157: right-click "Go here" (any room / the hall)
 };
 let awayAll = {}, myAway = null;
@@ -2312,7 +2318,7 @@ window.ibaOfficeGoMenu = (x, y, cx, cy) => {
   goMenu.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (!b) return; const g = b.dataset.go; hideGoMenu();
     if (g === 'back' || (g === 'here' && own)) { setAway(null); return; }
     if (g !== 'here' || !to) return;
-    const what = room && room.id === 'wc' ? 'toilet' : room && room.id === 'meet' ? 'meeting' : room && room.id === 'pantry' ? 'lunch' : 'room';
+    const what = room && /^wc/.test(room.id) ? 'toilet' : room && room.id === 'meet' ? 'meeting' : room && room.id === 'pantry' ? 'lunch' : 'room';
     setAway(what, what === 'room' ? { room: room ? room.id : 'plaza', x: to[0], y: to[1] } : (what === 'lunch' || what === 'meeting') ? { x: to[0], y: to[1] } : null); });
 };
 document.addEventListener('pointerdown', (e) => { if (goMenu && !goMenu.contains(e.target)) hideGoMenu(); }, true);
@@ -2430,7 +2436,7 @@ function close() {
   running = false; cancelAnimationFrame(raf); timers.forEach(clearInterval); timers = []; presUnwatch(); try { ocClose(); ocUnwatchAll(); } catch (_) {}
 }
 window.ibaOfficeLog = (h) => { try { log(h); } catch (_) {} }; // p161: Build mode tells you where it saved
-window.ibaOffice3DState = () => ({ rooms: ROOMS, walls: WALLS, furniture: FURN, chairs: CHAIRS, people, cabs: CABS, door: DOOR, oct: OCT, plates: PLATES, counts: cabNewN, currentRoom: myRoom(), theme: officeTheme, zoom });
+window.ibaOffice3DState = () => ({ gw: GW, gh: GH, rooms: ROOMS, walls: WALLS, furniture: FURN, chairs: CHAIRS, people, cabs: CABS, door: DOOR, oct: OCT, plates: PLATES, counts: cabNewN, currentRoom: myRoom(), theme: officeTheme, zoom });
 window.ibaOffice3DSelectKiosk = () => { if (GUEST) { const i = Q('.iba-off-mw-s input'); if (i) i.focus(); log('<b>Info desk</b>: type a PO, vendor or site in <b>Search my work</b>.'); return; } if (window.ibaOfficeInfo) { window.ibaOfficeInfo.open(); return; } btTab = 'bots'; btSel = 'ana'; paintBots(true); log('<b>Info desk</b>: type a vendor, PO or invoice no. and Ana shows where it is now.'); setTimeout(() => { const i = Q('.iba-off-ana input'); if (i) i.focus(); }, 80); };
 window.ibaOffice3DSelectCab = (id) => { const c = CABS.find((q) => q.id === id); if (c) openCab(c); };
 window.ibaOffice3DSelectPerson = (name) => { const p = people.find((q) => q.name === name); if (p) openPerson(p); };
