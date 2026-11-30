@@ -6522,13 +6522,13 @@ async function handleGenerateSummary() {
 
         if (isSummaryGenerationStale()) return;
         // 17.0.5 patch 135: rows grouped by PO (same PO together), and inside each PO the
-        // oldest invoice first (INV-4, INV-5, INV-6...); then the next PO the same way.
-        const snInvNo = (inv) => { const m = String((inv && inv.invEntryID) || '').match(/(\d+)/); return m ? parseInt(m[1], 10) : 1e9; };
+        // lowest invoice serial first (INV-4, INV-5, INV-6...).
+        const snInvNo = (inv) => { const m = String((inv && inv.invEntryID) || '').match(/INV-(\d+)/i); return m ? parseInt(m[1], 10) : 1e9; };
         const snInvTime = (inv) => { const d = normalizeDateForInput(inv && inv.invoiceDate); const t = d ? Date.parse(d + 'T00:00:00') : NaN; return isNaN(t) ? 9e15 : t; };
         const snPoSite = {};
         allCurrentInvoices.forEach((inv) => { const k = String(inv.po || ''); const st = inv.site || ''; if (!(k in snPoSite) || (st && st.localeCompare(snPoSite[k], undefined, { numeric: true }) < 0)) snPoSite[k] = st; });
         // 18.0.0 patch 88 (martin): same PO always together; POs ordered by lowest site first, then the
-        // PO's oldest bill date; the PO number only breaks a full tie. Inside a PO oldest bill first.
+        // PO's oldest bill date; the PO number only breaks a full tie. Inside a PO sort by invoice serial, then bill date.
         // (Super Admin can still move rows by hand: js/iba-1800-snorder.js.)
         const snPoFirst = {};
         allCurrentInvoices.forEach((inv) => { const k = String(inv.po || ''); const t = snInvTime(inv); if (!(k in snPoFirst) || t < snPoFirst[k]) snPoFirst[k] = t; });
@@ -6536,8 +6536,8 @@ async function handleGenerateSummary() {
             (snPoSite[String(a.po || '')] || '').localeCompare(snPoSite[String(b.po || '')] || '', undefined, { numeric: true }) ||
             (snPoFirst[String(a.po || '')] - snPoFirst[String(b.po || '')]) ||
             String(a.po || '').localeCompare(String(b.po || ''), undefined, { numeric: true }) ||
-            (snInvTime(a) - snInvTime(b)) ||
             (snInvNo(a) - snInvNo(b)) ||
+            (snInvTime(a) - snInvTime(b)) ||
             String(a.key || '').localeCompare(String(b.key || '')));
         const vendorData = allPOs[allCurrentInvoices[0].po] || allPOs[String(allCurrentInvoices[0].po).toUpperCase()] || null;
         // 18.0.0 patch 103: the vendor most rows have; a warning when the rows have different vendors
