@@ -1442,7 +1442,7 @@ window.ibaOfficeDesk = {
 function helpText() {
   const L = [['my desk', 'Opens My Desk: everything under your name (approve, SRV Done, transfers)'], ['my tasks / show active jobs', 'Opens the work assigned to you'], ['<word / PO / vendor>', 'Searches your own work']];
   if (reportAllowed()) L.push(['po report 67486', 'A4 report of one PO (history, totals, bar)'], ['vendor report oscar', 'All POs of a vendor, then the open invoices']);
-  if (isSuperNow() && !GUEST) L.push(['hafiz drawer', 'Shows invoice entries Hafiz recorded at Reception'], ['open batch', 'Searches POs and adds exact invoice rows to your running list'], ['add PO 66447 to batch', 'Adds selected invoices to your running list'], ['batch list', 'Reviews the Batch and Summary lists'], ['start summary printing', 'Prints reviewed and saved summary notes'], ['prepare summary for PO 66447', 'Reviews eligible invoices for SUM'], ['print summary notes', 'Opens the CEO Approval summary print list'], ['move PO 66447 from SRV Done to In Process', 'Reviews matching invoice rows for Batch Entry'], ['admin tasks', 'Shows open invoice tasks across assignees'], ["show Awais's tasks", 'Shows open invoice tasks for one assignee'], ['rina collect [vendor | site N | PO | today]', 'Rina collects Reception jobs to your tray'], ['rina return today\'s to hafiz', 'Sends today\'s collected ones back (asks Yes)'],
+  if (isSuperNow() && !GUEST) L.push(['hafiz drawer', 'Shows invoice entries Hafiz recorded at Reception'], ['open batch', 'Searches POs and adds exact invoice rows to your running list'], ['add PO 66447 to batch', 'Adds selected invoices to your running list'], ['batch list', 'Reviews the Batch and Summary lists'], ['start summary printing', 'Prints reviewed and saved summary notes'], ['prepare summary for PO 66447', 'Reviews eligible invoices for SUM'], ['Rafi collect summary notes', 'Open Rafi’s review list for For Summary or CEO Approval groups'], ['print today’s summary notes', 'Reviews notes dated today in For Summary or CEO Approval'], ['print summary notes', 'Opens the CEO Approval summary print list'], ['move PO 66447 from SRV Done to In Process', 'Reviews matching invoice rows for Batch Entry'], ['admin tasks', 'Shows open invoice tasks across assignees'], ["show Awais's tasks", 'Shows open invoice tasks for one assignee'], ['rina collect [vendor | site N | PO | today]', 'Rina collects Reception jobs to your tray'], ['rina return today\'s to hafiz', 'Sends today\'s collected ones back (asks Yes)'],
     ['reassign returned to <name>', 'Moves returned entries to that person (asks Yes)'], ['find <vendor | site N | person | PO>', 'Searches every cabinet'], ['call rina / sami / rafi / ana', 'Calls a bot to your office'],
     ['under review csv', 'Downloads the saved Under Review list'], ['which po do i need to pull', 'PO Pull Out check']);
   return '<b>You can type:</b><br>' + L.map(([c, d]) => `<code>${esc(c)}</code> · ${esc(d)}`).join('<br>');
@@ -1458,11 +1458,13 @@ async function command(txt) {
     else if (!openMyDesk()) log('My Desk is not loaded yet. Press Refresh on the page.');
     return;
   }
-  if (/^print summary notes?[.!?]*$/i.test(s)) {
+  const todaySummary = /^(?:print today['’]?s summary notes?|print summary notes?(?: (?:list )?made)? today)[.!?]*$/i.test(s);
+  const activeSummary = /^(?:(?:rafi[ ,]+)?(?:print (?:waiting|saved|pending)|collect) summary notes?|print (?:those|the) summary notes? you have|review summary notes?)[.!?]*$/i.test(s);
+  if (activeSummary || todaySummary || /^print summary notes?[.!?]*$/i.test(s)) {
     if (!isSuperNow() || GUEST) { log('Print summary notes is available to Super Admins.'); return; }
     if (!window.ibaSummaryBatch?.open) { log('Print summary notes is unavailable.'); return; }
     close();
-    await window.ibaSummaryBatch.open();
+    await window.ibaSummaryBatch.open({ todayOnly: todaySummary, activeOnly: activeSummary });
     return;
   }
   if (/^open batch[.!?]*$/i.test(s)) { openBatchPicker(); return; }

@@ -238,31 +238,64 @@
     // ---- the window ---------------------------------------------------------------
     let win = null;
     function close() { if (win) { win.remove(); win = null; } }
-    async function open() {
+    async function savedPrintGroups(all, todayOnly, activeNotes) {
+        const qatar = new Date(Date.now() + 3 * 3600e3);
+        const today = Date.UTC(qatar.getUTCFullYear(), qatar.getUTCMonth(), qatar.getUTCDate());
+        const groups = Object.create(null);
+        const active = new Set((activeNotes || []).map(note => note.toLowerCase()));
+        const candidates = all.filter(n => todayOnly ? n.date === today : active.has(n.text.toLowerCase()));
+        for (const note of candidates) {
+            const result = await loadSummaryNoteInvoicesFromIndex('', note.text, {
+                exactNoteOnly: true, noteOnly: true, disableVendorBackfill: true,
+                allowBroadNoteIndex: false, strictFresh: true, trustMemory: false
+            });
+            const items = result.current || [];
+            if (items.length && items.every(r => /^(for summary|ceo approval)$/i.test(String(r.status || '').trim()))) {
+                groups[note.text.toLowerCase()] = { text: note.text, n: items.length, items };
+            }
+        }
+        return groups;
+    }
+    async function open({ todayOnly = false, activeOnly = false } = {}) {
+        const reviewSaved = todayOnly || activeOnly;
         if (!isSuper()) { say('Print summary notes is for the Super Admin only.'); return; }
         close();
         win = document.createElement('div');
         win.id = 'iba-esn';
         win.className = 'iba-esn-ov iba-snb';
         win.innerHTML = '<div class="iba-esn-box is-wide" role="dialog" aria-modal="true" aria-label="Print summary notes">' +
-            '<div class="iba-esn-head"><b><i class="fa-solid fa-print"></i> Print summary notes · CEO Approval</b>' +
+            '<div class="iba-esn-head"><b><i class="fa-solid fa-print"></i> Print summary notes · ' + (todayOnly ? 'Today (Qatar)' : activeOnly ? 'Rafi · Ready for review' : 'CEO Approval') + '</b>' +
             '<button type="button" class="iba-esn-x" data-snb-x aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>' +
-            '<div class="iba-esn-body"><p class="iba-esn-sub">Loading the notes in CEO Approval…</p></div>' +
+            '<div class="iba-esn-body"><p class="iba-esn-sub">Loading saved summary notes…</p></div>' +
             '<div class="iba-esn-foot"><span class="iba-esn-sub" data-snb-msg></span><span class="iba-esn-sp"></span>' +
             '<button type="button" class="iba-esn-btn" data-snb-x>Cancel</button>' +
-            (typeof window.ibaAddToBatch === 'function' ? '<button type="button" class="iba-esn-btn" data-snb-batch disabled title="Put the CEO Approval invoices of the ticked notes in Batch Entry"><i class="fa-solid fa-table-list"></i> Add to Batch Entry</button>' : '') +
-            '<button type="button" class="iba-esn-btn is-go" data-snb-go disabled><i class="fa-solid fa-print"></i> Print all</button></div></div>';
+            (!reviewSaved && typeof window.ibaAddToBatch === 'function' ? '<button type="button" class="iba-esn-btn" data-snb-batch disabled title="Put the CEO Approval invoices of the ticked notes in Batch Entry"><i class="fa-solid fa-table-list"></i> Add to Batch Entry</button>' : '') +
+            '<button type="button" class="iba-esn-btn is-go" data-snb-go disabled><i class="fa-solid fa-print"></i> ' + (activeOnly ? 'Start printing' : 'Print all') + '</button></div></div>';
         document.body.appendChild(win);
         win.addEventListener('click', onClick);
         win.addEventListener('change', count);
         // 18.0.0 patch 104: the notes in CEO Approval (not "dated today" any more)
-        const [allNames, ceo] = await Promise.all([names(false), ceoNotes(), refreshActive().catch(() => null)]);
-        let all = allNames;
-        if (!win) return;
+        const dialog = win;
+        let all, ceo;
+        try {
+            const [known, approvals, activeNotes] = await Promise.all([names(false), reviewSaved ? null : ceoNotes(), refreshActive(activeOnly).catch(() => null)]);
+            all = known;
+            if (activeOnly && !activeNotes) throw new Error('Could not load active summary notes.');
+            if (activeOnly) {
+                const knownKeys = new Set(all.map(n => n.text.toLowerCase()));
+                all = all.concat(activeNotes.filter(text => !knownKeys.has(text.toLowerCase())).map(text => noteObj(text, noteMeta())));
+            }
+            ceo = reviewSaved ? await savedPrintGroups(all, todayOnly, activeNotes) : approvals;
+        } catch (error) {
+            console.warn('[IBA summary] list unavailable', error);
+            if (win === dialog) win.querySelector('.iba-esn-body').textContent = 'Could not read the summary notes. Try again.';
+            return;
+        }
+        if (win !== dialog) return;
         const body = win.querySelector('.iba-esn-body');
         if (ceo === null) { body.innerHTML = '<p class="iba-esn-sub">Could not read the CEO Approval list. Check the connection and try again.</p>'; return; }
         const ceoKeys = Object.keys(ceo);
-        if (!ceoKeys.length) { body.innerHTML = '<p class="iba-esn-sub">No summary note is in CEO Approval right now.</p>'; return; }
+        if (!ceoKeys.length) { body.textContent = todayOnly ? 'No notes dated today were found with all invoices in For Summary or CEO Approval.' : activeOnly ? 'No saved groups were found in For Summary or CEO Approval.' : 'No summary note is in CEO Approval right now.'; return; }
         ceoKeys.forEach((k) => { if (!all.some((n) => n.text.toLowerCase() === k)) all.push({ text: ceo[k].text, date: dateOf(ceo[k].text), vk: vendorKey(ceo[k].text), used: 0, vid: '', vname: '' }); });
         let rows = all.filter((n) => ceo[n.text.toLowerCase()]).sort((a, b) => (b.date - a.date) || a.text.localeCompare(b.text)).map((n) => {
             const earlier = earlierOf(all, n);
@@ -283,8 +316,8 @@
         }
         const off = rows.some((r) => r.off);
         body.innerHTML = (off ? '<p class="iba-esn-sub"><b>No note with today\'s date found.</b> Here are your newest notes: tick the ones to print.</p>' : '') + '<p class="iba-esn-sub">Each note prints on its own A4 page with its previous note. The previous note is the same vendor\'s latest earlier note; change it if needed.</p>' +
-            '<table class="iba-snb-t"><thead><tr><th><input type="checkbox" data-snb-all' + (off ? '' : ' checked') + ' aria-label="All"></th><th>' + (off ? 'Note' : 'Summary note (CEO Approval)') + '</th><th>Previous note</th></tr></thead><tbody>' +
-            rows.map((r, i) => '<tr><td><input type="checkbox" data-snb-on="' + i + '"' + (r.off ? '' : ' checked') + '></td><td><b>' + esc(r.cur) + '</b>' + (r.count ? ' <span class="iba-esn-sub">· ' + r.count + ' invoice' + (r.count === 1 ? '' : 's') + '</span>' : '') + '</td><td><select class="iba-esn-place iba-snb-prev" data-snb-prev="' + i + '">' +
+            '<table class="iba-snb-t"><thead><tr><th><input type="checkbox" data-snb-all' + (off || activeOnly ? '' : ' checked') + ' aria-label="All"></th><th>' + (reviewSaved || off ? 'Summary note' : 'Summary note (CEO Approval)') + '</th><th>Previous note</th></tr></thead><tbody>' +
+            rows.map((r, i) => '<tr><td><input type="checkbox" data-snb-on="' + i + '"' + (r.off || activeOnly ? '' : ' checked') + '></td><td><b>' + esc(r.cur) + '</b>' + (r.count ? ' <span class="iba-esn-sub">· ' + r.count + ' invoice' + (r.count === 1 ? '' : 's') + '</span>' : '') + '</td><td><select class="iba-esn-place iba-snb-prev" data-snb-prev="' + i + '">' +
                 '<option value="">none</option>' + (r.options.length ? '<optgroup label="Same vendor">' + r.options.map((o) => '<option' + (o === r.prev ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</optgroup>' : '') +
                 ((r.others || []).length ? '<optgroup label="Other notes">' + r.others.map((o) => '<option>' + esc(o) + '</option>').join('') + '</optgroup>' : '') + '</select></td></tr>').join('') +
             '</tbody></table>';
