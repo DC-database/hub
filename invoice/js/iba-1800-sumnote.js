@@ -31,7 +31,7 @@
     function previousOptions(cur) { try { return SB().previousOptions ? SB().previousOptions(cur, 3) : []; } catch (_) { return []; } }
     // 18.0.0 patch 160 (martin): Previous = the vendor's newest finished note (With Accounts / Paid);
     // Current list = notes active now (For Summary / CEO Approval / In Process), read when the box is used
-    function previousPick(cur) { try { return SB().previousPick ? SB().previousPick(cur) : ''; } catch (_) { return ''; } }
+
     function withActive(fn) { try { if (SB().refreshActive) SB().refreshActive().then(fn).catch(() => null); } catch (_) {} }
 
     // ---- Summary Note page ---------------------------------------------------------
@@ -44,23 +44,28 @@
         prev.setAttribute('list', 'iba-sn-prev-list');
         const fillCur = () => fill(cl, currentOptions());
         const fillCurFresh = () => { fillCur(); withActive(fillCur); };
-        const fillPrev = () => fill(pl, previousOptions(cur.value));
-        // the newest earlier note of the same vendor goes in Previous (unless you typed your own)
-        const autoPrev0 = () => {
-            const opts = previousOptions(cur.value);
-            fill(pl, opts);
-            const typed = String(prev.value || '').trim();
-            if (!typed || typed === prev.dataset.ibaAuto) {
-                prev.value = previousPick(cur.value);
-                prev.dataset.ibaAuto = prev.value;
-            }
+        let previousRequest = 0;
+        const autoPrev = async () => {
+            const chosen = cur.value.trim(), request = ++previousRequest;
+            const original = prev.value;
+            const canFill = !original.trim() || original === prev.dataset.ibaAuto;
+            fill(pl, []);
+            if (canFill) { prev.value = ''; prev.dataset.ibaAuto = ''; }
+            try {
+                const options = await SB().verifiedPrevious?.(chosen) || [];
+                if (request !== previousRequest || cur.value.trim() !== chosen) return;
+                fill(pl, options);
+                if (canFill && !prev.value) {
+                    prev.value = options[0] || '';
+                    prev.dataset.ibaAuto = prev.value;
+                }
+            } catch (error) { console.warn('[IBA summary] Previous verification failed', error); }
         };
-        const autoPrev = () => { autoPrev0(); withActive(autoPrev0); }; // again once the active notes are known
         cur.addEventListener('focus', fillCurFresh);
         cur.addEventListener('input', fillCur);
         cur.addEventListener('change', autoPrev);
         cur.addEventListener('blur', () => { if (String(cur.value || '').trim()) autoPrev(); });
-        prev.addEventListener('focus', fillPrev);
+        prev.addEventListener('focus', autoPrev);
         prev.addEventListener('input', () => { if (prev.value !== prev.dataset.ibaAuto) prev.dataset.ibaAuto = ''; });
         fillCur();
         return true;

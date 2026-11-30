@@ -2325,6 +2325,20 @@ function btStatus(name) {
   if (name === 'Rafi') { const p = prints().filter((x) => x.state === 'printing' || x.state === 'staged' || x.state === 'error'); return p.some((x) => x.state === 'printing') ? 'Printing now' : p.length ? `About to print ${p.length}` : 'Idle'; }
   return b.busy ? (b.status || 'Searching') : 'Ready';
 }
+let rafiSummaryRows = null, rafiSummaryCount = 0;
+function waitingSummaryCount() {
+  if (rafiSummaryRows === rows) return rafiSummaryCount;
+  const groups = new Map();
+  for (const row of rows) {
+    const note = norm(window.ibaSumNoteOf?.(row) || '');
+    if (!note) continue;
+    const eligible = /^(for summary|ceo approval)$/.test(norm(row.status));
+    groups.set(note, (groups.get(note) ?? true) && eligible);
+  }
+  rafiSummaryRows = rows;
+  rafiSummaryCount = [...groups.values()].filter(Boolean).length;
+  return rafiSummaryCount;
+}
 function paintBots(force) {
   if (GUEST) return paintMyWork(force); // p172
   const box = Q('.iba-off-bt-body'); if (!box) return;
@@ -2349,7 +2363,9 @@ function botsHtml() {
   const acts = [`<button type="button" class="iba-off-sm" data-bt="call">Call to my desk</button>`];
   if (B.name === 'Rina') acts.push(`<button type="button" class="iba-off-sm" data-bt="collect" ${collecting ? 'disabled' : ''}>${collecting ? 'Collecting…' : 'Collect now'}</button>`, list.length ? `<button type="button" class="iba-off-sm" data-bt="set">Review the set</button>` : '');
   if (B.name === 'Sami' && runWaiting().length) acts.push(`<button type="button" class="iba-off-sm" data-bt="check">Check PDFs now</button>`);
-  if (B.name === 'Rafi') acts.push(`<button type="button" class="iba-off-sm" data-bt="rtp">Ready to Print</button>`);
+  if (B.name === 'Rafi') acts.push(
+    `<button type="button" class="iba-off-sm" data-bt="rafi-summary">Summary notes (${waitingSummaryCount()})</button>`,
+    '<button type="button" class="iba-off-sm" data-bt="rtp">Ready to Print</button>');
   const prof = `<div class="iba-off-prof" style="--c:${c}"><button type="button" class="iba-off-port" data-bt="${B.name === 'Rina' ? 'set' : 'none'}" title="${B.name === 'Rina' ? 'Open the Under Review set' : esc(B.name)}">${faceUrl(B.name) ? `<img src="${faceUrl(B.name)}" alt="">` : botFace(c)}</button><div><h4>${B.name === 'Rina' ? `<button type="button" class="iba-off-link" data-bt="set">${esc(B.name)}</button>` : esc(B.name)} <small>${esc(B.tag)}</small></h4><div class="iba-off-role">${esc(BOTROLE[B.name] || B.role)}</div><span class="iba-off-live"><i></i>LIVE · <span data-bot="${esc(B.name)}">${esc(btStatus(B.name))}</span></span><div class="iba-off-acts">${acts.join('')}</div></div></div>`;
   // Needs your answer: what any bot is waiting on you for
   const asks = [];
@@ -2413,6 +2429,7 @@ async function btAction(act) {
   if (act === 'check') { log('<b>Rina</b> checks the INVOICE folder now.'); return setTick(true); }
   if (act === 'collect') { rinaCollect(true); paintBots(true); return; }
   if (act === 'call') { const B = BOTS.find((b) => b.name.toLowerCase() === btSel) || BOTS[0]; command('call ' + B.name); return; }
+  if (act === 'rafi-summary') return command('print waiting summary notes');
   if (act === 'rtp') return openRtp();
   if (act === 'desk') { const m = staff.find((p) => p.me); if (m) openPersonDesk(m); return; }
   if (act === 'look') {
@@ -2447,7 +2464,7 @@ function wheelItems(p) {
     const g = [['chat', '💬', 'Chat'], ['wave', '👋', 'Wave']]; if (me && me.inside !== false && p.inside !== false) g.push(['walk', '🚶', 'Walk over']); return g;
   }
   if (p.me) return [['say', '📢', 'Say to everyone'], ['desk', '🗂️', 'My desk'], ['look', '🎨', 'Change my look'], ['lunch', '🍽️', 'Lunch'], ['toilet', '🚻', 'Toilet'], ['meeting', '👥', 'Meeting'], ['back', '🪑', 'Back to desk']];
-  if (BOTS.includes(p)) { const x = { Rina: [['collect', '📥', 'Collect now'], ['set', '📋', 'Review the set']], Sami: [['check', '📂', 'Check PDFs now']], Rafi: [['rtp', '🖨️', 'Ready to Print'], ['prints', '🧾', 'My prints']], Ana: [['find', '🔎', 'Find…']] }[p.name] || [];
+  if (BOTS.includes(p)) { const x = { Rina: [['collect', '📥', 'Collect now'], ['set', '📋', 'Review the set']], Sami: [['check', '📂', 'Check PDFs now']], Rafi: [['rafi-summary', '📋', 'Summary notes'], ['rtp', '🖨️', 'Ready to Print'], ['prints', '🧾', 'My prints']], Ana: [['find', '🔎', 'Find…']] }[p.name] || [];
     return x.concat([['call', '📣', 'Call to my desk'], ['card', '🤖', p.name + "'s card"]]); }
   const items = [['chat', '💬', 'Chat'], ['calldesk', '📣', 'Call to my desk'], ['theirdesk', '🗂️', 'Their desk'], ['wave', '👋', 'Wave']];
   if (me && me.inside !== false && p.inside !== false) items.push(['walk', '🚶', 'Walk over']);

@@ -103,7 +103,7 @@
     }
     // finished = not active now (For Summary / CEO Approval / In Process) when that list is read,
     // otherwise the note's saved status says With Accounts / Paid
-    function finished(x) { const act = activeKeys(); return act ? !act.has(x.text.toLowerCase()) : !!x.done; }
+    function finished(x) { const act = activeKeys(); return !!x.done && !act?.has(x.text.toLowerCase()); }
     function finishedFirst(list) { return list.filter(finished).concat(list.filter((x) => !finished(x))); }
     function prevPick(earlier, skip) {
         const d = earlier.find((x) => finished(x) && !(skip && skip(x)));
@@ -235,6 +235,29 @@
         return prevPick(earlierOf(list, me));
     }
 
+    async function verifiedPrevious(cur, limit = 3, checked = new Map(), list = null) {
+        const text = String(cur || '').trim();
+        if (!text || typeof loadSummaryNoteInvoicesFromIndex !== 'function') return [];
+        const meta = noteMeta();
+        list ||= knownNames().map(t => noteObj(t, meta));
+        const current = list.find(n => n.text.toLowerCase() === text.toLowerCase()) || noteObj(text, meta);
+        const verified = [];
+        for (const note of earlierOf(list, current)) {
+            const key = note.text.toLowerCase();
+            if (!checked.has(key)) checked.set(key, (async () => {
+                const result = await loadSummaryNoteInvoicesFromIndex('', note.text, {
+                    exactNoteOnly: true, noteOnly: true, disableVendorBackfill: true,
+                    allowBroadNoteIndex: false, strictFresh: true, trustMemory: false
+                });
+                const rows = result.current || [];
+                return rows.length > 0 && rows.every(row => DONE_RE.test(String(row.status || '').trim()));
+            })());
+            if (await checked.get(key)) verified.push(note.text);
+            if (verified.length >= limit) break;
+        }
+        return verified;
+    }
+
     // ---- the window ---------------------------------------------------------------
     let win = null;
     function close() { if (win) { win.remove(); win = null; } }
@@ -297,23 +320,21 @@
         const ceoKeys = Object.keys(ceo);
         if (!ceoKeys.length) { body.textContent = todayOnly ? 'No notes dated today were found with all invoices in For Summary or CEO Approval.' : activeOnly ? 'No saved groups were found in For Summary or CEO Approval.' : 'No summary note is in CEO Approval right now.'; return; }
         ceoKeys.forEach((k) => { if (!all.some((n) => n.text.toLowerCase() === k)) all.push({ text: ceo[k].text, date: dateOf(ceo[k].text), vk: vendorKey(ceo[k].text), used: 0, vid: '', vname: '' }); });
-        let rows = all.filter((n) => ceo[n.text.toLowerCase()]).sort((a, b) => (b.date - a.date) || a.text.localeCompare(b.text)).map((n) => {
-            const earlier = earlierOf(all, n);
-            const others = all.filter((x) => x !== n && earlier.indexOf(x) === -1 && x.date && (!n.date || x.date < n.date)).sort((a, b) => a.text.localeCompare(b.text)).map((x) => x.text);
-            // 18.0.0 patch 105 (martin): previous = the same vendor's 3 newest earlier notes; other notes only from the last 2 months
-            const from = recentFrom();
-            return { cur: n.text, prev: prevPick(earlier, (x) => !!ceo[x.text.toLowerCase()]), options: finishedFirst(earlier).slice(0, 3).map((x) => x.text), others: all.filter((x) => x !== n && earlier.indexOf(x) === -1 && x.date && x.date >= from && (!n.date || x.date < n.date)).sort((a, b) => b.date - a.date).map((x) => x.text), count: ceo[n.text.toLowerCase()].n, items: ceo[n.text.toLowerCase()].items };
-        });
-        if (!rows.length) {
-            // nothing dated today: the newest notes, to tick by hand
-            const recent = all.slice().sort((a, b) => (b.used || b.date) - (a.used || a.date)).slice(0, 12);
-            recent.forEach((n) => {
-                const earlier = earlierOf(all, n);
-                const others = all.filter((x) => x !== n && earlier.indexOf(x) === -1).sort((a, b) => a.text.localeCompare(b.text)).map((x) => x.text);
-                rows.push({ cur: n.text, prev: prevPick(earlier, (x) => !!ceo[x.text.toLowerCase()]), options: earlier.map((x) => x.text), others: others, off: true });
-            });
-            if (!rows.length) { body.innerHTML = '<p class="iba-esn-sub">No summary notes found on this computer yet. Open the Summary Note once, then try again.</p>'; return; }
+        const checked = new Map();
+        let rows;
+        try {
+            rows = await Promise.all(all.filter(n => ceo[n.text.toLowerCase()])
+                .sort((a, b) => (b.date - a.date) || a.text.localeCompare(b.text)).map(async n => {
+                    const options = await verifiedPrevious(n.text, 3, checked, all);
+                    const group = ceo[n.text.toLowerCase()];
+                    return { cur: n.text, prev: options[0] || '', options, count: group.n, items: group.items };
+                }));
+        } catch (error) {
+            console.warn('[IBA summary] previous notes could not be verified', error);
+            if (win === dialog) body.textContent = 'Could not verify Previous notes. Try again before printing.';
+            return;
         }
+        if (win !== dialog) return;
         const off = rows.some((r) => r.off);
         body.innerHTML = (off ? '<p class="iba-esn-sub"><b>No note with today\'s date found.</b> Here are your newest notes: tick the ones to print.</p>' : '') + '<p class="iba-esn-sub">Each note prints on its own A4 page with its previous note. The previous note is the same vendor\'s latest earlier note; change it if needed.</p>' +
             '<table class="iba-snb-t"><thead><tr><th><input type="checkbox" data-snb-all' + (off || activeOnly ? '' : ' checked') + ' aria-label="All"></th><th>' + (reviewSaved || off ? 'Summary note' : 'Summary note (CEO Approval)') + '</th><th>Previous note</th></tr></thead><tbody>' +
@@ -413,6 +434,7 @@
             }
             await Promise.all([names(false), refreshActive().catch(() => null)]);
             const plan = [];
+            const checked = new Map();
             for (const { note, keys } of groups.values()) {
                 const exact = await loadSummaryNoteInvoicesFromIndex('', note, {
                     exactNoteOnly: true, noteOnly: true, disableVendorBackfill: true,
@@ -422,7 +444,8 @@
                 if (current.length !== keys.size || current.some(row => !keys.has(keyOf(row)) || normalize(row.status) !== 'for summary')) {
                     throw new Error('The saved rows for "' + note + '" differ from the selected list. Review the full group before printing.');
                 }
-                plan.push({ cur: note, prev: previousPick(note) });
+                const [prev = ''] = await verifiedPrevious(note, 1, checked);
+                plan.push({ cur: note, prev });
             }
             if (typeof beforePrint === 'function') beforePrint();
             return await printAll(plan, true) ? selected : null;
@@ -506,6 +529,6 @@
         return true;
     }
 
-    window.ibaSummaryBatch = { printReviewed, currentOptions, previousOptions, previousPick, refreshActive, // p105, p160
+    window.ibaSummaryBatch = { printReviewed, verifiedPrevious, currentOptions, previousOptions, previousPick, refreshActive, // p105, p160
         open: open, _plan: plan, _vendorKey: vendorKey, _names: names, _print: printAll };
 })();
