@@ -1,5 +1,5 @@
 /* ==========================================================================
-   js/iba-office-3d.js — 18.0.0 patch 153 (IBA Office new look, Super Admin only)
+   js/iba-office-3d.js — 18.0.0 patch 153 (p180: classic drawing, used for Build mode / Classic view) (IBA Office new look, Super Admin only)
    Draws the same office as js/iba-office.js (rooms, walls, desks, chairs, people,
    bots, cabinets) in the look martin picked:
      Clean  = "Walnut and navy"  (warm wood, navy carpet, gold trim)
@@ -1018,7 +1018,7 @@ function defaultLook(p) {
 }
 function lookOf(p) { const saved = LOOKS[keyOf(p)]; return Object.assign({}, defaultLook(p), saved || {}); }
 function loadLooks() { const d = fdb(); if (!d || looksLoaded) return Promise.resolve(); looksLoaded = true;
-  return d.ref(LOOK_PATH).once('value').then((s) => { LOOKS = s.val() || {}; actors.forEach((a, p) => { if (p.human) rebuildActor(p); }); }).catch((e) => { looksLoaded = false; console.warn('Office 3D: looks', e); }); }
+  return d.ref(LOOK_PATH).once('value').then((s) => { LOOKS = s.val() || {}; [...actors.keys()].forEach((p) => { if (p.human) rebuildActor(p); }); }).catch((e) => { looksLoaded = false; console.warn('Office 3D: looks', e); }); }
 const BOTLOOK = { Rina: { bow: true, skirt: true }, Sami: { tie: true }, Rafi: { glasses: true }, Ana: { heart: true, skirt: true } };
 
 // ---------------------------------------------------------------- scene
@@ -1638,5 +1638,5 @@ function bldPaintUI() {
     <div class="ibld-acts"><button type="button" data-s="turn">&#10227; Turn <kbd>R</kbd></button><button type="button" data-s="del" class="ibld-del">Remove <kbd>Del</kbd></button></div>`; box.hidden = false;
 }
 
-window.ibaOffice3DInit = setup; window.ibaOffice3DFrame = frame; window.ibaOffice3DLooks = openLooks;
+window.ibaOffice3DInit = setup; window.ibaOffice3DFrame = frame; window.ibaOffice3DLooks = openLooks; window.ibaOffice3DLook = (p) => lookOf(p); // p180: the realistic office uses the same Characters looks
 })();
