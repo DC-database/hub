@@ -573,7 +573,8 @@
                 const rows = document.querySelectorAll('#sn-table-body tr').length;
                 if (!area || area.classList.contains('hidden') || !rows) { skipped.push(it.cur + (lastAlert ? ' (' + lastAlert + ')' : '')); continue; }
                 window.__ibaSnBatch = false;
-                window.ibaSummaryPrintBuild();
+                const perPoHtml = await window.ibaSnPo?.preparePrint?.();
+                window.ibaSummaryPrintBuild({ perPoHtml });
                 const host = $('sn-c');
                 const root = host && host.shadowRoot;
                 if (!root) { skipped.push(it.cur); continue; }

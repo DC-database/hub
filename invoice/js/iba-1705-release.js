@@ -173,6 +173,47 @@
 
     let win = null;
     function close() { if (win && win.isConnected) win.remove(); win = null; }
+    let savedPull = [], startingPull = false;
+    function pullRows(w) {
+        return Array.isArray(w.__reviewPOs) && w.__reviewPOs.length
+            ? rows().filter(row => w.__reviewPOs.includes(String(row.po))) : rows();
+    }
+    function savePullReview(w) {
+        if (!isSuper() || w.querySelector('.iba-pull-to.is-bad')) return;
+        savedPull = pullRows(w).filter(row => row.pulled).map(row => ({ ...row }));
+        const saved = w.__onReviewSaved;
+        close();
+        saved?.();
+    }
+    async function startPullReview() {
+        if (!isSuper() || startingPull || !savedPull.length) return false;
+        startingPull = true;
+        try {
+            const fresh = (await mainDb().ref(LIST).once('value')).val() || {};
+            for (const row of savedPull) {
+                const current = fresh[row.key];
+                if (!current?.pulled || (current.givenTo || '') !== (row.givenTo || '') || String(current.po) !== String(row.po)) {
+                    savedPull = [];
+                    throw new Error('The Pull Out list changed. Review and Save again.');
+                }
+                const record = (await progDb().ref('records/' + row.key).once('value')).val();
+                if (!isActive(record) || normPO(field(record, 'PO')) !== normPO(row.po)) {
+                    savedPull = [];
+                    throw new Error('A reviewed PO is no longer Active. Review the set again.');
+                }
+            }
+            const picked = savedPull;
+            const w = document.createElement('div');
+            const error = document.createElement('p');
+            error.className = 'iba-esn-err';
+            w.append(error);
+            const button = document.createElement('button');
+            await proceed(w, button, picked);
+            if (error.textContent) { savedPull = []; throw new Error(error.textContent); }
+            savedPull = [];
+            return true;
+        } finally { startingPull = false; }
+    }
     async function openList(opts) {
         if (!isSuper()) { say('The PO pull-out list is for the Super Admin only.'); return; }
         close();
@@ -180,16 +221,19 @@
         win.id = 'iba-esn';
         win.className = 'iba-esn-ov iba-pull';
         win.tabIndex = -1;
+        win.__reviewOnly = !!opts?.review;
+        win.__reviewPOs = opts?.reviewPOs;
+        win.__onReviewSaved = opts?.onReviewSaved;
         win.innerHTML = '<div class="iba-esn-box is-wide" role="dialog" aria-modal="true" aria-label="PO pull-out list">' +
             '<div class="iba-esn-head"><b><i class="fa-solid fa-folder-minus"></i> PO pull-out list</b>' +
             '<button type="button" class="iba-esn-x" data-pull-x aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>' +
-            '<div class="iba-esn-body"><p class="iba-esn-sub">Take these original POs out of your file and tick <b>Pulled</b>. Then press <b>Proceed</b>: ticked POs become Inactive and the list is cleared. Someone taking the PO? Put the name in <b>Given to</b>: an Original PO job (PO Revision) is made for them.</p>' +
+            '<div class="iba-esn-body"><p class="iba-esn-sub">Take these original POs out of your file and tick <b>Pulled</b>. Then press <b>' + (opts?.review ? 'Save</b>, then Start on Sami’s card to mark the reviewed POs Inactive.' : 'Proceed</b>: ticked POs become Inactive and the list is cleared.') + ' Someone taking the PO? Put the name in <b>Given to</b>: an Original PO job (PO Revision) is made for them.</p>' +
             '<form class="iba-pull-add" data-pull-add autocomplete="off"><input type="text" inputmode="numeric" data-pull-q placeholder="Forgot +Del? Type PO numbers, e.g. 57376, 54719" aria-label="PO numbers to add">' +
             '<button type="submit" class="iba-esn-btn is-go"><i class="fa-solid fa-cart-plus"></i> Add</button></form><div class="iba-pull-res" data-pull-res></div>' +
             '<div class="iba-pull-out"><p class="iba-esn-sub"><i class="fa-solid fa-circle-notch fa-spin"></i> Loading…</p></div><div class="iba-esn-err"></div></div>' +
             '<div class="iba-esn-foot"><span class="iba-esn-picked" data-pull-count></span><span class="iba-esn-sp"></span>' +
             '<button type="button" class="iba-esn-btn" data-pull-x>Close</button>' +
-            '<button type="button" class="iba-esn-btn is-go" data-pull-go><i class="fa-solid fa-check-double"></i> Proceed</button></div></div>';
+            '<button type="button" class="iba-esn-btn is-go" data-pull-go disabled><i class="fa-solid fa-check-double"></i> ' + (opts?.review ? 'Save' : 'Proceed') + '</button></div></div>';
         const host = (opts && opts.host) || document.body;
         host.appendChild(win);
         if (host !== document.body) win.style.zIndex = '50';
@@ -198,7 +242,7 @@
             if (e.target === w || e.target.closest('[data-pull-x]')) return close();
             const b = e.target.closest('button');
             if (!b) return;
-            if (b.hasAttribute('data-pull-go')) return proceed(w, b);
+            if (b.hasAttribute('data-pull-go') && !b.disabled) return w.__reviewOnly ? savePullReview(w) : proceed(w, b);
             if (b.dataset.pullTick) return tick(w, b.dataset.pullTick);
             if (b.dataset.pullDrop) return drop(w, b.dataset.pullDrop);
             if (b.dataset.pullReq) { const x = (w.__proc || []).find((r) => r.po === b.dataset.pullReq); return requestOriginal([x || { po: b.dataset.pullReq }]); }
@@ -209,7 +253,7 @@
         w.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') { e.stopPropagation(); close(); }
             else if (e.key === 'Enter' && e.target.closest('[data-pull-to]')) { e.preventDefault(); e.target.blur(); }
-            else if (e.key === 'Enter' && !e.target.closest('button') && !e.target.closest('[data-pull-add]')) { e.preventDefault(); proceed(w, w.querySelector('[data-pull-go]')); }
+            else if (e.key === 'Enter' && !e.target.closest('button') && !e.target.closest('[data-pull-add]')) { e.preventDefault(); const go = w.querySelector('[data-pull-go]'); if (!go.disabled) go.click(); }
         });
         w.focus();
         if (opts && opts.add) { const q = w.querySelector('[data-pull-q]'); if (q) q.focus(); }
@@ -240,12 +284,12 @@
         if (q) { q.value = ''; q.focus(); }
     }
     function draw(w) {
-        const all = rows();
+        const all = pullRows(w);
         const out = w.querySelector('.iba-pull-out');
         const done = all.filter((x) => x.pulled).length;
         const go = w.querySelector('[data-pull-go]');
         w.querySelector('[data-pull-count]').innerHTML = all.length ? '<b>' + done + '</b> of ' + all.length + ' pulled' : '';
-        if (go && !go.dataset.sure) go.disabled = !all.length;
+        if (go && !go.dataset.sure) go.disabled = w.__reviewOnly ? !done : !all.length;
         if (!all.length) { out.innerHTML = '<p class="iba-esn-sub">The list is empty. Type PO numbers above, or use +Del or the folder button on an Active PO.</p>'; return; }
         out.innerHTML = '<div class="iba-esn-scroll"><table class="iba-esn-table"><thead><tr><th>#</th><th>PO</th><th>Supplier</th><th>Project</th><th style="text-align:right">Amount</th><th>Date filed</th><th title="Optional: who takes the original PO. Proceed makes an Original PO job (PO Revision) for that person">Given to</th><th></th></tr></thead><tbody>' +
             all.map((x, i) => '<tr class="' + (x.pulled ? 'is-pulled' : '') + '"><td>' + (i + 1) + '</td><td><b>' + esc(x.po) + '</b></td><td>' + esc(x.supplier) +
@@ -323,14 +367,14 @@
         try { await mainDb().ref(LIST + '/' + key).remove(); say('PO ' + p + ' taken off the list (still Active).'); }
         catch (e) { w.querySelector('.iba-esn-err').textContent = 'Could not remove it: ' + ((e && e.message) || e); }
     }
-    async function proceed(w, b) {
-        const all = rows();
+    async function proceed(w, b, selected = null) {
+        const all = selected || rows();
         if (!b || !all.length || b.disabled) return;
         const done = all.filter((x) => x.pulled), left = all.length - done.length;
         const err = w.querySelector('.iba-esn-err');
         err.textContent = '';
         // one more press to be sure (Enter or click)
-        if (!b.dataset.sure) {
+        if (!selected && !b.dataset.sure) {
             b.dataset.sure = '1';
             const nGive = done.filter((x) => x.givenTo).length;
             b.innerHTML = '<i class="fa-solid fa-check-double"></i> Yes: ' + done.length + ' Inactive' + (nGive ? ' + ' + nGive + ' job' + (nGive === 1 ? '' : 's') : '') + (left ? ', ' + left + ' stay Active' : '');
@@ -344,6 +388,7 @@
                 const snap = await progDb().ref('records/' + x.key).once('value');
                 const rec = snap.val();
                 if (!rec) throw new Error('not found in the PO file');
+                if (selected && (!isActive(rec) || normPO(field(rec, 'PO')) !== normPO(x.po))) throw new Error('PO changed since review');
                 const upd = {};
                 upd[keyOf(rec, 'Status')] = 'Inactive';
                 upd[keyOf(rec, 'DateReleased')] = day;
@@ -363,7 +408,7 @@
         delete b.dataset.sure;
         b.innerHTML = '<i class="fa-solid fa-check-double"></i> Proceed';
         b.disabled = false;
-        draw(w);
+        if (!selected) draw(w);
         markButtons();
         if (gave.length) {
             try { if (window.ibaOriginalPO) window.ibaOriginalPO.refresh(); } catch (_) {}
@@ -372,7 +417,7 @@
         }
         const allFails = fails.concat(jobFails);
         if (allFails.length) err.textContent = 'Not saved: ' + allFails.join(', ');
-        else say(done.length + ' PO' + (done.length === 1 ? '' : 's') + ' marked Inactive' + (gave.length ? '; Original PO job: ' + gave.join(', ') : '') + '. The list is cleared.');
+        else say(done.length + ' PO' + (done.length === 1 ? '' : 's') + ' marked Inactive' + (gave.length ? '; Original PO job: ' + gave.join(', ') : '') + (selected ? '.' : '. The list is cleared.'));
     }
 
     // ---- 17.0.5 patch 71: first invoice on a PO still with Procurement -> offer the request at once ----
@@ -475,5 +520,5 @@
     }
     hookNewInvoice();
 
-    window.ibaPoFile = { activeOf, isActive, lookup, addToList, addOne, openList, markButton, today, classify, requestOriginal, offerReq, queueReq };
+    window.ibaPoFile = { startPullReview, savedPullCount: () => savedPull.length, savedPullPOs: () => savedPull.map(row => String(row.po)), clearPullReview: () => { if (!startingPull) savedPull = []; }, activeOf, isActive, lookup, addToList, addOne, openList, markButton, today, classify, requestOriginal, offerReq, queueReq };
 })();

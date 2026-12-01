@@ -54,14 +54,16 @@
     });
     return list;
   }
-  async function compute() {
-    var my = ++seq, rows = rowsOnScreen(), order = [], by = {}, keys = {};
+  async function compute(forPrint) {
+    var my = forPrint ? null : ++seq, rows = rowsOnScreen(), order = [], by = {}, keys = {};
+    var currentCache = cache;
     rows.forEach(function (r) { if (!r.po) return; keys[r.key] = 1; if (!by[r.po]) { by[r.po] = { po: r.po, note: 0, n: 0 }; order.push(r.po); } by[r.po].note += r.amt; by[r.po].n++; });
     var out = [];
     for (var i = 0; i < order.length; i++) {
-      var po = order[i], invs = cache[po];
-      if (!invs) { invs = await readPo(po); cache[po] = invs; }
-      if (my !== seq) return null;
+      var po = order[i];
+      if (!currentCache[po]) currentCache[po] = readPo(po);
+      var invs = await currentCache[po];
+      if (!forPrint && my !== seq) return null;
       var prev = 0, pn = 0;
       Object.keys(invs || {}).forEach(function (k) { var v = invs[k]; if (!v || keys[k] || !counted(v)) return; prev += toPay(v); pn++; });
       out.push({ po: po, poValue: poValue(po), note: by[po].note, n: by[po].n, prev: prev, pn: pn });
@@ -89,9 +91,11 @@
       '<label class="iba-snpo-sw no-print"><input type="checkbox" data-snpo-sw' + (on ? ' checked' : '') + '><span></span> Show previous</label></div>' +
       '<table><thead><tr><th>PO</th>' + (on ? '<th class="r">Previous</th>' : '') + '<th class="r">This note</th>' + (on ? '<th class="r">Total</th>' : '') + '</tr></thead><tbody>' + body + '</tbody></table>';
   }
-  function printHtml() {
-    if (!data.length || !boxOn()) return '';
-    var rows = data.filter(function (d) { return !done(d); });
+  function printHtml(prepared) {
+    if (!prepared && (!data.length || !boxOn())) return '';
+    var rows = (prepared || data).filter(function (d) {
+      return !done(d) && (!prepared || (d.poValue > 0 && d.note > 0));
+    });
     if (!rows.length) return '';
     var on = showPrev();
     // p64/p66: under Prepared By (left side); a long list may run onto the next page (rows never split, header repeats)
@@ -155,5 +159,5 @@
     new MutationObserver(function () { refresh(true); }).observe(body, { childList: true });
     if (body.children.length) refresh(true);
   })(0);
-  window.ibaSnPo = { printHtml: printHtml, refresh: refresh, data: function () { return data; } };
+  window.ibaSnPo = { printHtml: printHtml, preparePrint: async function () { return printHtml(await compute(true)); }, refresh: refresh, data: function () { return data; } };
 })();

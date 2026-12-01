@@ -110,7 +110,7 @@
             ' } }';
     }
 
-    function build() {
+    function build(options) {
         // 17.0.5 patch 130: "Print summary notes" has filled #sn-c with many notes
         if (window.__ibaSnBatch) return;
         const area = document.getElementById('summary-note-printable-area');
@@ -157,7 +157,7 @@
             (note ? '<div class="note"><b>Notes</b><span>' + esc(note) + '</span></div>' : '') +
             '<div class="sign"><div><b>Prepared By</b><small>Name · Signature · Date</small></div><div><b>Managing Director</b><small>Name · Signature · Date</small></div></div>' +
             // 18.0.0 patch 62/64: Per PO box (Previous | This note | Total) UNDER the signatures (extra info, martin), iba-1800-snpo.js
-            (window.ibaSnPo ? window.ibaSnPo.printHtml() : '') +
+            (options?.perPoHtml ?? (window.ibaSnPo ? window.ibaSnPo.printHtml() : '')) +
             '</div>';
         pageFooter([prevNote ? 'Previous note: ' + prevNote : '', curNote ? 'Current note: ' + curNote : ''].filter(Boolean).join('   ·   '));
         document.body.classList.add('iba-sn-print-c');

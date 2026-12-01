@@ -1482,8 +1482,16 @@ function helpText() {
 }
 function openOfficeIris() {
   if (!window.ibaAssistant?.open) { log('IRIS is unavailable on this page.'); return; }
-  window.ibaAssistant.open();
-  if (document.getElementById('iba-ai-panel')?.hidden !== false) log('IRIS is unavailable for your current access.');
+  try {
+    window.ibaAssistant.open();
+    const panel = document.getElementById('iba-ai-panel');
+    if (!panel || panel.hidden) { log('IRIS is unavailable for your current access.'); return; }
+    panel.style.setProperty('z-index', '2147480060', 'important');
+    panel.querySelector('textarea, input')?.focus({ preventScroll: true });
+  } catch (error) {
+    console.warn('Office: IRIS could not open', error);
+    log('IRIS could not open. Refresh and try again.');
+  }
 }
 window.ibaOfficeOpenIris = openOfficeIris;
 async function command(txt) {
@@ -1813,7 +1821,7 @@ const samiPullOut = new Set();
 async function reviewSamiPullOut() {
   const file = window.ibaPoFile;
   if (!isSuperNow() || GUEST || root.hidden || !file?.openList) return;
-  await file.openList({ host: root });
+  await file.openList({ host: root, review: true, reviewPOs: [...samiPullOut], onReviewSaved: () => paintBots(true) });
 }
 async function openCollectedPullOut(collected, { fromSami = false } = {}) {
   const file = window.ibaPoFile;
@@ -2473,10 +2481,11 @@ function botsHtml() {
   if (list.length && btLater !== list.length) asks.push({ b: 'Rina', t: `Under Review set: <b>${list.length} invoice${list.length > 1 ? 's' : ''}</b> (${nSrv} For SRV · ${list.length - nSrv} Report). ${saved ? 'Reviewed and saved. Press Start and I do the rest.' : 'Review the table once, Save, then Start.'}`, room: 'Your desk · ' + (saved ? 'Ready to start' : 'Review first'),
     btns: `<button type="button" data-bt="set">${saved ? 'Review again' : 'Review the set'}</button><div class="iba-off-btns"><button type="button" class="is-go" data-bt="start" ${saved ? '' : 'disabled title="Review the set and Save first"'}>Start</button><button type="button" class="is-cancel" data-bt="later">Later</button></div>` });
   const amb = prints().filter((x) => x.state === 'staged' && !x.file && x.candidates && x.candidates.length);
-  if (samiPullOut.size && isSuperNow()) asks.push({
-    b: 'Sami', t: `<b>${samiPullOut.size} PO(s)</b> from Reception to check in the Pull Out list. Mark the ones you physically pulled and confirm Proceed.`,
+  const savedPull = window.ibaPoFile?.savedPullCount?.() || 0;
+  if ((samiPullOut.size || savedPull) && isSuperNow()) asks.push({
+    b: 'Sami', t: savedPull ? `<b>${savedPull} pulled PO(s)</b> saved. Press Start to mark them Inactive.` : `<b>${samiPullOut.size} PO(s)</b> to check. Review, mark the ones you physically pulled, then Save.`,
     room: 'PO Pull Out · Review first',
-    btns: '<button type="button" data-bt="sami-pull">Review the set</button><div class="iba-off-btns"><button type="button" class="is-cancel" data-bt="sami-pull-later">Later</button></div>'
+    btns: `<button type="button" data-bt="sami-pull">Review the set</button><div class="iba-off-btns"><button type="button" class="is-go" data-bt="sami-pull-start" ${savedPull ? '' : 'disabled'}>Start</button><button type="button" class="is-cancel" data-bt="sami-pull-later">Later</button></div>`
   });
   const summaryCount = waitingSummaryCount();
   const rafiSaved = window.ibaSummaryBatch?.rafiSavedCount?.() || 0;
@@ -2542,13 +2551,20 @@ async function btAction(act) {
   if (act === 'check') { log('<b>Rina</b> checks the INVOICE folder now.'); return setTick(true); }
   if (act === 'collect') { rinaCollect(true); paintBots(true); return; }
   if (act === 'call') { const B = BOTS.find((b) => b.name.toLowerCase() === btSel) || BOTS[0]; command('call ' + B.name); return; }
-  if (act === 'sami-pull') {
-    await reviewSamiPullOut();
-    samiPullOut.clear();
-    paintBots(true);
+  if (act === 'sami-pull') return reviewSamiPullOut();
+  if (act === 'sami-pull-start') {
+    const picked = window.ibaPoFile?.savedPullPOs?.() || [];
+    try {
+      if (await window.ibaPoFile?.startPullReview?.()) {
+        picked.forEach(po => samiPullOut.delete(po));
+        log('<b>Sami</b>: Reviewed POs marked Inactive.');
+      }
+    }
+    catch (error) { log(esc(error.message)); }
+    finally { paintBots(true); }
     return;
   }
-  if (act === 'sami-pull-later') { samiPullOut.clear(); paintBots(true); return; }
+  if (act === 'sami-pull-later') { window.ibaPoFile?.clearPullReview?.(); samiPullOut.clear(); paintBots(true); return; }
   if (act === 'rafi-summary-later') {
     waitingSummaryCount();
     rafiSummaryLater = JSON.stringify(rafiSummaryNames);

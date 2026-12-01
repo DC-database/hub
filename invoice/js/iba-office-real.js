@@ -887,8 +887,17 @@ function furnishRoom(r) {
   if (t === 'irwin') {
     workstation(X(-19.2, 15.25, 0), 'IRWIN', { exec: true, two: true, lamp: true, w: 1.9, k: 1 });
     for (const sx of [-.5, .5]) guestChair(X(-19.2 + sx, 14, 0), M.fabricBlue);
-    shelf(X(-20.75, 12.95, PI / 2), 1.4, 2.0, .38); printerBox(X(-17.45, 14.3, -PI / 2));
-    sofa(X(-20.47, 10.65, PI / 2), 1.9, M.fabricWarm); coffeeTable(X(-19.4, 10.7), true, .35); plant(X(-17.5, 16.5), 1.4, M.potWhite); floorLamp(X(-20.55, 11.95), false);
+    printerBox(X(-17.45, 14.3, -PI / 2));
+    const drawers = X(-17.43, 15.4, -PI / 2);
+    drawers.box(1.28, .65, .48, M.walnut, 0, 0, 0, .02);
+    for (const y of [.05, .27]) {
+      drawers.box(1.16, .19, .04, M.batten, 0, y, .245, .01);
+      drawers.box(.24, .028, .04, M.chrome, 0, y + .11, .27, .006);
+    }
+    sofa(X(-19.4, 9.63), 1.85, M.fabricWarm);
+    coffeeTable(X(-19.4, 10.73), true, .29);
+    plant(X(-17.5, 16.5), 1.4, M.potWhite);
+    buildIrwinArmour(X(-17.58, 12.15, -PI / 2));
     return;
   }
   if (t === 'lounge') {
@@ -1855,11 +1864,70 @@ function stepCabs() {
 // room names: the app's names (Setup can rename rooms) on the sample's plates
 const ROOMLAB = [];
 let irisOrb, irisRotor, irisParticles, irisHit;
-const IRIS_POSITION = V(7.55, 1.65, -.30);
-function openArchiveIris() {
+const IRIS_POSITION = V(-20.16, 1.57, 12.95);
+function openIrwinIris() {
   window.ibaOfficeOpenIris?.();
 }
-function buildArchiveIris() {
+function buildIrwinArmour(xf) {
+  const shell = std({ color: 0x62273b, metalness: .74, roughness: .32 });
+  const trim = std({ color: 0x8c887e, metalness: .72, roughness: .32 });
+  const glow = new THREE.MeshBasicMaterial({ color: 0x9bf7ff, toneMapped: false });
+  xf.cyl(.34, .38, .10, M.metalDark, 0, 0, 0);
+  for (const side of [-1, 1]) {
+    xf.box(.19, .15, .33, shell, side * .12, .10, .04, .035);
+    xf.box(.17, .37, .18, trim, side * .12, .24, 0, .036);
+    xf.box(.19, .30, .20, shell, side * .12, .58, 0, .046);
+    xf.box(.13, .28, .16, shell, side * .30, .68, 0, .03);
+    xf.box(.16, .31, .18, trim, side * .29, .90, 0, .04);
+  }
+  xf.box(.36, .2, .24, trim, 0, .84, 0, .05);
+  xf.box(.46, .37, .28, shell, 0, 1.0, 0, .065);
+  xf.box(.12, .05, .018, glow, 0, 1.19, .146, .008);
+  xf.box(.24, .22, .24, shell, 0, 1.39, 0, .05);
+  xf.box(.17, .045, .019, glow, 0, 1.50, .126, .01);
+}
+let irwinScreen;
+function buildIrwinDisplays() {
+  const surface = cnv(384, 192, () => {});
+  const texture = tex(surface);
+  const ctx = surface.getContext('2d');
+  const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, toneMapped: false });
+  for (const [z, y, width, height] of [[10.42, 1.73, 1.22, .61], [11.65, 1.72, .98, .49]]) {
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
+    panel.position.set(-20.83, y, z);
+    panel.rotation.y = PI / 2;
+    scene.add(panel);
+  }
+  irwinScreen = { ctx, texture, tick: -1 };
+}
+function stepIrwinDisplays(t) {
+  const tick = Math.floor(t * 8);
+  if (tick === irwinScreen.tick) return;
+  irwinScreen.tick = tick;
+  const {ctx, texture} = irwinScreen;
+  ctx.clearRect(0, 0, 384, 192);
+  ctx.fillStyle = 'rgba(6,21,39,.86)';
+  ctx.fillRect(0, 0, 384, 192);
+  ctx.strokeStyle = '#4bddeb';
+  ctx.strokeRect(5, 5, 374, 182);
+  ctx.strokeStyle = 'rgba(86,203,245,.28)';
+  for (let i = 32; i < 380; i += 32) { ctx.beginPath(); ctx.moveTo(i, 33); ctx.lineTo(i, 177); ctx.stroke(); }
+  for (let i = 40; i < 179; i += 23) { ctx.beginPath(); ctx.moveTo(12, i); ctx.lineTo(371, i); ctx.stroke(); }
+  ctx.fillStyle = '#b4faff';
+  ctx.font = 'bold 15px sans-serif';
+  ctx.fillText('IRIS', 16, 25);
+  ctx.strokeStyle = '#53dbf4';
+  ctx.beginPath();
+  for (let x = 13; x <= 370; x += 3) {
+    const y = 105 + Math.sin(x * .046 - t * 3) * (14 + Math.cos(x * .019 + t) * 12);
+    if (x === 13) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(124,240,255,.35)';
+  ctx.fillRect(15 + (tick * 5) % 350, 36, 2, 140);
+  texture.needsUpdate = true;
+}
+function buildIrwinIris() {
   irisOrb = new THREE.Group();
   irisOrb.position.copy(IRIS_POSITION);
   scene.add(irisOrb);
@@ -1956,10 +2024,16 @@ function buildRoomLabels() {
   ROOMLAB.forEach((l) => l.d.remove()); ROOMLAB.length = 0;
   const back = {}; Object.keys(ROOMMAP).forEach((k) => (back[ROOMMAP[k]] = k));
   for (const r of ROOMS) { if (r.hide) continue; const ar = (G.rooms || []).find((q) => q.id === back[r.id]); const d = document.createElement('div'); d.className = 'lab'; d.textContent = r.id === 'spare' ? r.name : ar?.name || r.chip || r.name; labelsEl.appendChild(d); ROOMLAB.push({ d, pos: V(r.cx, 3.1, r.cz), id: back[r.id] }); }
+  const irisTarget = document.createElement('button');
+  irisTarget.type = 'button'; irisTarget.className = 'iba-real-iris-target';
+  irisTarget.setAttribute('aria-label', 'Open IRIS');
+  irisTarget.addEventListener('click', e => { e.stopPropagation(); openIrwinIris(); });
+  labelsEl.appendChild(irisTarget);
+  ROOMLAB.push({ d: irisTarget, pos: IRIS_POSITION.clone() });
   const irisLabel = document.createElement('button');
   irisLabel.type = 'button'; irisLabel.className = 'lab iba-real-info iba-real-iris-label';
   irisLabel.textContent = 'IRIS'; irisLabel.title = 'Open IRIS';
-  irisLabel.addEventListener('click', openArchiveIris);
+  irisLabel.addEventListener('click', e => { e.stopPropagation(); openIrwinIris(); });
   labelsEl.appendChild(irisLabel);
   ROOMLAB.push({ d: irisLabel, pos: IRIS_POSITION.clone().add(V(0, -.76, .24)) });
   const d = document.createElement('button'); d.type = 'button'; d.className = 'lab zone iba-real-info';
@@ -1997,7 +2071,7 @@ function onPick(e, wheel = false) {
     return true;
   }
   if (!h) return false; const u = h.object.userData;
-  if (u.iris) { openArchiveIris(); return true; }
+  if (u.iris) { openIrwinIris(); return true; }
   if (u.cab) { window.ibaOffice3DSelectCab && window.ibaOffice3DSelectCab(u.cab); return true; }
   if (u.person === 'Info robot') { window.ibaOffice3DSelectKiosk && window.ibaOffice3DSelectKiosk(); return true; }
   if (u.person) {
@@ -2138,7 +2212,7 @@ function setQuality(mode) {
 async function start(host, state, onP) {
   G = state;
   host.appendChild(canvas); labelsEl.className = 'iba-real-labels'; host.appendChild(labelsEl);
-  buildShell(); furnish(); makeRobot(); buildArchiveIris(); SEATP = seatList();
+  buildShell(); furnish(); makeRobot(); buildIrwinIris(); buildIrwinDisplays(); SEATP = seatList();
   MODELS = await loadModels(onP);
   seatInformationAttendant();
   lights(); buildHallInlay(); flushStatic(); buildWow();
@@ -2159,6 +2233,7 @@ function frame(t, state) {
   irisOrb.position.y = IRIS_POSITION.y + Math.sin(tAcc * 1.2) * .035;
   irisRotor.rotation.set(Math.sin(tAcc * .26) * .18, tAcc * .24, .12);
   irisParticles.rotation.set(tAcc * .16, -tAcc * .38, .22);
+  stepIrwinDisplays(tAcc);
   for (let i = 0; i < people.length; i++) { const p = people[i]; if (p.pose !== 'walk' && p.pose !== 'stand' && p.root.visible && ((Math.floor(tAcc * 10) + i) % 3 === 0)) pose(p, p.pose, tAcc * .6 + i * 1.7); }
   if (robot) stepInformationRobot(tAcc);
   if (walkingView) followMyAvatar(dt); else controls.update();
@@ -2235,6 +2310,7 @@ const CSS = `
 .iba-real-labels .lab{position:absolute;transform:translate(-50%,-100%);font:800 10.5px Manrope,Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#f6e7c8;background:rgba(20,16,12,.7);border:1px solid rgba(215,179,109,.45);padding:3px 8px;border-radius:6px;white-space:nowrap}
 .iba-real-labels .lab.zone{background:rgba(30,110,120,.88);border-color:rgba(143,233,255,.5)}
 #iba-office .iba-real-labels .iba-real-info{pointer-events:auto;cursor:pointer}
+#iba-office .iba-real-labels .iba-real-iris-target{position:absolute;transform:translate(-50%,-50%);width:56px;height:56px;border:0;border-radius:50%;background:transparent;pointer-events:auto;cursor:pointer}
 #iba-office .iba-real-labels .iba-real-iris-label{color:#ffe2a1;border-color:#bc8139}
 #iba-office .iba-real-labels .iba-real-info:focus-visible{outline:2px solid #e9ffff;outline-offset:2px}
 .iba-real-labels .tag{position:absolute;transform:translate(-50%,-100%);font:700 11px Manrope,Inter,sans-serif;color:#fff;background:rgba(18,15,12,.66);padding:2px 8px;border-radius:999px;white-space:nowrap}
