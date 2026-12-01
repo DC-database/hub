@@ -3,6 +3,9 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 193 (01-Dec-2026)
+  Open IRIS above AI Office from the Archive orb or command box. Improve orb contrast and clear nearby planters.
+
 18.0.0 patch 192 (01-Dec-2026)
   Walking-in remains responsive after clicking its view button. Information desk uses a stationary bot.
   Super Admin presence shows Overtime after office hours.

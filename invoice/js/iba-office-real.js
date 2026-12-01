@@ -967,7 +967,7 @@ function furnish() {
   movableFurniture('hall-lamp', 'Hall floor lamp', -9.9, 4.6, () => floorLamp(X(-9.9, 4.6), false));
   [[6, 4.6], [8.4, 4.6], [6, 6.8], [8.4, 6.8]].forEach(([x, z], i) =>
     movableFurniture('cafe-' + i, 'Café table and chairs ' + (i + 1), x, z, () => roundTable(x, z, .42, 3, M.fabricWarm)));
-  [[-10.3, 1], [10.3, 1], [-10.3, 6.4], [10.3, 6.4], [-4.6, -.45], [4.6, -.45]].forEach(([x, z], i) =>
+  [[-10.3, 1], [8.75, -.18], [-10.3, 6.4], [10.3, 6.4], [-4.6, -.45], [4.85, .45]].forEach(([x, z], i) =>
     movableFurniture('hall-planter-' + i, 'Hall planter ' + (i + 1), x, z,
       () => i < 4 ? planter(X(x, z, PI / 2), .9, .9, .55, 1.4) : planter(X(x, z), 1.4, .45, .55, 1)));
   waterCooler(X(-12.5, -7.6));
@@ -1844,10 +1844,9 @@ function stepCabs() {
 // room names: the app's names (Setup can rename rooms) on the sample's plates
 const ROOMLAB = [];
 let irisOrb, irisRotor, irisHit;
-const IRIS_POSITION = V(7.55, 1.65, -.48);
+const IRIS_POSITION = V(7.55, 1.65, -.30);
 function openArchiveIris() {
-  if (window.ibaOpenIrisFront) window.ibaOpenIrisFront();
-  else document.getElementById('iba-ai-fab')?.click();
+  window.ibaOfficeOpenIris?.();
 }
 function buildArchiveIris() {
   irisOrb = new THREE.Group();
@@ -1855,8 +1854,22 @@ function buildArchiveIris() {
   scene.add(irisOrb);
   irisRotor = new THREE.Group();
   irisOrb.add(irisRotor);
+  const backing = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: tex(cnv(128, 128, (ctx, w) => {
+      const center = w / 2;
+      const shade = ctx.createRadialGradient(center, center, 0, center, center, center);
+      shade.addColorStop(0, 'rgba(43,19,12,.86)');
+      shade.addColorStop(.65, 'rgba(60,23,10,.72)');
+      shade.addColorStop(1, 'rgba(80,30,10,0)');
+      ctx.fillStyle = shade;
+      ctx.fillRect(0, 0, w, w);
+    })), transparent: true, depthWrite: false, toneMapped: false
+  }));
+  backing.scale.set(1.65, 1.65, 1);
+  backing.renderOrder = 1;
+  irisOrb.add(backing);
   const arcs = [], colors = [];
-  const warm = new THREE.Color(0xff9a26), pale = new THREE.Color(0xffdb87);
+  const warm = new THREE.Color(0xff861b), pale = new THREE.Color(0xffc156);
   const addRing = (radius, height, tilt, offset, shade) => {
     const rotation = new THREE.Euler(tilt, offset, offset * .45);
     for (let i = 0; i < 80; i++) {
@@ -1877,22 +1890,27 @@ function buildArchiveIris() {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(arcs, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  irisRotor.add(new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
-    vertexColors: true, transparent: true, opacity: .86, blending: THREE.AdditiveBlending, depthWrite: false
-  })));
+  const rings = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
+    vertexColors: true, transparent: true, opacity: .96, depthWrite: false, toneMapped: false
+  }));
+  rings.renderOrder = 3;
+  irisRotor.add(rings);
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({
     map: tex(cnv(128, 128, (ctx, w) => {
       const center = w / 2;
       const gradient = ctx.createRadialGradient(center, center, 0, center, center, center);
       gradient.addColorStop(0, 'rgba(255,225,148,1)');
-      gradient.addColorStop(.17, 'rgba(255,158,43,.65)');
-      gradient.addColorStop(.44, 'rgba(255,138,28,.18)');
+      gradient.addColorStop(.17, 'rgba(245,119,12,.9)');
+      gradient.addColorStop(.44, 'rgba(180,67,12,.35)');
       gradient.addColorStop(1, 'rgba(255,120,8,0)');
       ctx.fillStyle = gradient;
       ctx.fillRect(0, 0, w, w);
     })), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
   }));
-  glow.scale.set(1.48, 1.48, 1);
+  glow.material.blending = THREE.NormalBlending;
+  glow.material.toneMapped = false;
+  glow.scale.set(1.55, 1.55, 1);
+  glow.renderOrder = 2;
   irisOrb.add(glow);
   irisHit = new THREE.Mesh(new THREE.SphereGeometry(.69, 12, 8), new THREE.MeshBasicMaterial({ visible: false }));
   irisHit.userData.iris = true;

@@ -1475,8 +1475,15 @@ function helpText() {
     ['under review csv', 'Downloads the saved Under Review list'], ['which po do i need to pull', 'PO Pull Out check']);
   return '<b>You can type:</b><br>' + L.map(([c, d]) => `<code>${esc(c)}</code> · ${esc(d)}`).join('<br>');
 }
+function openOfficeIris() {
+  if (!window.ibaAssistant?.open) { log('IRIS is unavailable on this page.'); return; }
+  window.ibaAssistant.open();
+  if (document.getElementById('iba-ai-panel')?.hidden !== false) log('IRIS is unavailable for your current access.');
+}
+window.ibaOfficeOpenIris = openOfficeIris;
 async function command(txt) {
   const s = String(txt || '').trim(); if (!s) return;
+  if (/^(?:open )?iris[.!?]*$/i.test(s)) { openOfficeIris(); return; }
   // p176 (martin): "what can I do" lists only the commands this person's position allows
   if (/^(?:my desk|open my desk|desk)[.!]*$/i.test(s)) { if (!openMyDesk()) log('My Desk is not loaded yet. Press Refresh on the page.'); return; }
   if (/^(?:what can i do|what i can do|help|commands?|what can i type|what can you do)[?!.]*$/i.test(s)) { log(esc(`You: "${s}"`)); log(helpText()); return; }
@@ -1612,7 +1619,7 @@ root.addEventListener('click', (e) => {
   else if (act === 'zout') zoom = Math.max(0, zoom - .25);
   else if (act === 'me' || act === 'all') { zoom = act === 'me' ? 1 : 0; try { localStorage.setItem(START_KEY, act); } catch (_) {} log(act === 'me' ? 'Opens on your office from now on.' : 'Opens on the whole office from now on.'); }
   else if (act === 'mydesk') openMyDesk();
-  else if (act === 'iris') { if (window.ibaOpenIrisFront) window.ibaOpenIrisFront(); else { const f = document.getElementById('iba-ai-fab'); if (f) f.click(); } }
+  else if (act === 'iris') openOfficeIris();
   else if (act === 'refresh') { if (GUEST) loadMyWork(false); else loadData().then(botsReport); }
   else if (act === 'setup') { if (!GUEST) openSetup(); }
   else if (act === 'away') openAway();

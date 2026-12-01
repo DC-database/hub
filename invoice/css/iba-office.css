@@ -408,3 +408,5 @@ body.iba-pdfp-on #iba-office.is-guest .iba-off-top { margin-right: calc(min(46vw
 /* "My work" is always a dark card (the Clean theme paints side sections light) */
 #iba-office.is-guest .iba-off-side section.iba-off-bt { background: #161B24 !important; color: #EEF2F7 !important; border-color: rgba(255,255,255,.12) !important; }
 #iba-office[data-theme="clean"] .iba-off-feed b { color: #26364a; }
+
+body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; }
