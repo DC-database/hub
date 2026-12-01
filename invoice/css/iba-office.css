@@ -423,3 +423,5 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 .iba-real-armour-mini{position:fixed;left:12px;bottom:90px;z-index:20;width:200px;border:1px solid #617287;border-radius:10px;background:#101a27;color:#f5f7fa;overflow:hidden}
 .iba-real-armour-mini header{display:flex;justify-content:space-between;align-items:center;padding:3px 8px}
 .iba-real-armour-mini iframe{display:block;width:100%;height:200px;border:0}
+
+#iba-office button.cabn{pointer-events:auto;cursor:pointer}

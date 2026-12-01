@@ -733,6 +733,7 @@ function art(xf, w = 1.0, h = .7) { xf.box(w + .06, h + .06, .03, M.walnut, 0, 0
 function waterCooler(xf) { xf.box(.32, 1.0, .32, M.robotWhite, 0, 0, 0, .02); xf.cyl(.14, .14, .4, M.water, 0, 1.0, 0, 20); }
 
 /* ---------- seats ---------- */
+let irwinDrawer = null;
 const SEATS = []; // {xf, who, pose}
 function workstation(xf, who, opts = {}) {
   const exec = !!opts.exec, w = opts.w || (exec ? 1.9 : 1.5), d = exec ? .85 : .72;
@@ -899,6 +900,7 @@ function furnishRoom(r) {
     for (const sx of [-.5, .5]) guestChair(X(-19.2 + sx, 14, 0), M.fabricBlue);
     printerBox(X(-17.45, 14.3, -PI / 2));
     const drawers = X(-17.43, 15.4, -PI / 2);
+    irwinDrawer = drawers;
     drawers.box(1.28, .65, .48, M.walnut, 0, 0, 0, .02);
     for (const y of [.05, .27]) {
       drawers.box(1.16, .19, .04, M.batten, 0, y, .245, .01);
@@ -1902,7 +1904,25 @@ function stepPeople(dt, movingByKeyboard) {
 const CABS3 = new Map(); const cabHits = [];
 function buildCabs() {
   CABS3.forEach((c) => { scene.remove(c.hit); c.lab.remove(); }); CABS3.clear(); cabHits.length = 0;
-  (G.cabs || []).forEach((cab) => { if (!cab.at || cab.at[0] < 0) return; const f = (G.furniture || []).find((o) => Math.floor(o.x) === cab.at[0] && Math.floor(o.y) === cab.at[1]);
+  (G.cabs || []).forEach((cab) => {
+    if (irwinDrawer && (cab.id === 'me' || cab.id === 'tray')) {
+      const offset = cab.id === 'me' ? -.32 : .32;
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(.62, .65, .48), new THREE.MeshBasicMaterial({ visible: false }));
+      hit.position.copy(irwinDrawer.world(offset, .325, 0));
+      hit.quaternion.setFromRotationMatrix(irwinDrawer.m);
+      hit.userData.cab = cab.id;
+      scene.add(hit);
+      cabHits.push(hit);
+      const lab = document.createElement('button');
+      lab.type = 'button';
+      lab.className = 'cabn';
+      lab.hidden = true;
+      lab.addEventListener('click', () => window.ibaOffice3DSelectCab?.(cab.id));
+      labelsEl.appendChild(lab);
+      CABS3.set(cab.id, { hit, lab, pos: irwinDrawer.world(offset, .76, .1), n: -1 });
+      return;
+    }
+    if (!cab.at || cab.at[0] < 0) return; const f = (G.furniture || []).find((o) => Math.floor(o.x) === cab.at[0] && Math.floor(o.y) === cab.at[1]);
     const fx = f ? f.x + f.w / 2 - .5 : cab.at[0], fy = f ? f.y + f.d / 2 - .5 : cab.at[1]; const [x, z] = TW(fx, fy);
     const hit = new THREE.Mesh(new THREE.BoxGeometry(Math.max(1, f ? f.w : 1), 2.2, Math.max(1, f ? f.d : 1)), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(x, 1.1, z); hit.userData.cab = cab.id; scene.add(hit); cabHits.push(hit);
     const lab = document.createElement('div'); lab.className = 'cabn'; lab.hidden = true; labelsEl.appendChild(lab); CABS3.set(cab.id, { hit, lab, pos: new THREE.Vector3(x, 2.35, z), n: -1 }); });
@@ -2437,7 +2457,7 @@ const CSS = `
 .iba-real-labels .tag i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#7fc59a;margin-right:5px;vertical-align:1px}
 .iba-real-labels .tag.you{background:#d7b36d;color:#1b140a}
 .iba-real-labels .tag.bot{background:rgba(14,54,58,.85);border:1px solid rgba(143,233,255,.5)}.iba-real-labels .tag.bot i{background:#8fe9ff}
-.iba-real-labels .cabn{position:absolute;transform:translate(-50%,-100%);min-width:20px;text-align:center;font:800 11px Inter,sans-serif;color:#fff;background:#D63D49;border:1.5px solid #FF8790;border-radius:10px;padding:1px 6px}
+#iba-office .iba-real-labels .cabn{position:absolute;transform:translate(-50%,-100%);min-width:20px;text-align:center;font:800 11px Inter,sans-serif;color:#fff;background:#D63D49;border:1.5px solid #FF8790;border-radius:10px;padding:1px 6px}
 .iba-real-labels .bubl{position:absolute;transform:translate(-50%,-100%);max-width:240px;white-space:normal;font:600 12.5px Inter,sans-serif;color:#16132B;background:#fff;border:1.5px solid #9B5CFF;border-radius:12px;padding:5px 10px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .iba-real-labels .bubl.pub{border-color:#E0A526}
 .iba-real-tod{position:absolute;z-index:4;left:12px;top:12px}
