@@ -897,7 +897,7 @@ function furnishRoom(r) {
     sofa(X(-19.4, 9.63), 1.85, M.fabricWarm);
     coffeeTable(X(-19.4, 10.73), true, .29);
     plant(X(-17.5, 16.5), 1.4, M.potWhite);
-    buildIrwinArmour(X(-17.58, 12.15, -PI / 2));
+    buildIrwinArmour(X(-20.45, 11.92, -PI / 2));
     return;
   }
   if (t === 'lounge') {
@@ -1864,7 +1864,7 @@ function stepCabs() {
 // room names: the app's names (Setup can rename rooms) on the sample's plates
 const ROOMLAB = [];
 let irisOrb, irisRotor, irisParticles, irisHit;
-const IRIS_POSITION = V(-20.16, 1.57, 12.95);
+const IRIS_POSITION = V(-20.17, 1.57, 13.36);
 function openIrwinIris() {
   window.ibaOfficeOpenIris?.();
 }
@@ -1927,25 +1927,37 @@ function buildIrwinArmour(xf) {
   armourHit = new THREE.Mesh(new THREE.BoxGeometry(.76, 1.65, .59),
     new THREE.MeshBasicMaterial({ visible: false }));
   armourHit.position.copy(xf.world(0, .83, 0));
-  armourHit.rotation.y = -PI / 2;
+  armourHit.quaternion.setFromRotationMatrix(xf.m);
   armourHit.userData.armour = true;
   scene.add(armourHit);
-  const shell = std({ color: 0x62273b, metalness: .74, roughness: .32 });
-  const trim = std({ color: 0x8c887e, metalness: .72, roughness: .32 });
+  const shell = new THREE.MeshPhysicalMaterial({ color: 0x873045, metalness: .63, roughness: .3, clearcoat: .55 });
+  const trim = std({ color: 0x9c9aa4, metalness: .65, roughness: .33 });
+  const joints = std({ color: 0x242733, metalness: .4, roughness: .56 });
   const glow = new THREE.MeshBasicMaterial({ color: 0x9bf7ff, toneMapped: false });
-  xf.cyl(.34, .38, .10, M.metalDark, 0, 0, 0);
+  const oval = (x, y, z, w, h, d, mat, tilt = 0) => {
+    const geometry = new THREE.SphereGeometry(1, 24, 16);
+    geometry.scale(w, h, d);
+    xf.at(x, y, z).rot(0, 0, tilt).geo(geometry, mat);
+  };
+  xf.cyl(.34, .38, .08, M.metalDark);
   for (const side of [-1, 1]) {
-    xf.box(.19, .15, .33, shell, side * .12, .10, .04, .035);
-    xf.box(.17, .37, .18, trim, side * .12, .24, 0, .036);
-    xf.box(.19, .30, .20, shell, side * .12, .58, 0, .046);
-    xf.box(.13, .28, .16, shell, side * .30, .68, 0, .03);
-    xf.box(.16, .31, .18, trim, side * .29, .90, 0, .04);
+    const x = side * .12;
+    xf.box(.17, .12, .31, shell, x, .08, .055, .052);
+    oval(x, .37, 0, .084, .23, .084, shell, side * .04);
+    oval(x, .57, .02, .075, .085, .077, trim);
+    oval(x, .73, -.005, .093, .20, .095, shell, -side * .06);
+    oval(side * .31, .68, .015, .052, .105, .060, joints);
+    oval(side * .31, .84, .012, .072, .135, .085, shell, side * .06);
+    oval(side * .29, 1.03, -.004, .066, .15, .076, joints, -side * .14);
+    oval(side * .24, 1.20, 0, .117, .105, .126, shell);
   }
-  xf.box(.36, .2, .24, trim, 0, .84, 0, .05);
-  xf.box(.46, .37, .28, shell, 0, 1.0, 0, .065);
-  xf.box(.12, .05, .018, glow, 0, 1.19, .146, .008);
-  xf.box(.24, .22, .24, shell, 0, 1.39, 0, .05);
-  xf.box(.17, .045, .019, glow, 0, 1.50, .126, .01);
+  oval(0, .9, 0, .166, .16, .105, joints);
+  oval(0, 1.12, 0, .227, .227, .149, shell);
+  xf.box(.105, .045, .018, glow, 0, 1.13, .15, .014);
+  xf.cyl(.048, .055, .09, joints, 0, 1.29);
+  oval(0, 1.48, 0, .113, .135, .117, shell);
+  oval(0, 1.47, .061, .088, .091, .062, trim);
+  xf.box(.145, .027, .017, glow, 0, 1.48, .121, .01);
 }
 let irwinScreen;
 function buildIrwinDisplays() {
@@ -1953,10 +1965,10 @@ function buildIrwinDisplays() {
   const texture = tex(surface);
   const ctx = surface.getContext('2d');
   const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, toneMapped: false });
-  for (const [z, y, width, height] of [[10.42, 1.73, 1.22, .61], [11.65, 1.72, .98, .49]]) {
+  for (const [z, y, width, height] of [[11.92, 1.71, 1.18, .59], [13.36, 1.72, 1.05, .53]]) {
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
-    panel.position.set(-20.83, y, z);
-    panel.rotation.y = PI / 2;
+    panel.position.set(-17.13, y, z);
+    panel.rotation.y = -PI / 2;
     scene.add(panel);
   }
   irwinScreen = { ctx, texture, tick: -1 };
