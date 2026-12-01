@@ -897,7 +897,7 @@ function furnishRoom(r) {
     sofa(X(-19.4, 9.63), 1.85, M.fabricWarm);
     coffeeTable(X(-19.4, 10.73), true, .29);
     plant(X(-17.5, 16.5), 1.4, M.potWhite);
-    buildIrwinArmour(X(-20.45, 11.92, -PI / 2));
+    buildIrwinArmour(X(-20.45, 11.92, PI / 2));
     return;
   }
   if (t === 'lounge') {
@@ -1864,7 +1864,7 @@ function stepCabs() {
 // room names: the app's names (Setup can rename rooms) on the sample's plates
 const ROOMLAB = [];
 let irisOrb, irisRotor, irisParticles, irisHit;
-const IRIS_POSITION = V(-20.17, 1.57, 13.36);
+const IRIS_POSITION = V(-20.15, 1.60, 16.12);
 function openIrwinIris() {
   window.ibaOfficeOpenIris?.();
 }
@@ -1873,55 +1873,23 @@ function stopArmourCue() {
   if (!armourCue) return;
   const cue = armourCue;
   armourCue = null;
-  clearTimeout(cue.timer);
-  cue.audio.close().catch(() => {});
+  cue.remove();
 }
 window.ibaOfficeStopArmourCue = stopArmourCue;
-async function toggleArmourCue() {
+function toggleArmourCue() {
   if (armourCue) { stopArmourCue(); return; }
-  const Audio = window.AudioContext || window.webkitAudioContext;
-  if (!Audio) { window.ibaOfficeLog?.('This browser cannot play the armour cue.'); return; }
-  const audio = new Audio();
-  const cue = { audio, timer: 0 };
-  armourCue = cue;
-  try {
-    await audio.resume();
-    if (armourCue !== cue) return;
-    const start = audio.currentTime + .035, length = 30, beat = .5;
-    const master = audio.createGain();
-    master.gain.setValueAtTime(.18, start);
-    master.gain.setValueAtTime(.18, start + 28.5);
-    master.gain.linearRampToValueAtTime(0, start + length);
-    master.connect(audio.destination);
-    const note = (midi, offset, duration, level, type) => {
-      const oscillator = audio.createOscillator(), envelope = audio.createGain();
-      const at = start + offset;
-      oscillator.type = type;
-      oscillator.frequency.value = 440 * 2 ** ((midi - 69) / 12);
-      envelope.gain.setValueAtTime(.001, at);
-      envelope.gain.exponentialRampToValueAtTime(level, at + .025);
-      envelope.gain.exponentialRampToValueAtTime(.001, at + duration);
-      oscillator.connect(envelope).connect(master);
-      oscillator.start(at);
-      oscillator.stop(at + duration);
-    };
-    const roots = [38, 34, 41, 36];
-    const motif = [0, 7, 12, 10, 3, 7, 14, 12];
-    for (let i = 0; i < length / beat; i++) {
-      const at = i * beat;
-      const root = roots[Math.floor(i / 8) % roots.length];
-      note(root, at, .32, i % 4 === 0 ? .68 : .38, 'triangle');
-      if (i % 2 === 0) note(root + 12 + motif[(i / 2) % motif.length], at + .065, .38, .27, 'sawtooth');
-      if (i >= 16 && i % 4 === 2) note(root + 24 + motif[i % motif.length], at + .25, .18, .16, 'sine');
-    }
-    cue.timer = setTimeout(() => { if (armourCue === cue) stopArmourCue(); }, 30050);
-    window.ibaOfficeLog?.('Armour display cue playing. Click the suit again to stop.');
-  } catch (_) {
-    if (armourCue === cue) {
-      stopArmourCue();
-      window.ibaOfficeLog?.('The armour display cue could not play.');
-    }
-  }
+  const dialog = document.createElement('dialog');
+  dialog.className = 'iba-real-armour-player';
+  dialog.setAttribute('aria-label', 'Black Sabbath — Iron Man');
+  dialog.innerHTML = '<header><b>Black Sabbath · Iron Man</b><button type="button" aria-label="Close player">Close</button></header>' +
+    '<iframe title="Iron Man (2012 Remaster) on YouTube" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>' +
+    '<a href="https://www.youtube.com/watch?v=pOfBdvuky1s" target="_blank" rel="noopener noreferrer">Watch on YouTube</a>';
+  dialog.querySelector('button').addEventListener('click', stopArmourCue);
+  dialog.addEventListener('cancel', event => { event.preventDefault(); stopArmourCue(); });
+  dialog.querySelector('iframe').src = 'https://www.youtube-nocookie.com/embed/pOfBdvuky1s?autoplay=1&start=0&end=30&playsinline=1';
+  document.body.appendChild(dialog);
+  armourCue = dialog;
+  dialog.showModal();
 }
 function buildIrwinArmour(xf) {
   armourHit = new THREE.Mesh(new THREE.BoxGeometry(.76, 1.65, .59),
@@ -2384,6 +2352,11 @@ const CSS = `
 .iba-real-labels .lab{position:absolute;transform:translate(-50%,-100%);font:800 10.5px Manrope,Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#f6e7c8;background:rgba(20,16,12,.7);border:1px solid rgba(215,179,109,.45);padding:3px 8px;border-radius:6px;white-space:nowrap}
 .iba-real-labels .lab.zone{background:rgba(30,110,120,.88);border-color:rgba(143,233,255,.5)}
 #iba-office .iba-real-labels .iba-real-info{pointer-events:auto;cursor:pointer}
+dialog.iba-real-armour-player{border:1px solid #617287;border-radius:14px;background:#101a27;color:#f5f7fa;width:min(560px,calc(100vw - 24px));padding:14px}
+dialog.iba-real-armour-player::backdrop{background:rgba(4,9,16,.55)}
+.iba-real-armour-player header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+.iba-real-armour-player iframe{display:block;width:100%;height:auto;aspect-ratio:16/9;min-height:200px;border:0}
+.iba-real-armour-player a{display:inline-block;color:#a9e8ff;margin-top:8px}
 #iba-office .iba-real-labels .iba-real-iris-target{position:absolute;transform:translate(-50%,-50%);width:56px;height:56px;border:0;border-radius:50%;background:transparent;pointer-events:auto;cursor:pointer}
 #iba-office .iba-real-labels .iba-real-iris-label{color:#ffe2a1;border-color:#bc8139}
 #iba-office .iba-real-labels .iba-real-info:focus-visible{outline:2px solid #e9ffff;outline-offset:2px}
