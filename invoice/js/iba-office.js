@@ -1448,6 +1448,19 @@ function reviewOfficeBatch(matches, title, note, next, summary, requireUnassigne
     finally { choices.disabled = false; button.disabled = !checked.some(input => input.checked); }
   });
 }
+function openStatusReview(status) {
+  if (!isSuperNow() || GUEST) return;
+  const matches = rows.filter((row) => norm(row.status) === status);
+  if (!matches.length) { log('No matching invoices. Refresh to check again.'); return; }
+  if (status === 'srv done') {
+    reviewOfficeBatch(matches, 'SRV Done · Confirm received',
+      'Tick the invoices whose physical papers you received. Unticked invoices stay in SRV Done.',
+      'Set In Process and Attention to E. Ali, then save in Batch Entry.');
+  } else {
+    reviewOfficeBatch(matches, 'In Process · Prepare for CEO',
+      'Tick the invoices to include in the next summary review.', '', true);
+  }
+}
 function openAdminTasks(name) {
   if (!isSuperNow() || GUEST) { log('Admin tasks are available to Super Admins. Type "my tasks" to see your own work.'); return; }
   const assignees = Object.keys(byAtt);
@@ -1462,6 +1475,29 @@ function openAdminTasks(name) {
     'Open invoices with an Attention assignee. Search to narrow the list.',
     tasks.slice().sort((a, b) => dateOf(b) - dateOf(a)), false);
 }
+let invoiceViewBack = null;
+function returnFromInvoiceMonitor() {
+  if (!invoiceViewBack) return;
+  invoiceViewBack.remove();
+  invoiceViewBack = null;
+  root.classList.remove('iba-off-monitor-open');
+  document.body.classList.add('iba-office-on');
+}
+function openInvoiceMonitor() {
+  if (root.hidden || invoiceViewBack) return;
+  window.ibaDesk?.close();
+  hidePop();
+  root.classList.add('iba-off-monitor-open');
+  document.body.classList.remove('iba-office-on');
+  invoiceViewBack = document.createElement('button');
+  invoiceViewBack.type = 'button';
+  invoiceViewBack.className = 'iba-off-monitor-back';
+  invoiceViewBack.textContent = 'Back to Office';
+  invoiceViewBack.addEventListener('click', returnFromInvoiceMonitor);
+  document.body.appendChild(invoiceViewBack);
+  invoiceViewBack.focus();
+}
+window.ibaOfficeOpenInvoiceMonitor = openInvoiceMonitor;
 function openMyDesk() { if (!window.ibaDesk) return false; window.ibaDesk.open({ inOffice: true }); return true; }
 // p176: My Desk tiles / tools call back into the office (Super Admin only)
 window.ibaOfficeDesk = {
@@ -1493,10 +1529,100 @@ function openOfficeIris() {
     log('IRIS could not open. Refresh and try again.');
   }
 }
-window.ibaOfficeOpenIris = openOfficeIris;
+function openIrisWorkspace() {
+  if (root.hidden || !isSuperNow() || GUEST || document.getElementById('iba-office-iris-workspace')) return;
+  const dialog = document.createElement('dialog');
+  dialog.id = 'iba-office-iris-workspace';
+  dialog.setAttribute('aria-label', 'IRIS document workspace');
+  dialog.innerHTML = `<header><h2>IRIS document workspace</h2><button type="button" data-close>Close</button></header>
+    <p>Choose files or a folder to make a local report. Supports text PDFs, CSV and plain text.</p>
+    <label>Files <input type="file" multiple accept=".pdf,.csv,.txt"></label>
+    <label>Folder <input type="file" webkitdirectory multiple></label>
+    <label>Search phrase <input type="search" placeholder="Drawing number, door, window…"></label>
+    <div><button type="button" data-review disabled>Build report</button> <button type="button" data-export disabled>Download report</button></div>
+    <p role="status"></p><pre hidden></pre>`;
+  root.appendChild(dialog);
+  const [filesInput, folderInput, query] = dialog.querySelectorAll('input');
+  const review = dialog.querySelector('[data-review]');
+  const download = dialog.querySelector('[data-export]');
+  const status = dialog.querySelector('[role="status"]');
+  const output = dialog.querySelector('pre');
+  let files = [];
+  for (const input of [filesInput, folderInput]) input.addEventListener('change', () => {
+    files = Array.from(input.files);
+    review.disabled = !files.length;
+    download.disabled = true;
+    output.hidden = true;
+    status.textContent = `${files.length} files selected.`;
+  });
+  dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  review.addEventListener('click', async () => {
+    const selection = files.slice(0, 30);
+    const phrase = query.value.trim().toLowerCase();
+    for (const input of [filesInput, folderInput, query]) input.disabled = true;
+    review.disabled = download.disabled = true;
+    output.hidden = true;
+    const report = [`IRIS file review · ${selection.length} of ${files.length} selected files`, phrase && `Search: ${query.value.trim()}`].filter(Boolean);
+    for (const file of selection) {
+      if (!dialog.open) return;
+      status.textContent = `Reading ${file.name}…`;
+      report.push('', file.webkitRelativePath || file.name);
+      if (file.size > 25 * 1024 * 1024) { report.push('  Skipped: larger than 25 MB.'); continue; }
+      try {
+        let contents = '', pages = 0;
+        if (/\.pdf$/i.test(file.name)) {
+          if (!window.pdfjsLib) throw new Error('PDF reader unavailable.');
+          const task = window.pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false });
+          try {
+            const pdf = await task.promise;
+            pages = pdf.numPages;
+            for (let page = 1; page <= Math.min(50, pages) && dialog.open; page++) {
+              const text = await (await pdf.getPage(page)).getTextContent();
+              contents += text.items.map((item) => item.str || '').join(' ') + '\n';
+            }
+          } finally { await task.destroy(); }
+          report.push(`  Pages checked: ${Math.min(pages, 50)} of ${pages}`);
+        } else if (/\.(csv|txt)$/i.test(file.name)) {
+          contents = await file.text();
+        } else { report.push('  Skipped: unsupported file type.'); continue; }
+        if (!contents.trim()) { report.push('  No readable text found. A scanned PDF may need OCR.'); continue; }
+        const source = (file.name + ' ' + contents).slice(0, 200000);
+        const revisions = [...new Set(Array.from(source.matchAll(/\brev(?:ision)?[.\s:_-]+([A-Z]?\d{1,3}|[A-Z]\b)/gi), (match) => match[1].toUpperCase()))];
+        if (revisions.length) report.push('  Possible revisions: ' + revisions.slice(0, 8).join(', '));
+        if (phrase) {
+          const at = source.toLowerCase().indexOf(phrase);
+          report.push(at < 0 ? '  Phrase not found in checked text.' : '  Match: ' + source.slice(Math.max(0, at - 35), at + phrase.length + 95).replace(/\s+/g, ' ').trim());
+        } else {
+          report.push('  Text preview: ' + contents.trim().replace(/\s+/g, ' ').slice(0, 200));
+        }
+      } catch (error) {
+        report.push('  Could not read this file.');
+        console.warn('IRIS file review', error);
+      }
+    }
+    if (!dialog.open) return;
+    output.textContent = report.join('\n');
+    output.hidden = false;
+    status.textContent = 'Report ready.';
+    for (const input of [filesInput, folderInput, query]) input.disabled = false;
+    review.disabled = download.disabled = false;
+  });
+  download.addEventListener('click', () => {
+    const url = URL.createObjectURL(new Blob([output.textContent], { type: 'text/plain' }));
+    const link = document.createElement('a');
+    link.href = url; link.download = 'iris-file-review.txt'; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  dialog.showModal();
+}
+window.ibaOfficeOpenIris = () => {
+  if (!GUEST && isSuperNow()) openIrisWorkspace();
+  else openOfficeIris();
+};
 async function command(txt) {
   const s = String(txt || '').trim(); if (!s) return;
-  if (/^(?:open )?iris[.!?]*$/i.test(s)) { openOfficeIris(); return; }
+  if (/^(?:open )?iris[.!?]*$/i.test(s)) { window.ibaOfficeOpenIris(); return; }
   // p176 (martin): "what can I do" lists only the commands this person's position allows
   if (/^(?:my desk|open my desk|desk)[.!]*$/i.test(s)) { if (!openMyDesk()) log('My Desk is not loaded yet. Press Refresh on the page.'); return; }
   if (/^(?:what can i do|what i can do|help|commands?|what can i type|what can you do)[?!.]*$/i.test(s)) { log(esc(`You: "${s}"`)); log(helpText()); return; }
@@ -1632,12 +1758,21 @@ root.addEventListener('click', (e) => {
   else if (act === 'zout') zoom = Math.max(0, zoom - .25);
   else if (act === 'me' || act === 'all') { zoom = act === 'me' ? 1 : 0; try { localStorage.setItem(START_KEY, act); } catch (_) {} log(act === 'me' ? 'Opens on your office from now on.' : 'Opens on the whole office from now on.'); }
   else if (act === 'mydesk') openMyDesk();
-  else if (act === 'iris') openOfficeIris();
+  else if (act === 'iris') window.ibaOfficeOpenIris();
   else if (act === 'refresh') { if (GUEST) loadMyWork(false); else loadData().then(botsReport); }
   else if (act === 'setup') { if (!GUEST) openSetup(); }
   else if (act === 'away') openAway();
 });
-document.addEventListener('keydown', (e) => { if (root.hidden || e.key !== 'Escape') return; if (!Q('.iba-off-pop').hidden) hidePop(); else close(); });
+document.addEventListener('keydown', (e) => {
+  if (root.hidden || e.key !== 'Escape' || e.defaultPrevented) return;
+  if (document.querySelector('dialog[open]') || window.ibaDesk?.isOpen()) return;
+  if (invoiceViewBack) {
+    const modal = document.querySelector('[aria-modal="true"]:not([hidden]), .modal.show');
+    if (modal?.getClientRects().length) return;
+    returnFromInvoiceMonitor();
+  } else if (!Q('.iba-off-pop').hidden) hidePop();
+  else window.ibaOfficeReal?.api()?.exitWalkingView();
+});
 // ==========================================================================
 // patch 137 (martin): the bots do real work, two tasks only for now.
 //  1. Rina collects your Reception entries (WorkDesk jobs for Invoice) by herself:
@@ -2483,6 +2618,12 @@ function botReviewHtml() {
     room: 'PO Pull Out · Review first',
     btns: `<button type="button" data-bt="sami-pull">Review the set</button><div class="iba-off-btns"><button type="button" class="is-go" data-bt="sami-pull-start" ${savedPull ? '' : 'disabled'}>Start</button><button type="button" class="is-cancel" data-bt="sami-pull-later">Later</button></div>`
   });
+  if (isSuperNow()) {
+    const received = rows.filter((row) => norm(row.status) === 'srv done').length;
+    const inProcess = rows.filter((row) => norm(row.status) === 'in process').length;
+    if (received) asks.push({ b: 'Sami', t: `<b>${received} SRV Done</b> · Confirm which papers you received.`, room: 'Your desk', btns: '<button type="button" data-bt="review-srv-done">Review received invoices</button>' });
+    if (inProcess) asks.push({ b: 'Rafi', t: `<b>${inProcess} In Process</b> · Select invoices for the next CEO summary.`, room: 'Your desk', btns: '<button type="button" data-bt="review-in-process">Review for CEO</button>' });
+  }
   const summaryCount = waitingSummaryCount();
   const rafiSaved = window.ibaSummaryBatch?.rafiSavedCount?.() || 0;
   if (summaryCount && rafiSummaryLater !== JSON.stringify(rafiSummaryNames)) {
@@ -2561,6 +2702,8 @@ Q('.iba-off-side').addEventListener('click', async (e) => {
 async function btAction(act) {
   if (act === 'desk' && openMyDesk()) return; // p176: My Desk
   if (GUEST) { if (act === 'desk') { mwCab = null; mwQ = ''; paintMyWork(true); } else if (act === 'look' && window.ibaOffice3DLooks) { const m = staff.find((p) => p.me); if (m) window.ibaOffice3DLooks(m); } return; } // p172
+  if (act === 'review-srv-done') return openStatusReview('srv done');
+  if (act === 'review-in-process') return openStatusReview('in process');
   if (act === 'pending') {
     const firstAction = Q('.iba-off-ask button:not(:disabled)');
     if (firstAction) {
@@ -3018,6 +3161,7 @@ async function open() {
   if (!loadedAt || Date.now() - loadedAt > 120000) await loadData(); botsReport(); setTimeout(rinaCollect, 5000); setTimeout(() => setTick(), 8000);
 }
 function close() {
+  returnFromInvoiceMonitor();
   window.ibaOfficeStopArmourCue?.();
   try { if (window.ibaOfficeInfo) window.ibaOfficeInfo.close(); } catch (_) {} // p163
   hideGoMenu(); root.hidden = true; document.body.classList.remove('iba-office-on'); hidePop();

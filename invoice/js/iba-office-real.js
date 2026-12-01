@@ -646,7 +646,16 @@ function desk(xf, w = 1.6, d = .75, exec = false) {
   if (exec) { xf.box(w - .06, .68, .04, M.walnut, 0, .04, -d / 2 + .12); xf.box(.04, .72, d - .04, M.walnut, -w / 2 + .03, 0, 0); xf.box(.04, .72, d - .04, M.walnut, w / 2 - .03, 0, 0); xf.box(.42, .6, d - .1, M.walnut, w / 2 - .26, .06, 0, .01); }
   else { for (const sx of [-1, 1]) { xf.box(.05, .72, .05, M.metalDark, sx * (w / 2 - .06), 0, d / 2 - .06); xf.box(.05, .72, .05, M.metalDark, sx * (w / 2 - .06), 0, -d / 2 + .06); } xf.box(w - .14, .3, .02, M.metalDark, 0, .38, -d / 2 + .08); xf.box(.42, .55, d - .12, M.lightwood, w / 2 - .3, .1, 0, .01); }
 }
-function monitor(xf, k = 0, wide = .56) {
+const deskMonitorHits = [];
+function monitor(xf, k = 0, wide = .56, owner) {
+  if (owner) {
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(wide, wide * .6, .06), new THREE.MeshBasicMaterial({ visible: false }));
+    hit.position.copy(xf.world(0, .9 + wide * .3, 0));
+    hit.quaternion.setFromRotationMatrix(xf.m);
+    hit.userData.monitorOwner = owner;
+    scene.add(hit);
+    deskMonitorHits.push(hit);
+  }
   xf.box(.22, .015, .16, M.metalDark, 0, .765, 0); xf.box(.04, .2, .03, M.metalDark, 0, .78, -.02);
   xf.box(wide, wide * .6, .025, M.blackPlastic, 0, .9, 0, .006);
   const sc = new THREE.PlaneGeometry(wide - .03, wide * .6 - .03); addG(sc, screenMats[k % 3], xf.m.clone().multiply(tmpM.makeTranslation(0, .9 + wide * .3, .0135)));
@@ -728,7 +737,7 @@ function workstation(xf, who, opts = {}) {
   const exec = !!opts.exec, w = opts.w || (exec ? 1.9 : 1.5), d = exec ? .85 : .72;
   desk(xf, w, d, exec);
   const front = xf.at(0, 0, d / 2 - .25);
-  monitor(front.at(opts.two ? -.3 : 0, 0, -.1), opts.k || 0); if (opts.two) monitor(front.at(.32, 0, -.1, -.25), (opts.k || 0) + 1, .5);
+  monitor(front.at(opts.two ? -.3 : 0, 0, -.1), opts.k || 0, .56, who); if (opts.two) monitor(front.at(.32, 0, -.1, -.25), (opts.k || 0) + 1, .5, who);
   keyboard(xf.at(0, 0, d / 2 - .12 - .1 + .14));
   papers(xf.at(-w / 2 + .3, 0, .05), 3);
   if (opts.lamp) deskLamp(xf, w / 2 - .18, -d / 2 + .18);
@@ -1680,7 +1689,7 @@ function followMyAvatar(dt) {
 function canUseWalkingKeys(target) {
   const office = document.getElementById('iba-office');
   return walkingView && office && !office.hidden && office.classList.contains('iba-real') &&
-    !document.querySelector('dialog[open]') && !office.querySelector('.iba-off-pop:not([hidden])') &&
+    !office.classList.contains('iba-off-monitor-open') && !document.querySelector('dialog[open]') && !office.querySelector('.iba-off-pop:not([hidden])') &&
     !target?.closest?.('input,textarea,select,[contenteditable]');
 }
 function canWalkReal(x, z) {
@@ -2157,7 +2166,7 @@ function followApp() {
 // clicks: a person or bot opens their card in the app, the info robot opens the search window, a cabinet opens its records
 const pick = new THREE.Raycaster(); let pdown = null;
 function hitsAt(e) { const r = canvas.getBoundingClientRect(); pick.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
-  const objs = [...people.filter((p) => p.root.visible).map((p) => p.hit), robot && robot.hit, informationAttendant?.hit, irisHit, armourHit, ...cabHits].filter(Boolean); return pick.intersectObjects(objs, false); }
+  const objs = [...people.filter((p) => p.root.visible).map((p) => p.hit), robot && robot.hit, informationAttendant?.hit, irisHit, armourHit, ...deskMonitorHits, ...cabHits].filter(Boolean); return pick.intersectObjects(objs, false); }
 function onPick(e, wheel = false) {
   const h = hitsAt(e)[0];
   if (realBuild) {
@@ -2166,6 +2175,14 @@ function onPick(e, wheel = false) {
     return true;
   }
   if (!h) return false; const u = h.object.userData;
+  if (u.monitorOwner) {
+    const me = myRealAvatar();
+    if (!wheel && me && String(me.name).toLowerCase() === String(u.monitorOwner).toLowerCase()) {
+      clearWalkingKeys();
+      window.ibaOfficeOpenInvoiceMonitor?.();
+    }
+    return true;
+  }
   if (u.iris) { openIrwinIris(); return true; }
   if (u.armour) { if (!wheel) void toggleArmourCue(); return true; }
   if (u.cab) { window.ibaOffice3DSelectCab && window.ibaOffice3DSelectCab(u.cab); return true; }
@@ -2335,7 +2352,7 @@ function frame(t, state) {
   if (walkingView) followMyAvatar(dt); else controls.update();
   composer.render(); updateLabs();
 }
-return { dbg: () => [...ACT.entries()].slice(0, 40).map(([ap, a]) => [ap.name, ap.room, ap.x, ap.y, a.mode, a.seat && a.seat.room, (G.chairs || []).filter((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y)).length, (ap.path || []).length]), start, frame, resize, openRealBuild, closeRealBuild, blocksRealFurniture, profilePortrait, editProfile, canvas, labels: labelsEl, goView: (k, now) => { goView(k); if (now && fly) fly.k = .999; }, fps: () => FPS, setQuality, quality: () => quality, rebuildNames: () => { buildRoomLabels(); }, setTod: (k) => { todPick = k; setTod(k === 'now' ? todNowDoha() : k, true); todUI(); } };
+return { dbg: () => [...ACT.entries()].slice(0, 40).map(([ap, a]) => [ap.name, ap.room, ap.x, ap.y, a.mode, a.seat && a.seat.room, (G.chairs || []).filter((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y)).length, (ap.path || []).length]), start, frame, resize, openRealBuild, closeRealBuild, blocksRealFurniture, profilePortrait, editProfile, canvas, labels: labelsEl, goView: (k, now) => { goView(k); if (now && fly) fly.k = .999; }, exitWalkingView: () => { if (walkingView) setWalkingView(false); }, fps: () => FPS, setQuality, quality: () => quality, rebuildNames: () => { buildRoomLabels(); }, setTod: (k) => { todPick = k; setTod(k === 'now' ? todNowDoha() : k, true); todUI(); } };
 }
 
 // ---------------------------------------------------------------- switch between the realistic office and the classic drawing

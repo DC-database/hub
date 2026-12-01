@@ -57,10 +57,13 @@
         root.id = 'iba-desk'; root.hidden = true; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'My Desk');
         root.innerHTML = '<div class="ibd-top"><div class="ibd-title"><b>My Desk</b><span class="ibd-hello"></span></div>' +
             '<div class="ibd-ctl"><button type="button" data-d="iris" class="ibd-iris" title="Open IRIS">IRIS</button><button type="button" data-d="refresh">Refresh</button>' +
-            '<button type="button" data-d="office" class="ibd-office">View the office</button><button type="button" data-d="close" class="ibd-x">Close</button></div></div>' +
+            '<button type="button" data-d="invoice-monitor" class="ibd-invoice-monitor" hidden>Open Invoice System</button><button type="button" data-d="office" class="ibd-office">View the office</button><button type="button" data-d="close" class="ibd-x">Close</button></div></div>' +
             '<div class="ibd-tiles" hidden></div><div class="ibd-body"></div><div class="ibd-toast" aria-live="polite"></div>';
         document.body.appendChild(root);
-        root.addEventListener('click', onClick);
+        root.addEventListener('click', (event) => {
+            if (event.target.closest('[data-d="invoice-monitor"]')) window.ibaOfficeOpenInvoiceMonitor?.();
+            else onClick(event);
+        });
         root.addEventListener('change', onChange);
         document.addEventListener('keydown', (e) => { if (!root.hidden && e.key === 'Escape' && !document.body.classList.contains('iba-ai-acting')) close(); });
         return root;
@@ -291,6 +294,7 @@
         S.inOffice = !!opts.inOffice;
         root.classList.toggle('is-phone', isPhone());
         root.classList.toggle('in-office', S.inOffice);
+        root.querySelector('.ibd-invoice-monitor').hidden = !S.inOffice || !window.ibaOfficeOpenInvoiceMonitor;
         root.querySelector('.ibd-office').hidden = S.inOffice || (isPhone() && !isSuper()); // the guest office is PC only (p172)
         root.hidden = false; document.body.classList.add('iba-desk-on');
         if (S.at) paint();
