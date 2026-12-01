@@ -1983,7 +1983,7 @@ function toggleArmourCue() {
   player.querySelector('button').addEventListener('click', stopArmourCue);
   office.append(player);
   armourCue = player;
-  player.querySelector('iframe').src = 'https://www.youtube-nocookie.com/embed/pOfBdvuky1s?autoplay=1&start=15&end=40&playsinline=1';
+  player.querySelector('iframe').src = 'https://www.youtube-nocookie.com/embed/pOfBdvuky1s?autoplay=1&start=15&playsinline=1';
 }
 function buildIrwinArmour(xf) {
   armourHit = new THREE.Mesh(new THREE.BoxGeometry(.76, 1.65, .59),
