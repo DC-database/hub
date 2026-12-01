@@ -1705,6 +1705,51 @@ async function buildIrisReportPdf(report) {
   await finishPage();
   return pdf.save();
 }
+function drawingRevisionEvidence(fileName, text) {
+  const base = fileName.replace(/\.pdf$/i, '');
+  const fileNumber = base.match(/(?:^|[\s_])([A-Z0-9]+(?:-[A-Z0-9]+){0,8}-\d{2,})(?=$|[\s_])/i)?.[1];
+  const numbers = new Set(Array.from(text.matchAll(/\b(?:drawing|sheet)\s+(?:no\.?|number|id)\s*[:#]?\s*([A-Z0-9]+(?:[-./][A-Z0-9]+)*)/gi),
+    match => match[1].toUpperCase()).filter(value => /\d/.test(value)));
+  if (fileNumber) numbers.add(fileNumber.toUpperCase());
+  const fromName = base.match(/(?:^|[\s_-])rev(?:ision)?[ ._-]*([A-Z]?\d{1,3}|[A-Z])(?:$|[\s_-])/i)?.[1];
+  const fromText = new Set(Array.from(text.matchAll(/\brev(?:ision)?[.\s:_-]+([A-Z]?\d{1,3}|[A-Z])\b/gi), match => match[1].toUpperCase()));
+  // An explicit filename revision can identify an issue when the title block lists the revision history.
+  if (fromName && fromText.size > 0 && !fromText.has(fromName.toUpperCase())) {
+    return { number: numbers.size === 1 ? [...numbers][0] : '', revision: '', problem: 'Filename and PDF revision text differ' };
+  }
+  return {
+    number: numbers.size === 1 ? [...numbers][0] : '',
+    revision: fromName?.toUpperCase() || (fromText.size === 1 ? [...fromText][0] : ''),
+    problem: numbers.size > 1 ? 'Conflicting drawing numbers' : ''
+  };
+}
+function drawingRegisterLines(records) {
+  const groups = new Map(), unclear = [];
+  for (const record of records) {
+    if (!record.number || !record.revision || record.problem) { unclear.push(record); continue; }
+    if (!groups.has(record.number)) groups.set(record.number, []);
+    groups.get(record.number).push(record);
+  }
+  const rank = revision => {
+    const numeric = /^([A-Z]?)(\d+)$/.exec(revision);
+    return numeric ? [numeric[1] + '#', Number(numeric[2])] : ['letters', revision.charCodeAt(0)];
+  };
+  const report = [`Drawing revision register · ${records.length} PDFs checked`, `${groups.size} drawing numbers with readable revision evidence · ${unclear.length} files need review`];
+  for (const [number, files] of [...groups].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))) {
+    const family = new Set(files.map(file => rank(file.revision)[0]));
+    files.sort((a, b) => rank(b.revision)[1] - rank(a.revision)[1]);
+    const tied = files.filter(file => rank(file.revision)[1] === rank(files[0].revision)[1]);
+    const latest = family.size === 1 && tied.length === 1 ? 'Latest found: Rev ' + files[0].revision :
+      'Review needed: duplicate latest revision or mixed revision formats';
+    report.push('', number + ' · ' + latest);
+    for (const file of files) report.push('  Rev ' + file.revision + ' · ' + file.path);
+  }
+  if (unclear.length) {
+    report.push('', 'Needs review');
+    for (const file of unclear) report.push('  ' + file.path + ' · ' + (file.problem || 'Drawing number or revision could not be confirmed'));
+  }
+  return report;
+}
 function openIrisWorkspace() {
   if (root.hidden || !isSuperNow() || GUEST || document.getElementById('iba-office-iris-workspace')) return;
   const dialog = document.createElement('dialog');
@@ -1715,12 +1760,13 @@ function openIrisWorkspace() {
     <label>Files <input type="file" multiple accept=".pdf,.csv,.txt,.png,.jpg,.jpeg,.webp"></label>
     <label>Folder <input type="file" webkitdirectory multiple></label>
     <label>Search phrase <input type="search" placeholder="Drawing number, door, window…"></label>
-    <div><button type="button" data-review disabled>Search files</button> <button type="button" data-export disabled>Download PDF</button></div>
+    <div><button type="button" data-review disabled>Search files</button> <button type="button" data-drawings disabled>Drawing revision report</button> <button type="button" data-export disabled>Download PDF</button></div>
     <p role="status"></p><div class="iba-iris-browser" hidden><nav aria-label="Matching folders and files"></nav><section aria-label="File preview"></section></div>
     <details><summary>Report details</summary><pre hidden></pre></details>`;
   root.appendChild(dialog);
   const [filesInput, folderInput, query] = dialog.querySelectorAll('input');
   const review = dialog.querySelector('[data-review]');
+  const drawings = dialog.querySelector('[data-drawings]');
   const download = dialog.querySelector('[data-export]');
   const status = dialog.querySelector('[role="status"]');
   const output = dialog.querySelector('pre');
@@ -1806,13 +1852,14 @@ function openIrisWorkspace() {
     files = Array.from(input.files);
     showFileResults([]);
     review.disabled = !files.length;
+    drawings.disabled = !files.some(file => /\.pdf$/i.test(file.name));
     download.disabled = true;
     output.hidden = true;
     status.textContent = `${files.length} files selected.`;
   });
   dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => { clearPreview(); dialog.remove(); }, { once: true });
-  review.addEventListener('click', async () => {
+  async function reviewFiles(drawingMode) {
     const phrase = query.value.trim().toLowerCase();
     const terms = phrase.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
     const matches = value => terms.length > 0 && terms.every(term => value.toLowerCase().includes(term));
@@ -1820,9 +1867,11 @@ function openIrisWorkspace() {
     const namedFiles = new Set(named);
     const found = new Set(terms.length ? named : files);
     showFileResults([]);
-    const selection = [...named, ...files.filter(file => !namedFiles.has(file))].slice(0, 30);
+    const candidates = drawingMode ? files.filter(file => /\.pdf$/i.test(file.name)) : [...named, ...files.filter(file => !namedFiles.has(file))];
+    const selection = candidates.slice(0, 30);
+    const drawingRecords = [];
     for (const input of [filesInput, folderInput, query]) input.disabled = true;
-    review.disabled = download.disabled = true;
+    review.disabled = drawings.disabled = download.disabled = true;
     output.hidden = true;
     const report = [`IRIS file review · ${selection.length} of ${files.length} selected files`, phrase && `Search: ${query.value.trim()}`].filter(Boolean);
     if (terms.length) {
@@ -1835,7 +1884,11 @@ function openIrisWorkspace() {
       if (!dialog.open) return;
       status.textContent = `Reading ${file.name}…`;
       report.push('', file.webkitRelativePath || file.name);
-      if (file.size > 25 * 1024 * 1024) { report.push('  Skipped: larger than 25 MB.'); continue; }
+      if (file.size > 25 * 1024 * 1024) {
+        report.push('  Skipped: larger than 25 MB.');
+        if (drawingMode) drawingRecords.push({ path: pathOf(file), problem: 'Larger than 25 MB' });
+        continue;
+      }
       try {
         let contents = '', pages = 0;
         if (/\.pdf$/i.test(file.name)) {
@@ -1853,6 +1906,8 @@ function openIrisWorkspace() {
         } else if (/\.(csv|txt)$/i.test(file.name)) {
           contents = await file.text();
         } else { report.push('  Skipped: unsupported file type.'); continue; }
+        if (drawingMode) drawingRecords.push({ path: pathOf(file),
+          ...drawingRevisionEvidence(file.name, contents.slice(0, 200000)) });
         if (matches(contents.slice(0, 200000))) found.add(file);
         if (!contents.trim()) { report.push('  No readable text found. A scanned PDF may need OCR.'); continue; }
         const source = (file.name + ' ' + contents).slice(0, 200000);
@@ -1866,19 +1921,28 @@ function openIrisWorkspace() {
         }
       } catch (error) {
         report.push('  Could not read this file.');
+        if (drawingMode) drawingRecords.push({ path: pathOf(file), problem: 'Could not read PDF' });
         console.warn('IRIS file review', error);
       }
     }
     if (!dialog.open) return;
+    if (drawingMode) {
+      report.splice(0, report.length, ...drawingRegisterLines(drawingRecords),
+        '', `Scope: ${selection.length} of ${candidates.length} PDFs; up to 50 pages and 200,000 characters per file. Latest means latest among the selected evidence. Scans may need OCR.`);
+    }
     output.textContent = report.join('\n');
     output.hidden = false;
-    showFileResults([...found]);
-    status.textContent = found.size ? `${found.size} files found. Open a folder to view them.` : 'No matching files in the checked names or readable text.';
+    if (drawingMode) output.closest("details").open = true;
+    showFileResults(drawingMode ? selection : [...found]);
+    status.textContent = drawingMode ? 'Drawing register ready. Select a PDF to verify the source.' : found.size ? `${found.size} files found. Open a folder to view them.` : 'No matching files in the checked names or readable text.';
     for (const input of [filesInput, folderInput, query]) input.disabled = false;
     review.disabled = download.disabled = false;
-  });
+    drawings.disabled = !files.some(file => /\.pdf$/i.test(file.name));
+  }
+  review.addEventListener('click', () => reviewFiles(false));
+  drawings.addEventListener('click', () => reviewFiles(true));
   download.addEventListener('click', async () => {
-    download.disabled = review.disabled = filesInput.disabled = folderInput.disabled = true;
+    download.disabled = review.disabled = drawings.disabled = filesInput.disabled = folderInput.disabled = true;
     status.textContent = 'Preparing PDF…';
     try {
       const bytes = await buildIrisReportPdf(output.textContent);
@@ -1892,6 +1956,7 @@ function openIrisWorkspace() {
       status.textContent = 'Could not export PDF. ' + (error.message || 'Try again.');
     } finally {
       download.disabled = review.disabled = filesInput.disabled = folderInput.disabled = false;
+      drawings.disabled = !files.some(file => /\.pdf$/i.test(file.name));
     }
   });
   dialog.showModal();
@@ -3479,6 +3544,10 @@ function closeLoungeJukebox() {
   panel.cleanup();
   panel.remove();
 }
+function loungeSpotifySource(value) {
+  const match = /^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|album|playlist|artist)\/([A-Za-z0-9]{22})(?:[?#].*)?$/i.exec(value);
+  return match ? { kind: match[1].toLowerCase(), id: match[2] } : null;
+}
 function openLoungeJukebox() {
   if (root.hidden || Q('.iba-off-jukebox')) return;
   const lifetime = new AbortController();
@@ -3487,7 +3556,7 @@ function openLoungeJukebox() {
   dialog.className = 'iba-off-jukebox';
   dialog.setAttribute('aria-label', 'Lounge jukebox');
   dialog.innerHTML = '<header><h3>Lounge jukebox</h3><button type="button" data-minimize aria-label="Minimize Jukebox" aria-pressed="false">−</button><button type="button" data-close aria-label="Close Jukebox">×</button></header>' +
-    '<nav aria-label="Music genre"></nav><form><label>Artist, song or YouTube link <input type="search" required></label><button type="submit">Find</button></form>' +
+    '<nav aria-label="Music genre"></nav><form><label>Artist, song or music link <input type="search" required></label><button type="submit">Find</button></form>' +
     '<div data-results aria-live="polite"></div><iframe hidden title="Lounge jukebox" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
   const player = dialog.querySelector('iframe');
   const controls = dialog.querySelector('nav');
@@ -3496,6 +3565,7 @@ function openLoungeJukebox() {
   function play(label, video, options = {}) {
     window.ibaOfficeStopArmourCue?.();
     for (const option of controls.children) option.setAttribute('aria-pressed', String(option.textContent === label));
+    dialog.classList.remove('is-spotify');
     const url = new URL('https://www.youtube-nocookie.com/embed/' + video);
     url.searchParams.set('autoplay', '1');
     url.searchParams.set('playsinline', '1');
@@ -3526,6 +3596,17 @@ function openLoungeJukebox() {
     results.replaceChildren();
     const query = form.querySelector('input').value.trim();
     if (!query) return;
+    const spotify = loungeSpotifySource(query);
+    if (spotify) {
+      window.ibaOfficeStopArmourCue?.();
+      for (const option of controls.children) option.setAttribute('aria-pressed', 'false');
+      dialog.classList.add('is-spotify');
+      player.title = 'Spotify · ' + spotify.kind;
+      player.hidden = false;
+      player.src = 'https://open.spotify.com/embed/' + spotify.kind + '/' + spotify.id;
+      clampPosition();
+      return;
+    }
     const source = loungeYouTubeSource(query);
     if (source) {
       play(source.list ? 'Playlist' : 'Song', source.video,
@@ -3544,7 +3625,7 @@ function openLoungeJukebox() {
         results.append(button);
       }
     }
-    if (!results.children.length) results.textContent = 'No match in the built-in tracks. Paste a YouTube song or playlist link.';
+    if (!results.children.length) results.textContent = 'No match in the built-in tracks. Paste a YouTube or Spotify link.';
   });
   const minimize = dialog.querySelector('[data-minimize]');
   function place(x, y) {

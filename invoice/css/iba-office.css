@@ -453,3 +453,7 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-office .iba-off-jukebox{border-top-left-radius:23px;border-top-right-radius:23px;border-color:#bd884e;background:linear-gradient(135deg,#362119,#16171b 66%);box-shadow:inset 0 0 0 2px #67422b,0 12px 28px #0007}
 .iba-off-jukebox header{border-bottom:1px solid #7b5735;padding-bottom:6px;margin-bottom:8px}
 .iba-off-jukebox header h3{color:#ffe0b0}
+
+#iba-office .iba-off-jukebox.is-spotify{width:min(324px,100vw)}
+.iba-off-jukebox.is-spotify iframe:not([hidden]){height:352px;min-height:0;aspect-ratio:auto}
+.iba-off-jukebox.is-spotify.is-compact iframe:not([hidden]){height:152px}
