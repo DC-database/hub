@@ -299,7 +299,9 @@
     const PHONE_NO = 'On the phone the assistant searches, tracks, reminds and messages (and shows Now brief). Batch Entry, new invoices, reports and downloads are on the computer.';
     function allowed() {
         const b = document.body;
-        if (!b || !(b.classList.contains('iba-shell-on') || b.classList.contains('iba-phone'))) return false;
+        const office = document.getElementById('iba-office');
+        const inOffice = b?.classList.contains('iba-office-on') && office && !office.hidden;
+        if (!b || !(inOffice || b.classList.contains('iba-shell-on') || b.classList.contains('iba-phone'))) return false;
         if (!myName()) return false;
         readAudience();
         if (isSuper()) return true;

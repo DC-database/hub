@@ -968,8 +968,11 @@ function furnish() {
   [[6, 4.6], [8.4, 4.6], [6, 6.8], [8.4, 6.8]].forEach(([x, z], i) =>
     movableFurniture('cafe-' + i, 'Café table and chairs ' + (i + 1), x, z, () => roundTable(x, z, .42, 3, M.fabricWarm)));
   [[-10.3, 1], [8.75, -.18], [-10.3, 6.4], [10.3, 6.4], [-4.6, -.45], [4.85, .45]].forEach(([x, z], i) =>
-    movableFurniture('hall-planter-' + i, 'Hall planter ' + (i + 1), x, z,
-      () => i < 4 ? planter(X(x, z, PI / 2), .9, .9, .55, 1.4) : planter(X(x, z), 1.4, .45, .55, 1)));
+    {
+      if (i === 1 || i === 5) return;
+      movableFurniture('hall-planter-' + i, 'Hall planter ' + (i + 1), x, z,
+        () => i < 4 ? planter(X(x, z, PI / 2), .9, .9, .55, 1.4) : planter(X(x, z), 1.4, .45, .55, 1));
+    });
   waterCooler(X(-12.5, -7.6));
 }
 
@@ -1425,7 +1428,7 @@ function placeWalker(w, dt) {
   w.p.root.updateMatrixWorld(true); pose(w.p, 'walk', ph);
 }
 
-/* ---------- robot (Rina) ---------- */
+/* ---------- roaming Information robot ---------- */
 let robot;
 function makeRobot() {
   const g = new THREE.Group();
@@ -1438,8 +1441,16 @@ function makeRobot() {
   const tray = new THREE.Mesh(new THREE.BoxGeometry(.32, .02, .22), M.metalDark); tray.position.set(0, .72, .2); g.add(tray);
   const doc = new THREE.Mesh(new THREE.BoxGeometry(.21, .03, .15), M.paperW); doc.position.set(0, .745, .2); g.add(doc);
   const hit = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, 1.3, 8), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = .65; g.add(hit); hit.userData.person = 'Info robot';
-  PEOPLE['Info robot'] = { role: 'Kiosk · search window for anyone at the desk', room: 'Information', open: 0, kiosk: true };
-  g.position.set(.68, 0, HZ - .22); g.scale.setScalar(1.25); g.rotation.y = -.18; scene.add(g); robot = { g, head, hit };
+  PEOPLE['Info robot'] = { role: 'Information · search records', room: 'Information', open: 0, kiosk: true };
+  g.scale.setScalar(1.25); scene.add(g); robot = { g, hit };
+  stepInformationRobot(0);
+}
+
+function stepInformationRobot(time) {
+  const angle = time * .21;
+  const radius = 2.8;
+  robot.g.position.set(Math.cos(angle) * radius, .01 + Math.sin(time * 2) * .01, HZ + Math.sin(angle) * radius);
+  robot.g.rotation.y = -angle;
 }
 
 /* ---------- sun through the day ---------- */
@@ -1687,7 +1698,7 @@ let MODELS = null, G = null; // G = the app's state (ibaOffice3DState())
 let informationChair = null, informationAttendant = null;
 function seatInformationAttendant() {
   if (!informationChair) return;
-  const attendant = makeCuteBot('Information attendant', { bot: 0x3888a0 });
+  const attendant = makeCuteBot('Information attendant', { bot: 0xd92e3d });
   attendant.pose = 'type';
   attendant.hit.userData.person = 'Info robot';
   seat(attendant, informationChair);
@@ -1843,7 +1854,7 @@ function stepCabs() {
 }
 // room names: the app's names (Setup can rename rooms) on the sample's plates
 const ROOMLAB = [];
-let irisOrb, irisRotor, irisHit;
+let irisOrb, irisRotor, irisParticles, irisHit;
 const IRIS_POSITION = V(7.55, 1.65, -.30);
 function openArchiveIris() {
   window.ibaOfficeOpenIris?.();
@@ -1858,9 +1869,9 @@ function buildArchiveIris() {
     map: tex(cnv(128, 128, (ctx, w) => {
       const center = w / 2;
       const shade = ctx.createRadialGradient(center, center, 0, center, center, center);
-      shade.addColorStop(0, 'rgba(43,19,12,.86)');
-      shade.addColorStop(.65, 'rgba(60,23,10,.72)');
-      shade.addColorStop(1, 'rgba(80,30,10,0)');
+      shade.addColorStop(0, 'rgba(26,72,108,.66)');
+      shade.addColorStop(.65, 'rgba(60,135,185,.48)');
+      shade.addColorStop(1, 'rgba(100,185,230,0)');
       ctx.fillStyle = shade;
       ctx.fillRect(0, 0, w, w);
     })), transparent: true, depthWrite: false, toneMapped: false
@@ -1912,6 +1923,31 @@ function buildArchiveIris() {
   glow.scale.set(1.55, 1.55, 1);
   glow.renderOrder = 2;
   irisOrb.add(glow);
+  const dots = [];
+  for (let i = 0; i < 44; i++) {
+    const y = 1 - 2 * (i + .5) / 44;
+    const angle = i * PI * (3 - Math.sqrt(5));
+    const radius = .66 + .12 * ((i * 17) % 11) / 10;
+    const ring = Math.sqrt(1 - y * y) * radius;
+    dots.push(Math.cos(angle) * ring, y * radius, Math.sin(angle) * ring);
+  }
+  const dotGeometry = new THREE.BufferGeometry();
+  dotGeometry.setAttribute('position', new THREE.Float32BufferAttribute(dots, 3));
+  const dotTexture = tex(cnv(32, 32, (ctx, w) => {
+    const center = w / 2;
+    const gradient = ctx.createRadialGradient(center, center, 0, center, center, center);
+    gradient.addColorStop(0, '#fff');
+    gradient.addColorStop(.45, '#fff');
+    gradient.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, w, w);
+  }));
+  irisParticles = new THREE.Points(dotGeometry, new THREE.PointsMaterial({
+    map: dotTexture, color: 0xff303e, size: .042, opacity: .92,
+    transparent: true, depthWrite: false, toneMapped: false
+  }));
+  irisParticles.renderOrder = 4;
+  irisOrb.add(irisParticles);
   irisHit = new THREE.Mesh(new THREE.SphereGeometry(.69, 12, 8), new THREE.MeshBasicMaterial({ visible: false }));
   irisHit.userData.iris = true;
   irisOrb.add(irisHit);
@@ -2122,8 +2158,9 @@ function frame(t, state) {
   cuteTick(tAcc); wowTick(dt, tAcc); todTick(dt);
   irisOrb.position.y = IRIS_POSITION.y + Math.sin(tAcc * 1.2) * .035;
   irisRotor.rotation.set(Math.sin(tAcc * .26) * .18, tAcc * .24, .12);
+  irisParticles.rotation.set(tAcc * .16, -tAcc * .38, .22);
   for (let i = 0; i < people.length; i++) { const p = people[i]; if (p.pose !== 'walk' && p.pose !== 'stand' && p.root.visible && ((Math.floor(tAcc * 10) + i) % 3 === 0)) pose(p, p.pose, tAcc * .6 + i * 1.7); }
-  if (robot) { robot.g.position.y = Math.sin(tAcc * 2) * .01; robot.head.rotation.y = Math.sin(tAcc * .5) * .5; }
+  if (robot) stepInformationRobot(tAcc);
   if (walkingView) followMyAvatar(dt); else controls.update();
   composer.render(); updateLabs();
 }
