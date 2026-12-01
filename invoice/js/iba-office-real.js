@@ -653,6 +653,7 @@ function monitor(xf, k = 0, wide = .56, owner) {
     hit.position.copy(xf.world(0, .9 + wide * .3, 0));
     hit.quaternion.setFromRotationMatrix(xf.m);
     hit.userData.monitorOwner = owner;
+    hit.userData.monitorPosition = xf.world(0, 0, 0);
     scene.add(hit);
     deskMonitorHits.push(hit);
   }
@@ -2162,8 +2163,20 @@ function followApp() {
 const pick = new THREE.Raycaster(); let pdown = null;
 function hitsAt(e) { const r = canvas.getBoundingClientRect(); pick.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
   const objs = [...people.filter((p) => p.root.visible).map((p) => p.hit), robot && robot.hit, informationAttendant?.hit, irisHit, armourHit, ...deskMonitorHits, ...cabHits].filter(Boolean); return pick.intersectObjects(objs, false); }
+function ownsMonitor(monitor) {
+  const me = myRealAvatar();
+  if (!me || !monitor.monitorOwner) return false;
+  const name = (value) => String(value || '').trim().toLowerCase();
+  const owner = name(monitor.monitorOwner);
+  if (owner === name(me.name) || owner === name(me.full)) return true;
+  if (owner === 'irwin' && me.room === 'me') return true;
+  const seat = ACT.get(me)?.seat?.s;
+  return !!seat?.drawer && seat.drawer.distanceTo(monitor.monitorPosition) < 1.1;
+}
 function onPick(e, wheel = false) {
-  const h = hitsAt(e)[0];
+  const hits = hitsAt(e);
+  const ownMonitor = !wheel && hits.find(({ object }) => ownsMonitor(object.userData));
+  const h = hits[0]?.object.userData.cab && ownMonitor ? ownMonitor : hits[0];
   if (realBuild) {
     const hit = pick.intersectObjects(movable.map((item) => item.group), true)[0];
     if (hit && !wheel) selectRealFurniture(movable.find((item) => item.group === hit.object.parent));
@@ -2171,8 +2184,7 @@ function onPick(e, wheel = false) {
   }
   if (!h) return false; const u = h.object.userData;
   if (u.monitorOwner) {
-    const me = myRealAvatar();
-    if (!wheel && me && String(me.name).toLowerCase() === String(u.monitorOwner).toLowerCase()) {
+    if (!wheel && ownsMonitor(u)) {
       clearWalkingKeys();
       window.ibaOfficeOpenInvoiceMonitor?.();
     }

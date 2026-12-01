@@ -1478,7 +1478,7 @@ function openAdminTasks(name) {
 let invoiceViewBack = null;
 function returnFromInvoiceMonitor() {
   if (!invoiceViewBack) return;
-  invoiceViewBack.remove();
+  invoiceViewBack.parentElement.remove();
   invoiceViewBack = null;
   root.classList.remove('iba-off-monitor-open');
   document.body.classList.add('iba-office-on');
@@ -1490,12 +1490,15 @@ function openInvoiceMonitor() {
   hidePop();
   root.classList.add('iba-off-monitor-open');
   document.body.classList.remove('iba-office-on');
+  const frame = document.createElement('div');
+  frame.className = 'iba-off-monitor-frame';
   invoiceViewBack = document.createElement('button');
   invoiceViewBack.type = 'button';
   invoiceViewBack.className = 'iba-off-monitor-back';
   invoiceViewBack.textContent = 'Back to Office';
   invoiceViewBack.addEventListener('click', returnFromInvoiceMonitor);
-  document.body.appendChild(invoiceViewBack);
+  frame.appendChild(invoiceViewBack);
+  document.body.appendChild(frame);
   invoiceViewBack.focus();
 }
 window.ibaOfficeOpenInvoiceMonitor = openInvoiceMonitor;
@@ -1768,8 +1771,8 @@ document.addEventListener('keydown', (e) => {
   if (root.hidden || e.key !== 'Escape' || e.defaultPrevented) return;
   if (document.querySelector('dialog[open]') || window.ibaDesk?.isOpen()) return;
   if (invoiceViewBack) {
-    const modal = document.querySelector('[aria-modal="true"]:not([hidden]), .modal.show');
-    if (modal?.getClientRects().length) return;
+    const modals = document.querySelectorAll('[aria-modal="true"]:not([hidden]), .modal.show');
+    if ([...modals].some(modal => modal.getClientRects().length && getComputedStyle(modal).visibility === 'visible')) return;
     returnFromInvoiceMonitor();
   } else if (!Q('.iba-off-pop').hidden) hidePop();
   else window.ibaOfficeReal?.api()?.exitWalkingView();
