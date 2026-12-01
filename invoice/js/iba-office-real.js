@@ -1648,7 +1648,7 @@ document.addEventListener('keydown', (event) => {
   if (!walkingView || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
   const office = document.getElementById('iba-office');
   if (!office || office.hidden || !office.classList.contains('iba-real') || office.querySelector('dialog[open], .iba-off-pop:not([hidden])')) return;
-  if (event.target.closest?.('input,textarea,select,button,[contenteditable]')) return;
+  if (event.target.closest?.('input,textarea,select,[contenteditable]')) return;
   const key = event.key.toLowerCase();
   if (!['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright'].includes(key)) return;
   const me = myRealAvatar(), avatar = me && ACT.get(me)?.p.root;
@@ -1687,7 +1687,7 @@ let MODELS = null, G = null; // G = the app's state (ibaOffice3DState())
 let informationChair = null, informationAttendant = null;
 function seatInformationAttendant() {
   if (!informationChair) return;
-  const attendant = makePerson('Information attendant', MODELS, { g: 'm', tint: 0x253643 });
+  const attendant = makeCuteBot('Information attendant', { bot: 0x3888a0 });
   attendant.pose = 'type';
   attendant.hit.userData.person = 'Info robot';
   seat(attendant, informationChair);

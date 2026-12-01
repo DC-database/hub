@@ -666,10 +666,14 @@ function todayQ() { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'A
 function markWalkInToday() { try { localStorage.setItem('iba-office-in-v1', todayQ()); } catch (_) {} }
 function applyPresence(quiet) {
   const closed = officeClosed();
-  if (closed && !closedLogged && staff.some((p) => p.inside)) { closedLogged = true; log('6:00 PM · The office is closed. Everyone went home.'); }
+  const overtime = closed && !GUEST && isSuperNow();
+  if (closed && !closedLogged && (overtime || staff.some(p => p.inside))) {
+    closedLogged = true;
+    log(overtime ? 'After hours · You are in AI Office on overtime.' : 'After hours · The office is closed.');
+  }
   if (!closed) closedLogged = false;
   staff.forEach((p) => {
-    const on = isOnline(p) && !closed;
+    const on = isOnline(p) && (!closed || (p.me && overtime));
     if (p.inside === undefined) {   // first look: people already in stay at their desk; you walk in once a day
       p.inside = on; p.hidden = !on || awayHides(p);
       if (on && p.me && !awayHides(p)) { let seen = ''; try { seen = localStorage.getItem('iba-office-in-v1') || ''; } catch (_) {} if (seen !== todayQ()) { markWalkInToday(); walkIn(p); } }
@@ -2337,7 +2341,8 @@ function av(name, c, letter) { const u = faceUrl(name); return `<span class="iba
 function meHead() {
   const m = staff.find((p) => p.me); if (!m) return '';
   const u = faceUrl('@me'), a = awayOf(m), r = ROOMS.find((q) => q.id === m.room);
-  const where = a ? awayText(a) : m.inside === false ? 'Not in yet' : 'At your desk' + (r ? ' · ' + roomName(r) : '');
+  const where = (officeClosed() && isSuperNow() ? 'Overtime · ' : '') +
+    (a ? awayText(a) : m.inside === false ? 'Not in yet' : 'At your desk' + (r ? ' · ' + roomName(r) : ''));
   return `<div class="iba-off-me"><button type="button" class="iba-off-port" data-bt="look" title="Change your character" aria-label="Change your character">${u ? `<img src="${u}" alt="">` : '<b>' + esc(String(m.name || 'I')[0]) + '</b>'}</button>
     <div><h4>${esc(m.full || m.name || 'You')} <small>Your world · Super Admin</small></h4><span class="iba-off-live"><i></i>${esc(where)}</span>
     <div class="iba-off-acts"><button type="button" class="iba-off-sm" data-bt="desk">My desk</button></div></div></div>`;
