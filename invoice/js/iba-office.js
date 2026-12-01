@@ -3459,19 +3459,30 @@ function openLoungeJukebox() {
   const dialog = document.createElement('dialog');
   dialog.className = 'iba-off-jukebox';
   dialog.setAttribute('aria-label', 'Lounge jukebox');
-  dialog.innerHTML = '<header><h3>Lounge jukebox</h3><button type="button">Close</button></header><p>Choose what to play on YouTube Music.</p>';
-  const links = document.createElement('nav');
-  for (const [label, query] of [['Pop', 'pop hits'], ['Rock', 'rock classics'], ['OPM', 'Original Pilipino Music OPM hits']]) {
-    const link = document.createElement('a');
-    link.href = 'https://music.youtube.com/search?q=' + encodeURIComponent(query);
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.textContent = label;
-    link.addEventListener('click', () => dialog.close());
-    links.append(link);
+  dialog.innerHTML = '<header><h3>Lounge jukebox</h3><button type="button" data-close>Close</button></header>' +
+    '<nav aria-label="Music genre"></nav><iframe hidden title="Lounge jukebox" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+  const player = dialog.querySelector('iframe');
+  const controls = dialog.querySelector('nav');
+  for (const [label, videos] of [
+    ['Pop', 'kJQP7kiw5Fk,09R8_2nJtjg'],
+    ['Rock', 'fJ9rUzIMcZQ,btPJPFnesV4'],
+    ['OPM', 'EzjhC7LLfK8,o8keaeukpLY']
+  ]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.setAttribute('aria-pressed', 'false');
+    button.addEventListener('click', () => {
+      window.ibaOfficeStopArmourCue?.();
+      for (const option of controls.children) option.setAttribute('aria-pressed', String(option === button));
+      const [first, ...rest] = videos.split(',');
+      player.title = 'Lounge jukebox · ' + label;
+      player.hidden = false;
+      player.src = 'https://www.youtube-nocookie.com/embed/' + first + '?autoplay=1&playsinline=1&playlist=' + rest.join(',');
+    });
+    controls.append(button);
   }
-  dialog.append(links);
-  dialog.querySelector('button').addEventListener('click', () => dialog.close());
+  dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
   root.append(dialog);
   dialog.showModal();
