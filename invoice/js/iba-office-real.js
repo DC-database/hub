@@ -333,8 +333,10 @@ function placeFurniture(item) {
   item.group.updateMatrixWorld(true);
   item.bounds = item.base.clone().applyMatrix4(item.group.matrixWorld);
 }
+const LOUNGE_JUKEBOX = { x: -11.7, z: 9.43, width: .58, depth: .40 };
 function blocksRealFurniture(x, z) {
-  if (Math.abs(x + 5.6) < .17 && Math.abs(z - 15.15) < .29) return true;
+  const j = LOUNGE_JUKEBOX;
+  if (Math.abs(x - j.x) < j.width / 2 && Math.abs(z - j.z) < j.depth / 2) return true;
   if (x > -20.18 && x < -18.22 && z > 14.78 && z < 15.72) return true; // Irwin's desk
   if (x > -20.96 && x < -20.04 && z > 9.66 && z < 11.64) return true; // Irwin's sofa
   if (x > -20.58 && x < -18.4 && z > -15.6 && z < -14.66) return true; // MD desk
@@ -914,8 +916,8 @@ function furnishRoom(r) {
     return;
   }
   if (t === 'lounge') {
-    const jukebox = X(-5.6, 15.15, -PI / 2);
-    jukebox.box(.58, 1.1, .34, M.walnut, 0, 0, 0, .06);
+    const jukebox = X(LOUNGE_JUKEBOX.x, LOUNGE_JUKEBOX.z);
+    jukebox.box(LOUNGE_JUKEBOX.width, 1.1, .34, M.walnut, 0, 0, 0, .06);
     jukebox.box(.47, .37, .028, M.blackPlastic, 0, .64, .18, .012);
     jukebox.box(.39, .22, .03, M.led, 0, .76, .20, .01);
     jukebox.box(.40, .36, .028, M.metalDark, 0, .16, .18, .018);
@@ -1932,15 +1934,16 @@ function buildCabs() {
     const fx = f ? f.x + f.w / 2 - .5 : cab.at[0], fy = f ? f.y + f.d / 2 - .5 : cab.at[1]; const [x, z] = TW(fx, fy);
     const hit = new THREE.Mesh(new THREE.BoxGeometry(Math.max(1, f ? f.w : 1), 2.2, Math.max(1, f ? f.d : 1)), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(x, 1.1, z); hit.userData.cab = cab.id; scene.add(hit); cabHits.push(hit);
     const lab = document.createElement('div'); lab.className = 'cabn'; lab.hidden = true; labelsEl.appendChild(lab); CABS3.set(cab.id, { hit, lab, pos: new THREE.Vector3(x, 2.35, z), n: -1 }); });
-  const jukebox = new THREE.Mesh(new THREE.BoxGeometry(.4, 1.15, .62), new THREE.MeshBasicMaterial({ visible: false }));
-  jukebox.position.set(-5.6, .55, 15.15);
+  const j = LOUNGE_JUKEBOX;
+  const jukebox = new THREE.Mesh(new THREE.BoxGeometry(j.width, 1.15, j.depth), new THREE.MeshBasicMaterial({ visible: false }));
+  jukebox.position.set(j.x, .55, j.z);
   jukebox.userData.cab = 'lounge-jukebox';
   scene.add(jukebox); cabHits.push(jukebox);
   const music = document.createElement('button');
   music.type = 'button'; music.className = 'lab iba-real-info'; music.textContent = 'Jukebox';
   music.addEventListener('click', () => window.ibaOffice3DSelectCab?.('lounge-jukebox'));
   labelsEl.appendChild(music);
-  CABS3.set('lounge-jukebox', { hit: jukebox, lab: music, pos: V(-5.6, 1.18, 15.15), n: 0, always: true });
+  CABS3.set('lounge-jukebox', { hit: jukebox, lab: music, pos: V(j.x, 1.18, j.z), n: 0, always: true });
   if (window.ibaOfficeCanOpenHafizDrawer?.()) {
     const hit = new THREE.Mesh(new THREE.BoxGeometry(.68, .88, .72), new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.set(-4.55, .44, 9.88);
