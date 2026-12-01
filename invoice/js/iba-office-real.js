@@ -917,10 +917,30 @@ function furnishRoom(r) {
   }
   if (t === 'lounge') {
     const jukebox = X(LOUNGE_JUKEBOX.x, LOUNGE_JUKEBOX.z);
-    jukebox.box(LOUNGE_JUKEBOX.width, 1.1, .34, M.walnut, 0, 0, 0, .06);
-    jukebox.box(.47, .37, .028, M.blackPlastic, 0, .64, .18, .012);
-    jukebox.box(.39, .22, .03, M.led, 0, .76, .20, .01);
-    jukebox.box(.40, .36, .028, M.metalDark, 0, .16, .18, .018);
+    const arch = (radius, shoulder, bottom, depth, z, material) => {
+      const shape = new THREE.Shape();
+      shape.moveTo(-radius, bottom);
+      shape.lineTo(radius, bottom);
+      shape.lineTo(radius, shoulder);
+      shape.absarc(0, shoulder, radius, 0, PI, false);
+      shape.closePath();
+      jukebox.at(0, 0, z).geo(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 16 }), material);
+    };
+    arch(LOUNGE_JUKEBOX.width / 2, .82, .04, .33, -.17, M.walnut);
+    arch(.268, .82, .055, .022, .16, M.chrome);
+    arch(.248, .82, .078, .018, .182, M.led);
+    arch(.215, .82, .104, .014, .200, M.blackPlastic);
+    jukebox.box(.57, .07, .37, M.metalDark, 0, 0, 0, .025);
+    jukebox.box(.39, .31, .021, M.chrome, 0, .13, .218, .012);
+    jukebox.box(.35, .27, .014, M.metalDark, 0, .15, .231, .005);
+    for (let i = 0; i < 9; i++) jukebox.box(.33, .008, .008, M.chrome, 0, .17 + i * .028, .243);
+    jukebox.box(.36, .18, .02, M.brass, 0, .64, .220, .01);
+    jukebox.box(.32, .137, .014, M.blackPlastic, 0, .661, .234, .005);
+    for (let i = 0; i < 3; i++) {
+      jukebox.box(.28, .009, .006, M.led, 0, .69 + i * .029, .244);
+      jukebox.box(.048, .026, .012, M.chrome, (i - 1) * .085, .52, .232, .005);
+    }
+    jukebox.box(.27, .023, .01, M.brass, 0, .90, .218, .005);
     rug(X(-11, 14.4), 4.2, 3.0); sofa(X(-11, 16.35, PI), 3.0, M.fabricBlue); coffeeTable(X(-11, 14.5), false);
     armchair(X(-13.4, 14.5, PI / 2), M.fabric); { const c = X(-8.6, 14.5, -PI / 2); armchair(c, M.fabric); SEATS.push({ xf: c.at(0, 0, .04), who: 'Visitor', pose: 'sit' }); }
     tvUnit(X(-5.3, 13.0, -PI / 2), 1.7);

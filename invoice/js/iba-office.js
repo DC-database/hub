@@ -1613,6 +1613,7 @@ function openInvoiceMonitor() {
   if (root.hidden || invoiceViewBack) return;
   window.ibaDesk?.close();
   window.ibaOfficeStopArmourCue?.();
+  closeLoungeJukebox();
   hidePop();
   root.classList.add('iba-off-monitor-open');
   document.body.classList.remove('iba-office-on');
@@ -3445,6 +3446,7 @@ async function open() {
 }
 function close() {
   returnFromInvoiceMonitor();
+  closeLoungeJukebox();
   window.ibaOfficeStopArmourCue?.();
   try { if (window.ibaOfficeInfo) window.ibaOfficeInfo.close(); } catch (_) {} // p163
   hideGoMenu(); root.hidden = true; document.body.classList.remove('iba-office-on'); hidePop();
@@ -3455,7 +3457,7 @@ window.ibaOffice3DState = () => ({ gw: GW, gh: GH, rooms: ROOMS, walls: WALLS, f
 window.ibaOffice3DSelectKiosk = () => { if (GUEST) { const i = Q('.iba-off-mw-s input'); if (i) i.focus(); log('<b>Info desk</b>: type a PO, vendor or site in <b>Search my work</b>.'); return; } if (window.ibaOfficeInfo) { window.ibaOfficeInfo.open(); return; } btTab = 'bots'; btSel = 'ana'; paintBots(true); log('<b>Info desk</b>: type a vendor, PO or invoice no. and Ana shows where it is now.'); setTimeout(() => { const i = Q('.iba-off-ana input'); if (i) i.focus(); }, 80); };
 window.ibaOfficeCanOpenHafizDrawer = () => !GUEST && isSuperNow();
 const LOUNGE_TRACKS = {
-  Pop: [['kJQP7kiw5Fk', 'Luis Fonsi ft. Daddy Yankee', 'Despacito'], ['09R8_2nJtjg', 'Maroon 5', 'Sugar']],
+  Pop: [['kJQP7kiw5Fk', 'Luis Fonsi ft. Daddy Yankee', 'Despacito'], ['09R8_2nJtjg', 'Maroon 5', 'Sugar'], ['ffxKSjUwKdU', 'Ariana Grande', 'no tears left to cry'], ['1ekZEVeXwek', 'Ariana Grande', 'Into You']],
   Rock: [['fJ9rUzIMcZQ', 'Queen', 'Bohemian Rhapsody'], ['btPJPFnesV4', 'Survivor', 'Eye of the Tiger']],
   OPM: [['EzjhC7LLfK8', 'ABS-CBN Star Music', 'OPM Hits That Don’t Quit'], ['o8keaeukpLY', 'ABS-CBN Star Music', 'New PPop Playlist']]
 };
@@ -3471,12 +3473,20 @@ function loungeYouTubeSource(value) {
   if (video && !/^[A-Za-z0-9_-]{11}$/.test(video)) return null;
   return list || video ? { video, list } : null;
 }
+function closeLoungeJukebox() {
+  const panel = Q('.iba-off-jukebox');
+  if (!panel) return;
+  panel.cleanup();
+  panel.remove();
+}
 function openLoungeJukebox() {
   if (root.hidden || Q('.iba-off-jukebox')) return;
-  const dialog = document.createElement('dialog');
+  const lifetime = new AbortController();
+  const dialog = document.createElement('section');
+  dialog.cleanup = () => lifetime.abort();
   dialog.className = 'iba-off-jukebox';
   dialog.setAttribute('aria-label', 'Lounge jukebox');
-  dialog.innerHTML = '<header><h3>Lounge jukebox</h3><button type="button" data-close>Close</button></header>' +
+  dialog.innerHTML = '<header><h3>Lounge jukebox</h3><button type="button" data-minimize aria-label="Minimize Jukebox" aria-pressed="false">−</button><button type="button" data-close aria-label="Close Jukebox">×</button></header>' +
     '<nav aria-label="Music genre"></nav><form><label>Artist, song or YouTube link <input type="search" required></label><button type="submit">Find</button></form>' +
     '<div data-results aria-live="polite"></div><iframe hidden title="Lounge jukebox" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
   const player = dialog.querySelector('iframe');
@@ -3493,10 +3503,14 @@ function openLoungeJukebox() {
     player.title = 'Lounge jukebox · ' + label;
     player.hidden = false;
     player.src = url.href;
+    clampPosition();
   }
   function playGenre(genre, first) {
-    const ids = LOUNGE_TRACKS[genre].map(([id]) => id);
-    const options = { playlist: ids.filter(id => id !== first).join(',') };
+    const tracks = LOUNGE_TRACKS[genre];
+    const artist = tracks.find(([id]) => id === first)?.[1];
+    const queue = tracks.filter(([id]) => id !== first);
+    const ordered = [...queue.filter(([, performer]) => performer === artist), ...queue.filter(([, performer]) => performer !== artist)];
+    const options = { playlist: ordered.map(([id]) => id).join(',') };
     play(genre, first, options);
   }
   for (const [genre, tracks] of Object.entries(LOUNGE_TRACKS)) {
@@ -3532,10 +3546,39 @@ function openLoungeJukebox() {
     }
     if (!results.children.length) results.textContent = 'No match in the built-in tracks. Paste a YouTube song or playlist link.';
   });
-  dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  const minimize = dialog.querySelector('[data-minimize]');
+  function place(x, y) {
+    const left = Math.max(0, Math.min(x, innerWidth - dialog.offsetWidth));
+    const top = Math.max(0, Math.min(y, innerHeight - dialog.offsetHeight));
+    dialog.style.left = left + 'px';
+    dialog.style.top = top + 'px';
+  }
+  function clampPosition() {
+    const box = dialog.getBoundingClientRect();
+    place(box.left, box.top);
+  }
+  minimize.addEventListener('click', () => {
+    const compact = dialog.classList.toggle('is-compact');
+    minimize.setAttribute('aria-pressed', String(compact));
+    minimize.setAttribute('aria-label', compact ? 'Expand Jukebox' : 'Minimize Jukebox');
+    minimize.textContent = compact ? '+' : '−';
+    clampPosition();
+  });
+  const header = dialog.querySelector('header');
+  let drag = null;
+  header.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || event.target.closest('button')) return;
+    const box = dialog.getBoundingClientRect();
+    drag = { id: event.pointerId, x: event.clientX - box.left, y: event.clientY - box.top };
+    header.setPointerCapture(event.pointerId);
+  });
+  header.addEventListener('pointermove', (event) => {
+    if (drag?.id === event.pointerId) place(event.clientX - drag.x, event.clientY - drag.y);
+  });
+  header.addEventListener('lostpointercapture', () => { drag = null; });
+  dialog.querySelector('[data-close]').addEventListener('click', () => closeLoungeJukebox());
   root.append(dialog);
-  dialog.showModal();
+  window.addEventListener('resize', clampPosition, { signal: lifetime.signal });
 }
 window.ibaOffice3DSelectCab = (id) => { if (id === 'lounge-jukebox') return openLoungeJukebox(); if (id === 'hafiz-drawer') return openHafizDrawer(); const c = CABS.find((q) => q.id === id); if (c) openCab(c); };
 window.ibaOffice3DSelectPerson = (name) => { const p = people.find((q) => q.name === name); if (p) openPerson(p); };
