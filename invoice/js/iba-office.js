@@ -2993,6 +2993,7 @@ async function open() {
   if (!loadedAt || Date.now() - loadedAt > 120000) await loadData(); botsReport(); setTimeout(rinaCollect, 5000); setTimeout(() => setTick(), 8000);
 }
 function close() {
+  window.ibaOfficeStopArmourCue?.();
   try { if (window.ibaOfficeInfo) window.ibaOfficeInfo.close(); } catch (_) {} // p163
   hideGoMenu(); root.hidden = true; document.body.classList.remove('iba-office-on'); hidePop();
   running = false; cancelAnimationFrame(raf); timers.forEach(clearInterval); timers = []; presUnwatch(); try { ocClose(); ocUnwatchAll(); } catch (_) {}

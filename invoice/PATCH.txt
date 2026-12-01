@@ -3,6 +3,9 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 197 (01-Dec-2026)
+  The armour display plays an original 30-second cue on click.
+
 18.0.0 patch 196 (01-Dec-2026)
   Rafi prints running Per PO amounts. Sami uses Review, Save and Start.
   Move IRIS to the Irwin office and add animated wall displays.

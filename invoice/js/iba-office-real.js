@@ -1868,7 +1868,68 @@ const IRIS_POSITION = V(-20.16, 1.57, 12.95);
 function openIrwinIris() {
   window.ibaOfficeOpenIris?.();
 }
+let armourHit = null, armourCue = null;
+function stopArmourCue() {
+  if (!armourCue) return;
+  const cue = armourCue;
+  armourCue = null;
+  clearTimeout(cue.timer);
+  cue.audio.close().catch(() => {});
+}
+window.ibaOfficeStopArmourCue = stopArmourCue;
+async function toggleArmourCue() {
+  if (armourCue) { stopArmourCue(); return; }
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio) { window.ibaOfficeLog?.('This browser cannot play the armour cue.'); return; }
+  const audio = new Audio();
+  const cue = { audio, timer: 0 };
+  armourCue = cue;
+  try {
+    await audio.resume();
+    if (armourCue !== cue) return;
+    const start = audio.currentTime + .035, length = 30, beat = .5;
+    const master = audio.createGain();
+    master.gain.setValueAtTime(.18, start);
+    master.gain.setValueAtTime(.18, start + 28.5);
+    master.gain.linearRampToValueAtTime(0, start + length);
+    master.connect(audio.destination);
+    const note = (midi, offset, duration, level, type) => {
+      const oscillator = audio.createOscillator(), envelope = audio.createGain();
+      const at = start + offset;
+      oscillator.type = type;
+      oscillator.frequency.value = 440 * 2 ** ((midi - 69) / 12);
+      envelope.gain.setValueAtTime(.001, at);
+      envelope.gain.exponentialRampToValueAtTime(level, at + .025);
+      envelope.gain.exponentialRampToValueAtTime(.001, at + duration);
+      oscillator.connect(envelope).connect(master);
+      oscillator.start(at);
+      oscillator.stop(at + duration);
+    };
+    const roots = [38, 34, 41, 36];
+    const motif = [0, 7, 12, 10, 3, 7, 14, 12];
+    for (let i = 0; i < length / beat; i++) {
+      const at = i * beat;
+      const root = roots[Math.floor(i / 8) % roots.length];
+      note(root, at, .32, i % 4 === 0 ? .68 : .38, 'triangle');
+      if (i % 2 === 0) note(root + 12 + motif[(i / 2) % motif.length], at + .065, .38, .27, 'sawtooth');
+      if (i >= 16 && i % 4 === 2) note(root + 24 + motif[i % motif.length], at + .25, .18, .16, 'sine');
+    }
+    cue.timer = setTimeout(() => { if (armourCue === cue) stopArmourCue(); }, 30050);
+    window.ibaOfficeLog?.('Armour display cue playing. Click the suit again to stop.');
+  } catch (_) {
+    if (armourCue === cue) {
+      stopArmourCue();
+      window.ibaOfficeLog?.('The armour display cue could not play.');
+    }
+  }
+}
 function buildIrwinArmour(xf) {
+  armourHit = new THREE.Mesh(new THREE.BoxGeometry(.76, 1.65, .59),
+    new THREE.MeshBasicMaterial({ visible: false }));
+  armourHit.position.copy(xf.world(0, .83, 0));
+  armourHit.rotation.y = -PI / 2;
+  armourHit.userData.armour = true;
+  scene.add(armourHit);
   const shell = std({ color: 0x62273b, metalness: .74, roughness: .32 });
   const trim = std({ color: 0x8c887e, metalness: .72, roughness: .32 });
   const glow = new THREE.MeshBasicMaterial({ color: 0x9bf7ff, toneMapped: false });
@@ -2062,7 +2123,7 @@ function followApp() {
 // clicks: a person or bot opens their card in the app, the info robot opens the search window, a cabinet opens its records
 const pick = new THREE.Raycaster(); let pdown = null;
 function hitsAt(e) { const r = canvas.getBoundingClientRect(); pick.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
-  const objs = [...people.filter((p) => p.root.visible).map((p) => p.hit), robot && robot.hit, informationAttendant?.hit, irisHit, ...cabHits].filter(Boolean); return pick.intersectObjects(objs, false); }
+  const objs = [...people.filter((p) => p.root.visible).map((p) => p.hit), robot && robot.hit, informationAttendant?.hit, irisHit, armourHit, ...cabHits].filter(Boolean); return pick.intersectObjects(objs, false); }
 function onPick(e, wheel = false) {
   const h = hitsAt(e)[0];
   if (realBuild) {
@@ -2072,6 +2133,7 @@ function onPick(e, wheel = false) {
   }
   if (!h) return false; const u = h.object.userData;
   if (u.iris) { openIrwinIris(); return true; }
+  if (u.armour) { if (!wheel) void toggleArmourCue(); return true; }
   if (u.cab) { window.ibaOffice3DSelectCab && window.ibaOffice3DSelectCab(u.cab); return true; }
   if (u.person === 'Info robot') { window.ibaOffice3DSelectKiosk && window.ibaOffice3DSelectKiosk(); return true; }
   if (u.person) {
