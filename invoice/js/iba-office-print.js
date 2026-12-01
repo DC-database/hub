@@ -12,8 +12,8 @@
       already be on paper): the tray offers "Add older approved". New approvals
       print automatically when the PDF name matches exactly and the helper is ready.
    2. The printer in your office = "Ready to Print". Each row: the PDF found in
-      DC Files\INVOICE (or the problem / a pick list), the ESN place (right
-      bottom, right middle, then right top; you can change it), Preview,
+      DC Files\INVOICE (or the problem / a pick list), the ESN position (COO
+      starts at right bottom and other approvers start in the middle), Preview,
       Print, Skip. Missing or ambiguous PDFs stay in the tray for manual handling.
    3. Print: page 1 only + the same QR sticker as the Print ESN window, drawn into
       the page (pdf-lib), sent to the small Windows helper, which prints it on
@@ -56,11 +56,26 @@ function clock(t) { if (!t) return ''; const d = new Date(Number(t)); return d.t
 function forMe(att) { const A = window.ibaApprovals; try { if (A && A.namedForMe) return A.namedForMe(att); } catch (_) {} return norm(att).includes(norm(me())); }
 function approvedAt(r) { const d = r.approvalDecision || {}; return Number(d.timestamp) || Number(r.statusChangedAt) || 0; }
 function slots(r) { const n = Number(r.approvalCount); return n > 0 ? n : 1; }
-const ORDER = ['RB', 'RM', 'RT'];
-function defaultPlace(r, prev) {
-  const previousIndex = prev ? ORDER.indexOf(prev.place) : -1;
-  const nextIndex = Math.max(slots(r) - 1, previousIndex + 1);
-  return ORDER[nextIndex] || '';
+const RIGHT_SLOTS = ['RB', 'RM', 'RT'];
+function isCooApproval(invoice) {
+  const decision = invoice.approvalDecision || {};
+  const nameKey = value => norm(value).replace(/[^a-z0-9]/g, '');
+  const names = [invoice.last_approver, decision.name, decision.nameShort].map(nameKey).filter(Boolean);
+  if (names.includes('eali')) return true;
+  let directory = typeof window.getApproversDataSafe === 'function' ? window.getApproversDataSafe() : null;
+  if (!directory || !Object.keys(directory).length) directory = G('allApproverData') || {};
+  return Object.values(directory).some(person => person &&
+    names.includes(nameKey(person.Name || person.name)) &&
+    /\b(coo|chief operating officer|chief operations officer)\b/.test(norm(person.Position || person.position)));
+}
+function occupiedPlaces(previous) {
+  if (!previous) return [];
+  return [...new Set([...(Array.isArray(previous.occupied) ? previous.occupied : []),
+    previous.prev?.place, previous.place].filter(place => PLACES.some(([key]) => key === place)))];
+}
+function defaultPlace(coo, occupied) {
+  const choices = coo ? RIGHT_SLOTS : ['M', ...RIGHT_SLOTS];
+  return choices.find(place => !occupied.includes(place)) || '';
 }
 function wants(r) {
   return r && norm(r.status) === 'approved' && String(r.esn || '').trim() && r.approvalFlow !== 'site' && !r.esnState && forMe(r.attention);
@@ -90,9 +105,11 @@ async function stage(r, why, autoPrint) {
   let inv = r; try { const s = (await invDb().ref(`invoice_entries/${r.po}/${r.key}`).once('value')).val(); if (s) inv = Object.assign({ po: r.po, key: r.key }, s); } catch (_) {}
   if (!wants(inv) || String(inv.esn).trim() !== esn) return false;
   const pi = (ctx && ctx.poInfo) ? ctx.poInfo(r.po, inv) : {};
+  const coo = isCooApproval(inv);
   const res = await mainDb().ref(`${ROOT}/${id}`).transaction((cur) => {
     if (cur && cur.esn === esn) return; // already staged / printed / skipped for this ESN
-    return { esn, state: 'staged', place: defaultPlace(inv, cur && cur.state === 'printed' ? cur : null), po: String(r.po), key: String(r.key), invNumber: inv.invNumber || '', invName: inv.invName || '', invEntryID: inv.invEntryID || '',
+    const occupied = occupiedPlaces(cur?.state === 'printed' ? cur : cur?.prev ? { ...cur.prev, occupied: cur.occupied } : null);
+    return { esn, state: 'staged', place: defaultPlace(coo, occupied), occupied, po: String(r.po), key: String(r.key), invNumber: inv.invNumber || '', invName: inv.invName || '', invEntryID: inv.invEntryID || '',
       vendor: pi.vendor || inv.vendorName || '', site: String(pi.site || inv.site || ''), value: inv.invValue || '', approver: inv.last_approver || '', approvals: slots(inv), autoPrint: !!autoPrint,
       stagedAt: Date.now(), stagedBy: why || 'bot', prev: cur && cur.state === 'printed' ? { esn: cur.esn || '', printedAt: cur.printedAt || 0, place: cur.place || '' } : null };
   });
@@ -174,7 +191,7 @@ async function stampPage1(bytes, x, place) {
   else if (rot === 180) page.drawPage(emb, { x: Wv, y: Hv, rotate: degrees(180) });
   else page.drawPage(emb, { x: Wv, y: 0, rotate: degrees(90) });
   const s = await stickerFor(x);
-  const P = PLACE_MM[place] || PLACE_MM.RB, w = STICKER_W * MM, h = STICKER_H * MM;
+  const P = PLACE_MM[place] || PLACE_MM.M, w = STICKER_W * MM, h = STICKER_H * MM;
   const left = P.center ? (Wv - w) / 2 : P.right != null ? Wv - P.right * MM - w : P.left * MM, bottom = P.bottom * MM;
   const ink = rgb(0.067, 0.067, 0.067), green = rgb(0.06, 0.42, 0.18);
   const bold = await out.embedFont(StandardFonts.HelveticaBold), mono = await out.embedFont(StandardFonts.CourierBold);
@@ -282,7 +299,7 @@ async function autoPrintPending() {
     if (!f.found) { if (f.candidates && f.candidates.length) tmp[x.id] = { candidates: f.candidates }; setRow(x.id, f.problem || 'Choose the matching PDF to print manually.'); continue; } // never guess between similarly named PDFs
     x.file = f.found;
     try { await mainDb().ref(`${ROOT}/${x.id}/file`).set(f.found); } catch (e) { console.warn('[ready to print] save PDF match', x.po, e); continue; }
-    await printOne(x, x.place || 'RB', false);
+    await printOne(x, x.place || 'M', false);
     printed++;
   }
   return printed;
@@ -336,7 +353,7 @@ function paint() {
   const open = rowsOf('staged').sort((a, b) => String(a.site).localeCompare(String(b.site), undefined, { numeric: true }) || String(a.po).localeCompare(String(b.po), undefined, { numeric: true }));
   const done = rowsOf().filter((x) => x.state === 'printed' || x.state === 'skipped').sort((a, b) => (b.printedAt || b.skippedAt || 0) - (a.printedAt || a.skippedAt || 0)).slice(0, 40);
   const ready = health && health.ok;
-  const row = (x) => { const t = tmp[x.id] || {}; const place = t.place || (x.place ?? 'RB'); const cands = t.candidates || [];
+  const row = (x) => { const t = tmp[x.id] || {}; const place = t.place || (x.place ?? 'M'); const cands = t.candidates || [];
     const st = x.place === '' ? 'Choose a free ESN position before printing.' : x.state === 'printing' ? (busyIds[x.id] ? 'Printing…' : 'Stopped half-way. If the page came out, click "It printed".') : x.state === 'error' ? `<span class="iba-rtp-err">${esc(x.error || 'Did not print')}</span>` : '';
     const fileCell = x.file ? `<span title="Picked">${esc(x.file)}</span>` : cands.length ? `<select data-f="file"><option value="">Pick the PDF…</option>${cands.map((n) => `<option>${esc(n)}</option>`).join('')}</select>` : `<span class="iba-rtp-name">${esc(baseName(x.invName) || '(no name)')}.pdf</span>`;
     return `<tr data-id="${esc(x.id)}"><td><b>${esc(x.po)}</b><br><small>${esc(x.invNumber || '')}</small></td><td>${esc(x.vendor || '')}<br><small>Site ${esc(x.site || '')}</small></td><td class="n">${esc(money(x.value))}</td>
@@ -361,7 +378,7 @@ async function onClick(e) {
   if (act === 'closeprev') { body.querySelector('.iba-rtp-prev').hidden = true; return; }
   if (act === 'older') { b.disabled = true; b.textContent = 'Adding…'; let n = 0; for (const r of olderList) { try { if (await stage(r, 'you (older)')) n++; } catch (_) {} } olderN = 0; olderList = []; ctx.log(`Added ${n} older approved invoice${n === 1 ? '' : 's'} to Ready to Print.`); paint(); if (ctx.refreshSum) ctx.refreshSum(); return; }
   if (!x) return;
-  const place = (tmp[x.id] && tmp[x.id].place) || x.place || 'RB';
+  const place = (tmp[x.id] && tmp[x.id].place) || x.place || 'M';
   if (act === 'preview') {
     const pv = body.querySelector('.iba-rtp-prev'); b.disabled = true; b.textContent = 'Making…';
     try { const p = await prepare(x, place); pv.hidden = false; pv.querySelector('b').textContent = `PO ${x.po} · ${p.file} · ESN ${placeName(place)}`; await renderPreview(p.bytes, pv.querySelector('canvas')); pv.scrollIntoView({ block: 'nearest' }); }
@@ -370,7 +387,7 @@ async function onClick(e) {
     return;
   }
   if (act === 'print') { if (!x.file && tmp[x.id] && tmp[x.id].candidates && tmp[x.id].candidates.length) { ctx.log(`PO ${esc(x.po)}: pick the PDF first.`); return; } return printOne(x, place, false); }
-  if (act === 'again') { if (!confirm(`PO ${x.po} was printed ${clock(x.printedAt)}. Print page 1 again on ${PRINTER}?`)) return; return printOne(x, x.place || 'RB', true); }
+  if (act === 'again') { if (!confirm(`PO ${x.po} was printed ${clock(x.printedAt)}. Print page 1 again on ${PRINTER}?`)) return; return printOne(x, x.place || 'M', true); }
   if (act === 'done') { const upd = { state: 'printed', printedAt: Date.now(), printedBy: me(), printer: PRINTER, error: null, claimAt: null, claimBy: null, byHand: true }; Object.assign(Qd[x.id] = Qd[x.id] || {}, upd); await markPrinted(mainDb().ref(`${ROOT}/${x.id}`), x.id, upd);
     ctx.log(`PO ${esc(x.po)}: marked as printed (moved to History).`); showDone = true; paint(); if (ctx.refreshSum) ctx.refreshSum(); return; }
   if (act === 'skip') { await mainDb().ref(`${ROOT}/${x.id}`).update({ state: 'skipped', skippedAt: Date.now(), skippedBy: me() }); Object.assign(Qd[x.id], { state: 'skipped', skippedAt: Date.now() }); ctx.log(`PO ${esc(x.po)}: skipped (not printed).`); paint(); if (ctx.refreshSum) ctx.refreshSum(); return; }
@@ -404,6 +421,6 @@ async function resetRow(id) {
 }
 async function skipRow(id) { await mainDb().ref(`${ROOT}/${id}`).update({ state: 'skipped', skippedAt: Date.now(), skippedBy: me() }); if (Qd[id]) Object.assign(Qd[id], { state: 'skipped', skippedAt: Date.now() }); }
 function helperState() { return health; }
-window.ibaOfficePrint = { VERSION, scan, count, open, loadQueue, stampPage1, pdfLib, checkHelper, inHours, PRINTER, findPdf, list, resetRow, skipRow, helperState, printOne: (id) => { const x = Object.assign({ id }, Qd[id] || {}); return x.place === '' ? Promise.resolve(false) : printOne(x, x.place || 'RB', false); } };
+window.ibaOfficePrint = { VERSION, scan, count, open, loadQueue, stampPage1, pdfLib, checkHelper, inHours, PRINTER, findPdf, list, resetRow, skipRow, helperState, printOne: (id) => { const x = Object.assign({ id }, Qd[id] || {}); return x.place === '' ? Promise.resolve(false) : printOne(x, x.place || 'M', false); } };
 console.info('%cIBA Office Ready to Print ' + VERSION + ' loaded', 'color:#138A97;font-weight:700');
 })();
