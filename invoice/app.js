@@ -6242,7 +6242,8 @@ function ibaSummaryCancelPendingGeneration() {
     }, true);
 })();
 
-async function handleGenerateSummary() {
+async function handleGenerateSummary(options) {
+    const lockedRows = Array.isArray(options?.lockedRows) ? options.lockedRows : null;
     const generationToken = (Number(window.__ibaSummaryGenerateToken || 0) + 1);
     window.__ibaSummaryGenerateToken = generationToken;
     const isSummaryGenerationStale = () => window.__ibaSummaryGenerateToken !== generationToken;
@@ -6343,8 +6344,8 @@ async function handleGenerateSummary() {
         if (isSummaryGenerationStale()) return;
 
         let summaryLookup = { previous: [], current: [] };
-        if (typeof loadSummaryNoteInvoicesFromIndex === 'function') {
-            summaryLookup = await loadSummaryNoteInvoicesFromIndex(prevNote, currentNote, {
+        if ((!lockedRows || prevNote) && typeof loadSummaryNoteInvoicesFromIndex === 'function') {
+            summaryLookup = await loadSummaryNoteInvoicesFromIndex(prevNote, lockedRows ? '' : currentNote, {
                 maxPOs: 1500,
                 limit: 1500,
                 noteOnly: true,
@@ -6360,7 +6361,7 @@ async function handleGenerateSummary() {
         }
         if (isSummaryGenerationStale()) return;
 
-        let allCurrentInvoices = ibaSummaryExactNoteRows(Array.isArray(summaryLookup.current) ? [...summaryLookup.current] : [], currentNote);
+        let allCurrentInvoices = lockedRows || ibaSummaryExactNoteRows(Array.isArray(summaryLookup.current) ? [...summaryLookup.current] : [], currentNote);
         let previousInvoices = ibaSummaryExactNoteRows(Array.isArray(summaryLookup.previous) ? [...summaryLookup.previous] : [], prevNote);
 
         // First-time migration support: old historical notes do not have refs in invoice_note_index yet.
@@ -6411,7 +6412,7 @@ async function handleGenerateSummary() {
         // 11.3.9: Previous Payment must be note-only.
         // Do not filter previous invoices by vendor/group/current-note vendor.
         // The user's Summary Note workflow treats the note text itself as the matching key.
-        if (prevNote && previousInvoices.length === 0) {
+        if (!lockedRows && prevNote && previousInvoices.length === 0) {
             const allowLegacyPrev = confirm(
                 `No indexed invoices were found for previous note: "${prevNote}".\n\n` +
                 `Run one-time note-only legacy search now to rebuild the previous-note index?\n` +
@@ -6438,6 +6439,8 @@ async function handleGenerateSummary() {
             }
         }
 
+        if (lockedRows) previousInvoices = previousInvoices.filter(inv =>
+            ['with accounts', 'paid'].includes(summaryNormalizeKey(inv.status)));
         let previousPaymentTotal = 0;
         let currentPaymentTotal = 0;
         let prevSummaryDateObj = null;

@@ -818,10 +818,11 @@ async function loadData(quiet, background = false) {
   if (loading) return; loading = true;
   if (!quiet) Q('.iba-off-load').hidden = false;
   try {
-    let data = null;
+    let data = null, fromCache = false;
     const poList = ensurePOList();
     if (typeof window.ibaInvoiceEntriesLoad === 'function') { const r = await window.ibaInvoiceEntriesLoad({ background });
       if (r?.info?.mode === 'cached') {
+        fromCache = true;
         console.info('[IBA Office] Using the saved invoice copy: ' + r.info.why);
         if (rows.length || !r.data) return;
       }
@@ -838,6 +839,7 @@ async function loadData(quiet, background = false) {
     await loadJobs();
     loadedAt = Date.now(); paintSum();
     rtpScan(out);
+    try { if (data && !fromCache) lockRafiCycle(); } catch (error) { console.warn('Rafi monthly summary lock', error); }
     log(`Cabinets filled: <b>${out.length.toLocaleString()}</b> invoices read from the saved copy.`);
   } catch (e) { console.warn('Office: load failed', e); log('Could not read the invoices. Try Refresh.'); }
   finally { loading = false; Q('.iba-off-load').hidden = true; }
@@ -1374,6 +1376,130 @@ function summaryReviewDate(now = Date.now()) {
 }
 function unassignedSummaryRows(invoices) {
   return invoices.filter(row => summaryEligible(row) && !window.ibaSumNoteOf(row));
+}
+function rafiCutoffDate(now = Date.now()) {
+  const date = new Date(now + 3 * 3600e3);
+  return { iso: date.toISOString().slice(0, 10), month: date.toISOString().slice(0, 7), day: date.getUTCDate(), year: date.getUTCFullYear(),
+    name: date.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' }) };
+}
+function rafiCycleKey(extra = false) { return 'iba-rafi-locked-summaries-v1:' + (extra ? 'extra:' : '') + norm(meName()); }
+function rafiCycleRead(extra = false) {
+  try { return JSON.parse(localStorage.getItem(rafiCycleKey(extra))) || { groups: [], completed: [] }; }
+  catch (_) { return { groups: [], completed: [] }; }
+}
+function rafiInvoiceKeys(state) {
+  return state.groups.flatMap(group => group.items.map(uid));
+}
+function lockRafiCycle(late = false, extra = false) {
+  if (!isSuperNow() || GUEST || !loadedAt) return false;
+  const now = Date.now();
+  const cutoff = rafiCutoffDate(now), old = rafiCycleRead(extra), other = rafiCycleRead(!extra);
+  if (extra ? old.cutoff === cutoff.iso : (old.month === cutoff.month || cutoff.day < 14 || (cutoff.day !== 14 && !late))) return false;
+  const completed = new Set([...old.completed, ...other.completed]);
+  const owned = new Set(extra && other.month === cutoff.month ? rafiInvoiceKeys(other) : []);
+  const groups = new Map();
+  for (const row of rows) {
+    const status = norm(row.status);
+    if (!['in process', 'ceo approval'].includes(status) || completed.has(uid(row)) || owned.has(uid(row))) continue;
+    const vendor = poInfo(row.po, row).vendor;
+    if (!vendor) continue;
+    const key = norm(vendor);
+    if (!groups.has(key)) groups.set(key, { vendor, items: [] });
+    const group = groups.get(key);
+    group.items.push({ po: row.po, key: row.key, invoice: row.invNumber || row.invEntryID || row.key });
+  }
+  const groupsForPrint = [...groups.values()].filter(group => extra || group.items.length > 1);
+  if (extra && !groupsForPrint.length) return false;
+  const printDate = extra ? rafiCutoffDate(now + 86400e3) : cutoff;
+  const noteDay = String(extra ? printDate.day : 14).padStart(2, '0');
+  const labels = new Set();
+  for (const group of groupsForPrint) {
+    const prefix = group.vendor.slice(0, 16).trim();
+    let suffix = '', n = 1;
+    while (labels.has(norm(prefix + suffix))) suffix = ' ' + ++n;
+    labels.add(norm(prefix + suffix));
+    group.note = prefix + suffix + ' ' + noteDay + '-' + printDate.name + '-' + printDate.year;
+  }
+  const active = new Set(rows.filter(row => ['in process', 'ceo approval'].includes(norm(row.status))).map(uid));
+  localStorage.setItem(rafiCycleKey(extra), JSON.stringify({
+    month: cutoff.month, cutoff: cutoff.iso, printOn: extra ? printDate.iso : '', lockedAt: now, groups: groupsForPrint,
+    completed: [...completed].filter(key => active.has(key))
+  }));
+  return true;
+}
+function reviewLockedRafi(extra = false) {
+  if (!isSuperNow() || GUEST) return;
+  const state = rafiCycleRead(extra), cutoff = rafiCutoffDate();
+  showList(extra ? 'Rafi · Extra summary run' : 'Rafi · Monthly summary notes',
+    extra ? 'Finalize the current set today. Printing opens tomorrow once all invoices in the group reach CEO Approval.' :
+      'Lock on the 14th. Printing opens on the 15th once every locked invoice reaches CEO Approval.', [], false);
+  const panel = Q('.iba-off-popb');
+  panel.replaceChildren();
+  const button = (parent, label, action, disabled = false) => {
+    const control = document.createElement('button');
+    control.type = 'button'; control.textContent = label; control.disabled = disabled;
+    control.addEventListener('click', action);
+    parent.append(control);
+  };
+  if (extra) {
+    button(panel, "Finalize today's set", async (event) => {
+      if (!confirm('Lock the current eligible invoices for tomorrow? Later arrivals go into a later set.')) return;
+      const control = event.currentTarget;
+      control.disabled = true;
+      try {
+        await loadData();
+        if (!lockRafiCycle(false, true)) { alert('No new eligible invoices to lock, or a set was already finalized today.'); return; }
+        reviewLockedRafi(true);
+      } catch (error) { alert(error.message); }
+      finally { control.disabled = false; }
+    }, !loadedAt || state.cutoff === cutoff.iso);
+    if (state.printOn) panel.append('First print day: ' + state.printOn + '. ');
+  }
+  if (!extra && state.month !== cutoff.month && cutoff.day >= 14) {
+    button(panel, 'Lock current list', () => {
+      if (cutoff.day > 14 && !confirm('The 14th has passed. Lock the current list as a late cutoff?')) return;
+      try { lockRafiCycle(true); reviewLockedRafi(); } catch (error) { log(esc(error.message)); }
+    }, !loadedAt);
+  }
+  if (!state.groups.length) panel.append('No vendor groups are locked.');
+  const statuses = new Map(rows.map(row => [uid(row), norm(row.status)]));
+  const completed = new Set(state.completed);
+  const monthly = extra ? rafiCycleRead() : null;
+  const monthlyKeys = new Set(monthly && monthly.lockedAt > state.lockedAt ? rafiInvoiceKeys(monthly) : []);
+  const canPrint = extra ? !!state.printOn && cutoff.iso >= state.printOn : state.month === cutoff.month && cutoff.day >= 15;
+  for (const group of state.groups) {
+    if (group.items.every(item => completed.has(uid(item)))) continue;
+    const ready = group.items.filter(item => statuses.get(uid(item)) === 'ceo approval').length;
+    const carriedForward = group.items.some(item => monthlyKeys.has(uid(item)));
+    const card = document.createElement('details');
+    const heading = document.createElement('summary');
+    heading.textContent = group.vendor + ' · ' + (carriedForward ? 'Moved to monthly review' : ready + ' of ' + group.items.length + ' in CEO Approval');
+    card.append(heading);
+    const list = document.createElement('ul');
+    for (const item of group.items) {
+      const li = document.createElement('li');
+      li.textContent = 'PO ' + item.po + ' · ' + item.invoice + ' · ' + (statuses.get(uid(item)) || 'Check record');
+      list.append(li);
+    }
+    card.append(list);
+    button(card, 'Start printing', async (event) => {
+      const control = event.currentTarget;
+      control.disabled = true;
+      try {
+        if (!window.ibaSummaryBatch?.printLockedGroup) throw new Error('Summary printing is unavailable.');
+        const opened = await window.ibaSummaryBatch.printLockedGroup(group, close);
+        if (opened && confirm('Did the complete summary print on A4 Color?')) {
+          const saved = rafiCycleRead(extra);
+          if (saved.lockedAt === state.lockedAt) {
+            saved.completed = [...new Set([...saved.completed, ...group.items.map(uid)])];
+            localStorage.setItem(rafiCycleKey(extra), JSON.stringify(saved));
+          }
+        }
+      } catch (error) { alert(error.message); }
+      finally { control.disabled = false; }
+    }, !canPrint || carriedForward || ready !== group.items.length);
+    panel.append(card);
+  }
 }
 function reviewNextSummary() {
   if (!isSuperNow() || GUEST) { log('Summary review is available to Super Admins.'); return; }
@@ -2814,6 +2940,8 @@ function botsHtml() {
   if (B.name === 'Rafi') acts.push(
     `<button type="button" class="iba-off-sm" data-bt="rafi-summary">Summary notes (${waitingSummaryCount()})</button>`,
     `<button type="button" class="iba-off-sm" data-bt="rafi-cycle">${summaryReviewDate().due ? 'Summary review due today' : 'Review next summary'}</button>`,
+    '<button type="button" class="iba-off-sm" data-bt="rafi-monthly">Monthly locked summaries</button>',
+    '<button type="button" class="iba-off-sm" data-bt="rafi-extra">Finalize today’s set</button>',
     '<button type="button" class="iba-off-sm" data-bt="rtp">Ready to Print</button>');
   const prof = `<div class="iba-off-prof" style="--c:${c}"><button type="button" class="iba-off-port" data-bt="${B.name === 'Rina' ? 'set' : 'none'}" title="${B.name === 'Rina' ? 'Open the Under Review set' : esc(B.name)}">${faceUrl(B.name) ? `<img src="${faceUrl(B.name)}" alt="">` : botFace(c)}</button><div><h4>${B.name === 'Rina' ? `<button type="button" class="iba-off-link" data-bt="set">${esc(B.name)}</button>` : esc(B.name)} <small>${esc(B.tag)}</small></h4><div class="iba-off-role">${esc(BOTROLE[B.name] || B.role)}</div><span class="iba-off-live"><i></i>LIVE · <span data-bot="${esc(B.name)}">${esc(btStatus(B.name))}</span></span><div class="iba-off-acts">${acts.join('')}</div></div></div>`;
 
@@ -2892,6 +3020,8 @@ async function btAction(act) {
     paintBots(true);
     return;
   }
+  if (act === 'rafi-monthly') return reviewLockedRafi();
+  if (act === 'rafi-extra') return reviewLockedRafi(true);
   if (act === 'rafi-cycle') return reviewNextSummary();
   if (act === 'rafi-summary' && isSuperNow()) {
     rafiSummaryLater = '';

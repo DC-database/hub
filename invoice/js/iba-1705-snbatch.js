@@ -546,6 +546,23 @@
             return await printAll(plan, true) ? selected : null;
         } finally { reviewedPrinting = false; }
     }
+    async function printLockedGroup(group, beforePrint) {
+        if (!isSuper() || reviewedPrinting) throw new Error('Summary printing is already running or unavailable.');
+        reviewedPrinting = true;
+        try {
+            const current = [];
+            for (const item of group.items) {
+                const invoice = (await invoiceDb.ref('invoice_entries/' + item.po + '/' + item.key).once('value')).val();
+                if (String(invoice?.status || '').trim().toLowerCase() !== 'ceo approval') {
+                    throw new Error('PO ' + item.po + ' is no longer in CEO Approval. Printing held.');
+                }
+                current.push({ ...invoice, po: String(item.po), key: String(item.key) });
+            }
+            const [prev = ''] = await verifiedPrevious(group.note, 1);
+            if (typeof beforePrint === 'function') beforePrint();
+            return await printAll([{ cur: group.note, prev, lockedRows: current }], true);
+        } finally { reviewedPrinting = false; }
+    }
     async function printAll(list, requireAll = false) {
         if (!list.length || typeof handleGenerateSummary !== 'function' || typeof window.ibaSummaryPrintBuild !== 'function') { say('The Summary Note is not ready on this page.'); return; }
         const go = win && win.querySelector('[data-snb-go]');
@@ -567,13 +584,13 @@
                 if (curIn) curIn.value = it.cur;
                 if (noteIn) noteIn.value = '';
                 lastAlert = '';
-                await handleGenerateSummary();
+                await handleGenerateSummary(it.lockedRows ? { lockedRows: it.lockedRows } : undefined);
                 await wait(150);
                 const area = $('summary-note-printable-area');
                 const rows = document.querySelectorAll('#sn-table-body tr').length;
                 if (!area || area.classList.contains('hidden') || !rows) { skipped.push(it.cur + (lastAlert ? ' (' + lastAlert + ')' : '')); continue; }
                 window.__ibaSnBatch = false;
-                const perPoHtml = await window.ibaSnPo?.preparePrint?.();
+                const perPoHtml = await window.ibaSnPo?.preparePrint?.(it.lockedRows ? { progressOnly: true } : undefined);
                 window.ibaSummaryPrintBuild({ perPoHtml });
                 const host = $('sn-c');
                 const root = host && host.shadowRoot;
@@ -625,6 +642,6 @@
         return true;
     }
 
-    window.ibaSummaryBatch = { startRafi, rafiSavedCount: () => rafiSaved.length, printReviewed, verifiedPrevious, currentOptions, previousOptions, previousPick, refreshActive, // p105, p160
+    window.ibaSummaryBatch = { startRafi, printLockedGroup, rafiSavedCount: () => rafiSaved.length, printReviewed, verifiedPrevious, currentOptions, previousOptions, previousPick, refreshActive, // p105, p160
         open: open, _plan: plan, _vendorKey: vendorKey, _names: names, _print: printAll };
 })();

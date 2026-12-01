@@ -91,20 +91,21 @@
       '<label class="iba-snpo-sw no-print"><input type="checkbox" data-snpo-sw' + (on ? ' checked' : '') + '><span></span> Show previous</label></div>' +
       '<table><thead><tr><th>PO</th>' + (on ? '<th class="r">Previous</th>' : '') + '<th class="r">This note</th>' + (on ? '<th class="r">Total</th>' : '') + '</tr></thead><tbody>' + body + '</tbody></table>';
   }
-  function printHtml(prepared) {
+  function printHtml(prepared, progressOnly) {
     if (!prepared && (!data.length || !boxOn())) return '';
     var rows = (prepared || data).filter(function (d) {
+      if (progressOnly) return d.prev > 0 && d.note > 0 && d.poValue > d.note + .01;
       return !done(d) && (!prepared || (d.poValue > 0 && d.note > 0));
     });
     if (!rows.length) return '';
-    var on = showPrev();
+    var on = progressOnly || showPrev();
     // p64/p66: under Prepared By (left side); a long list may run onto the next page (rows never split, header repeats)
     var st = '<style>.pobw{margin-top:12mm;break-inside:auto}.pobt{font-size:8pt;letter-spacing:1.2px;text-transform:uppercase;color:#617180;font-weight:700;margin:0 0 1.6mm;text-align:left;break-after:avoid}' +
       '.pob{margin:0 auto 0 0;width:' + (on ? '128mm' : '80mm') + ';border:.4mm solid #9fb3c2;border-radius:2.6mm;break-inside:auto;font-size:9.5pt}.pob thead{display:table-header-group}.pob tr{break-inside:avoid}' +
       '.pob table{margin:0;font-size:9.5pt}.pob th{font-size:7.5pt;padding:1.6mm 2.4mm;background:#e9f2f8;color:#0e4d7a;border-radius:0!important}' +
       '.pob td{padding:1.5mm 2.4mm;border-bottom:.25mm solid #cfe0ec}.pob tbody tr:last-child td{border-bottom:0}.pob td small{display:block;font-size:7.5pt;color:#617180}.pob td.t{font-weight:800}</style>';
     var body = rows.map(function (d) {
-      var p = prevOf(d);
+      var p = progressOnly ? { v: d.prev } : prevOf(d);
       return '<tr><td><b>PO ' + esc(d.po) + '</b>' + (d.poValue ? '<small>PO value ' + money(d.poValue) + '</small>' : '') + '</td>' +
         (on ? '<td class="r">' + money(p.v) + '</td>' : '') + '<td class="r">' + money(d.note) + '</td>' + (on ? '<td class="r t">' + money(p.v + d.note) + '</td>' : '') + '</tr>';
     }).join('');
@@ -159,5 +160,5 @@
     new MutationObserver(function () { refresh(true); }).observe(body, { childList: true });
     if (body.children.length) refresh(true);
   })(0);
-  window.ibaSnPo = { printHtml: printHtml, preparePrint: async function () { return printHtml(await compute(true)); }, refresh: refresh, data: function () { return data; } };
+  window.ibaSnPo = { printHtml: printHtml, preparePrint: async function (options) { return printHtml(await compute(true), options && options.progressOnly); }, refresh: refresh, data: function () { return data; } };
 })();
