@@ -3,6 +3,9 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 215 (01-Dec-2026)
+  Choose YouTube or Spotify in the Lounge Jukebox.
+
 18.0.0 patch 214 (01-Dec-2026)
   Add an IRIS drawing revision register and Spotify link playback in the Lounge.
 

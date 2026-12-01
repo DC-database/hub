@@ -457,3 +457,6 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-office .iba-off-jukebox.is-spotify{width:min(324px,100vw)}
 .iba-off-jukebox.is-spotify iframe:not([hidden]){height:352px;min-height:0;aspect-ratio:auto}
 .iba-off-jukebox.is-spotify.is-compact iframe:not([hidden]){height:152px}
+
+.iba-off-jukebox [data-genre][hidden]{display:none}
+.iba-off-jukebox [data-music-source]{justify-content:flex-start;margin-bottom:8px}

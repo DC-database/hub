@@ -3556,12 +3556,25 @@ function openLoungeJukebox() {
   dialog.className = 'iba-off-jukebox';
   dialog.setAttribute('aria-label', 'Lounge jukebox');
   dialog.innerHTML = '<header><h3>Lounge jukebox</h3><button type="button" data-minimize aria-label="Minimize Jukebox" aria-pressed="false">−</button><button type="button" data-close aria-label="Close Jukebox">×</button></header>' +
-    '<nav aria-label="Music genre"></nav><form><label>Artist, song or music link <input type="search" required></label><button type="submit">Find</button></form>' +
+    '<nav data-music-source aria-label="Music source"><button type="button" data-provider="youtube">YouTube</button><button type="button" data-provider="spotify">Spotify</button></nav><nav data-genre aria-label="Music genre"></nav><form><label><span>Artist, song or YouTube link</span> <input type="search" required></label><button type="submit">Find</button></form>' +
     '<div data-results aria-live="polite"></div><iframe hidden title="Lounge jukebox" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
   const player = dialog.querySelector('iframe');
-  const controls = dialog.querySelector('nav');
+  const controls = dialog.querySelector('[data-genre]');
+  const sourceControls = dialog.querySelector('[data-music-source]');
   const form = dialog.querySelector('form');
   const results = dialog.querySelector('[data-results]');
+  let provider = 'youtube';
+  function chooseProvider(selected) {
+    provider = selected;
+    const spotify = selected === 'spotify';
+    controls.hidden = spotify;
+    form.querySelector('label span').textContent = spotify ? 'Spotify song, album, artist or playlist link' : 'Artist, song or YouTube link';
+    form.querySelector('[type="submit"]').textContent = spotify ? 'Open' : 'Find';
+    results.replaceChildren();
+    for (const option of sourceControls.children) option.setAttribute('aria-pressed', String(option.dataset.provider === selected));
+  }
+  for (const option of sourceControls.children) option.addEventListener('click', () => chooseProvider(option.dataset.provider));
+  chooseProvider(provider);
   function play(label, video, options = {}) {
     window.ibaOfficeStopArmourCue?.();
     for (const option of controls.children) option.setAttribute('aria-pressed', String(option.textContent === label));
@@ -3598,6 +3611,7 @@ function openLoungeJukebox() {
     if (!query) return;
     const spotify = loungeSpotifySource(query);
     if (spotify) {
+      chooseProvider('spotify');
       window.ibaOfficeStopArmourCue?.();
       for (const option of controls.children) option.setAttribute('aria-pressed', 'false');
       dialog.classList.add('is-spotify');
@@ -3609,8 +3623,13 @@ function openLoungeJukebox() {
     }
     const source = loungeYouTubeSource(query);
     if (source) {
+      chooseProvider('youtube');
       play(source.list ? 'Playlist' : 'Song', source.video,
         source.list ? { listType: 'playlist', list: source.list } : {});
+      return;
+    }
+    if (provider === 'spotify') {
+      results.textContent = 'Paste a Spotify share link to play it here.';
       return;
     }
     const words = query.toLowerCase().split(/\s+/);
