@@ -460,3 +460,8 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 
 .iba-off-jukebox [data-genre][hidden]{display:none}
 .iba-off-jukebox [data-music-source]{justify-content:flex-start;margin-bottom:8px}
+
+.iba-iris-ask{display:flex;align-items:center;gap:8px}
+#iba-office-iris-workspace .iba-iris-ask label{flex:1;min-width:0}
+.iba-iris-ask input{display:block;width:100%;box-sizing:border-box}
+.iba-iris-answer:not(:empty){padding:10px;border:1px solid #43637b;border-radius:8px;overflow-wrap:anywhere}

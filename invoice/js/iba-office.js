@@ -1750,12 +1750,80 @@ function drawingRegisterLines(records) {
   }
   return report;
 }
+function answerOfficeQuestion(question, answer, dialog) {
+  answer.replaceChildren();
+  const words = norm(question);
+  const po = words.match(/\b(?:po|lpo)\s*#?\s*(\d{4,7})\b/)?.[1] || words.match(/^(\d{4,7})$/)?.[1];
+  const rafi = /\b(rafi|summar(?:y|ies)|print(?:ing)?)\b/.test(words);
+  if (!po && !rafi) {
+    answer.textContent = 'Try “What happened to PO 66850?” or “What can I print tomorrow?”';
+    return;
+  }
+  if (!loadedAt) { answer.textContent = 'Invoice data is still loading. Try again after AI Office refreshes.'; return; }
+  const text = (parent, tag, value) => {
+    const node = document.createElement(tag);
+    node.textContent = value;
+    parent.append(node);
+    return node;
+  };
+  const action = (parent, label, open) => {
+    const button = text(parent, 'button', label);
+    button.type = 'button';
+    button.addEventListener('click', () => { dialog.close(); open(); });
+  };
+  text(answer, 'small', 'Invoice snapshot loaded ' + new Date(loadedAt).toLocaleString('en-GB', { timeZone: 'Asia/Qatar' }) + ' (Qatar).');
+  if (po) {
+    const invoices = rows.filter(row => String(row.po) === po).sort((a, b) => dateOf(b) - dateOf(a));
+    if (!invoices.length) { text(answer, 'p', 'PO ' + po + ' has no invoices in this snapshot.'); return; }
+    text(answer, 'h3', 'PO ' + po + ' · ' + invoices.length + (invoices.length === 1 ? ' invoice' : ' invoices'));
+    const vendor = poInfo(po, invoices[0]).vendor;
+    if (vendor) text(answer, 'p', vendor);
+    const list = text(answer, 'ul', '');
+    for (const row of invoices.slice(0, 50)) {
+      const changed = dateOf(row);
+      text(list, 'li', [row.invNumber || row.invEntryID || row.key, row.status || 'Status unavailable',
+        row.attention && 'Attention ' + row.attention, changed && new Date(changed).toLocaleDateString('en-GB', { timeZone: 'Asia/Qatar' })].filter(Boolean).join(' · '));
+    }
+    if (invoices.length > 50) text(answer, 'p', 'Showing the 50 most recent records.');
+    action(answer, 'Open PO records', () => openRecords(po));
+    return;
+  }
+  const tomorrow = /\btomorrow\b/.test(words);
+  const date = rafiCutoffDate(Date.now() + (tomorrow ? 86400e3 : 0));
+  text(answer, 'h3', 'Rafi’s locked summaries · ' + date.iso + ' (Qatar)');
+  const statuses = new Map(rows.map(row => [uid(row), String(row.status || '').trim()]));
+  let shown = 0;
+  for (const extra of [true, false]) {
+    const state = rafiCycleRead(extra);
+    const complete = new Set(state.completed);
+    const monthly = extra ? rafiCycleRead() : null;
+    const carried = new Set(monthly?.lockedAt > state.lockedAt ? rafiInvoiceKeys(monthly) : []);
+    const groups = state.groups.filter(group => !group.items.every(item => complete.has(uid(item))) && !group.items.some(item => carried.has(uid(item))));
+    if (!groups.length) continue;
+    shown += groups.length;
+    text(answer, 'h4', extra ? 'Extra run' : 'Monthly run');
+    const list = text(answer, 'ul', '');
+    const opens = extra ? state.printOn : state.month + '-15';
+    const windowOpen = extra ? !!opens && date.iso >= opens : state.month === date.month && date.day >= 15;
+    for (const group of groups) {
+      const blocked = group.items.filter(item => norm(statuses.get(uid(item))) !== 'ceo approval');
+      const parts = [];
+      if (!windowOpen) parts.push(opens > date.iso ? 'Print window opens ' + opens : 'Print window closed');
+      for (const item of blocked) parts.push('PO ' + item.po + ' · ' + item.invoice + ' · ' + (statuses.get(uid(item)) || 'Record unavailable'));
+      text(list, 'li', group.vendor + ' — ' + (parts.join(' / ') || 'Ready based on the current snapshot'));
+    }
+    action(answer, extra ? 'Review extra run' : 'Review monthly run', () => reviewLockedRafi(extra));
+  }
+  if (!shown) text(answer, 'p', 'There are no unprinted locked summaries in this browser.');
+}
 function openIrisWorkspace() {
   if (root.hidden || !isSuperNow() || GUEST || document.getElementById('iba-office-iris-workspace')) return;
   const dialog = document.createElement('dialog');
   dialog.id = 'iba-office-iris-workspace';
   dialog.setAttribute('aria-label', 'IRIS document workspace');
   dialog.innerHTML = `<header><h2>IRIS document workspace</h2><button type="button" data-close>Close</button></header>
+    <form class="iba-iris-ask"><label>Ask IRIS <input type="search" placeholder="What can I print tomorrow?" required></label><button type="submit">Ask</button></form>
+    <div class="iba-iris-answer" aria-live="polite"></div>
     <p>Choose files or a folder to make a local report. Supports text PDFs, CSV and plain text.</p>
     <label>Files <input type="file" multiple accept=".pdf,.csv,.txt,.png,.jpg,.jpeg,.webp"></label>
     <label>Folder <input type="file" webkitdirectory multiple></label>
@@ -1764,7 +1832,13 @@ function openIrisWorkspace() {
     <p role="status"></p><div class="iba-iris-browser" hidden><nav aria-label="Matching folders and files"></nav><section aria-label="File preview"></section></div>
     <details><summary>Report details</summary><pre hidden></pre></details>`;
   root.appendChild(dialog);
-  const [filesInput, folderInput, query] = dialog.querySelectorAll('input');
+  const ask = dialog.querySelector('.iba-iris-ask');
+  const answer = dialog.querySelector('.iba-iris-answer');
+  ask.addEventListener('submit', event => {
+    event.preventDefault();
+    answerOfficeQuestion(ask.querySelector('input').value, answer, dialog);
+  });
+  const [filesInput, folderInput, query] = dialog.querySelectorAll(':scope > label input');
   const review = dialog.querySelector('[data-review]');
   const drawings = dialog.querySelector('[data-drawings]');
   const download = dialog.querySelector('[data-export]');
