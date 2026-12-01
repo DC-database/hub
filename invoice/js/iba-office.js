@@ -3175,7 +3175,29 @@ window.ibaOfficeLog = (h) => { try { log(h); } catch (_) {} }; // p161: Build mo
 window.ibaOffice3DState = () => ({ gw: GW, gh: GH, rooms: ROOMS, walls: WALLS, furniture: FURN, chairs: CHAIRS, people, cabs: CABS, door: DOOR, oct: OCT, plates: PLATES, counts: cabNewN, currentRoom: myRoom(), theme: officeTheme, zoom });
 window.ibaOffice3DSelectKiosk = () => { if (GUEST) { const i = Q('.iba-off-mw-s input'); if (i) i.focus(); log('<b>Info desk</b>: type a PO, vendor or site in <b>Search my work</b>.'); return; } if (window.ibaOfficeInfo) { window.ibaOfficeInfo.open(); return; } btTab = 'bots'; btSel = 'ana'; paintBots(true); log('<b>Info desk</b>: type a vendor, PO or invoice no. and Ana shows where it is now.'); setTimeout(() => { const i = Q('.iba-off-ana input'); if (i) i.focus(); }, 80); };
 window.ibaOfficeCanOpenHafizDrawer = () => !GUEST && isSuperNow();
-window.ibaOffice3DSelectCab = (id) => { if (id === 'hafiz-drawer') return openHafizDrawer(); const c = CABS.find((q) => q.id === id); if (c) openCab(c); };
+function openLoungeJukebox() {
+  if (root.hidden || Q('.iba-off-jukebox')) return;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'iba-off-jukebox';
+  dialog.setAttribute('aria-label', 'Lounge jukebox');
+  dialog.innerHTML = '<header><h3>Lounge jukebox</h3><button type="button">Close</button></header><p>Choose what to play on YouTube Music.</p>';
+  const links = document.createElement('nav');
+  for (const [label, query] of [['Pop', 'pop hits'], ['Rock', 'rock classics'], ['OPM', 'Original Pilipino Music OPM hits']]) {
+    const link = document.createElement('a');
+    link.href = 'https://music.youtube.com/search?q=' + encodeURIComponent(query);
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = label;
+    link.addEventListener('click', () => dialog.close());
+    links.append(link);
+  }
+  dialog.append(links);
+  dialog.querySelector('button').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  root.append(dialog);
+  dialog.showModal();
+}
+window.ibaOffice3DSelectCab = (id) => { if (id === 'lounge-jukebox') return openLoungeJukebox(); if (id === 'hafiz-drawer') return openHafizDrawer(); const c = CABS.find((q) => q.id === id); if (c) openCab(c); };
 window.ibaOffice3DSelectPerson = (name) => { const p = people.find((q) => q.name === name); if (p) openPerson(p); };
 window.ibaOffice3DSetZoom = (value) => { zoom = Math.max(0, Math.min(1, Number(value) || 0)); };
 // 18.0.0 patch 155: a short summary for the phone "My office" card (filled once the office has been opened)
