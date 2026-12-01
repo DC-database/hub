@@ -814,13 +814,18 @@ function dateOf(r) {
 }
 function sinceYesterday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() - 864e5; }
 function isNew(r) { return dateOf(r) >= sinceYesterday(); }
-async function loadData(quiet) {
+async function loadData(quiet, background = false) {
   if (loading) return; loading = true;
   if (!quiet) Q('.iba-off-load').hidden = false;
   try {
     let data = null;
     const poList = ensurePOList();
-    if (typeof window.ibaInvoiceEntriesLoad === 'function') { const r = await window.ibaInvoiceEntriesLoad(); data = r && r.data; }
+    if (typeof window.ibaInvoiceEntriesLoad === 'function') { const r = await window.ibaInvoiceEntriesLoad({ background });
+      if (r?.info?.mode === 'cached') {
+        console.info('[IBA Office] Using the saved invoice copy: ' + r.info.why);
+        if (rows.length || !r.data) return;
+      }
+      data = r && r.data; }
     await poList;
     const out = [];
     Object.keys(data || {}).forEach((po) => { const invs = data[po] || {}; if (typeof invs !== 'object') return;
@@ -1800,11 +1805,17 @@ async function rinaCollect(force, onePo) {
     });
     if (made.length) log(`<b>Rina</b> collected <b>${made.length}</b> from Reception into Under Review on your desk: ${made.map((m) => esc(m.po + ' ' + m.inv.invNumber)).join(', ')}.`);
     if (unsure.length) log(`<b>Rina</b> left ${unsure.length} at Reception for you: ${unsure.join('; ')}.`);
-    if (made.length) await openCollectedPullOut(made);
+    if (made.length) await openCollectedPullOut(made, { fromSami: true });
   } finally { collecting = false; paintBots(true); if (rinaAgain) { const a = rinaAgain; rinaAgain = null; setTimeout(() => rinaCollect(true, a.po), 800); } }
 }
 // ---- p167 (martin): "rina return today's to Hafiz" = undo today's collection ----
-async function openCollectedPullOut(collected) {
+const samiPullOut = new Set();
+async function reviewSamiPullOut() {
+  const file = window.ibaPoFile;
+  if (!isSuperNow() || GUEST || root.hidden || !file?.openList) return;
+  await file.openList({ host: root });
+}
+async function openCollectedPullOut(collected, { fromSami = false } = {}) {
   const file = window.ibaPoFile;
   if (!isSuperNow() || !file || !file.addOne || !file.openList) return;
   const pos = [...new Set(collected.map((item) => String(item.po || '').trim()).filter(Boolean))];
@@ -1814,15 +1825,21 @@ async function openCollectedPullOut(collected) {
     for (const po of pos) {
       if (!isSuperNow()) break;
       const result = await file.addOne(po);
-      if (result.ok || result.why === 'already on the list') eligible++;
+      if (result.ok || result.why === 'already on the list') {
+        eligible++;
+        if (fromSami) samiPullOut.add(po);
+      }
       else if (/^(?:could not add|busy)/.test(result.why || '')) failures.push(po);
     }
-    if (failures.length) log(`<b>Rina</b>: Could not queue PO ${failures.map(esc).join(', ')}. Check the pull-out list manually.`);
-    if (eligible && !root.hidden && isSuperNow()) await file.openList({ host: root });
+    if (failures.length) log(`<b>Sami</b>: Could not queue PO ${failures.map(esc).join(', ')}. Check the pull-out list manually.`);
+    if (eligible && !root.hidden && isSuperNow()) {
+      if (fromSami) log(`<b>Sami</b>: ${eligible} PO(s) from this collection on the Pull Out list. Review them before marking them Pulled.`);
+      else await file.openList({ host: root });
+    }
     return eligible;
   } catch (error) {
     console.warn('Office: PO pull-out preparation failed', error);
-    log('<b>Rina</b>: Collection finished. I could not open the PO pull-out list.');
+    log('<b>Sami</b>: Could not prepare the PO Pull Out list.');
   }
 }
 
@@ -1975,10 +1992,44 @@ async function reassignDo() {
 }
 
 // ---- your desk tray ----
-// martin: invoice no. with IPC = Report (to Gio); everything else = For SRV (to the site's SRV person)
+function routingHistory(row) {
+  return Object.values(row.history || row.invoiceHistory || row.statusHistory || {}).filter(event => event && typeof event === 'object');
+}
+function vendorSiteKey(row) {
+  const { vendor, site } = poInfo(row.po, row);
+  const v = norm(vendor), s = norm(site);
+  return v && s && v !== 'n/a' && s !== 'n/a' ? JSON.stringify([v, s]) : '';
+}
 function guessTask(r) {
   if (/ipc/i.test(String(r.invNumber || '') + ' ' + String(r.invName || ''))) return { task: 'Report', why: 'IPC in the invoice no. / name' };
-  return { task: 'For SRV', why: 'no IPC in the invoice no.' };
+  const samePo = rows.some(row => row.po === r.po && row.key !== r.key &&
+    ([row, ...routingHistory(row)].some(event => /^(report|report approval|report approved)$/i.test(String(event.status || '').trim()))));
+  if (samePo) return { task: 'Report', why: 'A previous invoice on this PO went through Report' };
+  return { task: 'For SRV', why: 'No Report history for this PO' };
+}
+function priorVendorSrv(current) {
+  const key = vendorSiteKey(current);
+  if (!key) return null;
+  const saved = srvMem()[key];
+  const staffNames = new Map(approvers().map(user => [norm(user.Name), user.Name]));
+  const best = { name: '', at: 0 };
+  const consider = (name, at) => {
+    const known = staffNames.get(norm(name));
+    if (known && Number(at) > best.at) Object.assign(best, { name: known, at: Number(at) });
+  };
+  if (saved) consider(saved.name, saved.at);
+  for (const row of rows) {
+    if (row.key === current.key && row.po === current.po || vendorSiteKey(row) !== key) continue;
+    if (norm(row.status) === 'for srv') consider(row.attention, dateOf(row));
+    for (const event of routingHistory(row)) {
+      const status = norm(event.status);
+      const named = String(event.attention || event.assignee || '').trim() ||
+        (/sami sent it to (.+)$/i.exec(String(event.note || '')) || [])[1];
+      if (status === 'for srv') consider(named, event.timestamp);
+      if (status === 'srv done') consider(event.updatedBy, event.timestamp);
+    }
+  }
+  return best.name ? { name: best.name, why: 'Latest SRV routing or completion for this vendor and site' } : null;
 }
 async function whoFor(task, r) {
   const site = poInfo(r.po, r).site, group = r.group || r.invoiceGroup || 'Normal';
@@ -1986,10 +2037,12 @@ async function whoFor(task, r) {
     if (task === 'Report') { const f = G('imBatchFixedAttentionForStatus'); const n = typeof f === 'function' ? f('Report') : ''; return { pick: n || 'Gio', list: [n || 'Gio'], why: 'Report always goes to ' + (n || 'Gio') }; }
     // martin: the bot must KNOW who does SRV for the site: 1) the person you last sent this site to,
     // 2) the person on this site's latest For SRV invoices, 3) only then the normal site routing
+    const previous = priorVendorSrv(r);
     const learned = srvPersonFor(site);
     const cf = G('imBatchGetAttentionCandidatesForSRV'), bf = G('imSrvBestCandidate');
     let names = [], route = '';
     if (typeof cf === 'function') { const c = await cf(site, group); names = Array.from(new Set(c.map((x) => x.name).filter(Boolean))).filter((n) => !/^irwin$/i.test(n) || c.length === 1); route = (typeof bf === 'function' && bf(c)) || names[0] || ''; }
+    if (previous) return { pick: previous.name, why: previous.why, list: [...new Set([previous.name, ...(learned?.others || []), ...names])] };
     if (learned) return { pick: learned.name, why: learned.why, list: [learned.name].concat(learned.others, names) };
     return { pick: route, why: route ? 'site routing (no SRV history for site ' + site + ' yet)' : '', list: names };
   } catch (_) {}
@@ -1997,7 +2050,16 @@ async function whoFor(task, r) {
 }
 const SRV_MEM = 'iba-office-srv-site-v1';
 function srvMem() { try { return JSON.parse(localStorage.getItem(SRV_MEM) || '{}') || {}; } catch (_) { return {}; } }
-function rememberSrv(site, name) { if (!site || !name) return; try { const m = srvMem(); m[norm(site)] = { name, at: Date.now() }; localStorage.setItem(SRV_MEM, JSON.stringify(m)); } catch (_) {} }
+function rememberSrv(row, site, name) {
+  if (!site || !name) return;
+  try {
+    const memory = srvMem(), route = { name, at: Date.now() };
+    const key = vendorSiteKey(row);
+    memory[norm(site)] = route;
+    if (key) memory[key] = route;
+    localStorage.setItem(SRV_MEM, JSON.stringify(memory));
+  } catch (_) {}
+}
 function srvPersonFor(site) {
   const s = norm(site); if (!s || s === 'n/a') return null;
   const mine = srvMem()[s];
@@ -2050,7 +2112,7 @@ async function openTray() {
     tray.choice[uid(r)] = { task, why: sv ? 'you saved it' : g.why, toWhy: sv ? 'you saved it' : (w.why || ''), name: (sv && sv.name) || r.invName || autoName(r), to: (sv && sv.to) || w.pick, skip: !!(sv && sv.skip), cands: w.list, cand: { [task]: w.list }, candWhy: { [task]: w.why || '' } };
   }
   Q('.iba-off-pop h3').textContent = `Rina · Under Review (${list.length}) · waiting for your go`;
-  Q('.iba-off-pop p').textContent = 'Vendor A-Z, then PO, then invoice date. Rina pre-picked each one: IPC in the invoice no. = Report (to Gio), else For SRV (to the person who does SRV for that site). Change anything, tick Skip to keep one here, then Save. Back on Rina\'s card press Start: she waits for each PDF in DC Files\\INVOICE and Sami sends it by himself.';
+  Q('.iba-off-pop p').textContent = 'Vendor A-Z, then PO, then invoice date. IPC or previous Report work on the PO goes to Report. For SRV uses recent vendor and site history when there is a match. Change anything, tick Skip to keep one here, then Save. Back on Rina\'s card press Start: she waits for each PDF in DC Files\\INVOICE and Sami sends it by himself.';
   Q('.iba-off-popb').innerHTML = `<div class="iba-off-trayhead"><label><input type="checkbox" class="iba-off-rina" ${rinaOn() ? 'checked' : ''}> Rina collects by herself (Sun-Wed 4:00-4:30 PM, Thu 1:00-1:30 PM)</label><span class="iba-off-cnt">${list.length} in the set</span><button type="button" class="iba-off-copyall" title="Same list as the Under Review list skill: no header, tab between cells, one row per invoice name, vendor A-Z">Copy all for Excel</button></div><div class="iba-off-rows"></div><div class="iba-off-actions"><button type="button" class="iba-off-setcancel">Cancel</button><button type="button" class="iba-off-done">Save</button></div>`;
   paintTray(); Q('.iba-off-pop').hidden = false;
   checkSetPdfs();
@@ -2209,7 +2271,7 @@ async function setTick(now) {
       const r = rows.find((q) => String(q.po) === String(x.po) && String(q.key) === String(x.key)) || { po: x.po, key: x.key };
       let why = ''; try { why = await sendOne({ r, c: { task: x.task, to: x.to, name: x.name } }); } catch (e) { console.warn('Office: Sami could not send', x.po, e); why = 'could not save'; }
       SET.run[x.id] = Object.assign(SET.run[x.id], { state: why ? 'changed' : 'done', why: why || '', file: f.found, doneAt: Date.now() });
-      if (!why) { sent.push(x); if (x.task === 'For SRV') rememberSrv(x.site, x.to); log(`<b>Rina</b> found ${esc(f.found)} · <b>Sami</b> sent PO ${esc(x.po)} ${esc(x.invNumber || '')}: ${esc(x.task)} → ${esc(x.to)}.`); }
+      if (!why) { sent.push(x); if (x.task === 'For SRV') rememberSrv(r, x.site, x.to); log(`<b>Rina</b> found ${esc(f.found)} · <b>Sami</b> sent PO ${esc(x.po)} ${esc(x.invNumber || '')}: ${esc(x.task)} → ${esc(x.to)}.`); }
       else log(`<b>Sami</b> did not send PO ${esc(x.po)}: ${esc(why)}.`);
     }
     if (sent.length || runWaiting().length !== w.length) await saveSet();
@@ -2400,6 +2462,7 @@ function botsHtml() {
   const acts = [`<button type="button" class="iba-off-sm" data-bt="call">Call to my desk</button>`];
   if (B.name === 'Rina') acts.push(`<button type="button" class="iba-off-sm" data-bt="collect" ${collecting ? 'disabled' : ''}>${collecting ? 'Collecting…' : 'Collect now'}</button>`, list.length ? `<button type="button" class="iba-off-sm" data-bt="set">Review the set</button>` : '');
   if (B.name === 'Sami' && runWaiting().length) acts.push(`<button type="button" class="iba-off-sm" data-bt="check">Check PDFs now</button>`);
+  if (B.name === 'Sami') acts.push('<button type="button" class="iba-off-sm" data-bt="sami-pull">PO Pull Out</button>');
   if (B.name === 'Rafi') acts.push(
     `<button type="button" class="iba-off-sm" data-bt="rafi-summary">Summary notes (${waitingSummaryCount()})</button>`,
     `<button type="button" class="iba-off-sm" data-bt="rafi-cycle">${summaryReviewDate().due ? 'Summary review due today' : 'Review next summary'}</button>`,
@@ -2410,6 +2473,11 @@ function botsHtml() {
   if (list.length && btLater !== list.length) asks.push({ b: 'Rina', t: `Under Review set: <b>${list.length} invoice${list.length > 1 ? 's' : ''}</b> (${nSrv} For SRV · ${list.length - nSrv} Report). ${saved ? 'Reviewed and saved. Press Start and I do the rest.' : 'Review the table once, Save, then Start.'}`, room: 'Your desk · ' + (saved ? 'Ready to start' : 'Review first'),
     btns: `<button type="button" data-bt="set">${saved ? 'Review again' : 'Review the set'}</button><div class="iba-off-btns"><button type="button" class="is-go" data-bt="start" ${saved ? '' : 'disabled title="Review the set and Save first"'}>Start</button><button type="button" class="is-cancel" data-bt="later">Later</button></div>` });
   const amb = prints().filter((x) => x.state === 'staged' && !x.file && x.candidates && x.candidates.length);
+  if (samiPullOut.size && isSuperNow()) asks.push({
+    b: 'Sami', t: `<b>${samiPullOut.size} PO(s)</b> from Reception to check in the Pull Out list. Mark the ones you physically pulled and confirm Proceed.`,
+    room: 'PO Pull Out · Review first',
+    btns: '<button type="button" data-bt="sami-pull">Review the set</button><div class="iba-off-btns"><button type="button" class="is-cancel" data-bt="sami-pull-later">Later</button></div>'
+  });
   const summaryCount = waitingSummaryCount();
   const rafiSaved = window.ibaSummaryBatch?.rafiSavedCount?.() || 0;
   if (summaryCount && rafiSummaryLater !== JSON.stringify(rafiSummaryNames)) {
@@ -2474,6 +2542,13 @@ async function btAction(act) {
   if (act === 'check') { log('<b>Rina</b> checks the INVOICE folder now.'); return setTick(true); }
   if (act === 'collect') { rinaCollect(true); paintBots(true); return; }
   if (act === 'call') { const B = BOTS.find((b) => b.name.toLowerCase() === btSel) || BOTS[0]; command('call ' + B.name); return; }
+  if (act === 'sami-pull') {
+    await reviewSamiPullOut();
+    samiPullOut.clear();
+    paintBots(true);
+    return;
+  }
+  if (act === 'sami-pull-later') { samiPullOut.clear(); paintBots(true); return; }
   if (act === 'rafi-summary-later') {
     waitingSummaryCount();
     rafiSummaryLater = JSON.stringify(rafiSummaryNames);
@@ -2893,7 +2968,7 @@ async function open() {
   root.hidden = false; document.body.classList.add('iba-office-on');
   if (window.ibaOffice3DInit) { try { window.ibaOffice3DInit(window.ibaOffice3DState()); } catch (e) { console.error('Office 3D could not start', e); log('The 3D office could not start. Check that WebGL is available and the Three.js library loaded.'); } }
   if (!running) { running = true; last = 0; raf = requestAnimationFrame(loop); }
-  timers.push(setInterval(idleTick, 3000), setInterval(() => { if (!document.hidden) loadData(true).then(() => { botsReport(); setTimeout(rinaCollect, 6000); }); }, 180000), setInterval(paintSum, 5000), setInterval(() => { if (!document.hidden) setTick(); }, 60000), setInterval(() => { if (!document.hidden && rinaOn() && rinaWindow()) rinaCollect(); }, 120000));
+  timers.push(setInterval(idleTick, 3000), setInterval(() => { if (!document.hidden) loadData(true, true).then(() => { botsReport(); setTimeout(rinaCollect, 6000); }); }, 180000), setInterval(paintSum, 5000), setInterval(() => { if (!document.hidden) setTick(); }, 60000), setInterval(() => { if (!document.hidden && rinaOn() && rinaWindow()) rinaCollect(); }, 120000));
   if (!setLoaded) loadSet().then(() => paintBots(true));
   if (!cfg) { await loadCfg(); log('Office opened.'); }
   await loadPresence(true); try { ocPills(); ocWatchPublic(); } catch (_) {}

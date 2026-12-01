@@ -23,7 +23,6 @@
 (function () {
     'use strict';
 
-    const FULL_MAX = 12 * 3600000;
     const OVERLAP = 10 * 60000;
     const MANY = 400;
     const TOUCH_KEY = 'iba-inv-touched-v1';
@@ -83,7 +82,7 @@
     function touch(po) {
         try {
             const m = JSON.parse(localStorage.getItem(TOUCH_KEY) || '{}') || {};
-            const cut = Date.now() - 2 * FULL_MAX;
+            const cut = Date.now() - 24 * 3600000;
             Object.keys(m).forEach((k) => { if (Number(m[k]) < cut) delete m[k]; });
             m[po] = Date.now();
             localStorage.setItem(TOUCH_KEY, JSON.stringify(m));
@@ -143,8 +142,11 @@
                     const s = await getSaved();
                     if (s && s.data && typeof s.data === 'object') base = { data: s.data, fullAt: Number(s.fullAt || s.savedAt || 0), savedAt: Number(s.savedAt || 0) };
                 }
+                const fallback = why => o.background ? {
+                    data: base?.data || null, info: { ...info, mode: 'cached', why, fullAt: base?.fullAt || 0 }
+                } : null;
+                if (o.background && !base) return fallback('no saved copy');
                 if (!base) data = await full('no saved copy');
-                else if (!(t0 - base.fullAt < FULL_MAX)) data = await full('saved copy older than 12 h');
                 else {
                     const since = Math.max(0, base.savedAt - OVERLAP);
                     let rows = null;
@@ -153,37 +155,55 @@
                         rows = (s && s.val()) || {};
                         info.bytes += size(rows);
                     } catch (e) { rows = null; }
-                    if (!rows) data = await full('change rows not readable');
-                    else {
-                        const set = new Set(touchedSince(since - (t0 - Date.now())));
-                        Object.keys(rows).forEach((k) => {
-                            const r = rows[k] || {};
-                            const po = String(r.po || r.originalPO || '').trim();
-                            if (po && !/[.#$[\]\/]/.test(po)) set.add(po);
-                        });
-                        const pos = Array.from(set);
-                        if (pos.length > MANY) data = await full('many changes');
-                        else {
-                            data = base.mem ? base.data : Object.assign({}, base.data);
-                            for (let i = 0; i < pos.length; i += 20) {
-                                const part = pos.slice(i, i + 20);
-                                const got = await Promise.all(part.map((po) => d.ref('invoice_entries/' + po).once('value').then((x) => x.val(), () => undefined)));
-                                got.forEach((v, j) => {
-                                    if (v === undefined) return;
-                                    info.bytes += size(v);
-                                    if (v) data[part[j]] = v; else delete data[part[j]];
-                                });
-                            }
-                            info.mode = 'saved'; info.changed = pos.length; info.fullAt = base.fullAt;
-                            if (pos.length || !base.mem) putSaved({ savedAt: t0, fullAt: base.fullAt, data: data });
-                        }
+                    if (!rows) return {
+                        data: base.data, info: { ...info, mode: 'cached', why: 'change rows not readable', fullAt: base.fullAt }
+                    };
+                    const paths = new Map();
+                    const valid = key => key && !/[.#$\[\]\/]/.test(key);
+                    const add = (po, key) => {
+                        if (!valid(po)) return;
+                        const path = valid(key) ? po + '/' + key : po;
+                        paths.set(path, { po, key: valid(key) ? key : '' });
+                    };
+                    const localSince = base.savedAt - (t0 - Date.now());
+                    for (const touched of touchedSince(localSince)) {
+                        const [po, key] = touched.split('/');
+                        add(po, key);
                     }
+                    for (const marker of Object.values(rows)) {
+                        if (!marker || Number(marker.updatedAt) < base.savedAt) continue;
+                        add(String(marker.originalPO || marker.po || '').trim(), String(marker.invoiceKey || marker.originalKey || '').trim());
+                    }
+                    const changed = [...paths.values()].filter(({po, key}) => !key || !paths.has(po));
+                    if (changed.length > MANY && o.background) return fallback('many changes');
+                    data = Object.assign({}, base.data);
+                    for (let i = 0; i < changed.length; i += 20) {
+                        const part = changed.slice(i, i + 20);
+                        const got = await Promise.all(part.map(({po, key}) =>
+                            d.ref('invoice_entries/' + po + (key ? '/' + key : '')).once('value').then(s => s.val(), () => undefined)));
+                        if (got.includes(undefined)) return {
+                            data: base.data, info: { ...info, mode: 'cached', why: 'some changes could not be read', fullAt: base.fullAt }
+                        };
+                        got.forEach((value, j) => {
+                            const {po, key} = part[j];
+                            info.bytes += size(value);
+                            if (!key) {
+                                if (value) data[po] = value; else delete data[po];
+                            } else {
+                                const invoices = { ...data[po] };
+                                if (value) invoices[key] = value; else delete invoices[key];
+                                if (Object.keys(invoices).length) data[po] = invoices; else delete data[po];
+                            }
+                        });
+                    }
+                    info.mode = 'saved'; info.changed = changed.length; info.fullAt = base.fullAt;
+                    if (changed.length || !base.mem) putSaved({ savedAt: t0, fullAt: base.fullAt, data });
                 }
             }
             window.__ibaInvFullAt = info.fullAt;
             toMemory(data, t0);
             window.__ibaInvLoadLast = info;
-            try { console.info('[IBA invoices] ' + (info.mode === 'full' ? 'full read (' + info.why + ')' : 'saved copy + ' + info.changed + ' changed PO(s)') + ', ~' + Math.round(info.bytes / 1024) + ' KB'); } catch (_) {}
+            try { console.info('[IBA invoices] ' + (info.mode === 'full' ? 'full read (' + info.why + ')' : 'saved copy + ' + info.changed + ' changed record(s)') + ', ~' + Math.round(info.bytes / 1024) + ' KB'); } catch (_) {}
             return { data: data, info: info };
         })();
         try { return await running; } finally { running = null; }
@@ -212,7 +232,7 @@
             const stamp = (parts, removed) => {
                 const po = parts[1], key = parts[2];
                 if (!po) return;
-                touch(po);
+                touch(key ? po + '/' + key : po);
                 if (!key) return;
                 const id = po + '/' + key;
                 if (!removed && recent[id] && Date.now() - recent[id] < 3000) return;
