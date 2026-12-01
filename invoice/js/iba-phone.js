@@ -775,11 +775,11 @@
               <div><b>${esc(t.productName || 'Unknown item')}</b>${t.details ? `<small>${esc(t.details)}</small>` : ''}</div></div>
             ${routeHtml(t)}
             <div class="iba-ph-qty3">
-              <div class="iba-ph-req"><small>Requested</small><b>${esc(qtyText(req))}</b></div>
-              <div class="iba-ph-step"><label for="iba-ph-qty-${esc(t.key)}">Approve</label>
-                <div><button type="button" class="iba-ph-sb" data-act="stk-minus" data-key="${esc(t.key)}" aria-label="Less"><i class="fa-solid fa-chevron-down"></i></button>
+              <div class="iba-ph-req"><small>Required qty</small><b>${esc(qtyText(req))}</b></div>
+              <div class="iba-ph-step"><label for="iba-ph-qty-${esc(t.key)}">Adjusted qty</label>
+                <div>
                 <input type="number" inputmode="decimal" min="0" step="any" max="${esc(req)}" id="iba-ph-qty-${esc(t.key)}" class="iba-ph-qty-in" data-key="${esc(t.key)}" value="${esc(req)}">
-                <button type="button" class="iba-ph-sb" data-act="stk-plus" data-key="${esc(t.key)}" aria-label="More"><i class="fa-solid fa-chevron-up"></i></button></div>
+                </div>
                 <span class="iba-ph-qty-hint" data-qty-hint="${esc(t.key)}"></span></div>
             </div>
             <div class="iba-ph-acts is-2">

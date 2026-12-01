@@ -845,10 +845,11 @@ function furnishRoom(r) {
   }
   if (t === 'spare') {
     workstation(X(-19.5, .95, -PI / 2), 'Designer', { exec: true, two: true, lamp: true, w: 1.65 });
-    planTable(X(-17.55, .35));
-    sofa(X(-15.7, -.01, 0), 1.55, M.fabricWarm);
-    coffeeTable(X(-15.7, .95), true, .3);
-    shelf(X(-14.28, -.27), 1.08, 1.2, .38);
+    planTable(X(-15.85, .14));
+    // Alongside the entrance, facing the designer desk across the room.
+    sofa(X(-13.6, .37, -PI / 2), 1.55, M.fabricWarm);
+    coffeeTable(X(-14.65, .98), true, .26);
+    shelf(X(-17.55, -.27), 1.08, 1.2, .38);
     plant(X(-20.45, 2.03), 1.05, M.potWhite); return;
   }
   if (t === 'hr') {
@@ -1131,7 +1132,7 @@ function replaceFormalTop(person, color, style) {
     if (!source && mesh.isSkinnedMesh && /Outfit_Top/.test(mesh.material.name)) source = mesh;
   });
   const b = person.bones;
-  if (!source || !['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand'].every((name) => b[name] && source.skeleton.bones.includes(b[name]))) return;
+  if (!source || !['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand'].every((name) => b[name] && source.skeleton.bones.includes(b[name]))) return;
   person.root.updateMatrixWorld(true);
   const point = (name) => source.worldToLocal(b[name].getWorldPosition(new THREE.Vector3()));
   const joint = (name) => source.skeleton.bones.indexOf(b[name]);
@@ -1145,7 +1146,7 @@ function replaceFormalTop(person, color, style) {
     for (let i = 1; i < points.length - 1; i++) data.indices.push(offset, offset + i, offset + i + 1);
   }
   function tube(data, rings, u, v) {
-    const sides = 20, offset = data.positions.length / 3;
+    const sides = 28, offset = data.positions.length / 3;
     rings.forEach(({ center, width, depth, bone, next = bone, mix = 0 }, row) => {
       for (let i = 0; i < sides; i++) {
         const angle = i / sides * TAU;
@@ -1159,7 +1160,7 @@ function replaceFormalTop(person, color, style) {
       }
     });
   }
-  const hip = point('Hips'), neck = point('Neck');
+  const hip = point('Hips'), neck = point('Neck'), head = point('Head');
   const shoulder = point('LeftArm').lerp(point('RightArm'), .5);
   const width = point('LeftArm').distanceTo(point('RightArm')) * .59;
   const torsoRing = (y, width, depth, bone, next, mix) => ({
@@ -1173,7 +1174,7 @@ function replaceFormalTop(person, color, style) {
     torsoRing(shoulder.y - .075, width, .114, 'Spine2'),
     torsoRing(shoulder.y + .007, width * .94, .095, 'Spine2'),
     torsoRing(shoulder.y + (neck.y - shoulder.y) * .65, width * .52, .077, 'Spine2', 'Neck', .2),
-    torsoRing(neck.y + .002, .074, .064, 'Spine2', 'Neck', .25)
+    torsoRing(neck.y + .012, .067, .058, 'Neck')
   ], side, front);
   const chestZ = shoulder.z + .014;
   const decoration = (x, y, z) => [hip.x + x, y, chestZ + z];
@@ -1203,7 +1204,20 @@ function replaceFormalTop(person, color, style) {
   }
   tube(collar, [
     torsoRing(neck.y - .022, .084, .072, 'Spine2', 'Neck', .25),
-    torsoRing(neck.y + .015, .069, .058, 'Spine2', 'Neck', .55)
+    torsoRing(neck.y + .009, .072, .062, 'Spine2', 'Neck', .75),
+    torsoRing(neck.y + .026, .063, .055, 'Neck')
+  ], side, front);
+  // Blend the neck into the collar and overlap the underside of the head.
+  // Both ends follow the skeleton when the avatar looks around or sits.
+  const neckRing = (fraction, width, depth, bone, next, mix) => ({
+    center: neck.clone().lerp(head, fraction), width, depth, bone, next, mix
+  });
+  tube(skin, [
+    neckRing(-.28, .061, .053, 'Spine2', 'Neck', .75),
+    neckRing(.08, .061, .053, 'Neck'),
+    neckRing(.42, .049, .044, 'Neck', 'Head', .25),
+    neckRing(.72, .048, .045, 'Neck', 'Head', .65),
+    neckRing(1.04, .055, .048, 'Head')
   ], side, front);
   for (const arm of ['Left', 'Right']) {
     const upper = arm + 'Arm', fore = arm + 'ForeArm', hand = arm + 'Hand';
@@ -1214,8 +1228,9 @@ function replaceFormalTop(person, color, style) {
     const start = a.clone().lerp(f, -.25), cuff = a.clone().lerp(f, .49);
     if (shortSleeves) {
       tube(cloth, [ring(start, .002, 'Spine2', upper, .2), ring(a, .069, 'Spine2', upper, .6),
-        ring(a.clone().lerp(f, .16), .074, upper), ring(cuff, .061, upper),
-        ring(cuff.clone().lerp(a, .025), .055, upper)], u, v);
+        ring(a.clone().lerp(f, .14), .068, upper),
+        ring(a.clone().lerp(f, .33), .065, upper), ring(cuff, .058, upper),
+        ring(cuff.clone().lerp(a, .035), .055, upper)], u, v);
       tube(skin, [ring(cuff.clone().lerp(a, .05), .056, upper), ring(f, .048, upper, fore, .5),
         ring(f.clone().lerp(h, .69), .037, fore), ring(h, .031, fore, hand, .35)], u, v);
     } else {
@@ -1828,10 +1843,71 @@ function stepCabs() {
 }
 // room names: the app's names (Setup can rename rooms) on the sample's plates
 const ROOMLAB = [];
+let irisOrb, irisRotor, irisHit;
+const IRIS_POSITION = V(7.55, 1.65, -.48);
+function openArchiveIris() {
+  if (window.ibaOpenIrisFront) window.ibaOpenIrisFront();
+  else document.getElementById('iba-ai-fab')?.click();
+}
+function buildArchiveIris() {
+  irisOrb = new THREE.Group();
+  irisOrb.position.copy(IRIS_POSITION);
+  scene.add(irisOrb);
+  irisRotor = new THREE.Group();
+  irisOrb.add(irisRotor);
+  const arcs = [], colors = [];
+  const warm = new THREE.Color(0xff9a26), pale = new THREE.Color(0xffdb87);
+  const addRing = (radius, height, tilt, offset, shade) => {
+    const rotation = new THREE.Euler(tilt, offset, offset * .45);
+    for (let i = 0; i < 80; i++) {
+      if (i % 13 > 9 || (i + Math.round(offset * 10)) % 23 > 19) continue;
+      for (const segment of [i, i + .92]) {
+        const angle = segment * TAU / 80;
+        const p = V(Math.cos(angle) * radius, height, Math.sin(angle) * radius).applyEuler(rotation);
+        arcs.push(p.x, p.y, p.z);
+        colors.push(shade.r, shade.g, shade.b);
+      }
+    }
+  };
+  for (let i = -3; i <= 3; i++) {
+    const height = i * .15;
+    addRing(Math.sqrt(.62 ** 2 - height ** 2), height, .24, i * .48, i % 2 ? warm : pale);
+  }
+  [0.8, 1.26, 1.68, 2.14].forEach((tilt, i) => addRing(.66 - i * .018, 0, tilt, i * .83, i % 2 ? warm : pale));
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(arcs, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  irisRotor.add(new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
+    vertexColors: true, transparent: true, opacity: .86, blending: THREE.AdditiveBlending, depthWrite: false
+  })));
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: tex(cnv(128, 128, (ctx, w) => {
+      const center = w / 2;
+      const gradient = ctx.createRadialGradient(center, center, 0, center, center, center);
+      gradient.addColorStop(0, 'rgba(255,225,148,1)');
+      gradient.addColorStop(.17, 'rgba(255,158,43,.65)');
+      gradient.addColorStop(.44, 'rgba(255,138,28,.18)');
+      gradient.addColorStop(1, 'rgba(255,120,8,0)');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, w, w);
+    })), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+  }));
+  glow.scale.set(1.48, 1.48, 1);
+  irisOrb.add(glow);
+  irisHit = new THREE.Mesh(new THREE.SphereGeometry(.69, 12, 8), new THREE.MeshBasicMaterial({ visible: false }));
+  irisHit.userData.iris = true;
+  irisOrb.add(irisHit);
+}
 function buildRoomLabels() {
   ROOMLAB.forEach((l) => l.d.remove()); ROOMLAB.length = 0;
   const back = {}; Object.keys(ROOMMAP).forEach((k) => (back[ROOMMAP[k]] = k));
   for (const r of ROOMS) { if (r.hide) continue; const ar = (G.rooms || []).find((q) => q.id === back[r.id]); const d = document.createElement('div'); d.className = 'lab'; d.textContent = r.id === 'spare' ? r.name : ar?.name || r.chip || r.name; labelsEl.appendChild(d); ROOMLAB.push({ d, pos: V(r.cx, 3.1, r.cz), id: back[r.id] }); }
+  const irisLabel = document.createElement('button');
+  irisLabel.type = 'button'; irisLabel.className = 'lab iba-real-info iba-real-iris-label';
+  irisLabel.textContent = 'IRIS'; irisLabel.title = 'Open IRIS';
+  irisLabel.addEventListener('click', openArchiveIris);
+  labelsEl.appendChild(irisLabel);
+  ROOMLAB.push({ d: irisLabel, pos: IRIS_POSITION.clone().add(V(0, -.76, .24)) });
   const d = document.createElement('button'); d.type = 'button'; d.className = 'lab zone iba-real-info';
   d.textContent = 'Information'; d.title = 'Search by vendor, invoice, PO or site';
   d.addEventListener('click', () => window.ibaOffice3DSelectKiosk?.());
@@ -1858,7 +1934,7 @@ function followApp() {
 // clicks: a person or bot opens their card in the app, the info robot opens the search window, a cabinet opens its records
 const pick = new THREE.Raycaster(); let pdown = null;
 function hitsAt(e) { const r = canvas.getBoundingClientRect(); pick.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
-  const objs = [...people.filter((p) => p.root.visible).map((p) => p.hit), robot && robot.hit, informationAttendant?.hit, ...cabHits].filter(Boolean); return pick.intersectObjects(objs, false); }
+  const objs = [...people.filter((p) => p.root.visible).map((p) => p.hit), robot && robot.hit, informationAttendant?.hit, irisHit, ...cabHits].filter(Boolean); return pick.intersectObjects(objs, false); }
 function onPick(e, wheel = false) {
   const h = hitsAt(e)[0];
   if (realBuild) {
@@ -1867,6 +1943,7 @@ function onPick(e, wheel = false) {
     return true;
   }
   if (!h) return false; const u = h.object.userData;
+  if (u.iris) { openArchiveIris(); return true; }
   if (u.cab) { window.ibaOffice3DSelectCab && window.ibaOffice3DSelectCab(u.cab); return true; }
   if (u.person === 'Info robot') { window.ibaOffice3DSelectKiosk && window.ibaOffice3DSelectKiosk(); return true; }
   if (u.person) {
@@ -2007,7 +2084,7 @@ function setQuality(mode) {
 async function start(host, state, onP) {
   G = state;
   host.appendChild(canvas); labelsEl.className = 'iba-real-labels'; host.appendChild(labelsEl);
-  buildShell(); furnish(); makeRobot(); SEATP = seatList();
+  buildShell(); furnish(); makeRobot(); buildArchiveIris(); SEATP = seatList();
   MODELS = await loadModels(onP);
   seatInformationAttendant();
   lights(); buildHallInlay(); flushStatic(); buildWow();
@@ -2025,6 +2102,8 @@ function frame(t, state) {
   followApp(); stepPeople(dt); stepCabs(); liveNumbers(tAcc);
   if (todPick === 'now' && tAcc > nowCheck) { nowCheck = tAcc + 60; const k = todNowDoha(); if (k !== todKey) setTod(k); }
   cuteTick(tAcc); wowTick(dt, tAcc); todTick(dt);
+  irisOrb.position.y = IRIS_POSITION.y + Math.sin(tAcc * 1.2) * .035;
+  irisRotor.rotation.set(Math.sin(tAcc * .26) * .18, tAcc * .24, .12);
   for (let i = 0; i < people.length; i++) { const p = people[i]; if (p.pose !== 'walk' && p.pose !== 'stand' && p.root.visible && ((Math.floor(tAcc * 10) + i) % 3 === 0)) pose(p, p.pose, tAcc * .6 + i * 1.7); }
   if (robot) { robot.g.position.y = Math.sin(tAcc * 2) * .01; robot.head.rotation.y = Math.sin(tAcc * .5) * .5; }
   if (walkingView) followMyAvatar(dt); else controls.update();
@@ -2101,6 +2180,7 @@ const CSS = `
 .iba-real-labels .lab{position:absolute;transform:translate(-50%,-100%);font:800 10.5px Manrope,Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#f6e7c8;background:rgba(20,16,12,.7);border:1px solid rgba(215,179,109,.45);padding:3px 8px;border-radius:6px;white-space:nowrap}
 .iba-real-labels .lab.zone{background:rgba(30,110,120,.88);border-color:rgba(143,233,255,.5)}
 #iba-office .iba-real-labels .iba-real-info{pointer-events:auto;cursor:pointer}
+#iba-office .iba-real-labels .iba-real-iris-label{color:#ffe2a1;border-color:#bc8139}
 #iba-office .iba-real-labels .iba-real-info:focus-visible{outline:2px solid #e9ffff;outline-offset:2px}
 .iba-real-labels .tag{position:absolute;transform:translate(-50%,-100%);font:700 11px Manrope,Inter,sans-serif;color:#fff;background:rgba(18,15,12,.66);padding:2px 8px;border-radius:999px;white-space:nowrap}
 .iba-real-labels .tag i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#7fc59a;margin-right:5px;vertical-align:1px}

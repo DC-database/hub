@@ -69,7 +69,7 @@
         const meta = noteMeta();
         const out = [];
         (set ? Array.from(set) : []).forEach((t) => { const s = String(t || '').trim(); if (s && (typeof window.ibaNoteIsDated !== 'function' || window.ibaNoteIsDated(s))) { /* p105: summary names have a date */ const m = meta[s.toLowerCase()] || {}; out.push({ text: s, date: dateOf(s), vk: vendorKey(s), used: usedAt(s), vid: m.vid || '', vname: m.vname || '', done: !!m.done }); } });
-        return out;
+        return includeSavedNoteNames(out, meta);
     }
     function isToday(n, today) {
         if (n.date) return n.date === today;
@@ -171,6 +171,25 @@
     // 18.0.0 patch 105: shared with the Summary Note page suggestions (js/iba-1800-sumnote.js)
     function recentFrom() { const q = new Date(Date.now() + 3 * 3600e3); return Date.UTC(q.getUTCFullYear(), q.getUTCMonth() - 1, 1); } // 1st of last month, Qatar
     function noteObj(t, meta) { const m = (meta || {})[String(t).toLowerCase()] || {}; return { text: t, date: dateOf(t), vk: vendorKey(t), used: 0, vid: m.vid || '', vname: m.vname || '', done: !!m.done }; }
+    function includeSavedNoteNames(list, meta = noteMeta()) {
+        const known = new Set(list.map(n => n.text.toLowerCase()));
+        const notes = list.slice();
+        const include = row => {
+            const text = String(window.ibaSumNoteOf?.(row) || '').replace(/\s+/g, ' ').trim();
+            const key = text.toLowerCase();
+            if (!text || known.has(key) || !dateOf(text)) return;
+            known.add(key);
+            notes.push(noteObj(text, meta));
+        };
+        const officeRows = window.ibaOfficeData?.rows?.() || [];
+        officeRows.forEach(include);
+        if (typeof allInvoiceData !== 'undefined' && allInvoiceData) {
+            for (const invoices of Object.values(allInvoiceData)) {
+                if (invoices && typeof invoices === 'object') Object.values(invoices).forEach(include);
+            }
+        }
+        return notes;
+    }
     function knownNames() {
         let set = null;
         try { set = (typeof allUniqueNotes !== 'undefined' && allUniqueNotes) ? allUniqueNotes : null; } catch (_) {}
@@ -236,10 +255,10 @@
     }
 
     async function verifiedPrevious(cur, limit = 3, checked = new Map(), list = null, signal) {
-        const text = String(cur || '').trim();
+        const text = String(cur || '').replace(/\s+/g, ' ').trim();
         if (!text || typeof loadSummaryNoteInvoicesFromIndex !== 'function') return [];
         const meta = noteMeta();
-        list ||= knownNames().map(t => noteObj(t, meta));
+        list ||= includeSavedNoteNames(knownNames().map(t => noteObj(t, meta)), meta);
         const current = list.find(n => n.text.toLowerCase() === text.toLowerCase()) || noteObj(text, meta);
         const verified = [];
         for (const note of earlierOf(list, current)) {
@@ -261,6 +280,32 @@
 
     // ---- the window ---------------------------------------------------------------
     let win = null;
+    let rafiSaved = [], rafiStarting = false;
+    const summaryIds = rows => rows.map(r => JSON.stringify([String(r.po), String(r.key || r.invoiceKey)])).sort().join('|');
+    async function startRafi(beforePrint) {
+        if (!isSuper() || rafiStarting || !rafiSaved.length) return false;
+        const reviewed = rafiSaved;
+        rafiStarting = true;
+        try {
+            for (const item of reviewed) {
+                const result = await loadSummaryNoteInvoicesFromIndex(item.prev, item.cur, {
+                    exactNoteOnly: true, noteOnly: true, disableVendorBackfill: true,
+                    allowBroadNoteIndex: false, strictFresh: true, trustMemory: false
+                });
+                const rows = result.current || [], prev = result.previous || [];
+                if (summaryIds(rows) !== item.ids || !rows.every(row => /^(for summary|ceo approval)$/i.test(String(row.status || '').trim())) ||
+                    (item.prev && (!prev.length || !prev.every(row => DONE_RE.test(String(row.status || '').trim()))))) {
+                    if (rafiSaved === reviewed) rafiSaved = [];
+                    throw new Error('The saved summary changed. Review the set and Save again.');
+                }
+            }
+            if (rafiSaved !== reviewed || !isSuper()) return false;
+            beforePrint?.();
+            if (!await printAll(reviewed, true)) return false;
+            rafiSaved = [];
+            return true;
+        } finally { rafiStarting = false; }
+    }
     function close() { if (win) { win.remove(); win = null; } }
     async function savedPrintGroups(all, todayOnly, activeNotes, progress, signal) {
         const qatar = new Date(Date.now() + 3 * 3600e3);
@@ -286,12 +331,14 @@
         }
         return groups;
     }
-    async function open({ todayOnly = false, activeOnly = false } = {}) {
+    async function open({ todayOnly = false, activeOnly = false, saveForRafi = false, onSave } = {}) {
         const reviewSaved = todayOnly || activeOnly;
         if (!isSuper()) { say('Print summary notes is for the Super Admin only.'); return; }
         close();
         win = document.createElement('div');
         win.id = 'iba-esn';
+        win.__onRafiSave = saveForRafi ? onSave : null;
+        win.__saveForRafi = saveForRafi;
         win.className = 'iba-esn-ov iba-snb';
         win.innerHTML = '<div class="iba-esn-box is-wide" role="dialog" aria-modal="true" aria-label="Print summary notes">' +
             '<div class="iba-esn-head"><b><i class="fa-solid fa-print"></i> Print summary notes · ' + (todayOnly ? 'Today (Qatar)' : activeOnly ? 'Rafi · Ready for review' : 'CEO Approval') + '</b>' +
@@ -300,7 +347,7 @@
             '<div class="iba-esn-foot"><span class="iba-esn-sub" data-snb-msg></span><span class="iba-esn-sp"></span>' +
             '<button type="button" class="iba-esn-btn" data-snb-x>Cancel</button>' +
             (!reviewSaved && typeof window.ibaAddToBatch === 'function' ? '<button type="button" class="iba-esn-btn" data-snb-batch disabled title="Put the CEO Approval invoices of the ticked notes in Batch Entry"><i class="fa-solid fa-table-list"></i> Add to Batch Entry</button>' : '') +
-            '<button type="button" class="iba-esn-btn is-go" data-snb-go disabled><i class="fa-solid fa-print"></i> ' + (activeOnly ? 'Start printing' : 'Print all') + '</button></div></div>';
+            '<button type="button" class="iba-esn-btn is-go" data-snb-go disabled><i class="fa-solid fa-print"></i> ' + (saveForRafi ? 'Save' : activeOnly ? 'Start printing' : 'Print all') + '</button></div></div>';
         document.body.appendChild(win);
         win.addEventListener('click', onClick);
         win.addEventListener('change', count);
@@ -376,6 +423,12 @@
                 '<option value="">none</option>' + (r.options.length ? '<optgroup label="Same vendor">' + r.options.map((o) => '<option' + (o === r.prev ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</optgroup>' : '') +
                 ((r.others || []).length ? '<optgroup label="Other notes">' + r.others.map((o) => '<option>' + esc(o) + '</option>').join('') + '</optgroup>' : '') + '</select></td></tr>').join('') +
             '</tbody></table>';
+        if (saveForRafi) rows.forEach((row, i) => {
+            const saved = rafiSaved.find(item => item.cur === row.cur);
+            if (!saved) return;
+            win.querySelector('[data-snb-on="' + i + '"]').checked = true;
+            if (!saved.prev || row.options.includes(saved.prev)) win.querySelector('[data-snb-prev="' + i + '"]').value = saved.prev;
+        });
         win.__rows = rows;
         count();
     }
@@ -392,14 +445,22 @@
         if (e && e.target && e.target.hasAttribute && e.target.hasAttribute('data-snb-all')) win.querySelectorAll('[data-snb-on]').forEach((c) => { c.checked = e.target.checked; });
         const n = picked().length;
         const go = win.querySelector('[data-snb-go]');
-        if (go) { go.disabled = !n; go.innerHTML = '<i class="fa-solid fa-print"></i> Print all (' + n + ')'; }
+        if (go) { go.disabled = !n; go.textContent = (win.__saveForRafi ? 'Save' : 'Print all') + ' (' + n + ')'; }
         const bt = win.querySelector('[data-snb-batch]');
         if (bt) { const k = picked().reduce((a, r) => a + r.items.length, 0); bt.disabled = !k; bt.innerHTML = '<i class="fa-solid fa-table-list"></i> Add to Batch Entry' + (k ? ' (' + k + ')' : ''); }
     }
     function onClick(e) {
         if (e.target.closest('[data-snb-x]') || e.target === win) { close(); return; }
         const go = e.target.closest('[data-snb-go]');
-        if (go && !go.disabled) printAll(picked());
+        if (go && !go.disabled) {
+            const list = picked();
+            if (win.__saveForRafi && isSuper()) {
+                rafiSaved = list.map(item => ({ ...item, ids: summaryIds(item.items) }));
+                const done = win.__onRafiSave;
+                close();
+                done?.();
+            } else if (!win.__saveForRafi) printAll(list);
+        }
         const bt = e.target.closest('[data-snb-batch]');
         if (bt && !bt.disabled) toBatch(picked(), bt);
     }
@@ -563,6 +624,6 @@
         return true;
     }
 
-    window.ibaSummaryBatch = { printReviewed, verifiedPrevious, currentOptions, previousOptions, previousPick, refreshActive, // p105, p160
+    window.ibaSummaryBatch = { startRafi, rafiSavedCount: () => rafiSaved.length, printReviewed, verifiedPrevious, currentOptions, previousOptions, previousPick, refreshActive, // p105, p160
         open: open, _plan: plan, _vendorKey: vendorKey, _names: names, _print: printAll };
 })();

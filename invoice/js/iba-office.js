@@ -2350,9 +2350,9 @@ function btStatus(name) {
   if (name === 'Rafi') { const p = prints().filter((x) => x.state === 'printing' || x.state === 'staged' || x.state === 'error'); return p.some((x) => x.state === 'printing') ? 'Printing now' : p.length ? `About to print ${p.length}` : 'Idle'; }
   return b.busy ? (b.status || 'Searching') : 'Ready';
 }
-let rafiSummaryRows = null, rafiSummaryCount = 0;
+let rafiSummaryRows = null, rafiSummaryNames = [], rafiSummaryLater = '';
 function waitingSummaryCount() {
-  if (rafiSummaryRows === rows) return rafiSummaryCount;
+  if (rafiSummaryRows === rows) return rafiSummaryNames.length;
   const groups = new Map();
   for (const row of rows) {
     const note = norm(window.ibaSumNoteOf?.(row) || '');
@@ -2361,8 +2361,8 @@ function waitingSummaryCount() {
     groups.set(note, (groups.get(note) ?? true) && eligible);
   }
   rafiSummaryRows = rows;
-  rafiSummaryCount = [...groups.values()].filter(Boolean).length;
-  return rafiSummaryCount;
+  rafiSummaryNames = [...groups].filter(([, eligible]) => eligible).map(([name]) => name).sort();
+  return rafiSummaryNames.length;
 }
 function paintBots(force) {
   if (GUEST) return paintMyWork(force); // p172
@@ -2398,6 +2398,13 @@ function botsHtml() {
   if (list.length && btLater !== list.length) asks.push({ b: 'Rina', t: `Under Review set: <b>${list.length} invoice${list.length > 1 ? 's' : ''}</b> (${nSrv} For SRV · ${list.length - nSrv} Report). ${saved ? 'Reviewed and saved. Press Start and I do the rest.' : 'Review the table once, Save, then Start.'}`, room: 'Your desk · ' + (saved ? 'Ready to start' : 'Review first'),
     btns: `<button type="button" data-bt="set">${saved ? 'Review again' : 'Review the set'}</button><div class="iba-off-btns"><button type="button" class="is-go" data-bt="start" ${saved ? '' : 'disabled title="Review the set and Save first"'}>Start</button><button type="button" class="is-cancel" data-bt="later">Later</button></div>` });
   const amb = prints().filter((x) => x.state === 'staged' && !x.file && x.candidates && x.candidates.length);
+  const summaryCount = waitingSummaryCount();
+  const rafiSaved = window.ibaSummaryBatch?.rafiSavedCount?.() || 0;
+  if (summaryCount && rafiSummaryLater !== JSON.stringify(rafiSummaryNames)) {
+    asks.push({ b: 'Rafi', t: `Summary set: <b>${summaryCount} vendor group${summaryCount === 1 ? '' : 's'}</b>. ${rafiSaved ? `${rafiSaved} saved. Press Start to print.` : 'Review and save the groups you want, then press Start.'}`,
+      room: 'Printer · Review first',
+      btns: `<button type="button" data-bt="rafi-summary">Review the set</button><div class="iba-off-btns"><button type="button" class="is-go" data-bt="rafi-summary-start" ${rafiSaved ? '' : 'disabled title="Review and Save first"'}>Start</button><button type="button" class="is-cancel" data-bt="rafi-summary-later">Later</button></div>` });
+  }
   if (amb.length) asks.push({ b: 'Rafi', t: amb.length === 1 ? `PO <b>${esc(amb[0].po)}</b> ${esc(amb[0].esn || '')}: ${amb[0].candidates.length} PDFs look alike. Pick the right one and I print it.` : `<b>${amb.length} approved invoices</b> have PDFs that look alike (PO ${amb.slice(0, 5).map((x) => esc(x.po)).join(', ')}${amb.length > 5 ? '…' : ''}). Pick the right PDF for each and I print them.`, room: 'Printer',
     btns: `<div class="iba-off-btns"><button type="button" class="is-go" data-bt="rtp">Pick ${amb.length === 1 ? 'it' : 'them'}</button>${amb.length === 1 ? `<button type="button" class="is-cancel" data-bt-skip="${esc(amb[0].id)}">Don't print</button>` : '<button type="button" class="is-cancel" data-bt="later">Later</button>'}</div>` });
   // p162 (martin): new entries Rina had to leave at Reception, with the reason; a missing PO gets "Add PO now"
@@ -2455,8 +2462,24 @@ async function btAction(act) {
   if (act === 'check') { log('<b>Rina</b> checks the INVOICE folder now.'); return setTick(true); }
   if (act === 'collect') { rinaCollect(true); paintBots(true); return; }
   if (act === 'call') { const B = BOTS.find((b) => b.name.toLowerCase() === btSel) || BOTS[0]; command('call ' + B.name); return; }
+  if (act === 'rafi-summary-later') {
+    waitingSummaryCount();
+    rafiSummaryLater = JSON.stringify(rafiSummaryNames);
+    paintBots(true);
+    return;
+  }
   if (act === 'rafi-cycle') return reviewNextSummary();
-  if (act === 'rafi-summary') return command('print waiting summary notes');
+  if (act === 'rafi-summary' && isSuperNow()) {
+    rafiSummaryLater = '';
+    paintBots(true);
+    return window.ibaSummaryBatch?.open({ activeOnly: true, saveForRafi: true, onSave: () => paintBots(true) });
+  }
+  if (act === 'rafi-summary-start' && isSuperNow()) {
+    try { await window.ibaSummaryBatch?.startRafi(close); }
+    catch (error) { if (root.hidden) window.alert(error.message); else log(esc(error.message)); }
+    finally { if (!root.hidden) paintBots(true); }
+    return;
+  }
   if (act === 'rtp') return openRtp();
   if (act === 'desk') { const m = staff.find((p) => p.me); if (m) openPersonDesk(m); return; }
   if (act === 'look') {

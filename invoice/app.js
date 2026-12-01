@@ -7443,7 +7443,11 @@ try {
         // Session restore only needs the saved user's record. Do not preload the
         // entire approvers collection here; that can trigger a long-poll wait.
         currentApprover = await getApproverByKey(savedApproverKey);
-        if (currentApprover) {
+        if (String(currentApprover?.PwdStatus || '').trim().toLowerCase() === 'cleared') {
+            currentApprover = null;
+            localStorage.removeItem('approverKey');
+            showView('login');
+        } else if (currentApprover) {
             console.log("Resuming session for:", currentApprover.Name);
             handleSuccessfulLogin();
         } else {

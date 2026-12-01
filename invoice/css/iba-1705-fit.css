@@ -1764,14 +1764,11 @@ html body:not(#iba-no1):not(#iba-no2):not(#iba-no3) .iba-ai-remme.is-cancelled .
      open top bar; tracker road; compact Requested / Approve with up/down; smaller faded robot;
      Claude-orange bottom bar; red outline Reject. Phone shell only. */
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-ai-fab { transform: scale(.8) !important; transform-origin: bottom right !important; opacity: .4 !important; }
-  html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-qty3 { grid-template-columns: 1fr 1fr !important; align-items: end !important; padding: 8px 12px !important; column-gap: 12px !important; }
+  html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-qty3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; align-items: start !important; padding: 8px 12px !important; column-gap: 12px !important; }
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-qty3 :is(small, label) { margin: 0 0 3px !important; }
-  html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-req b { font-size: 46px !important; line-height: 74px !important; }
-  html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-step > div { display: grid !important; grid-template-columns: 1fr 44px !important; grid-template-rows: 32px 32px !important; gap: 10px 8px !important; align-items: center !important; }
-  html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-step .iba-ph-qty-in { grid-column: 1 !important; grid-row: 1 / span 2 !important; width: 100% !important; height: 74px !important; font-size: 46px !important; font-weight: 900 !important; border: 0 !important; background: none !important; box-shadow: none !important; text-align: left !important; padding: 0 !important; color: #FF4FB8 !important; }
-  html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-step .iba-ph-sb { grid-column: 2 !important; width: 44px !important; height: 32px !important; border-radius: 9px !important; font-size: 14px !important; }
-  html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-step .iba-ph-sb[data-act=stk-plus] { grid-row: 1 !important; }
-  html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-step .iba-ph-sb[data-act=stk-minus] { grid-row: 2 !important; }
+  html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-req b { font-size: 22px !important; line-height: 1.2 !important; overflow-wrap: anywhere !important; padding-block: 9px !important; }
+  html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-step > div { display: block !important; min-width: 0 !important; }
+  html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-step .iba-ph-qty-in { appearance: textfield !important; box-sizing: border-box !important; width: 100% !important; min-width: 0 !important; height: 44px !important; font-size: 20px !important; text-align: left !important; padding-inline: 8px !important; font-variant-numeric: tabular-nums; }
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone :is([data-pane=invoice-approve], [data-pane=inventory-approve]) .iba-ph-title { display: none !important; }
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-bulk { padding: 6px 8px 6px 10px !important; }
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-bulk .iba-ph-btn.is-small { min-height: 36px !important; height: 36px !important; padding: 0 12px !important; font-size: 13.5px !important; border-radius: 10px !important; width: auto !important; flex: none !important; margin-left: auto !important; }
