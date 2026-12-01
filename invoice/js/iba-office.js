@@ -1486,6 +1486,7 @@ function returnFromInvoiceMonitor() {
 function openInvoiceMonitor() {
   if (root.hidden || invoiceViewBack) return;
   window.ibaDesk?.close();
+  window.ibaOfficeStopArmourCue?.();
   hidePop();
   root.classList.add('iba-off-monitor-open');
   document.body.classList.remove('iba-office-on');

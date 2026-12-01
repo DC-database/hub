@@ -1931,28 +1931,23 @@ function openIrwinIris() {
 let armourHit = null, armourCue = null;
 function stopArmourCue() {
   if (!armourCue) return;
-  const cue = armourCue;
+  armourCue.remove();
   armourCue = null;
-  cue.pause();
-  cue.removeAttribute('src');
-  cue.load();
 }
 window.ibaOfficeStopArmourCue = stopArmourCue;
 function toggleArmourCue() {
   if (armourCue) { stopArmourCue(); return; }
-  const cue = new Audio('audio/iron-man.mp3#t=15,60');
-  armourCue = cue;
-  const failed = () => {
-    if (armourCue !== cue) return;
-    stopArmourCue();
-    window.ibaOfficeLog?.('Iron Man audio could not play. Check audio/iron-man.mp3.');
-  };
-  cue.addEventListener('error', failed, { once: true });
-  cue.addEventListener('ended', () => { if (armourCue === cue) stopArmourCue(); }, { once: true });
-  cue.addEventListener('timeupdate', () => {
-    if (armourCue === cue && cue.currentTime >= 60) stopArmourCue();
-  });
-  cue.play().catch(failed);
+  const office = document.getElementById('iba-office');
+  if (!office || office.hidden) return;
+  const player = document.createElement('section');
+  player.className = 'iba-real-armour-mini';
+  player.setAttribute('aria-label', 'Iron Man music player');
+  player.innerHTML = '<header><b>Iron Man</b><button type="button" aria-label="Close Iron Man player">×</button></header>' +
+    '<iframe title="Black Sabbath — Iron Man" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+  player.querySelector('button').addEventListener('click', stopArmourCue);
+  office.append(player);
+  armourCue = player;
+  player.querySelector('iframe').src = 'https://www.youtube-nocookie.com/embed/pOfBdvuky1s?autoplay=1&start=15&end=45&playsinline=1';
 }
 function buildIrwinArmour(xf) {
   armourHit = new THREE.Mesh(new THREE.BoxGeometry(.76, 1.65, .59),
