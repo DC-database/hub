@@ -1873,23 +1873,26 @@ function stopArmourCue() {
   if (!armourCue) return;
   const cue = armourCue;
   armourCue = null;
-  cue.remove();
+  cue.pause();
+  cue.removeAttribute('src');
+  cue.load();
 }
 window.ibaOfficeStopArmourCue = stopArmourCue;
 function toggleArmourCue() {
   if (armourCue) { stopArmourCue(); return; }
-  const dialog = document.createElement('dialog');
-  dialog.className = 'iba-real-armour-player';
-  dialog.setAttribute('aria-label', 'Black Sabbath — Iron Man');
-  dialog.innerHTML = '<header><b>Black Sabbath · Iron Man</b><button type="button" aria-label="Close player">Close</button></header>' +
-    '<iframe title="Iron Man (2012 Remaster) on YouTube" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>' +
-    '<a href="https://www.youtube.com/watch?v=pOfBdvuky1s" target="_blank" rel="noopener noreferrer">Watch on YouTube</a>';
-  dialog.querySelector('button').addEventListener('click', stopArmourCue);
-  dialog.addEventListener('cancel', event => { event.preventDefault(); stopArmourCue(); });
-  dialog.querySelector('iframe').src = 'https://www.youtube-nocookie.com/embed/pOfBdvuky1s?autoplay=1&start=0&end=30&playsinline=1';
-  document.body.appendChild(dialog);
-  armourCue = dialog;
-  dialog.showModal();
+  const cue = new Audio('audio/iron-man.mp3#t=15,60');
+  armourCue = cue;
+  const failed = () => {
+    if (armourCue !== cue) return;
+    stopArmourCue();
+    window.ibaOfficeLog?.('Iron Man audio could not play. Check audio/iron-man.mp3.');
+  };
+  cue.addEventListener('error', failed, { once: true });
+  cue.addEventListener('ended', () => { if (armourCue === cue) stopArmourCue(); }, { once: true });
+  cue.addEventListener('timeupdate', () => {
+    if (armourCue === cue && cue.currentTime >= 60) stopArmourCue();
+  });
+  cue.play().catch(failed);
 }
 function buildIrwinArmour(xf) {
   armourHit = new THREE.Mesh(new THREE.BoxGeometry(.76, 1.65, .59),
@@ -2352,11 +2355,6 @@ const CSS = `
 .iba-real-labels .lab{position:absolute;transform:translate(-50%,-100%);font:800 10.5px Manrope,Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#f6e7c8;background:rgba(20,16,12,.7);border:1px solid rgba(215,179,109,.45);padding:3px 8px;border-radius:6px;white-space:nowrap}
 .iba-real-labels .lab.zone{background:rgba(30,110,120,.88);border-color:rgba(143,233,255,.5)}
 #iba-office .iba-real-labels .iba-real-info{pointer-events:auto;cursor:pointer}
-dialog.iba-real-armour-player{border:1px solid #617287;border-radius:14px;background:#101a27;color:#f5f7fa;width:min(560px,calc(100vw - 24px));padding:14px}
-dialog.iba-real-armour-player::backdrop{background:rgba(4,9,16,.55)}
-.iba-real-armour-player header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
-.iba-real-armour-player iframe{display:block;width:100%;height:auto;aspect-ratio:16/9;min-height:200px;border:0}
-.iba-real-armour-player a{display:inline-block;color:#a9e8ff;margin-top:8px}
 #iba-office .iba-real-labels .iba-real-iris-target{position:absolute;transform:translate(-50%,-50%);width:56px;height:56px;border:0;border-radius:50%;background:transparent;pointer-events:auto;cursor:pointer}
 #iba-office .iba-real-labels .iba-real-iris-label{color:#ffe2a1;border-color:#bc8139}
 #iba-office .iba-real-labels .iba-real-info:focus-visible{outline:2px solid #e9ffff;outline-offset:2px}
