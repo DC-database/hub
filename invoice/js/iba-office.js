@@ -1533,6 +1533,51 @@ function openOfficeIris() {
     log('IRIS could not open. Refresh and try again.');
   }
 }
+async function buildIrisReportPdf(report) {
+  const library = await window.ibaOfficePrint?.pdfLib();
+  if (!library) throw new Error('The PDF tool is unavailable.');
+  const pdf = await library.PDFDocument.create();
+  pdf.setTitle('IRIS file review');
+  const canvas = document.createElement('canvas');
+  canvas.width = 1190;
+  canvas.height = 1684;
+  const ctx = canvas.getContext('2d');
+  const margin = 80, lineHeight = 30, maxWidth = canvas.width - 2 * margin;
+  let y = 0, pageNumber = 0;
+  function startPage() {
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#102e47';
+    ctx.font = 'bold 36px Arial, sans-serif';
+    ctx.fillText('IRIS file review', margin, 108);
+    ctx.font = '23px Arial, sans-serif';
+    y = 165;
+  }
+  async function finishPage() {
+    ctx.fillStyle = '#526477';
+    ctx.fillText('Page ' + ++pageNumber, margin, canvas.height - 54);
+    const image = await pdf.embedPng(canvas.toDataURL('image/png'));
+    const page = pdf.addPage([595.28, 841.89]);
+    page.drawImage(image, { x: 0, y: 0, width: page.getWidth(), height: page.getHeight() });
+  }
+  startPage();
+  for (const paragraph of report.split('\n')) {
+    let line = '';
+    for (const character of paragraph + '\n') {
+      if (character !== '\n' && ctx.measureText(line + character).width <= maxWidth) {
+        line += character;
+        continue;
+      }
+      if (y > canvas.height - 112) { await finishPage(); startPage(); }
+      ctx.fillStyle = '#192b3b';
+      ctx.fillText(line, margin, y);
+      y += lineHeight;
+      line = character === '\n' ? '' : character;
+    }
+  }
+  await finishPage();
+  return pdf.save();
+}
 function openIrisWorkspace() {
   if (root.hidden || !isSuperNow() || GUEST || document.getElementById('iba-office-iris-workspace')) return;
   const dialog = document.createElement('dialog');
@@ -1540,34 +1585,125 @@ function openIrisWorkspace() {
   dialog.setAttribute('aria-label', 'IRIS document workspace');
   dialog.innerHTML = `<header><h2>IRIS document workspace</h2><button type="button" data-close>Close</button></header>
     <p>Choose files or a folder to make a local report. Supports text PDFs, CSV and plain text.</p>
-    <label>Files <input type="file" multiple accept=".pdf,.csv,.txt"></label>
+    <label>Files <input type="file" multiple accept=".pdf,.csv,.txt,.png,.jpg,.jpeg,.webp"></label>
     <label>Folder <input type="file" webkitdirectory multiple></label>
     <label>Search phrase <input type="search" placeholder="Drawing number, door, window…"></label>
-    <div><button type="button" data-review disabled>Build report</button> <button type="button" data-export disabled>Download report</button></div>
-    <p role="status"></p><pre hidden></pre>`;
+    <div><button type="button" data-review disabled>Search files</button> <button type="button" data-export disabled>Download PDF</button></div>
+    <p role="status"></p><div class="iba-iris-browser" hidden><nav aria-label="Matching folders and files"></nav><section aria-label="File preview"></section></div>
+    <details><summary>Report details</summary><pre hidden></pre></details>`;
   root.appendChild(dialog);
   const [filesInput, folderInput, query] = dialog.querySelectorAll('input');
   const review = dialog.querySelector('[data-review]');
   const download = dialog.querySelector('[data-export]');
   const status = dialog.querySelector('[role="status"]');
   const output = dialog.querySelector('pre');
-  let files = [];
+  const browser = dialog.querySelector('.iba-iris-browser');
+  const resultsList = browser.querySelector('nav');
+  const preview = browser.querySelector('section');
+  const pathOf = file => file.webkitRelativePath || file.name;
+  let files = [], previewUrl = '', previewVersion = 0;
+  function clearPreview() {
+    previewVersion++;
+    preview.replaceChildren();
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = '';
+  }
+  async function previewFile(file) {
+    clearPreview();
+    const version = previewVersion;
+    const title = document.createElement('h3');
+    title.textContent = file.name;
+    preview.append(title);
+    try {
+      if (file.size > 50 * 1024 * 1024) throw new Error('This file is too large to preview here.');
+      const extension = file.name.split('.').pop().toLowerCase();
+      if (extension === 'pdf') {
+        const header = await file.slice(0, 1024).text();
+        if (!header.includes('%PDF-')) throw new Error('This file does not have a readable PDF header.');
+        if (version !== previewVersion || !dialog.open) return;
+        previewUrl = URL.createObjectURL(new Blob([file], { type: 'application/pdf' }));
+        const frame = document.createElement('iframe');
+        frame.title = file.name;
+        frame.src = previewUrl;
+        preview.append(frame);
+      } else if (['png', 'jpg', 'jpeg', 'webp'].includes(extension)) {
+        const mime = extension === 'jpg' ? 'jpeg' : extension;
+        previewUrl = URL.createObjectURL(new Blob([file], { type: 'image/' + mime }));
+        const photo = document.createElement('img');
+        photo.alt = file.name;
+        photo.src = previewUrl;
+        preview.append(photo);
+      } else if (['csv', 'txt'].includes(extension)) {
+        const text = await file.slice(0, 200000).text();
+        if (version !== previewVersion || !dialog.open) return;
+        const pre = document.createElement('pre');
+        pre.textContent = text;
+        preview.append(pre);
+      } else {
+        throw new Error('Preview is available for PDF, image, CSV, and text files.');
+      }
+    } catch (error) {
+      if (version === previewVersion && dialog.open) preview.append(error.message);
+    }
+  }
+  function showFileResults(matches) {
+    clearPreview();
+    resultsList.replaceChildren();
+    browser.hidden = !matches.length;
+    if (!matches.length) return;
+    const folders = new Map();
+    for (const file of matches) {
+      const path = pathOf(file);
+      const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : 'Selected files';
+      if (!folders.has(folder)) folders.set(folder, []);
+      folders.get(folder).push(file);
+    }
+    for (const [folder, entries] of folders) {
+      const group = document.createElement('details');
+      const label = document.createElement('summary');
+      label.textContent = folder + ' (' + entries.length + ')';
+      group.append(label);
+      if (folders.size === 1) group.open = true;
+      for (const file of entries) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = file.name;
+        button.addEventListener('click', () => previewFile(file));
+        group.append(button);
+      }
+      resultsList.append(group);
+    }
+    preview.textContent = 'Open a folder and select a file to preview.';
+  }
   for (const input of [filesInput, folderInput]) input.addEventListener('change', () => {
     files = Array.from(input.files);
+    showFileResults([]);
     review.disabled = !files.length;
     download.disabled = true;
     output.hidden = true;
     status.textContent = `${files.length} files selected.`;
   });
   dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  dialog.addEventListener('close', () => { clearPreview(); dialog.remove(); }, { once: true });
   review.addEventListener('click', async () => {
-    const selection = files.slice(0, 30);
     const phrase = query.value.trim().toLowerCase();
+    const terms = phrase.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const matches = value => terms.length > 0 && terms.every(term => value.toLowerCase().includes(term));
+    const named = files.filter(file => matches(pathOf(file)));
+    const namedFiles = new Set(named);
+    const found = new Set(terms.length ? named : files);
+    showFileResults([]);
+    const selection = [...named, ...files.filter(file => !namedFiles.has(file))].slice(0, 30);
     for (const input of [filesInput, folderInput, query]) input.disabled = true;
     review.disabled = download.disabled = true;
     output.hidden = true;
     const report = [`IRIS file review · ${selection.length} of ${files.length} selected files`, phrase && `Search: ${query.value.trim()}`].filter(Boolean);
+    if (terms.length) {
+      report.push('', `Matching names or paths: ${named.length}`);
+      report.push(...named.slice(0, 100).map(file => '  ' + pathOf(file)));
+      if (named.length > 100) report.push('  Showing the first 100 filename matches.');
+      report.push('', 'Content review');
+    }
     for (const file of selection) {
       if (!dialog.open) return;
       status.textContent = `Reading ${file.name}…`;
@@ -1590,13 +1726,14 @@ function openIrisWorkspace() {
         } else if (/\.(csv|txt)$/i.test(file.name)) {
           contents = await file.text();
         } else { report.push('  Skipped: unsupported file type.'); continue; }
+        if (matches(contents.slice(0, 200000))) found.add(file);
         if (!contents.trim()) { report.push('  No readable text found. A scanned PDF may need OCR.'); continue; }
         const source = (file.name + ' ' + contents).slice(0, 200000);
         const revisions = [...new Set(Array.from(source.matchAll(/\brev(?:ision)?[.\s:_-]+([A-Z]?\d{1,3}|[A-Z]\b)/gi), (match) => match[1].toUpperCase()))];
         if (revisions.length) report.push('  Possible revisions: ' + revisions.slice(0, 8).join(', '));
         if (phrase) {
           const at = source.toLowerCase().indexOf(phrase);
-          report.push(at < 0 ? '  Phrase not found in checked text.' : '  Match: ' + source.slice(Math.max(0, at - 35), at + phrase.length + 95).replace(/\s+/g, ' ').trim());
+          report.push(at < 0 ? (matches(contents.slice(0, 200000)) ? '  All search words occur in checked text.' : '  Search words not found in checked text.') : '  Match: ' + source.slice(Math.max(0, at - 35), at + phrase.length + 95).replace(/\s+/g, ' ').trim());
         } else {
           report.push('  Text preview: ' + contents.trim().replace(/\s+/g, ' ').slice(0, 200));
         }
@@ -1608,15 +1745,27 @@ function openIrisWorkspace() {
     if (!dialog.open) return;
     output.textContent = report.join('\n');
     output.hidden = false;
-    status.textContent = 'Report ready.';
+    showFileResults([...found]);
+    status.textContent = found.size ? `${found.size} files found. Open a folder to view them.` : 'No matching files in the checked names or readable text.';
     for (const input of [filesInput, folderInput, query]) input.disabled = false;
     review.disabled = download.disabled = false;
   });
-  download.addEventListener('click', () => {
-    const url = URL.createObjectURL(new Blob([output.textContent], { type: 'text/plain' }));
-    const link = document.createElement('a');
-    link.href = url; link.download = 'iris-file-review.txt'; link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  download.addEventListener('click', async () => {
+    download.disabled = review.disabled = filesInput.disabled = folderInput.disabled = true;
+    status.textContent = 'Preparing PDF…';
+    try {
+      const bytes = await buildIrisReportPdf(output.textContent);
+      if (!dialog.open) return;
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      const link = document.createElement('a');
+      link.href = url; link.download = 'iris-file-review.pdf'; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      status.textContent = 'PDF downloaded.';
+    } catch (error) {
+      status.textContent = 'Could not export PDF. ' + (error.message || 'Try again.');
+    } finally {
+      download.disabled = review.disabled = filesInput.disabled = folderInput.disabled = false;
+    }
   });
   dialog.showModal();
 }

@@ -404,6 +404,6 @@ async function resetRow(id) {
 }
 async function skipRow(id) { await mainDb().ref(`${ROOT}/${id}`).update({ state: 'skipped', skippedAt: Date.now(), skippedBy: me() }); if (Qd[id]) Object.assign(Qd[id], { state: 'skipped', skippedAt: Date.now() }); }
 function helperState() { return health; }
-window.ibaOfficePrint = { VERSION, scan, count, open, loadQueue, stampPage1, checkHelper, inHours, PRINTER, findPdf, list, resetRow, skipRow, helperState, printOne: (id) => { const x = Object.assign({ id }, Qd[id] || {}); return x.place === '' ? Promise.resolve(false) : printOne(x, x.place || 'RB', false); } };
+window.ibaOfficePrint = { VERSION, scan, count, open, loadQueue, stampPage1, pdfLib, checkHelper, inHours, PRINTER, findPdf, list, resetRow, skipRow, helperState, printOne: (id) => { const x = Object.assign({ id }, Qd[id] || {}); return x.place === '' ? Promise.resolve(false) : printOne(x, x.place || 'RB', false); } };
 console.info('%cIBA Office Ready to Print ' + VERSION + ' loaded', 'color:#138A97;font-weight:700');
 })();
