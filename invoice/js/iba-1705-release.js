@@ -60,7 +60,7 @@
 
     // ---- the list (small: emptied on every Proceed) ----------------------
     let list = {};
-    let listOn = false;
+    let listOn = false, listReady = false;
     function watchList() {
         if (listOn || !isSuper()) return;
         const d = mainDb();
@@ -68,6 +68,7 @@
         listOn = true;
         d.ref(LIST).on('value', (s) => {
             list = s.val() || {};
+            listReady = true;
             markButtons();
             if (win && win.isConnected) draw(win);
         }, () => { listOn = false; });
@@ -257,8 +258,7 @@
         });
         w.focus();
         if (opts && opts.add) { const q = w.querySelector('[data-pull-q]'); if (q) q.focus(); }
-        listOn = false;
-        try { const s = await mainDb().ref(LIST).once('value'); list = s.val() || {}; }
+        try { const s = await mainDb().ref(LIST).once('value'); list = s.val() || {}; listReady = true; }
         catch (e) { w.querySelector('.iba-esn-err').textContent = 'Could not load the list: ' + ((e && e.message) || e); }
         watchList();
         draw(w);
@@ -520,5 +520,5 @@
     }
     hookNewInvoice();
 
-    window.ibaPoFile = { startPullReview, savedPullCount: () => savedPull.length, savedPullPOs: () => savedPull.map(row => String(row.po)), clearPullReview: () => { if (!startingPull) savedPull = []; }, activeOf, isActive, lookup, addToList, addOne, openList, markButton, today, classify, requestOriginal, offerReq, queueReq };
+    window.ibaPoFile = { watchList, pendingPullPOs: () => listReady ? [...new Set(rows().map(row => String(row.po)))] : null, startPullReview, savedPullCount: () => savedPull.length, savedPullPOs: () => savedPull.map(row => String(row.po)), clearPullReview: () => { if (!startingPull) savedPull = []; }, activeOf, isActive, lookup, addToList, addOne, openList, markButton, today, classify, requestOriginal, offerReq, queueReq };
 })();

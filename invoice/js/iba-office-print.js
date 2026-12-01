@@ -12,8 +12,8 @@
       already be on paper): the tray offers "Add older approved". New approvals
       print automatically when the PDF name matches exactly and the helper is ready.
    2. The printer in your office = "Ready to Print". Each row: the PDF found in
-      DC Files\INVOICE (or the problem / a pick list), the ESN place (1st ESN
-      Middle, 2nd Right bottom, 3rd Right middle; you can change it), Preview,
+      DC Files\INVOICE (or the problem / a pick list), the ESN place (right
+      bottom, right middle, then right top; you can change it), Preview,
       Print, Skip. Missing or ambiguous PDFs stay in the tray for manual handling.
    3. Print: page 1 only + the same QR sticker as the Print ESN window, drawn into
       the page (pdf-lib), sent to the small Windows helper, which prints it on
@@ -25,7 +25,7 @@
 (function () {
 'use strict';
 if (window.ibaOfficePrint) return;
-const VERSION = '18.0.0-p157';
+const VERSION = '18.0.0-p199-esn-right';
 const HELPER_MIN = '18.0.0-p151'; // patch 151: helper that checks the Windows queue
 const ROOT = 'system_settings/office_print_queue';
 const HELPER = 'http://localhost:47123';
@@ -56,10 +56,12 @@ function clock(t) { if (!t) return ''; const d = new Date(Number(t)); return d.t
 function forMe(att) { const A = window.ibaApprovals; try { if (A && A.namedForMe) return A.namedForMe(att); } catch (_) {} return norm(att).includes(norm(me())); }
 function approvedAt(r) { const d = r.approvalDecision || {}; return Number(d.timestamp) || Number(r.statusChangedAt) || 0; }
 function slots(r) { const n = Number(r.approvalCount); return n > 0 ? n : 1; }
-// p161 (martin): 1st ESN = Middle, 2nd = Right bottom, 3rd = Right top (a 4th, rare, = Right middle).
-// The number comes from the invoice's approval count; when that is missing, the place after the ESN printed before.
-const ORDER = ['M', 'RB', 'RT', 'RM'];
-function defaultPlace(r, prev) { let n = slots(r); if (prev && prev.place && ORDER.includes(prev.place)) n = Math.max(n, ORDER.indexOf(prev.place) + 2); return ORDER[Math.min(ORDER.length, n) - 1]; }
+const ORDER = ['RB', 'RM', 'RT'];
+function defaultPlace(r, prev) {
+  const previousIndex = prev ? ORDER.indexOf(prev.place) : -1;
+  const nextIndex = Math.max(slots(r) - 1, previousIndex + 1);
+  return ORDER[nextIndex] || '';
+}
 function wants(r) {
   return r && norm(r.status) === 'approved' && String(r.esn || '').trim() && r.approvalFlow !== 'site' && !r.esnState && forMe(r.attention);
 }
@@ -172,7 +174,7 @@ async function stampPage1(bytes, x, place) {
   else if (rot === 180) page.drawPage(emb, { x: Wv, y: Hv, rotate: degrees(180) });
   else page.drawPage(emb, { x: Wv, y: 0, rotate: degrees(90) });
   const s = await stickerFor(x);
-  const P = PLACE_MM[place] || PLACE_MM.M, w = STICKER_W * MM, h = STICKER_H * MM;
+  const P = PLACE_MM[place] || PLACE_MM.RB, w = STICKER_W * MM, h = STICKER_H * MM;
   const left = P.center ? (Wv - w) / 2 : P.right != null ? Wv - P.right * MM - w : P.left * MM, bottom = P.bottom * MM;
   const ink = rgb(0.067, 0.067, 0.067), green = rgb(0.06, 0.42, 0.18);
   const bold = await out.embedFont(StandardFonts.HelveticaBold), mono = await out.embedFont(StandardFonts.CourierBold);
@@ -274,13 +276,13 @@ async function autoPrintPending() {
     .filter((x) => x.state === 'staged' && x.stagedBy !== 'you (older)')
     .sort((a, b) => Number(a.stagedAt || 0) - Number(b.stagedAt || 0));
   for (const x of pending) {
-    if (!inHours() || busyIds[x.id]) continue;
+    if (!inHours() || busyIds[x.id] || x.place === '') continue;
     let f;
     try { f = await findPdf(x); } catch (e) { console.warn('[ready to print] auto PDF lookup', x.po, e); continue; }
     if (!f.found) { if (f.candidates && f.candidates.length) tmp[x.id] = { candidates: f.candidates }; setRow(x.id, f.problem || 'Choose the matching PDF to print manually.'); continue; } // never guess between similarly named PDFs
     x.file = f.found;
     try { await mainDb().ref(`${ROOT}/${x.id}/file`).set(f.found); } catch (e) { console.warn('[ready to print] save PDF match', x.po, e); continue; }
-    await printOne(x, x.place || 'M', false);
+    await printOne(x, x.place || 'RB', false);
     printed++;
   }
   return printed;
@@ -334,14 +336,14 @@ function paint() {
   const open = rowsOf('staged').sort((a, b) => String(a.site).localeCompare(String(b.site), undefined, { numeric: true }) || String(a.po).localeCompare(String(b.po), undefined, { numeric: true }));
   const done = rowsOf().filter((x) => x.state === 'printed' || x.state === 'skipped').sort((a, b) => (b.printedAt || b.skippedAt || 0) - (a.printedAt || a.skippedAt || 0)).slice(0, 40);
   const ready = health && health.ok;
-  const row = (x) => { const t = tmp[x.id] || {}; const place = t.place || x.place || 'M'; const cands = t.candidates || [];
-    const st = x.state === 'printing' ? (busyIds[x.id] ? 'Printing…' : 'Stopped half-way. If the page came out, click "It printed".') : x.state === 'error' ? `<span class="iba-rtp-err">${esc(x.error || 'Did not print')}</span>` : '';
+  const row = (x) => { const t = tmp[x.id] || {}; const place = t.place || (x.place ?? 'RB'); const cands = t.candidates || [];
+    const st = x.place === '' ? 'Choose a free ESN position before printing.' : x.state === 'printing' ? (busyIds[x.id] ? 'Printing…' : 'Stopped half-way. If the page came out, click "It printed".') : x.state === 'error' ? `<span class="iba-rtp-err">${esc(x.error || 'Did not print')}</span>` : '';
     const fileCell = x.file ? `<span title="Picked">${esc(x.file)}</span>` : cands.length ? `<select data-f="file"><option value="">Pick the PDF…</option>${cands.map((n) => `<option>${esc(n)}</option>`).join('')}</select>` : `<span class="iba-rtp-name">${esc(baseName(x.invName) || '(no name)')}.pdf</span>`;
     return `<tr data-id="${esc(x.id)}"><td><b>${esc(x.po)}</b><br><small>${esc(x.invNumber || '')}</small></td><td>${esc(x.vendor || '')}<br><small>Site ${esc(x.site || '')}</small></td><td class="n">${esc(money(x.value))}</td>
       <td><span class="iba-rtp-esn">${esc(x.esn)}</span><br><small>${esc(x.approver || '')}${x.approvals > 1 ? ` · approval ${x.approvals}` : ''}${x.prev ? ' · earlier ESN printed ' + esc(clock(x.prev.printedAt)) : ''}</small></td>
       <td>${fileCell}<br><small class="iba-rtp-msg">${st}</small></td>
-      <td><select data-f="place">${PLACES.map(([k, l]) => `<option value="${k}" ${k === place ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
-      <td class="iba-rtp-act"><button type="button" data-rtp="preview" ${ready ? '' : 'disabled'}>Preview</button><button type="button" data-rtp="print" class="is-go" ${ready && x.state !== 'printing' ? '' : 'disabled'}>Print</button><button type="button" data-rtp="skip">Skip</button>${x.state === 'printing' || x.state === 'error' ? '<button type="button" data-rtp="done" title="The page came out of the printer: move this row to History">It printed</button><button type="button" data-rtp="reset" title="Forget this row, so Rafi picks the invoice up again by himself">Reset</button>' : ''}</td></tr>`; };
+      <td><select data-f="place">${place === '' ? '<option value="" selected disabled>Choose a position</option>' : ''}${PLACES.map(([k, l]) => `<option value="${k}" ${k === place ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+      <td class="iba-rtp-act"><button type="button" data-rtp="preview" ${ready && place ? '' : 'disabled'}>Preview</button><button type="button" data-rtp="print" class="is-go" ${ready && x.state !== 'printing' && place ? '' : 'disabled'}>Print</button><button type="button" data-rtp="skip">Skip</button>${x.state === 'printing' || x.state === 'error' ? '<button type="button" data-rtp="done" title="The page came out of the printer: move this row to History">It printed</button><button type="button" data-rtp="reset" title="Forget this row, so Rafi picks the invoice up again by himself">Reset</button>' : ''}</td></tr>`; };
   const doneRow = (x) => `<tr data-id="${esc(x.id)}"><td><b>${esc(x.po)}</b><br><small>${esc(x.invNumber || '')}</small></td><td>${esc(x.vendor || '')}</td><td>${esc(x.esn)}</td><td>${x.state === 'printed' ? `Printed ${esc(clock(x.printedAt))} · ${esc(placeName(x.place))}${x.again ? ' · again ×' + x.again : ''}${x.queue ? `<br><small>${esc(x.queue)}</small>` : ''}` : 'Skipped ' + esc(clock(x.skippedAt))}</td><td class="iba-rtp-act">${x.state === 'printed' ? `<button type="button" data-rtp="again" ${ready ? '' : 'disabled'}>Print again</button>` : '<button type="button" data-rtp="unskip">Back to the list</button>'}<button type="button" data-rtp="reset" title="For a test: forget this print, so Rafi picks the invoice up again and prints it by himself">Reset</button></td></tr>`;
   body.innerHTML = helperBar()
     + `<div class="iba-rtp-head"><span>${open.length} ready to print${inHours() ? '' : ' · the bot looks for new ones 8:30 AM – 6:00 PM'}</span>${olderN ? `<button type="button" data-rtp="older" title="Approved before Ready to Print started; they may already be on paper">Add older approved (${olderN})</button>` : ''}<button type="button" data-rtp="basket">Print basket</button></div>`
@@ -359,7 +361,7 @@ async function onClick(e) {
   if (act === 'closeprev') { body.querySelector('.iba-rtp-prev').hidden = true; return; }
   if (act === 'older') { b.disabled = true; b.textContent = 'Adding…'; let n = 0; for (const r of olderList) { try { if (await stage(r, 'you (older)')) n++; } catch (_) {} } olderN = 0; olderList = []; ctx.log(`Added ${n} older approved invoice${n === 1 ? '' : 's'} to Ready to Print.`); paint(); if (ctx.refreshSum) ctx.refreshSum(); return; }
   if (!x) return;
-  const place = (tmp[x.id] && tmp[x.id].place) || x.place || 'M';
+  const place = (tmp[x.id] && tmp[x.id].place) || x.place || 'RB';
   if (act === 'preview') {
     const pv = body.querySelector('.iba-rtp-prev'); b.disabled = true; b.textContent = 'Making…';
     try { const p = await prepare(x, place); pv.hidden = false; pv.querySelector('b').textContent = `PO ${x.po} · ${p.file} · ESN ${placeName(place)}`; await renderPreview(p.bytes, pv.querySelector('canvas')); pv.scrollIntoView({ block: 'nearest' }); }
@@ -368,7 +370,7 @@ async function onClick(e) {
     return;
   }
   if (act === 'print') { if (!x.file && tmp[x.id] && tmp[x.id].candidates && tmp[x.id].candidates.length) { ctx.log(`PO ${esc(x.po)}: pick the PDF first.`); return; } return printOne(x, place, false); }
-  if (act === 'again') { if (!confirm(`PO ${x.po} was printed ${clock(x.printedAt)}. Print page 1 again on ${PRINTER}?`)) return; return printOne(x, x.place || 'M', true); }
+  if (act === 'again') { if (!confirm(`PO ${x.po} was printed ${clock(x.printedAt)}. Print page 1 again on ${PRINTER}?`)) return; return printOne(x, x.place || 'RB', true); }
   if (act === 'done') { const upd = { state: 'printed', printedAt: Date.now(), printedBy: me(), printer: PRINTER, error: null, claimAt: null, claimBy: null, byHand: true }; Object.assign(Qd[x.id] = Qd[x.id] || {}, upd); await markPrinted(mainDb().ref(`${ROOT}/${x.id}`), x.id, upd);
     ctx.log(`PO ${esc(x.po)}: marked as printed (moved to History).`); showDone = true; paint(); if (ctx.refreshSum) ctx.refreshSum(); return; }
   if (act === 'skip') { await mainDb().ref(`${ROOT}/${x.id}`).update({ state: 'skipped', skippedAt: Date.now(), skippedBy: me() }); Object.assign(Qd[x.id], { state: 'skipped', skippedAt: Date.now() }); ctx.log(`PO ${esc(x.po)}: skipped (not printed).`); paint(); if (ctx.refreshSum) ctx.refreshSum(); return; }
@@ -402,6 +404,6 @@ async function resetRow(id) {
 }
 async function skipRow(id) { await mainDb().ref(`${ROOT}/${id}`).update({ state: 'skipped', skippedAt: Date.now(), skippedBy: me() }); if (Qd[id]) Object.assign(Qd[id], { state: 'skipped', skippedAt: Date.now() }); }
 function helperState() { return health; }
-window.ibaOfficePrint = { VERSION, scan, count, open, loadQueue, stampPage1, checkHelper, inHours, PRINTER, findPdf, list, resetRow, skipRow, helperState, printOne: (id) => { const x = Object.assign({ id }, Qd[id] || {}); return printOne(x, x.place || 'M', false); } };
+window.ibaOfficePrint = { VERSION, scan, count, open, loadQueue, stampPage1, checkHelper, inHours, PRINTER, findPdf, list, resetRow, skipRow, helperState, printOne: (id) => { const x = Object.assign({ id }, Qd[id] || {}); return x.place === '' ? Promise.resolve(false) : printOne(x, x.place || 'RB', false); } };
 console.info('%cIBA Office Ready to Print ' + VERSION + ' loaded', 'color:#138A97;font-weight:700');
 })();

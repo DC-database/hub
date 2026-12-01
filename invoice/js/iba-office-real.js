@@ -982,7 +982,6 @@ function furnish() {
       movableFurniture('hall-planter-' + i, 'Hall planter ' + (i + 1), x, z,
         () => i < 4 ? planter(X(x, z, PI / 2), .9, .9, .55, 1.4) : planter(X(x, z), 1.4, .45, .55, 1));
     });
-  waterCooler(X(-12.5, -7.6));
 }
 
 /* ---------- people ---------- */
@@ -1184,9 +1183,10 @@ function replaceFormalTop(person, color, style) {
     torsoRing(hip.y + .035, width * .76, .105, 'Hips', 'Spine', .42),
     torsoRing(point('Spine1').y, width * .84, .108, 'Spine1'),
     torsoRing(shoulder.y - .075, width, .114, 'Spine2'),
-    torsoRing(shoulder.y + .007, width * .94, .095, 'Spine2'),
+    torsoRing(shoulder.y - .022, width * .99, .105, 'Spine2'),
+    torsoRing(shoulder.y + .008, width * .87, .093, 'Spine2'),
     torsoRing(shoulder.y + (neck.y - shoulder.y) * .65, width * .52, .077, 'Spine2', 'Neck', .2),
-    torsoRing(neck.y + .012, .067, .058, 'Neck')
+    torsoRing(neck.y + .019, .083, .069, 'Neck')
   ], side, front);
   const chestZ = shoulder.z + .014;
   const decoration = (x, y, z) => [hip.x + x, y, chestZ + z];
@@ -1215,9 +1215,10 @@ function replaceFormalTop(person, color, style) {
     ]);
   }
   tube(collar, [
-    torsoRing(neck.y - .022, .084, .072, 'Spine2', 'Neck', .25),
-    torsoRing(neck.y + .009, .072, .062, 'Spine2', 'Neck', .75),
-    torsoRing(neck.y + .026, .063, .055, 'Neck')
+    torsoRing(neck.y - .022, .097, .080, 'Spine2', 'Neck', .25),
+    torsoRing(neck.y + .014, .088, .073, 'Spine2', 'Neck', .85),
+    torsoRing(neck.y + .038, .076, .064, 'Neck'),
+    torsoRing(neck.y + .041, .064, .055, 'Neck')
   ], side, front);
   // Blend the neck into the collar and overlap the underside of the head.
   // Both ends follow the skeleton when the avatar looks around or sits.
@@ -1225,7 +1226,7 @@ function replaceFormalTop(person, color, style) {
     center: neck.clone().lerp(head, fraction), width, depth, bone, next, mix
   });
   tube(skin, [
-    neckRing(-.28, .061, .053, 'Spine2', 'Neck', .75),
+    neckRing(-.45, .068, .058, 'Spine2', 'Neck', .65),
     neckRing(.08, .061, .053, 'Neck'),
     neckRing(.42, .049, .044, 'Neck', 'Head', .25),
     neckRing(.72, .048, .045, 'Neck', 'Head', .65),
@@ -1239,9 +1240,12 @@ function replaceFormalTop(person, color, style) {
     const ring = (center, radius, bone, next, mix) => ({ center, width: radius, depth: radius, bone, next, mix });
     const start = a.clone().lerp(f, -.25), cuff = a.clone().lerp(f, .49);
     if (shortSleeves) {
-      tube(cloth, [ring(start, .002, 'Spine2', upper, .2), ring(a, .069, 'Spine2', upper, .6),
-        ring(a.clone().lerp(f, .14), .068, upper),
-        ring(a.clone().lerp(f, .33), .065, upper), ring(cuff, .058, upper),
+      const sleeveRoot = a.clone().lerp(shoulder, .42);
+      tube(cloth, [ring(sleeveRoot, .04, 'Spine2'),
+        ring(a.clone().lerp(shoulder, .22), .058, 'Spine2', upper, .25),
+        ring(a, .066, 'Spine2', upper, .55),
+        ring(a.clone().lerp(f, .18), .067, upper),
+        ring(a.clone().lerp(f, .35), .063, upper), ring(cuff, .058, upper),
         ring(cuff.clone().lerp(a, .035), .055, upper)], u, v);
       tube(skin, [ring(cuff.clone().lerp(a, .05), .056, upper), ring(f, .048, upper, fore, .5),
         ring(f.clone().lerp(h, .69), .037, fore), ring(h, .031, fore, hand, .35)], u, v);
@@ -1622,10 +1626,19 @@ function roomView(r) { const k = r.cz > 8 ? -1 : 1, D = Math.max(6.5, Math.max(r
 let fly = null;
 let walkingView = false, snapWalkingView = false, overviewButton = null, walkingButton = null;
 let walkingHeading = null;
+const walkingTurns = { w: 0, arrowup: 0, a: PI / 2, arrowleft: PI / 2,
+  s: PI, arrowdown: PI, d: -PI / 2, arrowright: -PI / 2 };
+const walkingKeys = new Set();
+let queuedWalkingKey = null;
+function clearWalkingKeys() {
+  walkingKeys.clear();
+  queuedWalkingKey = null;
+}
 let walkingYaw = 0, walkingPitch = .31;
 const walkingTarget = new THREE.Vector3(), walkingCamera = new THREE.Vector3();
 function setWalkingView(on) {
   walkingView = on;
+  clearWalkingKeys();
   walkingHeading = null;
   walkingYaw = 0; walkingPitch = .31;
   canvas.classList.remove('iba-real-walking-look');
@@ -1664,25 +1677,63 @@ function followMyAvatar(dt) {
   controls.target.lerp(walkingTarget, blend);
   camera.lookAt(controls.target);
 }
-document.addEventListener('keydown', (event) => {
-  if (!walkingView || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+function canUseWalkingKeys(target) {
   const office = document.getElementById('iba-office');
-  if (!office || office.hidden || !office.classList.contains('iba-real') || office.querySelector('dialog[open], .iba-off-pop:not([hidden])')) return;
-  if (event.target.closest?.('input,textarea,select,[contenteditable]')) return;
-  const key = event.key.toLowerCase();
-  if (!['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright'].includes(key)) return;
+  return walkingView && office && !office.hidden && office.classList.contains('iba-real') &&
+    !document.querySelector('dialog[open]') && !office.querySelector('.iba-off-pop:not([hidden])') &&
+    !target?.closest?.('input,textarea,select,[contenteditable]');
+}
+function canWalkReal(x, z) {
+  const radius = .17;
+  if (Math.abs(x) >= BX - radius || Math.abs(z) >= BZ - radius) return false;
+  for (const wall of SEGS) {
+    const along = wall.o === 'h' ? x : z;
+    const across = wall.o === 'h' ? z : x;
+    const nearest = Math.max(wall.a, Math.min(wall.b, along));
+    if (Math.hypot(along - nearest, across - wall.c) < radius + T_IN / 2) return false;
+  }
+  return !blocksRealFurniture(x, z) &&
+    !blocksRealFurniture(x + radius, z) && !blocksRealFurniture(x - radius, z) &&
+    !blocksRealFurniture(x, z + radius) && !blocksRealFurniture(x, z - radius);
+}
+function stepWalkingKeys(dt) {
+  if (!queuedWalkingKey && !walkingKeys.size) return false;
+  if (!canUseWalkingKeys(document.activeElement)) { clearWalkingKeys(); return false; }
   const me = myRealAvatar(), avatar = me && ACT.get(me)?.p.root;
-  if (!avatar?.visible) return;
-  event.preventDefault();
+  if (!avatar?.visible || me.hidden || me.inside === false || me.path?.length) return false;
+  const keys = new Set(walkingKeys);
+  if (queuedWalkingKey) keys.add(queuedWalkingKey);
+  queuedWalkingKey = null;
+  const forward = Number(keys.has('w') || keys.has('arrowup')) - Number(keys.has('s') || keys.has('arrowdown'));
+  const left = Number(keys.has('a') || keys.has('arrowleft')) - Number(keys.has('d') || keys.has('arrowright'));
+  if (!forward && !left) return false;
   walkingHeading ??= avatar.rotation.y;
-  const turns = { w: 0, arrowup: 0, a: PI / 2, arrowleft: PI / 2,
-    s: PI, arrowdown: PI, d: -PI / 2, arrowright: -PI / 2 };
-  const moveAngle = walkingHeading + walkingYaw + turns[key];
-  const x = Math.sin(moveAngle), z = Math.cos(moveAngle);
-  const dx = Math.abs(x) > Math.abs(z) ? Math.sign(x) : 0;
-  const dy = dx ? 0 : Math.sign(z);
-  window.ibaOfficeWalkTo?.(Math.round(me.x) + dx, Math.round(me.y) + dy);
+  const angle = walkingHeading + walkingYaw + Math.atan2(left, forward);
+  const distance = 2.6 * dt;
+  const dx = Math.sin(angle) * distance, dz = Math.cos(angle) * distance;
+  const [x, z] = TW(me.x, me.y);
+  if (canWalkReal(x + dx, z + dz)) {
+    me.x += dx;
+    me.y += dz;
+    return true;
+  }
+  // Slide along an obstacle if the requested movement has a clear component.
+  if (Math.abs(dx) > 1e-5 && canWalkReal(x + dx, z)) { me.x += dx; return true; }
+  if (Math.abs(dz) > 1e-5 && canWalkReal(x, z + dz)) { me.y += dz; return true; }
+  return false;
+}
+document.addEventListener('keydown', (event) => {
+  if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || !canUseWalkingKeys(event.target)) return;
+  const key = event.key.toLowerCase();
+  if (!Object.hasOwn(walkingTurns, key)) return;
+  event.preventDefault();
+  if (event.repeat) return;
+  walkingKeys.add(key);
+  queuedWalkingKey = key;
 });
+document.addEventListener('keyup', (event) => walkingKeys.delete(event.key.toLowerCase()));
+window.addEventListener('blur', clearWalkingKeys);
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearWalkingKeys(); });
 
 async function loadModels(onP) {
   const loader = new GLTFLoader(); const prog = { m: 0, f: 0 };
@@ -1813,14 +1864,14 @@ function removeRealActor(ap, actor) {
   if (!actor.p.cute) disposeProfilePieces(actor.p);
   ACT.delete(ap);
 }
-function stepPeople(dt) {
+function stepPeople(dt, movingByKeyboard) {
   const live = new Set(G.people || []);
   ACT.forEach((a, ap) => { if (!live.has(ap)) removeRealActor(ap, a); });
   for (const ap of G.people || []) {
     const a = ACT.get(ap) || makeFor(ap); const p = a.p;
     p.root.visible = !ap.hidden; a.lab.hidden = !!ap.hidden;
     if (ap.hidden) { freeSeat(a); a.mode = 'hidden'; continue; }
-    const walking = !!(ap.path && ap.path.length), atRest = !walking && Math.abs(ap.x - Math.round(ap.x)) < .06 && Math.abs(ap.y - Math.round(ap.y)) < .06;
+    const walking = (ap.me && movingByKeyboard) || !!(ap.path && ap.path.length), atRest = !walking && Math.abs(ap.x - Math.round(ap.x)) < .06 && Math.abs(ap.y - Math.round(ap.y)) < .06;
     const chair = atRest && (G.chairs || []).some((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y) && !c.hidden);
     if (chair && !ap.carry) {
       if (a.mode !== 'seat' || !a.seat) { freeSeat(a); a.mode = 'seat'; if (!takeSeat(ap, a)) a.mode = 'stand0'; }
@@ -2022,10 +2073,10 @@ function buildIrwinIris() {
     map: tex(cnv(128, 128, (ctx, w) => {
       const center = w / 2;
       const gradient = ctx.createRadialGradient(center, center, 0, center, center, center);
-      gradient.addColorStop(0, 'rgba(255,225,148,1)');
-      gradient.addColorStop(.17, 'rgba(245,119,12,.9)');
-      gradient.addColorStop(.44, 'rgba(180,67,12,.35)');
-      gradient.addColorStop(1, 'rgba(255,120,8,0)');
+      gradient.addColorStop(0, 'rgba(166,226,255,1)');
+      gradient.addColorStop(.17, 'rgba(42,160,255,.9)');
+      gradient.addColorStop(.44, 'rgba(25,103,228,.48)');
+      gradient.addColorStop(1, 'rgba(32,133,255,0)');
       ctx.fillStyle = gradient;
       ctx.fillRect(0, 0, w, w);
     })), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
@@ -2272,7 +2323,7 @@ function frame(t, state) {
   if (quality === 'performance' && last && t - last < 30) return;
   FPS = FPS * .9 + (last && t > last ? 1000 / (t - last) : 0) * .1; G = state; const dt = last ? Math.min(Math.max(0, (t - last) / 1000), .05) : .016; last = t; tAcc += dt;
   if (fly) { fly.k = Math.min(1, fly.k + dt / 1.1); const e = fly.k < .5 ? 4 * fly.k ** 3 : 1 - (-2 * fly.k + 2) ** 3 / 2; controls.target.lerpVectors(fly.t0, fly.t1, e); camera.position.lerpVectors(fly.c0, fly.c1, e); if (fly.k >= 1) fly = null; }
-  followApp(); stepPeople(dt); stepCabs(); liveNumbers(tAcc);
+  followApp(); stepPeople(dt, walkingView && stepWalkingKeys(dt)); stepCabs(); liveNumbers(tAcc);
   if (todPick === 'now' && tAcc > nowCheck) { nowCheck = tAcc + 60; const k = todNowDoha(); if (k !== todKey) setTod(k); }
   cuteTick(tAcc); wowTick(dt, tAcc); todTick(dt);
   irisOrb.position.y = IRIS_POSITION.y + Math.sin(tAcc * 1.2) * .035;

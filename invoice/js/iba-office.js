@@ -1818,10 +1818,16 @@ async function rinaCollect(force, onePo) {
 }
 // ---- p167 (martin): "rina return today's to Hafiz" = undo today's collection ----
 const samiPullOut = new Set();
+let samiPullLater = '';
+function samiPullPOs() {
+  const file = window.ibaPoFile;
+  file?.watchList?.();
+  return file?.pendingPullPOs?.() || [...samiPullOut];
+}
 async function reviewSamiPullOut() {
   const file = window.ibaPoFile;
   if (!isSuperNow() || GUEST || root.hidden || !file?.openList) return;
-  await file.openList({ host: root, review: true, reviewPOs: [...samiPullOut], onReviewSaved: () => paintBots(true) });
+  await file.openList({ host: root, review: true, reviewPOs: samiPullPOs(), onReviewSaved: () => paintBots(true) });
 }
 async function openCollectedPullOut(collected, { fromSami = false } = {}) {
   const file = window.ibaPoFile;
@@ -2429,7 +2435,7 @@ function btStatus(name) {
   const ur = setRows().length, w = runWaiting().length, b = BOTS.find((q) => q.name === name) || {};
   if (name === 'Rina') return collecting ? 'Collecting from Reception' : w ? `Watching for ${w} PDF${w > 1 ? 's' : ''}` : ur ? 'Waiting for your go' : 'All clear';
   if (name === 'Sami') return b.busy ? (b.status || 'Delivering') : w ? `${w} waiting for the PDF` : 'Idle · ready to sort';
-  if (name === 'Rafi') { const p = prints().filter((x) => x.state === 'printing' || x.state === 'staged' || x.state === 'error'); return p.some((x) => x.state === 'printing') ? 'Printing now' : p.length ? `About to print ${p.length}` : 'Idle'; }
+  if (name === 'Rafi') { const p = prints().filter((x) => x.state === 'printing' || x.state === 'staged' || x.state === 'error'); return p.some((x) => x.state === 'printing') ? 'Printing now' : p.length ? `${p.length} in Ready to Print` : 'Idle'; }
   return b.busy ? (b.status || 'Searching') : 'Ready';
 }
 let rafiSummaryRows = null, rafiSummaryNames = [], rafiSummaryLater = '';
@@ -2451,7 +2457,7 @@ function paintBots(force) {
   const box = Q('.iba-off-bt-body'); if (!box) return;
   const a = document.activeElement; if (!force && a && box.contains(a) && a.tagName === 'INPUT') return; // never repaint under your typing
   Q('.iba-off-bt-tabs').querySelectorAll('[data-bt-tab]').forEach((b) => b.classList.toggle('on', b.dataset.btTab === btTab));
-  const html = meHead() + (btTab === 'me' ? meHtml() : botsHtml());
+  const html = meHead() + botReviewHtml() + (btTab === 'me' ? meHtml() : botsHtml());
   if (html === btHtml && !force) return; btHtml = html; box.innerHTML = html;
 }
 window.ibaOfficeRefreshProfile = () => { if (!root.hidden) paintBots(true); };
@@ -2463,27 +2469,17 @@ function meHtml() {
     <div class="iba-off-btrows">${done.map((x) => `<div class="iba-off-btrow"><div class="l"><b>PO ${esc(x.po)}</b> · ${esc(x.esn || '')}<small>${esc(x.vendor || '')} · ${x.state === 'printed' ? 'printed ' + esc(when(x.printedAt)) : 'skipped ' + esc(when(x.skippedAt))}</small></div><button type="button" class="iba-off-sm" data-bt-reset="${esc(x.id)}" title="Forget this print: Rafi picks it up again and prints it by himself">Reset</button></div>`).join('')}</div>
     ${done.length ? '' : '<div class="iba-off-empty">Nothing printed yet.</div>'}<div class="iba-off-btsub"><span>Reset = Rafi picks it up again and prints by himself (8:30 AM - 6:00 PM).</span><button type="button" class="iba-off-sm" data-bt="rtp">Ready to Print</button></div></div>`;
 }
-function botsHtml() {
+function botReviewHtml() {
   const list = setRows(), saved = setSaved(list), nSrv = list.filter((r) => ((SET.saved[skey(uid(r))] || {}).task || guessTask(r).task) === 'For SRV').length;
-  const sel = btSel, B = BOTS.find((b) => b.name.toLowerCase() === sel) || BOTS[0], c = BOTC[B.name];
-  const strip = `<div class="iba-off-strip">${BOTS.map((b) => `<button type="button" data-bt-sel="${b.name.toLowerCase()}" class="${b === B ? 'on' : ''}">${av(b.name, BOTC[b.name])}${esc(b.name)}</button>`).join('')}</div>`;
-  const acts = [`<button type="button" class="iba-off-sm" data-bt="call">Call to my desk</button>`];
-  if (B.name === 'Rina') acts.push(`<button type="button" class="iba-off-sm" data-bt="collect" ${collecting ? 'disabled' : ''}>${collecting ? 'Collecting…' : 'Collect now'}</button>`, list.length ? `<button type="button" class="iba-off-sm" data-bt="set">Review the set</button>` : '');
-  if (B.name === 'Sami' && runWaiting().length) acts.push(`<button type="button" class="iba-off-sm" data-bt="check">Check PDFs now</button>`);
-  if (B.name === 'Sami') acts.push('<button type="button" class="iba-off-sm" data-bt="sami-pull">PO Pull Out</button>');
-  if (B.name === 'Rafi') acts.push(
-    `<button type="button" class="iba-off-sm" data-bt="rafi-summary">Summary notes (${waitingSummaryCount()})</button>`,
-    `<button type="button" class="iba-off-sm" data-bt="rafi-cycle">${summaryReviewDate().due ? 'Summary review due today' : 'Review next summary'}</button>`,
-    '<button type="button" class="iba-off-sm" data-bt="rtp">Ready to Print</button>');
-  const prof = `<div class="iba-off-prof" style="--c:${c}"><button type="button" class="iba-off-port" data-bt="${B.name === 'Rina' ? 'set' : 'none'}" title="${B.name === 'Rina' ? 'Open the Under Review set' : esc(B.name)}">${faceUrl(B.name) ? `<img src="${faceUrl(B.name)}" alt="">` : botFace(c)}</button><div><h4>${B.name === 'Rina' ? `<button type="button" class="iba-off-link" data-bt="set">${esc(B.name)}</button>` : esc(B.name)} <small>${esc(B.tag)}</small></h4><div class="iba-off-role">${esc(BOTROLE[B.name] || B.role)}</div><span class="iba-off-live"><i></i>LIVE · <span data-bot="${esc(B.name)}">${esc(btStatus(B.name))}</span></span><div class="iba-off-acts">${acts.join('')}</div></div></div>`;
   // Needs your answer: what any bot is waiting on you for
   const asks = [];
   if (list.length && btLater !== list.length) asks.push({ b: 'Rina', t: `Under Review set: <b>${list.length} invoice${list.length > 1 ? 's' : ''}</b> (${nSrv} For SRV · ${list.length - nSrv} Report). ${saved ? 'Reviewed and saved. Press Start and I do the rest.' : 'Review the table once, Save, then Start.'}`, room: 'Your desk · ' + (saved ? 'Ready to start' : 'Review first'),
     btns: `<button type="button" data-bt="set">${saved ? 'Review again' : 'Review the set'}</button><div class="iba-off-btns"><button type="button" class="is-go" data-bt="start" ${saved ? '' : 'disabled title="Review the set and Save first"'}>Start</button><button type="button" class="is-cancel" data-bt="later">Later</button></div>` });
   const amb = prints().filter((x) => x.state === 'staged' && !x.file && x.candidates && x.candidates.length);
   const savedPull = window.ibaPoFile?.savedPullCount?.() || 0;
-  if ((samiPullOut.size || savedPull) && isSuperNow()) asks.push({
-    b: 'Sami', t: savedPull ? `<b>${savedPull} pulled PO(s)</b> saved. Press Start to mark them Inactive.` : `<b>${samiPullOut.size} PO(s)</b> to check. Review, mark the ones you physically pulled, then Save.`,
+  const pullPOs = isSuperNow() ? samiPullPOs().sort() : [];
+  if ((savedPull || (pullPOs.length && samiPullLater !== JSON.stringify(pullPOs))) && isSuperNow()) asks.push({
+    b: 'Sami', t: savedPull ? `<b>${savedPull} pulled PO(s)</b> saved. Press Start to mark them Inactive.` : `<b>${pullPOs.length} PO(s)</b> to check. Review, mark the ones you physically pulled, then Save.`,
     room: 'PO Pull Out · Review first',
     btns: `<button type="button" data-bt="sami-pull">Review the set</button><div class="iba-off-btns"><button type="button" class="is-go" data-bt="sami-pull-start" ${savedPull ? '' : 'disabled'}>Start</button><button type="button" class="is-cancel" data-bt="sami-pull-later">Later</button></div>`
   });
@@ -2504,8 +2500,29 @@ function botsHtml() {
   const other = held.filter((r) => !/PO not in/.test(jobUnsure[r.key]));
   if (other.length) asks.push({ b: 'Rina', t: `<b>${other.length} new entr${other.length > 1 ? 'ies' : 'y'}</b> I could not take: ` + other.slice(0, 5).map((r) => `PO ${esc(r.po || '—')} (${esc(jobUnsure[r.key])})`).join(', ') + (other.length > 5 ? '…' : '') + '. Fix the entry in WorkDesk Job Records, then press Check again.', room: 'Reception',
     btns: `<div class="iba-off-btns"><button type="button" class="is-go" data-bt-recheck="all">Check again</button></div>` });
-  const needs = `<div class="iba-off-need">• Needs your answer (${asks.length})</div>` + asks.map((q) => `<div class="iba-off-ask" style="--c:${BOTC[q.b]}"><div class="iba-off-who2">${av(q.b, BOTC[q.b])}${q.b}</div><p>${q.t}</p><div class="iba-off-room"><em>ROOM</em>${esc(q.room)}</div>${q.btns}</div>`).join('');
-  // Rina's running set
+  const overview = `<div class="iba-off-card"><h4>All bot tasks</h4><div class="iba-off-btrows">${BOTS.map(({ name }) => {
+    const pending = asks.filter((q) => q.b === name).length;
+    const status = pending ? `${pending} awaiting your review` : btStatus(name);
+    return `<div class="iba-off-btrow"><div class="l"><b>${esc(name)}</b><small>${esc(status)}</small></div></div>`;
+  }).join('')}</div></div>`;
+  if (!asks.length) return overview;
+  const botsWaiting = [...new Set(asks.map((q) => q.b))].join(', ');
+  return overview + `<button type="button" class="iba-off-need" data-bt="pending">Needs your answer (${asks.length}) · ${botsWaiting} · View</button>` + asks.map((q) => `<div class="iba-off-ask" style="--c:${BOTC[q.b]}"><div class="iba-off-who2">${av(q.b, BOTC[q.b])}${q.b}</div><p>${q.t}</p><div class="iba-off-room"><em>ROOM</em>${esc(q.room)}</div>${q.btns}</div>`).join('');
+}
+function botsHtml() {
+  const list = setRows();
+  const sel = btSel, B = BOTS.find((b) => b.name.toLowerCase() === sel) || BOTS[0], c = BOTC[B.name];
+  const strip = `<div class="iba-off-strip">${BOTS.map((b) => `<button type="button" data-bt-sel="${b.name.toLowerCase()}" class="${b === B ? 'on' : ''}">${av(b.name, BOTC[b.name])}${esc(b.name)}</button>`).join('')}</div>`;
+  const acts = [`<button type="button" class="iba-off-sm" data-bt="call">Call to my desk</button>`];
+  if (B.name === 'Rina') acts.push(`<button type="button" class="iba-off-sm" data-bt="collect" ${collecting ? 'disabled' : ''}>${collecting ? 'Collecting…' : 'Collect now'}</button>`, list.length ? `<button type="button" class="iba-off-sm" data-bt="set">Review the set</button>` : '');
+  if (B.name === 'Sami' && runWaiting().length) acts.push(`<button type="button" class="iba-off-sm" data-bt="check">Check PDFs now</button>`);
+  if (B.name === 'Sami') acts.push('<button type="button" class="iba-off-sm" data-bt="sami-pull">PO Pull Out</button>');
+  if (B.name === 'Rafi') acts.push(
+    `<button type="button" class="iba-off-sm" data-bt="rafi-summary">Summary notes (${waitingSummaryCount()})</button>`,
+    `<button type="button" class="iba-off-sm" data-bt="rafi-cycle">${summaryReviewDate().due ? 'Summary review due today' : 'Review next summary'}</button>`,
+    '<button type="button" class="iba-off-sm" data-bt="rtp">Ready to Print</button>');
+  const prof = `<div class="iba-off-prof" style="--c:${c}"><button type="button" class="iba-off-port" data-bt="${B.name === 'Rina' ? 'set' : 'none'}" title="${B.name === 'Rina' ? 'Open the Under Review set' : esc(B.name)}">${faceUrl(B.name) ? `<img src="${faceUrl(B.name)}" alt="">` : botFace(c)}</button><div><h4>${B.name === 'Rina' ? `<button type="button" class="iba-off-link" data-bt="set">${esc(B.name)}</button>` : esc(B.name)} <small>${esc(B.tag)}</small></h4><div class="iba-off-role">${esc(BOTROLE[B.name] || B.role)}</div><span class="iba-off-live"><i></i>LIVE · <span data-bot="${esc(B.name)}">${esc(btStatus(B.name))}</span></span><div class="iba-off-acts">${acts.join('')}</div></div></div>`;
+
   let run = ''; const all = runList();
   if (all.length) { const w = all.filter((x) => x.state === 'wait'), done = all.length - w.length, pct = Math.round(done / all.length * 100);
     run = `<div class="iba-off-ask" style="--c:${BOTC.Rina}"><div class="iba-off-who2">${av('Rina', BOTC.Rina)}Rina · working on your set</div><p><b>${done} of ${all.length}</b> sorted${w.length ? ` · ${w.length} waiting for the PDF in DC Files\\INVOICE` : ' · all done'}</p><div class="iba-off-bar"><i style="width:${pct}%;background:${BOTC.Rina}"></i></div>
@@ -2523,7 +2540,7 @@ function botsHtml() {
     work = `<div class="iba-off-card"><h4>Rafi is doing</h4>${p.length ? `<div class="iba-off-btrows">${p.map((x) => { const g = x.prog || {}; const st = x.state === 'error' ? `<span class="is-bad">${esc(x.error || 'Did not print')}</span>` : esc(g.txt || (x.state === 'printing' ? 'Printing…' : 'Waiting its turn'));
       return `<div class="iba-off-btrow"><div class="l"><b>PO ${esc(x.po)}</b> · ${esc(x.esn || '')}<small>${esc(x.vendor || '')}</small></div><button type="button" class="iba-off-sm" data-bt-print="${esc(x.id)}" ${x.state === 'printing' ? 'disabled' : ''}>Print by hand</button><div class="st">${st}</div><div class="iba-off-bar"><i style="width:${Math.max(4, g.pct || 0)}%"></i></div></div>`; }).join('')}</div>` : '<div class="iba-off-empty">Nothing waiting. New approved ESNs print by themselves, 8:30 AM to 6:00 PM.</div>'}<div class="iba-off-btsub"><span>History and Reset are on your IRWIN card.</span><button type="button" class="iba-off-sm" data-bt-tab="me">IRWIN · my prints</button></div></div>`; }
   if (B.name === 'Ana') work = `<div class="iba-off-card"><h4>Ask Ana</h4><form class="iba-off-ana" autocomplete="off"><input type="search" placeholder="Search vendor or PO" aria-label="Search vendor or PO"><button type="submit" class="iba-off-sm">Find</button></form><div class="iba-off-empty">Type a vendor name or a PO number. Ana walks to the cabinets and brings back every invoice.</div></div>`;
-  return strip + prof + run + needs + work;
+  return strip + prof + run + work;
 }
 Q('.iba-off-side').addEventListener('submit', (e) => { const f = e.target.closest('.iba-off-ana'); if (!f) return; e.preventDefault(); const q = f.querySelector('input').value.trim(); if (!q) return;
   const b = BOTS[3]; log(`You asked <b>Ana</b>: "${esc(q)}"`); if (!b.busy) busy(b, async () => { b.hidden = false; status(b, 'Searching the cabinets'); await go(b, b.cab); await wait(600); findAny(/^\d{4,}$/.test(q) ? q : q, b); await wait(1500); status(b, b.role); await go(b, b.home); }); else findAny(q, b); });
@@ -2544,6 +2561,14 @@ Q('.iba-off-side').addEventListener('click', async (e) => {
 async function btAction(act) {
   if (act === 'desk' && openMyDesk()) return; // p176: My Desk
   if (GUEST) { if (act === 'desk') { mwCab = null; mwQ = ''; paintMyWork(true); } else if (act === 'look' && window.ibaOffice3DLooks) { const m = staff.find((p) => p.me); if (m) window.ibaOffice3DLooks(m); } return; } // p172
+  if (act === 'pending') {
+    const firstAction = Q('.iba-off-ask button:not(:disabled)');
+    if (firstAction) {
+      firstAction.closest('.iba-off-ask').scrollIntoView({ block: 'nearest' });
+      firstAction.focus({ preventScroll: true });
+    }
+    return;
+  }
   if (act === 'set') { if (setRows().length) openTray(); else log('<b>Rina</b>: nothing in Under Review right now.'); return; }
   if (act === 'start') return setStart();
   if (act === 'later') { btLater = setRows().length; log('<b>Rina</b> keeps the set on your desk for later.'); paintBots(true); return; }
@@ -2564,7 +2589,7 @@ async function btAction(act) {
     finally { paintBots(true); }
     return;
   }
-  if (act === 'sami-pull-later') { window.ibaPoFile?.clearPullReview?.(); samiPullOut.clear(); paintBots(true); return; }
+  if (act === 'sami-pull-later') { window.ibaPoFile?.clearPullReview?.(); samiPullLater = JSON.stringify(samiPullPOs().sort()); paintBots(true); return; }
   if (act === 'rafi-summary-later') {
     waitingSummaryCount();
     rafiSummaryLater = JSON.stringify(rafiSummaryNames);
