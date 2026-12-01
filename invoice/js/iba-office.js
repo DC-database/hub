@@ -3454,34 +3454,84 @@ window.ibaOfficeLog = (h) => { try { log(h); } catch (_) {} }; // p161: Build mo
 window.ibaOffice3DState = () => ({ gw: GW, gh: GH, rooms: ROOMS, walls: WALLS, furniture: FURN, chairs: CHAIRS, people, cabs: CABS, door: DOOR, oct: OCT, plates: PLATES, counts: cabNewN, currentRoom: myRoom(), theme: officeTheme, zoom });
 window.ibaOffice3DSelectKiosk = () => { if (GUEST) { const i = Q('.iba-off-mw-s input'); if (i) i.focus(); log('<b>Info desk</b>: type a PO, vendor or site in <b>Search my work</b>.'); return; } if (window.ibaOfficeInfo) { window.ibaOfficeInfo.open(); return; } btTab = 'bots'; btSel = 'ana'; paintBots(true); log('<b>Info desk</b>: type a vendor, PO or invoice no. and Ana shows where it is now.'); setTimeout(() => { const i = Q('.iba-off-ana input'); if (i) i.focus(); }, 80); };
 window.ibaOfficeCanOpenHafizDrawer = () => !GUEST && isSuperNow();
+const LOUNGE_TRACKS = {
+  Pop: [['kJQP7kiw5Fk', 'Luis Fonsi ft. Daddy Yankee', 'Despacito'], ['09R8_2nJtjg', 'Maroon 5', 'Sugar']],
+  Rock: [['fJ9rUzIMcZQ', 'Queen', 'Bohemian Rhapsody'], ['btPJPFnesV4', 'Survivor', 'Eye of the Tiger']],
+  OPM: [['EzjhC7LLfK8', 'ABS-CBN Star Music', 'OPM Hits That Don’t Quit'], ['o8keaeukpLY', 'ABS-CBN Star Music', 'New PPop Playlist']]
+};
+function loungeYouTubeSource(value) {
+  let url;
+  try { url = new URL(value); } catch (_) { return null; }
+  if (url.protocol !== 'https:') return null;
+  const short = url.hostname === 'youtu.be';
+  if (!short && !['youtube.com', 'www.youtube.com', 'music.youtube.com', 'm.youtube.com'].includes(url.hostname)) return null;
+  const video = short ? url.pathname.slice(1) : url.searchParams.get('v') || '';
+  const list = url.searchParams.get('list') || '';
+  if (list && !/^[A-Za-z0-9_-]{10,100}$/.test(list)) return null;
+  if (video && !/^[A-Za-z0-9_-]{11}$/.test(video)) return null;
+  return list || video ? { video, list } : null;
+}
 function openLoungeJukebox() {
   if (root.hidden || Q('.iba-off-jukebox')) return;
   const dialog = document.createElement('dialog');
   dialog.className = 'iba-off-jukebox';
   dialog.setAttribute('aria-label', 'Lounge jukebox');
   dialog.innerHTML = '<header><h3>Lounge jukebox</h3><button type="button" data-close>Close</button></header>' +
-    '<nav aria-label="Music genre"></nav><iframe hidden title="Lounge jukebox" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+    '<nav aria-label="Music genre"></nav><form><label>Artist, song or YouTube link <input type="search" required></label><button type="submit">Find</button></form>' +
+    '<div data-results aria-live="polite"></div><iframe hidden title="Lounge jukebox" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
   const player = dialog.querySelector('iframe');
   const controls = dialog.querySelector('nav');
-  for (const [label, videos] of [
-    ['Pop', 'kJQP7kiw5Fk,09R8_2nJtjg'],
-    ['Rock', 'fJ9rUzIMcZQ,btPJPFnesV4'],
-    ['OPM', 'EzjhC7LLfK8,o8keaeukpLY']
-  ]) {
+  const form = dialog.querySelector('form');
+  const results = dialog.querySelector('[data-results]');
+  function play(label, video, options = {}) {
+    window.ibaOfficeStopArmourCue?.();
+    for (const option of controls.children) option.setAttribute('aria-pressed', String(option.textContent === label));
+    const url = new URL('https://www.youtube-nocookie.com/embed/' + video);
+    url.searchParams.set('autoplay', '1');
+    url.searchParams.set('playsinline', '1');
+    for (const [key, value] of Object.entries(options)) url.searchParams.set(key, value);
+    player.title = 'Lounge jukebox · ' + label;
+    player.hidden = false;
+    player.src = url.href;
+  }
+  function playGenre(genre, first) {
+    const ids = LOUNGE_TRACKS[genre].map(([id]) => id);
+    const options = { playlist: ids.filter(id => id !== first).join(',') };
+    play(genre, first, options);
+  }
+  for (const [genre, tracks] of Object.entries(LOUNGE_TRACKS)) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = label;
+    button.textContent = genre;
     button.setAttribute('aria-pressed', 'false');
-    button.addEventListener('click', () => {
-      window.ibaOfficeStopArmourCue?.();
-      for (const option of controls.children) option.setAttribute('aria-pressed', String(option === button));
-      const [first, ...rest] = videos.split(',');
-      player.title = 'Lounge jukebox · ' + label;
-      player.hidden = false;
-      player.src = 'https://www.youtube-nocookie.com/embed/' + first + '?autoplay=1&playsinline=1&playlist=' + rest.join(',');
-    });
+    button.addEventListener('click', () => playGenre(genre, tracks[0][0]));
     controls.append(button);
   }
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    results.replaceChildren();
+    const query = form.querySelector('input').value.trim();
+    if (!query) return;
+    const source = loungeYouTubeSource(query);
+    if (source) {
+      play(source.list ? 'Playlist' : 'Song', source.video,
+        source.list ? { listType: 'playlist', list: source.list } : {});
+      return;
+    }
+    const words = query.toLowerCase().split(/\s+/);
+    for (const [genre, tracks] of Object.entries(LOUNGE_TRACKS)) {
+      for (const [id, artist, title] of tracks) {
+        const name = artist + ' · ' + title;
+        if (!words.every(word => (name + ' ' + genre).toLowerCase().includes(word))) continue;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = name;
+        button.addEventListener('click', () => playGenre(genre, id));
+        results.append(button);
+      }
+    }
+    if (!results.children.length) results.textContent = 'No match in the built-in tracks. Paste a YouTube song or playlist link.';
+  });
   dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
   root.append(dialog);

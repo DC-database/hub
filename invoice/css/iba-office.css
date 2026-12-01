@@ -439,3 +439,7 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 .iba-off-jukebox header,.iba-off-jukebox nav{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .iba-off-jukebox iframe:not([hidden]){display:block;width:100%;min-height:200px;aspect-ratio:1;margin-top:8px;border:0;border-radius:6px}
 #iba-office .iba-off-jukebox button[aria-pressed="true"]{border-color:#9de6da}
+
+.iba-off-jukebox form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:end;margin-top:10px}
+.iba-off-jukebox input{width:100%;box-sizing:border-box}
+.iba-off-jukebox [data-results]:not(:empty){display:grid;gap:6px;margin-top:8px;max-height:120px;overflow:auto}
