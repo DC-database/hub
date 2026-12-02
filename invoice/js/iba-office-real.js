@@ -1532,11 +1532,48 @@ function makeRobot() {
   stepInformationRobot(0);
 }
 
+// p249 (martin): the robot no longer circles the info desk. It wanders the whole office: picks a free spot,
+// finds a route around walls and furniture (same walkRoute as the click-to-walk avatar), walks there, looks
+// around for a few seconds, then picks the next spot. If something blocks it, it slides or plans again.
+const roam = { x: 2.8, z: HZ, path: null, wait: 1.5, last: 0, heading: 0, tries: 0 };
+function roamPickGoal() {
+  if (!canWalkReal(roam.x, roam.z)) { // standing in a blocked spot: step to the nearest free one first
+    for (let r = .2; r < 3; r += .2) for (let a = 0; a < 6.28; a += .5) {
+      const fx = roam.x + Math.cos(a) * r, fz = roam.z + Math.sin(a) * r;
+      if (canWalkReal(fx, fz)) return [[fx, fz]];
+    }
+    return null;
+  }
+  for (let i = 0; i < 40; i++) {
+    const gx = (Math.random() * 2 - 1) * (BX - 1.2), gz = (Math.random() * 2 - 1) * (BZ - 1.2);
+    if (Math.hypot(gx - roam.x, gz - roam.z) < 4 || !canWalkReal(gx, gz)) continue;
+    const path = walkRoute(roam.x, roam.z, [[gx, gz]]); // one route search per frame at most
+    return path && path.length ? path : null;
+  }
+  return null;
+}
 function stepInformationRobot(time) {
-  const angle = time * .21;
-  const radius = 2.8;
-  robot.g.position.set(Math.cos(angle) * radius, .01 + Math.sin(time * 2) * .01, HZ + Math.sin(angle) * radius);
-  robot.g.rotation.y = -angle;
+  const dt = Math.min(.05, Math.max(0, time - (roam.last || time))); roam.last = time;
+  let moving = false;
+  if (roam.wait > 0) roam.wait -= dt;
+  else if (!roam.path || !roam.path.length) { roam.path = roamPickGoal(); if (!roam.path) roam.wait = .8; }
+  else {
+    const [gx, gz] = roam.path[0], dx = gx - roam.x, dz = gz - roam.z, d = Math.hypot(dx, dz), step = .9 * dt;
+    if (d <= step) { roam.x = gx; roam.z = gz; roam.path.shift(); if (!roam.path.length) { roam.path = null; roam.wait = 2.5 + Math.random() * 4; } }
+    else {
+      const nx = roam.x + dx / d * step, nz = roam.z + dz / d * step;
+      if (canWalkReal(nx, nz) || !canWalkReal(roam.x, roam.z)) { roam.x = nx; roam.z = nz; } // (already inside something: walk out)
+      else if (canWalkReal(nx, roam.z)) roam.x = nx;
+      else if (canWalkReal(roam.x, nz)) roam.z = nz;
+      else { roam.path = null; roam.wait = .4; } // bumped: plan a new route next time
+      moving = true;
+      const want = Math.atan2(dx, dz); let diff = want - roam.heading;
+      diff = Math.atan2(Math.sin(diff), Math.cos(diff)); roam.heading += diff * Math.min(1, dt * 6);
+    }
+  }
+  if (!moving && roam.wait > 0) roam.heading += Math.sin(time * .9) * dt * .6; // looks around while it waits
+  robot.g.position.set(roam.x, .01 + Math.sin(time * 2) * .01 + (moving ? Math.abs(Math.sin(time * 9)) * .012 : 0), roam.z);
+  robot.g.rotation.y = roam.heading;
 }
 
 /* ---------- sun through the day ---------- */
@@ -1908,8 +1945,28 @@ function stepClickWalk(dt) {
   }
   const pace = 2.6 * dt / remaining;
   const nx = x + (gx - x) * pace, nz = z + (gz - z) * pace;
-  if (!canWalkReal(nx, nz)) { clickWalk = null; return false; }
+  if (!canWalkReal(nx, nz)) {
+    // p249 (martin): bumped into a wall / furniture. Do not just stop: slide along it, else plan a new route
+    // from here to the same goal, else side-step to free space and try again. Gives up only after a few tries.
+    if (canWalkReal(nx, z)) { me.x += nx - x; return true; }
+    if (canWalkReal(x, nz)) { me.y += nz - z; return true; }
+    clickWalk.bumps = (clickWalk.bumps || 0) + 1;
+    if (clickWalk.bumps <= 6) {
+      const goal = path[path.length - 1];
+      const again = walkRoute(x, z, [goal]);
+      if (again && again.length && !(again.length === 1 && again[0] === goal && clickWalk.bumps > 1)) { clickWalk.path = again; return true; }
+      const head = Math.atan2(gx - x, gz - z);
+      for (const turn of [.6, -.6, 1.1, -1.1, 1.6, -1.6, 2.3, -2.3]) {
+        const sx = x + Math.sin(head + turn) * .25, sz = z + Math.cos(head + turn) * .25;
+        if (canWalkReal(sx, sz)) { me.x += sx - x; me.y += sz - z; return true; }
+      }
+    }
+    clickWalk = null;
+    window.ibaOfficeLog?.('I got stuck on the way. Click the spot again or pick a nearer one.');
+    return false;
+  }
   me.x += nx - x; me.y += nz - z;
+  if (clickWalk.bumps && path.length) clickWalk.bumps = Math.max(0, clickWalk.bumps - .02); // free walking again
   return true;
 }
 function stepWalkingKeys(dt) {
