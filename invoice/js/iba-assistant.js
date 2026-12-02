@@ -261,7 +261,7 @@
         const del = isDelegate();
         // 15.0.0 patch 18: Site "All" (as in the rest of IBA) means every site
         const allSite = /(^|[\s,;\/])all([\s,;\/]|$)/i.test(String(a.Site || ''));
-        const wide = sup || del || allSite || pos.includes('manager') || /senior\s*qs/.test(pos) || tokens.some((t) => WIDE_TOKENS.indexOf(t) !== -1);
+        const wide = sup || del || allSite || pos.includes('manager') || /managing director|project director/.test(pos) || /senior\s*qs/.test(pos) || tokens.some((t) => WIDE_TOKENS.indexOf(t) !== -1);
         const sites = String(a.Site || '').split(/[,;\/]+/).map((x) => siteCode(x)).filter(Boolean);
         return { super: sup, delegate: del, allSites: wide, sites: sites, amounts: sup || del || role === 'admin' || tokens.indexOf('accounting') !== -1 };
     }
