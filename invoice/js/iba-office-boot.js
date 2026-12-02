@@ -8,7 +8,7 @@
    the buttons they already have, search and chat. No bots, no setup, no extra Firebase reads. */
 (function () {
     'use strict';
-    var V = '18.0.0-p232', loading = null;
+    var V = '18.0.0-p233', loading = null;
     window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'iba_office', name: 'IBA Office (guest)', group: 'Office',
         desc: 'Who sees the Office menu. They get their own desk only: their tasks and transfers, the buttons they already have, INV / SRV in the side panel. No bots.', built: 'Only the Super Admin' },
         // p176: who may type "PO report N" / "Vendor report X" in the office (no rule = CEO, COO, Managing Director, Finance by Position)
@@ -79,8 +79,8 @@
                 button.type = 'button';
                 button.className = 'secondary-btn';
                 button.textContent = 'AI Office Beta';
-                button.title = 'Open AI Office (Alt+Shift+O)';
-                button.setAttribute('aria-keyshortcuts', 'Alt+Shift+O');
+                button.title = 'Open AI Office (Ctrl+Alt+O)';
+                button.setAttribute('aria-keyshortcuts', 'Control+Alt+O Alt+Shift+O');
                 button.addEventListener('click', openOffice);
                 settings.appendChild(button);
             }
@@ -91,16 +91,16 @@
         }
         if (!ok && window.ibaOffice) window.ibaOffice.close();
     }
-    document.addEventListener('keydown', function (event) {
-        if (event.defaultPrevented || event.repeat || event.code !== 'KeyO' || !event.altKey ||
-            !event.shiftKey || event.ctrlKey || event.metaKey || !allowed() ||
-            event.target.closest?.('input,textarea,select,[contenteditable]') ||
-            document.querySelector('dialog[open]') ||
+    window.addEventListener('keydown', function (event) {
+        const letterO = event.code === 'KeyO' || String(event.key || '').toLowerCase() === 'o';
+        const shortcut = event.altKey && (event.ctrlKey !== event.shiftKey);
+        if (!letterO || !shortcut || event.defaultPrevented || event.metaKey || event.repeat ||
+            event.isComposing || !allowed() || document.querySelector('dialog[open]') ||
             document.getElementById('iba-office')?.matches(':not([hidden])') ||
             document.getElementById('iba-office-nav')?.disabled) return;
         event.preventDefault();
         openOffice();
-    });
+    }, true);
     // 18.0.0 patch 155: "My office" card on the phone Home (Super Admin only). Tap = the same office,
     // zoomed on your room; one finger moves, two fingers pinch to zoom / twist to turn.
     var PHONE_CSS = '#iba-office-phone{display:flex;align-items:center;gap:12px;width:100%;margin:12px 0 0;padding:12px 14px;min-height:64px;' +
