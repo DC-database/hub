@@ -705,3 +705,50 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-office .iba-off-bot-picker button small{display:block;font-weight:400;overflow-wrap:anywhere}
 #iba-office .iba-off-settings{margin-top:12px}
 #iba-office .iba-off-panel-close{margin:8px 0 0}
+
+/* IRIS live search */
+#iba-office-iris-workspace .iba-iris-network{padding:8px 0 4px}
+.iba-iris-scan-caption{color:#a5f5ff;font-weight:700;letter-spacing:.04em}
+.iba-iris-scan-surface{
+  height:clamp(144px,26vw,190px);margin:10px auto 0;position:relative;isolation:isolate;overflow:hidden;
+  border:1px solid #45c8f172;border-radius:12px;background:
+  radial-gradient(ellipse at 50% 20%,#075377a8,transparent 56%),
+  repeating-linear-gradient(90deg,#27638a33 0 1px,transparent 1px 24px),
+  repeating-linear-gradient(0deg,#27638a33 0 1px,#031324 1px 23px,transparent 23px 24px);
+}
+.iba-iris-scan-core{
+  position:absolute;top:19px;left:50%;width:56px;height:56px;margin-left:-28px;border-radius:50%;
+  border:1px solid #6befff;background:radial-gradient(circle,#eeffff 0 8%,#40dcff 12%,#146fbe55 53%,#073153 76%);
+  box-shadow:0 0 30px #34dfff9e,inset 0 0 12px #7cebff;
+}
+.iba-iris-scan-core::after{
+  content:'';position:absolute;inset:-9px;border-radius:50%;border:2px solid transparent;
+  border-top-color:#69eaff;border-bottom-color:#1884b6;animation:iba-iris-core-turn 1.05s linear infinite;
+}
+.iba-iris-scan-track{position:absolute;inset:auto 4% 18px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(5px,1.5vw,13px)}
+.iba-iris-scan-track span{
+  position:relative;padding:clamp(7px,2vw,16px) 2px;color:#b5e6f7;background:#092f4b;
+  border:1px solid #519bc9;border-radius:5px;font-size:clamp(10px,2vw,14px);
+  animation:iba-iris-scan-flash .53s ease-out both;animation-delay:var(--scan-delay,60ms);
+}
+.iba-iris-scan-track span::before{
+  content:'';position:absolute;left:4px;top:-6px;width:37%;height:5px;
+  border:1px solid #519bc9;border-bottom:0;border-radius:4px 5px 0 0;background:inherit;
+}
+.iba-iris-scan-track span:nth-child(2){--scan-delay:170ms}
+.iba-iris-scan-track span:nth-child(3){--scan-delay:290ms}
+.iba-iris-scan-track span:nth-child(4){--scan-delay:420ms}
+.iba-iris-scan-track span:nth-child(5){--scan-delay:550ms}
+.iba-iris-scan-beam{
+  pointer-events:none;position:absolute;inset:6% auto 3% -12%;width:10%;
+  border-right:2px solid #aefaff;background:linear-gradient(90deg,transparent,#22d3f868);
+  animation:iba-iris-scan-sweep 1.05s ease-out both;
+}
+@keyframes iba-iris-core-turn{to{transform:rotate(1turn)}}
+@keyframes iba-iris-scan-flash{
+  0%{opacity:.34} 40%{opacity:1;background:#0d6780;box-shadow:0 0 22px #0ee4ffb0} 100%{opacity:1}
+}
+@keyframes iba-iris-scan-sweep{0%{left:-12%}80%{left:100%;opacity:1}100%{left:100%;opacity:0}}
+@media(prefers-reduced-motion:reduce){
+  .iba-iris-scan-core::after,.iba-iris-scan-track span,.iba-iris-scan-beam{animation:none}
+}

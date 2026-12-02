@@ -2148,7 +2148,14 @@ function openIrisWorkspace(initialQuestion = '') {
       <ul><li>Search by vendor, site, PO, or invoice number</li><li>Open documents to attach files or a folder</li><li>Show me my commands</li></ul>
     </div>
     <div class="iba-iris-network" role="status">
-      <span>Looking through the cabinets…</span><div data-iris-cabinet-scan aria-hidden="true"></div>
+      <span class="iba-iris-scan-caption">Scanning records…</span>
+      <div class="iba-iris-scan-surface" aria-hidden="true">
+        <div class="iba-iris-scan-core"></div>
+        <div class="iba-iris-scan-track">
+          <span>Vendor</span><span>Site</span><span>PO</span><span>Invoice</span><span>Files</span>
+        </div>
+        <div class="iba-iris-scan-beam"></div>
+      </div>
     </div>
     <div class="iba-iris-answer" aria-live="polite"></div>
     <section class="iba-iris-invoice-search" hidden><p data-count aria-live="polite"></p><div class="iba-iris-search-grid">
@@ -2205,11 +2212,9 @@ function openIrisWorkspace(initialQuestion = '') {
     dialog.dataset.irisBusy = 'true';
     const question = ask.querySelector('input').value;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const scan = dialog.querySelector('[data-iris-cabinet-scan]');
     const animated = !reduced && !/\b(?:commands?|upload|import|print|rafi|summary|summarize|cheque|documents|files)\b/i.test(question);
-    if (animated) window.ibaOfficeInfo?.paintCabinetScan?.(scan);
-    else delete dialog.dataset.irisBusy;
-    const delay = animated ? 1150 : 0;
+    if (!animated) delete dialog.dataset.irisBusy;
+    const delay = animated ? 1050 : 0;
     dialog.dataset.irisStage = 'search';
     dialog.querySelector('.iba-iris-invoice-search').hidden = true;
     window.ibaPdfPanel?.close();
