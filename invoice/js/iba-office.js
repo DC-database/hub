@@ -1961,10 +1961,9 @@ async function showIrisInvoiceSearch(phrase, workspace, dialog) {
     });
   }
   function drawGroups(map, host, depth = 0) {
-    let position = 0;
     for (const [name, children] of map) {
       const details = document.createElement('details');
-      details.style.setProperty('--iris-folder-delay', Math.min(position++, 5) * 42 + 'ms');
+
       const title = document.createElement('summary');
       title.textContent = (depth === 2 && name !== 'Site unavailable' ? 'Site ' : depth === 3 ? 'PO ' : '') + name;
       if (depth === 0) {
@@ -2103,7 +2102,7 @@ function openIrisWorkspace(initialQuestion = '') {
     <div class="iba-iris-left">
     <form class="iba-iris-ask"><label><span>Ask IRIS</span><input type="search" autocomplete="off" required autofocus></label><button type="submit">Ask</button></form>
     <button type="button" class="iba-iris-search-help" aria-label="How to search IRIS" aria-expanded="false" aria-controls="iba-iris-help-panel">?</button>
-    <div id="iba-iris-help-panel" hidden>
+    <div id="iba-iris-help-panel" popover="auto">
       <strong>How to search</strong>
       <ul><li>Search by vendor, site, PO, or invoice number</li><li>Open documents to attach files or a folder</li><li>Show me my commands</li></ul>
     </div>
@@ -2133,13 +2132,34 @@ function openIrisWorkspace(initialQuestion = '') {
   const helpPanel = dialog.querySelector('#iba-iris-help-panel');
   dialog.querySelector('.iba-iris-top').insertBefore(help, dialog.querySelector('[data-close]'));
   dialog.querySelector('.iba-iris-top').append(helpPanel);
-  help.addEventListener('click', () => {
-    helpPanel.hidden = !helpPanel.hidden;
-    help.setAttribute('aria-expanded', String(!helpPanel.hidden));
+  let helpTimer;
+  helpPanel.addEventListener('toggle', () => {
+    help.setAttribute('aria-expanded', String(helpPanel.matches(':popover-open')));
+    if (!helpPanel.matches(':popover-open')) clearTimeout(helpTimer);
   });
+  help.addEventListener('click', () => {
+    if (helpPanel.matches(':popover-open')) { helpPanel.hidePopover(); return; }
+    helpPanel.showPopover();
+    const anchor = help.getBoundingClientRect();
+    const { width, height } = helpPanel.getBoundingClientRect();
+    const right = anchor.right + 10;
+    const left = anchor.left - width - 10;
+    const beside = right + width <= innerWidth - 10 || left >= 10;
+    const x = right + width <= innerWidth - 10 ? right : left >= 10 ? left :
+      Math.min(Math.max(10, anchor.right - width), innerWidth - width - 10);
+    const y = beside ? anchor.top : anchor.bottom + 10;
+    helpPanel.style.left = x + 'px';
+    helpPanel.style.top = Math.max(10, Math.min(y, innerHeight - height - 10)) + 'px';
+    clearTimeout(helpTimer);
+    helpTimer = setTimeout(() => {
+      if (helpPanel.matches(':popover-open')) helpPanel.hidePopover();
+    }, 8000);
+  });
+  dialog.addEventListener('close', () => clearTimeout(helpTimer), { once: true });
   ask.addEventListener('submit', event => {
     event.preventDefault();
     if (ask.ariaBusy === 'true') return;
+    if (helpPanel.matches(':popover-open')) helpPanel.hidePopover();
     ask.ariaBusy = 'true';
     dialog.dataset.irisBusy = 'true';
     const question = ask.querySelector('input').value;

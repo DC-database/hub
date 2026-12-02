@@ -3,6 +3,9 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 232 (02-Dec-2026)
+  Show IRIS help in a dismissible side popover and share the Information folder drop animation.
+
 18.0.0 patch 231 (02-Dec-2026)
   Put actionable reviews first in a simplified AI Office side panel with separate Bots and Prints views.
 

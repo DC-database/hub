@@ -81,6 +81,7 @@ const CSS = `
   #iba-oinfo .oi-folder-selected{max-width:220px}
 }
 #iba-oinfo .oi-fold:focus-visible{outline:3px solid #E0B04F;outline-offset:2px}
+#iba-office-iris-workspace .iba-iris-cabinet-folder>summary{animation:oiDrop .45s cubic-bezier(.2,1.4,.4,1) both}
 @keyframes oiDrop{from{opacity:0;transform:translateY(-22px) rotate(-6deg)}to{opacity:1;transform:none}}
 #iba-oinfo .oi-grp{font:800 11px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#9DA8BD;display:flex;justify-content:space-between;gap:8px;align-items:center}
 #iba-oinfo .oi-older{border:1px dashed rgba(255,255,255,.22);background:none;color:#C7CFDD;border-radius:9px;padding:5px 10px;cursor:pointer;font:700 12px Inter,sans-serif;text-transform:none;letter-spacing:0}
@@ -117,7 +118,7 @@ const CSS = `
 #iba-oinfo .oi-msg{font-size:12.5px;padding:8px 10px;border-radius:10px;background:rgba(76,195,138,.15);border:1px solid rgba(76,195,138,.5)}
 #iba-oinfo .oi-msg.bad{background:rgba(229,72,77,.15);border-color:rgba(229,72,77,.5)}
 @media (max-width:760px){#iba-oinfo{padding:8px;align-items:flex-end}#iba-oinfo .oi-folders{grid-template-columns:repeat(2,minmax(0,1fr))}#iba-oinfo .oi-lh input{width:120px}}
-@media (prefers-reduced-motion:reduce){#iba-oinfo *,#iba-office-iris-workspace .oi-cab.hot{animation:none!important}}
+@media (prefers-reduced-motion:reduce){#iba-oinfo *,#iba-office-iris-workspace .oi-cab.hot,#iba-office-iris-workspace .iba-iris-cabinet-folder>summary{animation:none!important}}
 `;
 
 let el = null, st = { q: '', hits: [], vendors: [], vendor: '', dept: '', older: false, ask: null, msg: '', sent: {} };
