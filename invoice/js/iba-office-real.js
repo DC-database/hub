@@ -58,6 +58,7 @@ scene.environmentIntensity = 0.75;
 
 const camera = new THREE.PerspectiveCamera(30, 1, 0.3, 300);
 const controls = new OrbitControls(camera, canvas);
+controls.mouseButtons.LEFT = null; // Left-click is reserved for office actions.
 controls.enableDamping = true; controls.dampingFactor = 0.08;
 controls.minDistance = 6; controls.maxDistance = 110;
 controls.maxPolarAngle = 1.32; controls.minPolarAngle = 0.12;
@@ -2504,7 +2505,7 @@ function onPick(e, wheel = false) {
 canvas.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 && e.button !== 2) return;
   if (!e.isPrimary && e.pointerType === 'touch') { pdown = null; return; }
-  const look = walkingView && e.button === 0;
+  const look = walkingView && (e.button === 2 || (e.pointerType === 'touch' && e.button === 0));
   pdown = { id: e.pointerId, button: e.button, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false, look };
   if (look) canvas.setPointerCapture(e.pointerId);
 });
