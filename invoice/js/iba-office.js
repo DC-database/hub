@@ -660,6 +660,71 @@ function buildStaff() {
       staff.push(p);
     });
   });
+  // p250 (martin): a guest who is not placed in a room yet still gets their own avatar (in Reception), so they can walk
+  if (GUEST && !staff.some((p) => p.me)) { const u = meUser() || {}; const spot = nearFree(21, 30) || [21, 30];
+    staff.push(livePerson({ key: u.key || 'me', n: meName(), x: spot[0], y: spot[1] }, true)); }
+  try { Object.keys(liveRecs).forEach(liveApply); } catch (_) {}
+}
+// p250: a person who is not in the office setup (a visitor) - same look rules as buildStaff
+function livePerson(r, isMe) {
+  const name = String(r.n || r.k || 'Guest'), h = hash(name);
+  return person({ name: isMe ? meName() : name.split(/\s+/).slice(0, 2).join(' '), full: name, key: r.key || r.k, human: true, me: !!isMe, room: roomAtTile(Math.round(r.x), Math.round(r.y))?.id || 'plaza',
+    hair: HAIR[h % HAIR.length], skin: SKIN[(h >> 3) % SKIN.length], suit: isMe ? '#E3C98A' : SUIT[(h >> 5) % SUIT.length], beard: !!(h & 1),
+    x: r.x, y: r.y, home: [Math.round(r.x), Math.round(r.y)], visitor: true });
+}
+// ---------- p250 (martin): everyone in the office sees everyone LIVE ----------
+// Each open office writes ONE small record office_live/{userKey} {n,x,y,w,h,at} in the CHAT database (ibachat, never
+// the invoice database): up to 4 times a second while walking, a heartbeat every 25 s while still, removed on close or
+// when the connection drops (onDisconnect). Everyone listens to office_live (child events = only the changed person).
+// A person with a live record is in the office (also after 6 PM) and walks where they really are.
+const LIVE_ROOT = 'office_live';
+let liveRef = null, liveMine = null, liveRecs = {}, liveSeen = {}, liveLast = { x: -99, y: -99, at: 0, w: -1, h: -1 }, liveOff = false;
+function liveKeyOf(k) { return String(k || '').replace(/[.#$\[\]\/]/g, '_'); }
+function liveMyKey() { const u = meUser() || {}; return u.key ? liveKeyOf(u.key) : ''; }
+function liveStart() {
+  const d = window.ibaChatDb, k = liveMyKey(); if (!d || !k || liveRef || liveOff) return;
+  liveRef = d.ref(LIVE_ROOT); liveMine = d.ref(LIVE_ROOT + '/' + k);
+  try { liveMine.onDisconnect().remove(); } catch (_) {}
+  const up = (snap) => { if (snap.key === k) return; const v = snap.val(); if (!v || typeof v.x !== 'number') return; liveRecs[snap.key] = v; liveSeen[snap.key] = Date.now(); liveApply(snap.key); };
+  const rm = (snap) => { delete liveRecs[snap.key]; delete liveSeen[snap.key]; liveApply(snap.key); };
+  const bad = (e) => { console.warn('Office live: no access to office_live in the chat database (Firebase rules)', e); liveOff = true; liveStop(); };
+  try { liveRef.on('child_added', up, bad); liveRef.on('child_changed', up, bad); liveRef.on('child_removed', rm, bad); } catch (e) { bad(e); return; }
+  liveLast = { x: -99, y: -99, at: 0, w: -1, h: -1 }; liveSend(performance.now());
+}
+function liveStop() {
+  try { if (liveRef) liveRef.off(); } catch (_) {}
+  try { if (liveMine) { liveMine.onDisconnect().cancel(); liveMine.remove(); } } catch (_) {}
+  liveRef = null; liveMine = null; const keys = Object.keys(liveRecs); liveRecs = {}; liveSeen = {}; keys.forEach(liveApply);
+}
+// my own position: sent when I moved (max 4 a second) or as a heartbeat every 25 s
+function liveSend(t) {
+  if (!liveMine) return; const me = staff.find((p) => p.me); if (!me) return;
+  const hid = me.hidden || me.inside === false ? 1 : 0, dist = Math.hypot(me.x - liveLast.x, me.y - liveLast.y), walk = dist > .02 ? 1 : 0;
+  const due = t - liveLast.at > 25000 || hid !== liveLast.h || (!walk && liveLast.w === 1) || (dist > .08 && t - liveLast.at > 250);
+  if (!due) return;
+  liveLast = { x: me.x, y: me.y, at: t, w: walk, h: hid };
+  const rec = { n: meName(), x: Math.round(me.x * 100) / 100, y: Math.round(me.y * 100) / 100, w: walk, h: hid, at: firebase.database.ServerValue.TIMESTAMP };
+  liveMine.set(rec).catch((e) => { console.warn('Office live: could not send my position', e); });
+}
+function liveFind(k, r) { const n = norm(r && r.n); return staff.find((p) => !p.me && liveKeyOf(p.key) === k) || (n ? staff.find((p) => !p.me && norm(p.full || p.name) === n) : null); }
+function liveApply(k) {
+  const r = liveRecs[k]; let p = staff.find((q) => q.liveK === k) || liveFind(k, r);
+  if (!r) { // they closed the office: visitors leave through the door, staff go back to their desk (or out if signed off)
+    if (!p) return; p.live = null; p.liveK = null;
+    if (p.visitor) { p.inside = false; walkOut(p).then(() => { if (p.live) return; const i = staff.indexOf(p); if (i >= 0) staff.splice(i, 1); const j = people.indexOf(p); if (j >= 0) people.splice(j, 1); }); }
+    else if (isOnline(p) && !officeClosed()) { p.hidden = awayHides(p); if (p.home) go(p, p.away && p.awaySpot ? p.awaySpot : p.home); }
+    else { p.inside = false; walkOut(p); }
+    return;
+  }
+  if (!p) { p = livePerson({ k, n: r.n, x: r.x, y: r.y }, false); staff.push(p); }
+  const was = p.hidden || p.inside === false; p.live = r; p.liveK = k; p.inside = true; p.walking = null; p.hidden = !!r.h;
+  if (p.goT) { clearTimeout(p.goT); p.goT = 0; } if (p.res) { const f = p.res; p.res = null; try { f(); } catch (_) {} }
+  if (was || Math.hypot(r.x - p.x, r.y - p.y) > 8) { p.x = r.x; p.y = r.y; p.path = []; } else p.path = Math.hypot(r.x - p.x, r.y - p.y) > .02 ? [[r.x, r.y]] : [];
+}
+function liveTick(t) {
+  liveSend(t);
+  if (t - (liveTick.sweep || 0) < 10000) return; liveTick.sweep = t; const now = Date.now();
+  Object.keys(liveSeen).forEach((k) => { if (now - liveSeen[k] > 70000) { delete liveRecs[k]; delete liveSeen[k]; liveApply(k); } }); // no heartbeat for 70 s = gone
 }
 // who is logged in (the chat's presence list: presence/{userKey} status online + heartbeat every 2 min)
 let online = null;
@@ -687,7 +752,7 @@ function applyPresence(quiet) {
   }
   if (!closed) closedLogged = false;
   staff.forEach((p) => {
-    const on = isOnline(p) && (!closed || (p.me && overtime));
+    const on = !!p.live || (isOnline(p) && (!closed || p.me)); // p250: live = in the office now; your own avatar is in while your office is open
     if (p.inside === undefined) {   // first look: people already in stay at their desk; you walk in once a day
       p.inside = on; p.hidden = !on || awayHides(p);
       if (on && p.me && !awayHides(p)) { let seen = ''; try { seen = localStorage.getItem('iba-office-in-v1') || ''; } catch (_) {} if (seen !== todayQ()) { markWalkInToday(); walkIn(p); } }
@@ -695,7 +760,7 @@ function applyPresence(quiet) {
     }
     if (on && !p.inside) { p.inside = true; if (!quiet) log(`<b>${esc(p.full || p.name)}</b> came in.`); if (awayHides(p)) { p.walking = null; p.hidden = true; } else { if (p.me) markWalkInToday(); walkIn(p); } }
     else if (!on && p.inside) { p.inside = false; if (!quiet && !closed) log(`<b>${esc(p.full || p.name)}</b> left the office.`); walkOut(p); }
-    else if (!p.walking) p.hidden = !on || (awayHides(p) && !p.path.length);
+    else if (!p.walking && !p.live) p.hidden = !on || (awayHides(p) && !p.path.length);
   });
 }
 // patch 162: presence lives in the chat database (window.ibaChatDb) and is LIVE: a log-in or log-out shows at once.
@@ -706,7 +771,7 @@ function presApply(quiet) {
   const v = Object.assign({}, presOld || {}); Object.keys(presRaw || {}).forEach((k) => { const n = presRaw[k] || {}, o = v[k]; if (!o || (Number(n.lastSeen) || 0) >= (Number(o.lastSeen) || 0)) v[k] = n; }); const now = Date.now(); /* p162: during the switch both lists count, newest wins */ const o = { keys: new Set(), names: new Set() };
   Object.keys(v).forEach((k) => { const x = v[k] || {}; const seen = Number(x.lastSeen) || 0; if (x.status === 'online' && (!seen || now - seen < 10 * 60000)) { o.keys.add(String(k)); if (x.name) o.names.add(norm(x.name)); } });
   online = o; applyPresence(quiet);
-  staff.forEach((p) => { if (p.inside === false && p.walking !== 'out') p.hidden = true; });
+  staff.forEach((p) => { if (p.inside === false && p.walking !== 'out' && !p.live) p.hidden = true; });
 }
 function presWatch() {
   const d = presDb(); if (!d || presRef) return;
@@ -952,6 +1017,7 @@ function loop(t) { if (!running) return; const dt = Math.min(.08, (t - last) / 1
     if (botStepBlocked(p, p.x + dx * advance, p.y + dy * advance)) return;
     if (dx - dy !== 0) p.face = (dx - dy) > 0 ? 1 : -1;
     if (dist <= sp) { p.x = tx; p.y = ty; p.path.shift(); if (!p.path.length && p.res) { const r = p.res; p.res = null; r(); } } else { p.x += dx / dist * sp; p.y += dy / dist * sp; } });
+  try { liveTick(t); } catch (e) { console.warn('Office live', e); }
   if (window.ibaOffice3DActive) { try { window.ibaOffice3DFrame(t, window.ibaOffice3DState()); } catch (e) { console.warn('Office 3D frame failed', e); } }
   else { frame(t); composite(); }
   raf = requestAnimationFrame(loop); }
@@ -3674,7 +3740,7 @@ function wheelItems(p) {
   if (GUEST) { // p172: no bots, no 'their desk' / 'call to my desk'
     if (p.me) return [['say', '📢', 'Say to everyone'], ['desk', '🗂️', 'My work'], ['lunch', '🍽️', 'Lunch'], ['toilet', '🚻', 'Toilet'], ['meeting', '👥', 'Meeting'], ['back', '🪑', 'Back to desk']];
     if (BOTS.includes(p)) return [];
-    const g = [['chat', '💬', 'Chat'], ['wave', '👋', 'Wave']]; if (me && me.inside !== false && p.inside !== false) g.push(['walk', '🚶', 'Walk over']); return g;
+    const g = [['chat', '💬', 'Private chat'], ['say', '📢', 'Public chat'], ['wave', '👋', 'Wave']]; if (me && me.inside !== false && p.inside !== false) g.push(['walk', '🚶', 'Walk over']); return g;
   }
   if (p.me) return [['say', '📢', 'Say to everyone'], ['desk', '🗂️', 'My desk'], ['look', '🎨', 'Change my look'], ['lunch', '🍽️', 'Lunch'], ['toilet', '🚻', 'Toilet'], ['meeting', '👥', 'Meeting'], ['back', '🪑', 'Back to desk']];
   if (BOTS.includes(p)) { const x = { Rina: [['collect', '📥', 'Collect now'], ['set', '📋', 'Review the set']], Sami: [['check', '📂', 'Check PDFs now']], Rafi: [['rafi-summary', '📋', 'Summary notes'], ['rtp', '🖨️', 'Ready to Print'], ['prints', '🧾', 'My prints']], Ana: [['find', '🔎', 'Find…']] }[p.name] || [];
@@ -4025,6 +4091,7 @@ async function openGuest() {
   paintMyWork(true);
   if (!cfg) await loadCfg();
   await loadPresence(true); try { ocPills(); ocWatchPublic(); } catch (_) {}
+  liveStart(); // p250
   // p176 (martin): guests make NO timed Firebase reads. Online / offline comes live from IBA chat (presence watch, re-painted here);
   // new tasks: loadMyWork re-reads the Active Task / Active Job lists the app already keeps in memory (no download).
   timers.push(setInterval(() => { if (!document.hidden) { try { presApply(true); } catch (_) {} } }, 60000), setInterval(() => { if (!document.hidden) loadMyWork(true); }, 60000));
@@ -4049,6 +4116,7 @@ async function open() {
   if (!setLoaded) loadSet().then(() => paintBots(true));
   if (!cfg) { await loadCfg(); log('Office opened.'); }
   await loadPresence(true); try { ocPills(); ocWatchPublic(); } catch (_) {}
+  liveStart(); // p250
   timers.push(setInterval(() => { if (!document.hidden) loadPresence(false); }, 60000));
   cam = camTarget();
   if (!loadedAt || Date.now() - loadedAt > 120000) await loadData(); botsReport(); setTimeout(rinaCollect, 5000); setTimeout(() => setTick(), 8000);
@@ -4059,7 +4127,7 @@ function close() {
   window.ibaOfficeStopArmourCue?.();
   try { if (window.ibaOfficeInfo) window.ibaOfficeInfo.close(); } catch (_) {} // p163
   hideGoMenu(); root.hidden = true; document.body.classList.remove('iba-office-on'); hidePop();
-  running = false; cancelAnimationFrame(raf); timers.forEach(clearInterval); timers = []; presUnwatch(); try { ocClose(); ocUnwatchAll(); } catch (_) {}
+  running = false; cancelAnimationFrame(raf); timers.forEach(clearInterval); timers = []; presUnwatch(); liveStop(); try { ocClose(); ocUnwatchAll(); } catch (_) {}
 }
 window.ibaOfficeLog = (h) => { try { log(h); } catch (_) {} }; // p161: Build mode tells you where it saved
 window.ibaOffice3DState = () => ({ gw: GW, gh: GH, rooms: ROOMS, walls: WALLS, furniture: FURN, chairs: CHAIRS, people, cabs: CABS, door: DOOR, oct: OCT, plates: PLATES, counts: cabNewN, currentRoom: myRoom(), theme: officeTheme, zoom });

@@ -1858,7 +1858,16 @@ function walkSegment(ax, az, bx, bz) {
   }
   return true;
 }
+// p250 (martin): sitting at a desk puts you inside the desk/chair outline, so every route from there looked blocked and
+// people could not stand up. Start the route from the nearest free spot (a short step out of the chair).
+function escapeSpot(x, z) {
+  if (canWalkReal(x, z)) return null;
+  for (let r = .2; r <= 1.6; r += .2) for (let a = 0; a < 16; a++) { const px = x + Math.sin(a * PI / 8) * r, pz = z + Math.cos(a * PI / 8) * r; if (canWalkReal(px, pz)) return [px, pz]; }
+  return null;
+}
 function walkRoute(x, z, goals) {
+  const out = escapeSpot(x, z);
+  if (out) { const rest = walkRoute(out[0], out[1], goals); return rest ? [out, ...rest] : null; }
   const close = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
   for (const goal of goals) {
     if (walkSegment(x, z, ...goal)) return [goal];
@@ -1945,7 +1954,7 @@ function stepClickWalk(dt) {
   }
   const pace = 2.6 * dt / remaining;
   const nx = x + (gx - x) * pace, nz = z + (gz - z) * pace;
-  if (!canWalkReal(nx, nz)) {
+  if (!canWalkReal(nx, nz) && canWalkReal(x, z)) { // p250: stepping out of a chair / desk is always allowed
     // p249 (martin): bumped into a wall / furniture. Do not just stop: slide along it, else plan a new route
     // from here to the same goal, else side-step to free space and try again. Gives up only after a few tries.
     if (canWalkReal(nx, z)) { me.x += nx - x; return true; }
@@ -1987,7 +1996,7 @@ function stepWalkingKeys(dt) {
   const distance = 2.6 * dt;
   const dx = Math.sin(angle) * distance, dz = Math.cos(angle) * distance;
   const [x, z] = TW(me.x, me.y);
-  if (canWalkReal(x + dx, z + dz)) {
+  if (canWalkReal(x + dx, z + dz) || !canWalkReal(x, z)) { // p250: from a chair you can always step out
     me.x += dx;
     me.y += dz;
     return true;

@@ -3,6 +3,18 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 250 (02-Dec-2026)
+  IBA Office is shared LIVE: everyone with the office open sees everyone else walking where they really are
+  (guests see IRWIN too). Each open office writes one small record office_live/{userKey} in the CHAT database
+  (ibachat, not the invoice database): up to 4 a second while walking, a heartbeat every 25 s, removed on close or
+  disconnect. A person with a live record is shown in the office, also after 6 PM. Someone not in the office setup
+  appears as a visitor and leaves through the door when they close the office.
+  Guests not placed in a room yet get their own avatar in Reception, so they can walk, use Walking-in and Overview.
+  Fix: after sitting at a desk nobody could stand up (the route started inside the desk outline); now the first
+  step out of a chair is always allowed. Guest wheel on a person: Private chat, Public chat, Wave.
+  Firebase (chat database ibachat-f1250) needs read/write on office_live if its rules are not already open.
+  Files: js/iba-office.js, js/iba-office-real.js, js/iba-office-boot.js, index.html, PATCH.txt
+
 18.0.0 patch 249 (02-Dec-2026)
   The Information robot wanders the whole office (route around walls and furniture, pauses, then a new spot)
   instead of circling the info desk. Click-to-walk no longer stops at a wall: the avatar slides along it, re-plans
