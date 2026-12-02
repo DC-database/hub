@@ -3,6 +3,19 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 251 (02-Dec-2026)
+  IBA Office people look real: 14 realistic people (business suits, thobe with ghutra or shemagh, abaya, hijab,
+  site jacket, smart casual) with real walking, standing, sitting, typing and waving movement. Each look is
+  downloaded once (about 2-4 MB) only when someone wearing it is in the office; until then the old body shows.
+  Your own look: Edit profile > Look (also sent live, so others see it). Bots keep their robot look.
+  Sitting fixed: hips sit on the cushion, knees at the front edge, feet on the floor (armchair, sofa, desk chair).
+  New colourful jukebox in the Lounge (rainbow neon, lights move while music plays) with free Radio channels
+  (default) next to Spotify / YouTube.
+  NOT included: the armour in IRWIN's office is unchanged (new model to be picked); the old character options
+  (workwear, shirt, hair, helmet) are hidden; remote people on 3D-only lounge chairs still show standing.
+  Files: models/people/* (new), js/iba-office-real.js, js/iba-office.js, css/iba-office.css,
+  js/iba-office-boot.js, index.html, PATCH.txt
+
 18.0.0 patch 250 (02-Dec-2026)
   IBA Office is shared LIVE: everyone with the office open sees everyone else walking where they really are
   (guests see IRWIN too). Each open office writes one small record office_live/{userKey} in the CHAT database

@@ -337,6 +337,58 @@ function placeFurniture(item) {
   item.bounds = item.base.clone().applyMatrix4(item.group.matrixWorld);
 }
 const LOUNGE_JUKEBOX = { x: -11.7, z: 9.43, width: .58, depth: .40 };
+/* ---------- p251: classic colourful arch jukebox (martin picked it): rainbow neon tubes, a big disc behind the glass,
+   bubble tubes. While music plays (window.ibaOfficeMusicOn) the colours run round, the disc spins and the bubbles rise. */
+let juke = null;
+function makeJukeboxReal(x, z) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(.62); scene.add(g);
+  const W = 1.0, D = .62, HB = .95, R = W / 2;
+  const wood = new THREE.MeshPhysicalMaterial({ color: 0x5a1f14, roughness: .32, clearcoat: 1, clearcoatRoughness: .08 });
+  const cream = new THREE.MeshPhysicalMaterial({ color: 0xf3e6c8, roughness: .35, clearcoat: .6 });
+  const chrome = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: .12 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x0b0b10, roughness: .4 });
+  const mk = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
+  const sh = new THREE.Shape(); sh.moveTo(-R, 0); sh.lineTo(R, 0); sh.lineTo(R, HB + .35); sh.absarc(0, HB + .35, R, 0, PI, false); sh.lineTo(-R, 0);
+  const body = new THREE.ExtrudeGeometry(sh, { depth: D, bevelEnabled: true, bevelThickness: .02, bevelSize: .02, bevelSegments: 3, curveSegments: 40 }); body.translate(0, 0, -D / 2);
+  mk(body, wood, 0, 0, 0);
+  const face = new THREE.Shape(); const r2 = R - .1; face.moveTo(-r2, .1); face.lineTo(r2, .1); face.lineTo(r2, HB + .35); face.absarc(0, HB + .35, r2, 0, PI, false); face.lineTo(-r2, .1);
+  mk(new THREE.ExtrudeGeometry(face, { depth: .03, bevelEnabled: false, curveSegments: 40 }), cream, 0, 0, D / 2 + .005);
+  const tubes = []; const N = 14;
+  for (const [rr, zz, th] of [[R + .005, D / 2 + .03, .03], [R - .06, D / 2 + .05, .022]]) for (let i = 0; i < N; i++) {
+    const L1 = HB + .35 - .15, Larc = PI * rr, T = 2 * L1 + Larc;
+    const P = (t) => { let q = t * T; if (q < L1) return V(rr, .15 + q, 0); q -= L1; if (q < Larc) { const an = q / rr; return V(Math.cos(an) * rr, HB + .35 + Math.sin(an) * rr, 0); } q -= Larc; return V(-rr, HB + .35 - q, 0); };
+    const pts = []; for (let k = 0; k <= 8; k++) pts.push(P((i + k / 8) / N));
+    const m = new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(i / N, 1, .55) });
+    const t = mk(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, th, 8, false), m, 0, 0, zz); t.castShadow = false; tubes.push({ m, h: i / N });
+  }
+  const winY = HB + .3;
+  mk(new THREE.CircleGeometry(.36, 48), dark, 0, winY, D / 2 + .04);
+  const disc = new THREE.Group(); disc.position.set(0, winY, D / 2 + .05); g.add(disc);
+  disc.add(new THREE.Mesh(new THREE.RingGeometry(.05, .32, 72), new THREE.MeshPhysicalMaterial({ color: 0xdfe6ee, metalness: 1, roughness: .12, iridescence: 1, iridescenceIOR: 1.6, side: THREE.DoubleSide })));
+  const lab = new THREE.Mesh(new THREE.RingGeometry(.05, .11, 48), new THREE.MeshStandardMaterial({ color: 0xd9262e, roughness: .5 })); lab.position.z = .002; disc.add(lab);
+  for (let i = 0; i < 3; i++) { const gr = new THREE.Mesh(new THREE.RingGeometry(.16 + i * .05, .162 + i * .05, 72), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .25 })); gr.position.z = .003; disc.add(gr); }
+  const glass = new THREE.Mesh(new THREE.CircleGeometry(.37, 48), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .02, transparent: true, opacity: .18, depthWrite: false }));
+  glass.position.set(0, winY, D / 2 + .075); g.add(glass);
+  mk(new THREE.TorusGeometry(.37, .018, 10, 64), chrome, 0, winY, D / 2 + .07);
+  for (let i = 0; i < 10; i++) mk(new THREE.BoxGeometry(.05, .03, .03), new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(i / 10, .7, .6), roughness: .3 }), -.27 + i * .06, HB - .02, D / 2 + .05);
+  mk(new THREE.BoxGeometry(.7, .09, .03), chrome, 0, HB - .07, D / 2 + .035);
+  mk(new THREE.BoxGeometry(.62, .5, .02), dark, 0, .55, D / 2 + .04);
+  for (let i = 0; i < 9; i++) mk(new THREE.BoxGeometry(.6, .014, .02), chrome, 0, .33 + i * .055, D / 2 + .055);
+  const bubbles = [];
+  for (const sx of [-1, 1]) {
+    const tube = mk(new THREE.CylinderGeometry(.035, .035, .8, 14), new THREE.MeshBasicMaterial({ color: sx < 0 ? 0xff7a1a : 0xffc21a, transparent: true, opacity: .85 }), sx * (R - .045), .55, D / 2 + .06); tube.castShadow = false;
+    for (let i = 0; i < 6; i++) { const b = mk(new THREE.SphereGeometry(.014, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), sx * (R - .045), .2 + i * .13, D / 2 + .09); b.castShadow = false; bubbles.push({ b, ph: i / 6 + (sx > 0 ? .08 : 0) }); }
+  }
+  mk(new THREE.BoxGeometry(W + .06, .08, D + .06), chrome, 0, 0, 0);
+  juke = { g, tubes, disc, bubbles, spin: 0 };
+}
+function jukeTick(dt, t) {
+  if (!juke) return; const on = !!window.ibaOfficeMusicOn;
+  juke.spin += dt * (on ? 3.4 : .25); juke.disc.rotation.z = -juke.spin;
+  for (const tb of juke.tubes) tb.m.color.setHSL((tb.h + (on ? t * .12 : t * .02)) % 1, 1, on ? .55 + .08 * Math.sin(t * 8 + tb.h * 20) : .5);
+  for (const b of juke.bubbles) b.b.position.y = .17 + ((b.ph + t * (on ? .35 : .12)) % 1) * .76;
+}
+
 function blocksRealFurniture(x, z) {
   const j = LOUNGE_JUKEBOX;
   if (Math.abs(x - j.x) < j.width / 2 && Math.abs(z - j.z) < j.depth / 2) return true;
@@ -926,31 +978,7 @@ function furnishRoom(r) {
     return;
   }
   if (t === 'lounge') {
-    const jukebox = X(LOUNGE_JUKEBOX.x, LOUNGE_JUKEBOX.z);
-    const arch = (radius, shoulder, bottom, depth, z, material) => {
-      const shape = new THREE.Shape();
-      shape.moveTo(-radius, bottom);
-      shape.lineTo(radius, bottom);
-      shape.lineTo(radius, shoulder);
-      shape.absarc(0, shoulder, radius, 0, PI, false);
-      shape.closePath();
-      jukebox.at(0, 0, z).geo(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 16 }), material);
-    };
-    arch(LOUNGE_JUKEBOX.width / 2, .82, .04, .33, -.17, M.walnut);
-    arch(.268, .82, .055, .022, .16, M.chrome);
-    arch(.248, .82, .078, .018, .182, M.led);
-    arch(.215, .82, .104, .014, .200, M.blackPlastic);
-    jukebox.box(.57, .07, .37, M.metalDark, 0, 0, 0, .025);
-    jukebox.box(.39, .31, .021, M.chrome, 0, .13, .218, .012);
-    jukebox.box(.35, .27, .014, M.metalDark, 0, .15, .231, .005);
-    for (let i = 0; i < 9; i++) jukebox.box(.33, .008, .008, M.chrome, 0, .17 + i * .028, .243);
-    jukebox.box(.36, .18, .02, M.brass, 0, .64, .220, .01);
-    jukebox.box(.32, .137, .014, M.blackPlastic, 0, .661, .234, .005);
-    for (let i = 0; i < 3; i++) {
-      jukebox.box(.28, .009, .006, M.led, 0, .69 + i * .029, .244);
-      jukebox.box(.048, .026, .012, M.chrome, (i - 1) * .085, .52, .232, .005);
-    }
-    jukebox.box(.27, .023, .01, M.brass, 0, .90, .218, .005);
+    makeJukeboxReal(LOUNGE_JUKEBOX.x, LOUNGE_JUKEBOX.z); // p251: the colourful jukebox martin picked
     rug(X(-11, 14.4), 4.2, 3.0); sofa(X(-11, 16.35, PI), 3.0, M.fabricBlue); coffeeTable(X(-11, 14.5), false);
     armchair(X(-13.4, 14.5, PI / 2), M.fabric); { const c = X(-8.6, 14.5, -PI / 2); armchair(c, M.fabric); SEATS.push({ xf: c.at(0, 0, .04), who: 'Visitor', pose: 'sit' }); }
     tvUnit(X(-5.3, 13.0, -PI / 2), 1.7);
@@ -1089,6 +1117,7 @@ function aim(b, bone, child, dir, rootQ) {
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 function pose(p, kind, t = 0) {
   if (p.cute) return;
+  if (p.rb) { if (!p.waving || kind === 'walk') { if (kind === 'walk') p.waving = false; rbSet(p, kind); } return; } // p251
   const b = p.bones, q = p.root.getWorldQuaternion(_rq).clone();
   if (kind === 'walk') {
     const s = Math.sin(t), c = Math.cos(t);
@@ -1362,9 +1391,102 @@ function applyWorkwear(person, style) {
   });
   replaceFormalTop(person, top, style);
 }
+/* ---------- p251 (martin approved the sample): realistic people = Microsoft Rocketbox avatars (MIT licence) with real
+   motion clips (walk, stand, sit, desk, wave). Each look (~2-4 MB) is downloaded only when someone wearing it is in the
+   office, then the browser keeps it. Until it arrives the person shows in the older body. Bots keep their own look. */
+const RB_V = '18.0.0-p251';
+const RB_NAME = { Business_Male_01: 'Dark suit', Business_Male_02: 'Navy suit', Business_Male_04: 'Waistcoat', Business_Male_06: 'White shirt', Male_Adult_14: 'Smart casual',
+  Male_Adult_21: 'Thobe + ghutra', Male_Adult_19: 'Thobe + shemagh', Male_Adult_05: 'Site jacket',
+  Business_Female_01: 'Trouser suit', Business_Female_02: 'Red blazer', Business_Female_03: 'Skirt suit', Female_Adult_10: 'Abaya', Female_Adult_06: 'Hijab', Female_Adult_09: 'Cardigan' };
+const RB_M = ['Business_Male_01', 'Business_Male_02', 'Business_Male_04', 'Business_Male_06', 'Male_Adult_14'];
+const RB_F = ['Business_Female_01', 'Business_Female_02', 'Business_Female_03', 'Female_Adult_10', 'Female_Adult_06', 'Female_Adult_09'];
+const RB = { avs: {}, clips: { m: null, f: null }, wait: {}, mixers: new Set(), off: false };
+const rbG = (av) => /Female/.test(av) ? 'f' : 'm';
+function rbHash(s) { let h = 7; for (const c of String(s || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
+let rbMine = null; const RB_MINE_KEY = 'iba-office-rb-look-v1';
+try { const v = localStorage.getItem(RB_MINE_KEY); if (RB_NAME[v]) rbMine = v; } catch (_) {}
+window.ibaOfficeMyLook = () => rbMine || ''; // sent with my live position, so everyone sees the look I picked
+function rbLookFor(ap, lk) {
+  if (ap.me && rbMine) return rbMine;
+  if (ap.rbLook && RB_NAME[ap.rbLook]) return ap.rbLook;
+  const f = lk.g === 'f', h = rbHash(ap.key || ap.full || ap.name);
+  if (ap.room === 'me' && !f) return 'Business_Male_02';
+  if (!f && (lk.outfit === 'thobe' || ap.room === 'md' || ap.room === 'coo')) return h & 1 ? 'Male_Adult_19' : 'Male_Adult_21';
+  if (lk.outfit === 'site' || ap.room === 'site' || ap.room === 'wh') return f ? 'Business_Female_01' : 'Male_Adult_05';
+  const list = f ? RB_F : RB_M; return list[h % list.length];
+}
+function rbClips(g) {
+  if (RB.clips[g]) return Promise.resolve(RB.clips[g]);
+  const key = 'clips-' + g; if (RB.wait[key]) return RB.wait[key];
+  return (RB.wait[key] = Promise.all(['walk', 'idle', 'sit', 'desk', 'wave'].map((k) => fetch('models/people/' + g + '_' + k + '.json?v=' + RB_V).then((r) => { if (!r.ok) throw new Error('clip ' + k); return r.json(); }).then((j) => { const c = THREE.AnimationClip.parse(j); c.tracks = c.tracks.filter((t) => !/^MotionExtractionHelper/.test(t.name)); return [k, c]; })))
+    .then((list) => (RB.clips[g] = Object.fromEntries(list))));
+}
+function rbEnsure(av) {
+  if (RB.off || !RB_NAME[av]) return Promise.reject(new Error('no look'));
+  if (RB.avs[av] && RB.clips[rbG(av)]) return Promise.resolve();
+  if (RB.wait[av]) return RB.wait[av];
+  return (RB.wait[av] = Promise.all([new GLTFLoader().loadAsync('models/people/' + av + '.glb?v=' + RB_V), rbClips(rbG(av))]).then(([gl]) => {
+    gl.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+    RB.avs[av] = gl.scene;
+    if (av === rbMine || (G && av === rbLookFor(myRealAvatar() || {}, lookFor(myRealAvatar() || {})))) setTimeout(() => window.ibaOfficeRefreshProfile?.(), 50);
+    ACT.forEach((a, ap) => { if (a.rbWant === av && !a.p.rb) removeRealActor(ap, a); }); // rebuilt next frame in the new body
+  }).catch((e) => { console.warn('Office: realistic person look not loaded', av, e); delete RB.wait[av]; throw e; }));
+}
+const RB_KIND = { type: 'desk', sit: 'sit', toilet: 'sit', walk: 'walk', wave: 'wave' };
+function rbSet(p, kind, fade = .3) {
+  const k = RB_KIND[kind] || 'idle'; if (p.rbCur === k) return; const a = p.acts[k]; if (!a) return;
+  a.reset(); a.enabled = true; a.setEffectiveWeight(1); a.timeScale = k === 'walk' ? 1.55 : 1;
+  if (k !== 'walk' && k !== 'wave') a.time = (p.seed * 7.3) % (a.getClip().duration || 1);
+  if (k === 'wave') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
+  const old = p.rbCur && p.acts[p.rbCur];
+  if (old && fade > 0) { a.play(); old.crossFadeTo(a, fade, false); } else { if (old) old.stop(); a.play(); }
+  p.rbCur = k;
+}
+function rbWave(p) { if (!p?.rb || !p.acts.wave || p.rbCur === 'walk' || p.rbCur === 'sit' || p.rbCur === 'desk') return; p.waving = true; rbSet(p, 'wave', .25); }
+function makeRBPerson(name, info) {
+  const av = info.rb, g = rbG(av), inner = SkeletonUtils.clone(RB.avs[av]), root = new THREE.Group(); root.add(inner);
+  const mixer = new THREE.AnimationMixer(inner); RB.mixers.add(mixer);
+  const acts = {}; for (const [k, clip] of Object.entries(RB.clips[g] || {})) acts[k] = mixer.clipAction(clip);
+  const hit = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, 1.7, 8), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.position.y = .85; root.add(hit); hit.userData.person = name;
+  let pelvis = null, head = null; inner.traverse((o) => { if (o.isBone && o.name === 'Bip01_Pelvis') pelvis = o; if (o.isBone && o.name === 'Bip01_Head') head = o; });
+  const top = { getWorldPosition: (v) => (head ? head.getWorldPosition(v) : root.getWorldPosition(v).setY(1.6)).add(V(0, .13, 0)) };
+  const p = { name, root, inner, info, hit, mixer, acts, rb: av, g, bones: { Hips: pelvis, Head: head, HeadTop_End: top }, seed: rbHash(name) % 17, acc: 0 };
+  mixer.addEventListener('finished', (e) => { if (e.action === acts.wave) { p.waving = false; p.rbCur = 'wave'; rbSet(p, p.pose || 'stand', .4); } });
+  rbSet(p, 'stand', 0); mixer.update(0);
+  return p;
+}
+// Fast mode: people far from the camera are animated less often, so a normal PC keeps up
+let rbFrame = 0;
+function rbTick(dt) {
+  rbFrame++; const cam = camera.position, fast = quality === 'performance';
+  for (let i = 0; i < people.length; i++) { const p = people[i]; if (!p.rb) continue; p.acc += dt; if (!p.root.visible) continue;
+    const d = p.root.position.distanceTo(cam), every = p.rbCur === 'walk' || p.rbCur === 'wave' ? 1 : fast ? (d > 40 ? 6 : d > 22 ? 3 : 2) : (d > 45 ? 2 : 1);
+    if ((rbFrame + i) % every) continue; p.mixer.update(p.acc); p.acc = 0; }
+}
+// p251 (martin: "sitting is weird"): every seat is measured once: the cushion top under it (ray down) and the backrest
+// behind it (ray back), so the hips sit ON the cushion, against the backrest, whatever the chair, sofa or armchair.
+const seatRay = new THREE.Raycaster(); let seatSolids = null;
+function seatFit(xf) {
+  if (xf._fit) return xf._fit;
+  if (!seatSolids) seatSolids = scene.children.filter((o) => (o.isMesh || o.isInstancedMesh) && o.visible && o.material && o.material.visible !== false && !o.userData.person && !o.userData.cab && !o.userData.interaction);
+  const fit = { top: .47, back: null };
+  try {
+    const o = xf.world(0, 1.25, .04), down = xf.world(0, 0, .04).sub(o).normalize(); seatRay.set(o, down); seatRay.far = 1.1;
+    const h = seatRay.intersectObjects(seatSolids, false).find((x) => x.point.y > .25 && x.point.y < .85); if (h) fit.top = h.point.y;
+    const b0 = xf.world(0, fit.top + .28, .12), dir = xf.world(0, fit.top + .28, -1).sub(b0).normalize(); seatRay.set(b0, dir); seatRay.far = .75;
+    const hb = seatRay.intersectObjects(seatSolids, false)[0]; if (hb) fit.back = .12 - hb.distance;
+    // the cushion's front edge: step forward until the ray down no longer finds the cushion
+    fit.front = null;
+    for (let z = .04; z <= .9; z += .04) { const a = xf.world(0, fit.top + .2, z); seatRay.set(a, V(0, -1, 0)); seatRay.far = .35;
+      const hf = seatRay.intersectObjects(seatSolids, false)[0]; if (hf && Math.abs(hf.point.y - fit.top) < .07) fit.front = z; else if (fit.front != null) break; }
+  } catch (e) { console.warn('Office: seat fit', e); }
+  return (xf._fit = fit);
+}
 function makePerson(name, models, infoIn) { // p180: the real office passes the person's look
   const info = infoIn || PEOPLE[name] || { g: 'm' }; const src = models[info.g];
   if (info.bot) return makeCuteBot(name, info);
+  if (info.rb && RB.avs[info.rb] && RB.clips[rbG(info.rb)]) return makeRBPerson(name, info); // p251
   const inner = SkeletonUtils.clone(src.scene); const root = new THREE.Group(); root.add(inner);
   inner.traverse(o => {
     if (o.isMesh) {
@@ -1492,6 +1614,17 @@ function cuteTick(t) {
   }
 }
 function seat(p, xf) {
+  if (p.rb) { // p251: hips on the measured cushion, back against the backrest
+    xf.m.decompose(p.root.position, p.root.quaternion, new THREE.Vector3()); scene.add(p.root);
+    p.inner.position.set(0, 0, 0); rbSet(p, p.pose === 'type' ? 'type' : 'sit', 0); p.mixer.update(0); p.root.updateMatrixWorld(true);
+    const fit = seatFit(xf), h = p.bones.Hips.getWorldPosition(new THREE.Vector3()); p.root.worldToLocal(h);
+    // knees just past the front edge, but never further back than the backrest allows
+    let knee = null; p.inner.traverse((o) => { if (!knee && o.isBone && /Bip01_L_Calf$/.test(o.name)) knee = o; });
+    const kz = knee ? p.root.worldToLocal(knee.getWorldPosition(new THREE.Vector3())).z - h.z : .42;
+    let wantZ = fit.back != null ? fit.back + .14 : -.02;
+    if (fit.front != null) wantZ = Math.max(wantZ, fit.front + .05 - kz);
+    p.inner.position.set(-h.x, fit.top + .1 - h.y, wantZ - h.z); p.root.updateMatrixWorld(true); return;
+  }
   if (p.cute) { xf.m.decompose(p.root.position, p.root.quaternion, new THREE.Vector3()); scene.add(p.root); p.inner.position.set(0, .3, .1); return; }
   xf.m.decompose(p.root.position, p.root.quaternion, new THREE.Vector3()); scene.add(p.root); p.root.updateMatrixWorld(true);
   pose(p, p.pose, 0);
@@ -2084,6 +2217,16 @@ function profilePortrait(style) {
       portraitSetup = { r, s, c: new THREE.PerspectiveCamera(26, 1, .05, 10) };
     }
     const { r, s, c } = portraitSetup;
+    const rbl = style.rb || rbLookFor(me, look); // p251: realistic look
+    if (RB.avs[rbl] && RB.clips[rbG(rbl)]) {
+      const rk = 'rb:' + rbl; if (portraitCache.has(rk)) return portraitCache.get(rk);
+      const av = makeRBPerson(me.name || 'Profile', { rb: rbl }); av.root.rotation.y = -.15; s.add(av.root); av.mixer.update(0); av.root.updateMatrixWorld(true);
+      const hy = av.bones.HeadTop_End.getWorldPosition(new THREE.Vector3()).y;
+      c.position.set(.1, hy - .17, 1.55); c.lookAt(0, hy - .25, 0); r.render(s, c);
+      const img = r.domElement.toDataURL('image/png'); s.remove(av.root); av.mixer.stopAllAction(); RB.mixers.delete(av.mixer);
+      portraitCache.set(rk, img); return img;
+    }
+    if (style.rb) { rbEnsure(style.rb).catch(() => {}); return ''; }
     const avatar = makePerson(me.name || 'Profile', MODELS, { g, ...style });
     avatar.inner.position.y = -MODELS[g].foot * MODELS[g].scale;
     avatar.root.rotation.y = -.15;
@@ -2102,7 +2245,12 @@ function editProfile() {
   if (!me || !office || office.hidden || office.querySelector('.iba-real-profile')) return;
   const dialog = document.createElement('dialog');
   dialog.className = 'iba-real-profile'; dialog.setAttribute('aria-label', 'Realistic character');
-  dialog.innerHTML = '<h3>Your character</h3><img alt="Realistic character preview" width="160" height="160"><form method="dialog"><label>Workwear <select name="wear"></select></label><label>Shirt color <input type="color" name="shirt"></label><label>Hair <select name="hair"></select></label><label><input type="checkbox" name="helmet"> Helmet</label><p>Saved in this browser.</p><button value="cancel">Cancel</button> <button value="save">Save</button></form>';
+  dialog.innerHTML = '<h3>Your character</h3><img alt="Realistic character preview" width="160" height="160"><form method="dialog"><label>Look <select name="rblook"></select></label><label>Workwear <select name="wear"></select></label><label>Shirt color <input type="color" name="shirt"></label><label>Hair <select name="hair"></select></label><label><input type="checkbox" name="helmet"> Helmet</label><p>Saved in this browser.</p><button value="cancel">Cancel</button> <button value="save">Save</button></form>';
+  const rbSel = dialog.querySelector('[name="rblook"]'); // p251: pick one of the realistic looks (the others are for the older body)
+  Object.entries(RB_NAME).forEach(([id, label]) => rbSel.add(new Option(label, id)));
+  rbSel.value = rbMine || rbLookFor(me, lookFor(me));
+  const oldBits = () => dialog.querySelectorAll('[name="wear"],[name="shirt"],[name="hair"],[name="helmet"]').forEach((el) => { el.closest('label').hidden = true; });
+  oldBits();
   const choice = dialog.querySelector('[name="wear"]'), hair = dialog.querySelector('[name="hair"]'), helmet = dialog.querySelector('[name="helmet"]'), preview = dialog.querySelector('img');
   Object.entries(WORKWEAR).forEach(([id, style]) => choice.add(new Option(style.label, id)));
   Object.entries(HAIR_OPTIONS).forEach(([id, label]) => hair.add(new Option(label, id)));
@@ -2114,14 +2262,16 @@ function editProfile() {
   shirt.value = current.shirtColor || defaultColor();
   shirt.addEventListener('change', () => { customColor = true; });
   choice.addEventListener('change', () => { if (!customColor) shirt.value = defaultColor(); });
-  const selected = () => ({ workwear: choice.value, shirtColor: customColor ? shirt.value : '', hairChoice: hair.value, helmet: helmet.checked });
-  const showPreview = () => { const image = profilePortrait(selected()); preview.hidden = !image; if (image) preview.src = image; };
+  const selected = () => ({ rb: rbSel.value, workwear: choice.value, shirtColor: customColor ? shirt.value : '', hairChoice: hair.value, helmet: helmet.checked });
+  const showPreview = () => { const want = rbSel.value; const image = profilePortrait(selected()); preview.hidden = !image; if (image) preview.src = image;
+    else if (!RB.avs[want]) rbEnsure(want).then(() => { if (dialog.isConnected && rbSel.value === want) showPreview(); }).catch(() => {}); };
   dialog.querySelector('form').addEventListener('change', showPreview);
   dialog.addEventListener('keydown', (event) => { if (event.key === 'Escape') event.stopPropagation(); });
   dialog.addEventListener('close', () => {
     if (dialog.returnValue === 'save') {
       profileStyle = selected();
       try { localStorage.setItem(profileKey(me), JSON.stringify(profileStyle)); } catch (_) {}
+      rbMine = rbSel.value; try { localStorage.setItem(RB_MINE_KEY, rbMine); } catch (_) {} // p251
       const actor = ACT.get(me);
       if (actor) removeRealActor(me, actor);
       window.ibaOfficeRefreshProfile?.();
@@ -2135,7 +2285,8 @@ function makeFor(ap) {
   const info = bot ? { g: 'm', bot: BOTCOL[ap.name] || new THREE.Color(ap.hair || '#3FD1C1').getHex(), role: ap.role || 'Bot' }
     : { g: lk.g === 'f' ? 'f' : 'm', tint: lk.top && new THREE.Color(lk.top).getHSL({}).l < .3 ? new THREE.Color(lk.top).getHex() : SUITS[[...String(ap.name || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7) >>> 0 & 7], /* p180: dark suit colours (light shirt colours glow on this cloth) */ hair: lk.hairC === 'grey' || lk.hairC === 'gray' ? 0x8a8580 : undefined, role: ap.role || '' };
   if (!bot) Object.assign(info, outfitFor(ap, lk));
-  const p = makePerson(ap.name, MODELS, info); p.pose = 'stand'; p.foot = p.cute ? .16 : -MODELS[info.g].foot * MODELS[info.g].scale; p.inner.position.y = p.foot; scene.add(p.root); people.push(p);
+  const rbWant = bot ? '' : rbLookFor(ap, lk); if (rbWant) { info.rb = rbWant; if (!RB.avs[rbWant]) rbEnsure(rbWant).catch(() => {}); }
+  const p = makePerson(ap.name, MODELS, info); p.pose = 'stand'; p.foot = p.cute ? .16 : p.rb ? 0 : -MODELS[info.g].foot * MODELS[info.g].scale; p.inner.position.y = p.foot; scene.add(p.root); people.push(p);
   p.hit.userData.person = ap.name; p.hit.userData.app = ap;
   const lab = document.createElement('div'); lab.className = 'tag' + (bot ? ' bot' : ap.me ? ' you' : ''); lab.innerHTML = '<i></i>' + esc(ap.me ? (ap.name || 'You') : bot ? ap.name + ' · Bot' : ap.name); labelsEl.appendChild(lab);
   lab.setAttribute('role', 'button');
@@ -2144,7 +2295,7 @@ function makeFor(ap) {
   lab.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectRealPerson(ap.name, event); }
   });
-  const a = { p, lab, seat: null, mode: '', ph: Math.random() * 6, bub: null, bubT: '' }; ACT.set(ap, a); return a;
+  const a = { p, lab, seat: null, mode: '', ph: Math.random() * 6, bub: null, bubT: '', rbWant }; ACT.set(ap, a); return a;
 }
 function freeSeat(a) { if (a.seat) { a.seat.by = null; a.seat = null; } }
 function takeSeat(ap, a) {
@@ -2157,6 +2308,7 @@ function removeRealActor(ap, actor) {
   freeSeat(actor); scene.remove(actor.p.root);
   actor.lab.remove(); actor.bub?.remove();
   const index = people.indexOf(actor.p); if (index >= 0) people.splice(index, 1);
+  if (actor.p.mixer) { actor.p.mixer.stopAllAction(); RB.mixers.delete(actor.p.mixer); }
   if (!actor.p.cute) disposeProfilePieces(actor.p);
   ACT.delete(ap);
 }
@@ -2164,7 +2316,8 @@ function stepPeople(dt, movingByKeyboard) {
   const live = new Set(G.people || []);
   ACT.forEach((a, ap) => { if (!live.has(ap)) removeRealActor(ap, a); });
   for (const ap of G.people || []) {
-    const a = ACT.get(ap) || makeFor(ap); const p = a.p;
+    let a = ACT.get(ap); if (a && ap.human && ap.rbLook && a.rbWant !== ap.rbLook && RB_NAME[ap.rbLook]) { removeRealActor(ap, a); a = null; } // p251: they picked another look
+    a = a || makeFor(ap); const p = a.p;
     p.root.visible = !ap.hidden; a.lab.hidden = !!ap.hidden;
     if (ap.hidden) { freeSeat(a); a.mode = 'hidden'; continue; }
     if (interaction?.me === ap && !ap.path?.length && !movingByKeyboard) {
@@ -2205,7 +2358,7 @@ function stepPeople(dt, movingByKeyboard) {
     if (moved > 1e-3 && moved < 2) a.ry = Math.atan2(dx, dz);
     if (a.ry != null) { const cur = a.rcur ?? a.ry; const dd = ((a.ry - cur + PI) % TAU + TAU) % TAU - PI; a.rcur = cur + dd * Math.min(1, dt * 10); p.root.rotation.y = a.rcur; }
     a.mode = walking ? 'walk' : 'stand'; p.pose = walking ? 'walk' : 'stand';
-    if (walking) { a.ph += moved / .72 * PI; if (!p.cute) p.inner.position.y = p.foot + Math.abs(Math.cos(a.ph)) * .025; }
+    if (walking) { a.ph += moved / .72 * PI; if (!p.cute) p.inner.position.y = p.foot + (p.rb ? 0 : Math.abs(Math.cos(a.ph)) * .025); }
     else if (!p.cute) p.inner.position.y = p.foot;
     p.root.updateMatrixWorld(true); pose(p, p.pose, walking ? a.ph : tAcc);
   }
@@ -2806,7 +2959,7 @@ function frame(t, state) {
   if (fly) { fly.k = Math.min(1, fly.k + dt / 1.1); const e = fly.k < .5 ? 4 * fly.k ** 3 : 1 - (-2 * fly.k + 2) ** 3 / 2; controls.target.lerpVectors(fly.t0, fly.t1, e); camera.position.lerpVectors(fly.c0, fly.c1, e); if (fly.k >= 1) fly = null; }
   followApp(); stepPeople(dt, (walkingView && stepWalkingKeys(dt)) || stepClickWalk(dt)); stepCabs(); liveNumbers(tAcc);
   if (todPick === 'now' && tAcc > nowCheck) { nowCheck = tAcc + 60; const k = todNowDoha(); if (k !== todKey) setTod(k); }
-  cuteTick(tAcc); wowTick(dt, tAcc); todTick(dt);
+  cuteTick(tAcc); wowTick(dt, tAcc); todTick(dt); rbTick(dt); jukeTick(dt, tAcc);
   irisOrb.position.y = IRIS_POSITION.y + Math.sin(tAcc * 1.2) * .035;
   irisRotor.rotation.set(Math.sin(tAcc * .26) * .18, tAcc * .24, .12);
   irisParticles.rotation.set(tAcc * .16, -tAcc * .38, .22);
@@ -2816,7 +2969,7 @@ function frame(t, state) {
   if (walkingView) followMyAvatar(dt); else controls.update();
   composer.render(); updateLabs();
 }
-return { dbg: () => [...ACT.entries()].slice(0, 40).map(([ap, a]) => [ap.name, ap.room, ap.x, ap.y, a.mode, a.seat && a.seat.room, (G.chairs || []).filter((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y)).length, (ap.path || []).length]), start, frame, resize, openRealBuild, closeRealBuild, blocksRealFurniture, profilePortrait, editProfile, canvas, labels: labelsEl, goView: (k, now) => { goView(k); if (now && fly) fly.k = .999; }, exitWalkingView: () => { if (walkingView) setWalkingView(false); }, fps: () => FPS, setQuality, quality: () => quality, rebuildNames: () => { buildRoomLabels(); }, setTod: (k) => { todPick = k; setTod(k === 'now' ? todNowDoha() : k, true); todUI(); } };
+return { sitAt: (x, z) => { const me = myRealAvatar(); let best = null, bd = 1e9; for (const t of interactionTargets) { if (t.kind !== 'seat') continue; const w = t.xf.world(0, 0, 0), d = (w.x - x) ** 2 + (w.z - z) ** 2; if (d < bd) { bd = d; best = t; } } if (!me || !best) return null; const w = best.xf.world(0, 0, .6); me.x = w.x - .5 + BX; me.y = w.z - .5 + BZ; me.path = []; interaction = { me, target: best, until: tAcc + 9999 }; return [w.x, w.z]; }, cam: (t, c) => { fly = null; controls.target.set(...t); camera.position.set(...c); controls.update(); }, rbInfo: () => people.filter((p) => p.rb).map((p) => [p.name, p.rb, p.rbCur, +p.root.position.x.toFixed(2), +p.root.position.z.toFixed(2)]), dbg: () => [...ACT.entries()].slice(0, 40).map(([ap, a]) => [ap.name, ap.room, ap.x, ap.y, a.mode, a.seat && a.seat.room, (G.chairs || []).filter((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y)).length, (ap.path || []).length]), start, frame, resize, openRealBuild, closeRealBuild, blocksRealFurniture, profilePortrait, editProfile, canvas, labels: labelsEl, goView: (k, now) => { goView(k); if (now && fly) fly.k = .999; }, exitWalkingView: () => { if (walkingView) setWalkingView(false); }, fps: () => FPS, setQuality, quality: () => quality, rebuildNames: () => { buildRoomLabels(); }, setTod: (k) => { todPick = k; setTod(k === 'now' ? todNowDoha() : k, true); todUI(); } };
 }
 
 // ---------------------------------------------------------------- switch between the realistic office and the classic drawing

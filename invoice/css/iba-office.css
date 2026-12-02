@@ -752,3 +752,12 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 @media(prefers-reduced-motion:reduce){
   .iba-iris-scan-core::after,.iba-iris-scan-track span,.iba-iris-scan-beam{animation:none}
 }
+/* p251: jukebox radio (pick a genre, no player) */
+.iba-off-jukebox [hidden]{display:none!important}
+.iba-off-jukebox .iba-off-radio{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.iba-off-jukebox .iba-off-radio button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px;font-size:11px;border-radius:10px}
+.iba-off-jukebox .iba-off-radio button i{font-style:normal;font-size:18px}
+#iba-office .iba-off-jukebox .iba-off-radio button[aria-pressed="true"]{background:linear-gradient(135deg,#ff4fa3,#ffb02e);color:#111;border-color:transparent}
+.iba-off-jukebox .iba-off-radio-now{margin:8px 0 4px;color:#ffd66e;font-size:12.5px;min-height:18px}
+.iba-off-jukebox .iba-off-radio-stop{width:100%}
+.iba-off-jukebox.is-compact :is(.iba-off-radio,.iba-off-radio-stop){display:none!important}

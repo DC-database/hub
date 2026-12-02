@@ -700,10 +700,12 @@ function liveStop() {
 function liveSend(t) {
   if (!liveMine || document.hidden) return; const me = staff.find((p) => p.me); if (!me) return;
   const hid = me.hidden || me.inside === false ? 1 : 0, dist = Math.hypot(me.x - liveLast.x, me.y - liveLast.y), walk = dist > .02 ? 1 : 0;
-  const due = t - liveLast.at > 25000 || hid !== liveLast.h || (!walk && liveLast.w === 1) || (dist > .12 && t - liveLast.at > 500) /* p250d: max 2 a second (half the chat database download) */;
+  const look = (window.ibaOfficeMyLook && window.ibaOfficeMyLook()) || '';
+  const due = t - liveLast.at > 25000 || hid !== liveLast.h || look !== liveLast.l || (!walk && liveLast.w === 1) || (dist > .12 && t - liveLast.at > 500) /* p250d: max 2 a second (half the chat database download) */;
   if (!due) return;
-  liveLast = { x: me.x, y: me.y, at: t, w: walk, h: hid };
+  liveLast = { x: me.x, y: me.y, at: t, w: walk, h: hid, l: look };
   const rec = { n: meName(), x: Math.round(me.x * 100) / 100, y: Math.round(me.y * 100) / 100, w: walk, h: hid, at: firebase.database.ServerValue.TIMESTAMP };
+  if (look) rec.l = look; // p251: my realistic look, so everyone sees the one I picked
   liveMine.set(rec).catch((e) => { console.warn('Office live: could not send my position', e); });
 }
 function liveFind(k, r) { const n = norm(r && r.n); return staff.find((p) => !p.me && liveKeyOf(p.key) === k) || (n ? staff.find((p) => !p.me && norm(p.full || p.name) === n) : null); }
@@ -717,7 +719,7 @@ function liveApply(k) {
     return;
   }
   if (!p) { p = livePerson({ k, n: r.n, x: r.x, y: r.y }, false); staff.push(p); }
-  const was = p.hidden || p.inside === false; p.live = r; p.liveK = k; p.inside = true; p.walking = null; p.hidden = !!r.h;
+  const was = p.hidden || p.inside === false; p.live = r; if (r.l) p.rbLook = String(r.l); p.liveK = k; p.inside = true; p.walking = null; p.hidden = !!r.h;
   if (p.goT) { clearTimeout(p.goT); p.goT = 0; } if (p.res) { const f = p.res; p.res = null; try { f(); } catch (_) {} }
   if (was || Math.hypot(r.x - p.x, r.y - p.y) > 8) { p.x = r.x; p.y = r.y; p.path = []; } else p.path = Math.hypot(r.x - p.x, r.y - p.y) > .02 ? [[r.x, r.y]] : [];
 }
@@ -4151,8 +4153,16 @@ function loungeYouTubeSource(value) {
   if (video && !/^[A-Za-z0-9_-]{11}$/.test(video)) return null;
   return list || video ? { video, list } : null;
 }
+// p251 (martin): pick a genre and music plays with NO player showing: free internet radio (SomaFM, Radio Swiss),
+// no YouTube, no adverts. While anything plays the 3D jukebox lights run (window.ibaOfficeMusicOn).
+const LOUNGE_RADIO = [['🌴', 'Chill', 'https://ice1.somafm.com/groovesalad-128-mp3'], ['🍸', 'Lounge', 'https://ice1.somafm.com/secretagent-128-mp3'],
+  ['🎷', 'Jazz', 'https://stream.srg-ssr.ch/m/rsj/mp3_128'], ['🎻', 'Classical', 'https://stream.srg-ssr.ch/m/rsc_de/mp3_128'], ['🎤', 'Pop', 'https://stream.srg-ssr.ch/m/rsp/mp3_128'],
+  ['📼', '80s hits', 'https://ice1.somafm.com/u80s-128-mp3'], ['☕', 'Bossa nova', 'https://ice1.somafm.com/bossa-128-mp3'], ['🧠', 'Focus', 'https://ice1.somafm.com/dronezone-128-mp3']];
+let loungeAudio = null;
+function loungeRadioStop() { if (loungeAudio) { try { loungeAudio.pause(); loungeAudio.removeAttribute('src'); loungeAudio.load(); } catch (_) {} } window.ibaOfficeMusicOn = false; }
 function closeLoungeJukebox() {
   const panel = Q('.iba-off-jukebox');
+  loungeRadioStop(); // p251
   if (!panel) return;
   panel.cleanup();
   panel.remove();
@@ -4169,18 +4179,38 @@ function openLoungeJukebox() {
   dialog.className = 'iba-off-jukebox';
   dialog.setAttribute('aria-label', 'Lounge jukebox');
   dialog.innerHTML = '<header><h3>Lounge jukebox</h3><button type="button" data-minimize aria-label="Minimize Jukebox" aria-pressed="false">−</button><button type="button" data-close aria-label="Close Jukebox">×</button></header>' +
-    '<nav data-music-source aria-label="Music source"><button type="button" data-provider="youtube">YouTube</button><button type="button" data-provider="spotify">Spotify</button></nav><nav data-genre aria-label="Music genre"></nav><form><label><span>Artist, song or YouTube link</span> <input type="search" required></label><button type="submit">Find</button></form>' +
+    '<nav data-music-source aria-label="Music source"><button type="button" data-provider="radio">Radio</button><button type="button" data-provider="youtube">YouTube</button><button type="button" data-provider="spotify">Spotify</button></nav><nav data-genre aria-label="Music genre"></nav><form><label><span>Artist, song or YouTube link</span> <input type="search" required></label><button type="submit">Find</button></form>' +
     '<div data-results aria-live="polite"></div><iframe hidden title="Lounge jukebox" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
   const player = dialog.querySelector('iframe');
   const controls = dialog.querySelector('[data-genre]');
   const sourceControls = dialog.querySelector('[data-music-source]');
   const form = dialog.querySelector('form');
   const results = dialog.querySelector('[data-results]');
-  let provider = 'youtube';
+  let provider = 'radio';
+  const radio = document.createElement('div'); radio.className = 'iba-off-radio'; radio.setAttribute('role', 'group'); radio.setAttribute('aria-label', 'Radio genre');
+  const radioNow = document.createElement('p'); radioNow.className = 'iba-off-radio-now'; radioNow.setAttribute('aria-live', 'polite');
+  radioNow.textContent = 'Pick a genre. Only the music plays, no player.';
+  for (const [icon, name, url] of LOUNGE_RADIO) {
+    const b = document.createElement('button'); b.type = 'button'; b.innerHTML = '<i aria-hidden="true">' + icon + '</i>' + esc(name); b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', () => {
+      window.ibaOfficeStopArmourCue?.(); player.hidden = true; player.removeAttribute('src');
+      for (const x of radio.children) x.setAttribute('aria-pressed', String(x === b));
+      if (!loungeAudio) { loungeAudio = new Audio(); loungeAudio.preload = 'none'; loungeAudio.volume = .5; }
+      radioNow.textContent = 'Tuning in: ' + name + '…'; loungeAudio.src = url;
+      loungeAudio.play().then(() => { window.ibaOfficeMusicOn = true; radioNow.textContent = '♪ Playing ' + name + ' radio'; })
+        .catch(() => { window.ibaOfficeMusicOn = false; radioNow.textContent = name + ' could not play (blocked or offline). Try another genre.'; });
+    });
+    radio.append(b);
+  }
+  const radioStop = document.createElement('button'); radioStop.type = 'button'; radioStop.className = 'iba-off-radio-stop'; radioStop.textContent = 'Stop';
+  radioStop.addEventListener('click', () => { loungeRadioStop(); for (const x of radio.children) x.setAttribute('aria-pressed', 'false'); radioNow.textContent = 'Stopped. Pick a genre to play again.'; });
+  sourceControls.after(radio, radioNow, radioStop);
   function chooseProvider(selected) {
     provider = selected;
-    const spotify = selected === 'spotify';
-    controls.hidden = spotify;
+    const spotify = selected === 'spotify', isRadio = selected === 'radio';
+    radio.hidden = radioNow.hidden = radioStop.hidden = !isRadio; form.hidden = isRadio;
+    if (!isRadio) loungeRadioStop();
+    controls.hidden = spotify || isRadio;
     form.querySelector('label span').textContent = spotify ? 'Spotify song, album, artist or playlist link' : 'Artist, song or YouTube link';
     form.querySelector('[type="submit"]').textContent = spotify ? 'Open' : 'Find';
     results.replaceChildren();
@@ -4198,7 +4228,7 @@ function openLoungeJukebox() {
     for (const [key, value] of Object.entries(options)) url.searchParams.set(key, value);
     player.title = 'Lounge jukebox · ' + label;
     player.hidden = false;
-    player.src = url.href;
+    player.src = url.href; window.ibaOfficeMusicOn = true; // p251: jukebox lights
     clampPosition();
   }
   function playGenre(genre, first) {
@@ -4230,7 +4260,7 @@ function openLoungeJukebox() {
       dialog.classList.add('is-spotify');
       player.title = 'Spotify · ' + spotify.kind;
       player.hidden = false;
-      player.src = 'https://open.spotify.com/embed/' + spotify.kind + '/' + spotify.id;
+      player.src = 'https://open.spotify.com/embed/' + spotify.kind + '/' + spotify.id; window.ibaOfficeMusicOn = true; // p251
       clampPosition();
       return;
     }
