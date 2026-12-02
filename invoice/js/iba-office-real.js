@@ -59,6 +59,7 @@ scene.environmentIntensity = 0.75;
 const camera = new THREE.PerspectiveCamera(30, 1, 0.3, 300);
 const controls = new OrbitControls(camera, canvas);
 controls.mouseButtons.LEFT = null; // Left-click is reserved for office actions.
+controls.mouseButtons.RIGHT = THREE.MOUSE.ROTATE; // Shift + right-drag pans via OrbitControls.
 controls.enableDamping = true; controls.dampingFactor = 0.08;
 controls.minDistance = 6; controls.maxDistance = 110;
 controls.maxPolarAngle = 1.32; controls.minPolarAngle = 0.12;
@@ -1701,15 +1702,15 @@ function clearWalkingKeys() {
   walkingKeys.clear();
   queuedWalkingKey = null;
 }
-let walkingYaw = 0, walkingPitch = .31;
+let walkingYaw = 0, walkingPitch = .31, walkingPanX = 0, walkingPanY = 0;
 const walkingTarget = new THREE.Vector3(), walkingCamera = new THREE.Vector3();
 function setWalkingView(on) {
   walkingView = on;
   if (touchWalkingPad) touchWalkingPad.hidden = !on;
   clearWalkingKeys();
   walkingHeading = null;
-  walkingYaw = 0; walkingPitch = .31;
-  canvas.classList.remove('iba-real-walking-look');
+  walkingYaw = 0; walkingPitch = .31; walkingPanX = 0; walkingPanY = 0;
+  canvas.classList.remove('iba-real-walking-look', 'iba-real-walking-pan');
   snapWalkingView = on;
   controls.enabled = !on;
   canvas.classList.toggle('iba-real-following', on);
@@ -1737,6 +1738,9 @@ function followMyAvatar(dt) {
   const forwardX = Math.sin(heading), forwardZ = Math.cos(heading);
   walkingTarget.set(x + forwardX * .85, y + 1.25, z + forwardZ * .85);
   const angle = heading + walkingYaw, distance = 3.65, ring = Math.cos(walkingPitch) * distance;
+  walkingTarget.x += Math.cos(angle) * walkingPanX;
+  walkingTarget.z -= Math.sin(angle) * walkingPanX;
+  walkingTarget.y += walkingPanY;
   walkingCamera.set(walkingTarget.x - Math.sin(angle) * ring,
     walkingTarget.y + Math.sin(walkingPitch) * distance, walkingTarget.z - Math.cos(angle) * ring);
   const blend = snapWalkingView ? 1 : 1 - Math.exp(-8 * dt);
@@ -2446,7 +2450,25 @@ function followApp() {
   if (k === 'all') goView('all'); else { const r = roomById(ROOMMAP[G.currentRoom]); if (r) goView(r.id); }
 }
 // clicks: a person or bot opens their card in the app, the info robot opens the search window, a cabinet opens its records
-const pick = new THREE.Raycaster(); let pdown = null;
+const pick = new THREE.Raycaster();
+const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const floorPoint = new THREE.Vector3();
+let pdown = null, lastFloorHover = -Infinity, floorMarkerTimer;
+const floorMarker = document.createElement('span');
+floorMarker.className = 'iba-real-floor-marker';
+floorMarker.hidden = true;
+floorMarker.innerHTML = '<i class="fa-solid fa-shoe-prints" aria-hidden="true"></i> Move here';
+function showFloorMarker(event) {
+  const host = canvas.parentElement;
+  if (!host) return;
+  if (!floorMarker.isConnected) host.append(floorMarker);
+  const bounds = host.getBoundingClientRect();
+  floorMarker.style.left = (event.clientX - bounds.left) + 'px';
+  floorMarker.style.top = (event.clientY - bounds.top) + 'px';
+  floorMarker.hidden = false;
+  clearTimeout(floorMarkerTimer);
+  floorMarkerTimer = setTimeout(() => { floorMarker.hidden = true; }, 850);
+}
 function hitsAt(e) { const r = canvas.getBoundingClientRect(); pick.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
   const objs = [...people.filter((p) => p.root.visible).map((p) => p.hit), robot && robot.hit, informationAttendant?.hit, irisHit, armourHit, ...deskMonitorHits, ...cabHits].filter(Boolean); return pick.intersectObjects(objs, false); }
 function ownsMonitor(monitor) {
@@ -2513,40 +2535,59 @@ function onPick(e, wheel = false) {
 }
 canvas.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 && e.button !== 2) return;
+  canvas.classList.remove('iba-real-floor-hover');
   if (!e.isPrimary && e.pointerType === 'touch') { pdown = null; return; }
   const look = walkingView && (e.button === 2 || (e.pointerType === 'touch' && e.button === 0));
   pdown = { id: e.pointerId, button: e.button, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false, look };
   if (look) canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (pdown?.id !== e.pointerId) return;
+  if (pdown?.id !== e.pointerId) {
+    if (e.pointerType !== 'mouse' || e.buttons || performance.now() - lastFloorHover < 45) return;
+    lastFloorHover = performance.now();
+    const me = myRealAvatar();
+    const floor = !realBuild && me && !me.hidden && me.inside !== false &&
+      !hitsAt(e).length && !pick.intersectObjects(interactionHits, false).length &&
+      pick.ray.intersectPlane(floorPlane, floorPoint) && canWalkReal(floorPoint.x, floorPoint.z);
+    canvas.classList.toggle('iba-real-floor-hover', !!floor);
+    return;
+  }
   if (Math.hypot(e.clientX - pdown.x, e.clientY - pdown.y) > 6) pdown.moved = true;
   if (pdown.look && pdown.moved && walkingView) {
-    walkingYaw = (walkingYaw - (e.clientX - pdown.lastX) * .007) % TAU;
-    walkingPitch = THREE.MathUtils.clamp(walkingPitch + (e.clientY - pdown.lastY) * .006, -.08, 1.12);
+    const dx = e.clientX - pdown.lastX, dy = e.clientY - pdown.lastY;
+    const pan = pdown.button === 2 && e.shiftKey;
     canvas.classList.add('iba-real-walking-look');
+    canvas.classList.toggle('iba-real-walking-pan', pan);
+    if (pan) {
+      walkingPanX = THREE.MathUtils.clamp(walkingPanX - dx * .009, -1.7, 1.7);
+      walkingPanY = THREE.MathUtils.clamp(walkingPanY + dy * .009, -1, 1.25);
+    } else {
+      walkingYaw = (walkingYaw - dx * .007) % TAU;
+      walkingPitch = THREE.MathUtils.clamp(walkingPitch + dy * .006, -.08, 1.12);
+    }
   }
   pdown.lastX = e.clientX; pdown.lastY = e.clientY;
 });
 function cancelPick(e) {
   if (pdown?.id !== e.pointerId) return;
   pdown = null;
-  canvas.classList.remove('iba-real-walking-look');
+  canvas.classList.remove('iba-real-walking-look', 'iba-real-walking-pan');
 }
 canvas.addEventListener('pointercancel', cancelPick);
 canvas.addEventListener('lostpointercapture', cancelPick);
 canvas.addEventListener('pointerup', (e) => {
   if (pdown?.id !== e.pointerId) return;
   const press = pdown; pdown = null;
-  canvas.classList.remove('iba-real-walking-look');
+  canvas.classList.remove('iba-real-walking-look', 'iba-real-walking-pan');
   if (press.moved || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) return;
   if (press.button === 2) { onPick(e, true); return; }
   if (onPick(e)) return;
   // A short tap sets a destination. Room labels and Overview still control the camera.
   const r = canvas.getBoundingClientRect(); pick.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera); const pt = new THREE.Vector3();
   if (pick.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt)) {
-    if (Math.abs(pt.x) < BX && Math.abs(pt.z) < BZ) startClickWalk(pt);
+    if (Math.abs(pt.x) < BX && Math.abs(pt.z) < BZ && startClickWalk(pt)) showFloorMarker(e);
   } });
+canvas.addEventListener('pointerleave', () => canvas.classList.remove('iba-real-floor-hover'));
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('dblclick', () => goView('all'));
 // live numbers on the hologram and the reception screen
@@ -2752,7 +2793,11 @@ const CSS = `
 #iba-office .iba-real-profile label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0}
 .iba-real-host>canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
 #iba-office.iba-real .iba-real-host>canvas:not(.iba-real-following){cursor:grab !important}
+#iba-office.iba-real .iba-real-host>canvas.iba-real-floor-hover:not([data-camera-gesture]){cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Cg fill='%23ffe09e' stroke='%23131c25' stroke-width='1.3'%3E%3Cellipse cx='8' cy='15' rx='3' ry='5' transform='rotate(-18 8 15)'/%3E%3Cellipse cx='6' cy='8' rx='2.5' ry='2.5'/%3E%3Cellipse cx='18' cy='16' rx='3' ry='5' transform='rotate(17 18 16)'/%3E%3Cellipse cx='20' cy='8' rx='2.5' ry='2.5'/%3E%3C/g%3E%3C/svg%3E") 13 13, crosshair !important}
+#iba-office .iba-real-floor-marker{position:absolute;z-index:4;transform:translate(-50%,10px);pointer-events:none;white-space:nowrap;padding:5px 9px;border-radius:9px;background:#101d27;color:#ffe09e;border:1px solid #ffe09e;font:700 12px Inter,sans-serif}
+#iba-office .iba-real-floor-marker[hidden]{display:none}
 #iba-office.iba-real .iba-real-host>canvas.iba-real-walking-look{cursor:move !important}
+#iba-office.iba-real .iba-real-host>canvas.iba-real-walking-pan{cursor:grabbing !important}
 #iba-office.iba-real .iba-real-host>canvas:not(.iba-real-following)[data-camera-gesture="pan"]{cursor:grabbing !important}
 #iba-office.iba-real .iba-real-host>canvas:not(.iba-real-following)[data-camera-gesture="zoom"]{cursor:ns-resize !important}
 #iba-office.iba-real .iba-real-host>canvas:not(.iba-real-following)[data-camera-gesture="zoom-in"]{cursor:zoom-in !important}
@@ -2825,8 +2870,7 @@ function begin(state) {
   say('<b>Opening the office…</b>Loading the building and the people (first time only)<i></i>', .05);
   loading = createScene().then((a) => { api = a; return a.start(host, state, (p) => say('<b>Opening the office…</b>Loading the building and the people (first time only)<i></i>', .1 + p * .85)); })
     .then(() => { if (msg) { msg.remove(); msg = null; } addSwitches(); window.ibaOfficeRefreshProfile?.(); })
-    .catch((e) => { failed = true; console.error('IBA Office: the realistic office could not start, using the classic one', e); try { window.ibaOfficeLog && window.ibaOfficeLog('The realistic office could not start on this PC (' + esc(e && e.message || e) + '). Showing the classic office.'); } catch (_) {}
-      if (host) host.remove(); host = null; setShown(false); });
+    .catch(showRealOfficeFailure);
 }
 function addSwitches() {
   const z = host.querySelector('.iba-real-zoom'); if (!z) return;
@@ -2861,17 +2905,32 @@ function addSwitches() {
   restore.addEventListener('click', () => { rootEl()?.classList.remove('iba-real-fold'); side.focus(); });
   z.appendChild(side); command.appendChild(restore);
 }
+function showRealOfficeFailure(error) {
+  failed = true;
+  console.error('IBA Office could not load the Realistic view', error);
+  say('<b>Realistic Office could not load</b><button type="button" data-retry-office>Retry</button>');
+  msg?.querySelector('[data-retry-office]')?.addEventListener('click', () => window.ibaOfficeReal?.on());
+}
 const oldInit = window.ibaOffice3DInit, oldFrame = window.ibaOffice3DFrame;
-window.ibaOffice3DInit = function (state) { if (oldInit) oldInit(state); begin(state); };
+window.ibaOffice3DInit = function (state) {
+  if (off()) { oldInit?.(state); return; }
+  window.ibaOffice3DActive = true;
+  begin(state);
+};
 window.ibaOffice3DFrame = function (t, state) {
-  const use = !!(api && !loading_pending() && enabled() && !building() && state.theme !== 'pixel');
-  if (host && !api && enabled() && !failed) { setShown(true); return; } // still loading: keep the loading screen, skip the classic drawing
-  setShown(use);
-  if (use) { try { api.frame(t, state); } catch (e) { console.error('IBA Office: realistic frame failed', e); failed = true; setShown(false); } }
-  else if (oldFrame) oldFrame(t, state);
+  if (off() || building()) {
+    oldInit?.(state);
+    setShown(false);
+    oldFrame?.(t, state);
+    return;
+  }
+  if (!host && !failed) begin(state);
+  setShown(!!host);
+  if (failed || !api || loading_pending()) return;
+  try { api.frame(t, state); } catch (error) { showRealOfficeFailure(error); }
 };
 function off() { try { return localStorage.getItem('iba-office-real-v1') === 'off'; } catch (_) { return false; } }
 let ready = false; function loading_pending() { return !ready; }
 const _begin = begin; begin = function (s) { _begin(s); if (loading && !loading.__r) { loading.__r = 1; loading.then(() => { ready = true; }); } };
-window.ibaOfficeReal = { on() { try { localStorage.removeItem('iba-office-real-v1'); } catch (_) {} if (failed) { api = null; loading = null; ready = false; failed = false; } const s = window.ibaOffice3DState && window.ibaOffice3DState(); if (s && !api) begin(s); }, off() { try { localStorage.setItem('iba-office-real-v1', 'off'); } catch (_) {} setShown(false); }, api: () => api, profilePortrait: () => api?.profilePortrait(), editProfile: () => { if (shown && isSuper()) api?.editProfile(); }, view: () => failed || off() ? 'classic' : 'realistic', quality: () => api?.quality(), setQuality(mode) { if (isSuper()) api?.setQuality(mode); } };
+window.ibaOfficeReal = { on() { try { localStorage.removeItem('iba-office-real-v1'); } catch (_) {} if (failed) { host?.remove(); host = null; msg = null; shown = false; api = null; loading = null; ready = false; failed = false; } const s = window.ibaOffice3DState && window.ibaOffice3DState(); if (s && !api) begin(s); }, off() { try { localStorage.setItem('iba-office-real-v1', 'off'); } catch (_) {} setShown(false); }, api: () => api, profilePortrait: () => api?.profilePortrait(), editProfile: () => { if (shown && isSuper()) api?.editProfile(); }, view: () => off() ? 'classic' : 'realistic', quality: () => api?.quality(), setQuality(mode) { if (isSuper()) api?.setQuality(mode); } };
 })();
