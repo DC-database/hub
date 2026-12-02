@@ -691,3 +691,22 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-real-actions::backdrop{background:#020a1455}
 #iba-real-actions h3{margin:0 0 12px}
 #iba-real-actions button+button{margin-left:8px}
+
+#iba-office .iba-off-panel-profile{display:flex;align-items:flex-start;gap:8px;margin-bottom:12px}
+#iba-office .iba-off-profile-slot{flex:1;min-width:0}
+#iba-office .iba-off-profile-slot .iba-off-me{margin:0;padding:0;border:0;background:none}
+#iba-office .iba-off-panel-profile .iba-off-away{max-width:42%;padding:6px 8px;white-space:normal}
+#iba-office .iba-off-panel-profile .iba-off-away.is-away{color:#201600;background:#f7a531;border-color:#f7a531}
+#iba-office .iba-off-bt-tabs{flex-wrap:nowrap;border-bottom:1px solid #8abbe540;padding-bottom:8px}
+#iba-office .iba-off-bt-tabs [data-bt-tab]{border-radius:8px}
+#iba-office .iba-off-bt-body>section.iba-off-attention,#iba-office .iba-off-bt-body>section.iba-off-panel-tools{
+  margin-top:8px;padding:8px 0;border:0;background:none;
+}
+#iba-office .iba-off-attention h3 span{display:inline-block;border-radius:9px;padding:2px 7px;margin-inline-start:4px;background:#155061;color:#e5fbff}
+#iba-office .iba-off-bot-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:9px}
+#iba-office .iba-off-bot-picker button{display:flex;text-align:left;align-items:center;gap:6px;min-width:0}
+#iba-office .iba-off-bot-picker button[aria-pressed="true"]{border-color:#75d2e7}
+#iba-office .iba-off-bot-picker button span{min-width:0}
+#iba-office .iba-off-bot-picker button small{display:block;font-weight:400;overflow-wrap:anywhere}
+#iba-office .iba-off-settings{margin-top:12px}
+#iba-office .iba-off-panel-close{margin:8px 0 0}

@@ -59,7 +59,9 @@ root.innerHTML = `
   </div>
   <aside class="iba-off-side">
     <section class="iba-off-bt">
-    <div class="iba-off-bt-tabs"><button type="button" class="on" data-bt-tab="bots">Bot tasks</button><button type="button" data-bt-tab="me">IRWIN · my prints</button><button type="button" data-act="away" class="iba-off-away" title="Set your office availability">I'm in</button></div>
+    <header class="iba-off-panel-profile"><div class="iba-off-profile-slot"></div><button type="button" data-act="away" class="iba-off-away" title="Set your office availability">I'm in</button></header>
+    <nav class="iba-off-bt-tabs" aria-label="Office panel"><button type="button" class="on" data-bt-tab="tasks">Tasks</button><button type="button" data-bt-tab="bots">Bots</button><button type="button" data-bt-tab="me">Prints</button></nav>
+    <div class="iba-off-bt-body"></div>
     <details class="iba-off-settings">
       <summary><span aria-hidden="true">⚙</span> Office settings</summary>
       <div class="iba-off-settings-actions">
@@ -83,9 +85,8 @@ root.innerHTML = `
           </select>
         </label>
       </div>
-    </details>
-    <button type="button" class="iba-off-sm iba-off-panel-close" data-act="close">Close office</button>
-    <div class="iba-off-bt-body"></div></section>
+      <button type="button" class="iba-off-sm iba-off-panel-close" data-act="close">Close office</button>
+    </details></section>
     <details class="iba-off-cabs"><summary>In the cabinets</summary><div class="iba-off-sum"></div></details>
     <section><h3>Office log</h3><ul class="iba-off-feed"></ul></section>
   </aside>
@@ -1148,7 +1149,7 @@ const ROLE_ST = {
 function openPerson(p) {
   if (p.me && openMyDesk()) return; // p176: your own avatar opens My Desk
   if (GUEST) { if (p.me) { mwCab = null; mwQ = ''; paintMyWork(true); return; } if (BOTS.includes(p)) return; return ocOpen(p, false); } // p172
-  if (p.me) { btTab = 'me'; paintBots(true); log('Your IRWIN card is open on the right: print History and Reset.'); return; }
+  if (p.me) { btTab = 'me'; paintBots(true); log('Print history is open in the side panel.'); return; }
   const bot = BOTS.indexOf(p) >= 0;
   if (bot) { btTab = 'bots'; btSel = p.name.toLowerCase(); paintBots(true); if (p.name === 'Rina' && setRows().length) openTray(); return; }
   return openPersonOld(p);
@@ -2494,7 +2495,7 @@ root.addEventListener('click', (e) => {
   if (t.closest('.iba-off-pdf')) { const pb = t.closest('.iba-off-pdf'); if (!pb.disabled) openPdf(pb); return; }
   if (t.closest('.iba-off-popx') || t.classList.contains('iba-off-pop')) { hidePop(); return; }
   const sr = t.closest('.iba-off-sumrow'); if (sr) { openCab(CABS[+sr.dataset.cab]); return; }
-  const b = t.closest('.iba-off-ctrl button, .iba-off-bt-tabs .iba-off-away, .iba-off-panel-close'); if (!b) return;
+  const b = t.closest('.iba-off-ctrl button, .iba-off-panel-profile .iba-off-away, .iba-off-panel-close'); if (!b) return;
   const act = b.dataset.act;
   if (act === 'close') close();
   else if (act === 'theme') setOfficeTheme(officeTheme === 'pixel' ? 'clean' : 'pixel');
@@ -3141,7 +3142,7 @@ async function traySave() {
   const n = tray.rows.filter((r) => !tray.choice[uid(r)].skip).length;
   hidePop(); tray = null; await saveSet();
   log(`You reviewed the Under Review set and saved it (${n} to send). <b>Rina</b> is ready: press <b>Start</b> on her card.`);
-  btSel = 'rina'; btTab = 'bots'; paintBots(true);
+  btSel = 'rina'; btTab = 'tasks'; paintBots(true);
 }
 async function setStart() {
   const list = setRows(); if (!setSaved(list)) { log('Review the set and press Save first.'); return; }
@@ -3293,7 +3294,7 @@ function openRtp() {
 // "Needs your answer (N)" from every bot, Rina's set progress, each bot's own work.
 // Tab "IRWIN · my prints" = print History with Reset (also opens when you click your own avatar).
 // ==========================================================================
-let btTab = 'bots', btSel = 'rina', btHtml = '', btLater = 0;
+let btTab = 'tasks', btSel = 'rina', btHtml = '', btLastTab = '', btLater = 0;
 const BOTC = { Rina: '#3FD1C1', Sami: '#E3C98A', Rafi: '#5AA9FF', Ana: '#FF7EB6' };
 const BOTROLE = { Rina: 'Reception · collects new entries into Under Review', Sami: 'Sorting · For SRV to the site person, Report to Gio', Rafi: 'Printing · approved ESNs on A4 Color', Ana: 'Accounts · finds any invoice' };
 function qatarDay() { try { const w = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Qatar', weekday: 'short' }).format(new Date()); return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(w); } catch (_) { return new Date().getDay(); } }
@@ -3324,7 +3325,7 @@ function meHead() {
   const where = (officeClosed() && isSuperNow() ? 'Overtime · ' : '') +
     (a ? awayText(a) : m.inside === false ? 'Not in yet' : 'At your desk' + (r ? ' · ' + roomName(r) : ''));
   return `<div class="iba-off-me"><button type="button" class="iba-off-port" data-bt="look" title="Change your character" aria-label="Change your character">${u ? `<img src="${u}" alt="">` : '<b>' + esc(String(m.name || 'I')[0]) + '</b>'}</button>
-    <div><h4>${esc(m.full || m.name || 'You')} <small>Your world · Super Admin</small></h4><span class="iba-off-live"><i></i>${esc(where)}</span>
+    <div><h4>${esc(m.full || m.name || 'You')}</h4><span class="iba-off-live"><i></i>${esc(where)}</span>
     <div class="iba-off-acts"><button type="button" class="iba-off-sm" data-bt="desk">My desk</button></div></div></div>`;
 }
 function prints() { try { return window.ibaOfficePrint && window.ibaOfficePrint.list ? window.ibaOfficePrint.list() : []; } catch (_) { return []; } }
@@ -3353,9 +3354,25 @@ function paintBots(force) {
   if (GUEST) return paintMyWork(force); // p172
   const box = Q('.iba-off-bt-body'); if (!box) return;
   const a = document.activeElement; if (!force && a && box.contains(a) && a.tagName === 'INPUT') return; // never repaint under your typing
-  Q('.iba-off-bt-tabs').querySelectorAll('[data-bt-tab]').forEach((b) => b.classList.toggle('on', b.dataset.btTab === btTab));
-  const html = meHead() + botReviewHtml() + (btTab === 'me' ? meHtml() : botsHtml());
-  if (html === btHtml && !force) return; btHtml = html; box.innerHTML = html;
+  const profile = Q('.iba-off-profile-slot');
+  const identity = meHead();
+  if (profile._ibaIdentity !== identity) {
+    profile._ibaIdentity = identity;
+    profile.innerHTML = identity;
+  }
+  Q('.iba-off-bt-tabs').querySelectorAll('[data-bt-tab]').forEach((button) => {
+    const selected = button.dataset.btTab === btTab;
+    button.classList.toggle('on', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  });
+  const html = btTab === 'me' ? meHtml() : btTab === 'bots' ? botsHtml() : botReviewHtml();
+  if (html !== btHtml || !box.firstElementChild) {
+    const focused = box.contains(a) && a?.matches('button') ? Array.from(box.querySelectorAll('button')).indexOf(a) : -1;
+    btHtml = html;
+    box.innerHTML = html;
+    if (focused >= 0 && btLastTab === btTab) box.querySelectorAll('button')[focused]?.focus({ preventScroll: true });
+  }
+  btLastTab = btTab;
 }
 window.ibaOfficeRefreshProfile = () => { if (!root.hidden) paintBots(true); };
 function meHtml() {
@@ -3394,7 +3411,7 @@ function botReviewHtml() {
       btns: `<button type="button" data-bt="rafi-summary">Review the set</button><div class="iba-off-btns"><button type="button" class="is-go" data-bt="rafi-summary-start" ${rafiSaved ? '' : 'disabled title="Review and Save first"'}>Start</button><button type="button" class="is-cancel" data-bt="rafi-summary-later">Later</button></div>` });
   }
   if (amb.length) asks.push({ b: 'Rafi', t: amb.length === 1 ? `PO <b>${esc(amb[0].po)}</b> ${esc(amb[0].esn || '')}: ${amb[0].candidates.length} PDFs look alike. Pick the right one and I print it.` : `<b>${amb.length} approved invoices</b> have PDFs that look alike (PO ${amb.slice(0, 5).map((x) => esc(x.po)).join(', ')}${amb.length > 5 ? '…' : ''}). Pick the right PDF for each and I print them.`, room: 'Printer',
-    btns: `<div class="iba-off-btns"><button type="button" class="is-go" data-bt="rtp">Pick ${amb.length === 1 ? 'it' : 'them'}</button>${amb.length === 1 ? `<button type="button" class="is-cancel" data-bt-skip="${esc(amb[0].id)}">Don't print</button>` : '<button type="button" class="is-cancel" data-bt="later">Later</button>'}</div>` });
+    btns: `<div class="iba-off-btns"><button type="button" class="is-go" data-bt="rtp">Pick ${amb.length === 1 ? 'it' : 'them'}</button>${amb.length === 1 ? `<button type="button" class="is-cancel" data-bt-skip="${esc(amb[0].id)}">Don't print</button>` : ''}</div>` });
   // p162 (martin): new entries Rina had to leave at Reception, with the reason; a missing PO gets "Add PO now"
   const held = jobRows.filter((r) => jobUnsure[r.key]);
   held.filter((r) => /PO not in/.test(jobUnsure[r.key])).slice(0, 4).forEach((r) => { const j = r.job || {};
@@ -3403,20 +3420,15 @@ function botReviewHtml() {
   const other = held.filter((r) => !/PO not in/.test(jobUnsure[r.key]));
   if (other.length) asks.push({ b: 'Rina', t: `<b>${other.length} new entr${other.length > 1 ? 'ies' : 'y'}</b> I could not take: ` + other.slice(0, 5).map((r) => `PO ${esc(r.po || '—')} (${esc(jobUnsure[r.key])})`).join(', ') + (other.length > 5 ? '…' : '') + '. Fix the entry in WorkDesk Job Records, then press Check again.', room: 'Reception',
     btns: `<div class="iba-off-btns"><button type="button" class="is-go" data-bt-recheck="all">Check again</button></div>` });
-  const overview = `<div class="iba-off-card"><h4>All bot tasks</h4><div class="iba-off-btrows">${BOTS.map(({ name }) => {
-    const pending = asks.filter((q) => q.b === name).length;
-    const status = pending ? `${pending} awaiting your review` : btStatus(name);
-    return `<div class="iba-off-btrow"><div class="l"><b>${esc(name)}</b><small>${esc(status)}</small></div></div>`;
-  }).join('')}</div></div>`;
-  const reminders = isSuperNow() ? '<div class="iba-off-card"><h4>Approval reminders</h4><button type="button" data-bt="wa-review">Review WhatsApp reminder</button></div>' : '';
-  if (!asks.length) return overview + reminders;
-  const botsWaiting = [...new Set(asks.map((q) => q.b))].join(', ');
-  return overview + reminders + `<button type="button" class="iba-off-need" data-bt="pending">Needs your answer (${asks.length}) · ${botsWaiting} · View</button>` + asks.map((q) => `<div class="iba-off-ask" style="--c:${BOTC[q.b]}"><div class="iba-off-who2">${av(q.b, BOTC[q.b])}${q.b}</div><p>${q.t}</p><div class="iba-off-room"><em>ROOM</em>${esc(q.room)}</div>${q.btns}</div>`).join('');
+  const cards = asks.map(q => `<article class="iba-off-ask" style="--c:${BOTC[q.b]}"><div class="iba-off-who2">${av(q.b, BOTC[q.b])}${esc(q.b)}</div><p>${q.t}</p><div class="iba-off-room">${esc(q.room)}</div>${q.btns}</article>`).join('');
+  return `<section class="iba-off-attention"><h3>Needs your attention <span>${asks.length}</span></h3>
+    ${cards || '<p class="iba-off-empty">You’re caught up. No reviews are waiting.</p>'}</section>
+    <section class="iba-off-panel-tools"><h3>Other actions</h3><button type="button" data-bt="wa-review">Review WhatsApp reminder</button></section>`;
 }
 function botsHtml() {
   const list = setRows();
   const sel = btSel, B = BOTS.find((b) => b.name.toLowerCase() === sel) || BOTS[0], c = BOTC[B.name];
-  const strip = `<div class="iba-off-strip">${BOTS.map((b) => `<button type="button" data-bt-sel="${b.name.toLowerCase()}" class="${b === B ? 'on' : ''}">${av(b.name, BOTC[b.name])}${esc(b.name)}</button>`).join('')}</div>`;
+  const strip = `<div class="iba-off-bot-picker" aria-label="Select a bot">${BOTS.map(bot => `<button type="button" data-bt-sel="${bot.name.toLowerCase()}" aria-pressed="${bot === B}">${av(bot.name, BOTC[bot.name])}<span><b>${esc(bot.name)}</b><small>${esc(btStatus(bot.name))}</small></span></button>`).join('')}</div>`;
   const acts = [`<button type="button" class="iba-off-sm" data-bt="call">Call to my desk</button>`];
   if (B.name === 'Rina') acts.push(`<button type="button" class="iba-off-sm" data-bt="collect" ${collecting ? 'disabled' : ''}>${collecting ? 'Collecting…' : 'Collect now'}</button>`, list.length ? `<button type="button" class="iba-off-sm" data-bt="set">Review the set</button>` : '');
   if (B.name === 'Sami' && runWaiting().length) acts.push(`<button type="button" class="iba-off-sm" data-bt="check">Check PDFs now</button>`);
@@ -3444,7 +3456,7 @@ function botsHtml() {
     work = `<div class="iba-off-card"><h4>Sami is doing</h4>${w.length ? `<div class="iba-off-btrows">${w.map((x) => `<div class="iba-off-btrow"><div class="l"><b>PO ${esc(x.po)}</b> · ${esc(x.task)} → ${esc(x.to)}<small>Sends it by himself when ${esc(x.name)}.pdf is in DC Files\\INVOICE</small></div></div>`).join('')}</div>` : '<div class="iba-off-empty">Nothing waiting. He sends Rina\'s set after you press Start.</div>'}</div>`; }
   if (B.name === 'Rafi') { const p = prints().filter((x) => x.state === 'staged' || x.state === 'printing' || x.state === 'error');
     work = `<div class="iba-off-card"><h4>Rafi is doing</h4>${p.length ? `<div class="iba-off-btrows">${p.map((x) => { const g = x.prog || {}; const st = x.state === 'error' ? `<span class="is-bad">${esc(x.error || 'Did not print')}</span>` : esc(g.txt || (x.state === 'printing' ? 'Printing…' : 'Waiting its turn'));
-      return `<div class="iba-off-btrow"><div class="l"><b>PO ${esc(x.po)}</b> · ${esc(x.esn || '')}<small>${esc(x.vendor || '')}</small></div><button type="button" class="iba-off-sm" data-bt-print="${esc(x.id)}" ${x.state === 'printing' ? 'disabled' : ''}>Print by hand</button><div class="st">${st}</div><div class="iba-off-bar"><i style="width:${Math.max(4, g.pct || 0)}%"></i></div></div>`; }).join('')}</div>` : '<div class="iba-off-empty">Nothing waiting. New approved ESNs print by themselves, 8:30 AM to 6:00 PM.</div>'}<div class="iba-off-btsub"><span>History and Reset are on your IRWIN card.</span><button type="button" class="iba-off-sm" data-bt-tab="me">IRWIN · my prints</button></div></div>`; }
+      return `<div class="iba-off-btrow"><div class="l"><b>PO ${esc(x.po)}</b> · ${esc(x.esn || '')}<small>${esc(x.vendor || '')}</small></div><button type="button" class="iba-off-sm" data-bt-print="${esc(x.id)}" ${x.state === 'printing' ? 'disabled' : ''}>Print by hand</button><div class="st">${st}</div><div class="iba-off-bar"><i style="width:${Math.max(4, g.pct || 0)}%"></i></div></div>`; }).join('')}</div>` : '<div class="iba-off-empty">Nothing waiting. New approved ESNs print by themselves, 8:30 AM to 6:00 PM.</div>'}<div class="iba-off-btsub"><span>Use Prints for history and resets.</span><button type="button" class="iba-off-sm" data-bt-tab="me">Print history</button></div></div>`; }
   if (B.name === 'Ana') work = `<div class="iba-off-card"><h4>Ask Ana</h4><form class="iba-off-ana" autocomplete="off"><input type="search" placeholder="Search vendor or PO" aria-label="Search vendor or PO"><button type="submit" class="iba-off-sm">Find</button></form><div class="iba-off-empty">Type a vendor name or a PO number. Ana walks to the cabinets and brings back every invoice.</div></div>`;
   return strip + prof + run + work;
 }
@@ -3454,7 +3466,7 @@ Q('.iba-off-side').addEventListener('click', async (e) => {
   const t = e.target.closest('button'); if (!t || !Q('.iba-off-side').contains(t)) return;
   if (GUEST) { if (t.dataset.btTab) { paintMyWork(true); return; } if (await guestClick(t)) return; return; } // p172
   if (t.dataset.btTab) { btTab = t.dataset.btTab; paintBots(true); return; }
-  if (t.dataset.btSel) { btSel = t.dataset.btSel; paintBots(true); return; }
+  if (t.dataset.btSel) { btSel = t.dataset.btSel; btTab = 'bots'; paintBots(true); return; }
   if (t.dataset.btReset) { t.disabled = true; t.textContent = 'Resetting…'; try { await window.ibaOfficePrint.resetRow(t.dataset.btReset); } catch (err) { log('Reset failed: ' + esc(err.message || err)); } paintBots(true); paintSum(); return; }
   if (t.dataset.btAddpo) { const po = t.dataset.btAddpo; if (!window.ibaAddPo || !window.ibaAddPo.resolve) { log('The Add PO window is not loaded on this page. Add it from Invoice Entry, then press Check again.'); return; }
     let ok = null; try { ok = await window.ibaAddPo.resolve(po); } catch (err) { log('Add PO failed: ' + esc(err.message || err)); }
@@ -3515,14 +3527,6 @@ async function btAction(act) {
   if (act === 'review-srv-done') return openStatusReview('srv done');
   if (act === 'review-in-process') return openStatusReview('in process');
   if (act === 'wa-review') return openWhatsAppApprovalReview();
-  if (act === 'pending') {
-    const firstAction = Q('.iba-off-ask button:not(:disabled)');
-    if (firstAction) {
-      firstAction.closest('.iba-off-ask').scrollIntoView({ block: 'nearest' });
-      firstAction.focus({ preventScroll: true });
-    }
-    return;
-  }
   if (act === 'set') { if (setRows().length) openTray(); else log('<b>Rina</b>: nothing in Under Review right now.'); return; }
   if (act === 'start') return setStart();
   if (act === 'later') { btLater = setRows().length; log('<b>Rina</b> keeps the set on your desk for later.'); paintBots(true); return; }
@@ -3920,6 +3924,7 @@ function paintMyWork(force) {
 function guestTabs() {
   const tabs = Q('.iba-off-bt-tabs');
   if (tabs) {
+    Q('.iba-off-profile-slot').replaceChildren();
     tabs.querySelectorAll('[data-bt-tab]').forEach((button) => button.remove());
     tabs.insertAdjacentHTML('afterbegin', '<button type="button" class="on" data-bt-tab="mw">My work</button>');
   }
