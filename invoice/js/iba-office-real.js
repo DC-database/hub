@@ -1235,9 +1235,18 @@ function replaceFormalTop(person, color, style) {
     center: new THREE.Vector3(hip.x, y, shoulder.z + .014), width, depth, bone, next, mix
   });
   const side = new THREE.Vector3(1, 0, 0), front = new THREE.Vector3(0, 0, 1);
+  // Keep the untucked hem centered on the hips and outside the waistband.
+  const hem = (drop, breadth, depth) => ({
+    center: new THREE.Vector3(hip.x, hip.y - drop, hip.z + .012),
+    width: width * breadth, depth, bone: 'Hips'
+  });
   tube(cloth, [
-    torsoRing(hip.y - .1, width * .80, .101, 'Hips'),
-    torsoRing(hip.y + .035, width * .76, .105, 'Hips', 'Spine', .42),
+    ...(style === 'thobe' ? [torsoRing(hip.y - .1, width * .80, .101, 'Hips')] : [
+      hem(.164, .92, .124),
+      hem(.13, .95, .128),
+      hem(.065, .89, .121)
+    ]),
+    torsoRing(hip.y + .035, width * .81, .112, 'Hips', 'Spine', .42),
     torsoRing(point('Spine1').y, width * .84, .108, 'Spine1'),
     torsoRing(shoulder.y - .075, width, .114, 'Spine2'),
     torsoRing(shoulder.y - .022, width * .99, .105, 'Spine2'),
