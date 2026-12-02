@@ -2653,8 +2653,10 @@ function msCanUploadStockCSV() {
     return msInvCan('upload', isAdminUser || isVacationDelegate);
 }
 let msCsvUploadBusy = false;
-async function handleUploadCSV(event) {
-    if (!msCanUploadStockCSV()) {
+async function handleUploadCSV(event, { requireSuperAdmin = false } = {}) {
+    const allowed = () => msCanUploadStockCSV() && (!requireSuperAdmin ||
+        (!window.ibaTestAs && typeof imIsCurrentUserSuperAdmin === 'function' && imIsCurrentUserSuperAdmin()));
+    if (!allowed()) {
         alert("Access Denied: You do not have permission to upload stock CSV.");
         event.target.value = '';
         return;
@@ -2801,7 +2803,7 @@ async function handleUploadCSV(event) {
             return;
         }
 
-        if (!msCanUploadStockCSV()) throw new Error('Material Stock upload access was removed.');
+        if (!allowed()) throw new Error('Material Stock upload access was removed.');
         const uploadBtn = document.getElementById('ms-upload-csv-btn');
         if (uploadBtn) { uploadBtn.disabled = true; uploadBtn.innerText = "Saving..."; }
 

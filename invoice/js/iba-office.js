@@ -1639,13 +1639,64 @@ window.ibaOfficeDesk = {
     if (k === 'pull') { const file = window.ibaPoFile; if (file && file.openList) return file.openList({ host: root }); log('The PO Pull Out list is not loaded on this page.'); } }
 };
 // p176: "what can I do" = the commands for this person's position (Super Admin gets the bot commands too)
-function helpText() {
+function officeCommandEntries() {
   const L = [['my desk', 'Opens My Desk: everything under your name (approve, SRV Done, transfers)'], ['my tasks / show active jobs', 'Opens the work assigned to you'], ['<word / PO / vendor>', 'Searches your own work']];
   if (reportAllowed()) L.push(['po report 67486', 'A4 report of one PO (history, totals, bar)'], ['vendor report oscar', 'All POs of a vendor, then the open invoices']);
   if (isSuperNow() && !GUEST) L.push(['hafiz drawer', 'Shows invoice entries Hafiz recorded at Reception'], ['open batch', 'Searches POs and adds exact invoice rows to your running list'], ['add PO 66447 to batch', 'Adds selected invoices to your running list'], ['batch list', 'Reviews the Batch and Summary lists'], ['start summary printing', 'Prints reviewed and saved summary notes'], ['prepare summary for PO 66447', 'Reviews eligible invoices for SUM'], ['review next summary', 'Review invoices outside saved summary groups'], ['Rafi collect summary notes', 'Open Rafi’s review list for For Summary or CEO Approval groups'], ['print today’s summary notes', 'Reviews notes dated today in For Summary or CEO Approval'], ['print summary notes', 'Opens the CEO Approval summary print list'], ['move PO 66447 from SRV Done to In Process', 'Reviews matching invoice rows for Batch Entry'], ['admin tasks', 'Shows open invoice tasks across assignees'], ["show Awais's tasks", 'Shows open invoice tasks for one assignee'], ['rina collect [vendor | site N | PO | today]', 'Rina collects Reception jobs to your tray'], ['rina return today\'s to hafiz', 'Sends today\'s collected ones back (asks Yes)'],
     ['reassign returned to <name>', 'Moves returned entries to that person (asks Yes)'], ['find <vendor | site N | person | PO>', 'Searches every cabinet'], ['call rina / sami / rafi / ana', 'Calls a bot to your office'],
     ['under review csv', 'Downloads the saved Under Review list'], ['which po do i need to pull', 'PO Pull Out check']);
-  return '<b>You can type:</b><br>' + L.map(([c, d]) => `<code>${esc(c)}</code> · ${esc(d)}`).join('<br>');
+  return L;
+}
+const myCommandsRequest = /^(?:show (?:me )?(?:my )?commands|my commands|commands|what can i do)[.!?]*$/i;
+function canIrisUploadStock() {
+  return !GUEST && isSuperNow() && typeof msCanUploadStockCSV === 'function' && msCanUploadStockCSV();
+}
+function openMyCommands(runIris = openIrisWorkspace) {
+  if (root.hidden || document.getElementById('iba-office-my-commands')) return;
+  const dialog = document.createElement('dialog');
+  dialog.id = 'iba-office-my-commands';
+  dialog.setAttribute('aria-labelledby', 'iba-office-my-commands-title');
+  const header = document.createElement('header');
+  const title = document.createElement('h2');
+  title.id = 'iba-office-my-commands-title';
+  title.textContent = 'My commands';
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.textContent = 'Close';
+  close.addEventListener('click', () => dialog.close());
+  header.append(title, close);
+  dialog.append(header);
+  const addSection = (heading, entries, action) => {
+    if (!entries.length) return;
+    const label = document.createElement('h3');
+    label.textContent = heading;
+    const list = document.createElement('ul');
+    for (const [phrase, description] of entries) {
+      const item = document.createElement('li');
+      const command = document.createElement(action ? 'button' : 'code');
+      command.textContent = phrase;
+      if (action) {
+        command.type = 'button';
+        command.addEventListener('click', () => { dialog.close(); action(phrase); });
+      }
+      const info = document.createElement('span');
+      info.textContent = description;
+      item.append(command, info);
+      list.append(item);
+    }
+    dialog.append(label, list);
+  };
+  const iris = [];
+  if (!GUEST && isSuperNow()) {
+    iris.push(['What can I print tomorrow?', 'Review print readiness.'], ['Open documents', 'Search or review selected files.']);
+    if (window.ibaOfficeChequeReport) iris.push(['Cheque report', 'Run the read-only Outlook report.']);
+    if (canIrisUploadStock()) iris.push(['Upload Material Stock CSV', 'Choose and review a stock file before importing.']);
+  }
+  addSection('IRIS', iris, runIris);
+  addSection('AI Office', officeCommandEntries());
+  root.append(dialog);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  dialog.showModal();
 }
 function openOfficeIris() {
   if (!window.ibaAssistant?.open) { log('IRIS is unavailable on this page.'); return; }
@@ -1879,10 +1930,22 @@ function answerOfficeQuestion(question, answer, dialog) {
   answer.replaceChildren();
   const words = norm(question);
   const workspace = dialog.querySelector('.iba-iris-invoice-search');
+  if (myCommandsRequest.test(words)) {
+    openMyCommands(phrase => answerOfficeQuestion(phrase, answer, dialog));
+    return;
+  }
+  if (/^(?:(?:open|show) )?(?:documents|files and reports)[.!?]*$/.test(words)) {
+    if (GUEST || !isSuperNow()) return;
+    const tools = dialog.querySelector('.iba-iris-tools');
+    tools.hidden = false;
+    tools.open = true;
+    tools.querySelector('input')?.focus();
+    return;
+  }
   if (/\b(?:upload|import)\b/.test(words) && /\b(?:material|materials|stock)\b/.test(words)) {
     workspace.hidden = true;
     dialog.dataset.irisStage = 'search';
-    if (GUEST || !isSuperNow() || typeof msCanUploadStockCSV !== 'function' || !msCanUploadStockCSV()) {
+    if (!canIrisUploadStock()) {
       answer.textContent = 'You do not have permission to upload Material Stock.';
       return;
     }
@@ -1892,7 +1955,7 @@ function answerOfficeQuestion(question, answer, dialog) {
     file.type = 'file';
     file.accept = '.csv,text/csv';
     file.setAttribute('aria-label', 'Material Stock CSV');
-    file.addEventListener('change', handleUploadCSV);
+    file.addEventListener('change', event => handleUploadCSV(event, { requireSuperAdmin: true }));
     answer.append(note, file);
     return;
   }
@@ -1950,7 +2013,7 @@ function answerOfficeQuestion(question, answer, dialog) {
   }
   if (!shown) text(answer, 'p', 'There are no unprinted locked summaries in this browser.');
 }
-function openIrisWorkspace() {
+function openIrisWorkspace(initialQuestion = '') {
   if (root.hidden || !isSuperNow() || GUEST || document.getElementById('iba-office-iris-workspace')) return;
   const dialog = document.createElement('dialog');
   dialog.id = 'iba-office-iris-workspace';
@@ -1959,11 +2022,7 @@ function openIrisWorkspace() {
   dialog.innerHTML = `
     <header class="iba-iris-top"><div class="iba-iris-brand"><span aria-hidden="true"></span> IRIS <small>IBA OFFICE</small></div><button type="button" data-close aria-label="Close IRIS">✕</button></header>
     <div class="iba-iris-left">
-    <div class="iba-iris-hero">
-      <div class="iba-iris-core" aria-hidden="true"><div></div></div>
-      <div><h2>IRIS</h2><p>Ask about invoices, print readiness, or documents.</p></div>
-    </div>
-    <form class="iba-iris-ask"><label><span>Ask IRIS</span><input type="search" placeholder="Search or ask IRIS" required autofocus></label><button type="submit">Ask</button></form>
+    <form class="iba-iris-ask"><label><span>Ask IRIS</span><input type="search" autocomplete="off" required autofocus></label><button type="submit">Ask</button></form>
     <details class="iba-iris-search-help">
       <summary aria-label="How to search IRIS" title="How to search IRIS">?</summary>
       <div>
@@ -1971,11 +2030,6 @@ function openIrisWorkspace() {
         <ul><li>Show invoices for a vendor</li><li>Find invoices at a site</li><li>Look up a PO or invoice number</li></ul>
       </div>
     </details>
-    <div class="iba-iris-shortcuts" aria-label="IRIS tools">
-      <button type="button" data-iris-shortcut="po">Look up a PO</button>
-      <button type="button" data-iris-shortcut="print">Print readiness</button>
-      <button type="button" data-iris-shortcut="files" aria-expanded="false">Documents</button>
-    </div>
     <div class="iba-iris-network" role="status">
       <div class="iba-iris-network-map" aria-hidden="true"><i></i><span>Vendor</span><span>Site</span><span>PO</span></div>
       <span>Searching invoice records…</span>
@@ -1984,7 +2038,7 @@ function openIrisWorkspace() {
     <section class="iba-iris-invoice-search" hidden><p data-count aria-live="polite"></p><div class="iba-iris-search-grid">
       <nav data-results-tree aria-label="Invoice matches"></nav>
     </div></section>
-    <details class="iba-iris-tools"><summary>Files and reports</summary>
+    <details class="iba-iris-tools" hidden><summary>Files and reports</summary>
       <div class="iba-iris-inputs">
         <label>Files <input data-iris-files type="file" multiple accept=".pdf,.csv,.txt,.png,.jpg,.jpeg,.webp"></label>
         <label>Folder <input data-iris-folder type="file" webkitdirectory multiple></label>
@@ -2016,36 +2070,6 @@ function openIrisWorkspace() {
     }, delay);
   });
   const [filesInput, folderInput, query] = dialog.querySelectorAll('[data-iris-files], [data-iris-folder], [data-iris-query]');
-  const askInput = ask.querySelector('input');
-  const shortcuts = dialog.querySelector('.iba-iris-shortcuts');
-  function addCommand(title, command) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = title;
-    button.addEventListener('click', () => { askInput.value = command; ask.requestSubmit(); });
-    shortcuts.append(button);
-  }
-  if (!GUEST && isSuperNow()) {
-    if (window.ibaOfficeChequeReport) addCommand('Cheque report', 'Summarize cheque collection emails from Gio');
-    if (typeof msCanUploadStockCSV === 'function' && msCanUploadStockCSV()) {
-      addCommand('Upload Material Stock CSV', 'Upload Material Stock CSV');
-    }
-  }
-  const filesTool = dialog.querySelector('.iba-iris-tools');
-  const documents = dialog.querySelector('[data-iris-shortcut="files"]');
-  filesTool.addEventListener('toggle', () => documents.setAttribute('aria-expanded', String(filesTool.open)));
-  documents.addEventListener('click', () => {
-    filesTool.open = !filesTool.open;
-    if (filesTool.open) filesInput.focus();
-  });
-  dialog.querySelector('[data-iris-shortcut="po"]').addEventListener('click', () => {
-    askInput.value = 'What happened to PO ';
-    askInput.focus();
-  });
-  dialog.querySelector('[data-iris-shortcut="print"]').addEventListener('click', () => {
-    askInput.value = 'What can I print tomorrow?';
-    ask.requestSubmit();
-  });
   const review = dialog.querySelector('[data-review]');
   const drawings = dialog.querySelector('[data-drawings]');
   const download = dialog.querySelector('[data-export]');
@@ -2243,6 +2267,7 @@ function openIrisWorkspace() {
     }
   });
   dialog.showModal();
+  if (initialQuestion) answerOfficeQuestion(initialQuestion, answer, dialog);
 }
 window.ibaOfficeOpenIris = () => {
   if (!GUEST && isSuperNow()) openIrisWorkspace();
@@ -2253,7 +2278,10 @@ async function command(txt) {
   if (/^(?:open )?iris[.!?]*$/i.test(s)) { window.ibaOfficeOpenIris(); return; }
   // p176 (martin): "what can I do" lists only the commands this person's position allows
   if (/^(?:my desk|open my desk|desk)[.!]*$/i.test(s)) { if (!openMyDesk()) log('My Desk is not loaded yet. Press Refresh on the page.'); return; }
-  if (/^(?:what can i do|what i can do|help|commands?|what can i type|what can you do)[?!.]*$/i.test(s)) { log(esc(`You: "${s}"`)); log(helpText()); return; }
+  if (myCommandsRequest.test(s) || /^(?:what i can do|help|command|what can i type|what can you do)[?!.]*$/i.test(s)) {
+    openMyCommands();
+    return;
+  }
   if (/^(?:show (?:me )?)?(?:my (?:active )?(?:tasks|jobs)|active (?:tasks|jobs))[.!?]*$/i.test(s)) {
     const self = !GUEST && isSuperNow() && staff.find((person) => person.me);
     if (self) openPersonDesk(self, true);

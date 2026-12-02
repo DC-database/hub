@@ -643,3 +643,16 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 @media(prefers-reduced-motion:reduce){
   #iba-office-iris-workspace .iba-iris-search-grid>nav details>summary{animation:none}
 }
+
+#iba-office-my-commands{color:#eaf9ff;background:#081d32;border:1px solid #42a8c7;border-radius:14px;
+  width:min(640px,calc(100% - 24px));max-height:84dvh;overflow:auto;padding:16px}
+#iba-office-my-commands::backdrop{background:#020a14aa}
+#iba-office-my-commands header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#iba-office-my-commands h2{margin:0}
+#iba-office-my-commands ul{list-style:none;margin:0;padding:0}
+#iba-office-my-commands li{display:grid;gap:4px;padding:9px 0;border-top:1px solid #265170}
+#iba-office-my-commands li button{justify-self:start}
+#iba-office-my-commands li span{color:#bcd4e3}
+#iba-office-iris-workspace .iba-iris-tools[hidden]{display:none}
+#iba-office-iris-workspace .iba-iris-left:not(:has(.iba-iris-answer:not(:empty),.iba-iris-invoice-search:not([hidden]),.iba-iris-tools:not([hidden]))){display:none}
+#iba-office-iris-workspace[data-iris-busy="true"] .iba-iris-left{display:block}
