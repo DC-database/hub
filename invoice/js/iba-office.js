@@ -2099,13 +2099,11 @@ function openIrisWorkspace(initialQuestion = '') {
     <header class="iba-iris-top"><div class="iba-iris-brand"><span aria-hidden="true"></span> IRIS <small>IBA OFFICE</small></div><button type="button" data-close aria-label="Close IRIS">✕</button></header>
     <div class="iba-iris-left">
     <form class="iba-iris-ask"><label><span>Ask IRIS</span><input type="search" autocomplete="off" required autofocus></label><button type="submit">Ask</button></form>
-    <details class="iba-iris-search-help">
-      <summary aria-label="How to search IRIS" title="How to search IRIS">?</summary>
-      <div>
-        <strong>How to search</strong>
-        <ul><li>Search by vendor, site, PO, or invoice number</li><li>Open documents to attach files or a folder</li><li>Show me my commands</li></ul>
-      </div>
-    </details>
+    <button type="button" class="iba-iris-search-help" aria-label="How to search IRIS" aria-expanded="false" aria-controls="iba-iris-help-panel">?</button>
+    <div id="iba-iris-help-panel" hidden>
+      <strong>How to search</strong>
+      <ul><li>Search by vendor, site, PO, or invoice number</li><li>Open documents to attach files or a folder</li><li>Show me my commands</li></ul>
+    </div>
     <div class="iba-iris-network" role="status">
       <span>Looking through the cabinets…</span><div data-iris-cabinet-scan aria-hidden="true"></div>
     </div>
@@ -2128,7 +2126,14 @@ function openIrisWorkspace(initialQuestion = '') {
   const ask = dialog.querySelector('.iba-iris-ask');
   const answer = dialog.querySelector('.iba-iris-answer');
   dialog.querySelector('.iba-iris-top').insertBefore(ask, dialog.querySelector('[data-close]'));
-  dialog.querySelector('.iba-iris-top').insertBefore(dialog.querySelector('.iba-iris-search-help'), dialog.querySelector('[data-close]'));
+  const help = dialog.querySelector('.iba-iris-search-help');
+  const helpPanel = dialog.querySelector('#iba-iris-help-panel');
+  dialog.querySelector('.iba-iris-top').insertBefore(help, dialog.querySelector('[data-close]'));
+  dialog.querySelector('.iba-iris-top').append(helpPanel);
+  help.addEventListener('click', () => {
+    helpPanel.hidden = !helpPanel.hidden;
+    help.setAttribute('aria-expanded', String(!helpPanel.hidden));
+  });
   ask.addEventListener('submit', event => {
     event.preventDefault();
     if (ask.ariaBusy === 'true') return;

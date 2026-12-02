@@ -506,7 +506,7 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-office-iris-workspace [role="status"]:empty{display:none}
 @media(max-width:540px){.iba-iris-hero{grid-template-columns:76px minmax(0,1fr);gap:13px}.iba-iris-core{width:72px}.iba-iris-inputs{grid-template-columns:1fr}}
 
-#iba-office #iba-office-iris-workspace{width:min(640px,calc(100% - 24px));transition:width .24s ease}
+#iba-office #iba-office-iris-workspace{width:min(760px,calc(100% - 24px));transition:width .24s ease}
 #iba-office #iba-office-iris-workspace[data-iris-stage="matches"]{width:min(790px,calc(100% - 24px))}
 #iba-office #iba-office-iris-workspace[data-iris-stage="preview"]{display:grid;grid-template-columns:minmax(275px,35%) minmax(0,1fr);gap:12px;width:min(1450px,calc(100% - 22px));height:min(94dvh,1040px);max-height:94dvh;padding:0;border:0;background:transparent;box-shadow:none;overflow:visible}
 #iba-office-iris-workspace .iba-iris-left{min-width:0;min-height:0}
@@ -620,12 +620,20 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
   .iba-iris-network-map::after{display:none}
 }
 
-.iba-iris-search-help{position:relative;flex:none}
-.iba-iris-search-help summary{list-style:none;cursor:pointer;color:#c6f6ff;border:1px solid #428fb0;border-radius:50%;width:26px;height:26px;display:grid;place-items:center}
-.iba-iris-search-help summary::-webkit-details-marker{display:none}
-.iba-iris-search-help>div{position:absolute;right:0;top:calc(100% + 8px);width:min(250px,65vw);z-index:10;padding:12px;background:#0b263e;border:1px solid #38bcdc;border-radius:10px;box-shadow:0 8px 24px #0008}
-.iba-iris-search-help ul{padding-left:18px;margin:6px 0 0}
-#iba-office #iba-office-iris-workspace .iba-iris-top{position:relative;z-index:2}
+#iba-office #iba-office-iris-workspace .iba-iris-top{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;position:relative;z-index:2;
+}
+#iba-office #iba-office-iris-workspace .iba-iris-search-help{width:32px;padding-inline:0}
+#iba-iris-help-panel{
+  grid-column:1/-1;padding:12px 14px;background:#0b263e;border:1px solid #38bcdc;border-radius:10px;
+}
+#iba-iris-help-panel[hidden]{display:none}
+#iba-iris-help-panel ul{padding-left:20px;margin:6px 0 0}
+@media(max-width:500px){
+  #iba-office #iba-office-iris-workspace{padding:12px}
+  #iba-office #iba-office-iris-workspace .iba-iris-top{gap:7px;padding:8px}
+  #iba-office #iba-office-iris-workspace .iba-iris-brand>span{display:none}
+}
 
 .iba-iris-release{display:block;color:#bfd7e2;margin-top:3px;font-weight:400}
 #iba-office-iris-workspace .iba-iris-search-grid>nav details>summary{
@@ -657,9 +665,6 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-office-iris-workspace .iba-iris-left:not(:has(.iba-iris-answer:not(:empty),.iba-iris-invoice-search:not([hidden]),.iba-iris-tools:not([hidden]))){display:none}
 #iba-office-iris-workspace[data-iris-busy="true"] .iba-iris-left{display:block}
 
-#iba-office-iris-workspace[data-iris-stage="search"]:has(.iba-iris-search-help[open]){
-  padding-bottom:142px;
-}
 #iba-office-iris-workspace .iba-iris-invoice-paper #iba-pdfp .b{container-type:size}
 #iba-office-iris-workspace .iba-iris-invoice-paper #iba-pdfp .iba-iris-pdf-pages>div{width:100%}
 #iba-office-iris-workspace .iba-iris-invoice-paper:not(.is-wide) #iba-pdfp .iba-iris-pdf-pages>div{
