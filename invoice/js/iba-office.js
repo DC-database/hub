@@ -59,11 +59,16 @@ root.innerHTML = `
   </div>
   <aside class="iba-off-side">
     <section class="iba-off-bt">
-    <header class="iba-off-panel-profile"><div class="iba-off-profile-slot"></div><button type="button" data-act="away" class="iba-off-away" title="Set your office availability">I'm in</button></header>
-    <nav class="iba-off-bt-tabs" aria-label="Office panel"><button type="button" class="on" data-bt-tab="tasks">Tasks</button><button type="button" data-bt-tab="bots">Bots</button><button type="button" data-bt-tab="me">Prints</button></nav>
-    <div class="iba-off-bt-body"></div>
-    <details class="iba-off-settings">
-      <summary><span aria-hidden="true">⚙</span> Office settings</summary>
+    <header class="iba-off-panel-profile">
+      <div class="iba-off-profile-slot"></div>
+      <div class="iba-off-profile-actions">
+        <button type="button" class="iba-off-sm" data-act="mydesk">My Desk</button>
+        <button type="button" class="iba-off-icon iba-off-away" data-act="away" aria-label="Character actions" title="Character actions"><i class="fa-solid fa-person-running" aria-hidden="true"></i></button>
+        <button type="button" class="iba-off-icon iba-off-settings-toggle" aria-label="Office settings" title="Office settings" aria-expanded="false" aria-controls="iba-off-profile-settings"><i class="fa-solid fa-gear" aria-hidden="true"></i></button>
+        <button type="button" class="iba-off-icon iba-off-panel-close" data-act="close" aria-label="Close Office" title="Close Office"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+    </header>
+    <div class="iba-off-settings" id="iba-off-profile-settings" hidden>
       <div class="iba-off-settings-actions">
         <button type="button" data-office-control="me">My office</button>
         <button type="button" data-office-control="mydesk">My Desk</button>
@@ -85,8 +90,9 @@ root.innerHTML = `
           </select>
         </label>
       </div>
-      <button type="button" class="iba-off-sm iba-off-panel-close" data-act="close">Close office</button>
-    </details></section>
+    </div>
+    <nav class="iba-off-bt-tabs" aria-label="Office panel"><button type="button" class="on" data-bt-tab="tasks">Tasks</button><button type="button" data-bt-tab="bots">Bots</button><button type="button" data-bt-tab="me">Prints</button></nav>
+    <div class="iba-off-bt-body"></div></section>
     <details class="iba-off-cabs"><summary>In the cabinets</summary><div class="iba-off-sum"></div></details>
     <section><h3>Office log</h3><ul class="iba-off-feed"></ul></section>
   </aside>
@@ -95,19 +101,26 @@ root.innerHTML = `
 document.body.appendChild(root);
 const Q = (s) => root.querySelector(s);
 const officeSettings = Q('.iba-off-settings');
+const settingsToggle = Q('.iba-off-settings-toggle');
+function setOfficeSettingsOpen(open) {
+  officeSettings.hidden = !open;
+  settingsToggle.setAttribute('aria-expanded', String(open));
+  if (open) refreshOfficeSettings();
+}
+settingsToggle.addEventListener('click', () => setOfficeSettingsOpen(officeSettings.hidden));
 officeSettings.addEventListener('click', (event) => {
   const action = event.target.closest('[data-office-control]')?.dataset.officeControl;
   if (!action || root.hidden || (!isSuperNow() && !['me', 'looks', 'close'].includes(action))) return;
   if (action === 'build' && root.classList.contains('iba-real')) {
-    if (window.ibaOfficeReal?.api()?.openRealBuild()) officeSettings.open = false;
+    if (window.ibaOfficeReal?.api()?.openRealBuild()) setOfficeSettingsOpen(false);
     else log('Realistic Build is not ready yet.');
     return;
   }
   const control = action === 'build' ? Q('.iba-off-ctrl .iba-off-build')
     : action === 'looks' ? Q('.iba-off-ctrl .iba-off-looks') : Q('.iba-off-ctrl [data-act="' + action + '"]');
-  if (control) { officeSettings.open = false; control.click(); }
+  if (control) { setOfficeSettingsOpen(false); control.click(); }
 });
-officeSettings.addEventListener('toggle', () => {
+function refreshOfficeSettings() {
   const graphics = window.ibaOfficeReal;
   const quality = Q('[data-office-quality]');
   const mode = graphics?.quality?.();
@@ -119,7 +132,7 @@ officeSettings.addEventListener('toggle', () => {
   if (mode) quality.value = mode;
   Q('[data-office-control="build"]').disabled = root.classList.contains('iba-real')
     ? !graphics?.api()?.openRealBuild : !Q('.iba-off-ctrl .iba-off-build');
-});
+}
 Q('[data-office-quality]').addEventListener('change', (event) => {
   if (isSuperNow() && !root.hidden) window.ibaOfficeReal?.setQuality(event.target.value);
 });
@@ -129,7 +142,7 @@ Q('[data-office-view]').addEventListener('change', (event) => {
   if (!graphics) return;
   if (event.target.value === 'classic') graphics.off();
   else graphics.on();
-  officeSettings.open = false;
+  setOfficeSettingsOpen(false);
 });
 let GUEST = false, myWork = null, mwAt = 0, mwQ = '', mwCab = null, mwBusy = false;
 let mwShown = [], guestLogged = false; // p172 guest office (see openGuest)
@@ -2515,7 +2528,7 @@ root.addEventListener('click', (e) => {
   if (t.closest('.iba-off-pdf')) { const pb = t.closest('.iba-off-pdf'); if (!pb.disabled) openPdf(pb); return; }
   if (t.closest('.iba-off-popx') || t.classList.contains('iba-off-pop')) { hidePop(); return; }
   const sr = t.closest('.iba-off-sumrow'); if (sr) { openCab(CABS[+sr.dataset.cab]); return; }
-  const b = t.closest('.iba-off-ctrl button, .iba-off-panel-profile .iba-off-away, .iba-off-panel-close'); if (!b) return;
+  const b = t.closest('.iba-off-ctrl button, .iba-off-profile-actions [data-act]'); if (!b) return;
   const act = b.dataset.act;
   if (act === 'close') close();
   else if (act === 'theme') setOfficeTheme(officeTheme === 'pixel' ? 'clean' : 'pixel');
@@ -3271,7 +3284,7 @@ function applyAway() {
     if (!p.me || !p.away) placeAway(p, a, false);
     if (!p.me && a && p.hidden === false && AWAY[a.what].hide) p.hidden = true; });
 }
-function paintAwayBtn() { const b = Q('.iba-off-away'); if (b) { b.textContent = myAway ? awayText(myAway) : "I'm in"; b.classList.toggle('is-away', !!myAway); } }
+function paintAwayBtn() { Q('.iba-off-away')?.classList.toggle('is-away', !!myAway); }
 function openAway() {
   Q('.iba-off-pop h3').textContent = myAway ? awayText(myAway) : "You're in the office";
   Q('.iba-off-pop p').textContent = 'Pick where you are going. Your avatar walks there and your chair shows it, so everyone looking at the office knows you are away.';
@@ -3346,7 +3359,7 @@ function meHead() {
     (a ? awayText(a) : m.inside === false ? 'Not in yet' : 'At your desk' + (r ? ' · ' + roomName(r) : ''));
   return `<div class="iba-off-me"><button type="button" class="iba-off-port" data-bt="look" title="Change your character" aria-label="Change your character">${u ? `<img src="${u}" alt="">` : '<b>' + esc(String(m.name || 'I')[0]) + '</b>'}</button>
     <div><h4>${esc(m.full || m.name || 'You')}</h4><span class="iba-off-live"><i></i>${esc(where)}</span>
-    <div class="iba-off-acts"><button type="button" class="iba-off-sm" data-bt="desk">My desk</button></div></div></div>`;
+    </div></div>`;
 }
 function prints() { try { return window.ibaOfficePrint && window.ibaOfficePrint.list ? window.ibaOfficePrint.list() : []; } catch (_) { return []; } }
 function btStatus(name) {
