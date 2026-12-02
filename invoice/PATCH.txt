@@ -3,6 +3,9 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 221 (02-Dec-2026)
+  Give IRIS separate search and document panels with branching search motion and page fit.
+
 18.0.0 patch 220 (02-Dec-2026)
   Search IRIS by vendor, site or PO and preview invoice documents in the same window.
   Preserve the original first PDF page and draw the ESN QR as vector artwork.

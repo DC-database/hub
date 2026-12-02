@@ -1767,9 +1767,9 @@ function irisInvoiceSearch(rows, phrase) {
 }
 function showIrisInvoiceSearch(phrase, workspace, dialog) {
   const list = workspace.querySelector('[data-results-tree]');
-  const viewer = workspace.querySelector('[data-invoice-viewer]');
+  const viewer = dialog.querySelector('[data-invoice-viewer]');
   const summary = workspace.querySelector('[data-count]');
-  const stage = dialog.dataset.irisStage = 'matches';
+  dialog.dataset.irisStage = 'matches';
   workspace.hidden = false;
   list.replaceChildren();
   viewer.replaceChildren();
@@ -1796,17 +1796,27 @@ function showIrisInvoiceSearch(phrase, workspace, dialog) {
     dialog.dataset.irisStage = 'preview';
     window.ibaPdfPanel?.close();
     viewer.replaceChildren();
+    const title = document.createElement('h3');
+    title.textContent = 'PO ' + row.po + ' · ' + (row.invNumber || row.invEntryID || 'Invoice');
     const back = document.createElement('button');
     back.type = 'button'; back.className = 'iba-iris-back-results'; back.textContent = 'Back to matches';
-    back.addEventListener('click', () => { dialog.dataset.irisStage = stage; button.focus(); });
+    back.addEventListener('click', () => { dialog.dataset.irisStage = 'matches'; button.focus(); });
     const meta = document.createElement('p');
-    meta.textContent = [vendor, site && 'Site ' + site, 'PO ' + row.po, row.invNumber || row.invEntryID,
+    meta.textContent = [vendor, site && 'Site ' + site,
       row.status, row.attention && 'Attention ' + row.attention, money(row.invValue) && 'QAR ' + money(row.invValue)].filter(Boolean).join(' · ');
     const tabs = document.createElement('div');
-    tabs.className = 'iba-iris-shortcuts';
+    tabs.className = 'iba-iris-shortcuts iba-iris-pdf-tabs';
     const host = document.createElement('div');
     host.className = 'iba-iris-invoice-paper';
-    host.textContent = 'Choose an available document.';
+    host.textContent = 'Choose INV, SRV or LPO to preview.';
+    const fit = document.createElement('button');
+    fit.type = 'button';
+    fit.className = 'iba-iris-fit';
+    fit.textContent = 'Fit width';
+    fit.addEventListener('click', () => {
+      const wide = host.classList.toggle('is-wide');
+      fit.textContent = wide ? 'Fit page' : 'Fit width';
+    });
     for (const [kind, name] of [['INV', row.invName], ['SRV', row.srvName], ['LPO', '']]) {
       const tab = document.createElement('button');
       tab.type = 'button'; tab.textContent = kind;
@@ -1821,7 +1831,12 @@ function showIrisInvoiceSearch(phrase, workspace, dialog) {
       });
       tabs.append(tab);
     }
-    viewer.append(back, meta, tabs, host);
+    tabs.append(fit);
+    viewer.append(back, title, meta, tabs, host);
+    const invoiceTab = tabs.querySelector('button:first-child:not(:disabled)');
+    if (invoiceTab) requestAnimationFrame(() => {
+      if (host.isConnected && dialog.open && dialog.dataset.irisStage === 'preview' && !tabs.querySelector('[aria-pressed="true"]')) invoiceTab.click();
+    });
   }
   function drawGroups(map, host, depth = 0) {
     for (const [name, children] of map) {
@@ -1902,7 +1917,8 @@ function openIrisWorkspace() {
   dialog.dataset.irisStage = 'search';
   dialog.setAttribute('aria-label', 'IRIS document workspace');
   dialog.innerHTML = `
-    <header><div class="iba-iris-brand"><span aria-hidden="true"></span> IBA Office</div><button type="button" data-close>Close</button></header>
+    <div class="iba-iris-left">
+    <header><div class="iba-iris-brand"><span aria-hidden="true"></span> IRIS <small>IBA OFFICE</small></div><button type="button" data-close>Close</button></header>
     <div class="iba-iris-hero">
       <div class="iba-iris-core" aria-hidden="true"><div></div></div>
       <div><h2>IRIS</h2><p>Ask about invoices, print readiness, or documents.</p></div>
@@ -1913,9 +1929,13 @@ function openIrisWorkspace() {
       <button type="button" data-iris-shortcut="print">Print readiness</button>
       <button type="button" data-iris-shortcut="files" aria-expanded="false">Documents</button>
     </div>
+    <div class="iba-iris-network" role="status">
+      <div class="iba-iris-network-map" aria-hidden="true"><i></i><span>Vendor</span><span>Site</span><span>PO</span></div>
+      <span>Searching invoice records…</span>
+    </div>
     <div class="iba-iris-answer" aria-live="polite"></div>
     <section class="iba-iris-invoice-search" hidden><p data-count aria-live="polite"></p><div class="iba-iris-search-grid">
-      <nav data-results-tree aria-label="Invoice matches"></nav><section data-invoice-viewer aria-label="Invoice document preview"></section>
+      <nav data-results-tree aria-label="Invoice matches"></nav>
     </div></section>
     <details class="iba-iris-tools"><summary>Files and reports</summary>
       <div class="iba-iris-inputs">
@@ -1926,7 +1946,8 @@ function openIrisWorkspace() {
       <div class="iba-iris-shortcuts"><button type="button" data-review disabled>Search files</button><button type="button" data-drawings disabled>Drawing revision report</button><button type="button" data-export disabled>Download PDF</button></div>
     </details>
     <p role="status"></p><div class="iba-iris-browser" hidden><nav aria-label="Matching folders and files"></nav><section aria-label="File preview"></section></div>
-    <details class="iba-iris-report" hidden><summary>Report details</summary><pre hidden></pre></details>`;
+    <details class="iba-iris-report" hidden><summary>Report details</summary><pre hidden></pre></details>
+    </div><section class="iba-iris-viewer" data-invoice-viewer aria-label="Invoice document preview"></section>`;
   root.appendChild(dialog);
   const ask = dialog.querySelector('.iba-iris-ask');
   const answer = dialog.querySelector('.iba-iris-answer');
@@ -1934,10 +1955,11 @@ function openIrisWorkspace() {
     event.preventDefault();
     if (ask.ariaBusy === 'true') return;
     ask.ariaBusy = 'true';
+    dialog.dataset.irisBusy = 'true';
     const question = ask.querySelector('input').value;
     requestAnimationFrame(() => requestAnimationFrame(() => {
       try { if (dialog.open) answerOfficeQuestion(question, answer, dialog); }
-      finally { ask.ariaBusy = 'false'; }
+      finally { ask.ariaBusy = 'false'; delete dialog.dataset.irisBusy; }
     }));
   });
   const [filesInput, folderInput, query] = dialog.querySelectorAll('[data-iris-files], [data-iris-folder], [data-iris-query]');
