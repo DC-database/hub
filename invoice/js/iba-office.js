@@ -1160,9 +1160,8 @@ const ROLE_ST = {
 };
 // p157: your own avatar = the IRWIN print card (Reset lives there); a bot = its card (Rina = the set table)
 function openPerson(p) {
-  if (p.me && openMyDesk()) return; // p176: your own avatar opens My Desk
-  if (GUEST) { if (p.me) { mwCab = null; mwQ = ''; paintMyWork(true); return; } if (BOTS.includes(p)) return; return ocOpen(p, false); } // p172
-  if (p.me) { btTab = 'me'; paintBots(true); log('Print history is open in the side panel.'); return; }
+  if (p.me) return;
+  if (GUEST) { if (BOTS.includes(p)) return; return ocOpen(p, false); } // p172
   const bot = BOTS.indexOf(p) >= 0;
   if (bot) { btTab = 'bots'; btSel = p.name.toLowerCase(); paintBots(true); if (p.name === 'Rina' && setRows().length) openTray(); return; }
   return openPersonOld(p);
