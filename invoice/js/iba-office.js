@@ -4131,7 +4131,8 @@ function close() {
 }
 window.ibaOfficeLog = (h) => { try { log(h); } catch (_) {} }; // p161: Build mode tells you where it saved
 window.ibaOffice3DState = () => ({ gw: GW, gh: GH, rooms: ROOMS, walls: WALLS, furniture: FURN, chairs: CHAIRS, people, cabs: CABS, door: DOOR, oct: OCT, plates: PLATES, counts: cabNewN, currentRoom: myRoom(), theme: officeTheme, zoom });
-window.ibaOffice3DSelectKiosk = () => { if (GUEST) { const i = Q('.iba-off-mw-s input'); if (i) i.focus(); log('<b>Info desk</b>: type a PO, vendor or site in <b>Search my work</b>.'); return; } if (window.ibaOfficeInfo) { window.ibaOfficeInfo.open(); return; } btTab = 'bots'; btSel = 'ana'; paintBots(true); log('<b>Info desk</b>: type a vendor, PO or invoice no. and Ana shows where it is now.'); setTimeout(() => { const i = Q('.iba-off-ana input'); if (i) i.focus(); }, 80); };
+window.ibaOfficeIsGuest = () => GUEST; // p250
+window.ibaOffice3DSelectKiosk = () => { if (GUEST) { if (window.ibaOfficeInfo) { window.ibaOfficeInfo.open(); return; } const i = Q('.iba-off-mw-s input'); if (i) i.focus(); log('<b>Info desk</b>: type a PO, vendor or site in <b>Search my work</b>.'); return; } /* p250: guests get IBA Information (own tasks + own sites) */ if (window.ibaOfficeInfo) { window.ibaOfficeInfo.open(); return; } btTab = 'bots'; btSel = 'ana'; paintBots(true); log('<b>Info desk</b>: type a vendor, PO or invoice no. and Ana shows where it is now.'); setTimeout(() => { const i = Q('.iba-off-ana input'); if (i) i.focus(); }, 80); };
 window.ibaOfficeCanOpenHafizDrawer = () => !GUEST && isSuperNow();
 const LOUNGE_TRACKS = {
   Pop: [['kJQP7kiw5Fk', 'Luis Fonsi ft. Daddy Yankee', 'Despacito'], ['09R8_2nJtjg', 'Maroon 5', 'Sugar'], ['ffxKSjUwKdU', 'Ariana Grande', 'no tears left to cry'], ['1ekZEVeXwek', 'Ariana Grande', 'Into You']],

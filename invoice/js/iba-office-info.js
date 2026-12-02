@@ -392,7 +392,87 @@ function clear() {
   const inp = el.querySelector('form input'); inp.value = ''; setStatus(''); el.querySelector('.oi-vend').innerHTML = '';
   el.querySelector('.oi-left').innerHTML = EMPTY; if (window.ibaPdfPanel) window.ibaPdfPanel.close(); try { inp.focus(); } catch (_) {}
 }
+// ---------------------------------------------------------------- p250 guest version (martin picked "My work and my sites")
+// A guest (Skill access 'IBA Office (guest)') searches only: their own tasks (Active Task / Active Job already in
+// memory, no download) + invoices of their own site(s) through the same search as "Where is my invoice?"
+// (window.ibaTrack.search: site access checked, reads only the POs found) + Material Stock jobs they may view.
+// Never the whole invoice list, never other sites.
+const isGuest = () => { try { return !!(window.ibaOfficeIsGuest && window.ibaOfficeIsGuest()); } catch (_) { return false; } };
+const G_CSS = `
+#iba-oinfo .oi-g h4{margin:4px 0 8px;font:800 13px Inter,sans-serif;color:#E0B04F;letter-spacing:.02em}
+#iba-oinfo .oi-g ul{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-direction:column;gap:6px}
+#iba-oinfo .oi-g li{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:8px 10px}
+#iba-oinfo .oi-g li div{flex:1;min-width:0}
+#iba-oinfo .oi-g li b{display:block;font:700 13.5px Inter,sans-serif}
+#iba-oinfo .oi-g li small{color:#B6C0D3;font-size:12px}
+#iba-oinfo .oi-g .oi-po{background:rgba(224,176,79,.08);border-color:rgba(224,176,79,.3)}
+#iba-oinfo .oi-g button{border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#EEF2FA;border-radius:8px;padding:5px 10px;font:700 12px Inter,sans-serif;cursor:pointer;flex:none}
+#iba-oinfo .oi-g .oi-sugg{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+#iba-oinfo .oi-g p{color:#B6C0D3;font-size:13px;margin:0 0 14px}`;
+let gTasks = [], gPos = [];
+function gMatch(x, q) { return [x.po, x.ref, x.vendor, x.site, x.status, x.attention, x.control, x.product, x.from, x.to, x.step, x.type].some((v) => norm(v).includes(q)); }
+async function guestSearch(q) {
+  if (searching) return; searching = true;
+  q = q.trim().replace(/[?!.]+$/, ''); const req = ++referenceRequest;
+  const bot = el.querySelector('.oi-bot'), left = el.querySelector('.oi-left');
+  bot.classList.add('look'); setStatus('Looking through your tasks and your sites…'); el.querySelector('.oi-vend').innerHTML = '';
+  paintCabinetScan(left, ['My tasks', 'My sites', 'Material']);
+  const t0 = Date.now(), nq = norm(q), digits = /^\d{4,}$/.test(q), trf = trfId(q);
+  let work = null, track = null, mat = null;
+  await Promise.all([
+    (async () => { try { work = window.ibaMyWork ? await window.ibaMyWork(4000) : null; } catch (e) { console.warn('[info guest] my work', e); } })(),
+    (async () => { if (trf || !window.ibaTrack) return; try { track = await window.ibaTrack.search(digits ? { po: q } : { vendor: q }); } catch (e) { track = { mode: 'error', message: 'The site search failed. Try again.' }; console.warn('[info guest] track', e); } })(),
+    (async () => { if (!trf && !/^(vehicle|plate|material|item|stock)\b/i.test(q)) return; try { mat = await window.ibaOfficeMaterialSearch(referenceTerm(q), trf); } catch (e) { mat = { error: 'Material Stock search failed.' }; } })(),
+  ]);
+  await new Promise((ok) => setTimeout(ok, Math.max(0, 900 - (Date.now() - t0))));
+  bot.classList.remove('look'); searching = false; if (req !== referenceRequest || el.hidden) return;
+  gTasks = ((work && work.tasks) || []).filter((x) => gMatch(x, nq)).slice(0, 60);
+  const jobs = ((work && work.jobs) || []).filter((x) => gMatch(x, nq)).slice(0, 40);
+  gPos = track && track.mode === 'pos' ? track.pos || [] : [];
+  let h = '<div class="oi-g">';
+  h += `<h4>My tasks (${gTasks.length + jobs.length})</h4>`;
+  h += gTasks.length || jobs.length ? '<ul>' + gTasks.map((x, i) => `<li><div><b>PO ${esc(x.po)}${x.ref ? ' · ' + esc(x.ref) : ''}</b><small>${[x.vendor, x.status, x.site ? 'Site ' + x.site : ''].filter(Boolean).map(esc).join(' · ')}</small></div><button type="button" data-g-task="${i}">Open</button></li>`).join('')
+    + jobs.map((x) => `<li><div><b>${esc(x.type || 'Transfer')} ${esc(x.control)}</b><small>${[x.product, x.step, (x.from || x.to) ? (x.from || '?') + ' → ' + (x.to || '?') : ''].filter(Boolean).map(esc).join(' · ')}</small></div><button type="button" data-g-job="${esc(x.control)}">Open</button></li>`).join('') + '</ul>'
+    : '<p>Nothing in your own tasks matches.</p>';
+  if (!trf) {
+    h += '<h4>My sites</h4>';
+    if (!track) h += '<p>The site search is not loaded on this page.</p>';
+    else if (track.mode === 'suggest') h += `<p>${esc(track.message)}</p><div class="oi-sugg">${(track.suggestions || []).map((v) => `<button type="button" data-g-vendor="${esc(v)}">${esc(v)}</button>`).join('')}</div>`;
+    else if (track.mode !== 'pos') h += `<p>${esc(track.message || 'Nothing found for your site(s).')}</p>`;
+    else h += '<ul>' + gPos.map((p, pi) => `<li class="oi-po"><div><b>PO ${esc(p.po)}${p.vendor ? ' · ' + esc(p.vendor) : ''}</b><small>${[p.site ? 'Site ' + p.site : '', p.items.length + ' invoice' + (p.items.length === 1 ? '' : 's')].filter(Boolean).map(esc).join(' · ')}</small></div></li>`
+      + p.items.slice(0, 12).map((it, ii) => `<li><div><b>${esc(it.kind === 'invoice' ? 'Invoice ' + (it.invoice_no || '') : (it.label || it.status || 'New entry'))}</b><small>${[it.status, it.with ? 'with ' + it.with : '', it.since ? 'since ' + it.since : '', it.value ? 'QAR ' + it.value : ''].filter(Boolean).map(esc).join(' · ')}</small></div>${it.pdf ? `<button type="button" data-g-pdf="${pi}:${ii}">INV</button>` : ''}</li>`).join('')).join('') + '</ul>'
+      + (track.more ? `<p>${track.more} more PO(s): type the PO number to see one.</p>` : '');
+  }
+  if (mat) {
+    const rows = mat.transfers ? mat.transfers.filter((t) => t.found && !t.hidden).flatMap((t) => t.items.map((it) => [t.control, it.product || it.product_id, t.from, t.to, it.step, it.waiting_for])) : (mat.items || []).map((it) => [it.control, it.products, it.from, it.to, it.status, it.waiting_for]);
+    h += '<h4>Material Stock</h4>' + (mat.error ? `<p>${esc(mat.error)}</p>` : rows.length ? '<ul>' + rows.slice(0, 40).map((r) => `<li><div><b>${esc(r[0] || '')}</b><small>${r.slice(1).filter(Boolean).map(esc).join(' · ')}</small></div></li>`).join('') + '</ul>' : '<p>No Material Stock jobs you can view match.</p>');
+  }
+  left.innerHTML = h + '</div>';
+  setStatus(`<b>${esc(q)}</b>: your tasks and your site(s) only.`);
+}
+function guestClick(e) {
+  const b = e.target.closest('[data-g-task],[data-g-job],[data-g-vendor],[data-g-pdf]'); if (!b) return false;
+  if (b.dataset.gVendor) { el.querySelector('form input').value = b.dataset.gVendor; guestSearch(b.dataset.gVendor); return true; }
+  if (b.dataset.gTask) { const x = gTasks[+b.dataset.gTask]; if (x && window.ibaTaskActions) { close(); try { window.ibaOffice && window.ibaOffice.close && window.ibaOffice.close(); } catch (_) {} window.ibaTaskActions.open({ key: x.key, po: x.po, ref: x.ref, kind: x.kind, status: x.status }); } return true; }
+  if (b.dataset.gJob) { close(); try { window.ibaOffice && window.ibaOffice.close && window.ibaOffice.close(); } catch (_) {} if (window.ibaTaskActions && window.ibaTaskActions.openJob) window.ibaTaskActions.openJob(b.dataset.gJob); return true; }
+  if (b.dataset.gPdf) { const [pi, ii] = b.dataset.gPdf.split(':').map(Number); const p = gPos[pi], it = p && p.items[ii]; if (it && it.pdf) window.open(it.pdf, '_blank', 'noopener'); return true; }
+  return false;
+}
+function guestBuild() {
+  if (!build()) return false;
+  if (!document.getElementById('iba-oinfo-gcss')) { const s = document.createElement('style'); s.id = 'iba-oinfo-gcss'; s.textContent = G_CSS; document.head.appendChild(s); }
+  if (!el.dataset.guest) {
+    el.dataset.guest = '1';
+    el.querySelector('.oi-t span').textContent = 'Your own tasks and the invoices of your site(s).';
+    el.querySelector('form input').placeholder = 'Vendor, PO number or TRF-1295';
+    el.querySelector('.oi-left').innerHTML = '<p class="oi-empty">Type a vendor or a PO number and press Search. I look in your own tasks and in the invoices of your site(s).</p>';
+    el.addEventListener('click', (e) => { if (guestClick(e)) e.stopImmediatePropagation(); }, true);
+    el.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); e.stopImmediatePropagation(); const q = el.querySelector('form input').value.trim(); if (q) guestSearch(q); }, true);
+  }
+  return true;
+}
 function open(q) {
+  if (isGuest()) { if (!guestBuild()) return; el.hidden = false; const inp = el.querySelector('form input'); if (q) { inp.value = q; guestSearch(q); } setTimeout(() => { try { inp.focus(); inp.select(); } catch (_) {} }, 60); return; }
   if (!build()) return; el.hidden = false;
   const inp = el.querySelector('form input');
   if (q) { inp.value = q; search(q); }
