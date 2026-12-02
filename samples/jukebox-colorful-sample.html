@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lounge Jukebox — sample</title>
+<style>
+html,body{margin:0;height:100%;background:#1a1410;color:#f3e6c8;font:14px "Segoe UI",Arial,sans-serif;overflow:hidden}
+canvas{display:block}
+.ui{position:fixed;left:16px;right:16px;bottom:16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ui button{background:#2a1f17;border:1px solid #6b5330;color:#f3e6c8;border-radius:999px;padding:8px 14px;font:700 13px "Segoe UI",sans-serif;cursor:pointer}
+.ui button.on{background:#e0b54a;color:#1a1410;border-color:#e0b54a}
+.tag{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#2a1f05;border:1px solid #e0b54a;color:#e0b54a;font:700 11px Consolas,monospace;letter-spacing:.15em;padding:3px 10px;border-radius:3px;white-space:nowrap}
+.note{position:fixed;top:44px;left:16px;max-width:340px;font-size:12.5px;color:#cbb994;background:#22190f;border:1px solid #4a3a24;border-radius:10px;padding:10px 12px}
+@media(max-width:600px){.note{display:none}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div class="tag">SAMPLE · LOUNGE JUKEBOX · SAME SIZE AS NOW (0.58 × 0.40 m)</div>
+<div class="note"><b>New jukebox for the Lounge</b><br>Rainbow neon arch, glass window with a big spinning CD, bubble tubes on both sides, chrome speaker grille and lit song buttons. Lights pulse and colours run while music plays; soft glow when idle. Drag to turn, scroll to zoom.</div>
+<div class="ui">
+  <button id="play" class="on">♪ Playing</button>
+  <button id="night">Night lights</button>
+  <button id="near">Close-up</button>
+  <button id="far">In the Lounge</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x2a2119);
+const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture;
+const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, .05, 100);
+camera.position.set(1.1, 1.0, 2.0);
+const controls = new OrbitControls(camera, renderer.domElement); controls.target.set(0, .6, 0); controls.enableDamping = true;
+
+/* room: floor, back wall, a bit of the lounge */
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: .55 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(12, 3), new THREE.MeshStandardMaterial({ color: 0xe9e1d3, roughness: .9 }));
+wall.position.set(0, 1.5, -.35); wall.receiveShadow = true; scene.add(wall);
+const sofa = new THREE.Mesh(new THREE.BoxGeometry(1.8, .42, .8), new THREE.MeshStandardMaterial({ color: 0x5b6b4e, roughness: .9 }));
+sofa.position.set(2.0, .21, .3); sofa.castShadow = true; scene.add(sofa);
+const hemi = new THREE.HemisphereLight(0xfff3e0, 0x3a2e24, .7); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff0dc, 1.6); sun.position.set(2, 4, 3); sun.castShadow = true; scene.add(sun);
+
+/* materials */
+const std = (o) => new THREE.MeshStandardMaterial(o);
+const M = {
+  wood: std({ color: 0x7a2f1c, roughness: .35, metalness: .05 }),
+  woodDark: std({ color: 0x3b170d, roughness: .4 }),
+  chrome: std({ color: 0xffffff, metalness: 1, roughness: .12 }),
+  gold: std({ color: 0xe0b54a, metalness: .9, roughness: .25 }),
+  black: std({ color: 0x0e0e10, roughness: .5 }),
+  glass: new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: .95, roughness: .02, thickness: .005, transparent: true, opacity: .12 }),
+  grille: std({ color: 0x1a1a1f, metalness: .6, roughness: .35 }),
+};
+const neon = (c) => std({ color: c, emissive: c, emissiveIntensity: 1.6, roughness: .3 });
+
+const J = new THREE.Group(); scene.add(J);
+const W = .58, D = .40, H = 1.2;
+const add = (geo, mat, x, y, z, parent = J) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
+
+/* body: base, lower cabinet, arched top */
+add(new THREE.BoxGeometry(W + .04, .08, D + .04), M.chrome, 0, .04, 0);
+add(new THREE.BoxGeometry(W, .55, D), M.wood, 0, .355, 0);
+function archShape(r, h) { const s = new THREE.Shape(); s.moveTo(-r, 0); s.lineTo(-r, h); s.absarc(0, h, r, Math.PI, 0, true); s.lineTo(r, 0); s.lineTo(-r, 0); return s; }
+const archG = new THREE.ExtrudeGeometry(archShape(W / 2, .32), { depth: D, bevelEnabled: true, bevelSize: .008, bevelThickness: .008, curveSegments: 40 });
+add(archG, M.wood, 0, .63, -D / 2);
+
+/* rainbow neon tubes following the arch (3 bands) */
+const tubes = [];
+const tubeCols = [0xff3b6b, 0xffb12e, 0x34e0ff];
+tubeCols.forEach((c, i) => {
+  const r = W / 2 - .02 - i * .045;
+  const pts = [];
+  for (let k = 0; k <= 60; k++) { const a = Math.PI - k / 60 * Math.PI; pts.push(new THREE.Vector3(Math.cos(a) * r, .95 + Math.sin(a) * r, 0)); }
+  pts.unshift(new THREE.Vector3(-r, .62, 0)); pts.push(new THREE.Vector3(r, .62, 0));
+  const t = add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 120, .014, 10), neon(c), 0, 0, D / 2 + .012);
+  tubes.push(t);
+});
+
+/* window with the big CD inside */
+const winR = .17;
+add(new THREE.CylinderGeometry(winR + .02, winR + .02, .02, 48), M.chrome, 0, .95, D / 2 - .01).rotation.x = Math.PI / 2;
+add(new THREE.CylinderGeometry(winR, winR, .02, 48), M.black, 0, .95, D / 2 - .005).rotation.x = Math.PI / 2;
+// CD with a rainbow (iridescent) face drawn on a canvas
+const cdC = document.createElement('canvas'); cdC.width = cdC.height = 512; const g = cdC.getContext('2d');
+const cg = g.createConicGradient(0, 256, 256);
+['#ff4d6d', '#ffb12e', '#fff36b', '#55f28c', '#34e0ff', '#7b6bff', '#ff4dd8', '#ff4d6d'].forEach((c, i, a) => cg.addColorStop(i / (a.length - 1), c));
+g.fillStyle = '#d9dde3'; g.beginPath(); g.arc(256, 256, 250, 0, 7); g.fill();
+g.globalAlpha = .75; g.fillStyle = cg; g.beginPath(); g.arc(256, 256, 248, 0, 7); g.fill(); g.globalAlpha = 1;
+for (let r = 70; r < 248; r += 6) { g.strokeStyle = `rgba(255,255,255,${.05 + (r % 18) / 200})`; g.lineWidth = 1; g.beginPath(); g.arc(256, 256, r, 0, 7); g.stroke(); }
+g.fillStyle = '#e8eaee'; g.beginPath(); g.arc(256, 256, 62, 0, 7); g.fill();
+g.fillStyle = '#e0b54a'; g.beginPath(); g.arc(256, 256, 44, 0, 7); g.fill();
+g.fillStyle = '#1a1410'; g.font = 'bold 22px Segoe UI'; g.textAlign = 'center'; g.fillText('IBA', 256, 264);
+g.fillStyle = '#2a2119'; g.beginPath(); g.arc(256, 256, 12, 0, 7); g.fill();
+const cdTex = new THREE.CanvasTexture(cdC); cdTex.colorSpace = THREE.SRGBColorSpace;
+const cd = add(new THREE.CircleGeometry(.15, 64), new THREE.MeshPhysicalMaterial({ map: cdTex, metalness: .35, roughness: .3, iridescence: .6, iridescenceIOR: 1.4 }), 0, .95, D / 2 + .008);
+add(new THREE.CircleGeometry(winR, 48), M.glass, 0, .95, D / 2 + .016);
+const cdLight = new THREE.PointLight(0xffffff, .15, .5); cdLight.position.set(0, .95, D / 2 + .1); J.add(cdLight);
+
+/* bubble tubes on both sides */
+const bubbles = [];
+for (const sx of [-1, 1]) {
+  const x = sx * (W / 2 + .025);
+  add(new THREE.CylinderGeometry(.028, .028, .62, 20), new THREE.MeshPhysicalMaterial({ color: sx < 0 ? 0xff5a8a : 0x5ad6ff, emissive: sx < 0 ? 0xff2a6a : 0x2ab8ff, emissiveIntensity: .7, transmission: .5, roughness: .1, transparent: true, opacity: .85 }), x, .45, D / 2 - .04);
+  add(new THREE.CylinderGeometry(.034, .034, .03, 20), M.chrome, x, .14, D / 2 - .04);
+  add(new THREE.CylinderGeometry(.034, .034, .03, 20), M.chrome, x, .77, D / 2 - .04);
+  for (let i = 0; i < 6; i++) bubbles.push({ m: add(new THREE.SphereGeometry(.009, 10, 8), std({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .8 }), x, .17 + i * .1, D / 2 - .04 + .02), x, y: .17 + i * .1, s: .08 + Math.random() * .08 });
+}
+
+/* front: song panel, buttons, chrome speaker grille */
+add(new THREE.BoxGeometry(.42, .14, .012), M.gold, 0, .58, D / 2 + .006);
+const card = document.createElement('canvas'); card.width = 512; card.height = 160; const c2 = card.getContext('2d');
+c2.fillStyle = '#fff6e0'; c2.fillRect(0, 0, 512, 160); c2.fillStyle = '#7a2f1c'; c2.font = 'bold 24px Segoe UI';
+['A1  Morning Coffee', 'A2  Site Visit Blues', 'B1  Paid On Tuesday', 'B2  Lounge Groove'].forEach((t, i) => c2.fillText(t, 20 + (i % 2) * 250, 50 + Math.floor(i / 2) * 60));
+const cardTex = new THREE.CanvasTexture(card); cardTex.colorSpace = THREE.SRGBColorSpace;
+add(new THREE.PlaneGeometry(.39, .115), std({ map: cardTex, emissive: 0xfff0c8, emissiveMap: cardTex, emissiveIntensity: .35 }), 0, .58, D / 2 + .013);
+const btnCols = [0xff3b6b, 0xffb12e, 0xfff36b, 0x55f28c, 0x34e0ff, 0x7b6bff];
+const btns = btnCols.map((c, i) => { const b = add(new THREE.CylinderGeometry(.014, .014, .015, 16), neon(c), -.15 + i * .06, .48, D / 2 + .008); b.rotation.x = Math.PI / 2; return b; });
+add(new THREE.BoxGeometry(.44, .26, .014), M.chrome, 0, .27, D / 2 + .005);
+add(new THREE.BoxGeometry(.40, .22, .01), M.grille, 0, .27, D / 2 + .011);
+for (let i = 0; i < 8; i++) add(new THREE.BoxGeometry(.38, .006, .006), M.chrome, 0, .175 + i * .027, D / 2 + .018);
+const glow = add(new THREE.BoxGeometry(.38, .2, .002), neon(0xff3b6b), 0, .27, D / 2 + .012); glow.material.emissiveIntensity = .4;
+add(new THREE.BoxGeometry(.3, .03, .03), M.chrome, 0, 1.3, -.02); // top crest
+add(new THREE.SphereGeometry(.03, 16, 12), neon(0xffb12e), 0, 1.33, -.02);
+
+/* floor glow under the jukebox */
+const pool = add(new THREE.CircleGeometry(.6, 48), new THREE.MeshBasicMaterial({ color: 0xff7a3b, transparent: true, opacity: .18 }), 0, .003, .25);
+pool.rotation.x = -Math.PI / 2; pool.castShadow = false;
+const spill = new THREE.PointLight(0xff8a4a, .9, 2.2); spill.position.set(0, .7, .45); J.add(spill);
+
+/* UI */
+let playing = true, night = false;
+const $ = (id) => document.getElementById(id);
+$('play').onclick = () => { playing = !playing; $('play').classList.toggle('on', playing); $('play').textContent = playing ? '♪ Playing' : '♪ Stopped'; };
+$('night').onclick = () => { night = !night; $('night').classList.toggle('on', night); hemi.intensity = night ? .12 : .7; scene.environmentIntensity = night ? .12 : 1; sun.intensity = night ? .05 : 1.6; scene.background.set(night ? 0x0d0a08 : 0x2a2119); };
+$('near').onclick = () => { camera.position.set(.55, .95, 1.05); controls.target.set(0, .75, 0); };
+$('far').onclick = () => { camera.position.set(2.6, 1.7, 3.6); controls.target.set(.6, .5, 0); };
+
+const hsl = new THREE.Color();
+let last = performance.now();
+renderer.setAnimationLoop((now) => {
+  const t = now / 1000, dt = Math.min(.05, (now - last) / 1000); last = now;
+  const beat = playing ? .5 + .5 * Math.abs(Math.sin(t * 4.1)) : .35;
+  cd.rotation.z -= (playing ? 3.2 : 0) * dt;
+  tubes.forEach((tb, i) => { if (playing) { hsl.setHSL(((t * .12) + i * .22) % 1, 1, .55); tb.material.color.copy(hsl); tb.material.emissive.copy(hsl); } tb.material.emissiveIntensity = (night ? 1.1 : .35) * (playing ? .6 + .5 * beat : .7); });
+  btns.forEach((b, i) => b.material.emissiveIntensity = playing && Math.floor(t * 3) % btns.length === i ? 1.8 : .5);
+  glow.material.emissiveIntensity = playing ? .2 + .6 * beat : .15;
+  hsl.setHSL((t * .12) % 1, 1, .55); spill.color.copy(hsl); spill.intensity = (night ? 1.6 : .5) * (playing ? .6 + .4 * beat : .5);
+  pool.material.color.copy(hsl); pool.material.opacity = (night ? .35 : .18) * (playing ? .7 + .3 * beat : .6);
+  cdLight.intensity = playing ? .08 + .12 * beat : .06;
+  bubbles.forEach((b) => { if (playing) { b.y += b.s * dt; if (b.y > .74) b.y = .17; } b.m.position.y = b.y; b.m.position.x = b.x + Math.sin(t * 3 + b.y * 30) * .006; });
+  controls.update(); renderer.render(scene, camera);
+});
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+</script>
+</body>
+</html>

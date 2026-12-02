@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IRIS Command Center — sample</title>
+<style>
+:root{--bg:#04070c;--panel:#0b121c;--panel2:#0f1824;--line:#1d3346;--cy:#3fe0ff;--teal:#2fd3c2;--gold:#e0b54a;--vi:#a77bff;--txt:#e8f3ff;--mut:#7f97ad;--red:#ff7b7b;--ok:#6ff7b0}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:14px/1.45 "Segoe UI",Inter,Arial,sans-serif;overflow:hidden}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;
+ background:radial-gradient(900px 600px at 50% 45%,rgba(63,224,255,.08),transparent 70%),
+ repeating-linear-gradient(0deg,rgba(63,224,255,.035) 0 1px,transparent 1px 40px),
+ repeating-linear-gradient(90deg,rgba(63,224,255,.035) 0 1px,transparent 1px 40px)}
+.mono{font-family:Consolas,"Cascadia Mono",monospace;letter-spacing:.04em}
+/* top bar */
+.bar{position:fixed;top:0;left:0;right:0;height:46px;display:flex;align-items:center;gap:16px;padding:0 18px;border-bottom:1px solid var(--line);background:#060b12;z-index:5}
+.bar .logo{font-weight:800;letter-spacing:.32em;color:var(--cy)}
+.bar .logo small{letter-spacing:.1em;color:var(--mut);font-weight:600;margin-left:8px}
+.bar .sp{flex:1}
+.chip{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:11.5px;color:var(--mut);white-space:nowrap}
+.chip b{color:var(--txt)}
+.chip.live{border-color:rgba(47,211,194,.6);color:var(--teal)}
+.chip.live:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--teal);margin-right:6px;box-shadow:0 0 8px var(--teal);animation:blink 1.4s infinite}
+@keyframes blink{50%{opacity:.25}}
+/* layout */
+.grid{position:fixed;top:46px;bottom:118px;left:0;right:0;display:grid;grid-template-columns:300px 1fr 380px;gap:14px;padding:14px 18px}
+.col{display:flex;flex-direction:column;gap:12px;min-height:0}
+.pnl{background:var(--panel);border:1px solid var(--line);border-radius:4px;position:relative;padding:12px 14px;
+ clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+.pnl:after{content:"";position:absolute;left:0;top:0;width:40px;height:2px;background:var(--cy);box-shadow:0 0 10px var(--cy)}
+.pnl h4{margin:0 0 8px;font-size:11px;letter-spacing:.22em;color:var(--cy);font-weight:700;text-transform:uppercase}
+.stat{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-top:1px solid rgba(29,51,70,.6);cursor:pointer}
+.stat:first-of-type{border-top:0}
+.stat span{color:var(--mut);font-size:12.5px}
+.stat b{font:700 20px Consolas,monospace;color:var(--txt)}
+.stat b.w{color:var(--gold)} .stat b.r{color:var(--red)}
+.stat:hover span{color:var(--txt)}
+.ctx{font-size:12.5px;color:var(--mut)} .ctx b{color:var(--gold)}
+.mem{font-size:12px;color:var(--mut);max-height:150px;overflow:auto}
+.mem div{padding:4px 0;border-top:1px dashed rgba(29,51,70,.7)} .mem div:first-child{border-top:0}
+.mem i{color:var(--teal);font-style:normal}
+/* center */
+.center{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0}
+#orb{width:min(420px,90%);aspect-ratio:1;max-height:62vh}
+.state{margin-top:6px;font:700 12px Consolas,monospace;letter-spacing:.35em;color:var(--teal);text-transform:uppercase}
+.said{margin-top:10px;max-width:620px;text-align:center;min-height:48px}
+.said .you{color:var(--mut);font-size:13px}
+.said .iris{font-size:17px;color:var(--txt);margin-top:4px}
+.said .iris .cur{display:inline-block;width:8px;height:17px;background:var(--cy);vertical-align:-3px;margin-left:2px;animation:blink .8s infinite}
+/* answer cards */
+.cards{overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:12px;padding-right:4px}
+.card{animation:in .45s ease-out both}
+@keyframes in{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
+.card .tt{display:flex;justify-content:space-between;align-items:baseline}
+.card .tt b{font-size:15px}
+.card .tt small{color:var(--mut);font-size:11px}
+.tl{margin:10px 0 4px;display:flex;align-items:center;gap:0}
+.tl .s{flex:1;text-align:center;font-size:10.5px;color:var(--mut);position:relative;padding-top:16px}
+.tl .s:before{content:"";position:absolute;top:4px;left:50%;width:10px;height:10px;margin-left:-5px;border-radius:50%;border:2px solid #34506a;background:var(--panel)}
+.tl .s:after{content:"";position:absolute;top:8px;left:calc(50% + 7px);right:calc(-50% + 7px);height:2px;background:#34506a}
+.tl .s:last-child:after{display:none}
+.tl .s.d:before{background:var(--teal);border-color:var(--teal)} .tl .s.d:after{background:var(--teal)}
+.tl .s.n:before{background:var(--gold);border-color:var(--gold);box-shadow:0 0 10px var(--gold)} .tl .s.n{color:var(--gold);font-weight:700}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12.5px;margin-top:8px}
+.kv span{color:var(--mut)}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.btn{background:var(--panel2);border:1px solid #2a4660;color:var(--txt);font:700 12px "Segoe UI",sans-serif;padding:6px 11px;border-radius:3px;cursor:pointer}
+.btn:hover{border-color:var(--cy);color:var(--cy)}
+.btn.y{border-color:rgba(111,247,176,.6);color:var(--ok)} .btn.n{border-color:rgba(255,123,123,.55);color:var(--red)}
+.btn.g{border-color:rgba(224,181,74,.6);color:var(--gold)}
+.list{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+.list td{padding:6px 4px;border-top:1px solid rgba(29,51,70,.7)} .list td.r{text-align:right;font-family:Consolas,monospace}
+.confirm{border-color:rgba(224,181,74,.6)} .confirm:after{background:var(--gold);box-shadow:0 0 10px var(--gold)}
+.confirm h4{color:var(--gold)}
+/* bottom dock */
+.dock{position:fixed;left:0;right:0;bottom:0;height:118px;border-top:1px solid var(--line);background:#060b12;padding:12px 18px;display:flex;flex-direction:column;gap:10px;z-index:5}
+.sugg{display:flex;gap:8px;overflow:auto;white-space:nowrap}
+.sugg button{background:none;border:1px solid var(--line);color:var(--mut);border-radius:999px;padding:5px 12px;font:600 12px "Segoe UI",sans-serif;cursor:pointer}
+.sugg button:hover{color:var(--cy);border-color:var(--cy)}
+.cmd{display:flex;gap:10px;align-items:center}
+.mic{width:48px;height:48px;border-radius:50%;border:2px solid var(--teal);background:radial-gradient(circle,rgba(47,211,194,.25),transparent 70%);color:var(--teal);font-size:20px;cursor:pointer;flex:none}
+.mic.on{box-shadow:0 0 0 6px rgba(47,211,194,.15),0 0 24px var(--teal)}
+.cmd input{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);color:var(--txt);border-radius:3px;padding:12px 14px;font:15px "Segoe UI",sans-serif;outline:none}
+.cmd input:focus{border-color:var(--cy)}
+#wave{width:180px;height:40px;flex:none}
+.tag{position:fixed;top:54px;left:50%;transform:translateX(-50%);z-index:6;background:#2a1f05;border:1px solid var(--gold);color:var(--gold);font:700 11px Consolas,monospace;letter-spacing:.15em;padding:3px 10px;border-radius:3px}
+@media(max-width:1100px){.grid{grid-template-columns:1fr 360px}.col.left{display:none}}
+@media(max-width:760px){html,body{overflow:auto}.grid{position:static;grid-template-columns:1fr;padding-top:60px;padding-bottom:140px}#orb{max-height:40vh}#wave{display:none}.bar .chip:not(.live){display:none}}
+</style>
+</head>
+<body>
+<div class="tag">SAMPLE · DEMO DATA · NOTHING IS SAVED</div>
+<div class="bar">
+  <div class="logo">IRIS<small>COMMAND CENTER</small></div>
+  <span class="chip live">LISTENING · say "Iris…"</span>
+  <span class="sp"></span>
+  <span class="chip">Voice <b>Emma (UK)</b></span>
+  <span class="chip">Brain <b>31 notes</b></span>
+  <span class="chip">Data <b>local copy · 0 extra reads</b></span>
+  <span class="chip mono" id="clock">DOHA --:--</span>
+</div>
+
+<div class="grid">
+  <div class="col left">
+    <div class="pnl"><h4>Today · for you</h4>
+      <div class="stat" data-q="What's waiting for my approval?"><span>Waiting your approval</span><b class="w">7</b></div>
+      <div class="stat" data-q="Show new entries from today"><span>New entries today</span><b>12</b></div>
+      <div class="stat" data-q="Which invoices are on hold?"><span>On hold</span><b class="r">3</b></div>
+      <div class="stat" data-q="Transfers waiting for me"><span>Transfers waiting</span><b>2</b></div>
+      <div class="stat" data-q="What did Accounts pay this week?"><span>Paid this week</span><b>QAR 214k</b></div>
+    </div>
+    <div class="pnl"><h4>Talking about</h4>
+      <div class="ctx" id="ctx">Nothing yet. Say a PO, vendor or person.</div>
+    </div>
+    <div class="pnl" style="flex:1;min-height:0"><h4>Memory · last turns</h4>
+      <div class="mem" id="mem"><div><i>09:12</i> Brief: 7 approvals, 12 new entries</div><div><i>09:15</i> Reminder sent to Riaz · TRF-1295</div></div>
+    </div>
+  </div>
+
+  <div class="center">
+    <canvas id="orb" width="840" height="840"></canvas>
+    <div class="state" id="state">standing by</div>
+    <div class="said"><div class="you" id="you"></div><div class="iris" id="iris">Good evening, Irwin. Press ▶ Demo or type a question.</div></div>
+  </div>
+
+  <div class="col"><div class="cards" id="cards"></div></div>
+</div>
+
+<div class="dock">
+  <div class="sugg" id="sugg">
+    <button>▶ Demo</button>
+    <button>Anything for me today?</button>
+    <button>Where is PO 67486?</button>
+    <button>Remind Dil Kumar about the SRV</button>
+    <button>Mark INV-2291 For Approval to E.Ali</button>
+    <button>What can you do?</button>
+  </div>
+  <div class="cmd">
+    <button class="mic on" id="mic" title="Talk mode">🎙</button>
+    <input id="q" placeholder='Ask IRIS… e.g. "where is PO 67486"' autocomplete="off">
+    <canvas id="wave" width="360" height="80"></canvas>
+  </div>
+</div>
+
+<script>
+/* ---------- clock ---------- */
+function tick(){const d=new Date(Date.now()+(new Date().getTimezoneOffset()+180)*6e4);document.getElementById('clock').textContent='DOHA '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}tick();setInterval(tick,15e3);
+
+/* ---------- orb (rings + particles), colour by state ---------- */
+const PAL={idle:['#3fe0ff','#2fd3c2'],listen:['#2fd3c2','#3a7bd5'],think:['#a77bff','#e0b54a'],speak:['#e0b54a','#ff9d5c']};
+let STATE='idle',level=0;
+const oc=document.getElementById('orb'),o=oc.getContext('2d');
+const P=Array.from({length:140},()=>({a:Math.random()*6.283,r:.55+Math.random()*.4,s:(Math.random()-.5)*.006,z:Math.random()}));
+function orb(t){
+  const W=oc.width,c=W/2,R=W*.34,[c1,c2]=PAL[STATE];o.clearRect(0,0,W,W);
+  const tgt=STATE==='speak'?.55+.45*Math.abs(Math.sin(t/120)):STATE==='listen'?.25+.2*Math.abs(Math.sin(t/300)):STATE==='think'?.35:.12;level+=(tgt-level)*.12;
+  // glow core
+  let g=o.createRadialGradient(c,c,0,c,c,R*(.55+level*.25));g.addColorStop(0,c1+'ee');g.addColorStop(.45,c2+'66');g.addColorStop(1,'transparent');
+  o.fillStyle=g;o.beginPath();o.arc(c,c,R*.9,0,7);o.fill();
+  // rings
+  o.lineWidth=2;
+  for(let i=0;i<4;i++){const rr=R*(.72+i*.12),sp=(i%2?-1:1)*t/(2600+i*900),len=STATE==='think'?1.2:2.4+i*.6;
+    o.strokeStyle=(i%2?c2:c1)+(i?'99':'dd');o.beginPath();o.arc(c,c,rr,sp,sp+len);o.stroke();o.beginPath();o.arc(c,c,rr,sp+3.14,sp+3.14+len*.4);o.stroke();}
+  // ticks
+  o.strokeStyle=c1+'55';for(let k=0;k<72;k++){const a=k/72*6.283+t/9000,r1=R*1.16,r2=R*(k%6?1.19:1.24);o.beginPath();o.moveTo(c+Math.cos(a)*r1,c+Math.sin(a)*r1);o.lineTo(c+Math.cos(a)*r2,c+Math.sin(a)*r2);o.stroke();}
+  // voice ring
+  o.strokeStyle=c1;o.lineWidth=3;o.beginPath();
+  for(let k=0;k<=120;k++){const a=k/120*6.283,n=Math.sin(a*6+t/180)*Math.sin(a*3-t/260),r=R*.5*(1+n*level*.35);k?o.lineTo(c+Math.cos(a)*r,c+Math.sin(a)*r):o.moveTo(c+Math.cos(a)*r,c+Math.sin(a)*r)}o.stroke();
+  // particles
+  P.forEach(p=>{p.a+=p.s*(1+level*3);const r=R*p.r*(1+level*.15);o.fillStyle=(p.z>.5?c1:c2)+'aa';o.fillRect(c+Math.cos(p.a)*r,c+Math.sin(p.a)*r,2,2)});
+  // wave in dock
+  const wc=document.getElementById('wave'),w=wc.getContext('2d');w.clearRect(0,0,360,80);w.fillStyle=c1;
+  for(let k=0;k<36;k++){const h=4+Math.abs(Math.sin(k*.7+t/(STATE==='speak'?90:220)))*60*level;w.fillRect(k*10,40-h/2,5,h)}
+  requestAnimationFrame(orb);
+}
+requestAnimationFrame(orb);
+function setState(s){STATE=s;document.getElementById('state').textContent={idle:'standing by',listen:'listening',think:'thinking',speak:'speaking'}[s]}
+
+/* ---------- conversation ---------- */
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function type(text){const el=$('iris');el.innerHTML='';setState('speak');for(let i=0;i<text.length;i++){el.innerHTML=text.slice(0,i+1)+'<span class="cur"></span>';await sleep(16)}el.innerHTML=text;setState('idle')}
+function card(html,cls){const d=document.createElement('div');d.className='pnl card'+(cls?' '+cls:'');d.innerHTML=html;$('cards').prepend(d);return d}
+function mem(t){const d=document.createElement('div');const n=new Date();d.innerHTML='<i>'+String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')+'</i> '+t;$('mem').prepend(d)}
+const poCard=()=>`<h4>PO tracking</h4><div class="tt"><b>PO 67486 · Alfa Trading</b><small>site 170 · 2 invoices</small></div>
+ <div class="tl"><div class="s d">Entry</div><div class="s d">Site / SRV</div><div class="s n">CEO approval</div><div class="s">Accounts</div><div class="s">Paid</div></div>
+ <div class="kv"><span>INV-2291</span><div>QAR 18,400 · <b style="color:var(--gold)">For SRV</b> · with Dil Kumar · 4 days</div><span>INV-2302</span><div>QAR 6,150 · CEO Approval · with E.Ali · 1 day</div></div>
+ <div class="acts"><button class="btn">INV PDF</button><button class="btn">SRV PDF</button><button class="btn g" data-q="Remind Dil Kumar about the SRV">Remind Dil Kumar</button><button class="btn">Open in Records</button></div>`;
+const briefCard=()=>`<h4>Today's brief</h4><table class="list">
+ <tr><td>Waiting your approval</td><td class="r" style="color:var(--gold)">7 · QAR 96,240</td></tr>
+ <tr><td>New entries (Reception)</td><td class="r">12</td></tr>
+ <tr><td>On hold &gt; 7 days</td><td class="r" style="color:var(--red)">3</td></tr>
+ <tr><td>Transfer TRF-1295 → site 183</td><td class="r">Pending Admin</td></tr></table>
+ <div class="acts"><button class="btn g" data-q="What's waiting for my approval?">Show approvals</button><button class="btn">Batch the new entries</button></div>`;
+const confirmCard=(t)=>`<h4>Needs your yes</h4><div class="tt"><b>${t}</b></div><div class="kv"><span>Before</span><div>For SRV · Dil Kumar</div><span>After</span><div>For Approval · E.Ali</div><span>Note</span><div style="color:var(--gold)">No SRV attached yet</div></div>
+ <div class="acts"><button class="btn y" data-yes>Yes, do it</button><button class="btn n" data-no>No</button></div>`;
+const remindCard=()=>`<h4>Reminder</h4><div class="tt"><b>To Dil Kumar · PO 67486</b><small>with sound on his screen</small></div><div class="kv"><span>Message</span><div>"Please send the SRV for INV-2291 today."</div></div><div class="acts"><button class="btn y" data-sent>Send</button><button class="btn n" data-no>Cancel</button></div>`;
+const canCard=()=>`<h4>What I can do</h4><table class="list">
+ <tr><td>Find</td><td>PO, invoice, vendor, site, transfer — and where it is now</td></tr>
+ <tr><td>Brief</td><td>"Anything for me today?" — approvals, new entries, holds</td></tr>
+ <tr><td>Act</td><td>Change a status, remind someone, batch new entries — always asks yes / no first</td></tr>
+ <tr><td>Report</td><td>PO / vendor report on A4</td></tr>
+ <tr><td>Remember</td><td>"remind him", "the other one" — follows what we talk about</td></tr></table>`;
+let busy=false;
+async function ask(q){
+  if(busy)return;busy=true;$('you').textContent='You: '+q;$('q').value='';setState('think');await sleep(700);
+  const s=q.toLowerCase();
+  if(/po\s*67486|where is po/.test(s)){card(poCard());$('ctx').innerHTML='PO <b>67486</b> · Alfa Trading · site 170<br>"remind him" = <b>Dil Kumar</b>';mem('PO 67486 → 2 invoices');await type('PO 67486 from Alfa Trading has two invoices. The big one, 18,400, is still waiting for the SRV from Dil Kumar — four days now.');}
+  else if(/today|anything|brief|approval/.test(s)){card(briefCard());mem('Brief');await type('Seven invoices are waiting for your approval, ninety-six thousand in total. Three have been on hold for more than a week.');}
+  else if(/remind/.test(s)){card(remindCard());await type('I wrote a reminder for Dil Kumar. Shall I send it?');}
+  else if(/mark|for approval/.test(s)){card(confirmCard('INV-2291 → For Approval (E.Ali)'),'confirm');await type('This one has no SRV yet. Do you still want to send it for approval to E.Ali? Yes or no?');}
+  else if(/what can you/.test(s)){card(canCard());await type('Here is what I can do. Tap any line to try it.');}
+  else{await type('In the real IRIS this goes to the brain and the AI. In this sample, try one of the buttons below.');}
+  busy=false;
+}
+async function demo(){for(const q of ['Anything for me today?','Where is PO 67486?','Remind Dil Kumar about the SRV']){$('you').textContent='';setState('listen');await sleep(1300);await ask(q);await sleep(1600)}}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button,[data-q]');if(!b)return;
+  if(b.closest('#sugg')){b.textContent.startsWith('▶')?demo():ask(b.textContent);return}
+  if(b.dataset.q){ask(b.dataset.q);return}
+  if(b.hasAttribute('data-yes')){b.closest('.card').querySelector('.acts').innerHTML='<span style="color:var(--ok)">✓ Done · written in the history</span>';mem('INV-2291 → For Approval');type('Done. E.Ali has it now.');return}
+  if(b.hasAttribute('data-sent')){b.closest('.card').querySelector('.acts').innerHTML='<span style="color:var(--ok)">✓ Sent · waiting for his answer</span>';mem('Reminder sent to Dil Kumar');type('Sent. I will tell you when he answers.');return}
+  if(b.hasAttribute('data-no')){b.closest('.card').remove();type('Okay, nothing changed.');return}
+  if(b.id==='mic'){b.classList.toggle('on');setState(b.classList.contains('on')?'listen':'idle');setTimeout(()=>STATE==='listen'&&setState('idle'),1500)}
+});
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.value.trim())ask(e.target.value.trim())});
+</script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IBA Information — staff sample</title>
+<style>
+:root{--bg:#0b1018;--win:#0e1218;--line:rgba(255,255,255,.12);--txt:#EEF2FA;--mut:#9DA8BD;--gold:#E0B04F;--teal:#7FE3D6;--red:#ff9b9b}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(1200px 600px at 50% -10%,#1b2a3d,#0b1018 60%);color:var(--txt);font:14px/1.45 Inter,"Segoe UI",Arial,sans-serif;padding:16px}
+.top{max-width:1060px;margin:0 auto 12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.top h1{font-size:15px;margin:0;color:var(--gold)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.seg button{background:none;border:0;color:var(--mut);font:700 12.5px Inter,sans-serif;padding:7px 13px;cursor:pointer}
+.seg button.on{background:var(--gold);color:#1B2030}
+.lbl{color:var(--mut);font-size:12px;margin-right:6px}
+.win{max-width:1060px;margin:0 auto;background:var(--win);border:1px solid rgba(227,201,138,.35);border-radius:18px;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.55)}
+.head{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,rgba(224,176,79,.14),transparent)}
+.bot{width:46px;height:46px;border-radius:50%;background:#F5F5F7;display:grid;place-items:center;flex:none;box-shadow:0 0 0 3px rgba(224,176,79,.55)}
+.bot i{width:31px;height:21px;border-radius:7px;background:#131826;display:flex;align-items:center;justify-content:center;gap:5px}
+.bot i b{width:6px;height:6px;border-radius:50%;background:var(--gold)}
+.t{flex:1;min-width:0}.t b{display:block;font-size:16px}.t span{color:var(--mut);font-size:12px}
+.who{font-size:12px;color:var(--teal);border:1px solid rgba(127,227,214,.4);border-radius:999px;padding:3px 10px;white-space:nowrap}
+form{display:flex;gap:8px;padding:12px 14px 6px;flex-wrap:wrap}
+form input{flex:1 1 220px;min-width:0;background:#171c24;border:1px solid var(--line);color:var(--txt);border-radius:11px;padding:10px 12px;font:600 14px Inter,sans-serif}
+.b{border:1px solid rgba(255,255,255,.18);border-radius:11px;background:#1b212b;color:var(--txt);font:800 13px Inter,sans-serif;padding:9px 14px;cursor:pointer}
+.b.go{background:var(--gold);color:#1B2030;border:0}
+.b.trf{border-color:rgba(224,176,79,.55);color:#F3DDA8}
+.status{padding:2px 14px 10px;color:var(--mut);font-size:12.5px}
+.folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;padding:0 14px 12px}
+.fold{position:relative;border-radius:12px;padding:16px 12px 12px;background:#151b24;border:1px solid var(--line);cursor:pointer;text-align:left;color:var(--txt)}
+.fold:before{content:"";position:absolute;left:12px;top:-7px;width:58px;height:12px;border-radius:6px 6px 0 0;background:var(--c)}
+.fold{border-top:3px solid var(--c)}
+.fold.on{outline:2px solid var(--gold)}
+.fold b{display:block}.fold small{color:var(--mut)}.fold .n{float:right;font-weight:800;color:var(--c)}
+.list{margin:0 14px 14px;border:1px solid var(--line);border-radius:12px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{background:#0b0e13;color:#E3C98A;text-align:left;padding:8px;position:sticky;top:0}
+td{padding:8px;border-top:1px solid rgba(255,255,255,.07);background:#12161d;vertical-align:middle}
+.pill{display:inline-block;border:1px solid rgba(255,255,255,.2);border-radius:99px;padding:1px 8px;font-size:11.5px}
+.mini{border:1px solid rgba(255,255,255,.18);background:#1b212b;color:var(--txt);border-radius:8px;padding:3px 8px;font:700 11.5px Inter,sans-serif;margin:1px;cursor:pointer}
+.mini.ask{border-color:rgba(224,176,79,.55);color:#F3DDA8}
+.mini.off{opacity:.35;cursor:not-allowed;text-decoration:line-through}
+.notes{max-width:1060px;margin:14px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{background:#101620;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.card h3{margin:0 0 6px;font-size:13.5px;color:var(--gold)}
+.card ul{margin:0;padding-left:18px;color:#D6DEEA}.card li{margin:3px 0}
+.yes{color:var(--teal)}.no{color:var(--red)}
+.hide{display:none!important}
+@media(max-width:720px){.notes{grid-template-columns:1fr}.who{display:none}}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>SAMPLE ONLY — IBA Information for staff (no real data, nothing saved)</h1>
+  <div>
+    <span class="lbl">Preview as</span>
+    <span class="seg" id="as"><button data-as="sa">Super Admin (today)</button><button data-as="staff" class="on">Staff user (new)</button></span>
+    <span class="lbl" style="margin-left:10px">Staff sees</span>
+    <span class="seg" id="scope"><button data-sc="mine" class="on">My sites + my items</button><button data-sc="all">Everything</button></span>
+  </div>
+</div>
+
+<div class="win">
+  <div class="head">
+    <div class="bot"><i><b></b><b></b></i></div>
+    <div class="t"><b>IBA Information</b><span id="sub">Ask me where an invoice or transfer is: vendor, PO, invoice no., site or TRF-…</span></div>
+    <span class="who" id="who">Dil Kumar · Site DC · sites 170, 183</span>
+  </div>
+  <form onsubmit="return false"><input value="alfa trading" aria-label="Search"><button class="b trf" id="trfBtn">Fix transfer</button><button class="b">Clear</button><button class="b go">Search</button></form>
+  <div class="status" id="status"></div>
+  <div class="folders" id="folders"></div>
+  <div class="list"><table><thead><tr><th>PO</th><th>Invoice</th><th>Site</th><th>Amount</th><th>Status</th><th>Who has it</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div>
+</div>
+
+<div class="notes">
+  <div class="card"><h3>What a staff user can do (proposal)</h3><ul id="can"></ul></div>
+  <div class="card"><h3>How they open it</h3><ul>
+    <li><b>From the office:</b> click the info robot in the middle of the hall. Today staff (guest office) only get "type in Search my work"; this opens the same window instead.</li>
+    <li><b>Without the office:</b> optional "IBA Information" button in the menu for people you tick in <b>Skill access</b> (new row "IBA Information").</li>
+    <li>No new Firebase reads: it searches the invoice copy the app already loaded for that user.</li>
+  </ul></div>
+</div>
+
+<script>
+const ROWS=[
+ {po:'67486',inv:'INV-2291',site:'170',amt:'QAR 18,400',st:'For SRV',dept:'qs',who:'Dil Kumar',mine:1},
+ {po:'67486',inv:'INV-2302',site:'170',amt:'QAR 6,150',st:'CEO Approval',dept:'mgmt',who:'E.Ali',mine:1},
+ {po:'67512',inv:'INV-2310',site:'183',amt:'QAR 42,000',st:'New entry',dept:'rec',who:'Reception',mine:1},
+ {po:'67390',inv:'INV-2177',site:'183',amt:'QAR 9,870',st:'Paid',dept:'acc',who:'Accounts',mine:1},
+ {po:'67601',inv:'INV-2334',site:'175',amt:'QAR 27,300',st:'For Approval',dept:'me',who:'Irwin',mine:0},
+ {po:'67044',inv:'INV-2105',site:'M18',amt:'QAR 3,200',st:'With Accounts',dept:'acc',who:'Accounts',mine:0},
+ {po:'67622',inv:'INV-2341',site:'175',amt:'QAR 11,050',st:'Report',dept:'qs',who:'Riaz',mine:0}];
+const DEPTS=[['rec','Reception','New entries','#9FD7E0'],['qs','QS / Site','For SRV · Report · On hold','#F3D48F'],['mgmt','Management','CEO Approval · In Process','#F2B8A0'],['me','IRWIN','Your desk · For Approval','#C9B6FF'],['acc','Accounts','With Accounts · Paid','#A8E6C4']];
+let AS='staff',SC='mine',DEP='';
+function vis(){return ROWS.filter(r=>AS==='sa'||SC==='all'||r.mine)}
+function draw(){
+  const v=vis(),staff=AS==='staff';
+  document.getElementById('who').classList.toggle('hide',!staff);
+  document.getElementById('trfBtn').classList.toggle('hide',staff);
+  document.getElementById('status').innerHTML=`Found <b>${v.length}</b> invoice${v.length===1?'':'s'} for "alfa trading"`+(staff&&SC==='mine'?' <span style="color:#7FE3D6">· only your sites (170, 183) and invoices where you are named</span>':'');
+  const f=document.getElementById('folders');
+  f.innerHTML=DEPTS.map(([id,n,s,c])=>{const k=v.filter(r=>r.dept===id).length;if(!k)return'';const name=staff&&id==='me'?'Management desk':n;return `<button class="fold${DEP===id?' on':''}" style="--c:${c}" data-d="${id}"><span class="n">${k}</span><b>${name}</b><small>${staff&&id==='me'?'For Approval':s}</small></button>`}).join('');
+  const rows=v.filter(r=>!DEP||r.dept===DEP);
+  document.getElementById('rows').innerHTML=rows.map(r=>`<tr><td><b>${r.po}</b></td><td>${r.inv}</td><td>${r.site}</td><td>${staff&&SC==='mine'&&!r.mine?'—':r.amt}</td><td><span class="pill">${r.st}</span></td><td>${r.who}</td><td>`+
+   `<button class="mini">INV</button><button class="mini">SRV</button>`+
+   (staff?`<button class="mini off" title="LPO stays with the people who already have it">LPO</button><button class="mini ask">Remind</button><button class="mini off" title="Super Admin only">Do this now</button>`
+         :`<button class="mini">LPO</button><button class="mini ask">Remind</button><button class="mini ask">Do this now</button><button class="mini">Open</button>`)+`</td></tr>`).join('');
+  const Y=t=>`<li class="yes">✓ ${t}</li>`,N=t=>`<li class="no">✗ ${t}</li>`;
+  document.getElementById('can').innerHTML=staff?[
+    Y('Search by vendor, PO, invoice no., site and see which department has it and who'),
+    Y(SC==='mine'?'See only invoices of their own sites + ones where they are named':'See every invoice (all sites)'),
+    Y('Preview INV / SRV PDF'),
+    Y('Send a Remind (normal reminder card) to the person who has it'),
+    Y('Search transfers (TRF-…) and see the step and who it waits for'),
+    N('Do this now (urgent card) — Super Admin only'),
+    N('Fix transfer, LPO, Open in Invoice Records — unless they already have that button'),
+    N('Bots, Rina, office setup')].join(''):[
+    Y('Everything as today: all records, Remind + Do this now, Fix transfer, LPO, Open')].join('');
+}
+document.addEventListener('click',e=>{
+  const a=e.target.closest('[data-as]'),s=e.target.closest('[data-sc]'),d=e.target.closest('[data-d]');
+  if(a){AS=a.dataset.as;document.querySelectorAll('#as button').forEach(b=>b.classList.toggle('on',b===a));DEP='';draw()}
+  if(s){SC=s.dataset.sc;document.querySelectorAll('#scope button').forEach(b=>b.classList.toggle('on',b===s));DEP='';draw()}
+  if(d){DEP=DEP===d.dataset.d?'':d.dataset.d;draw()}
+});
+draw();
+</script>
+</body>
+</html>
