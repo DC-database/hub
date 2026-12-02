@@ -8,7 +8,7 @@
    the buttons they already have, search and chat. No bots, no setup, no extra Firebase reads. */
 (function () {
     'use strict';
-    var V = '18.0.0-p233', loading = null;
+    var V = '18.0.0-p235', loading = null;
     window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'iba_office', name: 'IBA Office (guest)', group: 'Office',
         desc: 'Who sees the Office menu. They get their own desk only: their tasks and transfers, the buttons they already have, INV / SRV in the side panel. No bots.', built: 'Only the Super Admin' },
         // p176: who may type "PO report N" / "Vendor report X" in the office (no rule = CEO, COO, Managing Director, Finance by Position)
@@ -60,44 +60,28 @@
     }
     function openDesk() { if (!allowed()) return Promise.resolve(); return loadDesk().then(function () { if (window.ibaDesk) window.ibaDesk.open({ inOffice: false }); }); }
     window.ibaDeskOpen = openDesk;
+    let openingOffice = false;
+    window.ibaOfficeCanOpen = allowed;
     function openOffice() {
-        if (!allowed()) return;
-        var b = document.getElementById('iba-office-nav'); if (b) b.disabled = true;
+        if (!allowed() || openingOffice) return;
+        openingOffice = true;
         loadDesk().catch(function () {});
-        load().then(function () { if (window.ibaDesk) try { window.ibaDesk.close(); } catch (_) {} if (window.ibaOffice) window.ibaOffice.open(); })
-            .catch(function (e) { console.warn('Office: could not load', e); })
-            .then(function () { if (b) b.disabled = false; });
+        load().then(function () {
+            if (!allowed()) return;
+            if (window.ibaDesk) try { window.ibaDesk.close(); } catch (_) {}
+            return window.ibaOffice?.open();
+        }).catch(function (e) { console.warn('Office: could not load', e); })
+          .finally(function () { openingOffice = false; });
     }
     function paint() {
-        var ok = allowed();
-        var button = document.getElementById('iba-office-nav');
-        if (!button && ok) {
-            var settings = document.querySelector('#wd-settings .settings-hero');
-            if (settings) {
-                button = document.createElement('button');
-                button.id = 'iba-office-nav';
-                button.type = 'button';
-                button.className = 'secondary-btn';
-                button.textContent = 'AI Office Beta';
-                button.title = 'Open AI Office (Ctrl+Alt+O)';
-                button.setAttribute('aria-keyshortcuts', 'Control+Alt+O Alt+Shift+O');
-                button.addEventListener('click', openOffice);
-                settings.appendChild(button);
-            }
-        }
-        if (button) {
-            button.hidden = !ok;
-            button.style.display = ok ? '' : 'none';
-        }
-        if (!ok && window.ibaOffice) window.ibaOffice.close();
+        if (!allowed() && window.ibaOffice) window.ibaOffice.close();
     }
     window.addEventListener('keydown', function (event) {
         const letterO = event.code === 'KeyO' || String(event.key || '').toLowerCase() === 'o';
         const shortcut = event.altKey && (event.ctrlKey !== event.shiftKey);
         if (!letterO || !shortcut || event.defaultPrevented || event.metaKey || event.repeat ||
             event.isComposing || !allowed() || document.querySelector('dialog[open]') ||
-            document.getElementById('iba-office')?.matches(':not([hidden])') ||
-            document.getElementById('iba-office-nav')?.disabled) return;
+            document.getElementById('iba-office')?.matches(':not([hidden])') || openingOffice) return;
         event.preventDefault();
         openOffice();
     }, true);

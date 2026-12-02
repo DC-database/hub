@@ -10,7 +10,7 @@
  */
 (function () {
     'use strict';
-    const VERSION = '18.0.0-p126';
+    const VERSION = '18.0.0-p235';
     const $ = (id) => document.getElementById(id);
     const txt = (id) => (($(id) || {}).textContent || '');
     const GROUPS = [
@@ -32,6 +32,8 @@
         { id: 'dash', g: 'me', label: 'Dashboard', sub: 'Refresh numbers, chart or cards', ic: 'chart', cards: ['#iba-dash-tools', '#iba-d2-settings-card'] },
         { id: 'apps', g: 'me', label: 'Install on phone', sub: 'Scan the QR with your phone or tablet', ic: 'phone', cards: ['#iba-app-qr-card'],
             state: () => (window.ibaApp && window.ibaApp.gateOn && document.body.classList.contains('iba-is-super-admin')) ? (window.ibaApp.gateOn() ? ['App required on PC', 'g'] : ['Tabs allowed', 'r']) : ['QR code'] },
+        { id: 'office', g: 'me', label: 'AI Office Beta', sub: 'Open AI Office · Ctrl+Alt+O', ic: 'office',
+            cards: [], available: () => window.ibaOfficeCanOpen?.() === true, action: () => window.ibaOfficeOpen?.() },
         { id: 'version', g: 'me', label: 'System version', sub: 'Which patch this page runs', ic: 'info', cards: ['#iba-ver-card'],
             state: () => window.IBA_PATCH ? ['Patch ' + window.IBA_PATCH] : null },
         { id: 'pwd', g: 'super', label: 'Passwords', sub: 'Clear, temporary, forgot requests', ic: 'key', cards: ['#iba-pwd-settings-card'],
@@ -51,6 +53,7 @@
         { id: 'bgopen', g: 'super', label: 'Backgrounds & opening', sub: 'Photos and sign-in animation for everyone', ic: 'play', cards: ['#iba-shell-bg-settings', '#iba-login-opening-settings'] }
     ];
     const ICON = {
+        office: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h1m4 0h1M9 11h1m4 0h1M9 15h1m4 0h1m-4 6v-3h2v3"/>',
         user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
         info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
         sound: '<path d="M4 10v4h4l5 4V6L8 10H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/>',
@@ -212,6 +215,11 @@ ${S} .settings-message-line:empty, ${S} .error-message:empty{display:none !impor
         return null;
     }
     function openWin(id) {
+        const action = ITEMS.find(item => item.id === id && item.action);
+        if (action) {
+            if (action.available()) { closeWin(); action.action(); }
+            return;
+        }
         const b = directBtn(id);
         if (b) { if (open) { open = null; paint(); } b.click(); return; }
         open = id; paint(); const sec = $('wd-settings'); if (sec) sec.scrollTop = 0;
@@ -227,7 +235,7 @@ ${S} .settings-message-line:empty, ${S} .error-message:empty{display:none !impor
         if (sec.classList.contains('hidden') && paints > 1) return; // p130: nothing to draw while Settings is closed
         const list = blocksOf(sec);
         const shown = roleShown(list);
-        const items = ITEMS.map((it) => Object.assign({}, it, { els: [], vis: false, n: 0 }));
+        const items = ITEMS.map((it) => Object.assign({}, it, { els: [], vis: it.available?.() === true, n: 0 }));
         const byId = {}; items.forEach((it) => { byId[it.id] = it; });
         list.forEach((el) => {
             let id = itemOf(el);
