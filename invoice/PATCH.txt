@@ -7,6 +7,7 @@ The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
   The Information robot wanders the whole office (route around walls and furniture, pauses, then a new spot)
   instead of circling the info desk. Click-to-walk no longer stops at a wall: the avatar slides along it, re-plans
   the route or side-steps, and only gives up after 6 tries ("I got stuck on the way").
+  249b: neither the avatar nor the robot ever steps into a wall or furniture (no walking through like a ghost).
   Files: js/iba-office-real.js, js/iba-office-boot.js, index.html, PATCH.txt
 
 18.0.0 patch 248 (02-Dec-2026)

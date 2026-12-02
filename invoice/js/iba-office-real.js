@@ -1537,13 +1537,6 @@ function makeRobot() {
 // around for a few seconds, then picks the next spot. If something blocks it, it slides or plans again.
 const roam = { x: 2.8, z: HZ, path: null, wait: 1.5, last: 0, heading: 0, tries: 0 };
 function roamPickGoal() {
-  if (!canWalkReal(roam.x, roam.z)) { // standing in a blocked spot: step to the nearest free one first
-    for (let r = .2; r < 3; r += .2) for (let a = 0; a < 6.28; a += .5) {
-      const fx = roam.x + Math.cos(a) * r, fz = roam.z + Math.sin(a) * r;
-      if (canWalkReal(fx, fz)) return [[fx, fz]];
-    }
-    return null;
-  }
   for (let i = 0; i < 40; i++) {
     const gx = (Math.random() * 2 - 1) * (BX - 1.2), gz = (Math.random() * 2 - 1) * (BZ - 1.2);
     if (Math.hypot(gx - roam.x, gz - roam.z) < 4 || !canWalkReal(gx, gz)) continue;
@@ -1554,6 +1547,13 @@ function roamPickGoal() {
 }
 function stepInformationRobot(time) {
   const dt = Math.min(.05, Math.max(0, time - (roam.last || time))); roam.last = time;
+  if (time > 0 && !canWalkReal(roam.x, roam.z)) { // e.g. furniture moved onto it in Build mode: nudge out a few cm, same side
+    let best = null;
+    for (let r = .05; r <= .6 && !best; r += .05) for (let a = 0; a < 6.28; a += .4) {
+      const fx = roam.x + Math.cos(a) * r, fz = roam.z + Math.sin(a) * r; if (canWalkReal(fx, fz)) { best = [fx, fz]; break; }
+    }
+    if (best) { roam.x = best[0]; roam.z = best[1]; roam.path = null; }
+  }
   let moving = false;
   if (roam.wait > 0) roam.wait -= dt;
   else if (!roam.path || !roam.path.length) { roam.path = roamPickGoal(); if (!roam.path) roam.wait = .8; }
@@ -1562,7 +1562,7 @@ function stepInformationRobot(time) {
     if (d <= step) { roam.x = gx; roam.z = gz; roam.path.shift(); if (!roam.path.length) { roam.path = null; roam.wait = 2.5 + Math.random() * 4; } }
     else {
       const nx = roam.x + dx / d * step, nz = roam.z + dz / d * step;
-      if (canWalkReal(nx, nz) || !canWalkReal(roam.x, roam.z)) { roam.x = nx; roam.z = nz; } // (already inside something: walk out)
+      if (canWalkReal(nx, nz)) { roam.x = nx; roam.z = nz; } // never steps into a wall or furniture
       else if (canWalkReal(nx, roam.z)) roam.x = nx;
       else if (canWalkReal(roam.x, nz)) roam.z = nz;
       else { roam.path = null; roam.wait = .4; } // bumped: plan a new route next time
