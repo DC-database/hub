@@ -1174,7 +1174,7 @@ function onUp(e) { touchUp(e); if (BLD && bldUp(e)) return; if (!drag) return; c
   raycaster.setFromCamera(pointer, camera); const hit = raycaster.intersectObjects(pickables, false).find((h) => { let o = h.object; while (o) { if (o.visible === false && !o.userData.hit) return false; o = o.parent; } return true; });
   if (!hit) { const g = groundAt(e); if (!g) return; const s = window.ibaOffice3DState(); const tx = Math.floor(g.x + GX2), ty = Math.floor(g.z + GY2); if (tx < 0 || ty < 0 || tx >= GWD || ty >= GHT) return;
     const room = roomOf(s, tx, ty); if (!room) return; if (focusRoom === room.id) return; focusRoom = room.id; pan.x = pan.z = 0; zoomMul = 1; return; } // click a room = zoom into it
-  const q = hit.object.userData.hit; if (q.type === 'kiosk') { if (window.ibaOffice3DSelectKiosk) window.ibaOffice3DSelectKiosk(); return; } if (q.type === 'cab') window.ibaOffice3DSelectCab(q.id); else window.ibaOffice3DSelectPerson(q.name); }
+  const q = hit.object.userData.hit; if (q.type === 'kiosk') { if (window.ibaOffice3DSelectKiosk) window.ibaOffice3DSelectKiosk(); return; } if (q.type === 'cab') window.ibaOffice3DSelectCab(q.id); else window.ibaOffice3DSelectPerson(q.name, e.clientX, e.clientY); }
 const groundPlane = new T.Plane(new T.Vector3(0, 1, 0), 0);
 function groundAt(e) { const r = renderer.domElement.getBoundingClientRect(); pointer.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); raycaster.setFromCamera(pointer, camera); const v = new T.Vector3(); return raycaster.ray.intersectPlane(groundPlane, v) ? v : null; }
 // wheel = zoom in / out toward the mouse (the point under the mouse stays put)

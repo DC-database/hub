@@ -2054,9 +2054,9 @@ function makeFor(ap) {
   const lab = document.createElement('div'); lab.className = 'tag' + (bot ? ' bot' : ap.me ? ' you' : ''); lab.innerHTML = '<i></i>' + esc(ap.me ? (ap.name || 'You') : bot ? ap.name + ' · Bot' : ap.name); labelsEl.appendChild(lab);
   lab.setAttribute('role', 'button');
   lab.tabIndex = 0;
-  lab.addEventListener('click', () => selectRealPerson(ap.name));
+  lab.addEventListener('click', event => selectRealPerson(ap.name, event));
   lab.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectRealPerson(ap.name); }
+    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectRealPerson(ap.name, event); }
   });
   const a = { p, lab, seat: null, mode: '', ph: Math.random() * 6, bub: null, bubT: '' }; ACT.set(ap, a); return a;
 }
@@ -2449,10 +2449,13 @@ function ownsMonitor(monitor) {
   const seat = ACT.get(me)?.seat?.s;
   return !!seat?.drawer && seat.drawer.distanceTo(monitor.monitorPosition) < 1.1;
 }
-function selectRealPerson(name) {
-  const office = document.getElementById('iba-office');
-  if (office?.classList.contains('iba-real-tuck')) office.querySelector('.iba-real-panel-tab')?.click();
-  window.ibaOffice3DSelectPerson?.(name);
+function selectRealPerson(name, event) {
+  if (event?.type === 'pointerup' || (event?.type === 'click' && event.detail)) {
+    window.ibaOffice3DSelectPerson?.(name, event.clientX, event.clientY);
+    return;
+  }
+  const badge = event?.currentTarget?.getBoundingClientRect();
+  window.ibaOffice3DSelectPerson?.(name, badge && badge.left + badge.width / 2, badge && badge.top + badge.height / 2);
 }
 function onPick(e, wheel = false) {
   const hits = hitsAt(e);
@@ -2463,6 +2466,7 @@ function onPick(e, wheel = false) {
     if (hit && !wheel) selectRealFurniture(movable.find((item) => item.group === hit.object.parent));
     return true;
   }
+  if (!wheel && h?.object.userData.person === myRealAvatar()?.name && h?.object.userData.person) return true;
   if (!wheel) {
     const fixture = pick.intersectObjects(interactionHits, false)[0];
     const firstHit = !h || (!h.object.userData.monitorOwner && fixture?.distance < h.distance);
@@ -2491,7 +2495,8 @@ function onPick(e, wheel = false) {
   }
   if (u.person === 'Info robot') { window.ibaOffice3DSelectKiosk && window.ibaOffice3DSelectKiosk(); return true; }
   if (u.person) {
-    if (!wheel || !window.ibaOfficeWheel?.(u.person, e.clientX, e.clientY)) selectRealPerson(u.person);
+    if (wheel) window.ibaOfficeWheel?.(u.person, e.clientX, e.clientY);
+    else selectRealPerson(u.person, e);
     return true;
   }
   return false;

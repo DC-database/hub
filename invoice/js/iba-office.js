@@ -1186,7 +1186,7 @@ function pick(ev) {
   return c ? { cab: c } : null;
 }
 cv.addEventListener('mousemove', (e) => { cv.style.cursor = pick(e) ? 'pointer' : 'default'; });
-cv.addEventListener('click', (e) => { const h = pick(e); if (!h) return; if (h.person) openPerson(h.person); else openCab(h.cab); });
+cv.addEventListener('click', (e) => { const h = pick(e); if (!h) return; if (h.person) window.ibaOffice3DSelectPerson?.(h.person.name, e.clientX, e.clientY); else openCab(h.cab); });
 cv.addEventListener('wheel', (e) => { e.preventDefault(); zoom = Math.max(0, Math.min(1, zoom - (e.deltaY > 0 ? .12 : -.12))); }, { passive: false });
 // ---------- bots ----------
 async function busy(b, fn) { b.busy = true; b.idleCancel = true; try { await fn(); } finally { b.busy = false; } }
@@ -4210,7 +4210,12 @@ function openLoungeJukebox() {
   window.addEventListener('resize', clampPosition, { signal: lifetime.signal });
 }
 window.ibaOffice3DSelectCab = (id) => { if (id === 'lounge-jukebox') return openLoungeJukebox(); if (id === 'hafiz-drawer') return openHafizDrawer(); const c = CABS.find((q) => q.id === id); if (c) openCab(c); };
-window.ibaOffice3DSelectPerson = (name) => { const p = people.find((q) => q.name === name); if (p) openPerson(p); };
+window.ibaOffice3DSelectPerson = (name, x, y) => {
+  const p = people.find(q => q.name === name);
+  if (!p || p.me) return;
+  if (Number.isFinite(x) && Number.isFinite(y) && window.ibaOfficeWheel?.(name, x, y)) return;
+  openPerson(p);
+};
 window.ibaOffice3DSetZoom = (value) => { zoom = Math.max(0, Math.min(1, Number(value) || 0)); };
 // 18.0.0 patch 155: a short summary for the phone "My office" card (filled once the office has been opened)
 function summary() { return { at: loadedAt || 0, open: !root.hidden, cabs: CABS.map((c, i) => ({ id: c.id, title: c.title, n: (cabN && cabN[i]) || 0 })), bots: BOTS.map((b) => ({ name: b.name, status: b.status || b.role })) }; }
