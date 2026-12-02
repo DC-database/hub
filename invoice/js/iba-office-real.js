@@ -666,7 +666,12 @@ function monitor(xf, k = 0, wide = .56, owner) {
 }
 function keyboard(xf) { xf.box(.42, .018, .14, M.blackPlastic, 0, .765, 0, .004); xf.box(.07, .02, .1, M.blackPlastic, .3, .765, 0, .01); }
 function papers(xf, n = 3) { for (let i = 0; i < n; i++) xf.at((rnd() - .5) * .2, 0, (rnd() - .5) * .1, (rnd() - .5) * .4).box(.21, .01 + i * .004, .297, M.paperW, 0, .765, 0); }
+const interactionTargets = [];
+function registerInteraction(kind, xf, width, height, depth) {
+  interactionTargets.push({ kind, xf, width, height, depth });
+}
 function officeChair(xf, leather = false) {
+  registerInteraction('seat', xf, .57, .88, .55);
   const seatM = leather ? M.leatherDark : M.mesh;
   for (let i = 0; i < 5; i++) { const a = i * TAU / 5; const l = xf.at(0, 0, 0, a); l.box(.04, .035, .32, M.chrome, 0, .07, .16); l.cyl(.025, .025, .05, M.blackPlastic, 0, 0, .31, 10); }
   xf.cyl(.025, .025, .34, M.chrome, 0, .09, 0, 12);
@@ -674,16 +679,16 @@ function officeChair(xf, leather = false) {
   const back = xf.at(0, 0, -.24).rot(-.12, 0, 0); back.box(.46, leather ? .7 : .58, .06, seatM, 0, .5, 0, .03);
   for (const sx of [-1, 1]) { xf.box(.03, .2, .03, M.metalDark, sx * .25, .45, -.02); xf.box(.06, .025, .26, M.blackPlastic, sx * .25, .64, 0, .01); }
 }
-function guestChair(xf, mat = M.leather) {
+function guestChair(xf, mat = M.leather) { registerInteraction('seat', xf, .52, .93, .53);
   xf.box(.5, .07, .5, mat, 0, .42, 0, .03); xf.at(0, 0, -.23).rot(-.1, 0, 0).box(.48, .5, .06, mat, 0, .45, 0, .03);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) xf.box(.025, .42, .025, M.brass, sx * .21, 0, sz * .21);
 }
-function armchair(xf, mat = M.leather) {
+function armchair(xf, mat = M.leather) { registerInteraction('seat', xf, .82, .92, .78);
   xf.box(.82, .38, .78, mat, 0, .06, 0, .06); xf.box(.62, .14, .62, mat, 0, .42, .06, .05);
   xf.box(.82, .5, .16, mat, 0, .42, -.31, .06); for (const sx of [-1, 1]) xf.box(.14, .3, .78, mat, sx * .34, .42, 0, .05);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) xf.box(.04, .06, .04, M.walnut, sx * .35, 0, sz * .33);
 }
-function sofa(xf, w = 2.1, mat = M.fabric) {
+function sofa(xf, w = 2.1, mat = M.fabric) { registerInteraction('seat', xf, w, .94, .9);
   xf.box(w, .36, .9, mat, 0, .08, 0, .06); for (let i = 0; i < 3; i++) xf.box(w / 3 - .06, .14, .7, mat, -w / 3 + i * w / 3, .44, .08, .05);
   xf.box(w, .5, .2, mat, 0, .44, -.35, .07); for (const sx of [-1, 1]) xf.box(.18, .28, .9, mat, sx * (w / 2 - .09), .44, 0, .06);
   for (const sx of [-1, 1]) xf.box(.05, .08, .05, M.metalDark, sx * (w / 2 - .1), 0, .3);
@@ -729,8 +734,8 @@ function floorLamp(xf, light = true) {
   xf.cyl(.2, .24, .3, M.shade, 0, 1.35, 0, 28, true); lampLights.push({ p: xf.world(0, 1.45, 0), big: true, light });
 }
 function deskLamp(xf, x, z) { const l = xf.at(x, .765, z); l.cyl(.07, .07, .015, M.brass, 0, 0, 0, 16); l.cyl(.008, .008, .34, M.brass, 0, 0, 0, 6); l.cyl(.09, .12, .14, M.shade, 0, .3, 0, 20, true); lampLights.push({ p: l.world(0, .37, 0), big: false }); }
-function wcPan(xf) { xf.box(.38, .4, .5, M.ceramicW, 0, 0, .05, .12); xf.box(.4, .05, .48, M.ceramicW, 0, .4, .05, .02); xf.box(.42, .38, .17, M.ceramicW, 0, .4, -.25, .04); }
-function basin(xf) { xf.box(.55, .85, .45, M.walnut, 0, 0, 0, .01); xf.cyl(.18, .14, .1, M.ceramicW, 0, .85, 0, 24); xf.box(.5, .7, .02, M.chrome, 0, 1.15, -.22); }
+function wcPan(xf) { registerInteraction('toilet', xf, .43, .65, .65); xf.box(.38, .4, .5, M.ceramicW, 0, 0, .05, .12); xf.box(.4, .05, .48, M.ceramicW, 0, .4, .05, .02); xf.box(.42, .38, .17, M.ceramicW, 0, .4, -.25, .04); }
+function basin(xf) { registerInteraction('wash', xf, .55, 1.04, .45); xf.box(.55, .85, .45, M.walnut, 0, 0, 0, .01); xf.cyl(.18, .14, .1, M.ceramicW, 0, .85, 0, 24); xf.box(.5, .7, .02, M.chrome, 0, 1.15, -.22); }
 function rug(xf, w, d) { xf.box(w, .008, d, M.rug, 0, .002, 0); }
 function art(xf, w = 1.0, h = .7) { xf.box(w + .06, h + .06, .03, M.walnut, 0, 0, 0); addG(new THREE.PlaneGeometry(w, h), M.art, xf.m.clone().multiply(tmpM.makeTranslation(0, (h + .06) / 2, .016))); }
 function waterCooler(xf) { xf.box(.32, 1.0, .32, M.robotWhite, 0, 0, 0, .02); xf.cyl(.14, .14, .4, M.water, 0, 1.0, 0, 20); }
@@ -764,7 +769,7 @@ function planTable(xf) { xf.box(2.0, .04, 1.1, M.walnut, 0, .9, 0); for (const s
 function draftDesk(xf, who) { xf.box(1.4, .04, .9, M.walnut, 0, .74, 0); xf.at(0, .78, -.05).rot(-.5, 0, 0).box(1.2, .02, .8, M.white, 0, 0, 0); for (const sx of [-1, 1]) xf.box(.05, .74, .7, M.white, sx * .66, 0, 0); monitor(xf.at(.45, 0, -.25, -.3), 2, .5); const ch = xf.at(0, 0, .8, PI); officeChair(ch); if (who) SEATS.push({ xf: ch, who, pose: 'type' }); }
 function rack(xf, w = 2.4, h = 2.3) { for (const sx of [-1, 1]) for (const sz of [-1, 1]) xf.box(.06, h, .06, M.rackBlue, sx * (w / 2 - .03), 0, sz * .42); for (let i = 0; i < 4; i++) { const y = .15 + i * (h - .2) / 3.2; xf.box(w, .05, .9, M.rackOrange, 0, y, 0); let x = -w / 2 + .1; while (x < w / 2 - .4) { const bw = .35 + rnd() * .3, bh = .25 + rnd() * .3; xf.box(bw, bh, .55 + rnd() * .25, M.box, x + bw / 2, y + .05, 0); x += bw + .05 + rnd() * .15; } } }
 function serverRack(xf) { xf.box(.6, 2.0, .8, M.blackPlastic, 0, 0, 0, .02); for (let i = 0; i < 10; i++) xf.box(.5, .02, .01, i % 3 ? M.robotEye : M.led, 0, .3 + i * .16, .405); }
-function pantryCounter(xf, w = 3.2) { xf.box(w, .86, .6, M.white, 0, 0, 0, .01); xf.box(w + .02, .04, .62, M.whiteMarble, 0, .86, 0); xf.box(.5, .02, .4, M.chrome, -w / 4, .9, 0); xf.box(.3, .38, .3, M.blackPlastic, w / 4, .9, -.05, .03); xf.box(.7, 2.0, .65, M.chrome, w / 2 + .38, 0, 0, .02); for (let i = 0; i < 3; i++) xf.cyl(.04, .035, .1, M.potWhite, -.2 + i * .12, .9, .1, 12); }
+function pantryCounter(xf, w = 3.2) { registerInteraction('wash', xf.at(-w / 4, 0, 0), .55, .98, .60); registerInteraction('fridge', xf.at(w / 2 + .38, 0, 0), .7, 2, .65); xf.box(w, .86, .6, M.white, 0, 0, 0, .01); xf.box(w + .02, .04, .62, M.whiteMarble, 0, .86, 0); xf.box(.5, .02, .4, M.chrome, -w / 4, .9, 0); xf.box(.3, .38, .3, M.blackPlastic, w / 4, .9, -.05, .03); xf.box(.7, 2.0, .65, M.chrome, w / 2 + .38, 0, 0, .02); for (let i = 0; i < 3; i++) xf.cyl(.04, .035, .1, M.potWhite, -.2 + i * .12, .9, .1, 12); }
 function stool(xf) { xf.cyl(.18, .18, .05, M.leatherDark, 0, .72, 0, 20); xf.cyl(.02, .02, .7, M.chrome, 0, .02, 0, 8); xf.cyl(.2, .2, .02, M.chrome, 0, 0, 0, 20); }
 // name plate beside each door, on the corridor side, at eye level
 function plaqueDoor({ d, room }) {
@@ -1096,11 +1101,20 @@ function pose(p, kind, t = 0) {
     }
     return;
   }
-  if (kind === 'stand') {
+  if (['stand', 'wash', 'fridge'].includes(kind)) {
     aim(b, 'Spine', 'Spine1', V(0, 1, .02), q); aim(b, 'Head', 'HeadTop_End', V(Math.sin(t * .5) * .06, 1, .04), q);
     for (const [side, sg] of [['Left', 1], ['Right', -1]]) {
       aim(b, side + 'UpLeg', side + 'Leg', V(sg * .04, -1, .01), q); aim(b, side + 'Leg', side + 'Foot', V(sg * .02, -1, -.02), q); aim(b, side + 'Foot', side + 'ToeBase', V(0, -.45, 1), q);
       aim(b, side + 'Arm', side + 'ForeArm', V(sg * .13, -1, .02), q); aim(b, side + 'ForeArm', side + 'Hand', V(sg * .05, -1, .14), q); aim(b, side + 'Hand', side + 'HandMiddle1', V(0, -1, .08), q);
+    }
+    if (kind === 'wash' || kind === 'fridge') {
+      const washing = kind === 'wash';
+      for (const [side, sign] of [['Left', 1], ['Right', -1]]) {
+        if (!washing && side === 'Left') continue;
+        aim(b, side + 'Arm', side + 'ForeArm', V(sign * .20, -.72, .62), q);
+        aim(b, side + 'ForeArm', side + 'Hand',
+          V(-sign * .33 + Math.sin(t * 9) * (washing ? .14 : .05), .18, 1), q);
+      }
     }
     return;
   }
@@ -1739,6 +1753,118 @@ function canWalkReal(x, z) {
     !blocksRealFurniture(x + radius, z) && !blocksRealFurniture(x - radius, z) &&
     !blocksRealFurniture(x, z + radius) && !blocksRealFurniture(x, z - radius);
 }
+let clickWalk = null, interaction = null;
+const interactionHits = [];
+const actionNames = { seat: 'Sit', toilet: 'Use toilet', wash: 'Wash hands', fridge: 'Use fridge' };
+function buildInteractionHits() {
+  for (const target of interactionTargets) {
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(target.width, target.height, target.depth),
+      new THREE.MeshBasicMaterial({ visible: false }));
+    hit.matrixAutoUpdate = false;
+    hit.matrix.copy(target.xf.m).multiply(new THREE.Matrix4().makeTranslation(0, target.height / 2, 0));
+    hit.userData.interaction = target;
+    scene.add(hit);
+    interactionHits.push(hit);
+  }
+}
+function walkSegment(ax, az, bx, bz) {
+  const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / .15));
+  for (let i = 1; i <= steps; i++) {
+    if (!canWalkReal(ax + (bx - ax) * i / steps, az + (bz - az) * i / steps)) return false;
+  }
+  return true;
+}
+function walkRoute(x, z, goals) {
+  const close = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
+  for (const goal of goals) {
+    if (walkSegment(x, z, ...goal)) return [goal];
+  }
+  const side = .4, width = Math.ceil(BX * 2 / side), height = Math.ceil(BZ * 2 / side);
+  const point = (i, j) => [(i + .5) * side - BX, (j + .5) * side - BZ];
+  const cell = (wx, wz) => [Math.floor((wx + BX) / side), Math.floor((wz + BZ) / side)];
+  const key = (i, j) => j * width + i;
+  const [sx, sz] = cell(x, z);
+  const queue = [], parent = new Map();
+  function add(i, j, prev) {
+    if (i < 0 || i >= width || j < 0 || j >= height || parent.has(key(i, j))) return;
+    const destination = point(i, j);
+    if (!walkSegment(...(prev ? point(...prev) : [x, z]), ...destination)) return;
+    const node = [i, j]; parent.set(key(i, j), prev); queue.push(node);
+  }
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) add(sx + i, sz + j, null);
+  for (let head = 0; head < queue.length; head++) {
+    let node = queue[head];
+    const [i, j] = node, [wx, wz] = point(i, j);
+    const goal = goals.find(([gx, gz]) => close(gx, gz, wx, wz) < .65 && walkSegment(wx, wz, gx, gz));
+    if (goal) {
+      const path = [goal];
+      while (node) {
+        path.push(point(...node));
+        node = parent.get(key(...node));
+      }
+      path.reverse();
+      const direct = [];
+      let origin = [x, z];
+      for (let k = 0; k < path.length;) {
+        let end = k;
+        while (end + 1 < path.length && walkSegment(...origin, ...path[end + 1])) end++;
+        origin = path[end]; direct.push(origin); k = end + 1;
+      }
+      return direct;
+    }
+    add(i + 1, j, node); add(i - 1, j, node); add(i, j + 1, node); add(i, j - 1, node);
+  }
+  return null;
+}
+function startClickWalk(point, target) {
+  const me = myRealAvatar(), actor = me && ACT.get(me);
+  if (!actor?.p.root.visible || me.inside === false || me.path?.length) return false;
+  const [x, z] = TW(me.x, me.y);
+  const goals = target
+    ? [[0, target.depth / 2 + .35], [0, -target.depth / 2 - .35],
+      [target.width / 2 + .35, 0], [-target.width / 2 - .35, 0]].map(([dx, dz]) => {
+        const p = target.xf.world(dx, 0, dz); return [p.x, p.z];
+      })
+    : [[point.x, point.z]];
+  const accessible = goals.filter(([gx, gz]) => canWalkReal(gx, gz));
+  const path = accessible.length && walkRoute(x, z, accessible);
+  if (!path) {
+    window.ibaOfficeLog?.(target ? 'There is no clear route to this item.' : 'There is no clear route to that spot.');
+    return false;
+  }
+  const occupied = target && SEATP.find(seat => seat.s.xf === target.xf)?.by;
+  if (occupied && occupied !== me) { window.ibaOfficeLog?.('This seat is occupied.'); return false; }
+  freeSeat(actor);
+  interaction = null;
+  clickWalk = { me, path, target };
+  return true;
+}
+function stepClickWalk(dt) {
+  if (!clickWalk) return false;
+  const { me, path, target } = clickWalk;
+  if (me.hidden || me.inside === false || me.path?.length || myRealAvatar() !== me) {
+    clickWalk = null; return false;
+  }
+  const [x, z] = TW(me.x, me.y), [gx, gz] = path[0];
+  const remaining = Math.hypot(gx - x, gz - z);
+  if (remaining <= 2.6 * dt) {
+    me.x += gx - x; me.y += gz - z;
+    path.shift();
+    if (!path.length) {
+      clickWalk = null;
+      if (target) {
+        interaction = { me, target, until: tAcc + 2.5 };
+        window.ibaOfficeLog?.(({ seat: 'Sitting down.', toilet: 'Using the toilet.', wash: 'Washing hands.', fridge: 'Using the fridge.' })[target.kind]);
+      }
+    }
+    return !!path.length;
+  }
+  const pace = 2.6 * dt / remaining;
+  const nx = x + (gx - x) * pace, nz = z + (gz - z) * pace;
+  if (!canWalkReal(nx, nz)) { clickWalk = null; return false; }
+  me.x += nx - x; me.y += nz - z;
+  return true;
+}
 function stepWalkingKeys(dt) {
   if (!queuedWalkingKey && !walkingKeys.size) return false;
   if (!canUseWalkingKeys(document.activeElement)) { clearWalkingKeys(); return false; }
@@ -1750,6 +1876,8 @@ function stepWalkingKeys(dt) {
   const forward = Number(keys.has('w') || keys.has('arrowup')) - Number(keys.has('s') || keys.has('arrowdown'));
   const left = Number(keys.has('a') || keys.has('arrowleft')) - Number(keys.has('d') || keys.has('arrowright'));
   if (!forward && !left) return false;
+  clickWalk = null;
+  interaction = null;
   walkingHeading ??= avatar.rotation.y;
   const angle = walkingHeading + walkingYaw + Math.atan2(left, forward);
   const distance = 2.6 * dt;
@@ -1926,12 +2054,38 @@ function stepPeople(dt, movingByKeyboard) {
     const a = ACT.get(ap) || makeFor(ap); const p = a.p;
     p.root.visible = !ap.hidden; a.lab.hidden = !!ap.hidden;
     if (ap.hidden) { freeSeat(a); a.mode = 'hidden'; continue; }
+    if (interaction?.me === ap && !ap.path?.length && !movingByKeyboard) {
+      const { target, until } = interaction;
+      if (target.kind === 'seat' || tAcc < until) {
+        if (target.kind === 'seat' || target.kind === 'toilet') {
+          const occupied = SEATP.find(candidate => candidate.s.xf === target.xf);
+          if (occupied?.by && occupied.by !== ap) {
+            interaction = null; window.ibaOfficeLog?.('This seat is occupied.'); continue;
+          }
+          if (occupied && a.seat !== occupied) { freeSeat(a); occupied.by = ap; a.seat = occupied; }
+          if (a.interactionSeat !== target || a.mode !== 'seat') {
+            p.pose = 'sit';
+            a.mode = 'seat';
+            a.interactionSeat = target;
+            seat(p, target.xf);
+          }
+          continue;
+        }
+        const [x, z] = TW(ap.x, ap.y), item = target.xf.world(0, 0, 0);
+        p.root.position.set(x, 0, z);
+        p.root.rotation.y = Math.atan2(item.x - x, item.z - z);
+        p.root.updateMatrixWorld(true);
+        pose(p, target.kind, tAcc);
+        continue;
+      }
+      interaction = null;
+    }
     const walking = (ap.me && movingByKeyboard) || !!(ap.path && ap.path.length), atRest = !walking && Math.abs(ap.x - Math.round(ap.x)) < .06 && Math.abs(ap.y - Math.round(ap.y)) < .06;
     const chair = atRest && (G.chairs || []).some((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y) && !c.hidden);
     if (chair && !ap.carry) {
       if (a.mode !== 'seat' || !a.seat) { freeSeat(a); a.mode = 'seat'; if (!takeSeat(ap, a)) a.mode = 'stand0'; }
       if (a.mode === 'seat') continue;
-    } else if (a.mode === 'seat') { freeSeat(a); p.inner.position.set(0, p.foot, 0); if (!p.cute) p.inner.position.x = p.inner.position.z = 0; }
+    } else if (a.mode === 'seat') { a.interactionSeat = null; freeSeat(a); p.inner.position.set(0, p.foot, 0); if (!p.cute) p.inner.position.x = p.inner.position.z = 0; }
     const [x, z] = TW(ap.x, ap.y), dx = x - p.root.position.x, dz = z - p.root.position.z, moved = Math.hypot(dx, dz);
     if (p.cute) p.inner.position.set(0, .16, 0); else { p.inner.position.x = 0; p.inner.position.z = 0; }
     p.root.position.set(x, 0, z); p.root.quaternion.identity();
@@ -2282,6 +2436,17 @@ function onPick(e, wheel = false) {
     if (hit && !wheel) selectRealFurniture(movable.find((item) => item.group === hit.object.parent));
     return true;
   }
+  if (!wheel) {
+    const fixture = pick.intersectObjects(interactionHits, false)[0];
+    const firstHit = !h || (!h.object.userData.monitorOwner && fixture?.distance < h.distance);
+    if (fixture && firstHit) {
+      const target = fixture.object.userData.interaction;
+      if (walkingView || myRealAvatar()?.inside !== false) {
+        if (startClickWalk(null, target) && !walkingView) setWalkingView(true);
+      }
+      return true;
+    }
+  }
   if (!h) return false; const u = h.object.userData;
   if (u.monitorOwner) {
     if (!wheel && ownsMonitor(u)) {
@@ -2331,14 +2496,12 @@ canvas.addEventListener('pointerup', (e) => {
   if (press.moved || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) return;
   if (press.button === 2) { onPick(e, true); return; }
   if (onPick(e)) return;
-  // a click on a room floor flies there
+  // A short tap sets a destination. Room labels and Overview still control the camera.
   const r = canvas.getBoundingClientRect(); pick.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera); const pt = new THREE.Vector3();
   if (pick.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt)) {
-    if (walkingView) {
-      if (window.ibaOfficeWalkTo?.(Math.floor(pt.x + BX), Math.floor(pt.z + BZ))) walkingHeading = null;
-      return;
+    if (Math.abs(pt.x) < BX && Math.abs(pt.z) < BZ && startClickWalk(pt) && !walkingView) {
+      setWalkingView(true);
     }
-    const rm = ROOMS.find((q) => !q.hide && inRoom(q, pt.x, pt.z)); if (rm) goView(rm.id);
   } });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('dblclick', () => goView('all'));
@@ -2457,7 +2620,7 @@ function setQuality(mode) {
 async function start(host, state, onP) {
   G = state;
   host.appendChild(canvas); labelsEl.className = 'iba-real-labels'; host.appendChild(labelsEl);
-  buildShell(); furnish(); makeRobot(); buildIrwinIris(); buildIrwinDisplays(); SEATP = seatList();
+  buildShell(); furnish(); buildInteractionHits(); makeRobot(); buildIrwinIris(); buildIrwinDisplays(); SEATP = seatList();
   MODELS = await loadModels(onP);
   seatInformationAttendant();
   lights(); buildHallInlay(); flushStatic(); buildWow();
@@ -2472,7 +2635,7 @@ function frame(t, state) {
   if (quality === 'performance' && last && t - last < 30) return;
   FPS = FPS * .9 + (last && t > last ? 1000 / (t - last) : 0) * .1; G = state; const dt = last ? Math.min(Math.max(0, (t - last) / 1000), .05) : .016; last = t; tAcc += dt;
   if (fly) { fly.k = Math.min(1, fly.k + dt / 1.1); const e = fly.k < .5 ? 4 * fly.k ** 3 : 1 - (-2 * fly.k + 2) ** 3 / 2; controls.target.lerpVectors(fly.t0, fly.t1, e); camera.position.lerpVectors(fly.c0, fly.c1, e); if (fly.k >= 1) fly = null; }
-  followApp(); stepPeople(dt, walkingView && stepWalkingKeys(dt)); stepCabs(); liveNumbers(tAcc);
+  followApp(); stepPeople(dt, (walkingView && stepWalkingKeys(dt)) || stepClickWalk(dt)); stepCabs(); liveNumbers(tAcc);
   if (todPick === 'now' && tAcc > nowCheck) { nowCheck = tAcc + 60; const k = todNowDoha(); if (k !== todKey) setTod(k); }
   cuteTick(tAcc); wowTick(dt, tAcc); todTick(dt);
   irisOrb.position.y = IRIS_POSITION.y + Math.sin(tAcc * 1.2) * .035;

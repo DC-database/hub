@@ -1833,7 +1833,7 @@ function showIrisInvoiceSearch(phrase, workspace, dialog) {
     }
     tabs.append(fit);
     viewer.append(back, title, meta, tabs, host);
-    const invoiceTab = tabs.querySelector('button:first-child:not(:disabled)');
+    const invoiceTab = [...tabs.children].find(tab => tab !== fit && !tab.disabled);
     if (invoiceTab) requestAnimationFrame(() => {
       if (host.isConnected && dialog.open && dialog.dataset.irisStage === 'preview' && !tabs.querySelector('[aria-pressed="true"]')) invoiceTab.click();
     });
@@ -1917,8 +1917,8 @@ function openIrisWorkspace() {
   dialog.dataset.irisStage = 'search';
   dialog.setAttribute('aria-label', 'IRIS document workspace');
   dialog.innerHTML = `
+    <header class="iba-iris-top"><div class="iba-iris-brand"><span aria-hidden="true"></span> IRIS <small>IBA OFFICE</small></div><button type="button" data-close aria-label="Close IRIS">✕</button></header>
     <div class="iba-iris-left">
-    <header><div class="iba-iris-brand"><span aria-hidden="true"></span> IRIS <small>IBA OFFICE</small></div><button type="button" data-close>Close</button></header>
     <div class="iba-iris-hero">
       <div class="iba-iris-core" aria-hidden="true"><div></div></div>
       <div><h2>IRIS</h2><p>Ask about invoices, print readiness, or documents.</p></div>
@@ -1951,16 +1951,21 @@ function openIrisWorkspace() {
   root.appendChild(dialog);
   const ask = dialog.querySelector('.iba-iris-ask');
   const answer = dialog.querySelector('.iba-iris-answer');
+  dialog.querySelector('.iba-iris-top').insertBefore(ask, dialog.querySelector('[data-close]'));
   ask.addEventListener('submit', event => {
     event.preventDefault();
     if (ask.ariaBusy === 'true') return;
     ask.ariaBusy = 'true';
     dialog.dataset.irisBusy = 'true';
     const question = ask.querySelector('input').value;
-    requestAnimationFrame(() => requestAnimationFrame(() => {
+    const delay = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 520;
+    dialog.dataset.irisStage = 'search';
+    dialog.querySelector('.iba-iris-invoice-search').hidden = true;
+    window.ibaPdfPanel?.close();
+    setTimeout(() => {
       try { if (dialog.open) answerOfficeQuestion(question, answer, dialog); }
       finally { ask.ariaBusy = 'false'; delete dialog.dataset.irisBusy; }
-    }));
+    }, delay);
   });
   const [filesInput, folderInput, query] = dialog.querySelectorAll('[data-iris-files], [data-iris-folder], [data-iris-query]');
   const askInput = ask.querySelector('input');

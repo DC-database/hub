@@ -174,6 +174,7 @@ function build() {
 }
 function msg(html, bad) { el.querySelector('.b').innerHTML = `<p class="m${bad ? ' bad' : ''}">${html}</p>`; }
 function startPreview(me, where) {
+  cur?.disposePages?.();
   build(); cur = me; el.dataset.kind = me.kind; el.hidden = false;
   const host = me.host?.isConnected ? me.host : document.body;
   if (el.parentElement !== host) host.appendChild(el);
@@ -188,7 +189,8 @@ function startPreview(me, where) {
 async function drawPdf(me, bytes, where) {
   if (cur !== me) return;
   if (!window.pdfjsLib) throw new Error('PDF preview could not load. Reload the page and try again.');
-  const task = window.pdfjsLib.getDocument({ data: bytes.slice(0) });
+  if (me.host?.closest('#iba-office-iris-workspace')) return drawIrisPages(me, bytes, where);
+  const task = window.pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false });
   try {
     const doc = await task.promise;
     if (cur !== me) return;
@@ -211,6 +213,158 @@ async function drawPdf(me, bytes, where) {
     el.querySelector('.pr').disabled = false;
     el.querySelector('.full').disabled = false;
   } finally { await task.destroy().catch(() => {}); }
+}
+async function drawIrisPages(me, bytes, where) {
+  const task = window.pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false });
+  let observer, generation = 0, page = 1, live = true;
+  let mode = 'book', touchStart;
+  const renders = new Set();
+  try { if (localStorage.getItem('iba-iris-pdf-mode') === 'scroll') mode = 'scroll'; } catch (_) {}
+  const stop = () => {
+    generation++;
+    observer?.disconnect();
+    renders.forEach(render => render.cancel());
+    renders.clear();
+  };
+  me.disposePages = () => { live = false; stop(); void task.destroy().catch(() => {}); };
+  try {
+    const doc = await task.promise;
+    const first = await doc.getPage(1);
+    if (!live || cur !== me) return;
+    const dimensions = first.getViewport({ scale: 1 });
+    const box = el.querySelector('.b');
+    const toolbar = document.createElement('div');
+    toolbar.className = 'iba-iris-pagebar';
+    const button = (label, action) => {
+      const control = document.createElement('button');
+      control.type = 'button';
+      control.textContent = label;
+      control.addEventListener('click', action);
+      toolbar.append(control);
+      return control;
+    };
+    const book = button('Book', () => changeMode('book'));
+    const scroll = button('Scroll', () => changeMode('scroll'));
+    const previous = button('‹', () => turn(-1));
+    previous.setAttribute('aria-label', 'Previous page');
+    const count = document.createElement('output');
+    toolbar.append(count);
+    const next = button('›', () => turn(1));
+    next.setAttribute('aria-label', 'Next page');
+    el.querySelector('.h').after(toolbar);
+    const paper = document.createElement('div');
+    paper.className = 'iba-iris-pdf-pages';
+    paper.tabIndex = 0;
+    paper.setAttribute('aria-label', 'PDF pages');
+    box.replaceChildren(paper);
+    me.bytes = bytes;
+    el.querySelector('.f').textContent = where;
+    el.querySelector('.pr').disabled = false;
+    el.querySelector('.full').disabled = false;
+    function update() {
+      book.setAttribute('aria-pressed', String(mode === 'book'));
+      scroll.setAttribute('aria-pressed', String(mode === 'scroll'));
+      previous.hidden = next.hidden = mode !== 'book';
+      previous.disabled = page <= 1;
+      next.disabled = page >= doc.numPages;
+      count.value = page + ' / ' + doc.numPages;
+    }
+    async function render(slot, number, version) {
+      try {
+        const pdfPage = number === 1 ? first : await doc.getPage(number);
+        if (!live || version !== generation) return;
+        const normal = pdfPage.getViewport({ scale: 1 });
+        slot.style.aspectRatio = normal.width + ' / ' + normal.height;
+        const ratio = Math.min(2, window.devicePixelRatio || 1);
+        const viewport = pdfPage.getViewport({ scale: Math.min(2.5, slot.clientWidth * ratio / normal.width) });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        canvas.setAttribute('aria-label', 'Page ' + number);
+        const job = pdfPage.render({ canvasContext: canvas.getContext('2d'), viewport });
+        renders.add(job);
+        try { await job.promise; } finally { renders.delete(job); }
+        if (live && version === generation && slot.isConnected) slot.replaceChildren(canvas);
+      } catch (error) {
+        if (live && version === generation) slot.textContent = 'Page ' + number + ' could not be displayed.';
+      }
+    }
+    function visiblePage() {
+      const top = box.getBoundingClientRect().top;
+      const slots = paper.children;
+      let start = 0, end = slots.length - 1;
+      while (start < end) {
+        const middle = (start + end) >>> 1;
+        if (slots[middle].getBoundingClientRect().bottom <= top + 2) start = middle + 1;
+        else end = middle;
+      }
+      return start + 1;
+    }
+    const syncPage = () => { if (mode === 'scroll' && live) { page = visiblePage(); update(); } };
+    box.addEventListener('scroll', syncPage, { passive: true });
+    me.disposePages = () => {
+      live = false; stop(); toolbar.remove(); box.removeEventListener('scroll', syncPage);
+      void task.destroy().catch(() => {});
+    };
+    function show() {
+      stop();
+      const version = generation;
+      paper.dataset.mode = mode;
+      paper.replaceChildren();
+      const desiredPage = page;
+      const fragment = document.createDocumentFragment();
+      for (let number = mode === 'book' ? page : 1; number <= (mode === 'book' ? page : doc.numPages); number++) {
+        const slot = document.createElement('div');
+        slot.dataset.page = number;
+        slot.style.aspectRatio = dimensions.width + ' / ' + dimensions.height;
+        fragment.append(slot);
+      }
+      paper.append(fragment);
+      box.scrollTop = mode === 'book' ? 0 : paper.children[desiredPage - 1].offsetTop - paper.offsetTop;
+      if (mode === 'book') void render(paper.firstElementChild, page, version);
+      else {
+        observer = new IntersectionObserver(entries => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            observer.unobserve(entry.target);
+            void render(entry.target, Number(entry.target.dataset.page), version);
+          }
+        }, { root: box, rootMargin: '200px 0px' });
+        for (const slot of paper.children) observer.observe(slot);
+      }
+      update();
+    }
+    function changeMode(value) {
+      if (mode === value) return;
+      if (mode === 'scroll') page = visiblePage();
+      mode = value;
+      try { localStorage.setItem('iba-iris-pdf-mode', mode); } catch (_) {}
+      show();
+    }
+    function turn(delta) {
+      if (mode !== 'book' || page + delta < 1 || page + delta > doc.numPages) return;
+      page += delta;
+      show();
+    }
+    paper.addEventListener('keydown', event => {
+      if (mode !== 'book' || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+      event.preventDefault();
+      turn(event.key === 'ArrowLeft' ? -1 : 1);
+    });
+    paper.addEventListener('touchstart', event => {
+      touchStart = event.touches.length === 1 ? event.touches[0] : null;
+    }, { passive: true });
+    paper.addEventListener('touchend', event => {
+      const point = event.changedTouches[0];
+      if (!touchStart || !point || event.touches.length) return;
+      const dx = point.clientX - touchStart.clientX, dy = point.clientY - touchStart.clientY;
+      touchStart = null;
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) turn(dx < 0 ? 1 : -1);
+    }, { passive: true });
+    show();
+  } catch (error) {
+    if (live && cur === me) { me.disposePages(); throw error; }
+  }
 }
 async function previewLocal(o, read) {
   const me = { kind: 'LPO', host: o.host, url: o.url, title: o.title || 'LPO' };
@@ -273,7 +427,8 @@ async function open(o) {
     //   SRV = YYYYMMDD-PO-INVID-Site-Vendor(21)   (DC Files\SRV, getSrvName in app.js)
     // The SRV file is looked up ONLY by the invoice's own SRV name (srvName); the invoice-style "Site-PO-INVID" guess
     // is used for INV only (an SRV starts with a date, so that guess listed wrong files).
-    const prefix = kind === 'INV' ? [o.site, o.po, o.invEntryID].filter(Boolean).join('-') : '';
+    const inIris = o.host?.closest('#iba-office-iris-workspace');
+    const prefix = kind === 'INV' && !inIris ? [o.site, o.po, o.invEntryID].filter(Boolean).join('-') : '';
     let bytes = null, where = '';
     // 1) the helper (Irwin's PC). If it is off and this PC also has a picked folder, the folder is used.
     if (token()) {
@@ -353,6 +508,7 @@ function print() {
   f.src = blobUrl; document.body.appendChild(f);
 }
 function close() {
+  cur?.disposePages?.();
   cur = null;
   if (el) {
     el.hidden = true;
