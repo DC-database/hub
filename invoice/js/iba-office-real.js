@@ -1990,23 +1990,28 @@ function openIrwinIris() {
 let armourHit = null, armourCue = null;
 function stopArmourCue() {
   if (!armourCue) return;
-  armourCue.remove();
+  const cue = armourCue;
   armourCue = null;
+  cue.pause();
+  cue.removeAttribute('src');
+  cue.load();
 }
 window.ibaOfficeStopArmourCue = stopArmourCue;
 function toggleArmourCue() {
   if (armourCue) { stopArmourCue(); return; }
   const office = document.getElementById('iba-office');
   if (!office || office.hidden) return;
-  const player = document.createElement('section');
-  player.className = 'iba-real-armour-mini';
-  player.setAttribute('aria-label', 'Iron Man music player');
-  player.innerHTML = '<header><b>Iron Man</b><button type="button" aria-label="Close Iron Man player">×</button></header>' +
-    '<iframe title="Black Sabbath — Iron Man" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>';
-  player.querySelector('button').addEventListener('click', stopArmourCue);
-  office.append(player);
-  armourCue = player;
-  player.querySelector('iframe').src = 'https://www.youtube-nocookie.com/embed/pOfBdvuky1s?autoplay=1&start=15&playsinline=1';
+  const cue = new Audio('video/plantsaman.mp3');
+  armourCue = cue;
+  function finish() { if (armourCue === cue) stopArmourCue(); }
+  function failed() {
+    if (armourCue !== cue) return;
+    finish();
+    window.ibaOfficeLog?.('The suit sound could not be played.');
+  }
+  cue.addEventListener('ended', finish, { once: true });
+  cue.addEventListener('error', failed, { once: true });
+  cue.play().catch(failed);
 }
 function buildIrwinArmour(xf) {
   armourHit = new THREE.Mesh(new THREE.BoxGeometry(.76, 1.65, .59),
