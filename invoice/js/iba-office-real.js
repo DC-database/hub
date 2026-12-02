@@ -713,6 +713,7 @@ function shelf(xf, w = 1.2, h = 2.0, d = .38, fill = true) {
 }
 function credenza(xf, w = 1.8) { xf.box(w, .7, .45, M.walnut, 0, .05, 0, .01); xf.box(w, .05, .45, M.blackPlastic, 0, 0, 0); for (let i = 1; i < 3; i++) xf.box(.008, .6, .002, M.wallCap, -w / 2 + i * w / 3, .1, .226); for (let i = 0; i < 6; i++) xf.at(-w / 2 + .25 + i * .07, 0, 0).box(.06, .3, .26, [M.binderBlack, M.binderWhite][i % 2], 0, .75, 0); }
 function plant(xf, h = 1.3, potM = M.pot, potR = .22) {
+  registerInteraction('plant', xf, potR * 2, h, potR * 2);
   xf.cyl(potR, potR * .8, potR * 2, potM, 0, 0, 0, 24); xf.cyl(potR * .92, potR * .92, .01, M.soil, 0, potR * 2 - .03, 0, 20);
   const n = Math.round(50 + h * 30), top = potR * 2;
   for (let i = 0; i < 5; i++) { const a = rnd() * TAU, lean = .15 + rnd() * .2; xf.at(0, top, 0, a).rot(lean, 0, 0).cyl(.012, .016, h * .7, M.stem, 0, 0, 0, 6); }
@@ -1101,13 +1102,13 @@ function pose(p, kind, t = 0) {
     }
     return;
   }
-  if (['stand', 'wash', 'fridge'].includes(kind)) {
+  if (['stand', 'wash', 'fridge', 'plant'].includes(kind)) {
     aim(b, 'Spine', 'Spine1', V(0, 1, .02), q); aim(b, 'Head', 'HeadTop_End', V(Math.sin(t * .5) * .06, 1, .04), q);
     for (const [side, sg] of [['Left', 1], ['Right', -1]]) {
       aim(b, side + 'UpLeg', side + 'Leg', V(sg * .04, -1, .01), q); aim(b, side + 'Leg', side + 'Foot', V(sg * .02, -1, -.02), q); aim(b, side + 'Foot', side + 'ToeBase', V(0, -.45, 1), q);
       aim(b, side + 'Arm', side + 'ForeArm', V(sg * .13, -1, .02), q); aim(b, side + 'ForeArm', side + 'Hand', V(sg * .05, -1, .14), q); aim(b, side + 'Hand', side + 'HandMiddle1', V(0, -1, .08), q);
     }
-    if (kind === 'wash' || kind === 'fridge') {
+    if (kind === 'wash' || kind === 'fridge' || kind === 'plant') {
       const washing = kind === 'wash';
       for (const [side, sign] of [['Left', 1], ['Right', -1]]) {
         if (!washing && side === 'Left') continue;
@@ -1755,7 +1756,33 @@ function canWalkReal(x, z) {
 }
 let clickWalk = null, interaction = null;
 const interactionHits = [];
-const actionNames = { seat: 'Sit', toilet: 'Use toilet', wash: 'Wash hands', fridge: 'Use fridge' };
+const fixtureActions = {
+  seat: ['Sit here'], toilet: ['Use toilet'], wash: ['Wash hands'],
+  fridge: ['Get food', 'Get a drink'], plant: ['Water the plant']
+};
+function showFixtureActions(actions, onSelect) {
+  const office = document.getElementById('iba-office');
+  if (!office || office.hidden || office.querySelector('#iba-real-actions')) return;
+  const dialog = document.createElement('dialog');
+  dialog.id = 'iba-real-actions';
+  dialog.setAttribute('aria-label', 'Object actions');
+  const heading = document.createElement('h3');
+  heading.textContent = 'What would you like to do?';
+  dialog.append(heading);
+  for (const label of [...actions, 'Cancel']) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.addEventListener('click', () => {
+      dialog.close();
+      if (label !== 'Cancel') onSelect(label);
+    });
+    dialog.append(button);
+  }
+  office.append(dialog);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  dialog.showModal();
+}
 function buildInteractionHits() {
   for (const target of interactionTargets) {
     const hit = new THREE.Mesh(new THREE.BoxGeometry(target.width, target.height, target.depth),
@@ -1854,7 +1881,7 @@ function stepClickWalk(dt) {
       clickWalk = null;
       if (target) {
         interaction = { me, target, until: tAcc + 2.5 };
-        window.ibaOfficeLog?.(({ seat: 'Sitting down.', toilet: 'Using the toilet.', wash: 'Washing hands.', fridge: 'Using the fridge.' })[target.kind]);
+        if (target.action) window.ibaOfficeLog?.(target.action);
       }
     }
     return !!path.length;
@@ -2441,9 +2468,9 @@ function onPick(e, wheel = false) {
     const firstHit = !h || (!h.object.userData.monitorOwner && fixture?.distance < h.distance);
     if (fixture && firstHit) {
       const target = fixture.object.userData.interaction;
-      if (walkingView || myRealAvatar()?.inside !== false) {
-        if (startClickWalk(null, target) && !walkingView) setWalkingView(true);
-      }
+      showFixtureActions(fixtureActions[target.kind], label => {
+        if (startClickWalk(null, { ...target, action: label }) && !walkingView) setWalkingView(true);
+      });
       return true;
     }
   }
@@ -2457,7 +2484,11 @@ function onPick(e, wheel = false) {
   }
   if (u.iris) { openIrwinIris(); return true; }
   if (u.armour) { if (!wheel) void toggleArmourCue(); return true; }
-  if (u.cab) { window.ibaOffice3DSelectCab && window.ibaOffice3DSelectCab(u.cab); return true; }
+  if (u.cab) {
+    const label = u.cab === 'lounge-jukebox' ? 'Open jukebox' : 'Open records';
+    if (!wheel) showFixtureActions([label], () => window.ibaOffice3DSelectCab?.(u.cab));
+    return true;
+  }
   if (u.person === 'Info robot') { window.ibaOffice3DSelectKiosk && window.ibaOffice3DSelectKiosk(); return true; }
   if (u.person) {
     if (!wheel || !window.ibaOfficeWheel?.(u.person, e.clientX, e.clientY)) selectRealPerson(u.person);
@@ -2764,8 +2795,7 @@ let api = null, loading = null, failed = false, host = null, shown = false, msg 
 const rootEl = () => document.getElementById('iba-office');
 const stageEl = () => document.querySelector('#iba-office .iba-off-stage');
 function isSuper() { try { return !!(window.imIsCurrentUserSuperAdmin && window.imIsCurrentUserSuperAdmin()); } catch (_) { return false; } }
-// Super Admin only for now (guests keep the classic office: no 6.5 MB of people models on their PCs)
-function enabled() { try { if (localStorage.getItem('iba-office-real-v1') === 'off') return false; } catch (_) {} return !failed && isSuper(); }
+function enabled() { try { if (localStorage.getItem('iba-office-real-v1') === 'off') return false; } catch (_) {} return !failed && (isSuper() || window.ibaOfficeGuest?.() === true); }
 function building() { const s = stageEl(); return !!(s && s.classList.contains('iba-off-building')); }
 function setShown(on) {
   if (on === shown) return; shown = on; const r = rootEl(); if (r) r.classList.toggle('iba-real', on); if (host) host.hidden = !on;

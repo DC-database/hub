@@ -275,6 +275,7 @@ async function drawIrisPages(me, bytes, where) {
         if (!live || version !== generation) return;
         const normal = pdfPage.getViewport({ scale: 1 });
         slot.style.aspectRatio = normal.width + ' / ' + normal.height;
+        slot.style.setProperty('--iris-page-ratio', normal.width / normal.height);
         const ratio = Math.min(2, window.devicePixelRatio || 1);
         const viewport = pdfPage.getViewport({ scale: Math.min(2.5, slot.clientWidth * ratio / normal.width) });
         const canvas = document.createElement('canvas');
@@ -317,6 +318,7 @@ async function drawIrisPages(me, bytes, where) {
         const slot = document.createElement('div');
         slot.dataset.page = number;
         slot.style.aspectRatio = dimensions.width + ' / ' + dimensions.height;
+        slot.style.setProperty('--iris-page-ratio', dimensions.width / dimensions.height);
         fragment.append(slot);
       }
       paper.append(fragment);

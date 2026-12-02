@@ -1817,33 +1817,95 @@ function irisInvoiceSearch(rows, phrase) {
   }).sort((a, b) => dateOf(b.row) - dateOf(a.row));
 }
 function irisReleaseDate(row) {
-  const saved = row.releaseDate;
-  if (typeof saved === 'number' && Number.isFinite(saved) && saved > 0) {
-    return new Date(saved).toLocaleDateString('en-GB', { timeZone: 'Asia/Qatar' });
+  const raw = row.releaseDate;
+  const value = String(raw ?? '').trim();
+  if (!value) return '';
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const formatted = /^(\d{4})-([a-z]{3})-(\d{2})$/i.exec(value);
+  const local = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(value);
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  if (formatted) {
+    const month = months.find(name => name.toLowerCase() === formatted[2].toLowerCase());
+    return month ? formatted[1] + '-' + month + '-' + formatted[3] : '';
   }
-  const value = String(saved ?? '').trim();
-  return value && !/^(?:nil|n\/a|—|-)$/i.test(value) ? value : '';
+  if (iso || local) {
+    const [year, month, day] = iso ? iso.slice(1) : [local[3], local[2], local[1]];
+    const calendarMonth = months[Number(month) - 1];
+    return calendarMonth && Number(day) > 0 && Number(day) <= 31
+      ? year + '-' + calendarMonth + '-' + day.padStart(2, '0') : '';
+  }
+  if (/^(?:nil|n\/a|—|-)$/i.test(value)) return '';
+  const date = new Date(typeof raw === 'number' ? raw : value);
+  if (!Number.isFinite(date.getTime()) || (typeof raw === 'number' && raw <= 0)) return '';
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Qatar', year: 'numeric', month: 'short', day: '2-digit'
+  }).formatToParts(date).map(part => [part.type, part.value]));
+  return [parts.year, parts.month.slice(0, 3), parts.day].join('-');
 }
-function showIrisInvoiceSearch(phrase, workspace, dialog) {
+function irisDepartment(row) {
+  const status = norm(row.status);
+  if (row.job || row.receptionHistory || status === 'new entry') return 'Reception';
+  if (/^(?:ceo approval|for ceo approval)$/.test(status)) return 'Management';
+  if (/^(?:for srv|for report|report|report approval|ipc(?:\b.*)?|on hold)$/.test(status)) return 'QS / Site';
+  if (/^(?:under review|for approval|approved|srv done|in process|with accounts|paid|for summary|epicor(?:e)? clos(?:e|ed))$/.test(status)) return 'Finance';
+  return 'Other records';
+}
+function irisInvoiceSerial(row) {
+  return /^inv-\d+$/i.test(String(row.invEntryID || '').trim()) ? row.invEntryID.trim().toUpperCase() : '';
+}
+async function searchReceptionRecords(matches, phrase) {
+  if (GUEST || !isSuperNow() || !window.ibaJobsFromPocketWhere) return matches;
+  const exact = /\b(?:po|lpo)\s*#?\s*(\d{4,7})\b/i.exec(phrase)?.[1] || /^\s*(\d{4,7})\s*$/.exec(phrase)?.[1];
+
+  const inbound = job => !job.archived && !job.convertedToInvoice &&
+    /^(?:invoice|ipc)(?:\b|$)/i.test(String(job.for || '')) &&
+    /(?:hafiz|reception)/i.test([job.enteredBy, job.attention].filter(Boolean).join(' '));
+  try {
+    let saved = await window.ibaJobsFromPocketWhere(job => !!job && inbound(job) && (!exact || String(job.po) === exact));
+    if (!saved && exact && mainDb()) {
+      const snap = await mainDb().ref('job_entries').orderByChild('po').equalTo(exact).once('value');
+      saved = snap.val();
+    }
+    const supplemental = Object.entries(saved || {}).filter(([, job]) => job && inbound(job)).map(([key, job]) => ({
+      key, job, po: String(job.po || '').trim(), invEntryID: job.invEntryID || '', invNumber: job.ref || '',
+      status: job.remarks || job.status || job.for || 'New Entry', invValue: job.amount || '', attention: job.attention || '',
+      site_name: job.site || '', vendor_name: job.vendorName || job.vendor || '',
+      releaseDate: job.releaseDate || '', timestamp: Number(job.timestamp) || 0
+    })).filter(row => row.po);
+    const found = irisInvoiceSearch(supplemental, phrase);
+    const existing = new Set(matches.filter(match => match.row.job).map(match => match.row.key));
+    return matches.concat(found.filter(match => !existing.has(match.row.key)));
+  } catch (error) {
+    console.warn('IRIS could not check linked Reception jobs', error);
+    return matches;
+  }
+}
+async function showIrisInvoiceSearch(phrase, workspace, dialog) {
+  const request = String((Number(dialog.dataset.irisRequest) || 0) + 1);
+  dialog.dataset.irisRequest = request;
   const list = workspace.querySelector('[data-results-tree]');
   const viewer = dialog.querySelector('[data-invoice-viewer]');
   const summary = workspace.querySelector('[data-count]');
+  const initial = irisInvoiceSearch(rows.concat(jobRows), phrase);
+  const matches = await searchReceptionRecords(initial, phrase);
+  if (!dialog.open || dialog.dataset.irisRequest !== request) return;
   dialog.dataset.irisStage = 'matches';
   workspace.hidden = false;
   list.replaceChildren();
   viewer.replaceChildren();
   window.ibaPdfPanel?.close();
-  const matches = irisInvoiceSearch(rows, phrase);
-  summary.textContent = loadedAt ? matches.length + (matches.length === 1 ? ' matching invoice' : ' matching invoices') :
+  summary.textContent = loadedAt ? matches.length + (matches.length === 1 ? ' matching record' : ' matching records') :
     'Invoice data is still loading. Try again after AI Office refreshes.';
-  const groups = new Map();
+  const groups = new Map(), counts = new Map();
   function folder(map, key) {
     if (!map.has(key)) map.set(key, new Map());
     return map.get(key);
   }
   for (const match of matches.slice(0, 250)) {
     const { row, vendor, site } = match;
-    const pos = folder(folder(groups, vendor || 'Vendor unavailable'), site || 'Site unavailable');
+    const department = irisDepartment(row);
+    const pos = folder(folder(folder(groups, department), vendor || 'Vendor unavailable'), site || 'Site unavailable');
+    counts.set(department, (counts.get(department) || 0) + 1);
     const key = String(row.po);
     if (!pos.has(key)) pos.set(key, []);
     pos.get(key).push(match);
@@ -1856,13 +1918,13 @@ function showIrisInvoiceSearch(phrase, workspace, dialog) {
     window.ibaPdfPanel?.close();
     viewer.replaceChildren();
     const title = document.createElement('h3');
-    title.textContent = 'PO ' + row.po + ' · ' + (row.invNumber || row.invEntryID || 'Invoice');
+    title.textContent = ['PO ' + row.po, irisInvoiceSerial(row), row.invNumber].filter(Boolean).join(' · ');
     const back = document.createElement('button');
     back.type = 'button'; back.className = 'iba-iris-back-results'; back.textContent = 'Back to matches';
     back.addEventListener('click', () => { dialog.dataset.irisStage = 'matches'; button.focus(); });
     const meta = document.createElement('p');
     meta.textContent = [vendor, site && 'Site ' + site,
-      irisReleaseDate(row) ? 'Released ' + irisReleaseDate(row) : 'Release date unavailable', row.status, row.attention && 'Attention ' + row.attention, money(row.invValue) && 'QAR ' + money(row.invValue)].filter(Boolean).join(' · ');
+      irisReleaseDate(row) ? 'Released ' + irisReleaseDate(row) : 'Release date unavailable', irisDepartment(row), row.status, row.attention && 'Attention ' + row.attention, money(row.invValue) && 'QAR ' + money(row.invValue)].filter(Boolean).join(' · ');
     const tabs = document.createElement('div');
     tabs.className = 'iba-iris-shortcuts iba-iris-pdf-tabs';
     const host = document.createElement('div');
@@ -1903,7 +1965,14 @@ function showIrisInvoiceSearch(phrase, workspace, dialog) {
       const details = document.createElement('details');
       details.style.setProperty('--iris-folder-delay', Math.min(position++, 5) * 42 + 'ms');
       const title = document.createElement('summary');
-      title.textContent = (depth === 1 && name !== 'Site unavailable' ? 'Site ' : depth === 2 ? 'PO ' : '') + name;
+      title.textContent = (depth === 2 && name !== 'Site unavailable' ? 'Site ' : depth === 3 ? 'PO ' : '') + name;
+      if (depth === 0) {
+        details.className = 'iba-iris-cabinet-folder';
+        const count = document.createElement('small');
+        count.textContent = String(counts.get(name));
+        count.className = 'iba-iris-cabinet-count';
+        title.append(count);
+      }
       details.append(title);
       details.open = map.size === 1;
       if (children instanceof Map) drawGroups(children, details, depth + 1);
@@ -1911,7 +1980,7 @@ function showIrisInvoiceSearch(phrase, workspace, dialog) {
         const row = match.row;
         const button = document.createElement('button');
         button.type = 'button';
-        button.textContent = [row.invNumber || row.invEntryID || row.key, row.status].filter(Boolean).join(' · ');
+        button.textContent = [irisInvoiceSerial(row), row.invNumber || 'No invoice reference', row.status].filter(Boolean).join(' · ');
         const release = document.createElement('small');
         release.className = 'iba-iris-release';
         const date = irisReleaseDate(row);
@@ -1934,7 +2003,7 @@ function answerOfficeQuestion(question, answer, dialog) {
     openMyCommands(phrase => answerOfficeQuestion(phrase, answer, dialog));
     return;
   }
-  if (/^(?:(?:open|show) )?(?:documents|files and reports)[.!?]*$/.test(words)) {
+  if (/^(?:(?:open|show|attach|analy[sz]e|review) )?(?:documents|files|folders?|files and reports|drawing report)[.!?]*$/.test(words)) {
     if (GUEST || !isSuperNow()) return;
     const tools = dialog.querySelector('.iba-iris-tools');
     tools.hidden = false;
@@ -1968,7 +2037,14 @@ function answerOfficeQuestion(question, answer, dialog) {
     return;
   }
   const rafi = /\b(rafi|summar(?:y|ies)|print(?:ing)?)\b/.test(words);
-  if (!rafi) { showIrisInvoiceSearch(question, workspace, dialog); return; }
+  if (!rafi) {
+    const explicitMaterial = /^(?:(?:find|search|look up)\s+)?(?:material(?: stock)?|transfer|vehicle|plate|item|stock)\s+.+|^(?:TRF|STK|USE|RET)[-\s]?X?\d+$/i.test(question.trim());
+    if (explicitMaterial && window.ibaOfficeInfo?.searchMaterial) {
+      window.ibaOfficeInfo.searchMaterial(question, answer);
+      return;
+    }
+    return showIrisInvoiceSearch(question, workspace, dialog);
+  }
   workspace.hidden = true;
   window.ibaPdfPanel?.close();
   dialog.dataset.irisStage = 'search';
@@ -2027,12 +2103,11 @@ function openIrisWorkspace(initialQuestion = '') {
       <summary aria-label="How to search IRIS" title="How to search IRIS">?</summary>
       <div>
         <strong>How to search</strong>
-        <ul><li>Show invoices for a vendor</li><li>Find invoices at a site</li><li>Look up a PO or invoice number</li></ul>
+        <ul><li>Search by vendor, site, PO, or invoice number</li><li>Open documents to attach files or a folder</li><li>Show me my commands</li></ul>
       </div>
     </details>
     <div class="iba-iris-network" role="status">
-      <div class="iba-iris-network-map" aria-hidden="true"><i></i><span>Vendor</span><span>Site</span><span>PO</span></div>
-      <span>Searching invoice records…</span>
+      <span>Looking through the cabinets…</span><div data-iris-cabinet-scan aria-hidden="true"></div>
     </div>
     <div class="iba-iris-answer" aria-live="polite"></div>
     <section class="iba-iris-invoice-search" hidden><p data-count aria-live="polite"></p><div class="iba-iris-search-grid">
@@ -2060,12 +2135,18 @@ function openIrisWorkspace(initialQuestion = '') {
     ask.ariaBusy = 'true';
     dialog.dataset.irisBusy = 'true';
     const question = ask.querySelector('input').value;
-    const delay = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 520;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const scan = dialog.querySelector('[data-iris-cabinet-scan]');
+    const labels = ['Reception', 'QS / Site', 'Management', 'Finance'];
+    const animated = !reduced && !/\b(?:commands?|upload|import|print|rafi|summary|summarize|cheque|documents|files)\b/i.test(question);
+    if (animated) window.ibaOfficeInfo?.paintCabinetScan(scan, labels);
+    else delete dialog.dataset.irisBusy;
+    const delay = animated ? 1150 : 0;
     dialog.dataset.irisStage = 'search';
     dialog.querySelector('.iba-iris-invoice-search').hidden = true;
     window.ibaPdfPanel?.close();
-    setTimeout(() => {
-      try { if (dialog.open) answerOfficeQuestion(question, answer, dialog); }
+    setTimeout(async () => {
+      try { if (dialog.open) await answerOfficeQuestion(question, answer, dialog); }
       finally { ask.ariaBusy = 'false'; delete dialog.dataset.irisBusy; }
     }, delay);
   });
@@ -2580,7 +2661,12 @@ async function rinaCollect(force, onePo) {
     if (!hit.length) { if (flt.po) log(`<b>Rina</b>: PO ${esc(flt.po)} is not in your Reception list. It is either already converted to an invoice, closed, or the entry was made for someone else (WorkDesk Job Records, "for: Invoice", attention you).`);
       else log(`<b>Rina</b>: nothing at Reception matches ${esc(flt.label)}, so I collected nothing. At Reception now: ${jobRows.length ? esc(Array.from(new Set(jobRows.map(jobVendor).filter(Boolean))).slice(0, 8).join(', ')) : 'nothing'}.`);
       say(b, `${flt.label} is not at Reception`, 3200); return; } }
-  const todo = pool.filter((r) => !jobUnsure[r.key] && jobMatches(r, flt));
+  const morning = !force && rinaMorning();
+  const clock = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Qatar', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const todayKey = clock.format(new Date());
+  const todo = pool.filter(r => !jobUnsure[r.key] && jobMatches(r, flt) &&
+    /^new entry(?: \(with .+\))?$/i.test(String(r.job?.remarks || r.job?.status || r.status).trim()) &&
+    (!morning || (r.timestamp > 0 && clock.format(new Date(r.timestamp)) < todayKey)));
   if (!todo.length) { if (force) { log(flt ? `<b>Rina</b>: ${esc(flt.label)} is at Reception but needs you first (see the Reception cabinet).` : '<b>Rina</b>: nothing new at Reception.'); say(b, 'Nothing new at Reception', 2600); } return; }
   collecting = true; paintBots(true);
   try {
@@ -2812,6 +2898,10 @@ function guessTask(r) {
   if (samePo) return { task: 'Report', why: 'A previous invoice on this PO went through Report' };
   return { task: 'For SRV', why: 'No Report history for this PO' };
 }
+function isReceptionAttention(name) {
+  const person = approvers().find(user => norm(user.Name) === norm(name));
+  return /\b(?:hafiz|reception|receptionist)\b/i.test([name, person?.Position, person?.Role].filter(Boolean).join(' '));
+}
 function priorVendorSrv(current) {
   const key = vendorSiteKey(current);
   if (!key) return null;
@@ -2820,7 +2910,7 @@ function priorVendorSrv(current) {
   const best = { name: '', at: 0 };
   const consider = (name, at) => {
     const known = staffNames.get(norm(name));
-    if (known && Number(at) > best.at) Object.assign(best, { name: known, at: Number(at) });
+    if (known && !isReceptionAttention(known) && Number(at) > best.at) Object.assign(best, { name: known, at: Number(at) });
   };
   if (saved) consider(saved.name, saved.at);
   for (const row of rows) {
@@ -2846,7 +2936,12 @@ async function whoFor(task, r) {
     const learned = srvPersonFor(site);
     const cf = G('imBatchGetAttentionCandidatesForSRV'), bf = G('imSrvBestCandidate');
     let names = [], route = '';
-    if (typeof cf === 'function') { const c = await cf(site, group); names = Array.from(new Set(c.map((x) => x.name).filter(Boolean))).filter((n) => !/^irwin$/i.test(n) || c.length === 1); route = (typeof bf === 'function' && bf(c)) || names[0] || ''; }
+    if (typeof cf === 'function') {
+      const c = (await cf(site, group)).filter(candidate => candidate.name && !isReceptionAttention(candidate.name));
+      names = Array.from(new Set(c.map(candidate => candidate.name))).filter(name => !/^irwin$/i.test(name) || c.length === 1);
+      route = (typeof bf === 'function' && bf(c)) || names[0] || '';
+      if (isReceptionAttention(route)) route = '';
+    }
     if (previous) return { pick: previous.name, why: previous.why, list: [...new Set([previous.name, ...(learned?.others || []), ...names])] };
     if (learned) return { pick: learned.name, why: learned.why, list: [learned.name].concat(learned.others, names) };
     return { pick: route, why: route ? 'site routing (no SRV history for site ' + site + ' yet)' : '', list: names };
@@ -2856,7 +2951,7 @@ async function whoFor(task, r) {
 const SRV_MEM = 'iba-office-srv-site-v1';
 function srvMem() { try { return JSON.parse(localStorage.getItem(SRV_MEM) || '{}') || {}; } catch (_) { return {}; } }
 function rememberSrv(row, site, name) {
-  if (!site || !name) return;
+  if (!site || !name || isReceptionAttention(name)) return;
   try {
     const memory = srvMem(), route = { name, at: Date.now() };
     const key = vendorSiteKey(row);
@@ -2869,10 +2964,10 @@ function srvPersonFor(site) {
   const s = norm(site); if (!s || s === 'n/a') return null;
   const mine = srvMem()[s];
   // who has this site's For SRV invoices, newest first (the SRV person keeps them until SRV Done)
-  const seen = {}; rows.filter((v) => /\bsrv\b/i.test(String(v.status || '')) && String(v.attention || '').trim() && norm(poInfo(v.po, v).site) === s)
+  const seen = {}; rows.filter((v) => norm(v.status) === 'for srv' && String(v.attention || '').trim() && !isReceptionAttention(v.attention) && norm(poInfo(v.po, v).site) === s)
     .sort((a, b) => dateOf(b) - dateOf(a)).forEach((v) => { const n = String(v.attention).trim(); const k = norm(n); if (!seen[k]) seen[k] = { name: n, n: 0, last: dateOf(v) }; seen[k].n++; });
   const ranked = Object.keys(seen).map((k) => seen[k]).sort((a, b) => b.last - a.last);
-  if (mine && mine.name) return { name: mine.name, why: `you last sent site ${site} SRV to ${mine.name}`, others: ranked.map((x) => x.name) };
+  if (mine?.name && !isReceptionAttention(mine.name)) return { name: mine.name, why: `you last sent site ${site} SRV to ${mine.name}`, others: ranked.map((x) => x.name) };
   if (ranked.length) return { name: ranked[0].name, why: `site ${site} SRV is with ${ranked[0].name} (${ranked[0].n} now)`, others: ranked.slice(1).map((x) => x.name) };
   return null;
 }
@@ -2918,7 +3013,7 @@ async function openTray() {
   }
   Q('.iba-off-pop h3').textContent = `Rina · Under Review (${list.length}) · waiting for your go`;
   Q('.iba-off-pop p').textContent = 'Vendor A-Z, then PO, then invoice date. IPC or previous Report work on the PO goes to Report. For SRV uses recent vendor and site history when there is a match. Change anything, tick Skip to keep one here, then Save. Back on Rina\'s card press Start: she waits for each PDF in DC Files\\INVOICE and Sami sends it by himself.';
-  Q('.iba-off-popb').innerHTML = `<div class="iba-off-trayhead"><label><input type="checkbox" class="iba-off-rina" ${rinaOn() ? 'checked' : ''}> Rina collects by herself (Sun-Wed 4:00-4:30 PM, Thu 1:00-1:30 PM)</label><span class="iba-off-cnt">${list.length} in the set</span><button type="button" class="iba-off-copyall" title="Same list as the Under Review list skill: no header, tab between cells, one row per invoice name, vendor A-Z">Copy all for Excel</button></div><div class="iba-off-rows"></div><div class="iba-off-actions"><button type="button" class="iba-off-setcancel">Cancel</button><button type="button" class="iba-off-done">Save</button></div>`;
+  Q('.iba-off-popb').innerHTML = `<div class="iba-off-trayhead"><label><input type="checkbox" class="iba-off-rina" ${rinaOn() ? 'checked' : ''}> Rina collects automatically (Sun–Thu, 8:00–9:00 AM catch-up and 4:00–4:30 PM Qatar time)</label><span class="iba-off-cnt">${list.length} in the set</span><button type="button" class="iba-off-copyall" title="Same list as the Under Review list skill: no header, tab between cells, one row per invoice name, vendor A-Z">Copy all for Excel</button></div><div class="iba-off-rows"></div><div class="iba-off-actions"><button type="button" class="iba-off-setcancel">Cancel</button><button type="button" class="iba-off-done">Save</button></div>`;
   paintTray(); Q('.iba-off-pop').hidden = false;
   checkSetPdfs();
 }
@@ -3101,6 +3196,7 @@ async function finishSet() {
 
 async function sendOne(x) {
   const db1 = invDb(); const { r, c } = x; const path = `invoice_entries/${r.po}/${r.key}`;
+  if (norm(c.task) === 'for srv' && isReceptionAttention(c.to)) return 'Reception assignee blocked. Review the SRV recipient.';
   const orig = (await db1.ref(path).once('value')).val();
   if (!orig) return 'gone';
   if (norm(orig.status) !== 'under review') return 'changed to ' + (orig.status || '?') + ' by someone';
@@ -3195,12 +3291,15 @@ const BOTC = { Rina: '#3FD1C1', Sami: '#E3C98A', Rafi: '#5AA9FF', Ana: '#FF7EB6'
 const BOTROLE = { Rina: 'Reception · collects new entries into Under Review', Sami: 'Sorting · For SRV to the site person, Report to Gio', Rafi: 'Printing · approved ESNs on A4 Color', Ana: 'Accounts · finds any invoice' };
 function qatarDay() { try { const w = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Qatar', weekday: 'short' }).format(new Date()); return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(w); } catch (_) { return new Date().getDay(); } }
 // martin: Sun-Wed 4:00-4:30 PM, Thursday (half day) 1:00-1:30 PM, no collection Friday / Saturday
-function rinaStart(day) { return day >= 0 && day <= 3 ? 16 * 60 : day === 4 ? 13 * 60 : -1; }
-function rinaWindow() { const s = rinaStart(qatarDay()), m = qatarMin(); return s >= 0 && m >= s && m < s + 30; }
+function rinaStart(day) { return day >= 0 && day <= 4 ? 16 * 60 : -1; }
+function rinaMorning() { const m = qatarMin(); return rinaStart(qatarDay()) >= 0 && m >= 8 * 60 && m < 9 * 60; }
+function rinaWindow() { const s = rinaStart(qatarDay()), m = qatarMin(); return rinaMorning() || (s >= 0 && m >= s && m < s + 30); }
 function nextCollect() {
+  if (rinaMorning()) return 'now, collecting earlier New Entry records until 9:00 AM';
+  if (rinaStart(qatarDay()) >= 0 && qatarMin() < 8 * 60) return 'today 8:00 AM (catch-up)';
   const d = qatarDay(), m = qatarMin(), names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   for (let i = 0; i < 8; i++) { const day = (d + i) % 7, s = rinaStart(day); if (s < 0) continue; if (i === 0 && m >= s + 30) continue; const t = (s / 60 % 12 || 12) + ':00 PM';
-    return i === 0 ? (m >= s ? 'now, until ' + (s / 60 % 12 || 12) + ':30 PM' : 'today ' + t) : (i === 1 ? 'tomorrow ' : names[day] + ' ') + t; }
+    return i === 0 ? (m >= s ? 'now, until ' + (s / 60 % 12 || 12) + ':30 PM' : 'today ' + t) : (i === 1 ? 'tomorrow ' : names[day] + ' ') + '8:00 AM (catch-up)'; }
   return '';
 }
 const botFace = (c) => `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="6" width="14" height="12" rx="3" fill="${c}"/><rect x="7.5" y="9" width="3" height="3" fill="#0E1117"/><rect x="13.5" y="9" width="3" height="3" fill="#0E1117"/><rect x="9" y="14.5" width="6" height="1.6" fill="#0E1117"/><rect x="11" y="2.5" width="2" height="3.5" fill="${c}"/><circle cx="12" cy="2.5" r="1.6" fill="#F3C45B"/><rect x="3" y="10" width="2" height="4" fill="${c}"/><rect x="19" y="10" width="2" height="4" fill="${c}"/></svg>`;
@@ -4044,7 +4143,7 @@ window.ibaOffice3DSetZoom = (value) => { zoom = Math.max(0, Math.min(1, Number(v
 // 18.0.0 patch 155: a short summary for the phone "My office" card (filled once the office has been opened)
 function summary() { return { at: loadedAt || 0, open: !root.hidden, cabs: CABS.map((c, i) => ({ id: c.id, title: c.title, n: (cabN && cabN[i]) || 0 })), bots: BOTS.map((b) => ({ name: b.name, status: b.status || b.role })) }; }
 // 18.0.0 patch 163: what the info robot search window (js/iba-office-info.js) reads: the same saved copy, no new reads
-window.ibaOfficeData = { rows: () => rows, jobs: () => jobRows, poInfo, dateOf, me: meName, log, money, openRecords: (po) => openRecords(po) };
+window.ibaOfficeData = { rows: () => rows, jobs: () => jobRows, searchReceptionRecords, poInfo, dateOf, me: meName, log, money, openRecords: (po) => openRecords(po) };
 window.ibaOffice = { ready: true, summary, open, close, refresh: () => loadData(), collect: () => rinaCollect(true), set: () => SET };
 })();
 

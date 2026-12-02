@@ -656,3 +656,28 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-office-iris-workspace .iba-iris-tools[hidden]{display:none}
 #iba-office-iris-workspace .iba-iris-left:not(:has(.iba-iris-answer:not(:empty),.iba-iris-invoice-search:not([hidden]),.iba-iris-tools:not([hidden]))){display:none}
 #iba-office-iris-workspace[data-iris-busy="true"] .iba-iris-left{display:block}
+
+#iba-office-iris-workspace[data-iris-stage="search"]:has(.iba-iris-search-help[open]){
+  padding-bottom:142px;
+}
+#iba-office-iris-workspace .iba-iris-invoice-paper #iba-pdfp .b{container-type:size}
+#iba-office-iris-workspace .iba-iris-invoice-paper #iba-pdfp .iba-iris-pdf-pages>div{width:100%}
+#iba-office-iris-workspace .iba-iris-invoice-paper:not(.is-wide) #iba-pdfp .iba-iris-pdf-pages>div{
+  width:min(100%,calc((100cqh - 14px) * var(--iris-page-ratio,.707)));
+}
+#iba-office-iris-workspace .iba-iris-invoice-paper:not(.is-wide) #iba-pdfp .iba-iris-pdf-pages canvas{
+  width:100%!important;max-height:none;
+}
+#iba-office-iris-workspace .iba-iris-search-grid>nav .iba-iris-cabinet-folder>summary{
+  padding:14px 34px 12px 12px;background:#14506b;
+}
+#iba-office-iris-workspace .iba-iris-search-grid>nav .iba-iris-cabinet-folder>summary::after{
+  width:70px;height:8px;top:-8px;left:0;background:#14506b;
+}
+.iba-iris-cabinet-count{position:absolute;right:9px;top:10px;padding:3px 7px;border-radius:9px;background:#061e2d}
+
+#iba-real-actions{color:#eaf9ff;background:#081d32;border:1px solid #42a8c7;border-radius:14px;padding:16px;
+  max-width:calc(100% - 24px)}
+#iba-real-actions::backdrop{background:#020a1455}
+#iba-real-actions h3{margin:0 0 12px}
+#iba-real-actions button+button{margin-left:8px}

@@ -95,10 +95,10 @@ const CSS = `
 #iba-oinfo .oi-acts .pdf{border-color:rgba(63,184,200,.6);color:#9FE8F0}
 #iba-oinfo .oi-acts .ask{border-color:rgba(224,176,79,.6);color:#F3D48F}
 #iba-oinfo .oi-acts .now{border-color:rgba(229,72,77,.7);color:#FFB3B5}
-#iba-oinfo .oi-scan{display:flex;gap:10px;align-items:flex-end;height:74px;padding-top:6px}
-#iba-oinfo .oi-cab{flex:1;height:64px;border-radius:6px;background:#3A2C22;border:2px solid #57412F;position:relative;overflow:hidden;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;font:800 10px Inter,sans-serif;color:#E9D7B8}
-#iba-oinfo .oi-cab::after{content:"";position:absolute;left:20%;right:20%;top:38%;height:4px;border-radius:2px;background:#E0B04F;opacity:.7}
-#iba-oinfo .oi-cab.hot{animation:oiShake .35s ease-in-out 2;border-color:#E0B04F}
+ :is(#iba-oinfo,#iba-office-iris-workspace) .oi-scan{display:flex;gap:10px;align-items:flex-end;height:74px;padding-top:6px}
+:is(#iba-oinfo,#iba-office-iris-workspace) .oi-cab{flex:1;height:64px;border-radius:6px;background:#3A2C22;border:2px solid #57412F;position:relative;overflow:hidden;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;font:800 10px Inter,sans-serif;color:#E9D7B8}
+:is(#iba-oinfo,#iba-office-iris-workspace) .oi-cab::after{content:"";position:absolute;left:20%;right:20%;top:38%;height:4px;border-radius:2px;background:#E0B04F;opacity:.7}
+:is(#iba-oinfo,#iba-office-iris-workspace) .oi-cab.hot{animation:oiShake .35s ease-in-out 2;border-color:#E0B04F}
 @keyframes oiShake{25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
 #iba-oinfo .oi-form{display:flex;flex-direction:column;gap:8px;background:rgba(224,176,79,.08);border:1px solid rgba(224,176,79,.4);border-radius:10px;padding:10px;margin:2px 0 4px}
 #iba-oinfo .oi-form textarea{background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.14);color:#EEF2FA;border-radius:8px;padding:7px 9px;font:13px Inter,sans-serif;min-height:52px;resize:vertical}
@@ -110,7 +110,7 @@ const CSS = `
 #iba-oinfo .oi-msg{font-size:12.5px;padding:8px 10px;border-radius:10px;background:rgba(76,195,138,.15);border:1px solid rgba(76,195,138,.5)}
 #iba-oinfo .oi-msg.bad{background:rgba(229,72,77,.15);border-color:rgba(229,72,77,.5)}
 @media (max-width:760px){#iba-oinfo{padding:8px;align-items:flex-end}#iba-oinfo .oi-folders{grid-template-columns:repeat(2,minmax(0,1fr))}#iba-oinfo .oi-lh input{width:120px}}
-@media (prefers-reduced-motion:reduce){#iba-oinfo *{animation:none!important}}
+@media (prefers-reduced-motion:reduce){#iba-oinfo *,#iba-office-iris-workspace .oi-cab.hot{animation:none!important}}
 `;
 
 let el = null, st = { q: '', hits: [], vendors: [], vendor: '', dept: '', older: false, ask: null, msg: '', sent: {} };
@@ -204,12 +204,18 @@ async function search(q, scope) {
   st = Object.assign(st, { q, hits: [], vendors: [], vendor: '', dept: '', older: false, ask: null, msg: '' });
   const bot = el.querySelector('.oi-bot'), left = el.querySelector('.oi-left');
   bot.classList.add('look'); setStatus('Looking through the cabinets…'); el.querySelector('.oi-vend').innerHTML = '';
-  left.innerHTML = '<div class="oi-scan">' + DEPTS.map((x) => `<div class="oi-cab">${esc(x.name)}</div>`).join('') + '</div>';
-  left.querySelectorAll('.oi-cab').forEach((c, i) => setTimeout(() => c.classList.add('hot'), i * 200));
+  paintCabinetScan(left, DEPTS.map(department => department.name));
   try { window.ibaOfficeKioskBusy = true; } catch (_) {}
   const d = D(); if (d && d.log) d.log(`You asked the info robot: "${esc(q)}"`);
   const t0 = Date.now();
-  let hits = []; try { hits = match(q); } catch (e) { console.warn('[info robot] search', e); }
+  let hits = [];
+  try {
+    hits = match(q);
+    if (d?.searchReceptionRecords) {
+      const initial = hits.map(row => ({ row }));
+      hits = (await d.searchReceptionRecords(initial, q)).map(result => result.row);
+    }
+  } catch (e) { console.warn('[info robot] search', e); }
   loadSent(); // your sent requests (small, chat database)
   await new Promise((ok) => setTimeout(ok, Math.max(0, 1150 - (Date.now() - t0))));
   bot.classList.remove('look'); try { window.ibaOfficeKioskBusy = false; } catch (_) {}
@@ -362,5 +368,44 @@ function open(q) {
 }
 function close() { if (!el) return; referenceRequest++; el.hidden = true; try { window.ibaOfficeKioskBusy = false; } catch (_) {} if (window.ibaPdfPanel) window.ibaPdfPanel.close(); }
 window.addEventListener('iba-asks-back', () => { if (el && !el.hidden) loadSent(); });
-window.ibaOfficeInfo = { open, close, search: (q) => open(q), isReference, isOpen: () => !!(el && !el.hidden) };
+function paintCabinetScan(host, labels) {
+  const scan = document.createElement('div');
+  scan.className = 'oi-scan';
+  labels.forEach((label, index) => {
+    const cabinet = document.createElement('div');
+    cabinet.className = 'oi-cab';
+    cabinet.textContent = label;
+    scan.append(cabinet);
+    setTimeout(() => cabinet.classList.add('hot'), index * 200);
+  });
+  host.replaceChildren(scan);
+}
+async function irisMaterialSearch(query, host) {
+  const reference = referenceTerm(query);
+  host.textContent = 'Searching Material Stock…';
+  try {
+    if (!window.ibaOfficeMaterialSearch) throw new Error('Material Stock search is not loaded.');
+    const result = await window.ibaOfficeMaterialSearch(reference, trfId(reference));
+    if (!host.closest('dialog')?.open) return;
+    if (result.error) throw new Error(result.error);
+    const rows = result.transfers
+      ? result.transfers.filter(transfer => transfer.found && !transfer.hidden).flatMap(transfer =>
+          transfer.items.map(item => [transfer.control, item.product || item.product_id, transfer.from, transfer.to, item.step, item.waiting_for]))
+      : (result.items || []).map(item => [item.control, item.products, item.from, item.to, item.status, item.waiting_for]);
+    host.replaceChildren();
+    const summary = document.createElement('p');
+    summary.textContent = rows.length ? rows.length + ' Material Stock result(s)' : 'No matching Material Stock records you can view.';
+    host.append(summary);
+    if (rows.length) {
+      const list = document.createElement('ul');
+      for (const row of rows) {
+        const item = document.createElement('li');
+        item.textContent = row.filter(Boolean).join(' · ');
+        list.append(item);
+      }
+      host.append(list);
+    }
+  } catch (error) { if (host.closest('dialog')?.open) host.textContent = error.message || 'Material Stock search failed.'; }
+}
+window.ibaOfficeInfo = { paintCabinetScan, searchMaterial: irisMaterialSearch, open, close, search: (q) => open(q), isReference, isOpen: () => !!(el && !el.hidden) };
 })();

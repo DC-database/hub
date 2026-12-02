@@ -3,6 +3,11 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 226 (02-Dec-2026)
+  Share the cabinet search animation in IRIS. Group current workflow stages, include Reception jobs, and show invoice serials and saved release dates.
+  Restore PDF sizing and document commands. Enable the Realistic view for eligible office users and show object actions on click.
+  Fix Reception candidates entering SRV routing and add Rina's morning catch-up and afternoon collection.
+
 18.0.0 patch 225 (02-Dec-2026)
   Start IRIS with a blank search and put role-filtered tools in My commands.
 
