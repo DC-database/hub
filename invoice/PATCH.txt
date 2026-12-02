@@ -19,6 +19,8 @@ The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
   Material Stock jobs they may view. Files: js/iba-office-info.js, js/iba-office.js, js/iba-office-boot.js, index.html
   250c: Managing Director and Project Director now see every site in "Where is my invoice?" and guest IBA Information
   (managers, COO, CEO, Finance, Accounts, Procurement, QS, Logistics, Reception already did). Files: js/iba-assistant.js, index.html
+  250d: live office sends at most 2 positions a second (was 4) and nothing from a hidden tab: about half the chat
+  database download. Files: js/iba-office.js, js/iba-office-boot.js, index.html
 
 18.0.0 patch 249 (02-Dec-2026)
   The Information robot wanders the whole office (route around walls and furniture, pauses, then a new spot)

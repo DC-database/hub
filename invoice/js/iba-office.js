@@ -698,9 +698,9 @@ function liveStop() {
 }
 // my own position: sent when I moved (max 4 a second) or as a heartbeat every 25 s
 function liveSend(t) {
-  if (!liveMine) return; const me = staff.find((p) => p.me); if (!me) return;
+  if (!liveMine || document.hidden) return; const me = staff.find((p) => p.me); if (!me) return;
   const hid = me.hidden || me.inside === false ? 1 : 0, dist = Math.hypot(me.x - liveLast.x, me.y - liveLast.y), walk = dist > .02 ? 1 : 0;
-  const due = t - liveLast.at > 25000 || hid !== liveLast.h || (!walk && liveLast.w === 1) || (dist > .08 && t - liveLast.at > 250);
+  const due = t - liveLast.at > 25000 || hid !== liveLast.h || (!walk && liveLast.w === 1) || (dist > .12 && t - liveLast.at > 500) /* p250d: max 2 a second (half the chat database download) */;
   if (!due) return;
   liveLast = { x: me.x, y: me.y, at: t, w: walk, h: hid };
   const rec = { n: meName(), x: Math.round(me.x * 100) / 100, y: Math.round(me.y * 100) / 100, w: walk, h: hid, at: firebase.database.ServerValue.TIMESTAMP };
