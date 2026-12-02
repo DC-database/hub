@@ -3,6 +3,9 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 237 (02-Dec-2026)
+  Show and search the saved invoice serial in IBA Information results.
+
 18.0.0 patch 236 (02-Dec-2026)
   Use F8 to open AI Office without the Windows keyboard shortcut conflict.
 

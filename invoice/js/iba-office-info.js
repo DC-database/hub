@@ -164,7 +164,7 @@ function match(term) {
     if (digits) return String(r.po) === term.trim() || norm(r.invNumber) === q;
     const pi = info(r);
     if (siteQ) return norm(pi.site) === siteQ || norm(pi.site).includes(siteQ);
-    if ([pi.vendor, pi.site, r.invNumber, r.po, r.invName].some((v) => norm(v).includes(q))) return true;
+    if ([pi.vendor, pi.site, r.invNumber, invoiceSerial(r), r.po, r.invName].some((v) => norm(v).includes(q))) return true;
     if (F && pi.vendor) { if (vs[pi.vendor] == null) { try { vs[pi.vendor] = F.score(term, pi.vendor); } catch (_) { vs[pi.vendor] = 0; } } return vs[pi.vendor] >= .55; }
     return false;
   }).filter((r) => deptOf(r)).sort((a, b) => when(b) - when(a));
@@ -300,6 +300,10 @@ function askPill(r) {
   return `<span class="oi-ask">${a.kind === 'now' ? 'Do this now' : 'Reminder'} sent · waiting</span>`;
 }
 function fmtTime(t) { if (!t) return ''; const d = new Date(t); const h = d.getHours(); return (h % 12 || 12) + ':' + String(d.getMinutes()).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM'); }
+function invoiceSerial(row) {
+  const serial = String(row.invEntryID || '').trim();
+  return /^inv-\d+$/i.test(serial) ? serial.toUpperCase() : '';
+}
 function rowHtml(r, i) {
   const pi = info(r), who = String(r.attention || '').trim(), paid = /^paid$/i.test(String(r.status || '')), mine = norm(who) === norm(me());
   const canAsk = who && !mine && !paid && !!window.ibaAsks;
@@ -307,7 +311,7 @@ function rowHtml(r, i) {
   const form = st.ask && st.ask.i === i ? `<div class="oi-form" style="grid-column:1/-1"><div class="r"><span><b>${st.ask.kind === 'now' ? 'Do this now' : 'Remind'}</b> → ${esc(who)}'s screen, with a sound. They answer Yes, it stays in their tasks until they press Complete.</span></div>
       <textarea maxlength="300" placeholder="Note (optional), e.g. please send the SRV today">${esc(st.ask.note || '')}</textarea>
       <div class="r"><button type="button" data-cancel>Cancel</button><button type="button" class="send${st.ask.kind === 'now' ? ' now' : ''}" data-send="${i}">Send to ${esc(who)}</button></div></div>` : '';
-  return `<div class="oi-row"><div class="l"><b>PO ${esc(r.po)} · ${esc(r.invNumber || (r.job ? 'new entry' : r.key))}</b><span class="oi-pill">${esc(r.job ? 'Reception' : r.status || '')}</span>${askPill(r)}
+  return `<div class="oi-row"><div class="l"><b>${esc(['PO ' + r.po, invoiceSerial(r), r.invNumber || (r.job ? 'new entry' : '')].filter(Boolean).join(' · '))}</b><span class="oi-pill">${esc(r.job ? 'Reception' : r.status || '')}</span>${askPill(r)}
       <small>QAR ${esc(money(r.invValue))} · ${esc(pi.vendor || '')}${pi.site ? ' · site ' + esc(pi.site) : ''} · with ${esc(who || 'nobody')} · ${esc(fmt(when(r)))}</small></div>
     <div class="oi-acts">${[['INV', r.invName], ['SRV', r.srvName]].filter(([kind, name]) => kind === "INV" || hasName(name)).map(([kind, name]) => `<button type="button" class="pdf" data-pv="${kind}" data-i="${i}"${hasName(name) ? '' : ' disabled title="No invoice scan"'}>${kind}</button>`).join('')}
 <button type="button" class="pdf" data-pv="LPO" data-i="${i}" title="The LPO of PO ${esc(r.po)}">LPO</button>
@@ -319,7 +323,7 @@ function paintList(filter) {
   lastFilter = filter || '';
   const box = el.querySelector('.oi-lst'); if (!box) return;
   const list = curList(); const t = norm(lastFilter);
-  const pick = t ? list.filter((r) => { const pi = info(r); return [r.po, r.invNumber, pi.vendor, pi.site, r.attention, r.status, r.invValue].some((v) => norm(v).includes(t)); }) : list;
+  const pick = t ? list.filter((r) => { const pi = info(r); return [r.po, invoiceSerial(r), r.invNumber, pi.vendor, pi.site, r.attention, r.status, r.invValue].some((v) => norm(v).includes(t)); }) : list;
   const dep = st.older ? 'Accounts · older than 3 months' : (DEPTS.find((x) => x.id === st.dept) || {}).name || '';
   const MAX = 120, rows = pick.slice(0, MAX);
   const hadFocus = document.activeElement && document.activeElement.matches && document.activeElement.matches('.oi-lh input');
