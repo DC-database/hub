@@ -1979,15 +1979,6 @@ async function showIrisInvoiceSearch(phrase, workspace, dialog) {
 
       const title = document.createElement('summary');
       title.textContent = (depth === 2 && name !== 'Site unavailable' ? 'Site ' : depth === 3 ? 'PO ' : '') + name;
-      if (depth === 0) {
-        details.className = 'iba-iris-cabinet-folder';
-        const folderColor = window.ibaOfficeInfo?.folderColor(name);
-        if (folderColor) details.style.setProperty('--iris-folder-color', folderColor);
-        const count = document.createElement('small');
-        count.textContent = String(counts.get(name));
-        count.className = 'iba-iris-cabinet-count';
-        title.append(count);
-      }
       details.append(title);
       details.open = map.size === 1;
       if (children instanceof Map) drawGroups(children, details, depth + 1);
@@ -2007,7 +1998,45 @@ async function showIrisInvoiceSearch(phrase, workspace, dialog) {
       host.append(details);
     }
   }
-  drawGroups(groups, list);
+  function showFolders() {
+    dialog.dataset.irisStage = 'matches';
+    window.ibaPdfPanel?.close();
+    viewer.replaceChildren();
+    list.replaceChildren();
+    const folders = document.createElement('div');
+    folders.className = 'oi-folders iba-iris-folder-tiles';
+    for (const [name, contents] of groups) {
+      const tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = 'oi-fold';
+      tile.style.background = window.ibaOfficeInfo?.folderColor?.(name) || '#afc3d2';
+      const count = document.createElement('span');
+      count.className = 'n';
+      count.textContent = String(counts.get(name));
+      const label = document.createElement('b');
+      label.textContent = name;
+      tile.append(count, label);
+      tile.addEventListener('click', () => {
+        const back = document.createElement('button');
+        back.type = 'button';
+        back.textContent = '‹ Back to folders';
+        const caption = document.createElement('h3');
+        caption.textContent = name;
+        const contentsHost = document.createElement('div');
+        contentsHost.className = 'iba-iris-folder-contents';
+        list.replaceChildren(back, caption, contentsHost);
+        drawGroups(contents, contentsHost, 1);
+        back.addEventListener('click', () => {
+          showFolders();
+          [...list.querySelectorAll('.oi-fold')].find(folder => folder.querySelector('b').textContent === name)?.focus();
+        });
+        back.focus({ preventScroll: true });
+      });
+      folders.append(tile);
+    }
+    list.append(folders);
+  }
+  showFolders();
   if (matches.length > 250) summary.textContent += ' · Showing newest 250. Add a site or vendor to narrow the list.';
 }
 function answerOfficeQuestion(question, answer, dialog) {
@@ -2178,9 +2207,8 @@ function openIrisWorkspace(initialQuestion = '') {
     const question = ask.querySelector('input').value;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const scan = dialog.querySelector('[data-iris-cabinet-scan]');
-    const labels = ['Reception', 'QS / Site', 'Management', 'Finance'];
     const animated = !reduced && !/\b(?:commands?|upload|import|print|rafi|summary|summarize|cheque|documents|files)\b/i.test(question);
-    if (animated) window.ibaOfficeInfo?.paintCabinetScan(scan, labels);
+    if (animated) window.ibaOfficeInfo?.paintCabinetScan?.(scan);
     else delete dialog.dataset.irisBusy;
     const delay = animated ? 1150 : 0;
     dialog.dataset.irisStage = 'search';

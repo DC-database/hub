@@ -66,12 +66,12 @@ const CSS = `
 #iba-oinfo .oi-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);border-top:1px solid rgba(255,255,255,.12)}
 #iba-oinfo .oi-left{padding:14px;min-width:0;display:flex;flex-direction:column;gap:12px;overflow:auto}
 #iba-oinfo .oi-empty{margin:auto;color:#9DA8BD;text-align:center;max-width:42ch;font-size:13px;padding:30px 0}
-#iba-oinfo .oi-folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
-#iba-oinfo .oi-fold{all:unset;cursor:pointer;position:relative;border-radius:4px 12px 12px 12px;padding:24px 11px 11px;min-height:92px;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;color:#1B2030;transform-origin:bottom;animation:oiDrop .45s cubic-bezier(.2,1.4,.4,1) both;box-shadow:0 6px 16px rgba(0,0,0,.3)}
-#iba-oinfo .oi-fold::before{content:"";position:absolute;top:-8px;left:0;width:46%;height:12px;border-radius:6px 6px 0 0;background:inherit;filter:brightness(.88)}
-#iba-oinfo .oi-fold b{font:800 14px Inter,sans-serif}
+:is(#iba-oinfo,#iba-office-iris-workspace) .oi-folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+:is(#iba-oinfo,#iba-office-iris-workspace) .oi-fold{all:unset;cursor:pointer;position:relative;border-radius:4px 12px 12px 12px;padding:24px 11px 11px;min-height:92px;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;color:#1B2030;transform-origin:bottom;animation:oiDrop .45s cubic-bezier(.2,1.4,.4,1) both;box-shadow:0 6px 16px rgba(0,0,0,.3)}
+:is(#iba-oinfo,#iba-office-iris-workspace) .oi-fold::before{content:"";position:absolute;top:-8px;left:0;width:46%;height:12px;border-radius:6px 6px 0 0;background:inherit;filter:brightness(.88)}
+:is(#iba-oinfo,#iba-office-iris-workspace) .oi-fold b{font:800 14px Inter,sans-serif}
 #iba-oinfo .oi-fold small{font-size:11.5px;opacity:.82}
-#iba-oinfo .oi-fold .n{position:absolute;top:8px;right:9px;font:800 12px Inter,sans-serif;background:rgba(0,0,0,.18);border-radius:10px;padding:1px 8px}
+:is(#iba-oinfo,#iba-office-iris-workspace) .oi-fold .n{position:absolute;top:8px;right:9px;font:800 12px Inter,sans-serif;background:rgba(0,0,0,.18);border-radius:10px;padding:1px 8px}
 #iba-oinfo .oi-open-folder{display:grid;grid-template-columns:minmax(125px,185px) minmax(0,1fr);gap:16px;align-items:start}
 #iba-oinfo .oi-open-folder .oi-lst{min-width:0;animation:oiIn .25s ease-out both}
 #iba-oinfo .oi-folder-back{display:block;margin:0 0 16px;padding:6px 10px;border:1px solid #567686;border-radius:8px;background:#20343d;color:#eff8fa;cursor:pointer}
@@ -80,8 +80,7 @@ const CSS = `
   #iba-oinfo .oi-open-folder{grid-template-columns:minmax(0,1fr)}
   #iba-oinfo .oi-folder-selected{max-width:220px}
 }
-#iba-oinfo .oi-fold:focus-visible{outline:3px solid #E0B04F;outline-offset:2px}
-#iba-office-iris-workspace .iba-iris-cabinet-folder>summary{animation:oiDrop .45s cubic-bezier(.2,1.4,.4,1) both}
+:is(#iba-oinfo,#iba-office-iris-workspace) .oi-fold:focus-visible{outline:3px solid #E0B04F;outline-offset:2px}
 @keyframes oiDrop{from{opacity:0;transform:translateY(-22px) rotate(-6deg)}to{opacity:1;transform:none}}
 #iba-oinfo .oi-grp{font:800 11px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#9DA8BD;display:flex;justify-content:space-between;gap:8px;align-items:center}
 #iba-oinfo .oi-older{border:1px dashed rgba(255,255,255,.22);background:none;color:#C7CFDD;border-radius:9px;padding:5px 10px;cursor:pointer;font:700 12px Inter,sans-serif;text-transform:none;letter-spacing:0}
@@ -118,7 +117,7 @@ const CSS = `
 #iba-oinfo .oi-msg{font-size:12.5px;padding:8px 10px;border-radius:10px;background:rgba(76,195,138,.15);border:1px solid rgba(76,195,138,.5)}
 #iba-oinfo .oi-msg.bad{background:rgba(229,72,77,.15);border-color:rgba(229,72,77,.5)}
 @media (max-width:760px){#iba-oinfo{padding:8px;align-items:flex-end}#iba-oinfo .oi-folders{grid-template-columns:repeat(2,minmax(0,1fr))}#iba-oinfo .oi-lh input{width:120px}}
-@media (prefers-reduced-motion:reduce){#iba-oinfo *,#iba-office-iris-workspace .oi-cab.hot,#iba-office-iris-workspace .iba-iris-cabinet-folder>summary{animation:none!important}}
+@media (prefers-reduced-motion:reduce){#iba-oinfo *,#iba-office-iris-workspace .oi-cab.hot,#iba-office-iris-workspace .oi-fold{animation:none!important}}
 `;
 
 let el = null, st = { q: '', hits: [], vendors: [], vendor: '', dept: '', older: false, ask: null, msg: '', sent: {} };
@@ -212,7 +211,7 @@ async function search(q, scope) {
   st = Object.assign(st, { q, hits: [], vendors: [], vendor: '', dept: '', older: false, ask: null, msg: '' });
   const bot = el.querySelector('.oi-bot'), left = el.querySelector('.oi-left');
   bot.classList.add('look'); setStatus('Looking through the cabinets…'); el.querySelector('.oi-vend').innerHTML = '';
-  paintCabinetScan(left, DEPTS.map(department => department.name));
+  paintCabinetScan(left);
   try { window.ibaOfficeKioskBusy = true; } catch (_) {}
   const d = D(); if (d && d.log) d.log(`You asked the info robot: "${esc(q)}"`);
   const t0 = Date.now();
@@ -402,7 +401,7 @@ function open(q) {
 }
 function close() { if (!el) return; referenceRequest++; el.hidden = true; try { window.ibaOfficeKioskBusy = false; } catch (_) {} if (window.ibaPdfPanel) window.ibaPdfPanel.close(); }
 window.addEventListener('iba-asks-back', () => { if (el && !el.hidden) loadSent(); });
-function paintCabinetScan(host, labels) {
+function paintCabinetScan(host, labels = DEPTS.map(department => department.name)) {
   const scan = document.createElement('div');
   scan.className = 'oi-scan';
   labels.forEach((label, index) => {

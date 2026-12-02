@@ -3,6 +3,9 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 239 (02-Dec-2026)
+  Reveal the IRIS folder scan and use full-size matching folder tiles shared with IBA Information.
+
 18.0.0 patch 238 (02-Dec-2026)
   Put character actions, Settings and Close Office icons beside My Desk. Show availability once.
 

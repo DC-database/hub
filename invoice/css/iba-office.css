@@ -655,7 +655,7 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-office-my-commands li button{justify-self:start}
 #iba-office-my-commands li span{color:#bcd4e3}
 #iba-office-iris-workspace .iba-iris-tools[hidden]{display:none}
-#iba-office-iris-workspace .iba-iris-left:not(:has(.iba-iris-answer:not(:empty),.iba-iris-invoice-search:not([hidden]),.iba-iris-tools:not([hidden]))){display:none}
+#iba-office-iris-workspace:not([data-iris-busy="true"]) .iba-iris-left:not(:has(.iba-iris-answer:not(:empty),.iba-iris-invoice-search:not([hidden]),.iba-iris-tools:not([hidden]))){display:none}
 #iba-office-iris-workspace[data-iris-busy="true"] .iba-iris-left{display:block}
 
 #iba-office-iris-workspace .iba-iris-invoice-paper #iba-pdfp .b{container-type:size}
@@ -668,16 +668,15 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-office-iris-workspace .iba-iris-invoice-paper:not(.is-wide) #iba-pdfp .iba-iris-pdf-pages canvas{
   width:100%!important;max-height:none;
 }
-#iba-office-iris-workspace .iba-iris-search-grid>nav .iba-iris-cabinet-folder>summary{
-  padding:22px 40px 12px 12px;min-height:52px;box-sizing:border-box;
-  color:#172338;background:var(--iris-folder-color,#AFC3D2);
-  border-color:transparent;border-radius:4px 12px 12px 12px;
-  box-shadow:0 6px 16px #0005;transform-origin:bottom;
+#iba-office #iba-office-iris-workspace[data-iris-busy="true"]{width:min(980px,calc(100% - 24px))}
+#iba-office #iba-office-iris-workspace .iba-iris-folder-tiles{padding:12px 4px 8px}
+#iba-office #iba-office-iris-workspace .iba-iris-folder-tiles .oi-fold{
+  display:flex;position:relative;text-align:left;color:#1b2030;height:auto;
+  min-height:92px;padding:24px 11px 11px;box-sizing:content-box;
+  border-radius:4px 12px 12px 12px;white-space:normal;
 }
-#iba-office-iris-workspace .iba-iris-search-grid>nav .iba-iris-cabinet-folder>summary::after{
-  width:36%;height:10px;top:-8px;left:0;background:inherit;border:0;filter:brightness(.88);
-}
-.iba-iris-cabinet-count{position:absolute;right:9px;top:10px;padding:3px 7px;border-radius:9px;background:#172338;color:#f2f8ff}
+#iba-office #iba-office-iris-workspace .iba-iris-folder-contents{margin-top:8px}
+
 
 #iba-real-actions{color:#eaf9ff;background:#081d32;border:1px solid #42a8c7;border-radius:14px;padding:16px;
   max-width:calc(100% - 24px)}
