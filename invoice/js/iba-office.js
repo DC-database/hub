@@ -1864,6 +1864,31 @@ function answerOfficeQuestion(question, answer, dialog) {
   answer.replaceChildren();
   const words = norm(question);
   const workspace = dialog.querySelector('.iba-iris-invoice-search');
+  if (/\b(?:upload|import)\b/.test(words) && /\b(?:material|materials|stock)\b/.test(words)) {
+    workspace.hidden = true;
+    dialog.dataset.irisStage = 'search';
+    if (GUEST || !isSuperNow() || typeof msCanUploadStockCSV !== 'function' || !msCanUploadStockCSV()) {
+      answer.textContent = 'You do not have permission to upload Material Stock.';
+      return;
+    }
+    const note = document.createElement('p');
+    note.textContent = 'Choose the Material Stock CSV and review the new and updated counts before confirming. The CSV adds quantities to existing stock.';
+    const file = document.createElement('input');
+    file.type = 'file';
+    file.accept = '.csv,text/csv';
+    file.setAttribute('aria-label', 'Material Stock CSV');
+    file.addEventListener('change', handleUploadCSV);
+    answer.append(note, file);
+    return;
+  }
+  if (/\b(?:cheque|cheques|check|checks)\b/.test(words) &&
+      /\b(?:collection|email|emails|outlook|gio|report|summary|summarize)\b/.test(words)) {
+    workspace.hidden = true;
+    dialog.dataset.irisStage = 'search';
+    if (isSuperNow() && !GUEST && window.ibaOfficeChequeReport) window.ibaOfficeChequeReport(answer);
+    else answer.textContent = 'The Outlook cheque report is unavailable for this account.';
+    return;
+  }
   const rafi = /\b(rafi|summar(?:y|ies)|print(?:ing)?)\b/.test(words);
   if (!rafi) { showIrisInvoiceSearch(question, workspace, dialog); return; }
   workspace.hidden = true;
@@ -1923,7 +1948,14 @@ function openIrisWorkspace() {
       <div class="iba-iris-core" aria-hidden="true"><div></div></div>
       <div><h2>IRIS</h2><p>Ask about invoices, print readiness, or documents.</p></div>
     </div>
-    <form class="iba-iris-ask"><label><span>Ask IRIS</span><input type="search" placeholder="Oscar invoices at site M40" required autofocus></label><button type="submit">Ask</button></form>
+    <form class="iba-iris-ask"><label><span>Ask IRIS</span><input type="search" placeholder="Search or ask IRIS" required autofocus></label><button type="submit">Ask</button></form>
+    <details class="iba-iris-search-help">
+      <summary aria-label="How to search IRIS" title="How to search IRIS">?</summary>
+      <div>
+        <strong>How to search</strong>
+        <ul><li>Show invoices for a vendor</li><li>Find invoices at a site</li><li>Look up a PO or invoice number</li></ul>
+      </div>
+    </details>
     <div class="iba-iris-shortcuts" aria-label="IRIS tools">
       <button type="button" data-iris-shortcut="po">Look up a PO</button>
       <button type="button" data-iris-shortcut="print">Print readiness</button>
@@ -1952,6 +1984,7 @@ function openIrisWorkspace() {
   const ask = dialog.querySelector('.iba-iris-ask');
   const answer = dialog.querySelector('.iba-iris-answer');
   dialog.querySelector('.iba-iris-top').insertBefore(ask, dialog.querySelector('[data-close]'));
+  dialog.querySelector('.iba-iris-top').insertBefore(dialog.querySelector('.iba-iris-search-help'), dialog.querySelector('[data-close]'));
   ask.addEventListener('submit', event => {
     event.preventDefault();
     if (ask.ariaBusy === 'true') return;
@@ -1969,6 +2002,20 @@ function openIrisWorkspace() {
   });
   const [filesInput, folderInput, query] = dialog.querySelectorAll('[data-iris-files], [data-iris-folder], [data-iris-query]');
   const askInput = ask.querySelector('input');
+  const shortcuts = dialog.querySelector('.iba-iris-shortcuts');
+  function addCommand(title, command) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = title;
+    button.addEventListener('click', () => { askInput.value = command; ask.requestSubmit(); });
+    shortcuts.append(button);
+  }
+  if (!GUEST && isSuperNow()) {
+    if (window.ibaOfficeChequeReport) addCommand('Cheque report', 'Summarize cheque collection emails from Gio');
+    if (typeof msCanUploadStockCSV === 'function' && msCanUploadStockCSV()) {
+      addCommand('Upload Material Stock CSV', 'Upload Material Stock CSV');
+    }
+  }
   const filesTool = dialog.querySelector('.iba-iris-tools');
   const documents = dialog.querySelector('[data-iris-shortcut="files"]');
   filesTool.addEventListener('toggle', () => documents.setAttribute('aria-expanded', String(filesTool.open)));

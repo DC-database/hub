@@ -2646,22 +2646,27 @@ function handleGetTemplate() {
     document.body.removeChild(link);
 }
 
-function handleUploadCSV(event) {
+function msCanUploadStockCSV() {
     const role = (typeof currentApprover !== 'undefined' && currentApprover) ? (currentApprover.Role || '') : '';
     const isAdminUser = String(role).trim().toLowerCase() === 'admin';
     const isVacationDelegate = (typeof isVacationDelegateUser === 'function') ? isVacationDelegateUser() : false;
-    if (!msInvCan('upload', isAdminUser || isVacationDelegate)) {
+    return msInvCan('upload', isAdminUser || isVacationDelegate);
+}
+let msCsvUploadBusy = false;
+async function handleUploadCSV(event) {
+    if (!msCanUploadStockCSV()) {
         alert("Access Denied: You do not have permission to upload stock CSV.");
         event.target.value = '';
         return;
     }
 
     const file = event.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-
-    reader.onload = async function(e) {
-        const text = e.target.result;
+    if (!file || msCsvUploadBusy) return;
+    msCsvUploadBusy = true;
+    try {
+        if (!window.__ibaMaterialStockFullyLoaded) await populateMaterialStock();
+        if (!window.__ibaMaterialStockFullyLoaded) throw new Error('Material Stock could not load. Upload cancelled.');
+        const text = await file.text();
         const lines = text.split('\n');
 
         const database = (typeof inventoryDb !== 'undefined' && inventoryDb) ? inventoryDb : getInventoryDatabase();
@@ -2671,7 +2676,8 @@ function handleUploadCSV(event) {
         const nameMap = new Map();
         let maxSeries = 0;
 
-        allMaterialStockData.forEach(item => {
+        allMaterialStockData.forEach(record => {
+            const item = { ...record, sites: { ...record.sites } };
             const pid = (item.productID || item.productId || "").trim();
             if (pid) idMap.set(pid, item);
             if (item.productName) nameMap.set(item.productName.trim().toLowerCase(), item);
@@ -2687,14 +2693,24 @@ function handleUploadCSV(event) {
             const line = lines[i].trim();
             if (!line) continue;
 
-            const cols = line.split(',').map(c => c.trim().replace(/^"|"$/g, ''));
+            const fieldPattern = /\s*("(?:[^"]|"")*"|[^,"]*?)\s*,/g;
+            const delimitedLine = line + ',';
+            const cells = [...delimitedLine.matchAll(fieldPattern)];
+            if (cells.map(cell => cell[0]).join('') !== delimitedLine || cells.length < 5 || cells.length > 7) {
+                throw new Error('Invalid CSV columns on row ' + (i + 1) + '. Check the Material Stock template.');
+            }
+            const cols = cells.map(cell => cell[1].replace(/^"|"$/g, '').replace(/""/g, '"').trim());
+            if (!cols[1] || (cols[4] && !Number.isFinite(Number(cols[4]))) ||
+                /[.#$\[\]/\x00-\x1f\x7f]/.test(cols[5] || '')) {
+                throw new Error('Invalid name, quantity or site on CSV row ' + (i + 1) + '.');
+            }
 
             if (cols.length >= 5) {
                 const pID = cols[0].trim();
                 const pName = cols[1].trim();
                 const ff = cols[2].trim();
                 const rrr = cols[3].trim();
-                const pQty = parseFloat(cols[4]) || 0;
+                const pQty = Number(cols[4] || 0);
                 const pSite = (cols[5] && cols[5] !== "") ? cols[5].trim() : "Main Store";
                 const pUnit = msCleanUnit(cols[6]);   // 17.0.3 patch 11: optional Unit column
 
@@ -2765,6 +2781,8 @@ function handleUploadCSV(event) {
                             nameMap.set(pName.toLowerCase(), newItem);
                             finalUpdates[newKey] = newItem;
                             newCount++;
+                        } else {
+                            throw new Error('Unknown material family or missing relationship on CSV row ' + (i + 1) + '.');
                         }
                     }
                 }
@@ -2783,29 +2801,17 @@ function handleUploadCSV(event) {
             return;
         }
 
-        const BATCH_SIZE = 500;
-        let batch = {};
-        let count = 0;
+        if (!msCanUploadStockCSV()) throw new Error('Material Stock upload access was removed.');
         const uploadBtn = document.getElementById('ms-upload-csv-btn');
         if (uploadBtn) { uploadBtn.disabled = true; uploadBtn.innerText = "Saving..."; }
 
         try {
-            for (let k of updateKeys) {
-                batch[k] = finalUpdates[k];
-                count++;
-                if (count >= BATCH_SIZE) {
-                    await database.ref('material_stock').update(batch);
-                    batch = {};
-                    count = 0;
-                }
-            }
-            if (count > 0) await database.ref('material_stock').update(batch);
+            const updates = Object.fromEntries(updateKeys.map(key => ['material_stock/' + key, finalUpdates[key]]));
             if (newCount > 0) {
-                await database.ref().update({
-                    [`${STOCK_META_PATH}/count`]: firebase.database.ServerValue.increment(newCount),
-                    [`${STOCK_META_PATH}/updatedAt`]: firebase.database.ServerValue.TIMESTAMP
-                });
+                updates[STOCK_META_PATH + '/count'] = firebase.database.ServerValue.increment(newCount);
+                updates[STOCK_META_PATH + '/updatedAt'] = firebase.database.ServerValue.TIMESTAMP;
             }
+            await database.ref().update(updates);
             for (const updatedKey of updateKeys) {
                 try { await window.inventoryPocket?.publishMaterialItem(finalUpdates[updatedKey], updatedKey); }
                 catch (pocketError) { console.warn('Inventory Pocket CSV publish failed for ' + updatedKey + ':', pocketError); }
@@ -2823,10 +2829,13 @@ function handleUploadCSV(event) {
                 uploadBtn.disabled = false;
                 uploadBtn.innerHTML = '<i class="fa-solid fa-file-csv"></i> Upload CSV';
             }
-            document.getElementById('ms-csv-file-input').value = '';
         }
-    };
-    reader.readAsText(file);
+    } catch (error) {
+        alert(error.message || 'Material Stock upload failed.');
+    } finally {
+        event.target.value = '';
+        msCsvUploadBusy = false;
+    }
 }
 
 function handleUploadTitles(event) {

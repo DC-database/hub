@@ -615,3 +615,10 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
   #iba-office #iba-office-iris-workspace{transition:none}
   .iba-iris-network-map::after{display:none}
 }
+
+.iba-iris-search-help{position:relative;flex:none}
+.iba-iris-search-help summary{list-style:none;cursor:pointer;color:#c6f6ff;border:1px solid #428fb0;border-radius:50%;width:26px;height:26px;display:grid;place-items:center}
+.iba-iris-search-help summary::-webkit-details-marker{display:none}
+.iba-iris-search-help>div{position:absolute;right:0;top:calc(100% + 8px);width:min(250px,65vw);z-index:10;padding:12px;background:#0b263e;border:1px solid #38bcdc;border-radius:10px;box-shadow:0 8px 24px #0008}
+.iba-iris-search-help ul{padding-left:18px;margin:6px 0 0}
+#iba-office #iba-office-iris-workspace .iba-iris-top{position:relative;z-index:2}
