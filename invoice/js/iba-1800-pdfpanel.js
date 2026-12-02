@@ -24,6 +24,8 @@ const HELPER = 'http://localhost:47123', TOKEN_KEY = 'iba-print-helper-token-v1'
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const CSS = `
 #iba-pdfp{position:fixed;top:0;right:0;bottom:0;width:min(46vw,760px);z-index:2147480060;display:flex;flex-direction:column;background:rgba(18,23,36,.97);color:#EEF2FA;border-left:1px solid rgba(255,255,255,.14);box-shadow:-18px 0 50px rgba(0,0,0,.45);font:14px/1.45 Inter,"Segoe UI",Arial,sans-serif;animation:pdfpIn .2s ease-out both}
+#iba-pdfp.is-embedded{position:relative;inset:auto;width:100%;height:min(62vh,680px);z-index:auto;border:0;box-shadow:none;animation:none}
+#iba-pdfp.is-embedded[data-kind="LPO"]{z-index:auto}
 #iba-pdfp[hidden]{display:none}
 #iba-pdfp[data-kind="LPO"]{z-index:2147482700}
 @keyframes pdfpIn{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
@@ -173,7 +175,10 @@ function build() {
 function msg(html, bad) { el.querySelector('.b').innerHTML = `<p class="m${bad ? ' bad' : ''}">${html}</p>`; }
 function startPreview(me, where) {
   build(); cur = me; el.dataset.kind = me.kind; el.hidden = false;
-  document.body.classList.add('iba-pdfp-on');
+  const host = me.host?.isConnected ? me.host : document.body;
+  if (el.parentElement !== host) host.appendChild(el);
+  el.classList.toggle('is-embedded', host !== document.body);
+  document.body.classList.toggle('iba-pdfp-on', host === document.body);
   el.querySelector('.h b').textContent = me.title;
   el.querySelector('.pr').disabled = true;
   el.querySelector('.full').disabled = !me.url;
@@ -208,7 +213,7 @@ async function drawPdf(me, bytes, where) {
   } finally { await task.destroy().catch(() => {}); }
 }
 async function previewLocal(o, read) {
-  const me = { kind: 'LPO', url: o.url, title: o.title || 'LPO' };
+  const me = { kind: 'LPO', host: o.host, url: o.url, title: o.title || 'LPO' };
   startPreview(me, o.where);
   try { await drawPdf(me, await read(), o.where); }
   catch (error) { if (cur === me) msg(esc(error.message || error) + (me.url ? ' Choose <b>Open full size</b> to open the file link.' : ''), true); }
@@ -220,7 +225,7 @@ async function supportsLegacySrv() {
 }
 async function openOfficeLpo(o) {
   const po = String(o.po || '').trim();
-  const me = { kind: 'LPO', title: 'LPO · PO ' + po };
+  const me = { kind: 'LPO', host: o.host, title: 'LPO · PO ' + po };
   startPreview(me, 'Proc - LPO');
   const box = el.querySelector('.b');
   const addButton = (label, action) => {
@@ -246,7 +251,7 @@ async function openOfficeLpo(o) {
     addButton('Pick Proc - LPO folder', () => find(true));
   }
   function show(file) {
-    return previewLocal({ title: me.title, url: file.url, where: 'Proc - LPO · ' + file.label }, file.read);
+    return previewLocal({ host: me.host, title: me.title, url: file.url, where: 'Proc - LPO · ' + file.label }, file.read);
   }
   if (!window.pdfjsLib || !window.ibaFindLpo?.officeMatches) msg('PDF preview could not load. Reload the page and try again.', true);
   else await find(false);
@@ -258,7 +263,7 @@ async function open(o) {
   if (!url && !o.name && !o.po) return false;
   if (kind === 'LPO') return openOfficeLpo(o);
   if (kind !== 'INV' && kind !== 'SRV') return outside(url);
-  const K = KINDS[kind]; const me = { kind, url, name: base(o.name), title: o.title || kind, o };
+  const K = KINDS[kind]; const me = { kind, host: o.host, url, name: base(o.name), title: o.title || kind, o };
   startPreview(me, K.dir + ' · ' + me.name + '.pdf');
   if (!window.pdfjsLib) { msg('PDF preview could not load. Reload the page or choose <b>Open full size</b>.', true); return true; }
   if (!me.name || /^nil$/i.test(me.name)) { msg(kind === 'SRV' ? 'This invoice has no SRV file name yet.' : 'This invoice has no PDF name yet.', true); return true; }
@@ -347,7 +352,14 @@ function print() {
   f.onload = () => { setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { console.warn('[pdf panel] print', e); window.open(blobUrl, '_blank'); } }, 250); };
   f.src = blobUrl; document.body.appendChild(f);
 }
-function close() { cur = null; if (el) el.hidden = true; document.body.classList.remove('iba-pdfp-on'); }
+function close() {
+  cur = null;
+  if (el) {
+    el.hidden = true;
+    if (el.classList.contains('is-embedded')) { document.body.appendChild(el); el.classList.remove('is-embedded'); }
+  }
+  document.body.classList.remove('iba-pdfp-on');
+}
 
 // Invoice Records: INV / SRV buttons open in this panel on a PC with the helper (Irwin) or with a picked DC Files folder (p172).
 // Others: unchanged (docked window).

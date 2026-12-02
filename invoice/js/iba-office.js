@@ -1750,15 +1750,110 @@ function drawingRegisterLines(records) {
   }
   return report;
 }
+function irisInvoiceSearch(rows, phrase) {
+  const query = norm(phrase).replace(/[^\p{L}\p{N}# -]+/gu, ' ').trim();
+  const po = query.match(/\b(?:po|lpo)\s*#?\s*(\d{4,7})\b/)?.[1] || query.match(/^(\d{4,7})$/)?.[1];
+  const site = query.match(/\b(?:site|project)\s*#?\s*([a-z]{0,4}[- ]?\d{1,5})\b/)?.[1];
+  const siteKey = value => norm(value).replace(/[^a-z0-9]/g, '');
+  const terms = query.replace(/\b(?:po|lpo)\s*#?\s*\d{4,7}\b/g, '')
+    .replace(/\b(?:site|project)\s*#?\s*[a-z]{0,4}[- ]?\d{1,5}\b/g, '')
+    .split(/\s+/).filter(word => word && !/^(iris|what|happened|to|find|search|show|me|all|the|invoices?|for|at|of|from|please|vendor|supplier|which|by|can|you|i|need|look|up|do|we|have|about)$/.test(word) && word !== po);
+  if (!po && !site && !terms.length) return [];
+  return rows.map(row => ({ row, ...poInfo(row.po, row) })).filter(({ row, vendor, site: rowSite }) => {
+    if ((po && String(row.po) !== po) || (site && siteKey(rowSite) !== siteKey(site))) return false;
+    const haystack = norm([vendor, rowSite, row.po, row.invNumber, row.invEntryID, row.status].join(' '));
+    return terms.every(word => haystack.includes(word));
+  }).sort((a, b) => dateOf(b.row) - dateOf(a.row));
+}
+function showIrisInvoiceSearch(phrase, workspace, dialog) {
+  const list = workspace.querySelector('[data-results-tree]');
+  const viewer = workspace.querySelector('[data-invoice-viewer]');
+  const summary = workspace.querySelector('[data-count]');
+  const stage = dialog.dataset.irisStage = 'matches';
+  workspace.hidden = false;
+  list.replaceChildren();
+  viewer.replaceChildren();
+  window.ibaPdfPanel?.close();
+  const matches = irisInvoiceSearch(rows, phrase);
+  summary.textContent = loadedAt ? matches.length + (matches.length === 1 ? ' matching invoice' : ' matching invoices') :
+    'Invoice data is still loading. Try again after AI Office refreshes.';
+  const groups = new Map();
+  function folder(map, key) {
+    if (!map.has(key)) map.set(key, new Map());
+    return map.get(key);
+  }
+  for (const match of matches.slice(0, 250)) {
+    const { row, vendor, site } = match;
+    const pos = folder(folder(groups, vendor || 'Vendor unavailable'), site || 'Site unavailable');
+    const key = String(row.po);
+    if (!pos.has(key)) pos.set(key, []);
+    pos.get(key).push(match);
+  }
+  function select(match, button) {
+    const { row, vendor, site } = match;
+    list.querySelector('[aria-current="true"]')?.removeAttribute('aria-current');
+    button.setAttribute('aria-current', 'true');
+    dialog.dataset.irisStage = 'preview';
+    window.ibaPdfPanel?.close();
+    viewer.replaceChildren();
+    const back = document.createElement('button');
+    back.type = 'button'; back.className = 'iba-iris-back-results'; back.textContent = 'Back to matches';
+    back.addEventListener('click', () => { dialog.dataset.irisStage = stage; button.focus(); });
+    const meta = document.createElement('p');
+    meta.textContent = [vendor, site && 'Site ' + site, 'PO ' + row.po, row.invNumber || row.invEntryID,
+      row.status, row.attention && 'Attention ' + row.attention, money(row.invValue) && 'QAR ' + money(row.invValue)].filter(Boolean).join(' · ');
+    const tabs = document.createElement('div');
+    tabs.className = 'iba-iris-shortcuts';
+    const host = document.createElement('div');
+    host.className = 'iba-iris-invoice-paper';
+    host.textContent = 'Choose an available document.';
+    for (const [kind, name] of [['INV', row.invName], ['SRV', row.srvName], ['LPO', '']]) {
+      const tab = document.createElement('button');
+      tab.type = 'button'; tab.textContent = kind;
+      tab.disabled = !window.ibaPdfPanel || (kind !== 'LPO' && !hasPdf(name));
+      if (tab.disabled) tab.title = kind === 'LPO' ? 'PDF viewer unavailable' : 'No scan available';
+      tab.setAttribute('aria-pressed', 'false');
+      tab.addEventListener('click', () => {
+        for (const peer of tabs.children) peer.setAttribute('aria-pressed', String(peer === tab));
+        if (!host.querySelector('#iba-pdfp')) host.replaceChildren();
+        window.ibaPdfPanel.open({ host, kind, name, po: row.po, site, invEntryID: row.invEntryID || '',
+          title: kind + ' · PO ' + row.po + (row.invNumber ? ' · ' + row.invNumber : '') });
+      });
+      tabs.append(tab);
+    }
+    viewer.append(back, meta, tabs, host);
+  }
+  function drawGroups(map, host, depth = 0) {
+    for (const [name, children] of map) {
+      const details = document.createElement('details');
+      const title = document.createElement('summary');
+      title.textContent = (depth === 1 && name !== 'Site unavailable' ? 'Site ' : depth === 2 ? 'PO ' : '') + name;
+      details.append(title);
+      details.open = map.size === 1;
+      if (children instanceof Map) drawGroups(children, details, depth + 1);
+      else for (const match of children) {
+        const row = match.row;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = [row.invNumber || row.invEntryID || row.key, row.status].filter(Boolean).join(' · ');
+        button.addEventListener('click', () => select(match, button));
+        details.append(button);
+      }
+      host.append(details);
+    }
+  }
+  drawGroups(groups, list);
+  if (matches.length > 250) summary.textContent += ' · Showing newest 250. Add a site or vendor to narrow the list.';
+}
 function answerOfficeQuestion(question, answer, dialog) {
   answer.replaceChildren();
   const words = norm(question);
-  const po = words.match(/\b(?:po|lpo)\s*#?\s*(\d{4,7})\b/)?.[1] || words.match(/^(\d{4,7})$/)?.[1];
+  const workspace = dialog.querySelector('.iba-iris-invoice-search');
   const rafi = /\b(rafi|summar(?:y|ies)|print(?:ing)?)\b/.test(words);
-  if (!po && !rafi) {
-    answer.textContent = 'Try “What happened to PO 66850?” or “What can I print tomorrow?”';
-    return;
-  }
+  if (!rafi) { showIrisInvoiceSearch(question, workspace, dialog); return; }
+  workspace.hidden = true;
+  window.ibaPdfPanel?.close();
+  dialog.dataset.irisStage = 'search';
   if (!loadedAt) { answer.textContent = 'Invoice data is still loading. Try again after AI Office refreshes.'; return; }
   const text = (parent, tag, value) => {
     const node = document.createElement(tag);
@@ -1772,22 +1867,6 @@ function answerOfficeQuestion(question, answer, dialog) {
     button.addEventListener('click', () => { dialog.close(); open(); });
   };
   text(answer, 'small', 'Invoice snapshot loaded ' + new Date(loadedAt).toLocaleString('en-GB', { timeZone: 'Asia/Qatar' }) + ' (Qatar).');
-  if (po) {
-    const invoices = rows.filter(row => String(row.po) === po).sort((a, b) => dateOf(b) - dateOf(a));
-    if (!invoices.length) { text(answer, 'p', 'PO ' + po + ' has no invoices in this snapshot.'); return; }
-    text(answer, 'h3', 'PO ' + po + ' · ' + invoices.length + (invoices.length === 1 ? ' invoice' : ' invoices'));
-    const vendor = poInfo(po, invoices[0]).vendor;
-    if (vendor) text(answer, 'p', vendor);
-    const list = text(answer, 'ul', '');
-    for (const row of invoices.slice(0, 50)) {
-      const changed = dateOf(row);
-      text(list, 'li', [row.invNumber || row.invEntryID || row.key, row.status || 'Status unavailable',
-        row.attention && 'Attention ' + row.attention, changed && new Date(changed).toLocaleDateString('en-GB', { timeZone: 'Asia/Qatar' })].filter(Boolean).join(' · '));
-    }
-    if (invoices.length > 50) text(answer, 'p', 'Showing the 50 most recent records.');
-    action(answer, 'Open PO records', () => openRecords(po));
-    return;
-  }
   const tomorrow = /\btomorrow\b/.test(words);
   const date = rafiCutoffDate(Date.now() + (tomorrow ? 86400e3 : 0));
   text(answer, 'h3', 'Rafi’s locked summaries · ' + date.iso + ' (Qatar)');
@@ -1820,6 +1899,7 @@ function openIrisWorkspace() {
   if (root.hidden || !isSuperNow() || GUEST || document.getElementById('iba-office-iris-workspace')) return;
   const dialog = document.createElement('dialog');
   dialog.id = 'iba-office-iris-workspace';
+  dialog.dataset.irisStage = 'search';
   dialog.setAttribute('aria-label', 'IRIS document workspace');
   dialog.innerHTML = `
     <header><div class="iba-iris-brand"><span aria-hidden="true"></span> IBA Office</div><button type="button" data-close>Close</button></header>
@@ -1827,13 +1907,16 @@ function openIrisWorkspace() {
       <div class="iba-iris-core" aria-hidden="true"><div></div></div>
       <div><h2>IRIS</h2><p>Ask about invoices, print readiness, or documents.</p></div>
     </div>
-    <form class="iba-iris-ask"><label><span>Ask IRIS</span><input type="search" placeholder="What can I print tomorrow?" required autofocus></label><button type="submit">Ask</button></form>
+    <form class="iba-iris-ask"><label><span>Ask IRIS</span><input type="search" placeholder="Oscar invoices at site M40" required autofocus></label><button type="submit">Ask</button></form>
     <div class="iba-iris-shortcuts" aria-label="IRIS tools">
       <button type="button" data-iris-shortcut="po">Look up a PO</button>
       <button type="button" data-iris-shortcut="print">Print readiness</button>
       <button type="button" data-iris-shortcut="files" aria-expanded="false">Documents</button>
     </div>
     <div class="iba-iris-answer" aria-live="polite"></div>
+    <section class="iba-iris-invoice-search" hidden><p data-count aria-live="polite"></p><div class="iba-iris-search-grid">
+      <nav data-results-tree aria-label="Invoice matches"></nav><section data-invoice-viewer aria-label="Invoice document preview"></section>
+    </div></section>
     <details class="iba-iris-tools"><summary>Files and reports</summary>
       <div class="iba-iris-inputs">
         <label>Files <input data-iris-files type="file" multiple accept=".pdf,.csv,.txt,.png,.jpg,.jpeg,.webp"></label>
@@ -1849,7 +1932,13 @@ function openIrisWorkspace() {
   const answer = dialog.querySelector('.iba-iris-answer');
   ask.addEventListener('submit', event => {
     event.preventDefault();
-    answerOfficeQuestion(ask.querySelector('input').value, answer, dialog);
+    if (ask.ariaBusy === 'true') return;
+    ask.ariaBusy = 'true';
+    const question = ask.querySelector('input').value;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      try { if (dialog.open) answerOfficeQuestion(question, answer, dialog); }
+      finally { ask.ariaBusy = 'false'; }
+    }));
   });
   const [filesInput, folderInput, query] = dialog.querySelectorAll('[data-iris-files], [data-iris-folder], [data-iris-query]');
   const askInput = ask.querySelector('input');
@@ -1962,7 +2051,7 @@ function openIrisWorkspace() {
     status.textContent = `${files.length} files selected.`;
   });
   dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => { clearPreview(); dialog.remove(); }, { once: true });
+  dialog.addEventListener('close', () => { clearPreview(); window.ibaPdfPanel?.close(); dialog.remove(); }, { once: true });
   async function reviewFiles(drawingMode) {
     const phrase = query.value.trim().toLowerCase();
     const terms = phrase.split(/[^\p{L}\p{N}]+/u).filter(Boolean);

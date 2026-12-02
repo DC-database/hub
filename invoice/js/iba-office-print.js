@@ -161,11 +161,32 @@ async function findPdf(x) {
 // ---------------------------------------------------------------- the sticker (same look as design A)
 let libP = null;
 function pdfLib() { if (window.PDFLib) return Promise.resolve(window.PDFLib); if (libP) return libP; libP = new Promise((ok, bad) => { const s = document.createElement('script'); s.src = PDFLIB; s.onload = () => ok(window.PDFLib); s.onerror = () => { libP = null; bad(new Error('The PDF tool did not load. Check the internet connection.')); }; document.head.appendChild(s); }); return libP; }
-function qrPng(text) {
-  if (typeof QRCode !== 'function' || !text) return '';
-  const h = document.createElement('div'); h.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.appendChild(h);
-  try { new QRCode(h, { text: String(text), width: 256, height: 256, correctLevel: QRCode.CorrectLevel ? QRCode.CorrectLevel.M : 0 }); const c = h.querySelector('canvas'), i = h.querySelector('img'); return (c && c.toDataURL) ? c.toDataURL('image/png') : (i ? i.src : ''); }
-  catch (_) { return ''; } finally { h.remove(); }
+function drawEsnQr(page, value, x, y, size, color) {
+  if (typeof QRCode !== 'function' || !value) return false;
+  const scratch = document.createElement('div');
+  let matrix;
+  try {
+    const qr = new QRCode(scratch, { text: String(value), width: 256, height: 256,
+      correctLevel: QRCode.CorrectLevel ? QRCode.CorrectLevel.M : 0 });
+    matrix = qr._oQRCode;
+  } catch (_) { return false; }
+  const count = matrix?.getModuleCount?.();
+  if (!count || typeof matrix.isDark !== 'function') return false;
+  const moduleSize = size / (count + 8), quiet = 4 * moduleSize;
+  for (let row = 0; row < count; row++) {
+    let start = -1;
+    for (let col = 0; col <= count; col++) {
+      const dark = col < count && matrix.isDark(row, col);
+      if (dark && start < 0) start = col;
+      if (!dark && start >= 0) {
+        page.drawRectangle({ x: x + quiet + start * moduleSize,
+          y: y + quiet + (count - row - 1) * moduleSize,
+          width: (col - start) * moduleSize, height: moduleSize, color });
+        start = -1;
+      }
+    }
+  }
+  return true;
 }
 async function stickerFor(x) {
   let list = [];
@@ -177,19 +198,29 @@ async function stickerFor(x) {
 }
 const MM = 72 / 25.4;
 async function stampPage1(bytes, x, place) {
-  const L = await pdfLib(); const { PDFDocument, rgb, StandardFonts, degrees } = L;
+  const L = await pdfLib();
+  const { PDFDocument, PDFName, PDFObjectCopier, rgb, StandardFonts,
+    pushGraphicsState, popGraphicsState, concatTransformationMatrix } = L;
   const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
   if (!src.getPageCount()) throw new Error('The PDF has no pages.');
   const out = await PDFDocument.create();
-  const sp = src.getPage(0), box = sp.getCropBox ? sp.getCropBox() : sp.getMediaBox(), rot = ((sp.getRotation().angle % 360) + 360) % 360;
-  const emb = await out.embedPage(sp, { left: box.x, bottom: box.y, right: box.x + box.width, top: box.y + box.height });
-  const side = rot === 90 || rot === 270; const Wv = side ? box.height : box.width, Hv = side ? box.width : box.height;
-  const page = out.addPage([Wv, Hv]);
-  // the page as it looks on screen (its /Rotate applied), then the sticker on top
-  if (rot === 0) page.drawPage(emb, { x: 0, y: 0 });
-  else if (rot === 90) page.drawPage(emb, { x: 0, y: Hv, rotate: degrees(-90) });
-  else if (rot === 180) page.drawPage(emb, { x: Wv, y: Hv, rotate: degrees(180) });
-  else page.drawPage(emb, { x: Wv, y: 0, rotate: degrees(90) });
+  const [page] = await out.copyPages(src, [0]);
+  out.addPage(page);
+  const outputIntents = PDFName.of('OutputIntents');
+  const profile = src.catalog.get(outputIntents);
+  if (profile) out.catalog.set(outputIntents, PDFObjectCopier.for(src.context, out.context).copy(profile));
+  const box = page.getCropBox ? page.getCropBox() : page.getMediaBox();
+  const rot = ((page.getRotation().angle % 360) + 360) % 360;
+  const side = rot === 90 || rot === 270;
+  const Wv = side ? box.height : box.width, Hv = side ? box.width : box.height;
+  // Convert from the visible page coordinates to the original page's crop and rotation.
+  const matrices = {
+    0: [1, 0, 0, 1, box.x, box.y],
+    90: [0, 1, -1, 0, box.x + box.width, box.y],
+    180: [-1, 0, 0, -1, box.x + box.width, box.y + box.height],
+    270: [0, -1, 1, 0, box.x, box.y + box.height]
+  };
+  page.pushOperators(pushGraphicsState(), concatTransformationMatrix(...(matrices[rot] || matrices[0])));
   const s = await stickerFor(x);
   const P = PLACE_MM[place] || PLACE_MM.M, w = STICKER_W * MM, h = STICKER_H * MM;
   const left = P.center ? (Wv - w) / 2 : P.right != null ? Wv - P.right * MM - w : P.left * MM, bottom = P.bottom * MM;
@@ -197,9 +228,7 @@ async function stampPage1(bytes, x, place) {
   const bold = await out.embedFont(StandardFonts.HelveticaBold), mono = await out.embedFont(StandardFonts.CourierBold);
   page.drawRectangle({ x: left, y: bottom, width: w, height: h, color: rgb(1, 1, 1), borderColor: ink, borderWidth: 0.4 * MM });
   const qs = 12.6 * MM, pad = 1 * MM, qx = left + pad, qy = bottom + (h - qs) / 2;
-  const png = qrPng(s.pdf || s.esn);
-  if (png) { const img = await out.embedPng(png); page.drawImage(img, { x: qx, y: qy, width: qs, height: qs }); }
-  else page.drawText('ESN', { x: qx + 2, y: qy + qs / 2 - 3, size: 6.5, font: bold, color: ink });
+  if (!drawEsnQr(page, s.pdf || s.esn, qx, qy, qs, ink)) page.drawText('ESN', { x: qx + 2, y: qy + qs / 2 - 3, size: 6.5, font: bold, color: ink });
   const div = qx + qs + pad; page.drawLine({ start: { x: div, y: bottom }, end: { x: div, y: bottom + h }, thickness: 0.4 * MM, color: ink });
   const tx = div + 1.5 * MM, tw = left + w - tx - 1.2 * MM; let ty = bottom + h - 0.8 * MM;
   const fit = (text, font, size) => { let z = size; while (z > 4 && font.widthOfTextAtSize(text, z) > tw) z -= 0.2; return z; };
@@ -209,6 +238,7 @@ async function stampPage1(bytes, x, place) {
   line(String(s.esn || x.esn), mono, 6.7, ink, 0.6 * MM);
   page.drawLine({ start: { x: tx, y: ty }, end: { x: left + w - 1.2 * MM, y: ty }, thickness: 0.2 * MM, color: rgb(0.53, 0.53, 0.53) });
   ty -= 0.4 * MM; line(String(s.when || s.date || ''), bold, 5.8, ink);
+  page.pushOperators(popGraphicsState());
   return await out.save();
 }
 
