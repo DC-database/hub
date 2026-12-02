@@ -72,7 +72,14 @@ const CSS = `
 #iba-oinfo .oi-fold b{font:800 14px Inter,sans-serif}
 #iba-oinfo .oi-fold small{font-size:11.5px;opacity:.82}
 #iba-oinfo .oi-fold .n{position:absolute;top:8px;right:9px;font:800 12px Inter,sans-serif;background:rgba(0,0,0,.18);border-radius:10px;padding:1px 8px}
-#iba-oinfo .oi-fold.on{outline:3px solid #EEF2FA;outline-offset:2px}
+#iba-oinfo .oi-open-folder{display:grid;grid-template-columns:minmax(125px,185px) minmax(0,1fr);gap:16px;align-items:start}
+#iba-oinfo .oi-open-folder .oi-lst{min-width:0;animation:oiIn .25s ease-out both}
+#iba-oinfo .oi-folder-back{display:block;margin:0 0 16px;padding:6px 10px;border:1px solid #567686;border-radius:8px;background:#20343d;color:#eff8fa;cursor:pointer}
+#iba-oinfo .oi-folder-selected{cursor:default;min-height:65px}
+@media(max-width:620px){
+  #iba-oinfo .oi-open-folder{grid-template-columns:minmax(0,1fr)}
+  #iba-oinfo .oi-folder-selected{max-width:220px}
+}
 #iba-oinfo .oi-fold:focus-visible{outline:3px solid #E0B04F;outline-offset:2px}
 @keyframes oiDrop{from{opacity:0;transform:translateY(-22px) rotate(-6deg)}to{opacity:1;transform:none}}
 #iba-oinfo .oi-grp{font:800 11px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#9DA8BD;display:flex;justify-content:space-between;gap:8px;align-items:center}
@@ -260,14 +267,25 @@ function paint() {
   const oldAcc = inDept('acc', true);
   const name = st.vendor || (st.vendors.length === 1 ? st.vendors[0][0] : `"${st.q}"`);
   setStatus(found.length ? `Found <b>${esc(name)}</b> in ${found.length} department${found.length === 1 ? '' : 's'}.` : `Found <b>${esc(name)}</b> only in older Accounts records.`);
-  const fold = (x) => `<button type="button" class="oi-fold${st.dept === x.id && !st.older ? ' on' : ''}" data-d="${x.id}" style="background:${x.col}"><span class="n">${inDept(x.id).length}</span><b>${esc(x.name)}</b><small>${esc(x.sub)}</small></button>`;
-  const open = found.filter((x) => x.grp === 'open'), done = found.filter((x) => x.grp === 'done');
-  left.innerHTML = `<div class="oi-grp"><span>Not paid yet</span></div>${open.length ? `<div class="oi-folders">${open.map(fold).join('')}</div>` : '<div class="oi-none">Nothing open: every invoice of this vendor is with Accounts or paid.</div>'}
-    <div class="oi-grp"><span>With Accounts / Paid · last 3 months</span>${oldAcc.length ? `<button type="button" class="oi-older${st.older ? ' on' : ''}">Older records (${oldAcc.length})</button>` : ''}</div>
-    ${done.length ? `<div class="oi-folders">${done.map(fold).join('')}</div>` : '<div class="oi-none">Nothing with Accounts or paid in the last 3 months.</div>'}
-    <div class="oi-lst"></div>`;
-  if (!st.dept && found.length === 1) st.dept = found[0].id;
-  if (st.dept || st.older) paintList('');
+  const selected = st.older ? DEPTS.find(x => x.id === 'acc') : found.find(x => x.id === st.dept);
+  if (selected) {
+    const title = st.older ? 'Older Accounts records' : selected.name;
+    left.innerHTML = `<div class="oi-open-folder">
+      <aside><button type="button" class="oi-folder-back">‹ Back to folders</button>
+      <div class="oi-fold oi-folder-selected" style="background:${selected.col}"><span class="n">${curList().length}</span><b>${esc(title)}</b></div></aside>
+      <div class="oi-lst"></div></div>`;
+    paintList('');
+    left.scrollTop = 0;
+    left.querySelector('.oi-folder-back').focus({ preventScroll: true });
+    return;
+  }
+  const folder = (x, older = false) => {
+    const title = older ? 'Older Accounts records' : x.name;
+    return `<button type="button" class="oi-fold" data-d="${x.id}" data-older="${older}" style="background:${x.col}"><span class="n">${inDept(x.id, older).length}</span><b>${esc(title)}</b><small>${esc(x.sub)}</small></button>`;
+  };
+  const accounts = DEPTS.find(x => x.id === 'acc');
+  left.innerHTML = `<div class="oi-folders">${found.map(x => folder(x)).join('')}${oldAcc.length ? folder(accounts, true) : ''}</div>`;
+  left.scrollTop = 0;
 }
 function curList() { return st.older ? inDept('acc', true) : st.dept ? inDept(st.dept) : []; }
 function money(v) { const d = D(); return d && d.money ? d.money(v) : String(v || ''); }
@@ -325,7 +343,7 @@ async function send(i) {
   paintList(lastFilter);
 }
 
-function scrollList() { const x = el.querySelector('.oi-lst'); if (x) setTimeout(() => { try { x.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {} }, 30); }
+
 // ---------------------------------------------------------------- clicks
 function onClick(e) {
   if (e.target === el) { close(); return; }
@@ -334,8 +352,19 @@ function onClick(e) {
   if (b.classList.contains('oi-clear')) return clear();
   if (b.dataset.scope && reference) return search(reference, b.dataset.scope);
   if (b.hasAttribute('data-v')) { st.vendor = b.getAttribute('data-v'); st.dept = ''; st.older = false; st.ask = null; st.msg = ''; return paint(); }
-  if (b.classList.contains('oi-fold')) { st.dept = b.dataset.d; st.older = false; st.ask = null; st.msg = ''; el.querySelectorAll('.oi-fold').forEach((x) => x.classList.toggle('on', x === b)); el.querySelectorAll('.oi-older').forEach((x) => x.classList.remove('on')); paintList(''); return scrollList(); }
-  if (b.classList.contains('oi-older')) { st.older = true; st.dept = ''; st.ask = null; st.msg = ''; el.querySelectorAll('.oi-fold').forEach((x) => x.classList.remove('on')); b.classList.add('on'); paintList(''); return scrollList(); }
+  if (b.classList.contains('oi-folder-back')) {
+    const previous = st.older ? 'acc' : st.dept;
+    const older = String(st.older);
+    st.dept = ''; st.older = false; st.ask = null; st.msg = '';
+    window.ibaPdfPanel?.close();
+    paint();
+    [...el.querySelectorAll('.oi-fold')].find(folder => folder.dataset.d === previous && folder.dataset.older === older)?.focus({ preventScroll: true });
+    return;
+  }
+  if (b.classList.contains('oi-fold')) {
+    st.older = b.dataset.older === 'true'; st.dept = b.dataset.d; st.ask = null; st.msg = '';
+    return paint();
+  }
   if (b.hasAttribute('data-cancel')) { st.ask = null; return paintList(lastFilter); }
   if (b.hasAttribute('data-send')) return send(+b.getAttribute('data-send'));
   const i = b.hasAttribute('data-i') ? +b.getAttribute('data-i') : b.hasAttribute('data-open') ? +b.getAttribute('data-open') : -1;
