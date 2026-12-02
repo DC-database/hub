@@ -60,6 +60,7 @@ const camera = new THREE.PerspectiveCamera(30, 1, 0.3, 300);
 const controls = new OrbitControls(camera, canvas);
 controls.mouseButtons.LEFT = null; // Left-click is reserved for office actions.
 controls.mouseButtons.RIGHT = THREE.MOUSE.ROTATE; // Shift + right-drag pans via OrbitControls.
+controls.mouseButtons.MIDDLE = THREE.MOUSE.PAN;
 controls.enableDamping = true; controls.dampingFactor = 0.08;
 controls.minDistance = 6; controls.maxDistance = 110;
 controls.maxPolarAngle = 1.32; controls.minPolarAngle = 0.12;
@@ -1237,17 +1238,21 @@ function replaceFormalTop(person, color, style) {
   });
   const side = new THREE.Vector3(1, 0, 0), front = new THREE.Vector3(0, 0, 1);
   // Keep the untucked hem centered on the hips and outside the waistband.
-  const hem = (drop, breadth, depth) => ({
-    center: new THREE.Vector3(hip.x, hip.y - drop, hip.z + .012),
-    width: width * breadth, depth, bone: 'Hips'
+  const hem = (offset, width, depth, next = 'Hips', mix = 0) => ({
+    center: new THREE.Vector3(hip.x, hip.y + offset, hip.z + .012),
+    width, depth, bone: 'Hips', next, mix
   });
   tube(cloth, [
-    ...(style === 'thobe' ? [torsoRing(hip.y - .1, width * .80, .101, 'Hips')] : [
-      hem(.164, .92, .124),
-      hem(.13, .95, .128),
-      hem(.065, .89, .121)
+    ...(style === 'thobe' ? [
+      torsoRing(hip.y - .1, width * .80, .101, 'Hips'),
+      torsoRing(hip.y + .035, width * .81, .112, 'Hips', 'Spine', .42)
+    ] : [
+      hem(-.164, .212, .152),
+      hem(-.13, .218, .160),
+      hem(-.065, .212, .163),
+      hem(.025, .204, .165, 'Spine', .30),
+      hem(.125, .190, .158, 'Spine', .76)
     ]),
-    torsoRing(hip.y + .035, width * .81, .112, 'Hips', 'Spine', .42),
     torsoRing(point('Spine1').y, width * .84, .108, 'Spine1'),
     torsoRing(shoulder.y - .075, width, .114, 'Spine2'),
     torsoRing(shoulder.y - .022, width * .99, .105, 'Spine2'),
@@ -1692,7 +1697,7 @@ function buildHallInlay() {
 const VIEWS = { all: { t: [0, 0, 1.5], c: null } };
 function roomView(r) { const k = r.cz > 8 ? -1 : 1, D = Math.max(6.5, Math.max(r.w, r.d) * .8); const ox = innerWidth > 1000 ? D * .5 : 0; /* p180: room shows left of the side panel */ return { t: [r.cx + ox, .6, r.cz], c: [r.cx + ox, D * 1.45, r.cz + k * D] }; }
 let fly = null;
-let walkingView = false, snapWalkingView = false, overviewButton = null, walkingButton = null;
+let walkingView = false, snapWalkingView = false, overviewButton = null, walkingButton = null, overviewPanButton = null;
 let walkingHeading = null, touchWalkingPad = null;
 const walkingTurns = { w: 0, arrowup: 0, a: PI / 2, arrowleft: PI / 2,
   s: PI, arrowdown: PI, d: -PI / 2, arrowright: -PI / 2 };
@@ -1717,6 +1722,7 @@ function setWalkingView(on) {
   if (on) { fly = null; controls.autoRotate = false; }
   overviewButton?.setAttribute('aria-pressed', String(!on));
   walkingButton?.setAttribute('aria-pressed', String(on));
+  if (overviewPanButton) overviewPanButton.disabled = on;
   const strip = overviewButton?.parentElement;
   strip?.querySelectorAll('[data-z="in"],[data-z="out"],[data-z="spin"]').forEach((button) => {
     button.disabled = on;
@@ -2646,7 +2652,19 @@ function buildZoom(host) {
     walkingButton.blur();
     window.ibaOfficeLog?.('Walking-in: W/A/S/D or arrow keys to move, left-drag to look around, or click an open floor spot.');
   });
-  z.prepend(overviewButton, walkingButton);
+  overviewPanButton = document.createElement('button');
+  overviewPanButton.type = 'button';
+  overviewPanButton.title = 'Pan Overview: middle-drag, or enable this and drag with the left mouse button';
+  overviewPanButton.setAttribute('aria-label', 'Toggle Overview pan');
+  overviewPanButton.setAttribute('aria-pressed', 'false');
+  overviewPanButton.innerHTML = '<i class="fa-solid fa-hand" aria-hidden="true"></i> Pan';
+  overviewPanButton.disabled = walkingView;
+  overviewPanButton.addEventListener('click', () => {
+    const enabled = overviewPanButton.getAttribute('aria-pressed') !== 'true';
+    overviewPanButton.setAttribute('aria-pressed', String(enabled));
+    controls.mouseButtons.LEFT = enabled ? THREE.MOUSE.PAN : null;
+  });
+  z.prepend(overviewButton, walkingButton, overviewPanButton);
   host.appendChild(z);
   touchWalkingPad = document.createElement('div');
   touchWalkingPad.className = 'iba-real-walk-pad';

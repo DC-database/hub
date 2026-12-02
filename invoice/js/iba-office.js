@@ -938,8 +938,18 @@ function frame(t) {
   staff.forEach((p) => { if (p.hidden) return; const n = attRows(p).length; const s = iso(p.x + .5, p.y + .5); badge(ctx, s[0] + 22, s[1] - 92, n); });
 }
 let last = 0, raf = 0, running = false;
+function botStepBlocked(bot, x, y) {
+  return BOTS.includes(bot) && people.some(person => {
+    if (person === bot || !person.human || person.hidden || person.inside === false) return false;
+    const before = Math.hypot(person.x - bot.x, person.y - bot.y);
+    const after = Math.hypot(person.x - x, person.y - y);
+    return after < .68 && after < before - 1e-5;
+  });
+}
 function loop(t) { if (!running) return; const dt = Math.min(.08, (t - last) / 1000 || 0); last = t;
   people.forEach((p) => { if (!p.path.length) return; const [tx, ty] = p.path[0]; const dx = tx - p.x, dy = ty - p.y, dist = Math.hypot(dx, dy), sp = 2.6 * dt;
+    const advance = dist <= sp ? 1 : sp / dist;
+    if (botStepBlocked(p, p.x + dx * advance, p.y + dy * advance)) return;
     if (dx - dy !== 0) p.face = (dx - dy) > 0 ? 1 : -1;
     if (dist <= sp) { p.x = tx; p.y = ty; p.path.shift(); if (!p.path.length && p.res) { const r = p.res; p.res = null; r(); } } else { p.x += dx / dist * sp; p.y += dy / dist * sp; } });
   if (window.ibaOffice3DActive) { try { window.ibaOffice3DFrame(t, window.ibaOffice3DState()); } catch (e) { console.warn('Office 3D frame failed', e); } }
