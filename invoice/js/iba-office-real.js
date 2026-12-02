@@ -736,7 +736,7 @@ function art(xf, w = 1.0, h = .7) { xf.box(w + .06, h + .06, .03, M.walnut, 0, 0
 function waterCooler(xf) { xf.box(.32, 1.0, .32, M.robotWhite, 0, 0, 0, .02); xf.cyl(.14, .14, .4, M.water, 0, 1.0, 0, 20); }
 
 /* ---------- seats ---------- */
-let irwinDrawer = null;
+let irwinDrawer = null, irwinPrinter = null;
 const SEATS = []; // {xf, who, pose}
 function workstation(xf, who, opts = {}) {
   const exec = !!opts.exec, w = opts.w || (exec ? 1.9 : 1.5), d = exec ? .85 : .72;
@@ -901,7 +901,8 @@ function furnishRoom(r) {
   if (t === 'irwin') {
     workstation(X(-19.2, 15.25, 0), 'IRWIN', { exec: true, two: true, lamp: true, w: 1.9, k: 1 });
     for (const sx of [-.5, .5]) guestChair(X(-19.2 + sx, 14, 0), M.fabricBlue);
-    printerBox(X(-17.45, 14.3, -PI / 2));
+    irwinPrinter = X(-17.45, 14.3, -PI / 2);
+    printerBox(irwinPrinter);
     const drawers = X(-17.43, 15.4, -PI / 2);
     irwinDrawer = drawers;
     drawers.box(1.28, .65, .48, M.walnut, 0, 0, 0, .02);
@@ -1665,7 +1666,7 @@ const VIEWS = { all: { t: [0, 0, 1.5], c: null } };
 function roomView(r) { const k = r.cz > 8 ? -1 : 1, D = Math.max(6.5, Math.max(r.w, r.d) * .8); const ox = innerWidth > 1000 ? D * .5 : 0; /* p180: room shows left of the side panel */ return { t: [r.cx + ox, .6, r.cz], c: [r.cx + ox, D * 1.45, r.cz + k * D] }; }
 let fly = null;
 let walkingView = false, snapWalkingView = false, overviewButton = null, walkingButton = null;
-let walkingHeading = null;
+let walkingHeading = null, touchWalkingPad = null;
 const walkingTurns = { w: 0, arrowup: 0, a: PI / 2, arrowleft: PI / 2,
   s: PI, arrowdown: PI, d: -PI / 2, arrowright: -PI / 2 };
 const walkingKeys = new Set();
@@ -1678,6 +1679,7 @@ let walkingYaw = 0, walkingPitch = .31;
 const walkingTarget = new THREE.Vector3(), walkingCamera = new THREE.Vector3();
 function setWalkingView(on) {
   walkingView = on;
+  if (touchWalkingPad) touchWalkingPad.hidden = !on;
   clearWalkingKeys();
   walkingHeading = null;
   walkingYaw = 0; walkingPitch = .31;
@@ -1888,6 +1890,12 @@ function makeFor(ap) {
   const p = makePerson(ap.name, MODELS, info); p.pose = 'stand'; p.foot = p.cute ? .16 : -MODELS[info.g].foot * MODELS[info.g].scale; p.inner.position.y = p.foot; scene.add(p.root); people.push(p);
   p.hit.userData.person = ap.name; p.hit.userData.app = ap;
   const lab = document.createElement('div'); lab.className = 'tag' + (bot ? ' bot' : ap.me ? ' you' : ''); lab.innerHTML = '<i></i>' + esc(ap.me ? (ap.name || 'You') : bot ? ap.name + ' · Bot' : ap.name); labelsEl.appendChild(lab);
+  lab.setAttribute('role', 'button');
+  lab.tabIndex = 0;
+  lab.addEventListener('click', () => selectRealPerson(ap.name));
+  lab.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectRealPerson(ap.name); }
+  });
   const a = { p, lab, seat: null, mode: '', ph: Math.random() * 6, bub: null, bubT: '' }; ACT.set(ap, a); return a;
 }
 function freeSeat(a) { if (a.seat) { a.seat.by = null; a.seat = null; } }
@@ -1933,6 +1941,23 @@ const CABS3 = new Map(); const cabHits = [];
 function buildCabs() {
   CABS3.forEach((c) => { scene.remove(c.hit); c.lab.remove(); }); CABS3.clear(); cabHits.length = 0;
   (G.cabs || []).forEach((cab) => {
+    if (irwinPrinter && cab.rtp) {
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(.8, 1.32, .65), new THREE.MeshBasicMaterial({ visible: false }));
+      hit.position.copy(irwinPrinter.world(0, .66, 0));
+      hit.quaternion.setFromRotationMatrix(irwinPrinter.m);
+      hit.userData.cab = cab.id;
+      scene.add(hit);
+      cabHits.push(hit);
+      const lab = document.createElement('button');
+      lab.type = 'button';
+      lab.className = 'cabn';
+      lab.hidden = true;
+      lab.setAttribute('aria-label', 'Open Ready to Print');
+      lab.addEventListener('click', () => window.ibaOffice3DSelectCab?.(cab.id));
+      labelsEl.appendChild(lab);
+      CABS3.set(cab.id, { hit, lab, pos: irwinPrinter.world(0, 1.43, 0), n: -1 });
+      return;
+    }
     if (irwinDrawer && (cab.id === 'me' || cab.id === 'tray')) {
       const offset = cab.id === 'me' ? -.32 : .32;
       const hit = new THREE.Mesh(new THREE.BoxGeometry(.62, .65, .48), new THREE.MeshBasicMaterial({ visible: false }));
@@ -2236,6 +2261,11 @@ function ownsMonitor(monitor) {
   const seat = ACT.get(me)?.seat?.s;
   return !!seat?.drawer && seat.drawer.distanceTo(monitor.monitorPosition) < 1.1;
 }
+function selectRealPerson(name) {
+  const office = document.getElementById('iba-office');
+  if (office?.classList.contains('iba-real-tuck')) office.querySelector('.iba-real-panel-tab')?.click();
+  window.ibaOffice3DSelectPerson?.(name);
+}
 function onPick(e, wheel = false) {
   const hits = hitsAt(e);
   const ownMonitor = !wheel && hits.find(({ object }) => ownsMonitor(object.userData));
@@ -2258,14 +2288,15 @@ function onPick(e, wheel = false) {
   if (u.cab) { window.ibaOffice3DSelectCab && window.ibaOffice3DSelectCab(u.cab); return true; }
   if (u.person === 'Info robot') { window.ibaOffice3DSelectKiosk && window.ibaOffice3DSelectKiosk(); return true; }
   if (u.person) {
-    if (!wheel || !window.ibaOfficeWheel?.(u.person, e.clientX, e.clientY)) window.ibaOffice3DSelectPerson?.(u.person);
+    if (!wheel || !window.ibaOfficeWheel?.(u.person, e.clientX, e.clientY)) selectRealPerson(u.person);
     return true;
   }
   return false;
 }
 canvas.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 && e.button !== 2) return;
-  const look = walkingView && e.button === 0 && e.pointerType === 'mouse';
+  if (!e.isPrimary && e.pointerType === 'touch') { pdown = null; return; }
+  const look = walkingView && e.button === 0;
   pdown = { id: e.pointerId, button: e.button, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false, look };
   if (look) canvas.setPointerCapture(e.pointerId);
 });
@@ -2352,7 +2383,7 @@ function buildZoom(host) {
   overviewButton.addEventListener('click', () => goView('all'));
   walkingButton = document.createElement('button'); walkingButton.type = 'button';
   walkingButton.className = 'iba-real-camera-mode'; walkingButton.textContent = 'Walking-in';
-  walkingButton.title = 'W/A/S/D to move, left-drag to turn or tilt the camera'; walkingButton.setAttribute('aria-pressed', 'false');
+  walkingButton.title = 'Use WASD or the on-screen arrows to walk. Drag the floor to look around.'; walkingButton.setAttribute('aria-pressed', 'false');
   walkingButton.addEventListener('click', () => {
     const me = (G.people || []).find((person) => person.me);
     if (!me || !ACT.get(me)?.p.root.visible) { window.ibaOfficeLog?.('Your avatar must be in the office to use Walking-in.'); return; }
@@ -2362,6 +2393,30 @@ function buildZoom(host) {
   });
   z.prepend(overviewButton, walkingButton);
   host.appendChild(z);
+  touchWalkingPad = document.createElement('div');
+  touchWalkingPad.className = 'iba-real-walk-pad';
+  touchWalkingPad.hidden = !walkingView;
+  touchWalkingPad.setAttribute('role', 'group');
+  touchWalkingPad.setAttribute('aria-label', 'Walking controls');
+  for (const [key, icon, label] of [['w', '↑', 'Walk forward'], ['a', '←', 'Walk left'], ['s', '↓', 'Walk backward'], ['d', '→', 'Walk right']]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = icon;
+    button.dataset.direction = key;
+    button.setAttribute('aria-label', label);
+    button.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      walkingKeys.add(key);
+      queuedWalkingKey = key;
+    });
+    const release = () => walkingKeys.delete(key);
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, release);
+    button.addEventListener('click', event => { if (event.detail === 0) queuedWalkingKey = key; });
+    touchWalkingPad.append(button);
+  }
+  host.append(touchWalkingPad);
 }
 function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); composer && composer.setSize(w, h); }
 let composer = null, gtao = null; let tAcc = 0, last = 0, FPS = 0;
