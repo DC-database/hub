@@ -3,6 +3,10 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 219 (02-Dec-2026)
+  Redesign IRIS, add avatar shirt color, and shrink the minimized Spotify player.
+  Review PO approval reminders in AI Office before opening a manual WhatsApp draft.
+
 18.0.0 patch 218 (02-Dec-2026)
   Open Ready to Print from the realistic printer and add touch movement and avatar targets.
 

@@ -1821,16 +1821,29 @@ function openIrisWorkspace() {
   const dialog = document.createElement('dialog');
   dialog.id = 'iba-office-iris-workspace';
   dialog.setAttribute('aria-label', 'IRIS document workspace');
-  dialog.innerHTML = `<header><h2>IRIS document workspace</h2><button type="button" data-close>Close</button></header>
-    <form class="iba-iris-ask"><label>Ask IRIS <input type="search" placeholder="What can I print tomorrow?" required></label><button type="submit">Ask</button></form>
+  dialog.innerHTML = `
+    <header><div class="iba-iris-brand"><span aria-hidden="true"></span> IBA Office</div><button type="button" data-close>Close</button></header>
+    <div class="iba-iris-hero">
+      <div class="iba-iris-core" aria-hidden="true"><div></div></div>
+      <div><h2>IRIS</h2><p>Ask about invoices, print readiness, or documents.</p></div>
+    </div>
+    <form class="iba-iris-ask"><label><span>Ask IRIS</span><input type="search" placeholder="What can I print tomorrow?" required autofocus></label><button type="submit">Ask</button></form>
+    <div class="iba-iris-shortcuts" aria-label="IRIS tools">
+      <button type="button" data-iris-shortcut="po">Look up a PO</button>
+      <button type="button" data-iris-shortcut="print">Print readiness</button>
+      <button type="button" data-iris-shortcut="files" aria-expanded="false">Documents</button>
+    </div>
     <div class="iba-iris-answer" aria-live="polite"></div>
-    <p>Choose files or a folder to make a local report. Supports text PDFs, CSV and plain text.</p>
-    <label>Files <input type="file" multiple accept=".pdf,.csv,.txt,.png,.jpg,.jpeg,.webp"></label>
-    <label>Folder <input type="file" webkitdirectory multiple></label>
-    <label>Search phrase <input type="search" placeholder="Drawing number, door, window…"></label>
-    <div><button type="button" data-review disabled>Search files</button> <button type="button" data-drawings disabled>Drawing revision report</button> <button type="button" data-export disabled>Download PDF</button></div>
+    <details class="iba-iris-tools"><summary>Files and reports</summary>
+      <div class="iba-iris-inputs">
+        <label>Files <input data-iris-files type="file" multiple accept=".pdf,.csv,.txt,.png,.jpg,.jpeg,.webp"></label>
+        <label>Folder <input data-iris-folder type="file" webkitdirectory multiple></label>
+        <label>Search phrase <input data-iris-query type="search" placeholder="Computer card or drawing number"></label>
+      </div>
+      <div class="iba-iris-shortcuts"><button type="button" data-review disabled>Search files</button><button type="button" data-drawings disabled>Drawing revision report</button><button type="button" data-export disabled>Download PDF</button></div>
+    </details>
     <p role="status"></p><div class="iba-iris-browser" hidden><nav aria-label="Matching folders and files"></nav><section aria-label="File preview"></section></div>
-    <details><summary>Report details</summary><pre hidden></pre></details>`;
+    <details class="iba-iris-report" hidden><summary>Report details</summary><pre hidden></pre></details>`;
   root.appendChild(dialog);
   const ask = dialog.querySelector('.iba-iris-ask');
   const answer = dialog.querySelector('.iba-iris-answer');
@@ -1838,7 +1851,23 @@ function openIrisWorkspace() {
     event.preventDefault();
     answerOfficeQuestion(ask.querySelector('input').value, answer, dialog);
   });
-  const [filesInput, folderInput, query] = dialog.querySelectorAll(':scope > label input');
+  const [filesInput, folderInput, query] = dialog.querySelectorAll('[data-iris-files], [data-iris-folder], [data-iris-query]');
+  const askInput = ask.querySelector('input');
+  const filesTool = dialog.querySelector('.iba-iris-tools');
+  const documents = dialog.querySelector('[data-iris-shortcut="files"]');
+  filesTool.addEventListener('toggle', () => documents.setAttribute('aria-expanded', String(filesTool.open)));
+  documents.addEventListener('click', () => {
+    filesTool.open = !filesTool.open;
+    if (filesTool.open) filesInput.focus();
+  });
+  dialog.querySelector('[data-iris-shortcut="po"]').addEventListener('click', () => {
+    askInput.value = 'What happened to PO ';
+    askInput.focus();
+  });
+  dialog.querySelector('[data-iris-shortcut="print"]').addEventListener('click', () => {
+    askInput.value = 'What can I print tomorrow?';
+    ask.requestSubmit();
+  });
   const review = dialog.querySelector('[data-review]');
   const drawings = dialog.querySelector('[data-drawings]');
   const download = dialog.querySelector('[data-export]');
@@ -1929,6 +1958,7 @@ function openIrisWorkspace() {
     drawings.disabled = !files.some(file => /\.pdf$/i.test(file.name));
     download.disabled = true;
     output.hidden = true;
+    output.closest('details').hidden = true;
     status.textContent = `${files.length} files selected.`;
   });
   dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
@@ -2006,6 +2036,7 @@ function openIrisWorkspace() {
     }
     output.textContent = report.join('\n');
     output.hidden = false;
+    output.closest('details').hidden = false;
     if (drawingMode) output.closest("details").open = true;
     showFileResults(drawingMode ? selection : [...found]);
     status.textContent = drawingMode ? 'Drawing register ready. Select a PDF to verify the source.' : found.size ? `${found.size} files found. Open a folder to view them.` : 'No matching files in the checked names or readable text.';
@@ -3065,9 +3096,10 @@ function botReviewHtml() {
     const status = pending ? `${pending} awaiting your review` : btStatus(name);
     return `<div class="iba-off-btrow"><div class="l"><b>${esc(name)}</b><small>${esc(status)}</small></div></div>`;
   }).join('')}</div></div>`;
-  if (!asks.length) return overview;
+  const reminders = isSuperNow() ? '<div class="iba-off-card"><h4>Approval reminders</h4><button type="button" data-bt="wa-review">Review WhatsApp reminder</button></div>' : '';
+  if (!asks.length) return overview + reminders;
   const botsWaiting = [...new Set(asks.map((q) => q.b))].join(', ');
-  return overview + `<button type="button" class="iba-off-need" data-bt="pending">Needs your answer (${asks.length}) · ${botsWaiting} · View</button>` + asks.map((q) => `<div class="iba-off-ask" style="--c:${BOTC[q.b]}"><div class="iba-off-who2">${av(q.b, BOTC[q.b])}${q.b}</div><p>${q.t}</p><div class="iba-off-room"><em>ROOM</em>${esc(q.room)}</div>${q.btns}</div>`).join('');
+  return overview + reminders + `<button type="button" class="iba-off-need" data-bt="pending">Needs your answer (${asks.length}) · ${botsWaiting} · View</button>` + asks.map((q) => `<div class="iba-off-ask" style="--c:${BOTC[q.b]}"><div class="iba-off-who2">${av(q.b, BOTC[q.b])}${q.b}</div><p>${q.t}</p><div class="iba-off-room"><em>ROOM</em>${esc(q.room)}</div>${q.btns}</div>`).join('');
 }
 function botsHtml() {
   const list = setRows();
@@ -3120,11 +3152,57 @@ Q('.iba-off-side').addEventListener('click', async (e) => {
   if (t.dataset.btPrint) { t.disabled = true; t.textContent = 'Printing…'; rtpCtx(); try { await window.ibaOfficePrint.printOne(t.dataset.btPrint); } catch (err) { log('Not printed: ' + esc(err.message || err)); } paintBots(true); return; }
   if (t.dataset.bt) return btAction(t.dataset.bt);
 });
+function openWhatsAppApprovalReview() {
+  if (GUEST || !isSuperNow() || Q('.iba-off-wa-review')) return;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'iba-off-wa-review';
+  dialog.setAttribute('aria-label', 'WhatsApp approval reminder');
+  dialog.innerHTML = '<form><h3>WhatsApp approval reminder</h3><p>Review a pending PO, then press Start to open the draft. Send it from WhatsApp.</p>' +
+    '<label>PO number <input name="po" required inputmode="numeric" pattern="[0-9]{4,7}"></label> ' +
+    '<button type="submit">Review</button> <button type="button" data-close>Close</button><div role="status"></div></form>';
+  root.append(dialog);
+  const result = dialog.querySelector('[role="status"]');
+  const form = dialog.querySelector('form');
+  const review = form.querySelector('[type="submit"]');
+  dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!isSuperNow() || GUEST) return;
+    review.disabled = true;
+    result.textContent = 'Checking current approval status…';
+    try {
+      const info = await window.ibaApprovals.approvalReminder(form.elements.po.value);
+      result.replaceChildren();
+      if (!info.groups.length) result.textContent = 'This PO has no invoices pending approval.';
+      for (const group of info.groups) {
+        const item = document.createElement('p');
+        const phone = String(group.phone || '').replace(/[^0-9]/g, '');
+        if (group.blocked || !phone) item.textContent = group.blocked || ('No saved WhatsApp number for ' + group.who + '.');
+        else {
+          const draft = document.createElement('pre');
+          draft.textContent = group.text;
+          const start = document.createElement('a');
+          start.href = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(group.text);
+          start.target = '_blank';
+          start.rel = 'noopener noreferrer';
+          start.textContent = 'Start · Open WhatsApp for ' + group.who;
+          item.append(start);
+          result.append(draft);
+        }
+        result.append(item);
+      }
+    } catch (error) { result.textContent = 'Could not prepare the reminder. ' + (error.message || 'Try again.'); }
+    finally { review.disabled = false; }
+  });
+  dialog.showModal();
+}
 async function btAction(act) {
   if (act === 'desk' && openMyDesk()) return; // p176: My Desk
   if (GUEST) { if (act === 'desk') { mwCab = null; mwQ = ''; paintMyWork(true); } else if (act === 'look' && window.ibaOffice3DLooks) { const m = staff.find((p) => p.me); if (m) window.ibaOffice3DLooks(m); } return; } // p172
   if (act === 'review-srv-done') return openStatusReview('srv done');
   if (act === 'review-in-process') return openStatusReview('in process');
+  if (act === 'wa-review') return openWhatsAppApprovalReview();
   if (act === 'pending') {
     const firstAction = Q('.iba-off-ask button:not(:disabled)');
     if (firstAction) {

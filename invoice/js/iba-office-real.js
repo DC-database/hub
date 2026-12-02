@@ -1316,6 +1316,7 @@ function replaceFormalTop(person, color, style) {
 }
 function applyWorkwear(person, style) {
   const wear = WORKWEAR[style] || WORKWEAR.polo;
+  const top = person.info.shirtColor || wear.top;
   person.inner.traverse((mesh) => {
     if (!mesh.isMesh || !/Outfit_(Top|Bottom)/.test(mesh.material.name)) return;
     if (!mesh.userData.workwearMaterial) {
@@ -1325,10 +1326,10 @@ function applyWorkwear(person, style) {
       mesh.material.map = mesh.material.normalMap = mesh.material.bumpMap = null;
       mesh.material.roughness = .9;
     }
-    mesh.material.color.set(/Outfit_Top/.test(mesh.material.name) ? wear.top : wear.bottom);
+    mesh.material.color.set(/Outfit_Top/.test(mesh.material.name) ? top : wear.bottom);
     mesh.material.needsUpdate = true;
   });
-  replaceFormalTop(person, wear.top, style);
+  replaceFormalTop(person, top, style);
 }
 function makePerson(name, models, infoIn) { // p180: the real office passes the person's look
   const info = infoIn || PEOPLE[name] || { g: 'm' }; const src = models[info.g];
@@ -1819,7 +1820,7 @@ function outfitFor(person, look = lookFor(person)) {
     try {
       const raw = localStorage.getItem(profileKey(person));
       const saved = raw && (Object.hasOwn(WORKWEAR, raw) ? { workwear: raw } : JSON.parse(raw));
-      if (saved && Object.hasOwn(WORKWEAR, saved.workwear)) return { workwear: saved.workwear, helmet: !!saved.helmet, hairChoice: Object.hasOwn(HAIR_OPTIONS, saved.hairChoice) ? saved.hairChoice : 'default' };
+      if (saved && Object.hasOwn(WORKWEAR, saved.workwear)) return { workwear: saved.workwear, shirtColor: /^#[0-9a-f]{6}$/i.test(saved.shirtColor || '') ? saved.shirtColor : '', helmet: !!saved.helmet, hairChoice: Object.hasOwn(HAIR_OPTIONS, saved.hairChoice) ? saved.hairChoice : 'default' };
     } catch (_) {}
   }
   const site = look.outfit === 'site' || person.room === 'site';
@@ -1860,13 +1861,19 @@ function editProfile() {
   if (!me || !office || office.hidden || office.querySelector('.iba-real-profile')) return;
   const dialog = document.createElement('dialog');
   dialog.className = 'iba-real-profile'; dialog.setAttribute('aria-label', 'Realistic character');
-  dialog.innerHTML = '<h3>Your character</h3><img alt="Realistic character preview" width="160" height="160"><form method="dialog"><label>Workwear <select name="wear"></select></label><label>Hair <select name="hair"></select></label><label><input type="checkbox" name="helmet"> Helmet</label><p>Saved in this browser.</p><button value="cancel">Cancel</button> <button value="save">Save</button></form>';
+  dialog.innerHTML = '<h3>Your character</h3><img alt="Realistic character preview" width="160" height="160"><form method="dialog"><label>Workwear <select name="wear"></select></label><label>Shirt color <input type="color" name="shirt"></label><label>Hair <select name="hair"></select></label><label><input type="checkbox" name="helmet"> Helmet</label><p>Saved in this browser.</p><button value="cancel">Cancel</button> <button value="save">Save</button></form>';
   const choice = dialog.querySelector('[name="wear"]'), hair = dialog.querySelector('[name="hair"]'), helmet = dialog.querySelector('[name="helmet"]'), preview = dialog.querySelector('img');
   Object.entries(WORKWEAR).forEach(([id, style]) => choice.add(new Option(style.label, id)));
   Object.entries(HAIR_OPTIONS).forEach(([id, label]) => hair.add(new Option(label, id)));
+  const shirt = dialog.querySelector('[name="shirt"]');
+  const defaultColor = () => '#' + new THREE.Color(WORKWEAR[choice.value].top).getHexString();
   const current = outfitFor(me);
   choice.value = current.workwear; hair.value = current.hairChoice; helmet.checked = current.helmet;
-  const selected = () => ({ workwear: choice.value, hairChoice: hair.value, helmet: helmet.checked });
+  let customColor = !!current.shirtColor;
+  shirt.value = current.shirtColor || defaultColor();
+  shirt.addEventListener('change', () => { customColor = true; });
+  choice.addEventListener('change', () => { if (!customColor) shirt.value = defaultColor(); });
+  const selected = () => ({ workwear: choice.value, shirtColor: customColor ? shirt.value : '', hairChoice: hair.value, helmet: helmet.checked });
   const showPreview = () => { const image = profilePortrait(selected()); preview.hidden = !image; if (image) preview.src = image; };
   dialog.querySelector('form').addEventListener('change', showPreview);
   dialog.addEventListener('keydown', (event) => { if (event.key === 'Escape') event.stopPropagation(); });
