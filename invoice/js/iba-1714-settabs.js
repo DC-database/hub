@@ -10,7 +10,7 @@
  */
 (function () {
     'use strict';
-    const VERSION = '18.0.0-p235';
+    const VERSION = '18.0.0-p236';
     const $ = (id) => document.getElementById(id);
     const txt = (id) => (($(id) || {}).textContent || '');
     const GROUPS = [
@@ -32,7 +32,7 @@
         { id: 'dash', g: 'me', label: 'Dashboard', sub: 'Refresh numbers, chart or cards', ic: 'chart', cards: ['#iba-dash-tools', '#iba-d2-settings-card'] },
         { id: 'apps', g: 'me', label: 'Install on phone', sub: 'Scan the QR with your phone or tablet', ic: 'phone', cards: ['#iba-app-qr-card'],
             state: () => (window.ibaApp && window.ibaApp.gateOn && document.body.classList.contains('iba-is-super-admin')) ? (window.ibaApp.gateOn() ? ['App required on PC', 'g'] : ['Tabs allowed', 'r']) : ['QR code'] },
-        { id: 'office', g: 'me', label: 'AI Office Beta', sub: 'Open AI Office · Ctrl+Alt+O', ic: 'office',
+        { id: 'office', g: 'me', label: 'AI Office Beta', sub: 'Open AI Office · F8', ic: 'office',
             cards: [], available: () => window.ibaOfficeCanOpen?.() === true, action: () => window.ibaOfficeOpen?.() },
         { id: 'version', g: 'me', label: 'System version', sub: 'Which patch this page runs', ic: 'info', cards: ['#iba-ver-card'],
             state: () => window.IBA_PATCH ? ['Patch ' + window.IBA_PATCH] : null },

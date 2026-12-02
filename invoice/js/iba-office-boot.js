@@ -8,7 +8,7 @@
    the buttons they already have, search and chat. No bots, no setup, no extra Firebase reads. */
 (function () {
     'use strict';
-    var V = '18.0.0-p235', loading = null;
+    var V = '18.0.0-p236', loading = null;
     window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'iba_office', name: 'IBA Office (guest)', group: 'Office',
         desc: 'Who sees the Office menu. They get their own desk only: their tasks and transfers, the buttons they already have, INV / SRV in the side panel. No bots.', built: 'Only the Super Admin' },
         // p176: who may type "PO report N" / "Vendor report X" in the office (no rule = CEO, COO, Managing Director, Finance by Position)
@@ -77,9 +77,8 @@
         if (!allowed() && window.ibaOffice) window.ibaOffice.close();
     }
     window.addEventListener('keydown', function (event) {
-        const letterO = event.code === 'KeyO' || String(event.key || '').toLowerCase() === 'o';
-        const shortcut = event.altKey && (event.ctrlKey !== event.shiftKey);
-        if (!letterO || !shortcut || event.defaultPrevented || event.metaKey || event.repeat ||
+        if (event.key !== 'F8' || event.ctrlKey || event.altKey || event.shiftKey ||
+            event.defaultPrevented || event.metaKey || event.repeat ||
             event.isComposing || !allowed() || document.querySelector('dialog[open]') ||
             document.getElementById('iba-office')?.matches(':not([hidden])') || openingOffice) return;
         event.preventDefault();
