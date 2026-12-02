@@ -1968,6 +1968,8 @@ async function showIrisInvoiceSearch(phrase, workspace, dialog) {
       title.textContent = (depth === 2 && name !== 'Site unavailable' ? 'Site ' : depth === 3 ? 'PO ' : '') + name;
       if (depth === 0) {
         details.className = 'iba-iris-cabinet-folder';
+        const folderColor = window.ibaOfficeInfo?.folderColor(name);
+        if (folderColor) details.style.setProperty('--iris-folder-color', folderColor);
         const count = document.createElement('small');
         count.textContent = String(counts.get(name));
         count.className = 'iba-iris-cabinet-count';

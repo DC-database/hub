@@ -645,7 +645,7 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
   border:1px solid #3880a4;border-bottom:0;border-radius:4px 7px 0 0;background:#0e324c;
 }
 @keyframes iba-iris-folder-drop{
-  from{opacity:0;transform:translateY(-18px) rotate(-5deg)}
+  from{opacity:0;transform:translateY(-22px) rotate(-6deg)}
   to{opacity:1;transform:none}
 }
 @media(prefers-reduced-motion:reduce){
@@ -674,12 +674,15 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
   width:100%!important;max-height:none;
 }
 #iba-office-iris-workspace .iba-iris-search-grid>nav .iba-iris-cabinet-folder>summary{
-  padding:14px 34px 12px 12px;background:#14506b;
+  padding:22px 40px 12px 12px;min-height:52px;box-sizing:border-box;
+  color:#172338;background:var(--iris-folder-color,#AFC3D2);
+  border-color:transparent;border-radius:4px 12px 12px 12px;
+  box-shadow:0 6px 16px #0005;transform-origin:bottom;
 }
 #iba-office-iris-workspace .iba-iris-search-grid>nav .iba-iris-cabinet-folder>summary::after{
-  width:70px;height:8px;top:-8px;left:0;background:#14506b;
+  width:36%;height:10px;top:-8px;left:0;background:inherit;border:0;filter:brightness(.88);
 }
-.iba-iris-cabinet-count{position:absolute;right:9px;top:10px;padding:3px 7px;border-radius:9px;background:#061e2d}
+.iba-iris-cabinet-count{position:absolute;right:9px;top:10px;padding:3px 7px;border-radius:9px;background:#172338;color:#f2f8ff}
 
 #iba-real-actions{color:#eaf9ff;background:#081d32;border:1px solid #42a8c7;border-radius:14px;padding:16px;
   max-width:calc(100% - 24px)}

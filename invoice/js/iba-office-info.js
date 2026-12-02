@@ -407,5 +407,8 @@ async function irisMaterialSearch(query, host) {
     }
   } catch (error) { if (host.closest('dialog')?.open) host.textContent = error.message || 'Material Stock search failed.'; }
 }
-window.ibaOfficeInfo = { paintCabinetScan, searchMaterial: irisMaterialSearch, open, close, search: (q) => open(q), isReference, isOpen: () => !!(el && !el.hidden) };
+function folderColor(name) {
+  return DEPTS.find(department => department.name === (name === 'Finance' ? 'Accounts' : name))?.col;
+}
+window.ibaOfficeInfo = { folderColor, paintCabinetScan, searchMaterial: irisMaterialSearch, open, close, search: (q) => open(q), isReference, isOpen: () => !!(el && !el.hidden) };
 })();
