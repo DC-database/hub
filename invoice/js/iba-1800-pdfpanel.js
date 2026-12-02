@@ -36,6 +36,13 @@ const CSS = `
 #iba-pdfp .h button:disabled{opacity:.4;cursor:default}
 #iba-pdfp .h .x{width:32px;padding:7px 0}
 #iba-pdfp .b{flex:1;min-height:0;overflow:auto;padding:14px;display:flex;flex-direction:column;align-items:center;gap:12px;background:#2A3040}
+#iba-pdfp .pdf-zoom{display:flex;align-items:center;justify-content:center;gap:6px;padding:4px 10px;border-bottom:1px solid #ffffff20}
+#iba-pdfp .pdf-zoom[hidden]{display:none}
+#iba-pdfp .pdf-zoom button{border:1px solid #4b6784;border-radius:6px;padding:2px 9px;background:#1c2d40;color:#eef6ff;cursor:pointer}
+#iba-pdfp .b{touch-action:pan-x pan-y}
+#iba-pdfp .b .pdf-canvas-stack{display:grid;justify-items:center;gap:12px;width:100%}
+#iba-pdfp .b[data-zoomed="true"]{align-items:flex-start}
+#iba-pdfp .b .pdf-canvas-stack canvas{zoom:var(--pdf-preview-zoom,1)}
 #iba-pdfp .b canvas{max-width:100%;height:auto;background:#fff;box-shadow:0 6px 20px rgba(0,0,0,.45);border-radius:3px}
 #iba-pdfp .m{margin:auto;max-width:44ch;text-align:center;color:#C7CFDD;font-size:13px}
 #iba-pdfp .m.bad{color:#FFB3B5}
@@ -157,7 +164,7 @@ function build() {
   if (el && el.isConnected) return el;
   if (!document.getElementById('iba-pdfp-css')) { const s = document.createElement('style'); s.id = 'iba-pdfp-css'; s.textContent = CSS; document.head.appendChild(s); }
   el = document.createElement('aside'); el.id = 'iba-pdfp'; el.hidden = true; el.setAttribute('aria-label', 'PDF preview');
-  el.innerHTML = '<div class="h"><b></b><button type="button" class="pr" disabled>Print</button><button type="button" class="full">Open full size</button><button type="button" class="x" aria-label="Close preview">✕</button></div><div class="b"></div><div class="f"></div>';
+  el.innerHTML = '<div class="h"><b></b><button type="button" class="pr" disabled>Print</button><button type="button" class="full">Open full size</button><button type="button" class="x" aria-label="Close preview">✕</button></div><div class="pdf-zoom" hidden aria-label="PDF zoom"><button type="button" data-zoom-step="-1" aria-label="Zoom out">−</button><button type="button" data-zoom-step="0" aria-label="Reset PDF zoom">100%</button><button type="button" data-zoom-step="1" aria-label="Zoom in">+</button></div><div class="b" tabindex="0" aria-label="PDF pages"></div><div class="f"></div>';
   document.body.appendChild(el);
   el.querySelector('.x').addEventListener('click', close);
   el.querySelector('.full').addEventListener('click', () => {
@@ -169,8 +176,44 @@ function build() {
     } else if (cur.url) outside(cur.url);
   });
   el.querySelector('.pr').addEventListener('click', print);
+  const viewport = el.querySelector('.b');
+  const zoomBar = el.querySelector('.pdf-zoom');
+  zoomBar.addEventListener('click', event => {
+    const button = event.target.closest('[data-zoom-step]');
+    if (button) setPreviewZoom(Number(button.dataset.zoomStep));
+  });
+  viewport.addEventListener('wheel', event => {
+    if (!(event.ctrlKey || event.metaKey) || el.hidden || !event.deltaY) return;
+    event.preventDefault();
+    if (zoomBar.hidden || performance.now() - (cur.zoomWheelAt || 0) < 55) return;
+    cur.zoomWheelAt = performance.now();
+    setPreviewZoom(event.deltaY < 0 ? 1 : -1);
+  }, { passive: false });
+  document.addEventListener('keydown', event => {
+    if (zoomBar.hidden || el.hidden || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+    if (!viewport.contains(event.target) && !viewport.matches(':hover')) return;
+    const step = ({ '+': 1, '=': 1, '-': -1, '0': 0 })[event.key];
+    if (step === undefined) return;
+    event.preventDefault();
+    setPreviewZoom(step);
+  });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && el && !el.hidden && !document.getElementById('iba-oinfo')) close(); });
   return el;
+}
+function setPreviewZoom(step) {
+  if (!cur) return;
+  const viewport = el.querySelector('.b');
+  const previous = cur.zoom || 1;
+  const next = step ? Math.max(.5, Math.min(3, Math.round((previous + step * .125) * 1000) / 1000)) : 1;
+  const ratio = next / previous;
+  const centerY = viewport.scrollTop + viewport.clientHeight / 2;
+  const centerX = viewport.scrollLeft + viewport.clientWidth / 2;
+  cur.zoom = next;
+  viewport.style.setProperty('--pdf-preview-zoom', next);
+  viewport.dataset.zoomed = String(next > 1);
+  el.querySelector('[data-zoom-step="0"]').textContent = Math.round(next * 100) + '%';
+  viewport.scrollLeft = centerX * ratio - viewport.clientWidth / 2;
+  viewport.scrollTop = centerY * ratio - viewport.clientHeight / 2;
 }
 function msg(html, bad) { el.querySelector('.b').innerHTML = `<p class="m${bad ? ' bad' : ''}">${html}</p>`; }
 function startPreview(me, where) {
@@ -182,6 +225,8 @@ function startPreview(me, where) {
   document.body.classList.toggle('iba-pdfp-on', host === document.body);
   el.querySelector('.h b').textContent = me.title;
   el.querySelector('.pr').disabled = true;
+  el.querySelector('.pdf-zoom').hidden = true;
+  setPreviewZoom(0);
   el.querySelector('.full').disabled = !me.url;
   el.querySelector('.f').textContent = where;
   msg('Opening the PDF…');
@@ -195,6 +240,9 @@ async function drawPdf(me, bytes, where) {
     const doc = await task.promise;
     if (cur !== me) return;
     const box = el.querySelector('.b'); box.innerHTML = '';
+    const stack = document.createElement('div');
+    stack.className = 'pdf-canvas-stack';
+    box.append(stack);
     const n = Math.min(doc.numPages, MAX_PAGES), width = Math.max(320, box.clientWidth - 28);
     for (let p = 1; p <= n; p++) {
       const pg = await doc.getPage(p);
@@ -203,12 +251,13 @@ async function drawPdf(me, bytes, where) {
       const view = pg.getViewport({ scale: Math.min(2.2, width * ratio / pg.getViewport({ scale: 1 }).width) });
       const c = document.createElement('canvas');
       c.width = Math.round(view.width); c.height = Math.round(view.height);
-      c.style.width = Math.round(view.width / ratio) + 'px'; box.appendChild(c);
+      c.style.width = Math.round(view.width / ratio) + 'px'; stack.appendChild(c);
       await pg.render({ canvasContext: c.getContext('2d'), viewport: view }).promise;
     }
     if (cur !== me) return;
     if (doc.numPages > n) box.insertAdjacentHTML('beforeend', `<p class="m">${doc.numPages - n} more page(s). Print or Open full size for all pages.</p>`);
     me.bytes = bytes;
+    el.querySelector('.pdf-zoom').hidden = false;
     el.querySelector('.f').textContent = where;
     el.querySelector('.pr').disabled = false;
     el.querySelector('.full').disabled = false;
@@ -258,6 +307,7 @@ async function drawIrisPages(me, bytes, where) {
     paper.setAttribute('aria-label', 'PDF pages');
     box.replaceChildren(paper);
     me.bytes = bytes;
+    el.querySelector('.pdf-zoom').hidden = false;
     el.querySelector('.f').textContent = where;
     el.querySelector('.pr').disabled = false;
     el.querySelector('.full').disabled = false;

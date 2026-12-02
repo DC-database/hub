@@ -102,10 +102,10 @@ const CSS = `
 #iba-oinfo .oi-acts .pdf{border-color:rgba(63,184,200,.6);color:#9FE8F0}
 #iba-oinfo .oi-acts .ask{border-color:rgba(224,176,79,.6);color:#F3D48F}
 #iba-oinfo .oi-acts .now{border-color:rgba(229,72,77,.7);color:#FFB3B5}
- :is(#iba-oinfo,#iba-office-iris-workspace) .oi-scan{display:flex;gap:10px;align-items:flex-end;height:74px;padding-top:6px}
-:is(#iba-oinfo,#iba-office-iris-workspace) .oi-cab{flex:1;height:64px;border-radius:6px;background:#3A2C22;border:2px solid #57412F;position:relative;overflow:hidden;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;font:800 10px Inter,sans-serif;color:#E9D7B8}
-:is(#iba-oinfo,#iba-office-iris-workspace) .oi-cab::after{content:"";position:absolute;left:20%;right:20%;top:38%;height:4px;border-radius:2px;background:#E0B04F;opacity:.7}
-:is(#iba-oinfo,#iba-office-iris-workspace) .oi-cab.hot{animation:oiShake .35s ease-in-out 2;border-color:#E0B04F}
+:is(#iba-oinfo,#iba-office-iris-workspace) .oi-scan{display:grid;grid-template-columns:repeat(auto-fit,minmax(65px,1fr));gap:12px 8px;padding:14px 2px 5px}
+:is(#iba-oinfo,#iba-office-iris-workspace) .oi-cab{min-height:47px;position:relative;display:grid;place-items:end center;padding:5px;border-radius:3px 8px 8px 8px;background:var(--oi-scan-color,#afc3d2);color:#122135;font:800 10px Inter,sans-serif;opacity:.42;transition:opacity .2s}
+:is(#iba-oinfo,#iba-office-iris-workspace) .oi-cab::before{content:"";position:absolute;top:-5px;left:0;width:40%;height:7px;border-radius:3px 4px 0 0;background:inherit;filter:brightness(.89)}
+:is(#iba-oinfo,#iba-office-iris-workspace) .oi-cab.hot{animation:oiShake .35s ease-in-out 2;opacity:1;box-shadow:0 0 13px #93edff6b}
 @keyframes oiShake{25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
 #iba-oinfo .oi-form{display:flex;flex-direction:column;gap:8px;background:rgba(224,176,79,.08);border:1px solid rgba(224,176,79,.4);border-radius:10px;padding:10px;margin:2px 0 4px}
 #iba-oinfo .oi-form textarea{background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.14);color:#EEF2FA;border-radius:8px;padding:7px 9px;font:13px Inter,sans-serif;min-height:52px;resize:vertical}
@@ -404,6 +404,8 @@ function paintCabinetScan(host, labels) {
     const cabinet = document.createElement('div');
     cabinet.className = 'oi-cab';
     cabinet.textContent = label;
+    const color = folderColor(label);
+    if (color) cabinet.style.setProperty('--oi-scan-color', color);
     scan.append(cabinet);
     setTimeout(() => cabinet.classList.add('hot'), index * 200);
   });

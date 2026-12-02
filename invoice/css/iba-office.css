@@ -666,9 +666,11 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-office-iris-workspace[data-iris-busy="true"] .iba-iris-left{display:block}
 
 #iba-office-iris-workspace .iba-iris-invoice-paper #iba-pdfp .b{container-type:size}
-#iba-office-iris-workspace .iba-iris-invoice-paper #iba-pdfp .iba-iris-pdf-pages>div{width:100%}
+#iba-office-iris-workspace .iba-iris-invoice-paper #iba-pdfp .iba-iris-pdf-pages>div{
+  width:calc(100% * var(--pdf-preview-zoom,1));
+}
 #iba-office-iris-workspace .iba-iris-invoice-paper:not(.is-wide) #iba-pdfp .iba-iris-pdf-pages>div{
-  width:min(100%,calc((100cqh - 14px) * var(--iris-page-ratio,.707)));
+  width:calc(min(100%,(100cqh - 14px) * var(--iris-page-ratio,.707)) * var(--pdf-preview-zoom,1));
 }
 #iba-office-iris-workspace .iba-iris-invoice-paper:not(.is-wide) #iba-pdfp .iba-iris-pdf-pages canvas{
   width:100%!important;max-height:none;
