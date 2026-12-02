@@ -2469,7 +2469,7 @@ function onPick(e, wheel = false) {
     if (fixture && firstHit) {
       const target = fixture.object.userData.interaction;
       showFixtureActions(fixtureActions[target.kind], label => {
-        if (startClickWalk(null, { ...target, action: label }) && !walkingView) setWalkingView(true);
+        startClickWalk(null, { ...target, action: label });
       });
       return true;
     }
@@ -2530,9 +2530,7 @@ canvas.addEventListener('pointerup', (e) => {
   // A short tap sets a destination. Room labels and Overview still control the camera.
   const r = canvas.getBoundingClientRect(); pick.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera); const pt = new THREE.Vector3();
   if (pick.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt)) {
-    if (Math.abs(pt.x) < BX && Math.abs(pt.z) < BZ && startClickWalk(pt) && !walkingView) {
-      setWalkingView(true);
-    }
+    if (Math.abs(pt.x) < BX && Math.abs(pt.z) < BZ) startClickWalk(pt);
   } });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('dblclick', () => goView('all'));
