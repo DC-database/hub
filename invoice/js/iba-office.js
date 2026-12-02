@@ -1765,6 +1765,14 @@ function irisInvoiceSearch(rows, phrase) {
     return terms.every(word => haystack.includes(word));
   }).sort((a, b) => dateOf(b.row) - dateOf(a.row));
 }
+function irisReleaseDate(row) {
+  const saved = row.releaseDate;
+  if (typeof saved === 'number' && Number.isFinite(saved) && saved > 0) {
+    return new Date(saved).toLocaleDateString('en-GB', { timeZone: 'Asia/Qatar' });
+  }
+  const value = String(saved ?? '').trim();
+  return value && !/^(?:nil|n\/a|—|-)$/i.test(value) ? value : '';
+}
 function showIrisInvoiceSearch(phrase, workspace, dialog) {
   const list = workspace.querySelector('[data-results-tree]');
   const viewer = dialog.querySelector('[data-invoice-viewer]');
@@ -1803,7 +1811,7 @@ function showIrisInvoiceSearch(phrase, workspace, dialog) {
     back.addEventListener('click', () => { dialog.dataset.irisStage = 'matches'; button.focus(); });
     const meta = document.createElement('p');
     meta.textContent = [vendor, site && 'Site ' + site,
-      row.status, row.attention && 'Attention ' + row.attention, money(row.invValue) && 'QAR ' + money(row.invValue)].filter(Boolean).join(' · ');
+      irisReleaseDate(row) ? 'Released ' + irisReleaseDate(row) : 'Release date unavailable', row.status, row.attention && 'Attention ' + row.attention, money(row.invValue) && 'QAR ' + money(row.invValue)].filter(Boolean).join(' · ');
     const tabs = document.createElement('div');
     tabs.className = 'iba-iris-shortcuts iba-iris-pdf-tabs';
     const host = document.createElement('div');
@@ -1839,8 +1847,10 @@ function showIrisInvoiceSearch(phrase, workspace, dialog) {
     });
   }
   function drawGroups(map, host, depth = 0) {
+    let position = 0;
     for (const [name, children] of map) {
       const details = document.createElement('details');
+      details.style.setProperty('--iris-folder-delay', Math.min(position++, 5) * 42 + 'ms');
       const title = document.createElement('summary');
       title.textContent = (depth === 1 && name !== 'Site unavailable' ? 'Site ' : depth === 2 ? 'PO ' : '') + name;
       details.append(title);
@@ -1851,6 +1861,11 @@ function showIrisInvoiceSearch(phrase, workspace, dialog) {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = [row.invNumber || row.invEntryID || row.key, row.status].filter(Boolean).join(' · ');
+        const release = document.createElement('small');
+        release.className = 'iba-iris-release';
+        const date = irisReleaseDate(row);
+        release.textContent = date ? 'Released ' + date : 'Release date unavailable';
+        button.append(release);
         button.addEventListener('click', () => select(match, button));
         details.append(button);
       }

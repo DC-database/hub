@@ -580,7 +580,11 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-office-iris-workspace[data-iris-stage="preview"] :is(.iba-iris-left,.iba-iris-viewer){
   background:linear-gradient(145deg,#082843e8,#03142cde);backdrop-filter:blur(12px);
 }
-#iba-office-iris-workspace .iba-iris-viewer{grid-row:2}
+#iba-office-iris-workspace[data-iris-stage="preview"] .iba-iris-left{grid-area:2 / 1}
+#iba-office-iris-workspace[data-iris-stage="preview"] .iba-iris-viewer{grid-area:2 / 2}
+@media(max-width:700px){
+  #iba-office-iris-workspace[data-iris-stage="preview"] .iba-iris-viewer{grid-area:2 / 1}
+}
 #iba-office-iris-workspace .iba-iris-search-grid>nav{border:0;background:transparent;padding:0}
 #iba-office-iris-workspace .iba-iris-search-grid>nav summary{
   margin:6px 0;padding:9px 10px;border:1px solid #3880a4;border-radius:8px;background:#0c3451c9;
@@ -622,3 +626,20 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 .iba-iris-search-help>div{position:absolute;right:0;top:calc(100% + 8px);width:min(250px,65vw);z-index:10;padding:12px;background:#0b263e;border:1px solid #38bcdc;border-radius:10px;box-shadow:0 8px 24px #0008}
 .iba-iris-search-help ul{padding-left:18px;margin:6px 0 0}
 #iba-office #iba-office-iris-workspace .iba-iris-top{position:relative;z-index:2}
+
+.iba-iris-release{display:block;color:#bfd7e2;margin-top:3px;font-weight:400}
+#iba-office-iris-workspace .iba-iris-search-grid>nav details>summary{
+  position:relative;margin-top:12px;transform-origin:bottom left;
+  animation:iba-iris-folder-drop .45s cubic-bezier(.2,1.4,.4,1) var(--iris-folder-delay,0ms) both;
+}
+#iba-office-iris-workspace .iba-iris-search-grid>nav details>summary::after{
+  content:'';position:absolute;top:-6px;left:10px;width:28px;height:5px;
+  border:1px solid #3880a4;border-bottom:0;border-radius:4px 7px 0 0;background:#0e324c;
+}
+@keyframes iba-iris-folder-drop{
+  from{opacity:0;transform:translateY(-18px) rotate(-5deg)}
+  to{opacity:1;transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+  #iba-office-iris-workspace .iba-iris-search-grid>nav details>summary{animation:none}
+}
