@@ -295,7 +295,7 @@
    "Invoice flow"
   ],
   "words": "password login sign in forgot reset clear save remember logout",
-  "text": "- Sign in with your **IBA mobile number** and password.\n- **Save the password**: after signing in, press Save when the browser offers it. Next time the number and password fill in by themselves.\n- **Forgot password**: on the login screen, type your mobile and use Forgot password. WhatsApp opens with a message to the Super Admin.\n- The Super Admin can **clear** your password. Then sign in with just your mobile and make a new password right away.\n- A **temporary** password from the Super Admin must be changed at the first sign-in.\n- A password needs at least 6 characters, letters and numbers, for example bara26.\n\nRelated: [[Invoice flow]]"
+  "text": "- Sign in with your **IBA mobile number** and password.\n- **Save the password**: after signing in, press Save when the browser offers it. Next time the number and password fill in by themselves.\n- **Forgot password**: on the login screen, type your mobile and use Forgot password. WhatsApp opens with a message to the Super Admin.\n- The Super Admin can **clear** your password. Then sign in with just your mobile and make a new password right away.\n- A **temporary** password from the Super Admin must be changed at the first sign-in.\n- A password needs at least 6 characters, letters and numbers, for example bara26.\n\nRelated: [[Invoice flow]]\n\nThe invoice app suppresses the browser context menu (including inside text fields) and F12 for everyone except the configured Irwin Super Admin. AI Office’s own right-click actions are independent. Browser controls outside the web page depend on the browser or device policy."
  },
  {
   "id": "payment-days-and-paid",

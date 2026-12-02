@@ -12,15 +12,14 @@
    3. Two QRs (iPhone, Android) open the system with ?install=ios / android: iPhone/iPad get the 3 steps
       (Share > Add to Home Screen > Add), Android gets an Install button.
       Opened from the home-screen icon (no ?install) the guide never shows.
-   4. Right-click menu and F12 / Ctrl+Shift+I/J/C / Ctrl+U blocked for everyone
-      except Super Admin (right-click still works inside text boxes). Only a
-      deterrent: data safety comes from the Firebase rules.
+   4. Suppress the page context menu and developer shortcuts except for Irwin.
+      Browser-wide controls and data permissions are handled independently.
    Loaded in <head> so the browser's install offer is caught.
    ========================================================================== */
 (function () {
     'use strict';
     if (window.ibaApp) return;
-    var VERSION = '18.0.0-p127';
+    var VERSION = '18.0.0-p234';
     var INSTALLED = 'iba-app-installed-v1';
     var SET_PATH = 'system_settings/app_install';
     var deferred = null;
@@ -285,13 +284,16 @@
     }
 
     // ------------------------------------------------------------------ 4. right-click / dev keys
-    function typingTarget(t) { return !!(t && t.closest && t.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')); }
-    document.addEventListener('contextmenu', function (e) {
-        if (isSuper() || typingTarget(e.target)) return;
-        e.preventDefault();
+    function canUseBrowserControls() {
+        try {
+            return !window.ibaTestAs && typeof imIsCurrentUserSuperAdmin === 'function' && imIsCurrentUserSuperAdmin();
+        } catch (_) { return false; }
+    }
+    window.addEventListener('contextmenu', function (e) {
+        if (!canUseBrowserControls()) e.preventDefault();
     }, true);
-    document.addEventListener('keydown', function (e) {
-        if (isSuper()) return;
+    window.addEventListener('keydown', function (e) {
+        if (canUseBrowserControls()) return;
         var k = String(e.key || '').toUpperCase();
         var ctrl = e.ctrlKey || e.metaKey;
         if (k === 'F12' || (ctrl && e.shiftKey && (k === 'I' || k === 'J' || k === 'C')) || (ctrl && e.altKey && (k === 'I' || k === 'J' || k === 'C')) || (ctrl && !e.shiftKey && k === 'U')) {
