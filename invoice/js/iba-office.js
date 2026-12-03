@@ -53,7 +53,7 @@ root.innerHTML = `
     <div class="iba-off-stage"><canvas aria-label="Legacy fallback office map"></canvas><div class="iba-off-3d-host" aria-label="Interactive three-dimensional office"></div><div class="iba-off-load">Opening the cabinets…</div></div>
     <form class="iba-off-cmd" autocomplete="off">
       <label for="iba-off-in">COMMAND</label>
-      <input id="iba-off-in" placeholder="call Bot 1  ·  Rina find PO for Multilink  ·  find site 175  ·  Sami take a break">
+      <input id="iba-off-in" placeholder="call Rina  ·  PO 12345  ·  TRF 458  ·  find site 175  ·  or ask IRIS anything">
       <button type="submit">Send</button>
     </form>
   </div>
@@ -2511,12 +2511,33 @@ function openIrisWorkspace(initialQuestion = '') {
     }
   });
   dialog.showModal();
-  if (initialQuestion) answerOfficeQuestion(initialQuestion, answer, dialog);
+  if (initialQuestion) { const box = dialog.querySelector('.iba-iris-ask input'); if (box) box.value = initialQuestion; answerOfficeQuestion(initialQuestion, answer, dialog); } // p258: show what was asked
 }
 window.ibaOfficeOpenIris = () => {
   if (!GUEST && isSuperNow()) openIrisWorkspace();
   else openOfficeIris();
 };
+// 18.0.0 patch 258 (martin: "the command should be more than a command ... it can show the IBA office or IRIS"):
+// for Irwin (Super Admin) every lookup typed in the office bar opens IRIS with the answer, and anything the bar does
+// not know goes to IRIS too (instead of the old "Try: ..." line). Guests keep IBA Information / their own work.
+function irisLookup(s) {
+  const t = String(s || '').trim().replace(/[?!.]+$/, '');
+  if (/^(?:(?:bot\s*\d|rina|sami|rafi|ana)\b)/i.test(t)) return ''; // talking to a bot: the bot answers
+  let m = t.match(/\b(TRF|STK|USE|RET)[-\s#]*(X?\d+)\b/i); if (m) return m[1].toUpperCase() + '-' + m[2].toUpperCase();
+  if ((m = t.match(/^(?:(?:find|search(?:\s+for)?|look\s*(?:for|up)|show(?:\s+me)?|check)\s+)?((?:material(?:\s+stock)?|transfer|vehicle|plate|item|stock)\s+.+)$/i))) return m[1];
+  if ((m = t.match(/\b(?:po|p\.o\.?|lpo|purchase\s+order)\s*(?:no\.?|number|#)?\s*(\d{4,7})\b/i))) return 'PO ' + m[1];
+  if ((m = t.match(/\b(?:invoice|inv)\s*(?:no\.?|number|#)?\s*((?=[a-z0-9/-]*\d)[a-z0-9]+(?:[-/][a-z0-9]+)*)/i))) return m[1];
+  if ((m = t.match(/\b(?:site|project)\s*#?\s*([a-z]{0,4}[- ]?\d{1,5})\b/i)) && !/\b(?:tasks?|jobs?)\b/i.test(t)) return 'site ' + m[1];
+  if (/^\d{4,7}$/.test(t)) return 'PO ' + t;
+  if ((m = t.match(/^(?:please\s+)?(?:find|search(?:\s+for)?|look\s*(?:for|up)|show(?:\s+me)?|where\s+is|check|status\s+of|what\s+happened\s+to)\s+(.+)$/i))) return m[1].replace(/^(?:the\s+)?(?:vendor|supplier)\s+/i, '');
+  return '';
+}
+function irisMine() { return !GUEST && isSuperNow(); }
+function irisAsk(q) { // IRIS already open: ask in it; else open it with the question
+  const d = document.getElementById('iba-office-iris-workspace'), f = d && d.querySelector('.iba-iris-ask'), i = f && f.querySelector('input');
+  if (i) { i.value = q; if (!d.open) d.showModal(); f.requestSubmit(); return; }
+  openIrisWorkspace(q);
+}
 async function command(txt) {
   const s = String(txt || '').trim(); if (!s) return;
   if (/^(?:open )?iris[.!?]*$/i.test(s)) { window.ibaOfficeOpenIris(); return; }
@@ -2567,7 +2588,8 @@ async function command(txt) {
   }
   if (GUEST) { mwQ = s; mwCab = null; paintMyWork(true); return; } // p172: guests search their own work
   log(`You: "${esc(s)}"`); const low = s.toLowerCase(); let m;
-  if (window.ibaOfficeInfo?.isReference?.(s)) { window.ibaOfficeInfo.open(s); return; }
+  if (irisMine() && /^\s*(?:\d{4,7}|(?:TRF|STK|USE|RET)[-\s#]*X?\d+)\s*$/i.test(s)) { irisAsk(irisLookup(s)); return; } // p258
+  if (window.ibaOfficeInfo?.isReference?.(s) && !irisMine()) { window.ibaOfficeInfo.open(s); return; }
   if (/^(?:download my saved under review csv|under review list|under review csv)[.!?]?$/.test(low)) { exportRinaCsv(); return; }
   if (/^(?:which pos? (?:do i need to |should i )?pull|check po pull[- ]out)[?!.]?$/.test(low)) { await checkWaitingPullOut(); return; }
   // p162 (martin): "rina collect", "rina collect po 67486 from reception please", "collect now" = Rina collects now,
@@ -2584,7 +2606,11 @@ async function command(txt) {
   if ((m = low.match(/^(?:(?:bot\s*1|rina)\s*,?\s+)?(?:please\s+)?(?:collect|colect|collec|take|get\s+the\s+new)\b(.*)$/))) { await rinaCollect(true, collectFilter(m[1])); return; }
   if ((m = low.match(/^call\s+(.+)/))) { const b = findBot(m[1]); if (!b) { log('No bot with that name. Bots: Rina, Sami, Rafi, Ana (Bot 1 to 4).'); return; }
     b.idleCancel = true; b.hidden = false; b.paper = false;
-    await busy(b, async () => { status(b, 'Coming to your office'); say(b, 'Coming!'); await go(b, SPOT.myFront); say(b, 'Yes boss?', 4000); status(b, 'Waiting in your office'); }); return; }
+    await busy(b, async () => { status(b, 'Coming to your office'); say(b, 'Coming!'); await go(b, SPOT.myFront); say(b, 'Yes boss?', 4000); status(b, 'Waiting in your office'); });
+    btTab = 'bots'; btSel = b.name.toLowerCase(); paintBots(true); // p258: her card opens on the side panel
+    if (b.name === 'Rina') { if (setRows().length) openTray(); else log('<b>Rina</b>: nothing in Under Review right now. Say "rina collect" to bring the new entries from Reception.'); }
+    return; }
+  if (irisMine()) { const q = irisLookup(s); if (q) { irisAsk(q); return; } } // p258: PO / invoice / TRF / site / vendor -> IRIS
   // patch 135: "rina find PO for multilink", "find invoices of site 175", "search Imran" -> any word search
   if ((m = s.match(/^(?:(?:bot\s*\d|rina|sami|rafi|ana)\s*,?\s+)?(?:please\s+)?(?:find|search(?:\s+for)?|look\s*for|show(?:\s+me)?|get|where\s+is|check)\s+(.+)$/i))) {
     let term = m[1].trim().replace(/^(?:all\s+)?(?:the\s+)?(?:pos?|p\.o\.?|invoices?|inv|records?)\b\.?\s*(?:no\.?|number|#)?\s*(?:for|of|from|with|by)?\s*/i, '').replace(/[?.!]+$/, '').trim();
@@ -2595,6 +2621,7 @@ async function command(txt) {
     if (list.length) showList('PO ' + po, 'Every invoice of this PO, with its status and Attention.', list, false); else log(`PO ${esc(po)} is not in the saved copy. Try Refresh.`); return; }
   if ((m = low.match(/(.+?)\s+take a break/))) { const b = findBot(m[1]); if (b && !b.busy) { say(b, 'Thanks boss!'); b.idleBusy = true; status(b, 'Break room, reading the news'); await go(b, SPOT.sofa[0]); b.paper = true; await wait(7000); b.paper = false; status(b, b.role); await go(b, b.home); b.idleBusy = false; } return; }
   if (/^send\b/.test(low)) { log('Sending work to people by command comes in the next step. For now the office only reads.'); return; }
+  if (irisMine()) { irisAsk(s); return; } // p258: anything else = ask IRIS
   log('Try: "call Bot 1", "find PO 12345", "Rina find PO for Multilink", "find site 175", "Sami take a break".');
 }
 Q('.iba-off-cmd').addEventListener('submit', async (e) => { e.preventDefault(); const i = Q('#iba-off-in'); const v = i.value; i.value = '';

@@ -3,6 +3,18 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 258 (03-Dec-2026)
+  Office command bar talks to IRIS (Irwin / Super Admin):
+  - PO 12345, 12345, "what happened to PO 12345", "invoice GH-2026-0184", "find site 175", "find Multilink",
+    TRF 458 / transfer ... open IRIS with the answer (IRIS already open = asked there).
+  - Anything the bar does not know goes to IRIS (was the "Try: ..." line).
+  - "call Rina" = she walks to your office and her card opens; Under Review entries = her review set opens.
+  - Sentences starting with a bot name stay with that bot. Guests unchanged (IBA Information / own work).
+  - F8 again closes the office and goes back to the invoice system (IRIS closes too; other office windows are left open).
+  IRIS note: "Office commands" (command bar + F8 section).
+  Not included: Send to WhatsApp (next), new IRIS look (sample first). Free questions like "how are you" go to the IRIS
+  search, not to the AI chat.
+
 18.0.0 patch 257 (03-Dec-2026)
   Faster PDF view in IRIS and IBA Information (INV / SRV):
   - the last 16 PDFs opened stay in memory (max 80 MB) until the page reloads: opening one again is instant (was a new

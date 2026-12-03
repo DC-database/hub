@@ -8,7 +8,7 @@
    the buttons they already have, search and chat. No bots, no setup, no extra Firebase reads. */
 (function () {
     'use strict';
-    var V = '18.0.0-p257', loading = null;
+    var V = '18.0.0-p258', loading = null;
     window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'iba_office', name: 'IBA Office (guest)', group: 'Office',
         desc: 'Who sees the Office menu. They get their own desk only: their tasks and transfers, the buttons they already have, INV / SRV in the side panel. No bots.', built: 'Only the Super Admin' },
         // p176: who may type "PO report N" / "Vendor report X" in the office (no rule = CEO, COO, Managing Director, Finance by Position)
@@ -79,8 +79,17 @@
     window.addEventListener('keydown', function (event) {
         if (event.key !== 'F8' || event.ctrlKey || event.altKey || event.shiftKey ||
             event.defaultPrevented || event.metaKey || event.repeat ||
-            event.isComposing || !allowed() || document.querySelector('dialog[open]') ||
-            document.getElementById('iba-office')?.matches(':not([hidden])') || openingOffice) return;
+            event.isComposing || !allowed() || openingOffice) return;
+        // 18.0.0 patch 258 (martin): F8 again = back to the invoice system (closes the office)
+        if (document.getElementById('iba-office')?.matches(':not([hidden])')) {
+            var top = document.querySelector('dialog[open]');
+            if (top && top.id !== 'iba-office-iris-workspace') return; // a window inside the office is open: leave it alone
+            event.preventDefault();
+            if (top) top.close();
+            if (window.ibaOffice && window.ibaOffice.close) window.ibaOffice.close();
+            return;
+        }
+        if (document.querySelector('dialog[open]')) return;
         event.preventDefault();
         openOffice();
     }, true);
