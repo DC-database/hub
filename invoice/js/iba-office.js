@@ -2593,7 +2593,6 @@ function openIrisWorkspace(initialQuestion = '') {
     if (/\.pdf$/i.test(file.name) && window.ibaPdfPanel?.previewLocal && file.size <= 50 * 1024 * 1024) { // p269 (martin): the same wide viewer as INV / SRV / LPO
       clearPreview();
       const box = dialog.querySelector('[data-invoice-viewer]');
-      resultsList.querySelector('[aria-current="true"]')?.removeAttribute('aria-current');
       window.ibaPdfPanel.close(); box.replaceChildren(); dialog.dataset.irisStage = 'preview';
       const head = document.createElement('h3'); head.textContent = file.name;
       const back = document.createElement('button'); back.type = 'button'; back.className = 'iba-iris-back-results'; back.textContent = 'Back to files';
@@ -2652,33 +2651,54 @@ function openIrisWorkspace(initialQuestion = '') {
       if (version === previewVersion && dialog.open) preview.append(error.message);
     }
   }
+  // p270 (martin): files as a folder tree like the invoice results (Site > section > folder), not long paths.
+  // A chain of folders with only one sub-folder is shown as one step ("8. Closeout Documents › 3. Completion Certificates").
+  const JUNK = /^(thumbs\.db|desktop\.ini|\.ds_store)$|^~\$/i;
   function showFileResults(matches) {
     clearPreview();
     resultsList.replaceChildren();
+    resultsList.classList.add('iba-iris-ftree');
+    matches = matches.filter((file) => !JUNK.test(file.name));
     browser.hidden = !matches.length;
     if (!matches.length) return;
-    const folders = new Map();
+    const root = { dirs: new Map(), files: [], n: 0 };
     for (const file of matches) {
-      const path = pathOf(file);
-      const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : 'Selected files';
-      if (!folders.has(folder)) folders.set(folder, []);
-      folders.get(folder).push(file);
+      const parts = pathOf(file).split('/'); parts.pop();
+      let node = root; node.n++;
+      for (const part of (parts.length ? parts : ['Selected files'])) {
+        if (!node.dirs.has(part)) node.dirs.set(part, { dirs: new Map(), files: [], n: 0 });
+        node = node.dirs.get(part); node.n++;
+      }
+      node.files.push(file);
     }
-    for (const [folder, entries] of folders) {
-      const group = document.createElement('details');
-      const label = document.createElement('summary');
-      label.textContent = folder + ' (' + entries.length + ')';
-      group.append(label);
-      if (folders.size === 1) group.open = true;
-      for (const file of entries) {
+    const nice = (x) => String(x).replace(/^\d+\s*[.)-]\s*/, '').trim() || x;
+    function draw(node, host, depth) {
+      for (let [name, child] of node.dirs) {
+        let label = nice(name);
+        while (!child.files.length && child.dirs.size === 1) { const [n2, c2] = [...child.dirs][0]; label += ' › ' + nice(n2); child = c2; }
+        const box = document.createElement('details');
+        const sum = document.createElement('summary');
+        const b = document.createElement('b'); b.textContent = label;
+        const c = document.createElement('small'); c.textContent = child.n + (child.n === 1 ? ' file' : ' files');
+        sum.append(b, c); sum.title = name; box.append(sum);
+        box.open = node.dirs.size === 1 || depth === 0 && matches.length <= 12;
+        draw(child, box, depth + 1);
+        host.append(box);
+      }
+      for (const file of node.files) {
         const button = document.createElement('button');
         button.type = 'button';
-        button.textContent = file.name;
-        button.addEventListener('click', () => previewFile(file));
-        group.append(button);
+        const ext = (file.name.split('.').pop() || '').toUpperCase();
+        button.innerHTML = '<span class="ft-ext"></span><span class="ft-name"></span>';
+        button.firstChild.textContent = ext.length <= 4 ? ext : 'FILE';
+        button.lastChild.textContent = file.name.replace(/\.[^.]+$/, '');
+        button.title = file.name;
+        button.addEventListener('click', () => { resultsList.querySelector('[aria-current="true"]')?.removeAttribute('aria-current'); button.setAttribute('aria-current', 'true'); previewFile(file); });
+        host.append(button);
       }
-      resultsList.append(group);
     }
+    draw(root, resultsList, 0);
+    const tools = dialog.querySelector('.iba-iris-tools'); if (tools) tools.open = false; // p270: room for the list; click "Files and reports" to search again
     preview.textContent = 'Open a folder and select a file to preview.';
   }
   // p268 (martin): search SharePoint itself instead of choosing a 300,000-file folder: Microsoft 365 already indexes the

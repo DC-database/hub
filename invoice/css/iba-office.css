@@ -844,3 +844,14 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-office .iba-oc-bar .iba-oc-f{min-width:0;flex:1 1 auto}
 #iba-office .iba-oc-bar .iba-oc-f input{min-width:0;width:100%}
 #iba-office .iba-oc-bar>button[data-oc="call"],#iba-office .iba-oc-win header>button[data-oc="call"]{background:rgba(63,209,193,.22)}
+/* 18.0.0 patch 270: IRIS file results as a folder tree, same look as the invoice folders */
+#iba-office-iris-workspace .iba-iris-ftree{border:0;background:transparent;padding:0}
+#iba-office-iris-workspace .iba-iris-ftree details details{margin-left:12px;padding-left:8px;border-left:1px solid #24deff}
+#iba-office-iris-workspace .iba-iris-ftree summary{position:relative;display:flex;align-items:baseline;gap:8px;cursor:pointer;margin:12px 0 6px;padding:9px 10px;border:1px solid #3880a4;border-radius:8px;background:#0c3451c9;overflow-wrap:anywhere}
+#iba-office-iris-workspace .iba-iris-ftree summary::after{content:'';position:absolute;top:-6px;left:10px;width:28px;height:5px;border:1px solid #3880a4;border-bottom:0;border-radius:4px 7px 0 0;background:#0e324c}
+#iba-office-iris-workspace .iba-iris-ftree summary b{flex:1;min-width:0;font-weight:700}
+#iba-office-iris-workspace .iba-iris-ftree summary small{flex:none;color:#9fc6d8;font-size:11.5px}
+#iba-office #iba-office-iris-workspace .iba-iris-ftree button{display:flex;align-items:center;gap:8px;width:100%;margin:5px 0;padding:7px 9px;text-align:left;white-space:normal;border-radius:7px}
+#iba-office-iris-workspace .iba-iris-ftree .ft-ext{flex:none;min-width:34px;padding:2px 5px;border-radius:5px;background:#a3262e;color:#fff;font:800 10px Inter,sans-serif;text-align:center}
+#iba-office-iris-workspace .iba-iris-ftree .ft-name{flex:1;min-width:0}
+#iba-office #iba-office-iris-workspace .iba-iris-ftree button[aria-current="true"]{color:#fff3ce;border-color:#ffc358;background:#774b20a6;box-shadow:0 0 12px #ffad333b}

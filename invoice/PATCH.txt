@@ -1,3 +1,10 @@
+18.0.0 patch 270 - 03-Dec-2026
+  IRIS file results (Search SharePoint / chosen files) shown as a folder tree like the invoice folders (Site › section ›
+  folder, counts, one-child folders joined, "8." prefixes hidden, Thumbs.db hidden, file type badge). Files and reports
+  folds up when results show.
+  IRIS note: "PDF folders and naming".
+  Not included: Excel analysis.
+
 18.0.0 patch 269 - 03-Dec-2026
   - IRIS file results (Search SharePoint, chosen files): PDFs open in the same wide viewer as INV / SRV / LPO.
   - IRIS file searches use the same "Looking up" orb animation; "Looking up…" no longer sticks after "Open documents".
