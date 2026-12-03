@@ -574,7 +574,7 @@ const SEATS = {
   hr: [[40, 22, 'W'], [36, 21, 'S'], [37, 21, 'S'], [36, 23, 'N'], [37, 23, 'N']], // lead, team of 3, architect
   site: [[36, 11, 'S'], [37, 11, 'S'], [36, 13, 'N'], [37, 13, 'N'], [39, 11, 'S'], [40, 11, 'S'], [39, 13, 'N'], [40, 13, 'N'], [36, 14, 'S'], [37, 14, 'S'], [36, 16, 'N'], [37, 16, 'N'], [40, 15, 'W']], // 8 Site DC, 4 QS, head draftsman
   wh: [[37, 17, 'S'], [38, 17, 'S'], [37, 19, 'N'], [38, 19, 'N']],
-  spB: [],
+  spB: [[2, 17, 'W'], [4, 18, 'N']], // p254: architect + designer (were 0 seats, so they ended up at the Procurement table)
   hrd: [[2, 20, 'S'], [3, 20, 'S'], [2, 22, 'N'], [3, 22, 'N']],
 };const DIRV = { S: [0, 1], N: [0, -1], W: [-1, 0], E: [1, 0] };
 // every seat = a chair + its own desk and PC in the facing direction (an existing desk/counter/table there is shared)
@@ -637,6 +637,7 @@ function defaultCfg() {
     coo: pick((a) => /^coo\b|chief operat/.test(pos(a)), 1),
     pd: pick((a) => /project director/.test(pos(a)) || /\be\.?\s*bara\b/.test(nm(a)), 1),
     fin: pick((a) => /finance manager/.test(pos(a)) || /\bmustafa\b|\bmostafa\b/.test(nm(a)), 1),
+  spB: pick((a) => /architect|designer/.test(pos(a)), 2),
   hr: pick((a) => /procurement|purchasing/.test(pos(a)), 4),
     hrd: pick((a) => /\bhr\b|human resource/.test(pos(a)), 4),
     log: pick((a) => /\b(imran|suhil|suhail)\b/.test(nm(a)) || /logistic/.test(pos(a)), 6),
@@ -649,7 +650,14 @@ function defaultCfg() {
 function buildStaff() {
   staff.forEach((p) => { const i = people.indexOf(p); if (i >= 0) people.splice(i, 1); });
   staff = [];
-  const rooms = (cfg && cfg.rooms) || {};
+  const rooms = Object.assign({}, (cfg && cfg.rooms) || {});
+  { // p254 (martin): an architect / designer saved in another room (e.g. Procurement) sits in the Architect & Designer room
+    const posOf = (m) => { const a = approvers().find((x) => x.key === m.key) || {}; return norm(a.Position); };
+    const spB = (Array.isArray(rooms.spB) ? rooms.spB : []).slice();
+    Object.keys(rooms).forEach((rid) => { if (rid === 'spB' || !Array.isArray(rooms[rid])) return;
+      rooms[rid] = rooms[rid].filter((m) => { if (spB.length < SEATS.spB.length && /architect|designer/.test(posOf(m))) { spB.push(m); return false; } return true; }); });
+    rooms.spB = spB;
+  }
   Object.keys(rooms).forEach((rid) => {
     const seats = SEATS[rid] || []; const list = Array.isArray(rooms[rid]) ? rooms[rid] : [];
     list.slice(0, seats.length).forEach((m, i) => {

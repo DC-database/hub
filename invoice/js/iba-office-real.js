@@ -831,7 +831,11 @@ function stool(xf) { xf.cyl(.18, .18, .05, M.leatherDark, 0, .72, 0, 20); xf.cyl
 function plaqueDoor({ d, room }) {
   const run = (u) => SEGS.some(s => s.o === d.o && Math.abs(s.c - d.c) < .01 && u > s.a + .05 && u < s.b - .05);
   const pw = Math.min(1.5, .3 + room.name.length * .085), cand = [d.b + .12 + pw / 2, d.a - .12 - pw / 2];
-  const u = cand.find(run); const y = u === undefined ? H_ROOM - .32 : 1.6, uu = u === undefined ? (d.a + d.b) / 2 : u;
+  // p254 (martin): the tag goes on this room's own wall and never beside a neighbour's door (Procurement's tag sat at the Architect door)
+  const lo = d.o === 'h' ? room.x0 : room.z0, hi = d.o === 'h' ? room.x1 : room.z1;
+  const others = plaquesAt.map((q) => q.d).filter((x) => x !== d && x.o === d.o && Math.abs(x.c - d.c) < .01);
+  const ok = (u) => run(u) && (lo == null || (u - pw / 2 >= lo - .02 && u + pw / 2 <= hi + .02)) && others.every((x) => u + pw / 2 + .08 < x.a || u - pw / 2 - .08 > x.b);
+  const u = cand.find(ok); const y = u === undefined ? H_ROOM - .32 : 1.6, uu = u === undefined ? (d.a + d.b) / 2 : u;
   const out = -Math.sign((d.o === 'h' ? room.cz : room.cx) - d.c) || 1, off = .09 * out;
   if (d.o === 'h') plaque(room.name, uu, y, d.c + off, out > 0 ? 0 : PI, pw);
   else plaque(room.name, d.c + off, y, uu, out > 0 ? PI / 2 : -PI / 2, pw);
@@ -1553,7 +1557,7 @@ function rbTick(dt) {
 const seatRay = new THREE.Raycaster(); let seatSolids = null;
 function seatFit(xf) {
   if (xf._fit) return xf._fit;
-  if (!seatSolids) seatSolids = scene.children.filter((o) => (o.isMesh || o.isInstancedMesh) && o.visible && o.material && o.material.visible !== false && !o.userData.person && !o.userData.cab && !o.userData.interaction);
+  if (!seatSolids || seatSolids.n !== scene.children.length) { seatSolids = []; scene.traverse((o) => { if ((o.isMesh || o.isInstancedMesh || o.isBatchedMesh) && !o.isSkinnedMesh && o.material && o.material.visible !== false && !o.userData.person && !o.userData.cab && !o.userData.interaction && !o.userData.ownRing) { let v = true; for (let q = o; q; q = q.parent) if (!q.visible) { v = false; break; } if (v) seatSolids.push(o); } }); seatSolids.n = scene.children.length; } // p254: every piece of furniture, also inside groups (was: only top level = nothing found)
   const fit = { top: .47, back: null };
   try {
     const o = xf.world(0, 1.25, .04), down = xf.world(0, 0, .04).sub(o).normalize(); seatRay.set(o, down); seatRay.far = 1.1;
@@ -1564,7 +1568,11 @@ function seatFit(xf) {
     fit.front = null;
     for (let z = .04; z <= .9; z += .04) { const a = xf.world(0, fit.top + .2, z); seatRay.set(a, V(0, -1, 0)); seatRay.far = .35;
       const hf = seatRay.intersectObjects(seatSolids, false)[0]; if (hf && Math.abs(hf.point.y - fit.top) < .07) fit.front = z; else if (fit.front != null) break; }
+    // p254 (martin: "their legs are inside the sofa"): the solid base under the cushion (sofa, armchair) - the shins must hang in front of it
+    const f0 = (fit.front ?? .3) + .32, s0 = xf.world(0, .22, f0), sd = xf.world(0, .22, -1).sub(s0).normalize(); seatRay.set(s0, sd); seatRay.far = f0 + .2;
+    const hs = seatRay.intersectObjects(seatSolids, false)[0]; fit.base = hs ? f0 - hs.distance : null;
   } catch (e) { console.warn('Office: seat fit', e); }
+  if (fit.back == null && fit.front == null) return fit; // p254: nothing measured yet (furniture still loading) - measure again next time
   return (xf._fit = fit);
 }
 function makePerson(name, models, infoIn) { // p180: the real office passes the person's look
@@ -1707,6 +1715,7 @@ function seat(p, xf) {
     const kz = knee ? p.root.worldToLocal(knee.getWorldPosition(new THREE.Vector3())).z - h.z : .42;
     let wantZ = fit.back != null ? fit.back + .14 : -.02;
     if (fit.front != null) wantZ = Math.max(wantZ, fit.front + .05 - kz);
+    if (fit.base != null && fit.base > -.1) wantZ = Math.max(wantZ, fit.base + .13 - kz); // shins clear of the base
     p.inner.position.set(-h.x, fit.top + .1 - h.y, wantZ - h.z); p.root.updateMatrixWorld(true); return;
   }
   if (p.cute) { xf.m.decompose(p.root.position, p.root.quaternion, new THREE.Vector3()); scene.add(p.root); p.inner.position.set(0, .3, .1); return; }
