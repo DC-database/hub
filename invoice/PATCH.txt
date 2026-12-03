@@ -3,6 +3,16 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 256 (03-Dec-2026)
+  Walking no longer slides or jerks: the walk animation carried the body about 1.2 m forward inside the clip and
+  snapped back every loop, on top of the real movement. The clip now walks in place and the steps follow the real
+  walking speed (yours, other people's and the bots').
+  Gold circle under Irwin's avatar removed (gold name tag stays).
+  Overview: left-drag pans by default (Pan button on); a short click still walks or picks.
+  Walking-in: left-drag looks around, right-drag slides the view (no Shift needed); short right-click = wheel.
+  IRIS note: new "Live office and characters" (patches 249-256), "AI Office" camera controls updated.
+  Not included: "Go here" changing the camera to the close view (could not reproduce; waiting for martin's screenshot).
+
 18.0.0 patch 255 (03-Dec-2026)
   Display the Mark 85 in Irwin's room using a simplified GLB. Keep the existing click-to-play sound.
   Model by LLIypuk, CC BY 4.0. Original: https://sketchfab.com/3d-models/iron-man-mark-85-8da781aa74024366844b36444c650d69

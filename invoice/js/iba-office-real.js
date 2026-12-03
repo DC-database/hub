@@ -58,7 +58,7 @@ scene.environmentIntensity = 0.75;
 
 const camera = new THREE.PerspectiveCamera(30, 1, 0.3, 300);
 const controls = new OrbitControls(camera, canvas);
-controls.mouseButtons.LEFT = null; // Left-click is reserved for office actions.
+controls.mouseButtons.LEFT = THREE.MOUSE.PAN; // p256 (martin): Overview pans with the left mouse by default; a short click still walks / picks.
 controls.mouseButtons.RIGHT = THREE.MOUSE.ROTATE; // Shift + right-drag pans via OrbitControls.
 controls.mouseButtons.MIDDLE = THREE.MOUSE.PAN;
 controls.enableDamping = true; controls.dampingFactor = 0.08;
@@ -1505,8 +1505,21 @@ function rbApplyTint(inner, av, c1, c2) {
 function rbClips(g) {
   if (RB.clips[g]) return Promise.resolve(RB.clips[g]);
   const key = 'clips-' + g; if (RB.wait[key]) return RB.wait[key];
-  return (RB.wait[key] = Promise.all(['walk', 'idle', 'sit', 'desk', 'wave'].map((k) => fetch('models/people/' + g + '_' + k + '.json?v=' + RB_V).then((r) => { if (!r.ok) throw new Error('clip ' + k); return r.json(); }).then((j) => { const c = THREE.AnimationClip.parse(j); c.tracks = c.tracks.filter((t) => !/^MotionExtractionHelper/.test(t.name)); return [k, c]; })))
+  return (RB.wait[key] = Promise.all(['walk', 'idle', 'sit', 'desk', 'wave'].map((k) => fetch('models/people/' + g + '_' + k + '.json?v=' + RB_V).then((r) => { if (!r.ok) throw new Error('clip ' + k); return r.json(); }).then((j) => { const c = THREE.AnimationClip.parse(j); c.tracks = c.tracks.filter((t) => !/^MotionExtractionHelper/.test(t.name)); if (k === 'walk') rbInPlace(c); return [k, c]; })))
     .then((list) => (RB.clips[g] = Object.fromEntries(list))));
+}
+// p256 (martin: "walking feels sliding / glitchy"): the walk clip carries the body 1.2-1.5 m forward inside the clip
+// (Bip01 root bone) and snaps back every loop, on top of our own movement = slide + jerk. Take that forward travel
+// out (walk in place) and remember the clip's own speed, so the steps can follow how fast the person really moves.
+function rbInPlace(c) {
+  const t = c.tracks.find((x) => x.name === 'Bip01.position'); if (!t || t.times.length < 2) return;
+  const v = t.values, n = t.times.length, t0 = t.times[0], span = t.times[n - 1] - t0 || 1, drift = v[(n - 1) * 3 + 2] - v[2];
+  for (let i = 0; i < n; i++) v[i * 3 + 2] -= drift * (t.times[i] - t0) / span;
+  c.userData = { speed: Math.abs(drift) * .01 / (c.duration || span) }; // cm -> m per second (about 1.0 men, 1.2 women)
+}
+function rbWalkRate(p, speed) { // feet move as fast as the body: no gliding
+  const a = p && p.rb && p.acts.walk; if (!a || !(speed >= 0)) return; const nat = a.getClip().userData?.speed || 1.2;
+  const want = Math.min(2.6, Math.max(.7, speed / nat)); p.walkRate = p.walkRate == null ? want : p.walkRate + (want - p.walkRate) * .25; a.timeScale = p.walkRate;
 }
 function rbEnsure(av) {
   if (RB.off || !RB_NAME[av]) return Promise.reject(new Error('no look'));
@@ -1522,7 +1535,7 @@ function rbEnsure(av) {
 const RB_KIND = { type: 'desk', sit: 'sit', toilet: 'sit', walk: 'walk', wave: 'wave' };
 function rbSet(p, kind, fade = .3) {
   const k = RB_KIND[kind] || 'idle'; if (p.rbCur === k) return; const a = p.acts[k]; if (!a) return;
-  a.reset(); a.enabled = true; a.setEffectiveWeight(1); a.timeScale = k === 'walk' ? 1.55 : 1;
+  a.reset(); a.enabled = true; a.setEffectiveWeight(1); a.timeScale = k === 'walk' ? (p.walkRate || 2) : 1;
   if (k !== 'walk' && k !== 'wave') a.time = (p.seed * 7.3) % (a.getClip().duration || 1);
   if (k === 'wave') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
   const old = p.rbCur && p.acts[p.rbCur];
@@ -1737,7 +1750,7 @@ function placeWalker(w, dt) {
   const t = (w.d - sg.s) / sg.l; const x = sg.a[0] + (sg.b[0] - sg.a[0]) * t, z = sg.a[1] + (sg.b[1] - sg.a[1]) * t;
   const target = Math.atan2(sg.b[0] - sg.a[0], sg.b[1] - sg.a[1]); let cur = w.p.root.rotation.y; let dd = ((target - cur + PI) % TAU + TAU) % TAU - PI; w.p.root.rotation.y = cur + dd * Math.min(1, dt * 6);
   const ph = w.d / .72 * PI; w.p.root.position.set(x, 0, z); w.p.inner.position.y = w.foot + Math.abs(Math.cos(ph)) * .025;
-  w.p.root.updateMatrixWorld(true); pose(w.p, 'walk', ph);
+  w.p.root.updateMatrixWorld(true); pose(w.p, 'walk', ph); rbWalkRate(w.p, w.speed);
 }
 
 /* ---------- roaming Information robot ---------- */
@@ -2406,7 +2419,7 @@ function makeFor(ap) {
   const owner = !bot && rbIsOwner(ap); // p252: IRWIN stands out: gold ring under him + gold name tag
   const p = makePerson(ap.name, MODELS, info); p.pose = 'stand'; p.foot = p.cute ? .16 : p.rb ? 0 : -MODELS[info.g].foot * MODELS[info.g].scale; p.inner.position.y = p.foot; scene.add(p.root); people.push(p);
   p.hit.userData.person = ap.name; p.hit.userData.app = ap;
-  if (owner) { const ring = new THREE.Mesh(new THREE.RingGeometry(.36, .47, 48), new THREE.MeshBasicMaterial({ color: 0xd9b45a, transparent: true, opacity: .7, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -PI / 2; ring.position.y = .012; ring.renderOrder = 2; ring.userData.ownRing = true; p.root.add(ring); p.ownRing = ring; }
+  // p256 (martin): no gold circle under my avatar any more, the gold name tag stays
   const lab = document.createElement('div'); lab.className = 'tag' + (bot ? ' bot' : owner ? ' owner' : ap.me ? ' you' : ''); lab.innerHTML = '<i></i>' + esc(ap.me ? (ap.name || 'You') : bot ? ap.name + ' · Bot' : ap.name); labelsEl.appendChild(lab);
   lab.setAttribute('role', 'button');
   lab.tabIndex = 0;
@@ -2505,7 +2518,7 @@ function stepPeople(dt, movingByKeyboard) {
     if (moved > 1e-3 && moved < 2) a.ry = Math.atan2(dx, dz);
     if (a.ry != null) { const cur = a.rcur ?? a.ry; const dd = ((a.ry - cur + PI) % TAU + TAU) % TAU - PI; a.rcur = cur + dd * Math.min(1, dt * 10); p.root.rotation.y = a.rcur; }
     a.mode = walking ? 'walk' : 'stand'; p.pose = walking ? 'walk' : 'stand';
-    if (walking) { a.ph += moved / .72 * PI; if (!p.cute) p.inner.position.y = p.foot + (p.rb ? 0 : Math.abs(Math.cos(a.ph)) * .025); }
+    if (walking) { if (p.rb && dt > 0 && moved < 2) { a.spd = a.spd == null ? moved / dt : a.spd + (moved / dt - a.spd) * Math.min(1, dt * 8); rbWalkRate(p, a.spd); } a.ph += moved / .72 * PI; if (!p.cute) p.inner.position.y = p.foot + (p.rb ? 0 : Math.abs(Math.cos(a.ph)) * .025); }
     else if (!p.cute) p.inner.position.y = p.foot;
     p.root.updateMatrixWorld(true); pose(p, p.pose, walking ? a.ph : tAcc);
   }
@@ -2912,7 +2925,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 && e.button !== 2) return;
   canvas.classList.remove('iba-real-floor-hover');
   if (!e.isPrimary && e.pointerType === 'touch') { pdown = null; return; }
-  const look = walkingView && (e.button === 2 || (e.pointerType === 'touch' && e.button === 0));
+  const look = walkingView && (e.button === 0 || e.button === 2); // p256: Walking-in = left-drag looks around, right-drag pans
   pdown = { id: e.pointerId, button: e.button, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false, look };
   if (look) canvas.setPointerCapture(e.pointerId);
 });
@@ -2930,7 +2943,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (Math.hypot(e.clientX - pdown.x, e.clientY - pdown.y) > 6) pdown.moved = true;
   if (pdown.look && pdown.moved && walkingView) {
     const dx = e.clientX - pdown.lastX, dy = e.clientY - pdown.lastY;
-    const pan = pdown.button === 2 && e.shiftKey;
+    const pan = pdown.button === 2 || e.shiftKey;
     canvas.classList.add('iba-real-walking-look');
     canvas.classList.toggle('iba-real-walking-pan', pan);
     if (pan) {
@@ -3019,13 +3032,13 @@ function buildZoom(host) {
     if (!me || !ACT.get(me)?.p.root.visible) { window.ibaOfficeLog?.('Your avatar must be in the office to use Walking-in.'); return; }
     setWalkingView(true);
     walkingButton.blur();
-    window.ibaOfficeLog?.('Walking-in: W/A/S/D or arrow keys to move, left-drag to look around, or click an open floor spot.');
+    window.ibaOfficeLog?.('Walking-in: W/A/S/D or arrow keys to move, left-drag to look around, right-drag to slide the view, or click an open floor spot.');
   });
   overviewPanButton = document.createElement('button');
   overviewPanButton.type = 'button';
-  overviewPanButton.title = 'Pan Overview: middle-drag, or enable this and drag with the left mouse button';
+  overviewPanButton.title = 'Pan Overview: drag with the left mouse button (on by default). Turn off to keep left-drag still.';
   overviewPanButton.setAttribute('aria-label', 'Toggle Overview pan');
-  overviewPanButton.setAttribute('aria-pressed', 'false');
+  overviewPanButton.setAttribute('aria-pressed', 'true');
   overviewPanButton.innerHTML = '<i class="fa-solid fa-hand" aria-hidden="true"></i> Pan';
   overviewPanButton.disabled = walkingView;
   overviewPanButton.addEventListener('click', () => {
