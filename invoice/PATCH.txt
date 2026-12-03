@@ -1,3 +1,6 @@
+18.0.0 patch 263 - 03-Dec-2026
+IRIS shared-folder search shows filename matches first. Content scanning displays progress, supports cancellation and moves past slow files.
+
 18.0.0 patch 262 - 03-Dec-2026
 IRIS uses separate glass cards for search and PDF preview, with the colored folder scan restored. Guest IBA Information opens matching records from colored folders.
 

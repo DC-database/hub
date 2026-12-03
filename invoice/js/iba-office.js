@@ -2418,6 +2418,54 @@ function irisV2(dialog) {
     orb.stop();
   }, { once: true });
 }
+// File handles on a shared drive can take much longer than local files.
+function readIrisFile(file, signal, asText = false) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    const abort = () => reader.abort();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error || new Error('File is unavailable.'));
+    reader.onabort = () => reject(signal.reason || new Error('File read cancelled.'));
+    reader.onloadend = () => signal.removeEventListener('abort', abort);
+    if (signal.aborted) { reject(signal.reason); return; }
+    signal.addEventListener('abort', abort, { once: true });
+    if (asText) reader.readAsText(file);
+    else reader.readAsArrayBuffer(file);
+  });
+}
+async function irisFileText(file, scanSignal) {
+  const signal = AbortSignal.any([scanSignal, AbortSignal.timeout(10000)]);
+  if (!/\.pdf$/i.test(file.name)) return { contents: await readIrisFile(file, signal, true), pages: 0 };
+  if (!window.pdfjsLib) throw new Error('PDF reader unavailable.');
+  const data = new Uint8Array(await readIrisFile(file, signal));
+  signal.throwIfAborted();
+  const task = window.pdfjsLib.getDocument({ data, isEvalSupported: false });
+  let abort;
+  try {
+    const cancelled = new Promise((_, reject) => {
+      abort = () => reject(signal.reason);
+      signal.addEventListener('abort', abort, { once: true });
+    });
+    const reading = async () => {
+      const pdf = await task.promise;
+      let contents = '';
+      let checked = 0;
+      for (let page = 1; page <= Math.min(50, pdf.numPages); page++) {
+        signal.throwIfAborted();
+        const text = await (await pdf.getPage(page)).getTextContent();
+        contents += text.items.map((item) => item.str || '').join(' ') + '\n';
+        checked = page;
+        if (contents.length >= 200000) break;
+      }
+      return { contents: contents.slice(0, 200000), pages: pdf.numPages, checked };
+    };
+    return await Promise.race([reading(), cancelled]);
+  } finally {
+    signal.removeEventListener('abort', abort);
+    // Cleanup may wait on the PDF worker. Release the search independently.
+    Promise.resolve().then(() => task.destroy()).catch(() => {});
+  }
+}
 function openIrisWorkspace(initialQuestion = '') {
   if (root.hidden || !isSuperNow() || GUEST || document.getElementById('iba-office-iris-workspace')) return;
   const dialog = document.createElement('dialog');
@@ -2444,7 +2492,7 @@ function openIrisWorkspace(initialQuestion = '') {
         <label>Folder <input data-iris-folder type="file" webkitdirectory multiple></label>
         <label>Search phrase <input data-iris-query type="search" placeholder="Computer card or drawing number"></label>
       </div>
-      <div class="iba-iris-shortcuts"><button type="button" data-review disabled>Search files</button><button type="button" data-drawings disabled>Drawing revision report</button><button type="button" data-export disabled>Download PDF</button></div>
+      <div class="iba-iris-shortcuts"><button type="button" data-review disabled>Search files</button><button type="button" data-stop-review hidden>Stop scan</button><button type="button" data-drawings disabled>Drawing revision report</button><button type="button" data-export disabled>Download PDF</button></div>
     </details>
     <p role="status"></p><div class="iba-iris-browser" hidden><nav aria-label="Matching folders and files"></nav><section aria-label="File preview"></section></div>
     <details class="iba-iris-report" hidden><summary>Report details</summary><pre hidden></pre></details>
@@ -2503,6 +2551,9 @@ function openIrisWorkspace(initialQuestion = '') {
   });
   const [filesInput, folderInput, query] = dialog.querySelectorAll('[data-iris-files], [data-iris-folder], [data-iris-query]');
   const review = dialog.querySelector('[data-review]');
+  const stopReview = dialog.querySelector('[data-stop-review]');
+  let activeReview;
+  stopReview.addEventListener('click', () => activeReview?.abort());
   const drawings = dialog.querySelector('[data-drawings]');
   const download = dialog.querySelector('[data-export]');
   const status = dialog.querySelector('p[role="status"]');
@@ -2528,7 +2579,7 @@ function openIrisWorkspace(initialQuestion = '') {
       if (file.size > 50 * 1024 * 1024) throw new Error('This file is too large to preview here.');
       const extension = file.name.split('.').pop().toLowerCase();
       if (extension === 'pdf') {
-        const header = await file.slice(0, 1024).text();
+        const header = await readIrisFile(file.slice(0, 1024), AbortSignal.timeout(10000), true);
         if (!header.includes('%PDF-')) throw new Error('This file does not have a readable PDF header.');
         if (version !== previewVersion || !dialog.open) return;
         previewUrl = URL.createObjectURL(new Blob([file], { type: 'application/pdf' }));
@@ -2544,7 +2595,7 @@ function openIrisWorkspace(initialQuestion = '') {
         photo.src = previewUrl;
         preview.append(photo);
       } else if (['csv', 'txt'].includes(extension)) {
-        const text = await file.slice(0, 200000).text();
+        const text = await readIrisFile(file.slice(0, 200000), AbortSignal.timeout(10000), true);
         if (version !== previewVersion || !dialog.open) return;
         const pre = document.createElement('pre');
         pre.textContent = text;
@@ -2596,87 +2647,100 @@ function openIrisWorkspace(initialQuestion = '') {
     status.textContent = `${files.length} files selected.`;
   });
   dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => { clearPreview(); window.ibaPdfPanel?.close(); dialog.remove(); }, { once: true });
+  dialog.addEventListener('close', () => { activeReview?.abort(); clearPreview(); window.ibaPdfPanel?.close(); dialog.remove(); }, { once: true });
   async function reviewFiles(drawingMode) {
     const phrase = query.value.trim().toLowerCase();
     const terms = phrase.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
     const matches = value => terms.length > 0 && terms.every(term => value.toLowerCase().includes(term));
     const named = files.filter(file => matches(pathOf(file)));
-    const namedFiles = new Set(named);
+    if (activeReview) return;
+    const scan = new AbortController();
+    activeReview = scan;
     const found = new Set(terms.length ? named : files);
-    showFileResults([]);
-    const candidates = drawingMode ? files.filter(file => /\.pdf$/i.test(file.name)) : [...named, ...files.filter(file => !namedFiles.has(file))];
-    const selection = candidates.slice(0, 30);
+    showFileResults(drawingMode ? [] : [...found]);
+    const candidates = files.filter(file => drawingMode ? /\.pdf$/i.test(file.name) : /\.(pdf|csv|txt)$/i.test(file.name));
+    const namedFiles = new Set(named);
+    const selection = drawingMode ? candidates.slice(0, 30) :
+      terms.length ? [...candidates.filter(file => namedFiles.has(file)), ...candidates.filter(file => !namedFiles.has(file))] : [];
     const drawingRecords = [];
     for (const input of [filesInput, folderInput, query]) input.disabled = true;
     review.disabled = drawings.disabled = download.disabled = true;
+    stopReview.hidden = !selection.length;
     output.hidden = true;
-    const report = [`IRIS file review · ${selection.length} of ${files.length} selected files`, phrase && `Search: ${query.value.trim()}`].filter(Boolean);
-    if (terms.length) {
-      report.push('', `Matching names or paths: ${named.length}`);
-      report.push(...named.slice(0, 100).map(file => '  ' + pathOf(file)));
-      if (named.length > 100) report.push('  Showing the first 100 filename matches.');
-      report.push('', 'Content review');
-    }
-    for (const file of selection) {
-      if (!dialog.open) return;
-      status.textContent = `Reading ${file.name}…`;
-      report.push('', file.webkitRelativePath || file.name);
-      if (file.size > 25 * 1024 * 1024) {
-        report.push('  Skipped: larger than 25 MB.');
-        if (drawingMode) drawingRecords.push({ path: pathOf(file), problem: 'Larger than 25 MB' });
-        continue;
+    const report = [
+      'IRIS file review · ' + files.length + ' selected files',
+      phrase && 'Search: ' + query.value.trim()
+    ].filter(Boolean);
+    let attempted = 0, unread = 0;
+    try {
+      if (terms.length) {
+        report.push('', `Matching names or paths: ${named.length}`);
+        report.push(...named.slice(0, 100).map(file => '  ' + pathOf(file)));
+        if (named.length > 100) report.push('  Showing the first 100 filename matches.');
+        report.push('', 'Content review');
       }
-      try {
-        let contents = '', pages = 0;
-        if (/\.pdf$/i.test(file.name)) {
-          if (!window.pdfjsLib) throw new Error('PDF reader unavailable.');
-          const task = window.pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false });
-          try {
-            const pdf = await task.promise;
-            pages = pdf.numPages;
-            for (let page = 1; page <= Math.min(50, pages) && dialog.open; page++) {
-              const text = await (await pdf.getPage(page)).getTextContent();
-              contents += text.items.map((item) => item.str || '').join(' ') + '\n';
-            }
-          } finally { await task.destroy(); }
-          report.push(`  Pages checked: ${Math.min(pages, 50)} of ${pages}`);
-        } else if (/\.(csv|txt)$/i.test(file.name)) {
-          contents = await file.text();
-        } else { report.push('  Skipped: unsupported file type.'); continue; }
-        if (drawingMode) drawingRecords.push({ path: pathOf(file),
-          ...drawingRevisionEvidence(file.name, contents.slice(0, 200000)) });
-        if (matches(contents.slice(0, 200000))) found.add(file);
-        if (!contents.trim()) { report.push('  No readable text found. A scanned PDF may need OCR.'); continue; }
-        const source = (file.name + ' ' + contents).slice(0, 200000);
-        const revisions = [...new Set(Array.from(source.matchAll(/\brev(?:ision)?[.\s:_-]+([A-Z]?\d{1,3}|[A-Z]\b)/gi), (match) => match[1].toUpperCase()))];
-        if (revisions.length) report.push('  Possible revisions: ' + revisions.slice(0, 8).join(', '));
-        if (phrase) {
-          const at = source.toLowerCase().indexOf(phrase);
-          report.push(at < 0 ? (matches(contents.slice(0, 200000)) ? '  All search words occur in checked text.' : '  Search words not found in checked text.') : '  Match: ' + source.slice(Math.max(0, at - 35), at + phrase.length + 95).replace(/\s+/g, ' ').trim());
-        } else {
-          report.push('  Text preview: ' + contents.trim().replace(/\s+/g, ' ').slice(0, 200));
+      for (const file of selection) {
+        if (scan.signal.aborted || !dialog.open) break;
+        attempted++;
+        status.textContent = (drawingMode ? '' : found.size + ' found · ') +
+          'Checking ' + attempted + ' of ' + selection.length + ' · ' + file.name;
+        report.push('', pathOf(file));
+        if (file.size > 25 * 1024 * 1024) {
+          unread++;
+          report.push('  Skipped: larger than 25 MB.');
+          if (drawingMode) drawingRecords.push({ path: pathOf(file), problem: 'Larger than 25 MB' });
+          continue;
         }
-      } catch (error) {
-        report.push('  Could not read this file.');
-        if (drawingMode) drawingRecords.push({ path: pathOf(file), problem: 'Could not read PDF' });
-        console.warn('IRIS file review', error);
+        try {
+          const { contents, pages, checked } = await irisFileText(file, scan.signal);
+          if (pages) report.push('  Pages checked: ' + checked + ' of ' + pages);
+          if (drawingMode) drawingRecords.push({ path: pathOf(file),
+            ...drawingRevisionEvidence(file.name, contents.slice(0, 200000)) });
+          if (matches(contents.slice(0, 200000))) found.add(file);
+          if (!contents.trim()) { unread++; report.push('  No readable text found. A scanned PDF may need OCR.'); continue; }
+          const source = (file.name + ' ' + contents).slice(0, 200000);
+          const revisions = [...new Set(Array.from(source.matchAll(/\brev(?:ision)?[.\s:_-]+([A-Z]?\d{1,3}|[A-Z]\b)/gi), (match) => match[1].toUpperCase()))];
+          if (revisions.length) report.push('  Possible revisions: ' + revisions.slice(0, 8).join(', '));
+          if (phrase) {
+            const at = source.toLowerCase().indexOf(phrase);
+            report.push(at < 0 ? (matches(contents.slice(0, 200000)) ? '  All search words occur in checked text.' : '  Search words not found in checked text.') : '  Match: ' + source.slice(Math.max(0, at - 35), at + phrase.length + 95).replace(/\s+/g, ' ').trim());
+          } else {
+            report.push('  Text preview: ' + contents.trim().replace(/\s+/g, ' ').slice(0, 200));
+          }
+        } catch (error) {
+          if (scan.signal.aborted) break;
+          unread++;
+          const problem = error.name === 'TimeoutError' ? 'Timed out reading the file' : 'Could not read this file';
+          report.push('  ' + problem + '.');
+          if (drawingMode) drawingRecords.push({ path: pathOf(file), problem });
+        }
       }
+      if (!dialog.open) return;
+      if (drawingMode) {
+        report.splice(0, report.length, ...drawingRegisterLines(drawingRecords),
+          '', `Scope: ${selection.length} of ${candidates.length} PDFs; up to 50 pages and 200,000 characters per file. Latest means latest among the selected evidence. Scans may need OCR.`);
+      }
+      if (scan.signal.aborted) report.push('', 'Stopped after ' + attempted + ' of ' + selection.length + ' files.');
+      output.textContent = report.join('\n');
+      output.hidden = false;
+      output.closest('details').hidden = false;
+      if (drawingMode) output.closest('details').open = true;
+      if (drawingMode || (terms.length && found.size !== named.length)) {
+        showFileResults(drawingMode ? selection.slice(0, attempted) : [...found]);
+      }
+      const countText = found.size ? found.size + ' files found. Open a folder to view them.' :
+        'No matching files in the checked names or readable text.';
+      const incomplete = unread ? ' ' + unread + ' files could not be fully checked. See Report details.' : '';
+      status.textContent = (scan.signal.aborted ? 'Scan stopped. ' : '') +
+        (drawingMode ? 'Drawing register ready. Select a PDF to verify the source.' : countText) + incomplete;
+    } finally {
+      activeReview = null;
+      stopReview.hidden = true;
+      for (const input of [filesInput, folderInput, query]) input.disabled = false;
+      review.disabled = false;
+      download.disabled = output.hidden;
+      drawings.disabled = !files.some(file => /\.pdf$/i.test(file.name));
     }
-    if (!dialog.open) return;
-    if (drawingMode) {
-      report.splice(0, report.length, ...drawingRegisterLines(drawingRecords),
-        '', `Scope: ${selection.length} of ${candidates.length} PDFs; up to 50 pages and 200,000 characters per file. Latest means latest among the selected evidence. Scans may need OCR.`);
-    }
-    output.textContent = report.join('\n');
-    output.hidden = false;
-    output.closest('details').hidden = false;
-    if (drawingMode) output.closest("details").open = true;
-    showFileResults(drawingMode ? selection : [...found]);
-    status.textContent = drawingMode ? 'Drawing register ready. Select a PDF to verify the source.' : found.size ? `${found.size} files found. Open a folder to view them.` : 'No matching files in the checked names or readable text.';
-    for (const input of [filesInput, folderInput, query]) input.disabled = false;
-    review.disabled = download.disabled = false;
-    drawings.disabled = !files.some(file => /\.pdf$/i.test(file.name));
   }
   review.addEventListener('click', () => reviewFiles(false));
   drawings.addEventListener('click', () => reviewFiles(true));
