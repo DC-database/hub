@@ -2654,7 +2654,8 @@ function openIrisWorkspace(initialQuestion = '') {
   // p270 (martin): files as a folder tree like the invoice results (Site > section > folder), not long paths.
   // A chain of folders with only one sub-folder is shown as one step ("8. Closeout Documents › 3. Completion Certificates").
   const JUNK = /^(thumbs\.db|desktop\.ini|\.ds_store)$|^~\$/i;
-  function showFileResults(matches) {
+  let autoShown = null;
+  function showFileResults(matches, auto) {
     clearPreview();
     resultsList.replaceChildren();
     resultsList.classList.add('iba-iris-ftree');
@@ -2672,6 +2673,7 @@ function openIrisWorkspace(initialQuestion = '') {
       node.files.push(file);
     }
     const nice = (x) => String(x).replace(/^\d+\s*[.)-]\s*/, '').trim() || x;
+    const buttons = [];
     function draw(node, host, depth) {
       for (let [name, child] of node.dirs) {
         let label = nice(name);
@@ -2681,7 +2683,7 @@ function openIrisWorkspace(initialQuestion = '') {
         const b = document.createElement('b'); b.textContent = label;
         const c = document.createElement('small'); c.textContent = child.n + (child.n === 1 ? ' file' : ' files');
         sum.append(b, c); sum.title = name; box.append(sum);
-        box.open = node.dirs.size === 1 || depth === 0 && matches.length <= 12;
+        box.open = false;
         draw(child, box, depth + 1);
         host.append(box);
       }
@@ -2692,12 +2694,24 @@ function openIrisWorkspace(initialQuestion = '') {
         button.innerHTML = '<span class="ft-ext"></span><span class="ft-name"></span>';
         button.firstChild.textContent = ext.length <= 4 ? ext : 'FILE';
         button.lastChild.textContent = file.name.replace(/\.[^.]+$/, '');
-        button.title = file.name;
+        button.title = file.name; buttons.push([button, file]);
         button.addEventListener('click', () => { resultsList.querySelector('[aria-current="true"]')?.removeAttribute('aria-current'); button.setAttribute('aria-current', 'true'); previewFile(file); });
         host.append(button);
       }
     }
     draw(root, resultsList, 0);
+    // p271 (martin): lay it out at once: the best-matching file's folders open, its PDF already in the wide viewer
+    if (auto !== false && buttons.length) {
+      const terms = (query.value || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((t) => t.length > 1);
+      const score = (f) => { const n = f.name.toLowerCase(), p = pathOf(f).toLowerCase(); let k = 0; for (const t of terms) { if (n.includes(t)) k += 3; else if (p.includes(t)) k += 1; } return k + (/\.pdf$/i.test(f.name) ? .5 : 0); };
+      let best = buttons[0]; for (const b of buttons) if (score(b[1]) > score(best[1])) best = b;
+      for (let el = best[0].parentElement; el && el !== resultsList; el = el.parentElement) if (el.tagName === 'DETAILS') el.open = true;
+      if (resultsList.querySelectorAll(':scope > details').length <= 3) resultsList.querySelectorAll(':scope > details').forEach((d) => { d.open = true; });
+      best[0].setAttribute('aria-current', 'true');
+      if (/\.pdf$/i.test(best[1].name) && autoShown !== pathOf(best[1])) { autoShown = pathOf(best[1]); previewFile(best[1]); }
+      else if (/\.pdf$/i.test(best[1].name)) dialog.dataset.irisStage = 'preview';
+      requestAnimationFrame(() => best[0].scrollIntoView({ block: 'nearest' }));
+    }
     const tools = dialog.querySelector('.iba-iris-tools'); if (tools) tools.open = false; // p270: room for the list; click "Files and reports" to search again
     preview.textContent = 'Open a folder and select a file to preview.';
   }
@@ -2722,7 +2736,7 @@ function openIrisWorkspace(initialQuestion = '') {
       if (!dialog.open) return;
       const list = hits.map((h) => ({ name: h.name, size: h.size, webkitRelativePath: M.folderOf(h.webUrl) + '/' + h.name, __sp: h }));
       showFileResults(list);
-      status.textContent = list.length ? list.length + (list.length >= 100 ? '+' : '') + ' files found in SharePoint' + (link ? ' (only that folder)' : '') + '. Open a folder and pick a file to preview it here.'
+      status.textContent = list.length ? list.length + (list.length >= 100 ? '+' : '') + ' files found in SharePoint' + (link ? ' (only that folder)' : '') + '. The best match is open; pick another file on the left.'
         : 'Nothing in SharePoint matches "' + q + '"' + (link ? ' in that folder' : '') + '. Try fewer or other words.';
     } catch (error) {
       status.textContent = error.code === 'signin' || /popup|auth\//i.test(String(error.code || error.message)) ? M.signInError(error) : (error.message || String(error));
@@ -2847,7 +2861,7 @@ function openIrisWorkspace(initialQuestion = '') {
       if (drawingMode || (terms.length && found.size !== named.length)) {
         showFileResults(drawingMode ? selection.slice(0, attempted) : [...found].slice(0, 250));
       }
-      const countText = found.size ? found.size + ' files found. Open a folder to view them.' :
+      const countText = found.size ? found.size + ' files found. The best match is open; pick another file on the left.' :
         (largeFolder ? 'No matching filenames or paths.' : 'No matching files in the checked names or readable text.');
       const scope = largeFolder && !drawingMode ? ' Names and paths only. Choose a subfolder to search inside documents.' : '';
       const limit = !drawingMode && found.size > 250 ? ' Showing the first 250 matches.' : '';

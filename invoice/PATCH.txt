@@ -1,3 +1,9 @@
+18.0.0 patch 271 - 03-Dec-2026
+  IRIS file results open laid out: wide viewer at once with the best-matching PDF already showing, its folders open and
+  highlighted in the list (martin: "the preview pane is waiting for me to click").
+  IRIS note: "PDF folders and naming".
+  Not included: Excel analysis (waiting go).
+
 18.0.0 patch 270 - 03-Dec-2026
   IRIS file results (Search SharePoint / chosen files) shown as a folder tree like the invoice folders (Site › section ›
   folder, counts, one-child folders joined, "8." prefixes hidden, Thumbs.db hidden, file type badge). Files and reports
