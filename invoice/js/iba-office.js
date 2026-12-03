@@ -2053,6 +2053,8 @@ async function showIrisInvoiceSearch(phrase, workspace, dialog) {
       tabs.append(tab);
     }
     tabs.append(fit);
+    if (irisMine()) { const share = document.createElement('button'); share.type = 'button'; share.className = 'iba-iris-share'; share.textContent = 'Share to WhatsApp'; // p260
+      share.addEventListener('click', () => openShare([row].concat(rows.filter((r) => r !== row && String(r.po) === String(row.po))))); tabs.append(share); }
     viewer.append(back, title, meta, tabs, host);
     if (hasPdf(row.srvName)) setTimeout(() => window.ibaPdfPanel?.prefetch?.({ host, kind: 'SRV', name: row.srvName, po: row.po }), 600); // p257: SRV ready before its tab is clicked
     const invoiceTab = [...tabs.children].find(tab => tab !== fit && !tab.disabled);
@@ -2222,6 +2224,120 @@ function answerOfficeQuestion(question, answer, dialog) {
   }
   if (!shown) text(answer, 'p', 'There are no unprinted locked summaries in this browser.');
 }
+// ==========================================================================
+// 18.0.0 patch 260 (martin): "Share to WhatsApp" = a picture of where an invoice is now, to answer a site
+// engineer's "what happened to invoice 123 / PO 12456?". IRIS draws the card (no Firebase read, data from the
+// saved copy), you check it, pick the person; the picture is copied and WhatsApp opens on that person's chat.
+// You paste (Ctrl+V) and press Send yourself: nothing is ever sent automatically. Super Admin (Irwin) only.
+// Command: "send PO 12456 to Ahmed", "share invoice GH-2026-0184 with Ahmed", "whatsapp PO 12456".
+// No staff names on the card (Paid = Accounts rule): only departments.
+// ==========================================================================
+const SHARE_STEPS = ['Received', 'Review', 'SRV', 'Approved', 'Accounts', 'Paid'];
+function shareStep(st) {
+  const s = norm(st);
+  if (/paid/.test(s) && !/unpaid/.test(s)) return 5; if (/with accounts|accounts/.test(s)) return 4;
+  if (/srv done|approval|approved|in process|ceo/.test(s)) return 3; if (/for srv|report|on hold|hold/.test(s)) return 2;
+  if (/under review|review/.test(s)) return 1; return 0;
+}
+function shareNow(st) {
+  const s = norm(st);
+  if (/paid/.test(s) && !/unpaid/.test(s)) return 'Paid.';
+  if (/with accounts/.test(s)) return 'With Accounts. Waiting for the next payment day.';
+  if (/in process/.test(s)) return 'Approved. Being prepared for Accounts.';
+  if (/ceo approval|for approval/.test(s)) return 'Waiting for management approval.';
+  if (/srv done/.test(s)) return 'Delivery confirmed by site (SRV done). Next: approval.';
+  if (/for srv/.test(s)) return 'Waiting for the site to confirm delivery (SRV).';
+  if (/report/.test(s)) return 'With QS for the report.';
+  if (/hold/.test(s)) return 'On hold.';
+  if (/under review/.test(s)) return 'Received at Head Office and being checked.';
+  return st ? String(st) + '.' : 'Received.';
+}
+function shareDate(v) { const t = typeof v === 'number' ? v : Date.parse(v); return Number.isFinite(t) && t > 0 ? new Date(t).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Qatar' }).replace(/ /g, '-') : ''; }
+function shareData(row) {
+  const pi = poInfo(row.po, row) || {};
+  return { vendor: pi.vendor || row.vendor || 'Vendor', site: pi.site || row.site || '', po: row.po, serial: irisInvoiceSerial(row), invNo: row.invNumber || '',
+    status: row.status || '', invDate: shareDate(row.invoiceDate), released: irisReleaseDate(row) || '', amount: money(row.invValue) };
+}
+function shareCanvas(d, hideAmount) {
+  const W = 1080, S = 2.4, c = document.createElement('canvas'), g = c.getContext('2d'), F = '"Inter","Segoe UI",Arial,sans-serif', H = '"Space Grotesk","Inter","Segoe UI",Arial,sans-serif';
+  const rows2 = [['Invoice number', d.invNo || '—'], ['Invoice date', d.invDate || '—'], ['Status', d.status || '—'], ['Released', d.released || '—']];
+  const height = 260 + 150 + 120 + 2 * 92 + (hideAmount ? 0 : 120) + 120; c.width = W; c.height = height;
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  g.fillStyle = '#0d2236'; g.fillRect(0, 0, W, height);
+  const top = g.createLinearGradient(0, 0, W, 260); top.addColorStop(0, '#123552'); top.addColorStop(1, '#0d2236'); g.fillStyle = top; g.fillRect(0, 0, W, 250);
+  const P = 56; g.textBaseline = 'alphabetic';
+  g.fillStyle = '#7fe3d6'; g.font = `800 ${11 * S}px ${F}`; g.fillText('IBA · INVOICE STATUS', P, 70);
+  const stamp = new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Qatar' }).replace(/ (\w{3}) /, '-$1-');
+  g.fillStyle = '#9fb3c6'; g.font = `600 ${10.5 * S}px ${F}`; g.textAlign = 'right'; g.fillText(stamp, W - P, 70); g.textAlign = 'left';
+  g.fillStyle = '#ffffff'; g.font = `700 ${21 * S}px ${H}`; let v = d.vendor; while (g.measureText(v).width > W - 2 * P && v.length > 4) v = v.slice(0, -2); if (v !== d.vendor) v += '…'; g.fillText(v, P, 150);
+  g.fillStyle = '#9fb3c6'; g.font = `500 ${12.5 * S}px ${F}`; g.fillText(['PO ' + d.po, d.serial, d.site && 'Site ' + d.site].filter(Boolean).join(' · '), P, 205);
+  let y = 290; rr(P, y, W - 2 * P, 130, 26); g.fillStyle = '#163e33'; g.fill(); g.strokeStyle = '#2f8f6e'; g.lineWidth = 3; g.stroke();
+  g.fillStyle = '#7ff0b8'; g.font = `700 ${10.5 * S}px ${F}`; g.fillText('WHERE IT IS NOW', P + 32, y + 50);
+  g.fillStyle = '#eafff4'; g.font = `500 ${14 * S}px ${F}`; g.fillText(shareNow(d.status), P + 32, y + 100);
+  y += 170; const cur = shareStep(d.status), segW = (W - 2 * P - 5 * 10) / 6;
+  SHARE_STEPS.forEach((n, i) => { const x = P + i * (segW + 10); rr(x, y, segW, 14, 7); g.fillStyle = i < cur ? '#3fb8c8' : i === cur ? '#f2c14e' : '#24384c'; g.fill();
+    g.fillStyle = i === cur ? '#ffe3a1' : i < cur ? '#bfe9ef' : '#7d90a3'; g.font = `${i === cur ? 700 : 500} ${9.5 * S}px ${F}`; g.textAlign = 'center'; g.fillText(n, x + segW / 2, y + 56); g.textAlign = 'left'; });
+  y += 110;
+  rows2.forEach(([k, val], i) => { const x = P + (i % 2) * ((W - 2 * P) / 2), yy = y + Math.floor(i / 2) * 92; g.fillStyle = '#8ea3b7'; g.font = `500 ${10.5 * S}px ${F}`; g.fillText(k, x, yy);
+    g.fillStyle = '#ffffff'; g.font = `700 ${14 * S}px ${F}`; let t = String(val); while (g.measureText(t).width > (W - 2 * P) / 2 - 20 && t.length > 4) t = t.slice(0, -2); g.fillText(t, x, yy + 44); });
+  y += 2 * 92 + 10;
+  if (!hideAmount) { rr(P, y, W - 2 * P, 100, 24); g.fillStyle = '#123a52'; g.fill(); g.fillStyle = '#9fe8f0'; g.font = `500 ${11.5 * S}px ${F}`; g.fillText('Invoice amount', P + 30, y + 60);
+    g.fillStyle = '#a8f2ff'; g.font = `800 ${19 * S}px ${H}`; g.textAlign = 'right'; g.fillText('QAR ' + (d.amount || '0.00'), W - P - 30, y + 66); g.textAlign = 'left'; y += 120; }
+  g.fillStyle = '#7d90a3'; g.font = `500 ${10 * S}px ${F}`; g.fillText('Status as of the time above', P, y + 40); g.textAlign = 'right'; g.fillText('IBA Qatar', W - P, y + 40); g.textAlign = 'left';
+  return c;
+}
+function shareContacts() {
+  let all = {}; try { all = (typeof window.getApproversDataSafe === 'function' && window.getApproversDataSafe()) || {}; } catch (_) {}
+  return Object.values(all || {}).map((a) => ({ name: String((a && a.Name) || '').trim(), pos: String((a && a.Position) || '').trim(), site: String((a && a.Site) || '').trim(), mobile: String((a && (a.Mobile || a.mobile)) || '').replace(/\D/g, '') }))
+    .filter((a) => a.name).sort((a, b) => a.name.localeCompare(b.name));
+}
+function shareNumber(m) { m = String(m || '').replace(/\D/g, ''); if (m.length === 8) m = '974' + m; return m; }
+function shareRowsFor(q) {
+  const t = String(q || '').trim(); let m;
+  if ((m = t.match(/\b(?:po|p\.o\.?|lpo)?\s*#?\s*(\d{4,7})\b/i)) && !/\b(?:invoice|inv)\b/i.test(t)) return rows.filter((r) => String(r.po) === m[1]).sort((a, b) => dateOf(b) - dateOf(a));
+  const k = norm(irisLookup(t) || t).replace(/[^a-z0-9]/g, ''); if (!k) return [];
+  return rows.filter((r) => norm(r.invNumber).replace(/[^a-z0-9]/g, '') === k || norm(r.invEntryID).replace(/[^a-z0-9]/g, '') === k).sort((a, b) => dateOf(b) - dateOf(a));
+}
+function openShare(list, toName) {
+  if (!irisMine()) { log('Share to WhatsApp is for Irwin for now.'); return; }
+  list = (list || []).filter(Boolean); if (!list.length) { log('I could not find that invoice in the saved copy. Try Refresh, or search it in IRIS first.'); return; }
+  document.getElementById('iba-share-wa')?.remove();
+  const people = shareContacts(), dlg = document.createElement('dialog'); dlg.id = 'iba-share-wa'; dlg.setAttribute('aria-label', 'Share to WhatsApp');
+  dlg.innerHTML = `<h3>Share to WhatsApp</h3>
+    <label class="sw-row">Invoice <select data-inv>${list.map((r, i) => `<option value="${i}">PO ${esc(r.po)} · ${esc(r.invNumber || irisInvoiceSerial(r) || 'invoice')} · ${esc(r.status || '')}</option>`).join('')}</select></label>
+    <label class="sw-row">To <input data-to list="iba-share-people" placeholder="Name of the person" autocomplete="off"><datalist id="iba-share-people">${people.map((p) => `<option value="${esc(p.name)}">${esc([p.pos, p.site && 'Site ' + p.site].filter(Boolean).join(' · '))}</option>`).join('')}</datalist></label>
+    <label class="sw-row">Mobile <input data-mob inputmode="tel" placeholder="974xxxxxxxx"></label>
+    <img data-img alt="Invoice status picture">
+    <label class="sw-chk"><input type="checkbox" data-hide> Hide the amount</label>
+    <p class="sw-msg" role="status"></p>
+    <div class="sw-btns"><button type="button" class="go" data-go>Copy picture + open WhatsApp</button><button type="button" data-dl>Save picture</button><button type="button" data-x>Cancel</button></div>`;
+  (Q('.iba-off-stage') || document.body).appendChild(dlg);
+  const sel = dlg.querySelector('[data-inv]'), to = dlg.querySelector('[data-to]'), mob = dlg.querySelector('[data-mob]'), img = dlg.querySelector('[data-img]'), hide = dlg.querySelector('[data-hide]'), msg = dlg.querySelector('.sw-msg');
+  let canvas = null;
+  const paint = () => { const d = shareData(list[+sel.value || 0]); canvas = shareCanvas(d, hide.checked); img.src = canvas.toDataURL('image/png'); };
+  const pickPerson = () => { const n = norm(to.value); if (!n) return; const hit = people.filter((p) => norm(p.name) === n); const one = hit.length === 1 ? hit[0] : null;
+    const near = one || (people.filter((p) => norm(p.name).startsWith(n)).length === 1 ? people.find((p) => norm(p.name).startsWith(n)) : null);
+    if (near) { if (!one) to.value = near.name; mob.value = shareNumber(near.mobile); msg.textContent = near.mobile ? '' : near.name + ' has no mobile number in the user list. Type it in.'; }
+    else if (people.filter((p) => norm(p.name).includes(n)).length > 1) msg.textContent = 'More than one person matches. Pick the right one from the list.'; };
+  sel.addEventListener('change', paint); hide.addEventListener('change', paint); to.addEventListener('change', pickPerson);
+  dlg.querySelector('[data-x]').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.querySelector('[data-dl]').addEventListener('click', () => { const a = document.createElement('a'); const d = shareData(list[+sel.value || 0]); a.href = canvas.toDataURL('image/png'); a.download = 'PO-' + d.po + '-status.png'; a.click(); });
+  dlg.querySelector('[data-go]').addEventListener('click', async () => {
+    const n = shareNumber(mob.value), d = shareData(list[+sel.value || 0]);
+    if (!/^\d{8,15}$/.test(n)) { msg.textContent = 'Type the mobile number (8 digits for Qatar, or with the country code).'; mob.focus(); return; }
+    const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/png'));
+    let copied = false; try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); copied = true; } catch (_) {}
+    const text = 'PO ' + d.po + (d.invNo ? ' · invoice ' + d.invNo : '') + ': ' + shareNow(d.status);
+    window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
+    msg.textContent = copied ? 'Picture copied. In WhatsApp, paste it (Ctrl+V) and press Send.' : 'Your browser did not allow copying the picture. Use Save picture, then attach it in WhatsApp.';
+    try { irisAct('Shared PO ' + d.po + ' to ' + (to.value || n)); } catch (_) {}
+    log(`IRIS prepared a WhatsApp picture of <b>PO ${esc(d.po)}</b> for ${esc(to.value || n)}. Nothing is sent until you press Send in WhatsApp.`);
+  });
+  if (toName) { to.value = toName; pickPerson(); }
+  paint(); dlg.showModal(); (toName ? dlg.querySelector('[data-go]') : to).focus();
+}
+window.ibaOfficeShare = (q, to) => openShare(shareRowsFor(q), to);
 // ==========================================================================
 // 18.0.0 patch 259 (martin approved the "IRIS Command Center" sample): new IRIS look around the same search.
 // Left rail = today's counts (from the saved invoice copy, no new Firebase reads), what IRIS is talking about,
@@ -2655,6 +2771,7 @@ async function command(txt) {
   }
   if (GUEST) { mwQ = s; mwCab = null; paintMyWork(true); return; } // p172: guests search their own work
   log(`You: "${esc(s)}"`); const low = s.toLowerCase(); let m;
+  if (irisMine() && (m = s.match(/^(?:please\s+)?(?:send|share|whatsapp|wa)\s+(?:the\s+)?(?:status\s+of\s+)?(.+?)(?:\s+(?:to|with)\s+(.+?))?(?:\s+(?:on|by|via)\s+whatsapp)?[.!?]*$/i)) && /\d/.test(m[1])) { if (/\b(?:TRF|STK|USE|RET|transfer)\b/i.test(m[1])) { log('Sharing a transfer picture is not ready yet. Invoices and POs can be shared now.'); return; } openShare(shareRowsFor(m[1]), m[2] || ''); return; } // p260: WhatsApp picture
   if (irisMine() && /^\s*(?:\d{4,7}|(?:TRF|STK|USE|RET)[-\s#]*X?\d+)\s*$/i.test(s)) { irisAsk(irisLookup(s)); return; } // p258
   if (window.ibaOfficeInfo?.isReference?.(s) && !irisMine()) { window.ibaOfficeInfo.open(s); return; }
   if (/^(?:download my saved under review csv|under review list|under review csv)[.!?]?$/.test(low)) { exportRinaCsv(); return; }

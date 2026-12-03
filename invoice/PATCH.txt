@@ -3,6 +3,19 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 260 (03-Dec-2026)
+  Share to WhatsApp (Irwin / Super Admin): a picture of where an invoice is now, for a site engineer who asks
+  "what happened to invoice 123 / PO 12456?".
+  - Command: "send PO 12456 to Ahmed", "share invoice GH-2026-0184 with Ahmed", "whatsapp PO 12456".
+  - IRIS: an opened invoice has a Share to WhatsApp button.
+  - Window: picture preview (vendor, PO, site, Where it is now, steps Received > Review > SRV > Approved > Accounts > Paid,
+    invoice no./date, status, released, amount, date/time made), invoice picker (all invoices of the PO), person from the
+    user list (mobile fills in, 8 digits get 974), Hide the amount, Copy picture + open WhatsApp, Save picture.
+  - Nothing is sent automatically: the picture is copied, WhatsApp opens that chat with a one-line text; paste + Send.
+  - Departments only on the picture, no staff names. Data from the saved copy: no Firebase reads.
+  IRIS note: "Office commands" (Share to WhatsApp section).
+  Not included: transfers (TRF) picture, sharing from the phone.
+
 18.0.0 patch 259 (03-Dec-2026)
   New IRIS look (martin approved the "IRIS Command Center" sample): same search, commands and PDF viewer, new screen.
   - Left rail: today's counts in the cabinets (saved copy, no new Firebase reads), "Talking about" = your last question,
