@@ -3,6 +3,11 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 255 (03-Dec-2026)
+  Display the Mark 85 in Irwin's room using a simplified GLB. Keep the existing click-to-play sound.
+  Model by LLIypuk, CC BY 4.0. Original: https://sketchfab.com/3d-models/iron-man-mark-85-8da781aa74024366844b36444c650d69
+  License: https://creativecommons.org/licenses/by/4.0/
+
 18.0.0 patch 254 (03-Dec-2026)
   Sitting fixed on sofas and armchairs: legs were inside the sofa. The seat was measured before the furniture had
   loaded, so nothing was found; now every seat is measured on the real furniture (cushion top, backrest, front edge)

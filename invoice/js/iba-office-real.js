@@ -2619,34 +2619,37 @@ function buildIrwinArmour(xf) {
   armourHit.quaternion.setFromRotationMatrix(xf.m);
   armourHit.userData.armour = true;
   scene.add(armourHit);
-  const shell = new THREE.MeshPhysicalMaterial({ color: 0x873045, metalness: .63, roughness: .3, clearcoat: .55 });
-  const trim = std({ color: 0x9c9aa4, metalness: .65, roughness: .33 });
-  const joints = std({ color: 0x242733, metalness: .4, roughness: .56 });
-  const glow = new THREE.MeshBasicMaterial({ color: 0x9bf7ff, toneMapped: false });
-  const oval = (x, y, z, w, h, d, mat, tilt = 0) => {
-    const geometry = new THREE.SphereGeometry(1, 24, 16);
-    geometry.scale(w, h, d);
-    xf.at(x, y, z).rot(0, 0, tilt).geo(geometry, mat);
-  };
-  xf.cyl(.34, .38, .08, M.metalDark);
-  for (const side of [-1, 1]) {
-    const x = side * .12;
-    xf.box(.17, .12, .31, shell, x, .08, .055, .052);
-    oval(x, .37, 0, .084, .23, .084, shell, side * .04);
-    oval(x, .57, .02, .075, .085, .077, trim);
-    oval(x, .73, -.005, .093, .20, .095, shell, -side * .06);
-    oval(side * .31, .68, .015, .052, .105, .060, joints);
-    oval(side * .31, .84, .012, .072, .135, .085, shell, side * .06);
-    oval(side * .29, 1.03, -.004, .066, .15, .076, joints, -side * .14);
-    oval(side * .24, 1.20, 0, .117, .105, .126, shell);
-  }
-  oval(0, .9, 0, .166, .16, .105, joints);
-  oval(0, 1.12, 0, .227, .227, .149, shell);
-  xf.box(.105, .045, .018, glow, 0, 1.13, .15, .014);
-  xf.cyl(.048, .055, .09, joints, 0, 1.29);
-  oval(0, 1.48, 0, .113, .135, .117, shell);
-  oval(0, 1.47, .061, .088, .091, .062, trim);
-  xf.box(.145, .027, .017, glow, 0, 1.48, .121, .01);
+  const pedestalHeight = .08;
+  xf.cyl(.34, .38, pedestalHeight, M.metalDark);
+
+  // Original sculpture by LLIypuk (CC BY 4.0). The display copy uses simplified geometry.
+  const loader = new GLTFLoader();
+  loader.load('models/office-mark85-display.glb?v=255', ({ scene: model }) => {
+    const bounds = new THREE.Box3().setFromObject(model);
+    const size = bounds.getSize(new THREE.Vector3());
+    if (!Number.isFinite(size.y) || size.y <= 0 || size.x <= 0 || size.z <= 0) {
+      window.ibaOfficeLog?.('The Mark 85 display model has invalid dimensions.');
+      return;
+    }
+    const center = bounds.getCenter(new THREE.Vector3());
+    const scale = 1.57 / size.y;
+    const display = new THREE.Group();
+    display.matrixAutoUpdate = false;
+    display.matrix.copy(xf.m);
+    model.scale.multiplyScalar(scale);
+    model.position.multiplyScalar(scale).addScaledVector(new THREE.Vector3(center.x, bounds.min.y, center.z), -scale);
+    model.position.y += pedestalHeight;
+    display.add(model);
+    scene.add(display);
+
+    // Keep the sound target aligned with the actual asset instead of the former figure.
+    const hitCenter = xf.world(0, pedestalHeight + size.y * scale / 2, 0);
+    armourHit.position.copy(hitCenter);
+    armourHit.scale.set(Math.max(.76, size.x * scale) / .76, (size.y * scale) / 1.65, Math.max(.59, size.z * scale) / .59);
+  }, undefined, (error) => {
+    console.warn('The Mark 85 display could not load', error);
+    window.ibaOfficeLog?.('The Mark 85 display could not load.');
+  });
 }
 let irwinScreen;
 function buildIrwinDisplays() {
