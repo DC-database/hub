@@ -1,3 +1,6 @@
+18.0.0 patch 267 - 03-Dec-2026
+IBA Information All sites lists users by name. Private chat adds a voice pilot. IRIS labels its folder chooser and shows the selection.
+
 18.0.0 patch 266 - 03-Dec-2026
 The Information access dialog shows readable Microsoft sign-in errors and improves text contrast.
 

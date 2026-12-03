@@ -2502,8 +2502,10 @@ function openIrisWorkspace(initialQuestion = '') {
     </div></section>
     <details class="iba-iris-tools" hidden><summary>Files and reports</summary>
       <div class="iba-iris-inputs">
-        <label>Files <input data-iris-files type="file" multiple accept=".pdf,.csv,.txt,.png,.jpg,.jpeg,.webp"></label>
-        <label>Folder <input data-iris-folder type="file" webkitdirectory multiple></label>
+        <div><button type="button" data-pick-files>Choose files</button> <span data-file-selection>No files selected</span>
+          <input data-iris-files type="file" multiple accept=".pdf,.csv,.txt,.png,.jpg,.jpeg,.webp" hidden></div>
+        <div><button type="button" data-pick-folder>Choose folder</button> <span data-folder-selection>No folder selected</span>
+          <input data-iris-folder type="file" webkitdirectory multiple hidden></div>
         <label>Search phrase <input data-iris-query type="search" placeholder="Computer card or drawing number"></label>
       </div>
       <div class="iba-iris-shortcuts"><button type="button" data-review disabled>Search files</button><button type="button" data-stop-review hidden>Stop scan</button><button type="button" data-drawings disabled>Drawing revision report</button><button type="button" data-export disabled>Download PDF</button></div>
@@ -2650,34 +2652,60 @@ function openIrisWorkspace(initialQuestion = '') {
     }
     preview.textContent = 'Open a folder and select a file to preview.';
   }
+  const pickFiles = dialog.querySelector('[data-pick-files]');
+  const pickFolder = dialog.querySelector('[data-pick-folder]');
+  const fileSelection = dialog.querySelector('[data-file-selection]');
+  const folderSelection = dialog.querySelector('[data-folder-selection]');
+  pickFiles.addEventListener('click', () => { filesInput.value = ''; filesInput.click(); });
+  pickFolder.addEventListener('click', () => { folderInput.value = ''; folderInput.click(); });
+  for (const input of [filesInput, folderInput]) input.addEventListener('cancel', () => {
+    status.textContent = input === folderInput ? 'Folder selection closed. The previous selection is still available.' :
+      'File selection closed. The previous selection is still available.';
+  });
   for (const input of [filesInput, folderInput]) input.addEventListener('change', () => {
-    files = Array.from(input.files);
+    const selected = Array.from(input.files);
+    if (!selected.length) {
+      status.textContent = 'The browser did not return any files. Check that the folder is available on this PC or choose a smaller subfolder.';
+      return;
+    }
+    files = selected;
+    fileSelection.textContent = input === filesInput ? files.length + ' files selected' : 'No files selected';
+    folderSelection.textContent = input === folderInput ? pathOf(files[0]).split('/')[0] + ' · ' + files.length + ' files' : 'No folder selected';
     showFileResults([]);
-    review.disabled = !files.length;
+    review.disabled = false;
     drawings.disabled = !files.some(file => /\.pdf$/i.test(file.name));
     download.disabled = true;
     output.hidden = true;
     output.closest('details').hidden = true;
-    status.textContent = `${files.length} files selected.`;
+    status.textContent = files.length + ' files ready to search.';
   });
   dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => { activeReview?.abort(); clearPreview(); window.ibaPdfPanel?.close(); dialog.remove(); }, { once: true });
   async function reviewFiles(drawingMode) {
     const phrase = query.value.trim().toLowerCase();
     const terms = phrase.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-    const matches = value => terms.length > 0 && terms.every(term => value.toLowerCase().includes(term));
+    const largeFolder = files.length > 500;
+    if (largeFolder && !drawingMode && !terms.length) {
+      status.textContent = 'Enter a search phrase to look through this large folder by name.';
+      query.focus();
+      return;
+    }
+    const matches = value => {
+      const text = value.toLowerCase();
+      return terms.length > 0 && terms.every(term => text.includes(term));
+    };
     const named = files.filter(file => matches(pathOf(file)));
     if (activeReview) return;
     const scan = new AbortController();
     activeReview = scan;
     const found = new Set(terms.length ? named : files);
-    showFileResults(drawingMode ? [] : [...found]);
+    showFileResults(drawingMode ? [] : [...found].slice(0, 250));
     const candidates = files.filter(file => drawingMode ? /\.pdf$/i.test(file.name) : /\.(pdf|csv|txt)$/i.test(file.name));
     const namedFiles = new Set(named);
     const selection = drawingMode ? candidates.slice(0, 30) :
-      terms.length ? [...candidates.filter(file => namedFiles.has(file)), ...candidates.filter(file => !namedFiles.has(file))] : [];
+      terms.length && !largeFolder ? [...candidates.filter(file => namedFiles.has(file)), ...candidates.filter(file => !namedFiles.has(file))] : [];
     const drawingRecords = [];
-    for (const input of [filesInput, folderInput, query]) input.disabled = true;
+    for (const input of [filesInput, folderInput, pickFiles, pickFolder, query]) input.disabled = true;
     review.disabled = drawings.disabled = download.disabled = true;
     stopReview.hidden = !selection.length;
     output.hidden = true;
@@ -2740,17 +2768,19 @@ function openIrisWorkspace(initialQuestion = '') {
       output.closest('details').hidden = false;
       if (drawingMode) output.closest('details').open = true;
       if (drawingMode || (terms.length && found.size !== named.length)) {
-        showFileResults(drawingMode ? selection.slice(0, attempted) : [...found]);
+        showFileResults(drawingMode ? selection.slice(0, attempted) : [...found].slice(0, 250));
       }
       const countText = found.size ? found.size + ' files found. Open a folder to view them.' :
-        'No matching files in the checked names or readable text.';
+        (largeFolder ? 'No matching filenames or paths.' : 'No matching files in the checked names or readable text.');
+      const scope = largeFolder && !drawingMode ? ' Names and paths only. Choose a subfolder to search inside documents.' : '';
+      const limit = !drawingMode && found.size > 250 ? ' Showing the first 250 matches.' : '';
       const incomplete = unread ? ' ' + unread + ' files could not be fully checked. See Report details.' : '';
       status.textContent = (scan.signal.aborted ? 'Scan stopped. ' : '') +
-        (drawingMode ? 'Drawing register ready. Select a PDF to verify the source.' : countText) + incomplete;
+        (drawingMode ? 'Drawing register ready. Select a PDF to verify the source.' : countText) + limit + scope + incomplete;
     } finally {
       activeReview = null;
       stopReview.hidden = true;
-      for (const input of [filesInput, folderInput, query]) input.disabled = false;
+      for (const input of [filesInput, folderInput, pickFiles, pickFolder, query]) input.disabled = false;
       review.disabled = false;
       download.disabled = output.hidden;
       drawings.disabled = !files.some(file => /\.pdf$/i.test(file.name));
@@ -2759,7 +2789,7 @@ function openIrisWorkspace(initialQuestion = '') {
   review.addEventListener('click', () => reviewFiles(false));
   drawings.addEventListener('click', () => reviewFiles(true));
   download.addEventListener('click', async () => {
-    download.disabled = review.disabled = drawings.disabled = filesInput.disabled = folderInput.disabled = true;
+    download.disabled = review.disabled = drawings.disabled = filesInput.disabled = folderInput.disabled = pickFiles.disabled = pickFolder.disabled = true;
     status.textContent = 'Preparing PDF…';
     try {
       const bytes = await buildIrisReportPdf(output.textContent);
@@ -2772,7 +2802,7 @@ function openIrisWorkspace(initialQuestion = '') {
     } catch (error) {
       status.textContent = 'Could not export PDF. ' + (error.message || 'Try again.');
     } finally {
-      download.disabled = review.disabled = filesInput.disabled = folderInput.disabled = false;
+      download.disabled = review.disabled = filesInput.disabled = folderInput.disabled = pickFiles.disabled = pickFolder.disabled = false;
       drawings.disabled = !files.some(file => /\.pdf$/i.test(file.name));
     }
   });

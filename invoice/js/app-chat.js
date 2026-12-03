@@ -176,6 +176,9 @@ function dmEnsureInlineStyles() {
 .dm-chat-avatar{width:36px;height:36px;border-radius:14px;display:flex;align-items:center;justify-content:center;
   background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.12);font-weight:850;flex:0 0 auto}
 .dm-back{display:none;align-items:center;justify-content:center;gap:7px;width:36px;height:36px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#fff;cursor:pointer;font-weight:900}
+.iba-voice-panel{background:#111c28;color:#eaf6ff;border:1px solid #6095ac;border-radius:12px;padding:16px;max-width:calc(100% - 36px)}
+.iba-voice-panel::backdrop{background:#06101c70}
+.iba-voice-panel button{margin:2px 6px 2px 0;padding:7px 12px;border-radius:7px;border:1px solid #6095ac;background:#173b4c;color:#fff;cursor:pointer}
 .dm-chat-top .dm-chat-title{font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dm-chat-actions{display:flex;align-items:center;gap:8px}
 .dm-action{display:inline-flex;align-items:center;gap:8px;border-radius:14px;border:1px solid rgba(255,255,255,.14);
@@ -309,6 +312,9 @@ function dmEnsureUI() {
           </div>
         </div>
         <div class="dm-chat-actions">
+          <button id="dm-voice-call" class="dm-action" type="button" title="Voice call" disabled>
+            <i class="fa-solid fa-phone"></i><span>Call</span>
+          </button>
           <button id="dm-users-btn" class="dm-action" type="button" title="Users">
             <i class="fa-solid fa-users"></i><span>Users</span>
           </button>
@@ -596,6 +602,11 @@ function dmSetChatHeader() {
     const statusEl = document.getElementById('dm-chat-status');
     const avatarEl = document.getElementById('dm-chat-avatar');
     if (!titleEl || !statusEl) return;
+    const voice = document.getElementById('dm-voice-call');
+    if (voice) {
+        voice.disabled = !dmState.toKey || dmState.toKey === dmState.userKey || !window.ibaChatVoice;
+        voice.onclick = () => window.ibaChatVoice?.placeCall();
+    }
 
     if (!dmState.toKey) {
         titleEl.textContent = 'Select a user';
@@ -1123,6 +1134,7 @@ function initDirectMessages() {
     dmState.userKey = String(currentApprover.key);
     dmState.userName = String(currentApprover.Name || currentApprover.Username || currentApprover.Email || 'User').trim();
     dmState.initialized = true;
+    window.ibaChatVoice?.startChat(dmState.userKey);
 
     // Preload approvers so the user list can render immediately.
     try {
@@ -1147,6 +1159,7 @@ function initDirectMessages() {
 }
 
 function shutdownDirectMessages() {
+    window.ibaChatVoice?.stopChat();
     try {
         dmClearThreadListener();
         if (dmState.heartbeatInterval) {

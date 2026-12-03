@@ -30,8 +30,10 @@
   async function canSearchAll() {
     try {
       const { auth, db } = await connection();
-      const uid = auth.currentUser?.uid;
-      return !!uid && (await db.ref('information_cross_site').child(uid).once('value')).val() === true;
+      const email = auth.currentUser?.email;
+      if (!email) return false;
+      const grant = await db.ref('information_access_by_person').orderByChild('email').equalTo(email).limitToFirst(1).once('value');
+      return grant.exists();
     } catch (_) { return false; }
   }
   function signInError(error) {
@@ -52,62 +54,56 @@
     dialog.id = 'iba-info-access-dialog';
     dialog.className = 'settings-card';
     dialog.style.cssText = 'width:min(540px,calc(100vw - 32px));max-height:80vh;overflow:auto;background:#122032;color:#edf6ff;padding:18px;border:1px solid #6196ad;border-radius:14px';
-    dialog.innerHTML = '<h2>IBA Information — All sites</h2><p>Checked users can search across all sites. Unchecked users keep their current search access.</p><p data-status role="status"></p><div data-users></div><form><label>Verified Firebase user UID <input name="uid" autocomplete="off" required></label> <button type="submit">Grant access</button></form><button type="button" data-sign>Sign in with IBA Microsoft</button> <button type="button" data-close>Close</button>';
+    dialog.innerHTML = '<h2>IBA Information — All sites</h2><p>Tick a person to grant read-only search across all sites.</p><p data-status role="status"></p><div data-users></div><button type="button" data-sign>Sign in with IBA Microsoft</button> <button type="button" data-close>Close</button>';
     document.body.append(dialog);
     const status = dialog.querySelector('[data-status]');
     const list = dialog.querySelector('[data-users]');
-    const form = dialog.querySelector('form');
     const sign = dialog.querySelector('[data-sign]');
-    form.hidden = true;
-    for (const text of dialog.querySelectorAll('h2,p,label')) {
-      text.style.setProperty('color', '#edf6ff', 'important');
-    }
+    for (const text of dialog.querySelectorAll('h2,p')) text.style.setProperty('color', '#edf6ff', 'important');
     status.style.setProperty('color', '#b9deef', 'important');
     dialog.querySelector('[data-close]').onclick = () => dialog.close();
     dialog.addEventListener('close', () => dialog.remove(), { once: true });
-    let grants, directory, ownUid;
-    async function change(uid, allowed) {
-      if (!superAdmin() || !/^[\w-]{1,128}$/.test(uid)) throw new Error('Enter the Firebase user UID.');
-      await grants.child(uid).set(allowed ? true : null);
-    }
     async function paint() {
       const { auth, db } = await connection();
       const uid = auth.currentUser?.uid;
       if (!uid) { status.textContent = 'Sign in with your IBA work account to manage access.'; return; }
       const admin = await db.ref('information_access_admin_uid').once('value').catch(() => null);
       if (admin?.val() !== uid) {
-        list.replaceChildren(); form.hidden = true;
+        list.replaceChildren();
         status.textContent = 'Set information_access_admin_uid to your verified Microsoft Firebase UID in IBAchat Data.';
         return;
       }
-      ownUid = uid;
-      grants = db.ref('information_cross_site');
-      const [saved, members] = await Promise.all([
-        grants.once('value'),
-        db.ref('voice_v1/members').once('value').catch(() => null)
-      ]);
-      directory = members?.val() || {};
-      const enabled = saved.val() || {};
+      const grants = db.ref('information_access_by_person');
+      if (typeof ensureApproverDataCached === 'function') await ensureApproverDataCached(false);
+      const roster = typeof getApproversDataSafe === 'function' ? getApproversDataSafe() : {};
+      const saved = (await grants.once('value')).val() || {};
       list.replaceChildren();
-      for (const person of [...new Set([...Object.keys(directory), ...Object.keys(enabled)])]) {
-        if (person === ownUid) continue;
+      const people = Object.entries(roster || {}).filter(([, person]) => person?.Name)
+        .sort(([, a], [, b]) => String(a.Name).localeCompare(String(b.Name)));
+      for (const [key, person] of people) {
         const label = document.createElement('label');
-        label.style.cssText = 'display:block;padding:6px 0;overflow-wrap:anywhere';
+        label.style.cssText = 'display:block;padding:6px 0;overflow-wrap:anywhere;color:#edf6ff';
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
-        checkbox.checked = enabled[person] === true;
+        const email = String(person.Email || '').trim().toLowerCase();
+        const isWorkEmail = /^[^\s@]+@iba\.com\.qa$/i.test(email);
+        checkbox.checked = saved[key]?.email === email && isWorkEmail;
+        checkbox.disabled = !isWorkEmail && !saved[key];
         checkbox.onchange = async () => {
           checkbox.disabled = true;
-          try { await change(person, checkbox.checked); status.textContent = 'Access updated.'; }
-          catch (_) { checkbox.checked = !checkbox.checked; status.textContent = 'Access could not be saved.'; }
-          finally { checkbox.disabled = false; }
+          try {
+            await grants.child(key).set(checkbox.checked ? { email } : null);
+            status.textContent = 'Access updated.';
+          } catch (_) {
+            checkbox.checked = !checkbox.checked;
+            status.textContent = 'Access could not be saved.';
+          } finally { checkbox.disabled = !isWorkEmail && !saved[key]; }
         };
-        label.append(checkbox, ' ' + (directory[person]?.name || person));
+        label.append(checkbox, ' ' + person.Name + (person.Position ? ' · ' + person.Position : '') + (!isWorkEmail ? ' · IBA email required' : ''));
         list.append(label);
       }
-      form.hidden = false;
       sign.hidden = true;
-      status.textContent = 'Select a listed user or grant access using their verified Firebase UID.';
+      status.textContent = people.length ? 'Select people from the IBA roster.' : 'No users are available in the IBA roster.';
     }
     const fail = () => { status.textContent = 'Could not load the protected access settings.'; };
     sign.onclick = async () => {
@@ -118,13 +114,8 @@
       finally { sign.disabled = false; }
       await paint().catch(fail);
     };
-    form.onsubmit = async (event) => {
-      event.preventDefault();
-      try { await change(form.elements.uid.value.trim(), true); form.reset(); await paint(); }
-      catch (error) { status.textContent = error.message || 'Access could not be saved.'; }
-    };
     dialog.showModal();
     await paint().catch(fail);
   }
-  window.ibaInformationAccess = { canSearchAll, openSettings, signIn, signInError };
+  window.ibaInformationAccess = { canSearchAll, openSettings, signIn, signInError, connection };
 })();
