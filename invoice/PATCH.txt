@@ -1,3 +1,6 @@
+18.0.0 patch 262 - 03-Dec-2026
+IRIS uses separate glass cards for search and PDF preview, with the colored folder scan restored. Guest IBA Information opens matching records from colored folders.
+
 IBA System 18.0.0 (12-Nov-2026)
 ================================
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).

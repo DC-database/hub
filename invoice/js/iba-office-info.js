@@ -13,7 +13,7 @@
    person's screen, js/iba-asks.js), Open (Invoice Records with that PO).
    Data = the office's saved invoice copy (window.ibaInvoiceEntriesLoad, no new reads). The
    only extra read is your own sent requests (iba_asks_sent/{you}, chat database, a few KB).
-   Super Admin only: this file is loaded by the office, which only the Super Admin can open.
+   Guests use the same folder presentation for their own tasks and permitted tracking results.
    ========================================================================== */
 (function () {
 'use strict';
@@ -121,10 +121,13 @@ const CSS = `
 `;
 
 let el = null, st = { q: '', hits: [], vendors: [], vendor: '', dept: '', older: false, ask: null, msg: '', sent: {} };
+function ensureStyles() {
+  if (!document.getElementById('iba-oinfo-css')) { const s = document.createElement('style'); s.id = 'iba-oinfo-css'; s.textContent = CSS; document.head.appendChild(s); }
+}
 function build() {
   const host = document.getElementById('iba-office'); if (!host) return null;
   if (el && el.isConnected) return el;
-  if (!document.getElementById('iba-oinfo-css')) { const s = document.createElement('style'); s.id = 'iba-oinfo-css'; s.textContent = CSS; document.head.appendChild(s); }
+  ensureStyles();
   el = document.createElement('div'); el.id = 'iba-oinfo'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'IBA Information');
   el.innerHTML = `<div class="oi-win">
     <div class="oi-head"><div class="oi-bot"><i><b></b><b></b></i></div><div class="oi-t"><b>IBA Information</b><span>Search invoices or material jobs by reference.</span></div><button type="button" class="oi-x" aria-label="Close">✕</button></div>
@@ -415,14 +418,29 @@ const G_CSS = `
 #iba-oinfo .oi-g button{border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#EEF2FA;border-radius:8px;padding:5px 10px;font:700 12px Inter,sans-serif;cursor:pointer;flex:none}
 #iba-oinfo .oi-g .oi-sugg{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
 #iba-oinfo .oi-g p{color:#B6C0D3;font-size:13px;margin:0 0 14px}`;
-let gTasks = [], gPos = [];
+let gTasks = [], gPos = [], guestFolders = [];
+function paintGuestFolders(selected) {
+  const left = el.querySelector('.oi-left');
+  const folder = guestFolders.find((item) => item.id === selected);
+  const title = (item) => '<span class="n">' + item.count + '</span><b>' + esc(item.name) + '</b>';
+  if (!folder) {
+    left.innerHTML = '<div class="oi-folders">' + guestFolders.map((item) =>
+      '<button type="button" class="oi-fold" data-g-folder="' + item.id + '" style="background:' + item.col + '">' + title(item) + '</button>'
+    ).join('') + '</div>';
+  } else {
+    left.innerHTML = '<div class="oi-open-folder"><aside><button type="button" class="oi-folder-back" data-g-folder="">‹ Back to folders</button>' +
+      '<div class="oi-fold oi-folder-selected" style="background:' + folder.col + '">' + title(folder) + '</div></aside>' +
+      '<div class="oi-lst oi-g"><h4>' + esc(folder.name) + '</h4><ul>' + folder.html + '</ul></div></div>';
+  }
+  left.scrollTop = 0;
+}
 function gMatch(x, q) { return [x.po, x.ref, x.vendor, x.site, x.status, x.attention, x.control, x.product, x.from, x.to, x.step, x.type].some((v) => norm(v).includes(q)); }
 async function guestSearch(q) {
   if (searching) return; searching = true;
   q = q.trim().replace(/[?!.]+$/, ''); const req = ++referenceRequest;
   const bot = el.querySelector('.oi-bot'), left = el.querySelector('.oi-left');
-  bot.classList.add('look'); setStatus('Looking through your tasks and your sites…'); el.querySelector('.oi-vend').innerHTML = '';
-  paintCabinetScan(left, ['My tasks', 'My sites', 'Material']);
+  bot.classList.add('look'); setStatus('Searching records…'); el.querySelector('.oi-vend').innerHTML = '';
+  paintCabinetScan(left, ['Reception', 'QS / Site', 'Management', 'Finance', 'Accounts', 'My tasks', 'Material']);
   const t0 = Date.now(), nq = norm(q), digits = /^\d{4,}$/.test(q), trf = trfId(q);
   let work = null, track = null, mat = null;
   await Promise.all([
@@ -435,29 +453,60 @@ async function guestSearch(q) {
   gTasks = ((work && work.tasks) || []).filter((x) => gMatch(x, nq)).slice(0, 60);
   const jobs = ((work && work.jobs) || []).filter((x) => gMatch(x, nq)).slice(0, 40);
   gPos = track && track.mode === 'pos' ? track.pos || [] : [];
-  let h = '<div class="oi-g">';
-  h += `<h4>My tasks (${gTasks.length + jobs.length})</h4>`;
-  h += gTasks.length || jobs.length ? '<ul>' + gTasks.map((x, i) => `<li><div><b>PO ${esc(x.po)}${x.ref ? ' · ' + esc(x.ref) : ''}</b><small>${[x.vendor, x.status, x.site ? 'Site ' + x.site : ''].filter(Boolean).map(esc).join(' · ')}</small></div><button type="button" data-g-task="${i}">Open</button></li>`).join('')
-    + jobs.map((x) => `<li><div><b>${esc(x.type || 'Transfer')} ${esc(x.control)}</b><small>${[x.product, x.step, (x.from || x.to) ? (x.from || '?') + ' → ' + (x.to || '?') : ''].filter(Boolean).map(esc).join(' · ')}</small></div><button type="button" data-g-job="${esc(x.control)}">Open</button></li>`).join('') + '</ul>'
-    : '<p>Nothing in your own tasks matches.</p>';
-  if (!trf) {
-    h += '<h4>My sites</h4>';
-    if (!track) h += '<p>The site search is not loaded on this page.</p>';
-    else if (track.mode === 'suggest') h += `<p>${esc(track.message)}</p><div class="oi-sugg">${(track.suggestions || []).map((v) => `<button type="button" data-g-vendor="${esc(v)}">${esc(v)}</button>`).join('')}</div>`;
-    else if (track.mode !== 'pos') h += `<p>${esc(track.message || 'Nothing found for your site(s).')}</p>`;
-    else h += '<ul>' + gPos.map((p, pi) => `<li class="oi-po"><div><b>PO ${esc(p.po)}${p.vendor ? ' · ' + esc(p.vendor) : ''}</b><small>${[p.site ? 'Site ' + p.site : '', p.items.length + ' invoice' + (p.items.length === 1 ? '' : 's')].filter(Boolean).map(esc).join(' · ')}</small></div></li>`
-      + p.items.slice(0, 12).map((it, ii) => `<li><div><b>${esc(it.kind === 'invoice' ? 'Invoice ' + (it.invoice_no || '') : (it.label || it.status || 'New entry'))}</b><small>${[it.status, it.with ? 'with ' + it.with : '', it.since ? 'since ' + it.since : '', it.value ? 'QAR ' + it.value : ''].filter(Boolean).map(esc).join(' · ')}</small></div>${it.pdf ? `<button type="button" data-g-pdf="${pi}:${ii}">INV</button>` : ''}</li>`).join('')).join('') + '</ul>'
-      + (track.more ? `<p>${track.more} more PO(s): type the PO number to see one.</p>` : '');
+  guestFolders = [];
+  if (gTasks.length || jobs.length) {
+    const html = gTasks.map((x, i) => `<li><div><b>PO ${esc(x.po)}${x.ref ? ' · ' + esc(x.ref) : ''}</b><small>${[x.vendor, x.status, x.site ? 'Site ' + x.site : ''].filter(Boolean).map(esc).join(' · ')}</small></div><button type="button" data-g-task="${i}">Open</button></li>`).join('') + jobs.map((x) => `<li><div><b>${esc(x.type || 'Transfer')} ${esc(x.control)}</b><small>${[x.product, x.step, (x.from || x.to) ? (x.from || '?') + ' → ' + (x.to || '?') : ''].filter(Boolean).map(esc).join(' · ')}</small></div><button type="button" data-g-job="${esc(x.control)}">Open</button></li>`).join('');
+    guestFolders.push({ id: 'tasks', name: 'My tasks', col: '#C9B6FF', count: gTasks.length + jobs.length, html });
   }
-  if (mat) {
+  DEPTS.forEach((dept) => {
+    let count = 0;
+    const html = gPos.map((p, pi) => {
+      const records = p.items.map((item, index) => ({ item, index })).filter(({ item }) => deptOf(item) === dept.id);
+      if (!records.length) return '';
+      count += records.length;
+      return '<li class="oi-po"><div><b>PO ' + esc(p.po) + (p.vendor ? ' · ' + esc(p.vendor) : '') +
+        '</b><small>' + esc(p.site ? 'Site ' + p.site : '') + '</small></div></li>' +
+        records.map(({ item, index }) => {
+          const summary = [item.status, item.with ? 'with ' + item.with : '', item.since ? 'since ' + item.since : '', item.value ? 'QAR ' + item.value : ''];
+          const label = item.kind === 'invoice' ? 'Invoice ' + (item.invoice_no || '') : (item.label || item.status || 'New entry');
+          return '<li><div><b>' + esc(label) + '</b><small>' + summary.filter(Boolean).map(esc).join(' · ') + '</small></div>' +
+            (item.pdf ? '<button type="button" data-g-pdf="' + pi + ':' + index + '">INV</button>' : '') + '</li>';
+        }).join('');
+    }).join('');
+    if (count) guestFolders.push({ ...dept, name: dept.id === 'me' ? 'Finance' : dept.name, count, html });
+  });
+  if (mat && !mat.error) {
     const rows = mat.transfers ? mat.transfers.filter((t) => t.found && !t.hidden).flatMap((t) => t.items.map((it) => [t.control, it.product || it.product_id, t.from, t.to, it.step, it.waiting_for])) : (mat.items || []).map((it) => [it.control, it.products, it.from, it.to, it.status, it.waiting_for]);
-    h += '<h4>Material Stock</h4>' + (mat.error ? `<p>${esc(mat.error)}</p>` : rows.length ? '<ul>' + rows.slice(0, 40).map((r) => `<li><div><b>${esc(r[0] || '')}</b><small>${r.slice(1).filter(Boolean).map(esc).join(' · ')}</small></div></li>`).join('') + '</ul>' : '<p>No Material Stock jobs you can view match.</p>');
+    if (rows.length) {
+      const html = rows.slice(0, 40).map((r) => '<li><div><b>' + esc(r[0] || '') + '</b><small>' + r.slice(1).filter(Boolean).map(esc).join(' · ') + '</small></div></li>').join('');
+      guestFolders.push({ id: 'material', name: 'Material Stock', col: '#9FD7E0', count: Math.min(rows.length, 40), html });
+    }
   }
-  left.innerHTML = h + '</div>';
-  setStatus(`<b>${esc(q)}</b>: your tasks and your site(s) only.`);
+  const suggestions = track?.mode === 'suggest' ? track.suggestions || [] : [];
+  if (guestFolders.length) paintGuestFolders();
+  else left.replaceChildren();
+  if (suggestions.length) {
+    left.insertAdjacentHTML('beforeend', '<div class="oi-g"><h4>Choose a vendor</h4><div class="oi-sugg">' +
+      suggestions.map((v) => '<button type="button" data-g-vendor="' + esc(v) + '">' + esc(v) + '</button>').join('') + '</div></div>');
+  }
+  if (guestFolders.length) {
+    const count = guestFolders.reduce((total, folder) => total + folder.count, 0);
+    setStatus(count + ' matching records.' + (track?.more ? ' Search by PO number to narrow the results.' : ''));
+  } else {
+    setStatus(suggestions.length ? '' : (track?.mode === 'error' || mat?.error ? 'Search unavailable. Try again.' : 'No matching records found.'));
+  }
 }
 function guestClick(e) {
-  const b = e.target.closest('[data-g-task],[data-g-job],[data-g-vendor],[data-g-pdf]'); if (!b) return false;
+  const b = e.target.closest('[data-g-folder],[data-g-task],[data-g-job],[data-g-vendor],[data-g-pdf]'); if (!b) return false;
+  if (b.hasAttribute('data-g-folder')) {
+    const selected = b.dataset.gFolder;
+    const previous = el.querySelector('.oi-folder-selected b')?.textContent;
+    paintGuestFolders(selected);
+    const focus = selected ? el.querySelector('.oi-folder-back') :
+      [...el.querySelectorAll('[data-g-folder]')].find((button) => button.querySelector('b')?.textContent === previous);
+    focus?.focus({ preventScroll: true });
+    return true;
+  }
   if (b.dataset.gVendor) { el.querySelector('form input').value = b.dataset.gVendor; guestSearch(b.dataset.gVendor); return true; }
   if (b.dataset.gTask) { const x = gTasks[+b.dataset.gTask]; if (x && window.ibaTaskActions) { close(); try { window.ibaOffice && window.ibaOffice.close && window.ibaOffice.close(); } catch (_) {} window.ibaTaskActions.open({ key: x.key, po: x.po, ref: x.ref, kind: x.kind, status: x.status }); } return true; }
   if (b.dataset.gJob) { close(); try { window.ibaOffice && window.ibaOffice.close && window.ibaOffice.close(); } catch (_) {} if (window.ibaTaskActions && window.ibaTaskActions.openJob) window.ibaTaskActions.openJob(b.dataset.gJob); return true; }
@@ -469,9 +518,9 @@ function guestBuild() {
   if (!document.getElementById('iba-oinfo-gcss')) { const s = document.createElement('style'); s.id = 'iba-oinfo-gcss'; s.textContent = G_CSS; document.head.appendChild(s); }
   if (!el.dataset.guest) {
     el.dataset.guest = '1';
-    el.querySelector('.oi-t span').textContent = 'Your own tasks and the invoices of your site(s).';
+    el.querySelector('.oi-t span').textContent = 'Search invoice or material records.';
     el.querySelector('form input').placeholder = 'Vendor, PO number or TRF-1295';
-    el.querySelector('.oi-left').innerHTML = '<p class="oi-empty">Type a vendor or a PO number and press Search. I look in your own tasks and in the invoices of your site(s).</p>';
+    el.querySelector('.oi-left').innerHTML = '<p class="oi-empty">Type a vendor, PO number or transfer reference and press Search.</p>';
     el.addEventListener('click', (e) => { if (guestClick(e)) e.stopImmediatePropagation(); }, true);
     el.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); e.stopImmediatePropagation(); const q = el.querySelector('form input').value.trim(); if (q) guestSearch(q); }, true);
   }
@@ -488,6 +537,7 @@ function open(q) {
 function close() { if (!el) return; referenceRequest++; el.hidden = true; try { window.ibaOfficeKioskBusy = false; } catch (_) {} if (window.ibaPdfPanel) window.ibaPdfPanel.close(); }
 window.addEventListener('iba-asks-back', () => { if (el && !el.hidden) loadSent(); });
 function paintCabinetScan(host, labels = DEPTS.map(department => department.name)) {
+  ensureStyles();
   const scan = document.createElement('div');
   scan.className = 'oi-scan';
   labels.forEach((label, index) => {

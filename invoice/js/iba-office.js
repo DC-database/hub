@@ -2339,11 +2339,7 @@ function openShare(list, toName) {
 }
 window.ibaOfficeShare = (q, to) => openShare(shareRowsFor(q), to);
 // ==========================================================================
-// 18.0.0 patch 259 (martin approved the "IRIS Command Center" sample): new IRIS look around the same search.
-// Left rail = today's counts (from the saved invoice copy, no new Firebase reads), what IRIS is talking about,
-// her last actions (this browser). Middle = a living orb (idle / thinking / speaking) and one spoken line,
-// shown until results come; results and the PDF viewer then use the space exactly as before.
-// ==========================================================================
+// IRIS search history and holographic workspace.
 const IRIS_ACTS_KEY = 'iba-iris-acts-v1';
 function irisActs() { try { return JSON.parse(localStorage.getItem(IRIS_ACTS_KEY) || '[]').slice(0, 6); } catch (_) { return []; } }
 function irisAct(text) { const a = irisActs(); a.unshift({ t: Date.now(), x: String(text).slice(0, 90) }); try { localStorage.setItem(IRIS_ACTS_KEY, JSON.stringify(a.slice(0, 6))); } catch (_) {} return a; }
@@ -2370,39 +2366,57 @@ function irisOrb(canvas) {
 }
 function irisV2(dialog) {
   dialog.classList.add('iris-v2');
-  const left = dialog.querySelector('.iba-iris-left'), viewer = dialog.querySelector('.iba-iris-viewer');
-  const rail = document.createElement('aside'); rail.className = 'iris-rail'; rail.setAttribute('aria-label', 'IRIS today');
-  rail.innerHTML = '<section><h4>Today in the cabinets</h4><div class="iris-counts"></div></section><section><h4>Talking about</h4><p class="iris-mem">Nothing yet. Ask about a PO, an invoice, a vendor, a site or a transfer.</p></section><section><h4>Last asked</h4><ul class="iris-acts"></ul></section>';
-  const stage = document.createElement('div'); stage.className = 'iris-stage';
-  stage.innerHTML = '<canvas width="560" height="560" aria-hidden="true"></canvas><p class="iris-said"></p><div class="iris-chips"></div>';
-  const main = document.createElement('div'); main.className = 'iris-main';
-  main.append(stage, left, viewer); dialog.append(rail, main);
-  const said = stage.querySelector('.iris-said'), mem = rail.querySelector('.iris-mem'), list = rail.querySelector('.iris-acts');
-  const hour = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Qatar', hour: 'numeric', hour12: false }).format(new Date());
-  said.textContent = (hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening') + ', ' + (String((staff.find((p) => p.me) || {}).name || '').split(' ')[0] || 'Irwin') + '. Ask me about a PO, an invoice, a vendor, a site or a transfer.';
-  const counts = rail.querySelector('.iris-counts'), by = {};
-  rows.forEach((r) => { const k = String(r.status || '').trim(); by[k] = (by[k] || 0) + 1; });
-  counts.innerHTML = [['For Approval', 'warn'], ['Under Review', ''], ['SRV Done', ''], ['With Accounts', '']].map(([k, c]) => `<div class="${c}"><b>${by[k] || 0}</b><span>${esc(k)}</span></div>`).join('');
+  const left = dialog.querySelector('.iba-iris-left');
+  const stage = document.createElement('div');
+  stage.className = 'iris-stage';
+  stage.innerHTML = '<canvas width="560" height="560" aria-hidden="true"></canvas><p class="iris-said" aria-live="polite"></p><div class="iris-chips"></div>';
+  const top = dialog.querySelector('.iba-iris-top');
+  const content = document.createElement('div');
+  content.className = 'iris-content';
+  content.append(stage, ...left.children);
+  const dock = document.createElement('div');
+  dock.className = 'iris-dock';
+  dock.innerHTML = '<button type="button" data-iris-history aria-label="Recent IRIS requests" aria-controls="iba-iris-history" aria-expanded="false">&#x1F552;</button><div id="iba-iris-history" popover="auto"><strong>Recent requests</strong><ul class="iris-acts"></ul></div>';
+  left.append(top, content, dock);
+  const said = stage.querySelector('.iris-said');
+  said.textContent = 'Ask about a PO, invoice, vendor, site or transfer.';
+  const history = dock.querySelector('#iba-iris-history');
+  const historyButton = dock.querySelector('[data-iris-history]');
+  const list = history.querySelector('.iris-acts');
+  historyButton.addEventListener('click', () => history.togglePopover());
+  history.addEventListener('toggle', () => historyButton.setAttribute('aria-expanded', String(history.matches(':popover-open'))));
+  const scan = content.querySelector('.iba-iris-network');
   const chips = stage.querySelector('.iris-chips');
   ['Show me my commands', 'What can I print tomorrow?', 'Open documents'].forEach((q) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = q;
     b.addEventListener('click', () => { const f = dialog.querySelector('.iba-iris-ask'), i = f && f.querySelector('input'); if (i) { i.value = q; f.requestSubmit(); } }); chips.append(b); });
   const paintActs = (a) => { list.innerHTML = (a || irisActs()).map((x) => `<li><time>${new Date(x.t).toLocaleTimeString('en-GB', { timeZone: 'Asia/Qatar', hour: '2-digit', minute: '2-digit' })}</time><span>${esc(x.x)}</span></li>`).join('') || '<li class="none"><span>Nothing yet today.</span></li>'; };
   paintActs();
   const orb = irisOrb(stage.querySelector('canvas')); let speakT = 0, lastQ = '';
-  const asked = (q) => { q = String(q || '').trim(); if (!q) return; lastQ = q; mem.textContent = q; paintActs(irisAct(q)); };
+  const asked = (q) => { q = String(q || '').trim(); if (!q) return; lastQ = q; paintActs(irisAct(q)); };
   dialog.querySelector('.iba-iris-ask')?.addEventListener('submit', () => asked(dialog.querySelector('.iba-iris-ask input')?.value), true);
   dialog.__irisAsked = asked;
   const sync = () => {
     const busy = dialog.dataset.irisBusy === 'true' || dialog.querySelector('.iba-iris-ask')?.ariaBusy === 'true', st = dialog.dataset.irisStage || 'search';
     dialog.dataset.irisOrb = st === 'search' && !(dialog.querySelector('.iba-iris-answer')?.childElementCount) ? 'big' : 'small';
+    if (dialog.dataset.irisBusy === 'true') {
+      if (!scan.querySelector('.oi-scan')) window.ibaOfficeInfo?.paintCabinetScan?.(scan, ['Reception', 'QS / Site', 'Finance', 'Accounts']);
+    } else {
+      scan.replaceChildren();
+    }
     if (busy) { orb.set('think'); said.textContent = lastQ ? 'Looking up “' + lastQ + '”…' : 'Looking…'; return; }
     const n = dialog.querySelector('[data-count]'); if (st !== 'search' && n && n.textContent && lastQ) said.textContent = n.textContent + ' for “' + lastQ + '”.';
     orb.set('speak'); clearTimeout(speakT); speakT = setTimeout(() => orb.set('idle'), 1800);
   };
-  new MutationObserver(sync).observe(dialog, { attributes: true, attributeFilter: ['data-iris-busy', 'data-iris-stage'], subtree: false });
-  const ans = dialog.querySelector('.iba-iris-answer'); if (ans) new MutationObserver(sync).observe(ans, { childList: true });
+  const observer = new MutationObserver(sync);
+  observer.observe(dialog, { attributes: true, attributeFilter: ['data-iris-busy', 'data-iris-stage'] });
+  const ans = dialog.querySelector('.iba-iris-answer');
+  if (ans) observer.observe(ans, { childList: true });
   dialog.dataset.irisOrb = 'big';
-  dialog.addEventListener('close', () => orb.stop(), { once: true });
+  dialog.addEventListener('close', () => {
+    observer.disconnect();
+    clearTimeout(speakT);
+    orb.stop();
+  }, { once: true });
 }
 function openIrisWorkspace(initialQuestion = '') {
   if (root.hidden || !isSuperNow() || GUEST || document.getElementById('iba-office-iris-workspace')) return;
@@ -2419,16 +2433,7 @@ function openIrisWorkspace(initialQuestion = '') {
       <strong>How to search</strong>
       <ul><li>Search by vendor, site, PO, or invoice number</li><li>Open documents to attach files or a folder</li><li>Show me my commands</li></ul>
     </div>
-    <div class="iba-iris-network" role="status">
-      <span class="iba-iris-scan-caption">Scanning records…</span>
-      <div class="iba-iris-scan-surface" aria-hidden="true">
-        <div class="iba-iris-scan-core"></div>
-        <div class="iba-iris-scan-track">
-          <span>Vendor</span><span>Site</span><span>PO</span><span>Invoice</span><span>Files</span>
-        </div>
-        <div class="iba-iris-scan-beam"></div>
-      </div>
-    </div>
+    <div class="iba-iris-network" aria-hidden="true"></div>
     <div class="iba-iris-answer" aria-live="polite"></div>
     <section class="iba-iris-invoice-search" hidden><p data-count aria-live="polite"></p><div class="iba-iris-search-grid">
       <nav data-results-tree aria-label="Invoice matches"></nav>
@@ -2448,10 +2453,10 @@ function openIrisWorkspace(initialQuestion = '') {
   try { irisV2(dialog); } catch (e) { console.warn('IRIS v2 layout', e); } // p259: new IRIS look
   const ask = dialog.querySelector('.iba-iris-ask');
   const answer = dialog.querySelector('.iba-iris-answer');
-  dialog.querySelector('.iba-iris-top').insertBefore(ask, dialog.querySelector('[data-close]'));
+  (dialog.querySelector('.iris-dock') || dialog.querySelector('.iba-iris-top')).prepend(ask);
   const help = dialog.querySelector('.iba-iris-search-help');
   const helpPanel = dialog.querySelector('#iba-iris-help-panel');
-  dialog.querySelector('.iba-iris-top').insertBefore(help, dialog.querySelector('[data-close]'));
+  ask.after(help);
   dialog.querySelector('.iba-iris-top').append(helpPanel);
   let helpTimer;
   helpPanel.addEventListener('toggle', () => {
@@ -2500,7 +2505,7 @@ function openIrisWorkspace(initialQuestion = '') {
   const review = dialog.querySelector('[data-review]');
   const drawings = dialog.querySelector('[data-drawings]');
   const download = dialog.querySelector('[data-export]');
-  const status = dialog.querySelector('[role="status"]');
+  const status = dialog.querySelector('p[role="status"]');
   const output = dialog.querySelector('pre');
   const browser = dialog.querySelector('.iba-iris-browser');
   const resultsList = browser.querySelector('nav');
