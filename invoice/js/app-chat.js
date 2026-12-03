@@ -602,10 +602,20 @@ function dmSetChatHeader() {
     const statusEl = document.getElementById('dm-chat-status');
     const avatarEl = document.getElementById('dm-chat-avatar');
     if (!titleEl || !statusEl) return;
+    // 18.0.0 p268 (martin): Call = a Microsoft Teams call to that person's IBA email (everyone is on 365, it rings
+    // even when their IBA page is closed, works on PC and phone). The in-page voice pilot (p267) could not connect.
     const voice = document.getElementById('dm-voice-call');
     if (voice) {
-        voice.disabled = !dmState.toKey || dmState.toKey === dmState.userKey || !window.ibaChatVoice;
-        voice.onclick = () => window.ibaChatVoice?.placeCall();
+        let email = '';
+        try {
+            const all = typeof getApproversDataSafe === 'function' ? getApproversDataSafe() : {};
+            const rec = (all && dmState.toKey) ? all[dmState.toKey] : null;
+            email = String((rec && rec.Email) || '').trim().toLowerCase();
+        } catch (_) { email = ''; }
+        const ok = /^[^\s@]+@iba\.com\.qa$/i.test(email);
+        voice.disabled = !dmState.toKey || dmState.toKey === dmState.userKey || !ok;
+        voice.title = ok ? 'Teams call' : (dmState.toKey ? 'No IBA email for this person, so Teams cannot call them' : 'Teams call');
+        voice.onclick = () => { if (ok) window.open('https://teams.microsoft.com/l/call/0/0?users=' + encodeURIComponent(email), '_blank', 'noopener'); };
     }
 
     if (!dmState.toKey) {

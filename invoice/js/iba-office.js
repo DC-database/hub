@@ -2507,8 +2507,9 @@ function openIrisWorkspace(initialQuestion = '') {
         <div><button type="button" data-pick-folder>Choose folder</button> <span data-folder-selection>No folder selected</span>
           <input data-iris-folder type="file" webkitdirectory multiple hidden></div>
         <label>Search phrase <input data-iris-query type="search" placeholder="Computer card or drawing number"></label>
+        <label>SharePoint folder link (optional) <input data-iris-sp-folder type="url" placeholder="Paste a folder link to search only there, or leave empty for all"></label>
       </div>
-      <div class="iba-iris-shortcuts"><button type="button" data-review disabled>Search files</button><button type="button" data-stop-review hidden>Stop scan</button><button type="button" data-drawings disabled>Drawing revision report</button><button type="button" data-export disabled>Download PDF</button></div>
+      <div class="iba-iris-shortcuts"><button type="button" data-sp-search>Search SharePoint</button><button type="button" data-review disabled>Search chosen files</button><button type="button" data-stop-review hidden>Stop scan</button><button type="button" data-drawings disabled>Drawing revision report</button><button type="button" data-export disabled>Download PDF</button></div>
     </details>
     <p role="status"></p><div class="iba-iris-browser" hidden><nav aria-label="Matching folders and files"></nav><section aria-label="File preview"></section></div>
     <details class="iba-iris-report" hidden><summary>Report details</summary><pre hidden></pre></details>
@@ -2586,6 +2587,13 @@ function openIrisWorkspace(initialQuestion = '') {
     previewUrl = '';
   }
   async function previewFile(file) {
+    if (file && file.__sp) { // p268: a SharePoint search result: read that one file from Microsoft 365, then preview it the same way
+      clearPreview(); const v = previewVersion; preview.textContent = 'Reading ' + file.name + ' from SharePoint…';
+      try { const bytes = await window.ibaM365.download(file.__sp); if (v !== previewVersion || !dialog.open) return;
+        const ext = file.name.split('.').pop().toLowerCase();
+        file = new File([bytes], file.name, { type: ext === 'pdf' ? 'application/pdf' : '' }); }
+      catch (error) { if (v === previewVersion && dialog.open) preview.textContent = error.message || String(error); return; }
+    }
     clearPreview();
     const version = previewVersion;
     const title = document.createElement('h3');
@@ -2652,6 +2660,32 @@ function openIrisWorkspace(initialQuestion = '') {
     }
     preview.textContent = 'Open a folder and select a file to preview.';
   }
+  // p268 (martin): search SharePoint itself instead of choosing a 300,000-file folder: Microsoft 365 already indexes the
+  // names and the text inside the files, so only the matches come back and only the clicked file is read.
+  const spSearch = dialog.querySelector('[data-sp-search]');
+  const spFolder = dialog.querySelector('[data-iris-sp-folder]');
+  try { spFolder.value = localStorage.getItem('iba-iris-sp-folder-v1') || ''; } catch (_) {}
+  spFolder.addEventListener('change', () => { try { localStorage.setItem('iba-iris-sp-folder-v1', spFolder.value.trim()); } catch (_) {} });
+  spSearch.addEventListener('click', async () => {
+    const M = window.ibaM365; const q = query.value.trim();
+    if (!M) { status.textContent = 'Microsoft 365 search is not loaded. Reload the page.'; return; }
+    if (!q) { status.textContent = 'Type what to look for, for example: completion certificate 175.'; query.focus(); return; }
+    const link = spFolder.value.trim();
+    if (link && !/^https:\/\/[^/]+\.sharepoint\.com\//i.test(link)) { status.textContent = 'The folder link must be a SharePoint link (https://….sharepoint.com/…), or leave it empty.'; return; }
+    spSearch.disabled = true;
+    try {
+      if (!M.has()) { status.textContent = 'Signing in with Microsoft 365…'; await M.signIn(); }
+      status.textContent = 'Searching SharePoint for "' + q + '"…';
+      const hits = await M.searchAll(q, link);
+      if (!dialog.open) return;
+      const list = hits.map((h) => ({ name: h.name, size: h.size, webkitRelativePath: M.folderOf(h.webUrl) + '/' + h.name, __sp: h }));
+      showFileResults(list);
+      status.textContent = list.length ? list.length + (list.length >= 100 ? '+' : '') + ' files found in SharePoint' + (link ? ' (only that folder)' : '') + '. Open a folder and pick a file to preview it here.'
+        : 'Nothing in SharePoint matches "' + q + '"' + (link ? ' in that folder' : '') + '. Try fewer or other words.';
+    } catch (error) {
+      status.textContent = error.code === 'signin' || /popup|auth\//i.test(String(error.code || error.message)) ? M.signInError(error) : (error.message || String(error));
+    } finally { spSearch.disabled = false; }
+  });
   const pickFiles = dialog.querySelector('[data-pick-files]');
   const pickFolder = dialog.querySelector('[data-pick-folder]');
   const fileSelection = dialog.querySelector('[data-file-selection]');

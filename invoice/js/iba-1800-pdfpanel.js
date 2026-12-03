@@ -70,9 +70,9 @@ const KINDS = { INV: { k: 'inv', dir: 'DC Files\\INVOICE' }, SRV: { k: 'srv', di
 function isPc() { try { return !(document.body && document.body.classList.contains('iba-mobile-ui')) && window.matchMedia('(pointer: fine)').matches; } catch (_) { return false; } }
 // p172: the panel works with the helper (Irwin) OR with the user's own DC Files folder (everyone on a PC with Chrome/Edge)
 function folderOk() { return typeof window.showDirectoryPicker === 'function'; }
-function canPanel(kind) { return kind !== 'LPO' && !!KINDS[kind] && (!!token() || folderOk()) && isPc() && !!window.pdfjsLib; }
+function canPanel(kind) { return kind !== 'LPO' && !!KINDS[kind] && (!!token() || folderOk() || !!window.ibaM365) && isPc() && !!window.pdfjsLib; }
 // Invoice Records keeps its old behaviour until this PC has the helper or a picked folder (no new step for anyone)
-function readyPanel(kind) { return canPanel(kind) && (!!token() || !!dcHandles[kind]); }
+function readyPanel(kind) { return canPanel(kind) && (!!token() || !!dcHandles[kind] || !!window.ibaM365?.has()); }
 
 // ---- p172: the user's own DC Files folder (File System Access API) ----
 const SUB = { INV: 'INVOICE', SRV: 'SRV' };
@@ -432,9 +432,14 @@ async function supportsLegacySrv() {
   const match = String(health.version || '').match(/-p(\d+)/i);
   return !!match && Number(match[1]) >= 163;
 }
+async function lpoFrom365(po) {
+  const M = window.ibaM365; const all = await M.searchIn(LPO_BASE, po);
+  return all.filter((x) => /\.pdf$/i.test(x.name) && (String(x.name).match(/(\d{5,6})\s*-/) || [])[1] === po)
+    .map((x) => ({ label: x.name, url: x.webUrl || '', read: () => M.download(x) }));
+}
 async function openOfficeLpo(o) {
   const po = String(o.po || '').trim();
-  const me = { kind: 'LPO', host: o.host, title: 'LPO · PO ' + po };
+  const me = { kind: 'LPO', host: o.host, title: 'LPO · PO ' + po, o };
   startPreview(me, 'Proc - LPO');
   const box = el.querySelector('.b');
   const addButton = (label, action) => {
@@ -447,8 +452,15 @@ async function openOfficeLpo(o) {
   async function find(pick) {
     if (!pick) msg('Looking for the LPO…');
     try {
-      const matches = await window.ibaFindLpo.officeMatches(po, pick);
+      let matches = await window.ibaFindLpo.officeMatches(po, pick);
       if (cur !== me) return;
+      if (!matches && !pick && window.ibaM365) { // p268: no Proc - LPO folder on this PC: look in SharePoint
+        if (!window.ibaM365.has()) { askM365(me); addButton('Pick Proc - LPO folder', () => find(true)); return; }
+        msg('Looking for the LPO in Microsoft 365…');
+        try { matches = await lpoFrom365(po); }
+        catch (e) { if (cur !== me) return; if (e.code === 'signin') { askM365(me, e.message); return; } throw e; }
+        if (cur !== me) return;
+      }
       if (matches && matches.length === 1) return show(matches[0]);
       msg(!matches ? 'Allow the Proc - LPO folder to view this purchase order.' :
         matches.length ? 'Choose the LPO to preview.' : 'No LPO found for PO ' + esc(po) + '.');
@@ -489,7 +501,10 @@ async function quietRead(kind, name, prefix) { // the happy path of open(), with
       if (f.found) return { bytes: await helper('/pdf?kind=' + K.k + '&file=' + encodeURIComponent(f.found), true), where: K.dir + '\\' + f.found };
     } catch (_) { /* helper off: try the folder */ }
   }
-  if (!folderOk() || !(await dcLoad(kind)) || (await dcPerm(kind, false)) !== 'granted') return null;
+  if (!folderOk() || !(await dcLoad(kind)) || (await dcPerm(kind, false)) !== 'granted') {
+    if (!window.ibaM365?.has()) return null;
+    const r = await m365Find(kind, name, prefix); return r && r.item ? { bytes: await window.ibaM365.download(r.item), where: r.where } : null;
+  }
   const f = await dcFind(kind, name, prefix); if (!f.found) return null;
   return { bytes: await dcBytes(f.h), where: 'DC Files\\' + (dcHandles[kind].name || SUB[kind]) + '\\' + f.found };
 }
@@ -544,7 +559,26 @@ async function open(o) {
         if (!(await dcLoad(kind))) { if (cur === me) askFolder(me, 'pick', e.message); return true; }
       }
     }
-    // 2) p172: the user's own DC Files folder
+    // 2) p268: Microsoft 365 (SharePoint / OneDrive) when this PC has no allowed DC Files folder: no sync, no folder pick
+    if (!bytes && window.ibaM365) {
+      const folderReady = folderOk() && !!(await dcLoad(kind)) && (await dcPerm(kind, false)) === 'granted';
+      if (cur !== me) return true;
+      if (!folderReady) {
+        if (!window.ibaM365.has()) { askM365(me); return true; }
+        try {
+          const r = await m365Find(kind, me.name, prefix, me.url);
+          if (cur !== me) return true;
+          if (!r.item) { notFound(me, { dir: 'Microsoft 365 · ' + K.dir }, r.candidates); return true; }
+          msg('Reading the PDF from Microsoft 365…');
+          bytes = await window.ibaM365.download(r.item); where = r.where;
+        } catch (e) {
+          if (cur !== me) return true;
+          if (e.code === 'signin') { askM365(me, e.message); return true; }
+          throw e;
+        }
+      }
+    }
+    // 3) p172: the user's own DC Files folder
     if (!bytes) {
       if (!folderOk()) throw new Error('This browser cannot open your folder. Use Chrome or Edge.');
       if (!(await dcLoad(kind))) { if (cur === me) askFolder(me, 'pick'); return true; }
@@ -574,6 +608,28 @@ async function open(o) {
     msg(esc((e && e.message) || e) + (me.url ? '<br><br>Choose <b>Open full size</b> to use the file link.' : ''), true);
   }
   return true;
+}
+// p268: find the INV / SRV in SharePoint: the exact link first, then the same name rules as the folder (never a guess)
+async function m365Find(kind, name, prefix, link) {
+  const M = window.ibaM365; const url = (link && /sharepoint\.com\//i.test(link)) ? link : spUrl(kind, name); const dir = KINDS[kind].dir;
+  if (url) { const it = await M.itemByUrl(url); if (it && it.file) return { item: it, where: 'Microsoft 365 · ' + dir + '\\' + it.name }; }
+  let folder = ''; try { folder = kind === 'SRV' ? SRV_BASE_PATH : PDF_BASE_PATH; } catch (_) { return { item: null, candidates: [] }; }
+  const all = await M.searchIn(folder, name); const leaf = (x) => x.name;
+  let hit = all.filter((x) => norm(leaf(x)) === norm(name)); if (hit.length === 1) return { item: hit[0], where: 'Microsoft 365 · ' + dir + '\\' + hit[0].name };
+  const l = loose(name); let near = all.filter((x) => loose(leaf(x)) === l);
+  if (near.length === 1) return { item: near[0], where: 'Microsoft 365 · ' + dir + '\\' + near[0].name };
+  if (prefix && loose(prefix).length >= 6) { const p = loose(prefix); near = near.concat((await M.searchIn(folder, prefix)).filter((x) => loose(leaf(x)).startsWith(p))); }
+  return { item: null, candidates: [...new Set(near.map(leaf))].slice(0, 10) };
+}
+function askM365(me, why) {
+  const box = el.querySelector('.b'); const sub = SUB[me.kind];
+  box.innerHTML = `<div class="m">${why ? '<p class="m bad">' + esc(why) + '</p>' : ''}<p>View the PDF straight from <b>SharePoint</b>: sign in once with your IBA Microsoft account. Nothing needs to be saved or synced on this PC.</p><p><button type="button" class="pk">Sign in with Microsoft 365</button></p><p>${sub && folderOk() ? '<button type="button" class="pf">Use my ' + sub + ' folder instead</button> ' : ''}${me.url ? '<button type="button" class="ow">Open in the PDF window</button>' : ''}</p></div>`;
+  box.querySelector('.pk').onclick = async () => {
+    try { await window.ibaM365.signIn(); if (cur === me) (me.kind === 'LPO' ? openOfficeLpo(me.o) : open(me.o)); }
+    catch (e) { if (cur === me) askM365(me, window.ibaM365.signInError(e)); }
+  };
+  const pf = box.querySelector('.pf'); if (pf) pf.onclick = async () => { try { await dcPick(me.kind); if (cur === me) open(me.o); } catch (e) { if (cur === me && e?.name !== 'AbortError') askM365(me, e.message || e); } };
+  const ow = box.querySelector('.ow'); if (ow) ow.onclick = () => { if (me.url) outside(me.url); close(); };
 }
 function notFound(me, K, cand) {
   msg(`No PDF called <b>${esc(me.name)}.pdf</b> in ${esc(K.dir)}${(cand || []).length ? ' (similar: ' + esc(cand.slice(0, 3).join(', ')) + ')' : ''}.` + (me.url ? ' Try <b>Open full size</b>.' : ''), true);

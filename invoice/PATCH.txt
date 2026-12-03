@@ -1,3 +1,18 @@
+18.0.0 patch 268 - 03-Dec-2026
+  PDF preview from SharePoint, SharePoint search in IRIS, Teams call (martin).
+  - INV / SRV / LPO preview without a local folder: when there is no print helper and no allowed DC Files folder, the
+    pane offers "Sign in with Microsoft 365" once, then reads the PDF straight from SharePoint / OneDrive and draws it
+    in the same pane (no new tab, nothing synced). New js/iba-365-files.js (Microsoft Graph, read only, delegated).
+  - IRIS > Files and reports > Search SharePoint: names + text inside files via Microsoft 365 search, optional folder
+    link (remembered), 100 results grouped by folder, click = preview of that one file. "Search files" renamed
+    "Search chosen files" (local files/folder search unchanged).
+  - Messages > Call = Microsoft Teams call to the person's IBA email. The p267 in-page voice pilot is no longer loaded
+    (js/iba-chat-voice.js kept in the repo, not used).
+  Needs once: Entra > App registrations > IBA Chat Voice (the IBAchat Microsoft sign-in app) > API permissions >
+    Microsoft Graph delegated Files.Read.All + Sites.Read.All > Grant admin consent.
+  IRIS note: "PDF folders and naming" (SharePoint preview and search), "Live office and characters" (Call).
+  Not included: phone preview, SharePoint search from the IRIS ask bar (use Files and reports), robot in Irwin's office.
+
 18.0.0 patch 267 - 03-Dec-2026
 IBA Information All sites lists users by name. Private chat adds a voice pilot. IRIS labels its folder chooser and shows the selection.
 
