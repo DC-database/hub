@@ -700,11 +700,12 @@ function liveStop() {
 function liveSend(t) {
   if (!liveMine || document.hidden) return; const me = staff.find((p) => p.me); if (!me) return;
   const hid = me.hidden || me.inside === false ? 1 : 0, dist = Math.hypot(me.x - liveLast.x, me.y - liveLast.y), walk = dist > .02 ? 1 : 0;
-  const look = (window.ibaOfficeMyLook && window.ibaOfficeMyLook()) || '';
-  const due = t - liveLast.at > 25000 || hid !== liveLast.h || look !== liveLast.l || (!walk && liveLast.w === 1) || (dist > .12 && t - liveLast.at > 500) /* p250d: max 2 a second (half the chat database download) */;
+  const look = (window.ibaOfficeMyLook && window.ibaOfficeMyLook()) || '', seatId = (window.ibaOfficeMySeat && window.ibaOfficeMySeat()) || '';
+  const due = t - liveLast.at > 25000 || hid !== liveLast.h || look !== liveLast.l || seatId !== liveLast.s || (!walk && liveLast.w === 1) || (dist > .12 && t - liveLast.at > 500) /* p250d: max 2 a second (half the chat database download) */;
   if (!due) return;
-  liveLast = { x: me.x, y: me.y, at: t, w: walk, h: hid, l: look };
+  liveLast = { x: me.x, y: me.y, at: t, w: walk, h: hid, l: look, s: seatId };
   const rec = { n: meName(), x: Math.round(me.x * 100) / 100, y: Math.round(me.y * 100) / 100, w: walk, h: hid, at: firebase.database.ServerValue.TIMESTAMP };
+  if (seatId) rec.s = seatId; // p253: the chair / sofa I sit on, so everyone sees me sitting there
   if (look) rec.l = look; // p251: my realistic look, so everyone sees the one I picked
   liveMine.set(rec).catch((e) => { console.warn('Office live: could not send my position', e); });
 }
@@ -719,7 +720,7 @@ function liveApply(k) {
     return;
   }
   if (!p) { p = livePerson({ k, n: r.n, x: r.x, y: r.y }, false); staff.push(p); }
-  const was = p.hidden || p.inside === false; p.live = r; if (r.l) p.rbLook = String(r.l); p.liveK = k; p.inside = true; p.walking = null; p.hidden = !!r.h;
+  const was = p.hidden || p.inside === false; p.live = r; if (r.l) p.rbLook = String(r.l); p.liveSeat = r.s ? String(r.s) : ''; p.liveK = k; p.inside = true; p.walking = null; p.hidden = !!r.h;
   if (p.goT) { clearTimeout(p.goT); p.goT = 0; } if (p.res) { const f = p.res; p.res = null; try { f(); } catch (_) {} }
   if (was || Math.hypot(r.x - p.x, r.y - p.y) > 8) { p.x = r.x; p.y = r.y; p.path = []; } else p.path = Math.hypot(r.x - p.x, r.y - p.y) > .02 ? [[r.x, r.y]] : [];
 }

@@ -3,6 +3,12 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 253 (03-Dec-2026)
+  Sitting is shared live: when you sit on a lounge sofa, armchair or any chair in the 3D office, everyone sees you
+  sitting there (the live record now carries the seat, field "s"). A sofa has one place per person (3 on the long
+  sofa): each person takes a free place instead of the middle, so nobody sits on top of anyone. Full sofa = "This seat
+  is full." Files: js/iba-office.js, js/iba-office-real.js, js/iba-office-boot.js, index.html, PATCH.txt
+
 18.0.0 patch 252 (03-Dec-2026)
   New Characters window for the realistic office (old cartoon options gone: beard, moustache, hair, eyes, mood).
   Pick a look from pictures (29 looks, was 14), a Main colour (suit / jacket / abaya) and a Second colour (shirt or

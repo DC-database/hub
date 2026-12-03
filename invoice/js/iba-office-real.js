@@ -2422,6 +2422,20 @@ function removeRealActor(ap, actor) {
   if (!actor.p.cute) disposeProfilePieces(actor.p);
   ACT.delete(ap);
 }
+// p253 (martin): which 3D seat someone sits on, as a short id (its spot in the room), sent with the live position
+const seatIdOf = (t) => { const w = t.xf.world(0, 0, 0); return Math.round(w.x * 10) + ',' + Math.round(w.z * 10); };
+function seatById(id) { const base = String(id).split('#')[0]; for (const t of interactionTargets) if ((t.kind === 'seat' || t.kind === 'toilet') && (t._sid ||= seatIdOf(t)) === base) return t; return null; }
+// p253 (martin: "3 people on one sofa sit on top of each other"): a sofa has one place per ~62 cm, each person takes a free one
+const slotCount = (t) => t.kind === 'seat' ? Math.max(1, Math.min(4, Math.floor((t.width || .6) / .62))) : 1;
+function slotXf(t, i) { const n = slotCount(t); if (n < 2) return t.xf; t._slots ||= []; return (t._slots[i] ||= t.xf.at((i - (n - 1) / 2) * ((t.width - .2) / n), 0, 0)); }
+function slotTakenBy(t, i, me) { for (const [ap, a] of ACT) if (ap !== me && a.interactionSeat === t && (a.slotI || 0) === i && a.mode === 'seat') return ap; return null; }
+function pickSlot(t, me, want, near) {
+  const n = slotCount(t); if (n < 2) return slotTakenBy(t, 0, me) ? -1 : 0;
+  if (want != null && want >= 0 && want < n && !slotTakenBy(t, want, me)) return want;
+  let best = -1, bd = 1e9; for (let i = 0; i < n; i++) { if (slotTakenBy(t, i, me)) continue; const w = slotXf(t, i).world(0, 0, 0), d = near ? (w.x - near[0]) ** 2 + (w.z - near[1]) ** 2 : Math.abs(i - (n - 1) / 2); if (d < bd) { bd = d; best = i; } }
+  return best;
+}
+window.ibaOfficeMySeat = () => { try { const t = interaction && interaction.target, a = interaction && ACT.get(interaction.me); return t && a && a.mode === 'seat' && (t.kind === 'seat' || t.kind === 'toilet') ? (t._sid ||= seatIdOf(t)) + (slotCount(t) > 1 ? '#' + (a.slotI || 0) : '') : ''; } catch (_) { return ''; } };
 function stepPeople(dt, movingByKeyboard) {
   const live = new Set(G.people || []);
   ACT.forEach((a, ap) => { if (!live.has(ap)) removeRealActor(ap, a); });
@@ -2434,16 +2448,18 @@ function stepPeople(dt, movingByKeyboard) {
       const { target, until } = interaction;
       if (target.kind === 'seat' || tAcc < until) {
         if (target.kind === 'seat' || target.kind === 'toilet') {
-          const occupied = SEATP.find(candidate => candidate.s.xf === target.xf);
+          const multi = slotCount(target) > 1, occupied = multi ? null : SEATP.find(candidate => candidate.s.xf === target.xf);
           if (occupied?.by && occupied.by !== ap) {
             interaction = null; window.ibaOfficeLog?.('This seat is occupied.'); continue;
           }
           if (occupied && a.seat !== occupied) { freeSeat(a); occupied.by = ap; a.seat = occupied; }
           if (a.interactionSeat !== target || a.mode !== 'seat') {
+            const [mx, mz] = TW(ap.x, ap.y), slot = pickSlot(target, ap, null, [mx, mz]);
+            if (slot < 0) { interaction = null; window.ibaOfficeLog?.('This seat is full.'); continue; }
             p.pose = 'sit';
             a.mode = 'seat';
-            a.interactionSeat = target;
-            seat(p, target.xf);
+            a.interactionSeat = target; a.slotI = slot;
+            seat(p, slotXf(target, slot));
           }
           continue;
         }
@@ -2455,6 +2471,18 @@ function stepPeople(dt, movingByKeyboard) {
         continue;
       }
       interaction = null;
+    }
+    if (!ap.me && ap.liveSeat && !(ap.path && ap.path.length)) { // p253: someone else sits on a sofa / armchair / any 3D seat
+      const t = seatById(ap.liveSeat);
+      if (t) {
+        const multi = slotCount(t) > 1, occ = multi ? null : SEATP.find((c) => c.s.xf === t.xf); if (occ && occ.by && occ.by !== ap) occ.by = null;
+        if (occ && a.seat !== occ) { freeSeat(a); occ.by = ap; a.seat = occ; }
+        const want = +(String(ap.liveSeat).split('#')[1] || 0);
+        if (a.interactionSeat !== t || a.mode !== 'seat' || (a.slotI || 0) !== want && !slotTakenBy(t, want, ap)) {
+          const slot = pickSlot(t, ap, want, null);
+          if (slot >= 0) { p.pose = 'sit'; a.mode = 'seat'; a.interactionSeat = t; a.slotI = slot; seat(p, slotXf(t, slot)); continue; }
+        } else continue;
+      }
     }
     const walking = (ap.me && movingByKeyboard) || !!(ap.path && ap.path.length), atRest = !walking && Math.abs(ap.x - Math.round(ap.x)) < .06 && Math.abs(ap.y - Math.round(ap.y)) < .06;
     const chair = atRest && (G.chairs || []).some((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y) && !c.hidden);
