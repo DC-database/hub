@@ -263,13 +263,16 @@
             card.innerHTML = '<div class="settings-card-header"><div class="settings-card-icon"><i class="fa-solid fa-user-lock"></i></div><div>' +
                 '<h2>Skill access</h2><p>Super Admin only. Choose who can use each assistant skill: as built, everyone, or only some positions / people.</p></div></div>' +
                 '<p class="iba-sa-card-sum">…</p>' +
-                '<div class="settings-action-row"><button class="primary-btn" type="button" data-sa-open><i class="fa-solid fa-user-lock"></i> Open skill access</button></div>';
+                '<div class="settings-action-row"><button class="primary-btn" type="button" data-sa-open><i class="fa-solid fa-user-lock"></i> Open skill access</button><button class="primary-btn" type="button" data-info-access>IBA Information — All sites</button></div>';
             const after = $('iba-lpo-settings-card') || $('iba-esn-settings-card');
             const before = $('iba-shell-bg-settings') || $('iba-login-opening-settings');
             if (after && after.parentElement) after.insertAdjacentElement('afterend', card);
             else if (before && before.parentElement) before.parentElement.insertBefore(card, before);
             else sec.appendChild(card);
-            card.addEventListener('click', (e) => { if (e.target.closest('[data-sa-open]')) { e.preventDefault(); open(); } });
+            card.addEventListener('click', (e) => {
+                if (e.target.closest('[data-sa-open]')) { e.preventDefault(); open(); }
+                if (e.target.closest('[data-info-access]')) window.ibaInformationAccess?.openSettings();
+            });
         }
         const n = Object.keys(rules || {}).filter((k) => rule(k)).length;
         const sum = card.querySelector('.iba-sa-card-sum');

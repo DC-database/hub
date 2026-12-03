@@ -2013,7 +2013,16 @@
             try { invMap = await poInvoices(p.po); } catch (_) { invMap = {}; }
             const invs = Object.keys(invMap || {}).map((k) => Object.assign({ __key: k }, invMap[k] || {}))
                 .sort((a, b) => String(a.invEntryID || '').localeCompare(String(b.invEntryID || ''), undefined, { numeric: true }));
-            let items = receptionItems(jobs, p.po, acc).concat(invs.map((inv) => trackInvoice(inv, acc)));
+            const invoiceItems = invs.map((inv) => {
+                const item = trackInvoice(inv, acc);
+                if (q?.documentPreview) {
+                    item.invName = inv.invName;
+                    item.srvName = inv.srvName;
+                    item.invEntryID = inv.invEntryID;
+                }
+                return item;
+            });
+            let items = receptionItems(jobs, p.po, acc).concat(invoiceItems);
             if (year) items = items.filter((i) => (i._years || []).indexOf(year) !== -1);
             // 17.0.5 patch 16: newest invoice first (by when it came in), so
             // Sep, Jun, Mar, Feb, then last year's

@@ -904,6 +904,21 @@ function dateOf(r) {
 }
 function sinceYesterday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() - 864e5; }
 function isNew(r) { return dateOf(r) >= sinceYesterday(); }
+function officeInvoiceRows(data) {
+  const entries = [];
+  for (const [po, invoices] of Object.entries(data || {})) {
+    if (!invoices || typeof invoices !== 'object') continue;
+    for (const [key, invoice] of Object.entries(invoices)) {
+      if (invoice && typeof invoice === 'object') entries.push(Object.assign({ po, key }, invoice));
+    }
+  }
+  return entries;
+}
+async function guestInformationRows() {
+  if (!GUEST || !guestOk() || !await window.ibaInformationAccess?.canSearchAll()) return [];
+  const [result] = await Promise.all([window.ibaInvoiceEntriesLoad?.(), ensurePOList()]);
+  return officeInvoiceRows(result?.data);
+}
 async function loadData(quiet, background = false) {
   if (loading) return; loading = true;
   if (!quiet) Q('.iba-off-load').hidden = false;
@@ -918,9 +933,7 @@ async function loadData(quiet, background = false) {
       }
       data = r && r.data; }
     await poList;
-    const out = [];
-    Object.keys(data || {}).forEach((po) => { const invs = data[po] || {}; if (typeof invs !== 'object') return;
-      Object.keys(invs).forEach((k) => { const v = invs[k]; if (!v || typeof v !== 'object') return; out.push(Object.assign({ po, key: k }, v)); }); });
+    const out = officeInvoiceRows(data);
     rows = out; byStatus = {}; byAtt = {};
     out.forEach((r) => { const s = String(r.status || '').trim(); (byStatus[s] = byStatus[s] || []).push(r);
       const a = norm(r.attention); if (a && !CLOSED.test(s)) (byAtt[a] = byAtt[a] || []).push(r); });
@@ -1954,7 +1967,8 @@ function irisInvoiceSerial(row) {
   return /^inv-\d+$/i.test(String(row.invEntryID || '').trim()) ? row.invEntryID.trim().toUpperCase() : '';
 }
 async function searchReceptionRecords(matches, phrase) {
-  if (GUEST || !isSuperNow() || !window.ibaJobsFromPocketWhere) return matches;
+  if (!window.ibaJobsFromPocketWhere) return matches;
+  if (!isSuperNow() && (!GUEST || !guestOk() || !await window.ibaInformationAccess?.canSearchAll())) return matches;
   const exact = /\b(?:po|lpo)\s*#?\s*(\d{4,7})\b/i.exec(phrase)?.[1] || /^\s*(\d{4,7})\s*$/.exec(phrase)?.[1];
 
   const inbound = job => !job.archived && !job.convertedToInvoice &&
@@ -4657,7 +4671,7 @@ window.ibaOffice3DSetZoom = (value) => { zoom = Math.max(0, Math.min(1, Number(v
 // 18.0.0 patch 155: a short summary for the phone "My office" card (filled once the office has been opened)
 function summary() { return { at: loadedAt || 0, open: !root.hidden, cabs: CABS.map((c, i) => ({ id: c.id, title: c.title, n: (cabN && cabN[i]) || 0 })), bots: BOTS.map((b) => ({ name: b.name, status: b.status || b.role })) }; }
 // 18.0.0 patch 163: what the info robot search window (js/iba-office-info.js) reads: the same saved copy, no new reads
-window.ibaOfficeData = { rows: () => rows, jobs: () => jobRows, searchReceptionRecords, poInfo, dateOf, me: meName, log, money, openRecords: (po) => openRecords(po) };
+window.ibaOfficeData = { guestInformationRows, rows: () => rows, jobs: () => jobRows, searchReceptionRecords, poInfo, dateOf, me: meName, log, money, openRecords: (po) => openRecords(po) };
 window.ibaOffice = { ready: true, summary, open, close, refresh: () => loadData(), collect: () => rinaCollect(true), set: () => SET };
 })();
 

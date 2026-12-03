@@ -162,9 +162,9 @@ function deptOf(r) {
   if (ME_ST.test(s) || (me() && norm(r.attention) === norm(me()))) return 'me';
   return 'qs';
 }
-function match(term) {
+function match(term, guestRows) {
   const d = D(); if (!d) return [];
-  const all = d.rows().concat(d.jobs());
+  const all = guestRows ?? d.rows().concat(d.jobs());
   const sm = term.match(/^(?:site|project)\s*(?:no\.?|#)?\s*(.+)$/i); const siteQ = sm ? norm(sm[1]) : '';
   const q = norm(term), digits = /^\d{4,}$/.test(term.trim());
   const F = window.ibaFuzzy && typeof window.ibaFuzzy.score === 'function' ? window.ibaFuzzy : null; const vs = {};
@@ -196,12 +196,16 @@ function openTrFix(cid) {
   window.ibaTrFix.open(cid || '');
 }
 async function search(q, scope) {
-  if (searching) return; searching = true;
+  if (searching) return;
+  if (isGuest() && !await window.ibaInformationAccess?.canSearchAll()) return guestSearch(q);
+  if (searching) return;
+  searching = true;
   const req = ++referenceRequest;
   q = q.trim().replace(/[?!.]+$/, '');
   const fix = !scope && q.match(/^fix\s+transfer(?:\s+(.+))?$/i);
   if (fix) {
     searching = false;
+    if (isGuest()) { setStatus('No matching records found.'); return; }
     if (fix[1] && !trfId(fix[1])) { setStatus('Enter an exact transfer ID, such as TRF-1295.'); return; }
     openTrFix(trfId(fix[1])); return;
   }
@@ -226,15 +230,16 @@ async function search(q, scope) {
   const t0 = Date.now();
   let hits = [];
   try {
-    hits = match(q);
+    hits = match(q, isGuest() ? await d.guestInformationRows() : undefined);
     if (d?.searchReceptionRecords) {
       const initial = hits.map(row => ({ row }));
       hits = (await d.searchReceptionRecords(initial, q)).map(result => result.row);
     }
   } catch (e) { console.warn('[info robot] search', e); }
-  loadSent(); // your sent requests (small, chat database)
+  if (!isGuest()) loadSent(); // your sent requests (small, chat database)
   await new Promise((ok) => setTimeout(ok, Math.max(0, 1150 - (Date.now() - t0))));
   bot.classList.remove('look'); try { window.ibaOfficeKioskBusy = false; } catch (_) {}
+  if (req !== referenceRequest || el.hidden) { searching = false; return; }
   st.hits = hits;
   const cnt = {}; hits.forEach((r) => { const v = info(r).vendor || '(no vendor)'; cnt[v] = (cnt[v] || 0) + 1; });
   st.vendors = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).map((v) => [v, cnt[v]]);
@@ -270,7 +275,7 @@ function inDept(id, older) {
 function paint() {
   const left = el.querySelector('.oi-left');
   const vend = el.querySelector('.oi-vend');
-  if (!st.hits.length) { setStatus(''); vend.innerHTML = ''; left.innerHTML = `<p class="oi-empty">I found nothing for "<b>${esc(st.q)}</b>" in the cabinets. Try part of the name, a PO number or "site 175".</p>`; return; }
+  if (!st.hits.length) { setStatus('No matching records found.'); vend.innerHTML = ''; left.replaceChildren(); return; }
   vend.innerHTML = st.vendors.length > 1 ? `<button type="button" data-v=""${st.vendor ? '' : ' class="on"'}>All (${st.hits.length})</button>` + st.vendors.slice(0, 8).map(([v, n]) => `<button type="button" data-v="${esc(v)}"${st.vendor === v ? ' class="on"' : ''}>${esc(v)} (${n})</button>`).join('') : '';
   const found = DEPTS.filter((x) => inDept(x.id).length);
   const oldAcc = inDept('acc', true);
@@ -323,8 +328,8 @@ function rowHtml(r, i) {
       <small>QAR ${esc(money(r.invValue))} · ${esc(pi.vendor || '')}${pi.site ? ' · site ' + esc(pi.site) : ''} · with ${esc(who || 'nobody')} · ${esc(fmt(when(r)))}</small></div>
     <div class="oi-acts">${[['INV', r.invName], ['SRV', r.srvName]].filter(([kind, name]) => kind === "INV" || hasName(name)).map(([kind, name]) => `<button type="button" class="pdf" data-pv="${kind}" data-i="${i}"${hasName(name) ? '' : ' disabled title="No invoice scan"'}>${kind}</button>`).join('')}
 <button type="button" class="pdf" data-pv="LPO" data-i="${i}" title="The LPO of PO ${esc(r.po)}">LPO</button>
-      <button type="button" class="ask" data-ask="remind" data-i="${i}"${canAsk ? '' : ` disabled title="${esc(noAsk)}"`}>Remind</button><button type="button" class="now" data-ask="now" data-i="${i}"${canAsk ? '' : ` disabled title="${esc(noAsk)}"`}>Do this now</button>
-      ${r.job ? '' : `<button type="button" data-open="${i}" title="Invoice Records with this PO">Open</button>`}</div>${form}</div>`;
+      ${isGuest() ? '' : `      <button type="button" class="ask" data-ask="remind" data-i="${i}"${canAsk ? '' : ` disabled title="${esc(noAsk)}"`}>Remind</button><button type="button" class="now" data-ask="now" data-i="${i}"${canAsk ? '' : ` disabled title="${esc(noAsk)}"`}>Do this now</button>
+      ${r.job ? '' : `<button type="button" data-open="${i}" title="Invoice Records with this PO">Open</button>`}`}</div>${form}</div>`;
 }
 let lastFilter = '';
 function paintList(filter) {
@@ -379,10 +384,10 @@ function onClick(e) {
     return paint();
   }
   if (b.hasAttribute('data-cancel')) { st.ask = null; return paintList(lastFilter); }
-  if (b.hasAttribute('data-send')) return send(+b.getAttribute('data-send'));
+  if (!isGuest() && b.hasAttribute('data-send')) return send(+b.getAttribute('data-send'));
   const i = b.hasAttribute('data-i') ? +b.getAttribute('data-i') : b.hasAttribute('data-open') ? +b.getAttribute('data-open') : -1;
   const r = i >= 0 ? curList()[i] : null; if (!r) return;
-  if (b.hasAttribute('data-open')) { const d = D(); close(); if (d && d.openRecords) d.openRecords(r.po); return; }
+  if (!isGuest() && b.hasAttribute('data-open')) { const d = D(); close(); if (d && d.openRecords) d.openRecords(r.po); return; }
   if (b.dataset.pv) {
     const P = window.ibaPdfPanel; const pi = info(r);
     const name = b.dataset.pv === 'INV' ? r.invName : b.dataset.pv === 'SRV' ? r.srvName : '';
@@ -390,7 +395,7 @@ function onClick(e) {
     if (P) P.open({ kind: b.dataset.pv, name, po: r.po, site: pi.site, invEntryID: r.invEntryID || '', title: `${b.dataset.pv} · PO ${r.po}${r.invNumber ? ' · ' + r.invNumber : ''}` });
     return;
   }
-  if (b.dataset.ask) { st.ask = st.ask && st.ask.i === i && st.ask.kind === b.dataset.ask ? null : { i, kind: b.dataset.ask }; st.msg = ''; paintList(lastFilter); const t = el.querySelector('.oi-form textarea'); if (t) t.focus(); }
+  if (!isGuest() && b.dataset.ask) { st.ask = st.ask && st.ask.i === i && st.ask.kind === b.dataset.ask ? null : { i, kind: b.dataset.ask }; st.msg = ''; paintList(lastFilter); const t = el.querySelector('.oi-form textarea'); if (t) t.focus(); }
 }
 
 const EMPTY = '<p class="oi-empty">Type a vendor and press Search. I look in every cabinet and put a folder on the desk for each department that has it.</p>';
@@ -438,6 +443,7 @@ function gMatch(x, q) { return [x.po, x.ref, x.vendor, x.site, x.status, x.atten
 async function guestSearch(q) {
   if (searching) return; searching = true;
   q = q.trim().replace(/[?!.]+$/, ''); const req = ++referenceRequest;
+  window.ibaPdfPanel?.close();
   const bot = el.querySelector('.oi-bot'), left = el.querySelector('.oi-left');
   bot.classList.add('look'); setStatus('Searching records…'); el.querySelector('.oi-vend').innerHTML = '';
   paintCabinetScan(left, ['Reception', 'QS / Site', 'Management', 'Finance', 'Accounts', 'My tasks', 'Material']);
@@ -445,7 +451,7 @@ async function guestSearch(q) {
   let work = null, track = null, mat = null;
   await Promise.all([
     (async () => { try { work = window.ibaMyWork ? await window.ibaMyWork(4000) : null; } catch (e) { console.warn('[info guest] my work', e); } })(),
-    (async () => { if (trf || !window.ibaTrack) return; try { track = await window.ibaTrack.search(digits ? { po: q } : { vendor: q }); } catch (e) { track = { mode: 'error', message: 'The site search failed. Try again.' }; console.warn('[info guest] track', e); } })(),
+    (async () => { if (trf || !window.ibaTrack) return; try { track = await window.ibaTrack.search({ ...(digits ? { po: q } : { vendor: q }), documentPreview: true }); } catch (e) { track = { mode: 'error', message: 'The site search failed. Try again.' }; console.warn('[info guest] track', e); } })(),
     (async () => { if (!trf && !/^(vehicle|plate|material|item|stock)\b/i.test(q)) return; try { mat = await window.ibaOfficeMaterialSearch(referenceTerm(q), trf); } catch (e) { mat = { error: 'Material Stock search failed.' }; } })(),
   ]);
   await new Promise((ok) => setTimeout(ok, Math.max(0, 900 - (Date.now() - t0))));
@@ -470,7 +476,7 @@ async function guestSearch(q) {
           const summary = [item.status, item.with ? 'with ' + item.with : '', item.since ? 'since ' + item.since : '', item.value ? 'QAR ' + item.value : ''];
           const label = item.kind === 'invoice' ? 'Invoice ' + (item.invoice_no || '') : (item.label || item.status || 'New entry');
           return '<li><div><b>' + esc(label) + '</b><small>' + summary.filter(Boolean).map(esc).join(' · ') + '</small></div>' +
-            (item.pdf ? '<button type="button" data-g-pdf="' + pi + ':' + index + '">INV</button>' : '') + '</li>';
+            (item.kind === 'invoice' ? guestDocumentButtons(item, pi, index) : '') + '</li>';
         }).join('');
     }).join('');
     if (count) guestFolders.push({ ...dept, name: dept.id === 'me' ? 'Finance' : dept.name, count, html });
@@ -496,9 +502,17 @@ async function guestSearch(q) {
     setStatus(suggestions.length ? '' : (track?.mode === 'error' || mat?.error ? 'Search unavailable. Try again.' : 'No matching records found.'));
   }
 }
+function guestDocumentButtons(item, poIndex, itemIndex) {
+  const key = poIndex + ':' + itemIndex;
+  return [['INV', hasName(item.invName)], ['SRV', hasName(item.srvName)], ['LPO', true]].map(([kind, available]) =>
+    '<button type="button" data-g-pdf="' + key + '" data-g-kind="' + kind + '"' +
+    (available ? '' : ' disabled title="No scan available"') + '>' + kind + '</button>'
+  ).join('');
+}
 function guestClick(e) {
   const b = e.target.closest('[data-g-folder],[data-g-task],[data-g-job],[data-g-vendor],[data-g-pdf]'); if (!b) return false;
   if (b.hasAttribute('data-g-folder')) {
+    window.ibaPdfPanel?.close();
     const selected = b.dataset.gFolder;
     const previous = el.querySelector('.oi-folder-selected b')?.textContent;
     paintGuestFolders(selected);
@@ -510,7 +524,20 @@ function guestClick(e) {
   if (b.dataset.gVendor) { el.querySelector('form input').value = b.dataset.gVendor; guestSearch(b.dataset.gVendor); return true; }
   if (b.dataset.gTask) { const x = gTasks[+b.dataset.gTask]; if (x && window.ibaTaskActions) { close(); try { window.ibaOffice && window.ibaOffice.close && window.ibaOffice.close(); } catch (_) {} window.ibaTaskActions.open({ key: x.key, po: x.po, ref: x.ref, kind: x.kind, status: x.status }); } return true; }
   if (b.dataset.gJob) { close(); try { window.ibaOffice && window.ibaOffice.close && window.ibaOffice.close(); } catch (_) {} if (window.ibaTaskActions && window.ibaTaskActions.openJob) window.ibaTaskActions.openJob(b.dataset.gJob); return true; }
-  if (b.dataset.gPdf) { const [pi, ii] = b.dataset.gPdf.split(':').map(Number); const p = gPos[pi], it = p && p.items[ii]; if (it && it.pdf) window.open(it.pdf, '_blank', 'noopener'); return true; }
+  if (b.dataset.gPdf) {
+    const [poIndex, itemIndex] = b.dataset.gPdf.split(':').map(Number);
+    const po = gPos[poIndex], item = po?.items[itemIndex], kind = b.dataset.gKind;
+    if (b.disabled || !item || !['INV', 'SRV', 'LPO'].includes(kind)) return true;
+    const name = kind === 'INV' ? item.invName : kind === 'SRV' ? item.srvName : '';
+    if (kind !== 'LPO' && !hasName(name)) return true;
+    if (!window.ibaPdfPanel) { setStatus('PDF preview is unavailable. Reload and try again.'); return true; }
+    window.ibaPdfPanel.open({
+      kind, name, po: po.po, site: po.site, invEntryID: item.invEntryID || '',
+      url: kind === 'INV' ? item.pdf : kind === 'SRV' ? item.srv : '',
+      title: kind + ' · PO ' + po.po + (item.invoice_no ? ' · ' + item.invoice_no : '')
+    });
+    return true;
+  }
   return false;
 }
 function guestBuild() {
@@ -520,14 +547,25 @@ function guestBuild() {
     el.dataset.guest = '1';
     el.querySelector('.oi-t span').textContent = 'Search invoice or material records.';
     el.querySelector('form input').placeholder = 'Vendor, PO number or TRF-1295';
+    const sign = document.createElement('button');
+    sign.type = 'button';
+    sign.textContent = 'IBA sign-in';
+    sign.addEventListener('click', async () => {
+      try {
+        await window.ibaInformationAccess?.signIn();
+        const q = el.querySelector('form input').value.trim();
+        if (q) search(q);
+      } catch (_) { setStatus('Could not sign in. Try again.'); }
+    });
+    el.querySelector('form').append(sign);
     el.querySelector('.oi-left').innerHTML = '<p class="oi-empty">Type a vendor, PO number or transfer reference and press Search.</p>';
     el.addEventListener('click', (e) => { if (guestClick(e)) e.stopImmediatePropagation(); }, true);
-    el.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); e.stopImmediatePropagation(); const q = el.querySelector('form input').value.trim(); if (q) guestSearch(q); }, true);
+    el.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); e.stopImmediatePropagation(); const q = el.querySelector('form input').value.trim(); if (q) search(q); }, true);
   }
   return true;
 }
 function open(q) {
-  if (isGuest()) { if (!guestBuild()) return; el.hidden = false; const inp = el.querySelector('form input'); if (q) { inp.value = q; guestSearch(q); } setTimeout(() => { try { inp.focus(); inp.select(); } catch (_) {} }, 60); return; }
+  if (isGuest()) { if (!guestBuild()) return; el.hidden = false; const inp = el.querySelector('form input'); if (q) { inp.value = q; search(q); } setTimeout(() => { try { inp.focus(); inp.select(); } catch (_) {} }, 60); return; }
   if (!build()) return; el.hidden = false;
   const inp = el.querySelector('form input');
   if (q) { inp.value = q; search(q); }
