@@ -3,6 +3,15 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 261 (03-Dec-2026)
+  Office chat no longer covers your face (martin).
+  - The chat window opens in the bottom-right corner of the office floor (left of the side panel, above the Command box),
+    not beside the person, so it stays off your avatar. Drag it by its top bar to move it; the place is remembered.
+  - Minimize (–) keeps only the typing line, now sitting just above the Command box (it was hidden behind the 3D floor).
+    The square button opens the whole conversation again (that button did nothing before). Remembered for the next chat.
+  IRIS note: "Live office and characters" (Office chat window section).
+  Not included: phone layout changes, resizing the chat window.
+
 18.0.0 patch 260 (03-Dec-2026)
   Share to WhatsApp (Irwin / Super Admin): a picture of where an invoice is now, for a site engineer who asks
   "what happened to invoice 123 / PO 12456?".

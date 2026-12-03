@@ -4045,15 +4045,26 @@ function ocRender() {
   if (OC.win) { OC.win.remove(); OC.win = null; } const old = Q('.iba-oc-bar'); if (old) old.remove();
   if (OC.tucked) { // B: one slim typing line above the Command box
     const bar = document.createElement('div'); bar.className = 'iba-oc-bar' + (OC.pub ? ' pub' : '');
-    bar.innerHTML = `<span class="iba-oc-face">${ocFace(OC.pub ? null : OC.with)}</span>${ocSwitch()}${ocInput('iba-oc-f')}<button type="button" data-oc="open" title="Show the conversation">▴</button><button type="button" data-oc="x" title="Close the chat">✕</button>`;
-    Q('.iba-off-stagewrap').insertBefore(bar, Q('.iba-off-cmd')); ocBind(bar); ocPills(); return; }
+    bar.innerHTML = `<span class="iba-oc-face">${ocFace(OC.pub ? null : OC.with)}</span>${ocSwitch()}${ocInput('iba-oc-f')}<button type="button" data-oc="open" title="Show the whole conversation">▢</button><button type="button" data-oc="x" title="Close the chat">✕</button>`;
+    Q('.iba-off-stagewrap').insertBefore(bar, Q('.iba-off-cmd')); ocBind(bar); ocPills(); ocBarPlace(bar); return; }
   const w = document.createElement('div'); w.className = 'iba-oc-win' + (OC.pub ? ' pub' : ''); w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Chat with ' + ocTitle());
-  w.innerHTML = `<header><span class="iba-oc-face">${ocFace(OC.pub ? null : OC.with)}</span><b>${esc(ocTitle())}</b>${ocSwitch()}<button type="button" data-oc="tuck" title="Tuck away: keep typing in one line, replies pop up over their head">▾</button><button type="button" data-oc="x" title="Close">✕</button></header>
+  w.innerHTML = `<header><span class="iba-oc-face">${ocFace(OC.pub ? null : OC.with)}</span><b>${esc(ocTitle())}</b>${ocSwitch()}<button type="button" data-oc="tuck" title="Minimize: keep only the typing line, replies pop up over their head">–</button><button type="button" data-oc="x" title="Close">✕</button></header>
     <div class="iba-oc-body"></div>${ocInput('iba-oc-f')}<footer>${OC.with && !OC.pub ? '<button type="button" data-oc="full">Open in Messages</button>' : ''}<span class="iba-oc-left"></span></footer>`;
-  const hb = host.getBoundingClientRect(); const W0 = 300, H0 = 330; let x = 16, y = 16;
-  if (OC.at) { x = OC.at[0] - hb.left + 70; y = OC.at[1] - hb.top - 120; if (x + W0 > hb.width - 8) x = OC.at[0] - hb.left - W0 - 70; }
-  w.style.left = Math.max(8, Math.min(hb.width - W0 - 8, x)) + 'px'; w.style.top = Math.max(8, Math.min(hb.height - H0 - 8, y)) + 'px';
-  host.appendChild(w); OC.win = w; ocBind(w); ocPaint(); ocLeft(); setTimeout(() => { const i = w.querySelector('input'); if (i) i.focus(); }, 30);
+  // p261 (martin): the window covered his face when it opened beside the person. It now docks in the
+  // bottom-right corner (the camera keeps the avatar in the middle), and stays where he drags it.
+  const hb = host.getBoundingClientRect(); const W0 = 300, H0 = 330; const pos = ocPref('pos');
+  const free = ocFree(hb); // the open floor: left of the side panel, above the Command box
+  let x = free.r - W0 - 12, y = free.b - H0 - 10;
+  if (pos && isFinite(pos.rx) && isFinite(pos.ry)) { x = pos.rx * (hb.width - W0); y = pos.ry * (hb.height - H0); }
+  const fit = () => { x = Math.max(8, Math.min(hb.width - W0 - 8, x)); y = Math.max(8, Math.min(hb.height - H0 - 8, y)); w.style.left = x + 'px'; w.style.top = y + 'px'; };
+  fit(); host.appendChild(w); OC.win = w; ocBind(w);
+  const hd = w.querySelector('header'); hd.title = 'Drag to move the chat';
+  hd.addEventListener('pointerdown', (e) => { if (e.button !== 0 || e.target.closest('button')) return; e.preventDefault(); e.stopPropagation();
+    const sx = e.clientX - x, sy = e.clientY - y; hd.setPointerCapture(e.pointerId); w.classList.add('moving');
+    const mv = (ev) => { x = ev.clientX - sx; y = ev.clientY - sy; fit(); };
+    const up = () => { hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); hd.removeEventListener('pointercancel', up); w.classList.remove('moving');
+      ocPref('pos', { rx: x / Math.max(1, hb.width - W0), ry: y / Math.max(1, hb.height - H0) }); };
+    hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up); }); ocPaint(); ocLeft(); setTimeout(() => { const i = w.querySelector('input'); if (i) i.focus(); }, 30);
 }
 function ocLeft() { const a = ocApi(); const el = OC.win && OC.win.querySelector('.iba-oc-left'); if (el && a) { const k = OC.pub ? 'u' : 'p'; el.textContent = a.capLeft(k) + ' of ' + a.caps[k] + ' left today'; } }
 async function ocSend(text) {
@@ -4067,7 +4078,9 @@ async function ocSend(text) {
 }
 function ocBind(el) {
   el.addEventListener('click', (e) => { const b = e.target.closest('[data-oc]'); if (!b) return; const k = b.dataset.oc;
-    if (k === 'x') return ocClose(); if (k === 'tuck') { OC.tucked = true; OC.mode = 'cmd'; return ocRender(); } // the slim line types the chat; the Command box goes back to commands if (k === 'open') { OC.tucked = false; return ocRender(); }
+    if (k === 'x') return ocClose();
+    if (k === 'tuck') { OC.tucked = true; OC.mode = 'cmd'; ocPref('min', true); return ocRender(); } // the slim line types the chat; the Command box goes back to commands
+    if (k === 'open') { OC.tucked = false; ocPref('min', false); OC.mode = OC.pub ? 'pub' : 'dm'; return ocRender(); }
     if (k === 'full') { const p = OC.with; ocClose(); return chatWith(p); }
     if (k === 'pub' || k === 'priv') { if (k === 'priv' && !OC.with) return; OC.pub = k === 'pub'; if (!OC.tucked) OC.mode = OC.pub ? 'pub' : 'dm'; if (OC.pub) ocWatchPublic(); return ocRender(); } });
   const f = el.querySelector('.iba-oc-f'); if (!f) return; const i = f.querySelector('input'), c = f.querySelector('small');
@@ -4077,11 +4090,29 @@ function ocBind(el) {
 }
 function ocOpen(p, pub, at) {
   if (!ocApi()) { log('The chat is not loaded on this page.'); return; }
-  OC.at = at || OC.at; OC.tucked = false;
+  OC.at = at || OC.at; OC.tucked = !!ocPref('min'); // p261: opens minimized if he left it minimized last time
   if (p && !p.me && p.key != null) { if (!OC.with || String(OC.with.key) !== String(p.key)) { OC.with = p; ocWatchThread(); } OC.pub = !!pub; }
   else OC.pub = true;
-  OC.mode = OC.pub ? 'pub' : 'dm'; ocWatchPublic(); ocRender();
+  OC.mode = OC.tucked ? 'cmd' : (OC.pub ? 'pub' : 'dm'); ocWatchPublic(); ocRender();
+  if (OC.tucked) setTimeout(() => { const i = Q('.iba-oc-bar input'); if (i) i.focus(); }, 30);
 }
+// p261: the stage runs under the side panel and the Command box, so keep the chat out of both
+function ocFree(hb) { let r = hb.width, b = hb.height;
+  const side = Q('.iba-off-side'), cmd = Q('.iba-off-cmd');
+  if (side && side.offsetParent) { const sr = side.getBoundingClientRect(); if (sr.width && sr.left > hb.left + 200 && sr.left < hb.right) r = sr.left - hb.left; }
+  if (cmd) { const cr = cmd.getBoundingClientRect(); if (cr.height && cr.top > hb.top + 200 && cr.top < hb.bottom) b = cr.top - hb.top; }
+  return { r, b }; }
+// p261: the minimized typing line sits just above the Command box (the real office floats the box over the stage)
+function ocBarPlace(bar) { const cmd = Q('.iba-off-cmd'); if (!bar || !cmd || !bar.isConnected) return;
+  if (getComputedStyle(cmd).position !== 'absolute') { bar.classList.remove('float'); return; }
+  bar.classList.add('float'); const pr = bar.parentElement.getBoundingClientRect(), cr = cmd.getBoundingClientRect();
+  let l = cr.left; const z = Q('.iba-real-zoom'); // keep the view buttons (Overview, Walking-in, +/-) clear
+  if (z && z.offsetParent) { const zr = z.getBoundingClientRect(); if (zr.bottom > cr.top - 52 && zr.top < cr.top) l = Math.max(l, zr.right + 10); }
+  bar.style.left = (l - pr.left) + 'px'; bar.style.width = Math.max(260, Math.min(620, cr.right - l)) + 'px'; bar.style.bottom = (pr.bottom - cr.top + 6) + 'px'; }
+window.addEventListener('resize', () => ocBarPlace(Q('.iba-oc-bar')));
+// p261: chat window place + minimized, remembered on this PC
+function ocPref(k, v) { const K = 'iba-office-chat-v1'; let o = {}; try { o = JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch (_) {}
+  if (arguments.length < 2) return o[k]; o[k] = v; try { localStorage.setItem(K, JSON.stringify(o)); } catch (_) {} return v; }
 function ocClose() { if (OC.win) OC.win.remove(); OC.win = null; const bar = Q('.iba-oc-bar'); if (bar) bar.remove(); OC.tucked = false; const a = ocApi(); if (a && OC.with) a.typingStop(ocTid()); ocStopThread(); OC.with = null; OC.pub = false; OC.mode = 'cmd'; ocPills(); }
 // the Command box: Command / 🔒 Private / 📢 Public pills
 function ocPills() {
