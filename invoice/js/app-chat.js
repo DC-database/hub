@@ -615,7 +615,7 @@ function dmSetChatHeader() {
         const ok = /^[^\s@]+@iba\.com\.qa$/i.test(email);
         voice.disabled = !dmState.toKey || dmState.toKey === dmState.userKey || !ok;
         voice.title = ok ? 'Teams call' : (dmState.toKey ? 'No IBA email for this person, so Teams cannot call them' : 'Teams call');
-        voice.onclick = () => { if (ok) window.open('https://teams.microsoft.com/l/call/0/0?users=' + encodeURIComponent(email), '_blank', 'noopener'); };
+        voice.onclick = () => { if (!ok) return; if (window.ibaTeamsCall) window.ibaTeamsCall(email); else window.location.href = 'msteams:/l/call/0/0?users=' + encodeURIComponent(email); }; // p269: Teams app directly
     }
 
     if (!dmState.toKey) {

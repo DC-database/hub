@@ -1,3 +1,12 @@
+18.0.0 patch 269 - 03-Dec-2026
+  - IRIS file results (Search SharePoint, chosen files): PDFs open in the same wide viewer as INV / SRV / LPO.
+  - IRIS file searches use the same "Looking up" orb animation; "Looking up…" no longer sticks after "Open documents".
+  - The hidden file inputs no longer show next to Choose files / Choose folder.
+  - AI Office chat: 📞 Teams call button (private chat, window + minimized line). Calls open the Teams app directly
+    (msteams: link), Teams web page only if the app is missing. Messages Call button uses the same.
+  IRIS note: "PDF folders and naming", "Live office and characters".
+  Not included: calls inside the IBA page (Teams runs the call), robot (next week).
+
 18.0.0 patch 268 - 03-Dec-2026
   PDF preview from SharePoint, SharePoint search in IRIS, Teams call (martin).
   - INV / SRV / LPO preview without a local folder: when there is no print helper and no allowed DC Files folder, the

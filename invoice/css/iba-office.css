@@ -832,3 +832,15 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-office .iba-oc-win.moving header{cursor:grabbing}
 #iba-office .iba-oc-win header>button[data-oc="tuck"]{font-size:16px;line-height:1}
 #iba-office .iba-oc-bar.float{position:absolute;z-index:7;margin:0;box-shadow:0 6px 18px rgba(0,0,0,.35);background:rgba(12,21,29,.86)}
+
+/* 18.0.0 patch 269: the real file inputs stay hidden behind the Choose files / Choose folder buttons (line 505 showed them) */
+#iba-office-iris-workspace .iba-iris-inputs input[type=file][hidden]{display:none!important}
+#iba-office-iris-workspace .iba-iris-inputs>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+#iba-office-iris-workspace .iba-iris-inputs label{grid-column:1/-1}
+/* p269: in the wide viewer the file list fills the left card; the small inline preview is not used for PDFs */
+#iba-office-iris-workspace[data-iris-stage="preview"] .iba-iris-browser{grid-template-columns:1fr}
+#iba-office-iris-workspace[data-iris-stage="preview"] .iba-iris-browser>section{display:none}
+#iba-office .iba-oc-bar.float{overflow:hidden}
+#iba-office .iba-oc-bar .iba-oc-f{min-width:0;flex:1 1 auto}
+#iba-office .iba-oc-bar .iba-oc-f input{min-width:0;width:100%}
+#iba-office .iba-oc-bar>button[data-oc="call"],#iba-office .iba-oc-win header>button[data-oc="call"]{background:rgba(63,209,193,.22)}

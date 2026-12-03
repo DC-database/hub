@@ -2407,6 +2407,7 @@ function irisV2(dialog) {
   paintActs();
   const orb = irisOrb(stage.querySelector('canvas')); let speakT = 0, lastQ = '';
   const asked = (q) => { q = String(q || '').trim(); if (!q) return; lastQ = q; paintActs(irisAct(q)); };
+  dialog.__irisTopic = (q) => { lastQ = String(q || '').trim(); }; // p269: file searches show their own words while the orb looks
   dialog.querySelector('.iba-iris-ask')?.addEventListener('submit', () => asked(dialog.querySelector('.iba-iris-ask input')?.value), true);
   dialog.__irisAsked = asked;
   const sync = () => {
@@ -2419,12 +2420,14 @@ function irisV2(dialog) {
     }
     if (busy) { orb.set('think'); said.textContent = lastQ ? 'Looking up “' + lastQ + '”…' : 'Looking…'; return; }
     const n = dialog.querySelector('[data-count]'); if (st !== 'search' && n && n.textContent && lastQ) said.textContent = n.textContent + ' for “' + lastQ + '”.';
+    else if (/^Looking/.test(said.textContent)) said.textContent = dialog.querySelector('.iba-iris-tools:not([hidden])[open]') ? 'Files and reports are open below.' : 'Done.'; // p269: never stays on "Looking up…"
     orb.set('speak'); clearTimeout(speakT); speakT = setTimeout(() => orb.set('idle'), 1800);
   };
   const observer = new MutationObserver(sync);
   observer.observe(dialog, { attributes: true, attributeFilter: ['data-iris-busy', 'data-iris-stage'] });
   const ans = dialog.querySelector('.iba-iris-answer');
   if (ans) observer.observe(ans, { childList: true });
+  const askBox = dialog.querySelector('.iba-iris-ask'); if (askBox) observer.observe(askBox, { attributes: true, attributeFilter: ['aria-busy'] }); // p269: "Looking up…" never sticks
   dialog.dataset.irisOrb = 'big';
   dialog.addEventListener('close', () => {
     observer.disconnect();
@@ -2587,11 +2590,29 @@ function openIrisWorkspace(initialQuestion = '') {
     previewUrl = '';
   }
   async function previewFile(file) {
+    if (/\.pdf$/i.test(file.name) && window.ibaPdfPanel?.previewLocal && file.size <= 50 * 1024 * 1024) { // p269 (martin): the same wide viewer as INV / SRV / LPO
+      clearPreview();
+      const box = dialog.querySelector('[data-invoice-viewer]');
+      resultsList.querySelector('[aria-current="true"]')?.removeAttribute('aria-current');
+      window.ibaPdfPanel.close(); box.replaceChildren(); dialog.dataset.irisStage = 'preview';
+      const head = document.createElement('h3'); head.textContent = file.name;
+      const back = document.createElement('button'); back.type = 'button'; back.className = 'iba-iris-back-results'; back.textContent = 'Back to files';
+      back.addEventListener('click', () => { window.ibaPdfPanel.close(); dialog.dataset.irisStage = 'search'; });
+      const meta = document.createElement('p'); const where = pathOf(file); meta.textContent = (file.__sp ? 'SharePoint · ' : 'This PC · ') + (where.includes('/') ? where.slice(0, where.lastIndexOf('/')) : 'Selected files');
+      const tabs = document.createElement('div'); tabs.className = 'iba-iris-shortcuts iba-iris-pdf-tabs';
+      const host = document.createElement('div'); host.className = 'iba-iris-invoice-paper';
+      const fit = document.createElement('button'); fit.type = 'button'; fit.className = 'iba-iris-fit'; fit.textContent = 'Fit width';
+      fit.addEventListener('click', () => { const wide = host.classList.toggle('is-wide'); fit.textContent = wide ? 'Fit page' : 'Fit width'; });
+      tabs.append(fit); box.append(back, head, meta, tabs, host);
+      const src = file;
+      window.ibaPdfPanel.previewLocal({ host, title: file.name, where: (file.__sp ? 'SharePoint · ' : '') + where },
+        async () => src.__sp ? window.ibaM365.download(src.__sp) : new Uint8Array(await src.arrayBuffer()));
+      return;
+    }
     if (file && file.__sp) { // p268: a SharePoint search result: read that one file from Microsoft 365, then preview it the same way
       clearPreview(); const v = previewVersion; preview.textContent = 'Reading ' + file.name + ' from SharePoint…';
       try { const bytes = await window.ibaM365.download(file.__sp); if (v !== previewVersion || !dialog.open) return;
-        const ext = file.name.split('.').pop().toLowerCase();
-        file = new File([bytes], file.name, { type: ext === 'pdf' ? 'application/pdf' : '' }); }
+        file = new File([bytes], file.name); }
       catch (error) { if (v === previewVersion && dialog.open) preview.textContent = error.message || String(error); return; }
     }
     clearPreview();
@@ -2676,7 +2697,8 @@ function openIrisWorkspace(initialQuestion = '') {
     try {
       if (!M.has()) { status.textContent = 'Signing in with Microsoft 365…'; await M.signIn(); }
       status.textContent = 'Searching SharePoint for "' + q + '"…';
-      const hits = await M.searchAll(q, link);
+      dialog.__irisTopic?.(q); dialog.dataset.irisStage = 'search'; dialog.dataset.irisBusy = 'true'; // p269: same scan animation as the invoice search
+      let hits; try { hits = await M.searchAll(q, link); } finally { delete dialog.dataset.irisBusy; }
       if (!dialog.open) return;
       const list = hits.map((h) => ({ name: h.name, size: h.size, webkitRelativePath: M.folderOf(h.webUrl) + '/' + h.name, __sp: h }));
       showFileResults(list);
@@ -2732,6 +2754,7 @@ function openIrisWorkspace(initialQuestion = '') {
     if (activeReview) return;
     const scan = new AbortController();
     activeReview = scan;
+    dialog.__irisTopic?.(phrase || (drawingMode ? 'drawing revisions' : 'your files')); dialog.dataset.irisStage = 'search'; dialog.dataset.irisBusy = 'true'; // p269: same scan animation
     const found = new Set(terms.length ? named : files);
     showFileResults(drawingMode ? [] : [...found].slice(0, 250));
     const candidates = files.filter(file => drawingMode ? /\.pdf$/i.test(file.name) : /\.(pdf|csv|txt)$/i.test(file.name));
@@ -2812,6 +2835,7 @@ function openIrisWorkspace(initialQuestion = '') {
       status.textContent = (scan.signal.aborted ? 'Scan stopped. ' : '') +
         (drawingMode ? 'Drawing register ready. Select a PDF to verify the source.' : countText) + limit + scope + incomplete;
     } finally {
+      delete dialog.dataset.irisBusy;
       activeReview = null;
       stopReview.hidden = true;
       for (const input of [filesInput, folderInput, pickFiles, pickFolder, query]) input.disabled = false;
@@ -4192,10 +4216,10 @@ function ocRender() {
   if (OC.win) { OC.win.remove(); OC.win = null; } const old = Q('.iba-oc-bar'); if (old) old.remove();
   if (OC.tucked) { // B: one slim typing line above the Command box
     const bar = document.createElement('div'); bar.className = 'iba-oc-bar' + (OC.pub ? ' pub' : '');
-    bar.innerHTML = `<span class="iba-oc-face">${ocFace(OC.pub ? null : OC.with)}</span>${ocSwitch()}${ocInput('iba-oc-f')}<button type="button" data-oc="open" title="Show the whole conversation">▢</button><button type="button" data-oc="x" title="Close the chat">✕</button>`;
+    bar.innerHTML = `<span class="iba-oc-face">${ocFace(OC.pub ? null : OC.with)}</span>${ocSwitch()}${ocInput('iba-oc-f')}${ocTeams() ? '<button type="button" data-oc="call" title="Teams call">📞</button>' : ''}<button type="button" data-oc="open" title="Show the whole conversation">▢</button><button type="button" data-oc="x" title="Close the chat">✕</button>`;
     Q('.iba-off-stagewrap').insertBefore(bar, Q('.iba-off-cmd')); ocBind(bar); ocPills(); ocBarPlace(bar); return; }
   const w = document.createElement('div'); w.className = 'iba-oc-win' + (OC.pub ? ' pub' : ''); w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Chat with ' + ocTitle());
-  w.innerHTML = `<header><span class="iba-oc-face">${ocFace(OC.pub ? null : OC.with)}</span><b>${esc(ocTitle())}</b>${ocSwitch()}<button type="button" data-oc="tuck" title="Minimize: keep only the typing line, replies pop up over their head">–</button><button type="button" data-oc="x" title="Close">✕</button></header>
+  w.innerHTML = `<header><span class="iba-oc-face">${ocFace(OC.pub ? null : OC.with)}</span><b>${esc(ocTitle())}</b>${ocSwitch()}${ocTeams() ? '<button type="button" data-oc="call" title="Teams call">📞</button>' : ''}<button type="button" data-oc="tuck" title="Minimize: keep only the typing line, replies pop up over their head">–</button><button type="button" data-oc="x" title="Close">✕</button></header>
     <div class="iba-oc-body"></div>${ocInput('iba-oc-f')}<footer>${OC.with && !OC.pub ? '<button type="button" data-oc="full">Open in Messages</button>' : ''}<span class="iba-oc-left"></span></footer>`;
   // p261 (martin): the window covered his face when it opened beside the person. It now docks in the
   // bottom-right corner (the camera keeps the avatar in the middle), and stays where he drags it.
@@ -4226,6 +4250,7 @@ async function ocSend(text) {
 function ocBind(el) {
   el.addEventListener('click', (e) => { const b = e.target.closest('[data-oc]'); if (!b) return; const k = b.dataset.oc;
     if (k === 'x') return ocClose();
+    if (k === 'call') { const m = ocTeams(); if (m) ibaTeamsCall(m); return; } // p269
     if (k === 'tuck') { OC.tucked = true; OC.mode = 'cmd'; ocPref('min', true); return ocRender(); } // the slim line types the chat; the Command box goes back to commands
     if (k === 'open') { OC.tucked = false; ocPref('min', false); OC.mode = OC.pub ? 'pub' : 'dm'; return ocRender(); }
     if (k === 'full') { const p = OC.with; ocClose(); return chatWith(p); }
@@ -4257,6 +4282,20 @@ function ocBarPlace(bar) { const cmd = Q('.iba-off-cmd'); if (!bar || !cmd || !b
   if (z && z.offsetParent) { const zr = z.getBoundingClientRect(); if (zr.bottom > cr.top - 52 && zr.top < cr.top) l = Math.max(l, zr.right + 10); }
   bar.style.left = (l - pr.left) + 'px'; bar.style.width = Math.max(260, Math.min(620, cr.right - l)) + 'px'; bar.style.bottom = (pr.bottom - cr.top + 6) + 'px'; }
 window.addEventListener('resize', () => ocBarPlace(Q('.iba-oc-bar')));
+// p269 (martin): start the call straight in the Teams app (msteams: link, no browser tab). Chrome asks once
+// "Open Microsoft Teams?" - tick "Always allow". No Teams app on this PC: the Teams web page opens instead.
+function ibaTeamsCall(m) {
+  const web = 'https://teams.microsoft.com/l/call/0/0?users=' + encodeURIComponent(m);
+  let left = false; const off = () => { left = true; }; window.addEventListener('blur', off, { once: true });
+  const a = document.createElement('a'); a.href = 'msteams:/l/call/0/0?users=' + encodeURIComponent(m); a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => { window.removeEventListener('blur', off); if (!left && !document.hidden) window.open(web, '_blank', 'noopener'); }, 2500);
+  try { log('Calling in Teams: ' + esc(m)); } catch (_) {}
+}
+window.ibaTeamsCall = ibaTeamsCall;
+// p269 (martin): Teams call from the office chat (private chat only): the person's IBA email from the user list
+function ocTeams() { if (OC.pub || !OC.with || OC.with.key == null) return '';
+  try { const all = typeof getApproversDataSafe === 'function' ? getApproversDataSafe() : {}; const r = all && all[OC.with.key];
+    const m = String((r && r.Email) || '').trim().toLowerCase(); return /^[^\s@]+@iba\.com\.qa$/.test(m) ? m : ''; } catch (_) { return ''; } }
 // p261: chat window place + minimized, remembered on this PC
 function ocPref(k, v) { const K = 'iba-office-chat-v1'; let o = {}; try { o = JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch (_) {}
   if (arguments.length < 2) return o[k]; o[k] = v; try { localStorage.setItem(K, JSON.stringify(o)); } catch (_) {} return v; }
