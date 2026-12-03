@@ -3,6 +3,17 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 259 (03-Dec-2026)
+  New IRIS look (martin approved the "IRIS Command Center" sample): same search, commands and PDF viewer, new screen.
+  - Left rail: today's counts in the cabinets (saved copy, no new Firebase reads), "Talking about" = your last question,
+    "Last asked" = your last 6 questions with time (this browser only).
+  - Middle: the IRIS orb (cyan idle, gold while looking up, green when answering) and one line with what she found;
+    chips Show me my commands / What can I print tomorrow? / Open documents. Results: the orb goes small at the top.
+  - Solid dark panels, no blur (the old IRIS window had blur). Phone / narrow screen: the left rail hides.
+  IRIS note: "AI Office" (IRIS screen paragraph).
+  Not included: Share to WhatsApp (patch 260), voice/mic inside the new window, "Needs your yes" cards (the existing
+  status-change steps stay as they are).
+
 18.0.0 patch 258 (03-Dec-2026)
   Office command bar talks to IRIS (Irwin / Super Admin):
   - PO 12345, 12345, "what happened to PO 12345", "invoice GH-2026-0184", "find site 175", "find Multilink",

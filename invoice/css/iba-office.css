@@ -763,3 +763,46 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 .iba-off-jukebox.is-compact :is(.iba-off-radio,.iba-off-radio-stop){display:none!important}
 /* p252: realistic office - suit colour + beard in Office setup do nothing there (looks are set in Characters) */
 #iba-office.iba-real .iba-off-p input[type=color],#iba-office.iba-real .iba-off-p label{display:none!important}
+
+/* ===== 18.0.0 patch 259: IRIS Command Center look (rail + orb around the same search). Solid panels, no blur. ===== */
+#iba-office #iba-office-iris-workspace.iris-v2{display:grid;grid-template-columns:250px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px;box-sizing:border-box;width:min(1500px,calc(100% - 22px));height:min(92dvh,1000px);max-height:92dvh;padding:12px;overflow:hidden;color:#e8f1fb;background:#070d16;border:1px solid #20344d;border-radius:18px;backdrop-filter:none;box-shadow:0 18px 70px #000a}
+#iba-office #iba-office-iris-workspace.iris-v2 .iba-iris-top{grid-column:1/-1;grid-row:1;background:#0e1826;border-color:#20344d;backdrop-filter:none}
+#iba-office #iba-office-iris-workspace.iris-v2 .iba-iris-top .iba-iris-brand{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:.18em;color:#5fe1f2}
+#iba-office #iba-office-iris-workspace.iris-v2 .iba-iris-ask input{background:#132236;border-color:#2b4a68;border-radius:999px}
+.iris-v2 .iris-rail{grid-column:1;grid-row:2;display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}
+.iris-v2 .iris-rail section{background:#0e1826;border:1px solid #20344d;border-radius:14px;padding:12px}
+.iris-v2 .iris-rail h4{margin:0 0 9px;font:600 10.5px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#6c8098}
+.iris-v2 .iris-counts{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.iris-v2 .iris-counts div{background:#132236;border-radius:10px;padding:8px}
+.iris-v2 .iris-counts b{display:block;font:700 20px "Space Grotesk",Inter,sans-serif;font-variant-numeric:tabular-nums;color:#e8f1fb}
+.iris-v2 .iris-counts .warn b{color:#f2c14e}
+.iris-v2 .iris-counts span{font-size:11.5px;color:#9db0c6}
+.iris-v2 .iris-mem{margin:0;line-height:1.45;color:#e8f1fb;overflow-wrap:anywhere}
+.iris-v2 .iris-acts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.iris-v2 .iris-acts li{display:grid;grid-template-columns:44px 1fr;gap:6px;font-size:12.5px;color:#9db0c6;overflow-wrap:anywhere}
+.iris-v2 .iris-acts time{font:500 11px ui-monospace,monospace;color:#6c8098;padding-top:1px}
+#iba-office #iba-office-iris-workspace.iris-v2 .iris-main{grid-column:2;grid-row:2;min-width:0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px;overflow:hidden}
+#iba-office #iba-office-iris-workspace.iris-v2[data-iris-stage="preview"] .iris-main{grid-template-columns:minmax(275px,35%) minmax(0,1fr)}
+.iris-v2 .iris-stage{grid-column:1/-1;grid-row:1;display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0}
+.iris-v2 .iris-stage canvas{width:min(330px,40vh);height:auto;aspect-ratio:1;max-width:100%}
+.iris-v2 .iris-said{margin:0;max-width:52ch;text-align:center;font:500 16px/1.45 "Space Grotesk",Inter,sans-serif;color:#e8f1fb;text-wrap:balance}
+.iris-v2 .iris-chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.iris-v2 .iris-chips button{border:1px solid #20344d;background:transparent;color:#9db0c6;border-radius:999px;padding:5px 11px;font:500 12px Inter,sans-serif;cursor:pointer}
+.iris-v2 .iris-chips button:hover{border-color:#5fe1f2;color:#5fe1f2}
+.iris-v2[data-iris-orb="small"] .iris-stage{flex-direction:row;justify-content:flex-start;gap:12px;padding:2px 4px}
+.iris-v2[data-iris-orb="small"] .iris-stage canvas{width:54px}
+.iris-v2[data-iris-orb="small"] .iris-said{text-align:left;font-size:14px}
+.iris-v2[data-iris-orb="small"] .iris-chips{display:none}
+#iba-office #iba-office-iris-workspace.iris-v2 .iris-main>.iba-iris-left{grid-column:1;grid-row:2;min-height:0;overflow:auto;background:#0e1826;border:1px solid #20344d;border-radius:14px;padding:12px;backdrop-filter:none}
+#iba-office #iba-office-iris-workspace.iris-v2[data-iris-orb="big"] .iris-main>.iba-iris-left{background:transparent;border-color:transparent}
+#iba-office #iba-office-iris-workspace.iris-v2[data-iris-stage="preview"] .iris-main>.iba-iris-viewer{grid-column:2;grid-row:2;background:#0e1826;border:1px solid #20344d;backdrop-filter:none}
+#iba-office #iba-office-iris-workspace.iris-v2 .iba-iris-network{display:none}
+@media(max-width:860px){
+  #iba-office #iba-office-iris-workspace.iris-v2{grid-template-columns:minmax(0,1fr)}
+  .iris-v2 .iris-rail{display:none}
+  #iba-office #iba-office-iris-workspace.iris-v2 .iris-main{grid-column:1}
+  #iba-office #iba-office-iris-workspace.iris-v2[data-iris-stage="preview"] .iris-main{grid-template-columns:minmax(0,1fr)}
+  #iba-office #iba-office-iris-workspace.iris-v2[data-iris-stage="preview"] .iris-main>.iba-iris-left{display:none}
+  #iba-office #iba-office-iris-workspace.iris-v2[data-iris-stage="preview"] .iris-main>.iba-iris-viewer{grid-column:1}
+}
+.iris-v2 .iris-acts li.none{grid-template-columns:1fr}

@@ -2222,6 +2222,72 @@ function answerOfficeQuestion(question, answer, dialog) {
   }
   if (!shown) text(answer, 'p', 'There are no unprinted locked summaries in this browser.');
 }
+// ==========================================================================
+// 18.0.0 patch 259 (martin approved the "IRIS Command Center" sample): new IRIS look around the same search.
+// Left rail = today's counts (from the saved invoice copy, no new Firebase reads), what IRIS is talking about,
+// her last actions (this browser). Middle = a living orb (idle / thinking / speaking) and one spoken line,
+// shown until results come; results and the PDF viewer then use the space exactly as before.
+// ==========================================================================
+const IRIS_ACTS_KEY = 'iba-iris-acts-v1';
+function irisActs() { try { return JSON.parse(localStorage.getItem(IRIS_ACTS_KEY) || '[]').slice(0, 6); } catch (_) { return []; } }
+function irisAct(text) { const a = irisActs(); a.unshift({ t: Date.now(), x: String(text).slice(0, 90) }); try { localStorage.setItem(IRIS_ACTS_KEY, JSON.stringify(a.slice(0, 6))); } catch (_) {} return a; }
+function irisOrb(canvas) {
+  const g = canvas.getContext('2d'), COL = { idle: [95, 225, 242], think: [242, 193, 78], speak: [111, 227, 166] };
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; let state = 'idle', cur = [...COL.idle], raf = 0, t0 = performance.now(), live = true;
+  function draw(now) {
+    if (!live) return; const t = (now - t0) / 1000, w = canvas.width, c = w / 2, want = COL[state] || COL.idle;
+    for (let i = 0; i < 3; i++) cur[i] += (want[i] - cur[i]) * .07; const [r, gg, b] = cur.map(Math.round), R = w * .27;
+    const amp = state === 'speak' ? 14 + 10 * Math.abs(Math.sin(t * 7)) : state === 'think' ? 7 : 4;
+    g.clearRect(0, 0, w, w);
+    const h = g.createRadialGradient(c, c, R * .4, c, c, R * 1.7); h.addColorStop(0, `rgba(${r},${gg},${b},.32)`); h.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = h; g.fillRect(0, 0, w, w);
+    for (let k = 0; k < 3; k++) { g.beginPath();
+      for (let a = 0; a <= Math.PI * 2 + .01; a += Math.PI / 90) { const rr = R * (1.08 + k * .13) + Math.sin(a * (3 + k) + t * (1.2 + k * .4)) * amp * (1 - k * .25), sp = state === 'think' ? t * (k % 2 ? -1 : 1) * .8 : 0;
+        const x = c + Math.cos(a + sp) * rr, y = c + Math.sin(a) * rr; a === 0 ? g.moveTo(x, y) : g.lineTo(x, y); }
+      g.strokeStyle = `rgba(${r},${gg},${b},${.55 - k * .15})`; g.lineWidth = 3 - k * .7; g.stroke(); }
+    const core = g.createRadialGradient(c - R * .25, c - R * .3, R * .1, c, c, R); core.addColorStop(0, '#ffffff'); core.addColorStop(.25, `rgb(${r},${gg},${b})`); core.addColorStop(1, '#08202b');
+    g.beginPath(); g.arc(c, c, R * (1 + Math.sin(t * 2) * .012), 0, Math.PI * 2); g.fillStyle = core; g.fill();
+    if (state === 'think') { const y = c - R + ((t * 160) % (2 * R)); g.save(); g.beginPath(); g.arc(c, c, R, 0, Math.PI * 2); g.clip(); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(c - R, y, 2 * R, 3); g.restore(); }
+    raf = reduce ? 0 : requestAnimationFrame(draw);
+  }
+  raf = requestAnimationFrame(draw);
+  return { set(s) { state = s; if (reduce) requestAnimationFrame(draw); }, stop() { live = false; cancelAnimationFrame(raf); } };
+}
+function irisV2(dialog) {
+  dialog.classList.add('iris-v2');
+  const left = dialog.querySelector('.iba-iris-left'), viewer = dialog.querySelector('.iba-iris-viewer');
+  const rail = document.createElement('aside'); rail.className = 'iris-rail'; rail.setAttribute('aria-label', 'IRIS today');
+  rail.innerHTML = '<section><h4>Today in the cabinets</h4><div class="iris-counts"></div></section><section><h4>Talking about</h4><p class="iris-mem">Nothing yet. Ask about a PO, an invoice, a vendor, a site or a transfer.</p></section><section><h4>Last asked</h4><ul class="iris-acts"></ul></section>';
+  const stage = document.createElement('div'); stage.className = 'iris-stage';
+  stage.innerHTML = '<canvas width="560" height="560" aria-hidden="true"></canvas><p class="iris-said"></p><div class="iris-chips"></div>';
+  const main = document.createElement('div'); main.className = 'iris-main';
+  main.append(stage, left, viewer); dialog.append(rail, main);
+  const said = stage.querySelector('.iris-said'), mem = rail.querySelector('.iris-mem'), list = rail.querySelector('.iris-acts');
+  const hour = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Qatar', hour: 'numeric', hour12: false }).format(new Date());
+  said.textContent = (hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening') + ', ' + (String((staff.find((p) => p.me) || {}).name || '').split(' ')[0] || 'Irwin') + '. Ask me about a PO, an invoice, a vendor, a site or a transfer.';
+  const counts = rail.querySelector('.iris-counts'), by = {};
+  rows.forEach((r) => { const k = String(r.status || '').trim(); by[k] = (by[k] || 0) + 1; });
+  counts.innerHTML = [['For Approval', 'warn'], ['Under Review', ''], ['SRV Done', ''], ['With Accounts', '']].map(([k, c]) => `<div class="${c}"><b>${by[k] || 0}</b><span>${esc(k)}</span></div>`).join('');
+  const chips = stage.querySelector('.iris-chips');
+  ['Show me my commands', 'What can I print tomorrow?', 'Open documents'].forEach((q) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = q;
+    b.addEventListener('click', () => { const f = dialog.querySelector('.iba-iris-ask'), i = f && f.querySelector('input'); if (i) { i.value = q; f.requestSubmit(); } }); chips.append(b); });
+  const paintActs = (a) => { list.innerHTML = (a || irisActs()).map((x) => `<li><time>${new Date(x.t).toLocaleTimeString('en-GB', { timeZone: 'Asia/Qatar', hour: '2-digit', minute: '2-digit' })}</time><span>${esc(x.x)}</span></li>`).join('') || '<li class="none"><span>Nothing yet today.</span></li>'; };
+  paintActs();
+  const orb = irisOrb(stage.querySelector('canvas')); let speakT = 0, lastQ = '';
+  const asked = (q) => { q = String(q || '').trim(); if (!q) return; lastQ = q; mem.textContent = q; paintActs(irisAct(q)); };
+  dialog.querySelector('.iba-iris-ask')?.addEventListener('submit', () => asked(dialog.querySelector('.iba-iris-ask input')?.value), true);
+  dialog.__irisAsked = asked;
+  const sync = () => {
+    const busy = dialog.dataset.irisBusy === 'true' || dialog.querySelector('.iba-iris-ask')?.ariaBusy === 'true', st = dialog.dataset.irisStage || 'search';
+    dialog.dataset.irisOrb = st === 'search' && !(dialog.querySelector('.iba-iris-answer')?.childElementCount) ? 'big' : 'small';
+    if (busy) { orb.set('think'); said.textContent = lastQ ? 'Looking up “' + lastQ + '”…' : 'Looking…'; return; }
+    const n = dialog.querySelector('[data-count]'); if (st !== 'search' && n && n.textContent && lastQ) said.textContent = n.textContent + ' for “' + lastQ + '”.';
+    orb.set('speak'); clearTimeout(speakT); speakT = setTimeout(() => orb.set('idle'), 1800);
+  };
+  new MutationObserver(sync).observe(dialog, { attributes: true, attributeFilter: ['data-iris-busy', 'data-iris-stage'], subtree: false });
+  const ans = dialog.querySelector('.iba-iris-answer'); if (ans) new MutationObserver(sync).observe(ans, { childList: true });
+  dialog.dataset.irisOrb = 'big';
+  dialog.addEventListener('close', () => orb.stop(), { once: true });
+}
 function openIrisWorkspace(initialQuestion = '') {
   if (root.hidden || !isSuperNow() || GUEST || document.getElementById('iba-office-iris-workspace')) return;
   const dialog = document.createElement('dialog');
@@ -2263,6 +2329,7 @@ function openIrisWorkspace(initialQuestion = '') {
     <details class="iba-iris-report" hidden><summary>Report details</summary><pre hidden></pre></details>
     </div><section class="iba-iris-viewer" data-invoice-viewer aria-label="Invoice document preview"></section>`;
   root.appendChild(dialog);
+  try { irisV2(dialog); } catch (e) { console.warn('IRIS v2 layout', e); } // p259: new IRIS look
   const ask = dialog.querySelector('.iba-iris-ask');
   const answer = dialog.querySelector('.iba-iris-answer');
   dialog.querySelector('.iba-iris-top').insertBefore(ask, dialog.querySelector('[data-close]'));
@@ -2511,7 +2578,7 @@ function openIrisWorkspace(initialQuestion = '') {
     }
   });
   dialog.showModal();
-  if (initialQuestion) { const box = dialog.querySelector('.iba-iris-ask input'); if (box) box.value = initialQuestion; answerOfficeQuestion(initialQuestion, answer, dialog); } // p258: show what was asked
+  if (initialQuestion) { const box = dialog.querySelector('.iba-iris-ask input'); if (box) box.value = initialQuestion; dialog.__irisAsked?.(initialQuestion); answerOfficeQuestion(initialQuestion, answer, dialog); } // p258: show what was asked
 }
 window.ibaOfficeOpenIris = () => {
   if (!GUEST && isSuperNow()) openIrisWorkspace();
