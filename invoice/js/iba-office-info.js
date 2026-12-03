@@ -555,7 +555,7 @@ function guestBuild() {
         await window.ibaInformationAccess?.signIn();
         const q = el.querySelector('form input').value.trim();
         if (q) search(q);
-      } catch (_) { setStatus('Could not sign in. Try again.'); }
+      } catch (error) { setStatus(esc(window.ibaInformationAccess?.signInError(error) || 'Could not sign in. Try again.')); }
     });
     el.querySelector('form').append(sign);
     el.querySelector('.oi-left').innerHTML = '<p class="oi-empty">Type a vendor, PO number or transfer reference and press Search.</p>';

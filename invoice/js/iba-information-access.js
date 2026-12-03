@@ -34,6 +34,15 @@
       return !!uid && (await db.ref('information_cross_site').child(uid).once('value')).val() === true;
     } catch (_) { return false; }
   }
+  function signInError(error) {
+    const code = String(error?.code || '');
+    if (code === 'auth/unauthorized-domain') return 'Add port.iba.com.qa to IBAchat Authentication → Settings → Authorized domains.';
+    if (code === 'auth/popup-blocked') return 'Allow sign-in popups for this site and try again.';
+    if (code === 'auth/popup-closed-by-user') return 'The sign-in window closed. Try again.';
+    if (code === 'auth/operation-not-allowed') return 'Enable Microsoft sign-in in IBAchat Authentication.';
+    const hint = /AADSTS\d{5,8}/.exec(String(error?.message || ''))?.[0];
+    return 'Microsoft sign-in failed' + (code ? ' (' + code + ')' : '') + (hint ? ' · ' + hint : '') + '.';
+  }
   function superAdmin() {
     return !window.ibaTestAs && typeof imIsCurrentUserSuperAdmin === 'function' && imIsCurrentUserSuperAdmin();
   }
@@ -50,6 +59,10 @@
     const form = dialog.querySelector('form');
     const sign = dialog.querySelector('[data-sign]');
     form.hidden = true;
+    for (const text of dialog.querySelectorAll('h2,p,label')) {
+      text.style.setProperty('color', '#edf6ff', 'important');
+    }
+    status.style.setProperty('color', '#b9deef', 'important');
     dialog.querySelector('[data-close]').onclick = () => dialog.close();
     dialog.addEventListener('close', () => dialog.remove(), { once: true });
     let grants, directory, ownUid;
@@ -97,7 +110,14 @@
       status.textContent = 'Select a listed user or grant access using their verified Firebase UID.';
     }
     const fail = () => { status.textContent = 'Could not load the protected access settings.'; };
-    sign.onclick = () => signIn().then(paint).catch(fail);
+    sign.onclick = async () => {
+      sign.disabled = true;
+      status.textContent = 'Signing in with Microsoft…';
+      try { await signIn(); }
+      catch (error) { status.textContent = signInError(error); return; }
+      finally { sign.disabled = false; }
+      await paint().catch(fail);
+    };
     form.onsubmit = async (event) => {
       event.preventDefault();
       try { await change(form.elements.uid.value.trim(), true); form.reset(); await paint(); }
@@ -106,5 +126,5 @@
     dialog.showModal();
     await paint().catch(fail);
   }
-  window.ibaInformationAccess = { canSearchAll, openSettings, signIn };
+  window.ibaInformationAccess = { canSearchAll, openSettings, signIn, signInError };
 })();
