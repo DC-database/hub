@@ -3,6 +3,18 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 252 (03-Dec-2026)
+  New Characters window for the realistic office (old cartoon options gone: beard, moustache, hair, eyes, mood).
+  Pick a look from pictures (29 looks, was 14), a Main colour (suit / jacket / abaya) and a Second colour (shirt or
+  trousers), or keep the original. Saved online (system_settings/office_look_v1/{key}: rb, c1, c2) so everyone sees it
+  on every PC; Super Admin can set anyone's look from the Person list. Everyone else can open it for themselves.
+  IRWIN's own look is locked for everyone else, the gold colours are his only, and he has a gold ring + gold name tag.
+  Office setup: beard tick box and suit colour hidden in the realistic office.
+  NOT included: a colour change can also tint the shoes on some looks; remote people on 3D-only lounge chairs still
+  show standing (next patch).
+  Files: models/people/* (15 new looks + thumbs/), js/iba-office-real.js, js/iba-office-3d.js, css/iba-office.css,
+  js/iba-office-boot.js, index.html, PATCH.txt
+
 18.0.0 patch 251 (02-Dec-2026)
   IBA Office people look real: 14 realistic people (business suits, thobe with ghutra or shemagh, abaya, hijab,
   site jacket, smart casual) with real walking, standing, sitting, typing and waving movement. Each look is

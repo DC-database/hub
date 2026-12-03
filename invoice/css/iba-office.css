@@ -761,3 +761,5 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 .iba-off-jukebox .iba-off-radio-now{margin:8px 0 4px;color:#ffd66e;font-size:12.5px;min-height:18px}
 .iba-off-jukebox .iba-off-radio-stop{width:100%}
 .iba-off-jukebox.is-compact :is(.iba-off-radio,.iba-off-radio-stop){display:none!important}
+/* p252: realistic office - suit colour + beard in Office setup do nothing there (looks are set in Characters) */
+#iba-office.iba-real .iba-off-p input[type=color],#iba-office.iba-real .iba-off-p label{display:none!important}

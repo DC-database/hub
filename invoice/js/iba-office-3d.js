@@ -1241,6 +1241,7 @@ function canEditAllLooks() {
 }
 function editableLooks() { return humans().filter((person) => person.me || canEditAllLooks()); }
 function openLooks(who) {
+  if (document.querySelector('#iba-office.iba-real') && window.ibaOfficeReal?.editProfile) { window.ibaOfficeReal.editProfile(who); return; } // p252: realistic office has its own Characters window
   const list = editableLooks(); if (!list.length) { alertBox('Your character is not available yet.'); return; }
   if (!lookUI) lookUI = makeLookUI();
   const sel = lookUI.querySelector('.ilk-who'); sel.innerHTML = list.map((p, i) => `<option value="${i}">${esc(p.full || p.name)}${p.me ? ' (you)' : ''}</option>`).join('');
@@ -1334,7 +1335,7 @@ function closeLooks() { if (!lookUI) return; lookUI.hidden = true; cancelAnimati
 function saveLook() {
   if (!curP || (!curP.me && !canEditAllLooks())) { msg('You can only save your own character.'); return; }
   const p = curP, k = keyOf(p), d = fdb(); if (!k) { msg('This person has no user key, so the look cannot be saved.'); return; }
-  const clean = {}; ['g', 'skin', 'hair', 'hairC', 'eyes', 'outfit', 'top', 'tie', 'glasses', 'mustache', 'beard', 'hat', 'hatC', 'vest', 'hijab', 'mood'].forEach((f) => { if (cur[f] != null && cur[f] !== false && cur[f] !== '') clean[f] = cur[f]; });
+  const clean = {}; ['g', 'skin', 'hair', 'hairC', 'eyes', 'outfit', 'top', 'tie', 'glasses', 'mustache', 'beard', 'hat', 'hatC', 'vest', 'hijab', 'mood', 'rb', 'c1', 'c2'].forEach((f) => { if (cur[f] != null && cur[f] !== false && cur[f] !== '') clean[f] = cur[f]; });
   clean.by = (window.ibaOffice3DState().people.find((q) => q.me) || {}).name || ''; clean.at = Date.now();
   LOOKS[k] = clean; rebuildActor(p); msg('Saving…');
   if (!d) { msg('Saved on this screen only (no database connection).'); return; }
@@ -1643,5 +1644,11 @@ function bldPaintUI() {
     <div class="ibld-acts"><button type="button" data-s="turn">&#10227; Turn <kbd>R</kbd></button><button type="button" data-s="del" class="ibld-del">Remove <kbd>Del</kbd></button></div>`; box.hidden = false;
 }
 
+// p252: the realistic Characters window saves its look here (merged into the person's record, so the old fields stay)
+window.ibaOffice3DSaveLook = (p, fields) => { const k = keyOf(p), d = fdb(); if (!k) return Promise.reject(new Error('this person has no user key'));
+  const next = Object.assign({}, LOOKS[k] || {}, fields); Object.keys(next).forEach((f) => { if (next[f] == null) delete next[f]; }); LOOKS[k] = next;
+  if (!d) return Promise.reject(new Error('no database connection'));
+  const me = (window.ibaOffice3DState().people || []).find((q) => q.me) || {};
+  return d.ref(`${LOOK_PATH}/${k}`).update(Object.assign({}, fields, { by: me.name || '', at: Date.now() })); };
 window.ibaOffice3DInit = setup; window.ibaOffice3DFrame = frame; window.ibaOffice3DLooks = openLooks; window.ibaOffice3DLook = (p) => lookOf(p); // p180: the realistic office uses the same Characters looks
 })();

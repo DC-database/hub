@@ -1394,26 +1394,109 @@ function applyWorkwear(person, style) {
 /* ---------- p251 (martin approved the sample): realistic people = Microsoft Rocketbox avatars (MIT licence) with real
    motion clips (walk, stand, sit, desk, wave). Each look (~2-4 MB) is downloaded only when someone wearing it is in the
    office, then the browser keeps it. Until it arrives the person shows in the older body. Bots keep their own look. */
-const RB_V = '18.0.0-p251';
-const RB_NAME = { Business_Male_01: 'Dark suit', Business_Male_02: 'Navy suit', Business_Male_04: 'Waistcoat', Business_Male_06: 'White shirt', Male_Adult_14: 'Smart casual',
-  Male_Adult_21: 'Thobe + ghutra', Male_Adult_19: 'Thobe + shemagh', Male_Adult_05: 'Site jacket',
-  Business_Female_01: 'Trouser suit', Business_Female_02: 'Red blazer', Business_Female_03: 'Skirt suit', Female_Adult_10: 'Abaya', Female_Adult_06: 'Hijab', Female_Adult_09: 'Cardigan' };
-const RB_M = ['Business_Male_01', 'Business_Male_02', 'Business_Male_04', 'Business_Male_06', 'Male_Adult_14'];
-const RB_F = ['Business_Female_01', 'Business_Female_02', 'Business_Female_03', 'Female_Adult_10', 'Female_Adult_06', 'Female_Adult_09'];
-const RB = { avs: {}, clips: { m: null, f: null }, wait: {}, mixers: new Set(), off: false };
+const RB_V = '18.0.0-p251'; // same as p251 so the 14 older looks are not downloaded again
+// p252: 29 looks (was 14) so fewer people match; picked in Characters (saved online per person)
+const RB_NAME = { Business_Male_01: 'Dark suit', Business_Male_02: 'Navy suit', Business_Male_03: 'Black suit', Business_Male_04: 'Waistcoat', Business_Male_05: 'Check suit',
+  Business_Male_06: 'White shirt', Business_Male_07: 'Shirt + tie', Male_Adult_08: 'Blue shirt', Male_Adult_14: 'Smart casual', Male_Adult_02: 'Sweater', Male_Adult_12: 'Denim jacket',
+  Male_Adult_04: 'Leather jacket', Male_Adult_05: 'Site jacket', Construction_Male_01: 'Site + helmet', Male_Adult_21: 'Thobe + ghutra', Male_Adult_19: 'Thobe + shemagh', Male_Adult_15: 'Thobe + cap',
+  Business_Female_01: 'Trouser suit', Business_Female_02: 'Red blazer', Business_Female_03: 'Skirt suit', Business_Female_04: 'Pinstripe suit', Female_Adult_01: 'Pink blouse',
+  Female_Adult_07: 'Brown jacket', Female_Adult_04: 'Leather jacket', Female_Adult_14: 'Wrap cardigan', Female_Adult_13: 'Grey vest', Female_Adult_09: 'Cardigan', Female_Adult_10: 'Abaya', Female_Adult_06: 'Hijab' };
+const RB_M = ['Business_Male_01', 'Business_Male_02', 'Business_Male_03', 'Business_Male_04', 'Business_Male_05', 'Business_Male_06', 'Business_Male_07', 'Male_Adult_08', 'Male_Adult_14', 'Male_Adult_02', 'Male_Adult_12', 'Male_Adult_04'];
+const RB_F = ['Business_Female_01', 'Business_Female_02', 'Business_Female_03', 'Business_Female_04', 'Female_Adult_01', 'Female_Adult_07', 'Female_Adult_04', 'Female_Adult_14', 'Female_Adult_13', 'Female_Adult_09', 'Female_Adult_10', 'Female_Adult_06'];
+// clothes colours anyone can pick; the gold ones are IRWIN's only (with the gold ring and name tag)
+const RB_COLS = ['#1E2A44', '#14161B', '#3A3F48', '#6B7280', '#D9DCE1', '#F3F1EC', '#5B3A29', '#8A6A4A', '#C8B79A', '#2E4A3A', '#3F6B52', '#5A2230', '#9B2C2C', '#2B5D8A', '#7FA7D9', '#4B3B6B'];
+const RB_OWN_COLS = ['#C9A24A', '#8C6A1E', '#E8D3A0'];
+const RB = { avs: {}, clips: { m: null, f: null }, wait: {}, mixers: new Set(), off: false, tints: new Map(), parts: new Map() };
 const rbG = (av) => /Female/.test(av) ? 'f' : 'm';
 function rbHash(s) { let h = 7; for (const c of String(s || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
+const rbHex = (c) => /^#[0-9a-f]{6}$/i.test(c || '') ? c.toUpperCase() : '';
+function rbParse(s) { const [av, c1, c2] = String(s || '').split('|'); return { av: RB_NAME[av] ? av : '', c1: rbHex(c1), c2: rbHex(c2) }; }
+const rbStr = (o) => o && o.av ? [o.av, o.c1 || '', o.c2 || ''].join('|').replace(/\|+$/, '') : '';
 let rbMine = null; const RB_MINE_KEY = 'iba-office-rb-look-v1';
-try { const v = localStorage.getItem(RB_MINE_KEY); if (RB_NAME[v]) rbMine = v; } catch (_) {}
-window.ibaOfficeMyLook = () => rbMine || ''; // sent with my live position, so everyone sees the look I picked
-function rbLookFor(ap, lk) {
-  if (ap.me && rbMine) return rbMine;
-  if (ap.rbLook && RB_NAME[ap.rbLook]) return ap.rbLook;
+try { const v = rbParse(localStorage.getItem(RB_MINE_KEY)); if (v.av) rbMine = v; } catch (_) {}
+window.ibaOfficeMyLook = () => rbStr(rbMine) || rbStr(rbSaved(myRealAvatar() || {})); // sent with my live position, so everyone sees it at once
+const rbIsOwner = (ap) => !!ap && ap.human !== false && ap.room === 'me';
+const rbOwner = () => (G?.people || []).find(rbIsOwner);
+function rbSaved(ap) { const lk = lookFor(ap); return { av: RB_NAME[lk.rb] ? lk.rb : '', c1: rbHex(lk.c1), c2: rbHex(lk.c2) }; }
+function rbAuto(ap, lk, avoid) {
   const f = lk.g === 'f', h = rbHash(ap.key || ap.full || ap.name);
-  if (ap.room === 'me' && !f) return 'Business_Male_02';
-  if (!f && (lk.outfit === 'thobe' || ap.room === 'md' || ap.room === 'coo')) return h & 1 ? 'Male_Adult_19' : 'Male_Adult_21';
-  if (lk.outfit === 'site' || ap.room === 'site' || ap.room === 'wh') return f ? 'Business_Female_01' : 'Male_Adult_05';
-  const list = f ? RB_F : RB_M; return list[h % list.length];
+  if (rbIsOwner(ap) && !f) return 'Business_Male_02';
+  let pick = '';
+  if (!f && (lk.outfit === 'thobe' || ap.room === 'md' || ap.room === 'coo')) pick = ['Male_Adult_19', 'Male_Adult_21', 'Male_Adult_15'][h % 3];
+  else if (lk.outfit === 'site' || ap.room === 'site' || ap.room === 'wh') pick = f ? 'Business_Female_01' : (h & 1 ? 'Male_Adult_05' : 'Construction_Male_01');
+  else { const list = f ? RB_F : RB_M; pick = list[h % list.length]; if (pick === avoid) pick = list[(h + 1) % list.length]; }
+  return pick === avoid ? (f ? 'Business_Female_03' : 'Business_Male_06') : pick;
+}
+function rbPick(ap, lk) { // what this person chose: my own browser, then live, then saved online
+  let o = { av: '', c1: '', c2: '' };
+  if (ap.me && rbMine) o = { ...rbMine }; else if (ap.rbLook) o = rbParse(ap.rbLook);
+  if (!o.av) o = rbSaved(ap);
+  return o;
+}
+let rbOwnCache = { t: 0, av: '' };
+function rbOwnerLook() { const now = performance.now(); if (now - rbOwnCache.t < 1500) return rbOwnCache.av; const o = rbOwner(); const lk = o ? lookFor(o) : {}; rbOwnCache = { t: now, av: o ? (rbPick(o, lk).av || rbAuto(o, lk, '')) : '' }; return rbOwnCache.av; }
+// the full look: model + 2 clothes colours. IRWIN's look and the gold colours are reserved for IRWIN.
+function rbSpec(ap, lk) {
+  const own = rbIsOwner(ap), mine = own ? '' : rbOwnerLook(), o = rbPick(ap, lk);
+  if (!own) { if (o.av && o.av === mine) o.av = ''; if (RB_OWN_COLS.includes(o.c1)) o.c1 = ''; if (RB_OWN_COLS.includes(o.c2)) o.c2 = ''; }
+  if (!o.av) o.av = rbAuto(ap, lk, mine);
+  return o;
+}
+function rbLookFor(ap, lk) { return rbSpec(ap, lk).av; }
+/* clothes colours: the body texture (clothes + hands) is split once per look into its main colour groups; the biggest
+   group is "Main" (suit / jacket / abaya), the next is "Second" (shirt / trousers). Skin is never changed. The fabric's
+   own light and shade is kept, only the colour moves. */
+function rbRGB2HSL(r, g, b) { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; if (mx === mn) return [0, 0, l]; const d = mx - mn, s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+  const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h / 6, s, l]; }
+function rbHSL2RGB(h, s, l) { if (!s) return [l, l, l]; const q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q; const f = (t) => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; }; return [f(h + 1 / 3), f(h), f(h - 1 / 3)]; }
+function rbBodyMap(av) { let m = null; RB.avs[av]?.traverse((o) => { if (m || !o.isMesh) return; [].concat(o.material).forEach((x) => { if (!m && /_body$/.test(x.name) && x.map?.image) m = x.map; }); }); return m; }
+function rbParts(av) {
+  if (RB.parts.has(av)) return RB.parts.get(av);
+  const map = rbBodyMap(av); if (!map) return null;
+  const N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(map.image, 0, 0, N, N);
+  const px = g.getImageData(0, 0, N, N).data, S = [];
+  for (let y = 0; y < N; y += 4) for (let x = 0; x < N; x += 4) { const i = (y * N + x) * 4; if (px[i] + px[i + 1] + px[i + 2] > 14) S.push([px[i], px[i + 1], px[i + 2]]); }
+  const K = 5, C = [S[0] || [0, 0, 0]];
+  while (C.length < K && S.length) { let best = null, bd = -1; for (let i = 0; i < S.length; i += 3) { let d = 1e9; for (const c of C) d = Math.min(d, (S[i][0] - c[0]) ** 2 + (S[i][1] - c[1]) ** 2 + (S[i][2] - c[2]) ** 2); if (d > bd) { bd = d; best = S[i]; } } C.push(best.slice()); }
+  const cnt = new Array(K).fill(0);
+  for (let it = 0; it < 10; it++) { const sum = C.map(() => [0, 0, 0]); cnt.fill(0);
+    for (const s of S) { let bi = 0, bd = 1e9; for (let k = 0; k < K; k++) { const d = (s[0] - C[k][0]) ** 2 + (s[1] - C[k][1]) ** 2 + (s[2] - C[k][2]) ** 2; if (d < bd) { bd = d; bi = k; } } cnt[bi]++; sum[bi][0] += s[0]; sum[bi][1] += s[1]; sum[bi][2] += s[2]; }
+    for (let k = 0; k < K; k++) if (cnt[k]) C[k] = sum[k].map((v) => v / cnt[k]); }
+  const skin = C.map((c) => { const [h, s, l] = rbRGB2HSL(c[0] / 255, c[1] / 255, c[2] / 255); return h * 360 > 8 && h * 360 < 42 && s > .22 && s < .8 && l > .38; });
+  // one cloth often splits into a lighter and a darker group (folds, stripes, checks): join groups that are close
+  const grp = C.map((c, k) => k), find = (k) => (grp[k] === k ? k : (grp[k] = find(grp[k])));
+  for (let a = 0; a < K; a++) for (let b = a + 1; b < K; b++) { if (skin[a] || skin[b]) continue; const dd = Math.sqrt((C[a][0] - C[b][0]) ** 2 + (C[a][1] - C[b][1]) ** 2 + (C[a][2] - C[b][2]) ** 2); if (dd < 52) grp[find(b)] = find(a); }
+  const gc = {}, gL = {}; for (let k = 0; k < K; k++) { const r = find(k); gc[r] = (gc[r] || 0) + cnt[k]; gL[r] = (gL[r] || 0) + cnt[k] * rbRGB2HSL(C[k][0] / 255, C[k][1] / 255, C[k][2] / 255)[2]; }
+  const order = Object.keys(gc).map(Number).filter((r) => !skin[r] && gc[r]).sort((a, b) => gc[b] - gc[a]);
+  const res = { N, px, C, grp: C.map((c, k) => find(k)), gL: Object.fromEntries(Object.keys(gL).map((r) => [r, gL[r] / (gc[r] || 1)])), main: order[0] ?? -1, second: order[1] ?? -1 };
+  RB.parts.set(av, res); return res;
+}
+function rbTint(av, c1, c2) {
+  if (!c1 && !c2) return null; const key = av + '|' + c1 + '|' + c2; if (RB.tints.has(key)) return RB.tints.get(key);
+  let out = null;
+  try {
+    const P = rbParts(av), map = rbBodyMap(av); if (!P || !map) return null;
+    const { N, px, C } = P, tgt = {}; if (c1 && P.main >= 0) tgt[P.main] = c1; if (c2 && P.second >= 0) tgt[P.second] = c2;
+    const T = {}, grp = P.grp, mL = C.map((c, k) => P.gL[grp[k]]);
+    for (const k in tgt) { const c = new THREE.Color(tgt[k]); T[k] = rbRGB2HSL(c.r, c.g, c.b); }
+    const cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'); const img = g.createImageData(N, N), d = img.data;
+    for (let i = 0; i < px.length; i += 4) {
+      const r = px[i], gg = px[i + 1], b = px[i + 2]; d[i] = r; d[i + 1] = gg; d[i + 2] = b; d[i + 3] = 255;
+      let b1 = -1, d1 = 1e9, d2 = 1e9; for (let k = 0; k < C.length; k++) { const dd = (r - C[k][0]) ** 2 + (gg - C[k][1]) ** 2 + (b - C[k][2]) ** 2; if (dd < d1) { d2 = d1; d1 = dd; b1 = k; } else if (dd < d2) d2 = dd; }
+      const t = T[grp[b1]]; if (!t) continue;
+      const w = 1;
+      const L = (Math.max(r, gg, b) + Math.min(r, gg, b)) / 510, dl = Math.max(-.22, Math.min(.22, (L - mL[b1]) * .65)), nl = Math.min(.95, Math.max(.04, t[2] + dl));
+      const [nr, ng, nb] = rbHSL2RGB(t[0], t[1], nl);
+      d[i] = r + (nr * 255 - r) * w; d[i + 1] = gg + (ng * 255 - gg) * w; d[i + 2] = b + (nb * 255 - b) * w;
+    }
+    g.putImageData(img, 0, 0);
+    out = new THREE.CanvasTexture(cv); out.flipY = map.flipY; out.colorSpace = map.colorSpace; out.wrapS = map.wrapS; out.wrapT = map.wrapT; out.anisotropy = 4;
+  } catch (e) { console.warn('Office: clothes colour', e); }
+  RB.tints.set(key, out); return out;
+}
+function rbApplyTint(inner, av, c1, c2) {
+  const t = rbTint(av, c1, c2); if (!t) return;
+  inner.traverse((o) => { if (!o.isMesh) return; const one = !Array.isArray(o.material), mats = [].concat(o.material).map((x) => { if (!/_body$/.test(x.name)) return x; const m = x.clone(); m.map = t; return m; }); o.material = one ? mats[0] : mats; });
 }
 function rbClips(g) {
   if (RB.clips[g]) return Promise.resolve(RB.clips[g]);
@@ -1428,7 +1511,7 @@ function rbEnsure(av) {
   return (RB.wait[av] = Promise.all([new GLTFLoader().loadAsync('models/people/' + av + '.glb?v=' + RB_V), rbClips(rbG(av))]).then(([gl]) => {
     gl.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
     RB.avs[av] = gl.scene;
-    if (av === rbMine || (G && av === rbLookFor(myRealAvatar() || {}, lookFor(myRealAvatar() || {})))) setTimeout(() => window.ibaOfficeRefreshProfile?.(), 50);
+    if (av === rbMine?.av || (G && av === rbLookFor(myRealAvatar() || {}, lookFor(myRealAvatar() || {})))) setTimeout(() => window.ibaOfficeRefreshProfile?.(), 50);
     ACT.forEach((a, ap) => { if (a.rbWant === av && !a.p.rb) removeRealActor(ap, a); }); // rebuilt next frame in the new body
   }).catch((e) => { console.warn('Office: realistic person look not loaded', av, e); delete RB.wait[av]; throw e; }));
 }
@@ -1445,6 +1528,7 @@ function rbSet(p, kind, fade = .3) {
 function rbWave(p) { if (!p?.rb || !p.acts.wave || p.rbCur === 'walk' || p.rbCur === 'sit' || p.rbCur === 'desk') return; p.waving = true; rbSet(p, 'wave', .25); }
 function makeRBPerson(name, info) {
   const av = info.rb, g = rbG(av), inner = SkeletonUtils.clone(RB.avs[av]), root = new THREE.Group(); root.add(inner);
+  if (info.c1 || info.c2) rbApplyTint(inner, av, info.c1 || '', info.c2 || ''); // p252: clothes colours
   const mixer = new THREE.AnimationMixer(inner); RB.mixers.add(mixer);
   const acts = {}; for (const [k, clip] of Object.entries(RB.clips[g] || {})) acts[k] = mixer.clipAction(clip);
   const hit = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, 1.7, 8), new THREE.MeshBasicMaterial({ visible: false }));
@@ -2240,62 +2324,88 @@ function profilePortrait(style) {
     portraitCache.set(key, image); return image;
   } catch (error) { console.warn('Office: realistic portrait unavailable', error); return ''; }
 }
-function editProfile() {
-  const me = myRealAvatar(), office = document.getElementById('iba-office');
-  if (!me || !office || office.hidden || office.querySelector('.iba-real-profile')) return;
-  const dialog = document.createElement('dialog');
-  dialog.className = 'iba-real-profile'; dialog.setAttribute('aria-label', 'Realistic character');
-  dialog.innerHTML = '<h3>Your character</h3><img alt="Realistic character preview" width="160" height="160"><form method="dialog"><label>Look <select name="rblook"></select></label><label>Workwear <select name="wear"></select></label><label>Shirt color <input type="color" name="shirt"></label><label>Hair <select name="hair"></select></label><label><input type="checkbox" name="helmet"> Helmet</label><p>Saved in this browser.</p><button value="cancel">Cancel</button> <button value="save">Save</button></form>';
-  const rbSel = dialog.querySelector('[name="rblook"]'); // p251: pick one of the realistic looks (the others are for the older body)
-  Object.entries(RB_NAME).forEach(([id, label]) => rbSel.add(new Option(label, id)));
-  rbSel.value = rbMine || rbLookFor(me, lookFor(me));
-  const oldBits = () => dialog.querySelectorAll('[name="wear"],[name="shirt"],[name="hair"],[name="helmet"]').forEach((el) => { el.closest('label').hidden = true; });
-  oldBits();
-  const choice = dialog.querySelector('[name="wear"]'), hair = dialog.querySelector('[name="hair"]'), helmet = dialog.querySelector('[name="helmet"]'), preview = dialog.querySelector('img');
-  Object.entries(WORKWEAR).forEach(([id, style]) => choice.add(new Option(style.label, id)));
-  Object.entries(HAIR_OPTIONS).forEach(([id, label]) => hair.add(new Option(label, id)));
-  const shirt = dialog.querySelector('[name="shirt"]');
-  const defaultColor = () => '#' + new THREE.Color(WORKWEAR[choice.value].top).getHexString();
-  const current = outfitFor(me);
-  choice.value = current.workwear; hair.value = current.hairChoice; helmet.checked = current.helmet;
-  let customColor = !!current.shirtColor;
-  shirt.value = current.shirtColor || defaultColor();
-  shirt.addEventListener('change', () => { customColor = true; });
-  choice.addEventListener('change', () => { if (!customColor) shirt.value = defaultColor(); });
-  const selected = () => ({ rb: rbSel.value, workwear: choice.value, shirtColor: customColor ? shirt.value : '', hairChoice: hair.value, helmet: helmet.checked });
-  const showPreview = () => { const want = rbSel.value; const image = profilePortrait(selected()); preview.hidden = !image; if (image) preview.src = image;
-    else if (!RB.avs[want]) rbEnsure(want).then(() => { if (dialog.isConnected && rbSel.value === want) showPreview(); }).catch(() => {}); };
-  dialog.querySelector('form').addEventListener('change', showPreview);
-  dialog.addEventListener('keydown', (event) => { if (event.key === 'Escape') event.stopPropagation(); });
-  dialog.addEventListener('close', () => {
-    if (dialog.returnValue === 'save') {
-      profileStyle = selected();
-      try { localStorage.setItem(profileKey(me), JSON.stringify(profileStyle)); } catch (_) {}
-      rbMine = rbSel.value; try { localStorage.setItem(RB_MINE_KEY, rbMine); } catch (_) {} // p251
-      const actor = ACT.get(me);
-      if (actor) removeRealActor(me, actor);
-      window.ibaOfficeRefreshProfile?.();
-    }
-    dialog.remove();
+// p252 (martin): one Characters window for the realistic office. Only what really works: the look (29, from pictures),
+// a Main and a Second clothes colour. Saved online (system_settings/office_look_v1/{key}), so everyone sees it on every PC.
+// IRWIN's own look is locked for everyone else, the gold colours are his only, and he gets a gold ring + gold name tag.
+let charPrev = null;
+function charPreview(spec, name) {
+  try {
+    if (!RB.avs[spec.av] || !RB.clips[rbG(spec.av)]) return '';
+    if (!charPrev) { const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(260, 360, false); r.outputColorSpace = THREE.SRGBColorSpace;
+      const s = new THREE.Scene(); s.add(new THREE.HemisphereLight(0xffffff, 0x9a9a9a, 1.8)); const l = new THREE.DirectionalLight(0xffffff, 1.9); l.position.set(.8, 2.6, 3); s.add(l);
+      const c = new THREE.PerspectiveCamera(30, 260 / 360, .05, 20); c.position.set(.35, 1.05, 3.9); c.lookAt(0, .9, 0); charPrev = { r, s, c }; }
+    const { r, s, c } = charPrev, av = makeRBPerson(name || 'Preview', { rb: spec.av, c1: spec.c1, c2: spec.c2 });
+    av.root.rotation.y = -.25; s.add(av.root); av.mixer.update(0); av.root.updateMatrixWorld(true); r.render(s, c);
+    const img = r.domElement.toDataURL('image/png'); s.remove(av.root); av.mixer.stopAllAction(); RB.mixers.delete(av.mixer); return img;
+  } catch (e) { console.warn('Office: character preview', e); return ''; }
+}
+function editProfile(who) {
+  const office = document.getElementById('iba-office'); if (!office || office.hidden || office.querySelector('.iba-real-chars')) return;
+  const sup = isSuper() && !window.ibaTestAs, list = (G?.people || []).filter((p) => p.human && (p.me || sup));
+  let person = (who && list.includes(who) ? who : null) || myRealAvatar() || list[0]; if (!person) return;
+  const d = document.createElement('dialog'); d.className = 'iba-real-chars'; d.setAttribute('aria-label', 'Characters');
+  const sw = (k, own) => `<button type="button" class="ch-sw ch-orig" data-k="${k}" data-v="" title="Original colour" aria-label="Original colour">Original</button>` + RB_COLS.map((c) => `<button type="button" class="ch-sw" data-k="${k}" data-v="${c}" style="background:${c}" title="${c}" aria-label="${k === 'c1' ? 'Main' : 'Second'} colour ${c}"></button>`).join('')
+    + `<span class="ch-gold"${own ? '' : ' hidden'}>` + RB_OWN_COLS.map((c) => `<button type="button" class="ch-sw own" data-k="${k}" data-v="${c}" style="background:${c}" title="Gold · only you" aria-label="Gold colour ${c}, only for you"></button>`).join('') + '</span>';
+  const grid = (ids, title) => `<div class="ch-h">${title}</div><div class="ch-grid">` + ids.map((id) => `<button type="button" class="ch-look" data-v="${id}"><img src="models/people/thumbs/${id}.jpg?v=${RB_V}" alt="" loading="lazy" width="60" height="80"><span>${esc(RB_NAME[id])}</span><b class="ch-lock" hidden>🔒 IRWIN</b></button>`).join('') + '</div>';
+  const men = Object.keys(RB_NAME).filter((k) => rbG(k) === 'm'), women = Object.keys(RB_NAME).filter((k) => rbG(k) === 'f');
+  d.innerHTML = `<div class="ch-box"><div class="ch-prev"><img alt="Character preview" width="260" height="360"><div class="ch-wait">Loading look…</div><p class="ch-own-note" hidden>★ Only you: nobody else can pick your look or the gold colours. You also get a gold ring and a gold name tag.</p></div>
+<div class="ch-side"><h3>Characters</h3>${list.length > 1 ? '<label class="ch-row"><span>Person</span><select class="ch-who">' + list.map((p, i) => `<option value="${i}">${esc(p.full || p.name)}${p.me ? ' (you)' : ''}</option>`).join('') + '</select></label>' : ''}
+<div class="ch-row"><span>Look</span><div class="ch-looks">${grid(men, 'Men')}${grid(women, 'Women')}</div></div>
+<div class="ch-row"><span>Main colour <small>(suit, jacket, abaya)</small></span><div class="ch-sws">${sw('c1')}</div></div>
+<div class="ch-row"><span>Second colour <small>(shirt or trousers)</small></span><div class="ch-sws">${sw('c2')}</div></div>
+<p class="ch-msg" aria-live="polite">Saved online: everyone sees it, on every PC.</p>
+<div class="ch-foot"><button type="button" class="ch-def">Back to default</button><button type="button" class="ch-close">Cancel</button><button type="button" class="ch-save">Save</button></div></div></div>`;
+  const $ = (s) => d.querySelector(s), img = $('.ch-prev img'), wait = $('.ch-wait'), msgEl = $('.ch-msg');
+  let cur = null;
+  const load = (p) => { person = p; const lk = lookFor(p); cur = rbSpec(p, lk); paint(); };
+  const paint = () => {
+    const own = rbIsOwner(person), lockAv = own ? '' : rbOwnerLook();
+    d.querySelectorAll('.ch-look').forEach((b) => { const v = b.dataset.v, locked = v === lockAv; b.disabled = locked; b.querySelector('.ch-lock').hidden = !locked; b.setAttribute('aria-pressed', String(v === cur.av)); });
+    d.querySelectorAll('.ch-gold').forEach((s) => { s.hidden = !own; }); $('.ch-own-note').hidden = !own;
+    d.querySelectorAll('.ch-sw').forEach((b) => b.setAttribute('aria-pressed', String((cur[b.dataset.k] || '') === b.dataset.v)));
+    const want = rbStr(cur), src = charPreview(cur, person.name);
+    if (src) { img.src = src; img.hidden = false; wait.hidden = true; }
+    else { img.hidden = true; wait.hidden = false; rbEnsure(cur.av).then(() => { if (d.isConnected && rbStr(cur) === want) paint(); }).catch(() => { wait.textContent = 'This look could not be loaded.'; }); }
+  };
+  d.addEventListener('click', (e) => {
+    const lb = e.target.closest('.ch-look'); if (lb && !lb.disabled) { cur.av = lb.dataset.v; paint(); return; }
+    const sb = e.target.closest('.ch-sw'); if (sb) { cur[sb.dataset.k] = sb.dataset.v; paint(); return; }
+    if (e.target.closest('.ch-close') || e.target === d) { d.close(); return; }
+    if (e.target.closest('.ch-def')) { const p = person; save(null).then(() => { if (d.isConnected) load(p); }); return; }
+    if (e.target.closest('.ch-save')) save(cur).then((ok) => { if (ok) d.close(); });
   });
-  office.appendChild(dialog); showPreview(); dialog.showModal();
+  $('.ch-who')?.addEventListener('change', (e) => load(list[+e.target.value]));
+  d.addEventListener('keydown', (e) => { if (e.key === 'Escape') e.stopPropagation(); });
+  d.addEventListener('close', () => d.remove());
+  const save = (spec) => {
+    const p = person, fields = spec ? { rb: spec.av, c1: spec.c1 || null, c2: spec.c2 || null } : { rb: null, c1: null, c2: null };
+    if (p.me) { rbMine = spec ? { ...spec } : null; try { if (spec) localStorage.setItem(RB_MINE_KEY, rbStr(spec)); else localStorage.removeItem(RB_MINE_KEY); } catch (_) {} }
+    rbOwnCache.t = 0; msgEl.textContent = 'Saving…';
+    const done = (ok, t) => { msgEl.textContent = t; const a = ACT.get(p); if (a) removeRealActor(p, a); if (p.me) { portraitCache.clear(); window.ibaOfficeRefreshProfile?.(); } return ok; };
+    const fn = window.ibaOffice3DSaveLook; if (!fn) return Promise.resolve(done(true, p.me ? 'Saved on this PC only (no database connection).' : 'Could not save: no database connection.'));
+    return fn(p, fields).then(() => done(true, spec ? 'Saved. Everyone sees this look.' : 'Back to the default look.'), (e) => done(false, 'Could not save: ' + (e && e.message ? e.message : 'database error')));
+  };
+  office.appendChild(d); load(person); d.showModal();
+  if (list.length > 1) $('.ch-who').value = String(list.indexOf(person));
 }
 function makeFor(ap) {
   const lk = lookFor(ap), bot = !ap.human;
   const info = bot ? { g: 'm', bot: BOTCOL[ap.name] || new THREE.Color(ap.hair || '#3FD1C1').getHex(), role: ap.role || 'Bot' }
     : { g: lk.g === 'f' ? 'f' : 'm', tint: lk.top && new THREE.Color(lk.top).getHSL({}).l < .3 ? new THREE.Color(lk.top).getHex() : SUITS[[...String(ap.name || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7) >>> 0 & 7], /* p180: dark suit colours (light shirt colours glow on this cloth) */ hair: lk.hairC === 'grey' || lk.hairC === 'gray' ? 0x8a8580 : undefined, role: ap.role || '' };
   if (!bot) Object.assign(info, outfitFor(ap, lk));
-  const rbWant = bot ? '' : rbLookFor(ap, lk); if (rbWant) { info.rb = rbWant; if (!RB.avs[rbWant]) rbEnsure(rbWant).catch(() => {}); }
+  const spec = bot ? null : rbSpec(ap, lk), rbWant = spec ? spec.av : ''; if (rbWant) { info.rb = rbWant; info.c1 = spec.c1; info.c2 = spec.c2; if (!RB.avs[rbWant]) rbEnsure(rbWant).catch(() => {}); }
+  const owner = !bot && rbIsOwner(ap); // p252: IRWIN stands out: gold ring under him + gold name tag
   const p = makePerson(ap.name, MODELS, info); p.pose = 'stand'; p.foot = p.cute ? .16 : p.rb ? 0 : -MODELS[info.g].foot * MODELS[info.g].scale; p.inner.position.y = p.foot; scene.add(p.root); people.push(p);
   p.hit.userData.person = ap.name; p.hit.userData.app = ap;
-  const lab = document.createElement('div'); lab.className = 'tag' + (bot ? ' bot' : ap.me ? ' you' : ''); lab.innerHTML = '<i></i>' + esc(ap.me ? (ap.name || 'You') : bot ? ap.name + ' · Bot' : ap.name); labelsEl.appendChild(lab);
+  if (owner) { const ring = new THREE.Mesh(new THREE.RingGeometry(.36, .47, 48), new THREE.MeshBasicMaterial({ color: 0xd9b45a, transparent: true, opacity: .7, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -PI / 2; ring.position.y = .012; ring.renderOrder = 2; ring.userData.ownRing = true; p.root.add(ring); p.ownRing = ring; }
+  const lab = document.createElement('div'); lab.className = 'tag' + (bot ? ' bot' : owner ? ' owner' : ap.me ? ' you' : ''); lab.innerHTML = '<i></i>' + esc(ap.me ? (ap.name || 'You') : bot ? ap.name + ' · Bot' : ap.name); labelsEl.appendChild(lab);
   lab.setAttribute('role', 'button');
   lab.tabIndex = 0;
   lab.addEventListener('click', event => selectRealPerson(ap.name, event));
   lab.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectRealPerson(ap.name, event); }
   });
-  const a = { p, lab, seat: null, mode: '', ph: Math.random() * 6, bub: null, bubT: '', rbWant }; ACT.set(ap, a); return a;
+  const a = { p, lab, seat: null, mode: '', ph: Math.random() * 6, bub: null, bubT: '', rbWant, rbKey: spec ? rbStr(spec) : '', rbChk: 0 }; ACT.set(ap, a); return a;
 }
 function freeSeat(a) { if (a.seat) { a.seat.by = null; a.seat = null; } }
 function takeSeat(ap, a) {
@@ -2316,7 +2426,7 @@ function stepPeople(dt, movingByKeyboard) {
   const live = new Set(G.people || []);
   ACT.forEach((a, ap) => { if (!live.has(ap)) removeRealActor(ap, a); });
   for (const ap of G.people || []) {
-    let a = ACT.get(ap); if (a && ap.human && ap.rbLook && a.rbWant !== ap.rbLook && RB_NAME[ap.rbLook]) { removeRealActor(ap, a); a = null; } // p251: they picked another look
+    let a = ACT.get(ap); if (a && ap.human && tAcc - a.rbChk > 1) { a.rbChk = tAcc; if (rbStr(rbSpec(ap, lookFor(ap))) !== a.rbKey) { removeRealActor(ap, a); a = null; } } // p252: they picked another look or colours
     a = a || makeFor(ap); const p = a.p;
     p.root.visible = !ap.hidden; a.lab.hidden = !!ap.hidden;
     if (ap.hidden) { freeSeat(a); a.mode = 'hidden'; continue; }
@@ -3024,6 +3134,39 @@ const CSS = `
 .iba-real-host{position:absolute;inset:0;z-index:2;background:#141210}
 #iba-office .iba-real-profile{max-width:min(360px,90vw);border:1px solid #709b9f;border-radius:16px;background:#12212c;color:#eef7f8;padding:18px}
 #iba-office .iba-real-profile::backdrop{background:rgba(7,13,20,.58)}
+#iba-office .iba-real-chars{width:min(920px,94vw);max-height:92vh;border:1px solid #709b9f;border-radius:16px;background:#12212c;color:#eef7f8;padding:0;overflow:auto;font:14px/1.4 Inter,Segoe UI,sans-serif}
+#iba-office .iba-real-chars::backdrop{background:rgba(7,13,20,.58)}
+#iba-office .iba-real-chars .ch-box{display:grid;grid-template-columns:280px 1fr}
+#iba-office .iba-real-chars .ch-prev{background:#1a2d3a;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;gap:8px;position:sticky;top:0;align-self:start;min-height:420px}
+#iba-office .iba-real-chars .ch-prev img{width:260px;height:360px;display:block}
+#iba-office .iba-real-chars .ch-prev img[hidden],#iba-office .iba-real-chars [hidden]{display:none!important}
+#iba-office .iba-real-chars .ch-wait{color:#a9c3c7}
+#iba-office .iba-real-chars .ch-own-note{margin:0;font-size:12.5px;color:#e8d3a0;text-align:center}
+#iba-office .iba-real-chars .ch-side{padding:16px 18px;display:flex;flex-direction:column;gap:12px;min-width:0}
+#iba-office .iba-real-chars h3{margin:0;font-size:18px}
+#iba-office .iba-real-chars .ch-row{display:flex;flex-direction:column;gap:6px}
+#iba-office .iba-real-chars .ch-row>span{font-size:12px;color:#a9c3c7;text-transform:uppercase;letter-spacing:.06em}
+#iba-office .iba-real-chars .ch-row small{text-transform:none;letter-spacing:0}
+#iba-office .iba-real-chars select{background:#203440;color:#eef7f8;padding:6px 8px;border:1px solid #709b9f;border-radius:8px;font:inherit}
+#iba-office .iba-real-chars .ch-h{font-size:12px;color:#d7b36d;margin:4px 0}
+#iba-office .iba-real-chars .ch-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px}
+#iba-office .iba-real-chars .ch-look{position:relative;background:#1b2f3b;border:1px solid #2f4a57;border-radius:10px;padding:4px;color:#dce9eb;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;font-size:11.5px;line-height:1.2}
+#iba-office .iba-real-chars .ch-look img{width:60px;height:80px;border-radius:6px;object-fit:cover;background:#000}
+#iba-office .iba-real-chars .ch-look[aria-pressed="true"]{border-color:#d7b36d;box-shadow:0 0 0 2px #d7b36d inset}
+#iba-office .iba-real-chars .ch-look:disabled{opacity:.45;cursor:not-allowed}
+#iba-office .iba-real-chars .ch-lock{position:absolute;top:6px;left:6px;right:6px;background:rgba(18,33,44,.85);color:#e8d3a0;font-size:10px;border-radius:4px;padding:1px 2px}
+#iba-office .iba-real-chars .ch-sws{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#iba-office .iba-real-chars .ch-sw{width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,.35);cursor:pointer;padding:0}
+#iba-office .iba-real-chars .ch-sw.ch-orig{width:auto;border-radius:999px;padding:0 10px;background:#203440;color:#eef7f8;font:inherit;font-size:12px}
+#iba-office .iba-real-chars .ch-sw[aria-pressed="true"]{outline:3px solid #d7b36d;outline-offset:2px}
+#iba-office .iba-real-chars .ch-sw.own{box-shadow:0 0 0 2px #fff3 inset,0 0 10px #c9a24a}
+#iba-office .iba-real-chars .ch-gold{display:inline-flex;gap:6px;padding-left:6px;border-left:1px solid #2f4a57}
+#iba-office .iba-real-chars .ch-msg{margin:0;font-size:13px;color:#a9c3c7;min-height:1.2em}
+#iba-office .iba-real-chars .ch-foot{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#iba-office .iba-real-chars .ch-foot button{border-radius:8px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;border:1px solid #2f4a57;background:#203440;color:#eef7f8}
+#iba-office .iba-real-chars .ch-foot .ch-save{background:#d7b36d;color:#1b140a;border-color:#d7b36d}
+@media (max-width:720px){#iba-office .iba-real-chars .ch-box{grid-template-columns:1fr}#iba-office .iba-real-chars .ch-prev{position:static;min-height:0}#iba-office .iba-real-chars .ch-prev img{width:180px;height:250px}}
+.iba-real-labels .tag.owner{background:linear-gradient(135deg,#f3dc9a,#c9a24a 55%,#8c6a1e);color:#1b140a;box-shadow:0 0 12px rgba(201,162,74,.75)}.iba-real-labels .tag.owner i{background:#fff6d6}
 #iba-office .iba-real-profile img{display:block;margin:0 auto 10px}
 #iba-office .iba-real-profile img[hidden]{display:none}
 #iba-office .iba-real-profile select{background:#203440;color:#eef7f8;padding:5px;border:1px solid #709b9f;border-radius:6px}
@@ -3169,5 +3312,5 @@ window.ibaOffice3DFrame = function (t, state) {
 function off() { try { return localStorage.getItem('iba-office-real-v1') === 'off'; } catch (_) { return false; } }
 let ready = false; function loading_pending() { return !ready; }
 const _begin = begin; begin = function (s) { _begin(s); if (loading && !loading.__r) { loading.__r = 1; loading.then(() => { ready = true; }); } };
-window.ibaOfficeReal = { on() { try { localStorage.removeItem('iba-office-real-v1'); } catch (_) {} if (failed) { host?.remove(); host = null; msg = null; shown = false; api = null; loading = null; ready = false; failed = false; } const s = window.ibaOffice3DState && window.ibaOffice3DState(); if (s && !api) begin(s); }, off() { try { localStorage.setItem('iba-office-real-v1', 'off'); } catch (_) {} setShown(false); }, api: () => api, profilePortrait: () => api?.profilePortrait(), editProfile: () => { if (shown && isSuper()) api?.editProfile(); }, view: () => off() ? 'classic' : 'realistic', quality: () => api?.quality(), setQuality(mode) { if (isSuper()) api?.setQuality(mode); } };
+window.ibaOfficeReal = { on() { try { localStorage.removeItem('iba-office-real-v1'); } catch (_) {} if (failed) { host?.remove(); host = null; msg = null; shown = false; api = null; loading = null; ready = false; failed = false; } const s = window.ibaOffice3DState && window.ibaOffice3DState(); if (s && !api) begin(s); }, off() { try { localStorage.setItem('iba-office-real-v1', 'off'); } catch (_) {} setShown(false); }, api: () => api, profilePortrait: () => api?.profilePortrait(), editProfile: (who) => { if (shown) api?.editProfile(who); }, view: () => off() ? 'classic' : 'realistic', quality: () => api?.quality(), setQuality(mode) { if (isSuper()) api?.setQuality(mode); } };
 })();
