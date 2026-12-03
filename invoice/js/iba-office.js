@@ -2054,6 +2054,7 @@ async function showIrisInvoiceSearch(phrase, workspace, dialog) {
     }
     tabs.append(fit);
     viewer.append(back, title, meta, tabs, host);
+    if (hasPdf(row.srvName)) setTimeout(() => window.ibaPdfPanel?.prefetch?.({ host, kind: 'SRV', name: row.srvName, po: row.po }), 600); // p257: SRV ready before its tab is clicked
     const invoiceTab = [...tabs.children].find(tab => tab !== fit && !tab.disabled);
     if (invoiceTab) requestAnimationFrame(() => {
       if (host.isConnected && dialog.open && dialog.dataset.irisStage === 'preview' && !tabs.querySelector('[aria-pressed="true"]')) invoiceTab.click();
@@ -2079,6 +2080,8 @@ async function showIrisInvoiceSearch(phrase, workspace, dialog) {
         release.textContent = date ? 'Released ' + date : 'Release date unavailable';
         button.append(release);
         button.addEventListener('click', () => select(match, button));
+        const warm = () => window.ibaPdfPanel?.prefetch?.({ host: button, kind: 'INV', name: row.invName, po: row.po }); // p257: start reading the PDF on hover
+        button.addEventListener('pointerenter', warm); button.addEventListener('focus', warm);
         details.append(button);
       }
       host.append(details);

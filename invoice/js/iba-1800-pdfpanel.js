@@ -123,7 +123,7 @@ async function dcForget() {
 const norm = (x) => String(x || '').replace(/\s*\.pdf\s*$/i, '').replace(/\s+/g, ' ').trim().toLowerCase();
 const loose = (x) => norm(x).replace(/[^a-z0-9]/g, '');
 async function dcFiles(kind) {
-  const c = dcList[kind]; if (c && Date.now() - c.at < 60000) return c.files;
+  const c = dcList[kind]; if (c && Date.now() - c.at < 600000) return c.files; // p257: 10 min (was 1 min: the whole folder was walked again)
   const root = dcHandles[kind]; const files = [];
   async function walk(dir, path, depth) {
     for await (const [n, h] of dir.entries()) {
@@ -231,11 +231,14 @@ function startPreview(me, where) {
   el.querySelector('.f').textContent = where;
   msg('Opening the PDF…');
 }
+// p257: one PDF worker kept for all previews (pdf.js 2.x started a new worker, and parsed its 1 MB script, for every PDF)
+let sharedWorker = null;
+function pdfWorker() { try { if (!sharedWorker || sharedWorker.destroyed) sharedWorker = window.pdfjsLib && window.pdfjsLib.PDFWorker ? new window.pdfjsLib.PDFWorker({ name: 'iba-pdfp' }) : null; } catch (_) { sharedWorker = null; } return sharedWorker || undefined; }
 async function drawPdf(me, bytes, where) {
   if (cur !== me) return;
   if (!window.pdfjsLib) throw new Error('PDF preview could not load. Reload the page and try again.');
   if (me.host?.closest('#iba-office-iris-workspace')) return drawIrisPages(me, bytes, where);
-  const task = window.pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false });
+  const task = window.pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false, worker: pdfWorker() });
   try {
     const doc = await task.promise;
     if (cur !== me) return;
@@ -264,7 +267,7 @@ async function drawPdf(me, bytes, where) {
   } finally { await task.destroy().catch(() => {}); }
 }
 async function drawIrisPages(me, bytes, where) {
-  const task = window.pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false });
+  const task = window.pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false, worker: pdfWorker() });
   let observer, generation = 0, page = 1, live = true;
   let mode = 'book', touchStart;
   const renders = new Set();
@@ -463,6 +466,49 @@ async function openOfficeLpo(o) {
   else await find(false);
   return true;
 }
+// 18.0.0 patch 257 (martin: "the PDF view in IRIS / IBA Information takes time to load"): every open used to look the
+// file up again (helper /find or a folder walk) and read it again. Now:
+// - the last PDFs read are kept in memory (max 16 files / 80 MB), so opening one again is instant;
+// - hovering a row / INV / SRV button (or selecting an invoice in IRIS) starts reading it quietly in the background,
+//   so by the time it is clicked the bytes are usually there. Only local reads (helper / own DC Files folder):
+//   no Firebase, no SharePoint. Anything unusual (no folder, not allowed, not found) still goes the normal way.
+const BYTES = new Map(), LOADING = new Map(); let bytesSize = 0;
+function prefixFor(o, kind) { const inIris = o.host?.closest?.('#iba-office-iris-workspace'); return kind === 'INV' && !inIris ? [o.site, o.po, o.invEntryID].filter(Boolean).join('-') : ''; }
+function keyFor(kind, name, prefix) { return kind + '|' + norm(name) + '|' + loose(prefix); }
+function remember(key, hit) {
+  if (BYTES.has(key)) { bytesSize -= BYTES.get(key).bytes.length; BYTES.delete(key); }
+  BYTES.set(key, hit); bytesSize += hit.bytes.length;
+  for (const [k, v] of BYTES) { if (BYTES.size <= 16 && bytesSize <= 80e6) break; BYTES.delete(k); bytesSize -= v.bytes.length; }
+}
+async function quietRead(kind, name, prefix) { // the happy path of open(), without any screen text; null = let open() handle it
+  const K = KINDS[kind];
+  if (token()) {
+    try {
+      const f = await helper('/find?kind=' + K.k + '&name=' + encodeURIComponent(name + '.pdf') + '&prefix=' + encodeURIComponent(prefix));
+      if (kind === 'SRV' && f.kind !== 'srv') return null;
+      if (f.found) return { bytes: await helper('/pdf?kind=' + K.k + '&file=' + encodeURIComponent(f.found), true), where: K.dir + '\\' + f.found };
+    } catch (_) { /* helper off: try the folder */ }
+  }
+  if (!folderOk() || !(await dcLoad(kind)) || (await dcPerm(kind, false)) !== 'granted') return null;
+  const f = await dcFind(kind, name, prefix); if (!f.found) return null;
+  return { bytes: await dcBytes(f.h), where: 'DC Files\\' + (dcHandles[kind].name || SUB[kind]) + '\\' + f.found };
+}
+function cachedRead(kind, name, prefix) {
+  const key = keyFor(kind, name, prefix);
+  if (BYTES.has(key)) { const hit = BYTES.get(key); BYTES.delete(key); BYTES.set(key, hit); return Promise.resolve(hit); }
+  if (LOADING.has(key)) return LOADING.get(key);
+  const job = quietRead(kind, name, prefix).then((hit) => { if (hit && hit.bytes && hit.bytes.length) remember(key, hit); return hit; })
+    .catch(() => null).finally(() => LOADING.delete(key));
+  LOADING.set(key, job); return job;
+}
+function prefetch(o) {
+  try {
+    if (window.pdfjsLib) pdfWorker(); // warm the worker too
+    o = o || {}; const kind = String(o.kind || 'INV').toUpperCase(); const name = base(o.name);
+    if ((kind !== 'INV' && kind !== 'SRV') || !name || /^nil$/i.test(name) || !isPc() || LOADING.size >= 3) return;
+    void cachedRead(kind, name, prefixFor(o, kind));
+  } catch (_) {}
+}
 async function open(o) {
   o = o || {}; const kind = String(o.kind || 'INV').toUpperCase();
   const url = o.url || (kind === 'LPO' ? '' : spUrl(kind, o.name));
@@ -482,8 +528,9 @@ async function open(o) {
     const inIris = o.host?.closest('#iba-office-iris-workspace');
     const prefix = kind === 'INV' && !inIris ? [o.site, o.po, o.invEntryID].filter(Boolean).join('-') : '';
     let bytes = null, where = '';
+    const cacheKey = keyFor(kind, me.name, prefix); { const hit = BYTES.get(cacheKey) || (LOADING.has(cacheKey) ? await LOADING.get(cacheKey) : null); if (cur !== me) return true; if (hit) { bytes = hit.bytes; where = hit.where; } } // p257: kept in memory / already being read in the background
     // 1) the helper (Irwin's PC). If it is off and this PC also has a picked folder, the folder is used.
-    if (token()) {
+    if (!bytes && token()) {
       try {
         const f = await helper('/find?kind=' + K.k + '&name=' + encodeURIComponent(me.name + '.pdf') + '&prefix=' + encodeURIComponent(prefix));
         if (cur !== me) return true;
@@ -518,6 +565,7 @@ async function open(o) {
       }
       where = 'DC Files\\' + (dcHandles[kind].name || SUB[kind]) + '\\' + f.found;
     }
+    if (bytes && bytes.length) remember(cacheKey, { bytes, where }); // p257: instant next time
     if (cur !== me) return true;
     await drawPdf(me, bytes, where);
   } catch (e) {
@@ -583,5 +631,5 @@ window.addEventListener('click', (e) => {
   open({ kind, name, url: a.href, title: kind + (no ? ' · ' + no : '') });
 }, true);
 
-window.ibaPdfPanel = { open, previewLocal, close, url: spUrl, inPanel: canPanel, pickFolder: dcPick, forgetFolder: dcForget, folderName: (kind = 'INV') => dcHandles[kind]?.name || '' };
+window.ibaPdfPanel = { open, prefetch, previewLocal, close, url: spUrl, inPanel: canPanel, pickFolder: dcPick, forgetFolder: dcForget, folderName: (kind = 'INV') => dcHandles[kind]?.name || '' };
 })();

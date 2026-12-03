@@ -3,6 +3,18 @@ IBA System 18.0.0 (12-Nov-2026)
 Major version. Same features as 17.0.5 patch 219, every file reloads once (all ?v= tags = 18.0.0).
 The full 17.0.5 history (patches 1-219) is in PATCH-17.0.5.txt.
 
+18.0.0 patch 257 (03-Dec-2026)
+  Faster PDF view in IRIS and IBA Information (INV / SRV):
+  - the last 16 PDFs opened stay in memory (max 80 MB) until the page reloads: opening one again is instant (was a new
+    helper search + read every time);
+  - pointing at an invoice row / INV / SRV button starts reading the PDF quietly; in IRIS the SRV is read while you look
+    at the INV, so its tab opens at once;
+  - one pdf.js worker kept for all previews (a new worker was started for every PDF);
+  - the DC Files folder list is kept 10 minutes (was 1 minute) for people without the print helper.
+  Only local reads (print helper / own DC Files folder): no Firebase, no SharePoint.
+  IRIS note: "PDF folders and naming" (speed paragraph).
+  Not included: LPO preview (Proc - LPO search) and the very first open after a reload, which still reads the file once.
+
 18.0.0 patch 256 (03-Dec-2026)
   Walking no longer slides or jerks: the walk animation carried the body about 1.2 m forward inside the clip and
   snapped back every loop, on top of the real movement. The clip now walks in place and the steps follow the real

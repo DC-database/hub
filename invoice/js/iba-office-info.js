@@ -133,6 +133,12 @@ function build() {
     <div class="oi-body"><div class="oi-left"><p class="oi-empty">Type a vendor and press Search. I look in every cabinet and put a folder on the desk for each department that has it.</p></div></div></div>`;
   host.appendChild(el);
   el.addEventListener('click', onClick);
+  el.addEventListener('pointerover', (e) => { // p257: start reading the INV / SRV PDF when the mouse reaches its button
+    const b = e.target.closest && e.target.closest('[data-pv]'); if (!b || b.disabled || !window.ibaPdfPanel?.prefetch) return;
+    const kind = b.dataset.pv; if (kind !== 'INV' && kind !== 'SRV') return;
+    const r = curList()[+b.getAttribute('data-i')]; if (!r) return; const pi = info(r);
+    window.ibaPdfPanel.prefetch({ kind, name: kind === 'INV' ? r.invName : r.srvName, po: r.po, site: pi.site, invEntryID: r.invEntryID || '' });
+  });
   el.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); const q = el.querySelector('form input').value.trim(); if (q) search(q); });
   el.addEventListener('input', (e) => { if (e.target.matches('.oi-lh input')) paintList(e.target.value); });
   el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
