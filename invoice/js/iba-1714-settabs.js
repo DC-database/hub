@@ -202,7 +202,7 @@ ${S} .settings-message-line:empty, ${S} .error-message:empty{display:none !impor
     }
     // 119 (martin): tiles that only hold an "Open ..." button open that list straight away
     // (no in-between window with one button)
-    const DIRECT = { pwd: /^Open Passwords/i, esn: /^Open the list/i, lpo: /^Open the list/i, skills: /^Open skill access/i, inv: /^Open$/i };
+    const DIRECT = { pwd: /^Open Passwords/i, esn: /^Open the list/i, lpo: /^Open the list/i, inv: /^Open$/i };
     function directBtn(id) {
         const re = DIRECT[id];
         const sec = $('wd-settings');
