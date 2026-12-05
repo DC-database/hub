@@ -3426,7 +3426,8 @@ async function loadReturned() {
 }
 // p157: force = the "Collect now" button (any time, even when paused); by herself only in her window
 async function rinaCollect(force, onePo) {
-  if (!running || !allowed()) return;
+  if (!isSuperNow() || (force && !running)) return;
+  const visual = running && !root.hidden;
   if (collecting) { if (force) { rinaAgain = { po: onePo || '' }; log('<b>Rina</b>: I am collecting right now. I will do this right after.'); } return; }
   if (!force && (!rinaOn() || !rinaWindow())) return;
   const RB = window.ibaReceptionBatch, b = BOTS[0];
@@ -3447,6 +3448,7 @@ async function rinaCollect(force, onePo) {
     /^new entry(?: \(with .+\))?$/i.test(String(r.job?.remarks || r.job?.status || r.status).trim()) &&
     (!morning || (r.timestamp > 0 && clock.format(new Date(r.timestamp)) < todayKey)) &&
     (!late || (r.timestamp > 0 && r.timestamp < cutoff)));
+  if (!todo.length && !force && isSuperNow() && rinaLate()) await finishDailyPullOut(todayKey);
   if (!todo.length) { if (force) { log(flt ? `<b>Rina</b>: ${esc(flt.label)} is at Reception but needs you first (see the Reception cabinet).` : '<b>Rina</b>: nothing new at Reception.'); say(b, 'Nothing new at Reception', 2600); } return; }
   collecting = true; paintBots(true);
   try {
@@ -3455,7 +3457,7 @@ async function rinaCollect(force, onePo) {
     const made = [], unsure = [];
     await busy(b, async () => {
       await ensurePOList();
-      status(b, `Collecting ${todo.length} from Reception`); b.hidden = false; await go(b, b.cab); say(b, `${todo.length} new at Reception, taking them`, 2600); await wait(900); b.carry = true;
+      if (visual && running) { status(b, `Collecting ${todo.length} from Reception`); b.hidden = false; await go(b, b.cab); say(b, `${todo.length} new at Reception, taking them`, 2600); await wait(900); b.carry = true; }
       for (const r of todo) {
         const j = r.job; let why = '';
         if (!r.po) why = 'no PO on the entry'; else if (!String(j.ref || '').trim()) why = 'no invoice no.'; else if (!amountOk(j.amount)) why = 'no amount';
@@ -3463,6 +3465,7 @@ async function rinaCollect(force, onePo) {
         if (!why) { try { const out = await makeInvoice(j); if (out.ok) { made.push(out); continue; } if (out.skip) continue; why = out.unsure; } catch (e) { console.warn('Office: Rina could not collect', r.po, e); why = 'could not save (' + ((e && e.message) || 'error') + ')'; } }
         jobUnsure[r.key] = why; jobUnsureAt[r.key] = Date.now(); unsure.push(`PO ${esc(r.po || '—')} ${esc(j.ref || '')}: ${esc(why)}`);
       }
+      if (!visual || !running) { b.carry = false; return; }
       if (made.length) await loadData(true); else { await loadJobs(); paintSum(); }
       await go(b, SPOT.myFront); b.carry = false;
       say(b, made.length ? `${made.length} on your desk for review` + (unsure.length ? `, ${unsure.length} need you` : '') : `${unsure.length} need you at Reception`, 4200);
@@ -3470,10 +3473,23 @@ async function rinaCollect(force, onePo) {
     });
     if (made.length) log(`<b>Rina</b> collected <b>${made.length}</b> from Reception into Under Review on your desk: ${made.map((m) => esc(m.po + ' ' + m.inv.invNumber)).join(', ')}.`);
     if (unsure.length) log(`<b>Rina</b> left ${unsure.length} at Reception for you: ${unsure.join('; ')}.`);
-    if (made.length) await openCollectedPullOut(made, { fromSami: true });
+    if (isSuperNow()) {
+      try {
+        await window.ibaPoFile?.collectDailyPullOut?.(todayKey, made);
+        if (!force && rinaLate()) await finishDailyPullOut(todayKey);
+      } catch (error) {
+        // Keep the original review path available if saving the daily list failed.
+        console.warn('Could not save daily PO pull-out candidates', error);
+        if (made.length) await openCollectedPullOut(made, { fromSami: true });
+      }
+    }
   } finally { collecting = false; paintBots(true); if (rinaAgain) { const a = rinaAgain; rinaAgain = null; setTimeout(() => rinaCollect(true, a.po), 800); } }
 }
 // ---- p167 (martin): "rina return today's to Hafiz" = undo today's collection ----
+async function finishDailyPullOut(day) {
+  try { await window.ibaPoFile?.closeDailyPullOut?.(day); }
+  catch (error) { console.warn('Could not finish the daily PO pull-out list', error); }
+}
 const samiPullOut = new Set();
 let samiPullLater = '';
 function samiPullPOs() {
@@ -3940,7 +3956,7 @@ async function setStop() {
 // the watch: every minute while the Office is open (and right after Start)
 let setBusy = false, setNote = '';
 async function setTick(now) {
-  if (setBusy || !running || !allowed()) return; const w = runWaiting(); if (!w.length) return finishSet();
+  if (setBusy || !isSuperNow()) return; const w = runWaiting(); if (!w.length) return finishSet();
   const P = window.ibaOfficePrint; if (!P || !P.findPdf) return;
   setBusy = true; const sent = [];
   try {
@@ -3956,7 +3972,7 @@ async function setTick(now) {
     }
     if (sent.length || runWaiting().length !== w.length) await saveSet();
   } finally { setBusy = false; }
-  if (sent.length) { const b = BOTS[1], srv = sent.filter((x) => x.task === 'For SRV').length, rep = sent.length - srv;
+  if (sent.length && running) { const b = BOTS[1], srv = sent.filter((x) => x.task === 'For SRV').length, rep = sent.length - srv;
     busy(b, async () => { status(b, 'Delivering'); b.hidden = false; await go(b, SPOT.myFront); b.carry = true; say(b, `Taking ${sent.length}`, 1800); await wait(700);
       if (srv) { await go(b, SPOT.siteDrop || [35, 12]); say(b, `${srv} For SRV delivered`, 2600); await wait(1400); }
       if (rep) { const g = people.find((q) => q.human && /\bgio/i.test(q.full || q.name || '')); await go(b, (g && g.home && tileFree(g.home[0], g.home[1])) || SPOT.accDrop || [5, 12]); say(b, `${rep} for Gio`, 2600); await wait(1400); }
@@ -3970,7 +3986,7 @@ async function finishSet() {
   SET.history = [{ at: Date.now(), startedAt: SET.startedAt, n: all.length, done, items: all.map((x) => ({ po: x.po, inv: x.invNumber || '', task: x.task, to: x.to, state: x.state, why: x.why || '', at: x.doneAt || 0 })) }].concat(SET.history || []).slice(0, 30);
   SET.run = {}; SET.startedAt = 0; await saveSet();
   log(`<b>Rina</b> finished your set: ${done} of ${all.length} sorted. It is in her History.`);
-  const b = BOTS[0]; if (!b.busy) busy(b, async () => { b.hidden = false; await go(b, SPOT.myFront); say(b, `Set done: ${done} of ${all.length} sorted`, 3600); await wait(2400); await go(b, b.home); });
+  const b = BOTS[0]; if (running && !b.busy) busy(b, async () => { b.hidden = false; await go(b, SPOT.myFront); say(b, `Set done: ${done} of ${all.length} sorted`, 3600); await wait(2400); await go(b, b.home); });
   paintBots(true);
 }
 
@@ -4050,8 +4066,8 @@ function rtpCtx() {
     body: Q('.iba-off-popb'), title: (t) => { Q('.iba-off-pop h3').textContent = t; }, note: (t) => { Q('.iba-off-pop p').textContent = t; },
     show: () => { Q('.iba-off-pop').hidden = false; }, log, poInfo, refreshSum: paintSum,
     basket: () => openCab(CABS.find((q) => q.printer)),
-    botSay: (n, t) => { const b = BOTS.find((q) => q.name === n); if (b && !b.busy) busy(b, async () => { b.hidden = false; await go(b, SPOT.myFront); say(b, t, 3200); await wait(2600); await go(b, b.home); }); },
-    botWalk: (n, t) => { const b = BOTS.find((q) => q.name === n); if (b && !b.busy) busy(b, async () => { status(b, 'Printing'); b.hidden = false; b.paper = true; await go(b, SPOT.myFront); say(b, t, 3000); await wait(2200); b.paper = false; status(b, b.role); await go(b, b.home); }); },
+    botSay: (n, t) => { const b = BOTS.find((q) => q.name === n); if (running && b && !b.busy) busy(b, async () => { b.hidden = false; await go(b, SPOT.myFront); say(b, t, 3200); await wait(2600); await go(b, b.home); }); },
+    botWalk: (n, t) => { const b = BOTS.find((q) => q.name === n); if (running && b && !b.busy) busy(b, async () => { status(b, 'Printing'); b.hidden = false; b.paper = true; await go(b, SPOT.myFront); say(b, t, 3000); await wait(2200); b.paper = false; status(b, b.role); await go(b, b.home); }); },
   };
 }
 function rtpScan(list, n) { try { if (window.ibaOfficePrint) window.ibaOfficePrint.scan(list, rtpCtx()).then(paintSum, () => {}); else if ((n || 0) < 20) setTimeout(() => rtpScan(rows, (n || 0) + 1), 1000); } catch (e) { console.warn('Office: ready to print scan', e); } }
@@ -4794,14 +4810,14 @@ async function open() {
   root.hidden = false; document.body.classList.add('iba-office-on');
   if (window.ibaOffice3DInit) { try { window.ibaOffice3DInit(window.ibaOffice3DState()); } catch (e) { console.error('Office 3D could not start', e); log('The 3D office could not start. Check that WebGL is available and the Three.js library loaded.'); } }
   if (!running) { running = true; last = 0; raf = requestAnimationFrame(loop); }
-  timers.push(setInterval(idleTick, 3000), setInterval(() => { if (!document.hidden) loadData(true, true).then(() => { botsReport(); setTimeout(rinaCollect, 6000); }); }, 180000), setInterval(paintSum, 5000), setInterval(() => { if (!document.hidden) setTick(); }, 60000), setInterval(() => { if (!document.hidden && rinaOn() && rinaWindow()) rinaCollect(); }, 120000));
+  timers.push(setInterval(idleTick, 3000), setInterval(paintSum, 5000));
   if (!setLoaded) loadSet().then(() => paintBots(true));
   if (!cfg) { await loadCfg(); log('Office opened.'); }
   await loadPresence(true); try { ocPills(); ocWatchPublic(); } catch (_) {}
   liveStart(); // p250
   timers.push(setInterval(() => { if (!document.hidden) loadPresence(false); }, 60000));
   cam = camTarget();
-  if (!loadedAt || Date.now() - loadedAt > 120000) await loadData(); botsReport(); setTimeout(rinaCollect, 5000); setTimeout(() => setTick(), 8000);
+  if (!loadedAt || Date.now() - loadedAt > 120000) await loadData(); botsReport();
 }
 function close() {
   returnFromInvoiceMonitor();
@@ -5015,7 +5031,25 @@ window.ibaOffice3DSetZoom = (value) => { zoom = Math.max(0, Math.min(1, Number(v
 function summary() { return { at: loadedAt || 0, open: !root.hidden, cabs: CABS.map((c, i) => ({ id: c.id, title: c.title, n: (cabN && cabN[i]) || 0 })), bots: BOTS.map((b) => ({ name: b.name, status: b.status || b.role })) }; }
 // 18.0.0 patch 163: what the info robot search window (js/iba-office-info.js) reads: the same saved copy, no new reads
 window.ibaOfficeData = { guestInformationRows, rows: () => rows, jobs: () => jobRows, searchReceptionRecords, poInfo, dateOf, me: meName, log, money, openRecords: (po) => openRecords(po) };
-window.ibaOffice = { ready: true, summary, open, close, refresh: () => loadData(), collect: () => rinaCollect(true), set: () => SET };
+let officeBackgroundBusy = false, nextBackgroundRefresh = 0;
+async function backgroundTick() {
+  if (!isSuperNow() || officeBackgroundBusy || !mainDb() || !invDb()) return;
+  officeBackgroundBusy = true;
+  try {
+    if (!setLoaded) await loadSet();
+    if (rinaOn() && rinaWindow()) {
+      await loadJobs();
+      await rinaCollect(false);
+    }
+    if (runWaiting().length || runList().length) await setTick();
+    if (Date.now() >= nextBackgroundRefresh && (running || window.ibaOfficePrint?.inHours?.())) {
+      nextBackgroundRefresh = Date.now() + 180000;
+      await loadData(true, true);
+      if (running) botsReport();
+    }
+  } finally { officeBackgroundBusy = false; }
+}
+window.ibaOffice = { ready: true, backgroundTick, summary, open, close, refresh: () => loadData(), collect: () => rinaCollect(true), set: () => SET };
 })();
 
 

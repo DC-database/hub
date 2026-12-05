@@ -168,6 +168,108 @@
     }
     window.imAddToDeletionCollection = addToList;
 
+    const DAILY_PULL = 'iba_assistant/po_pullout_daily';
+    let dailyBusy = false;
+    async function collectDailyPullOut(day, collected) {
+        if (!isSuper() || !collected.length) return;
+        const byPO = new Map();
+        for (const item of collected) {
+            const po = normPO(item.po);
+            if (!po) continue;
+            if (!byPO.has(po)) byPO.set(po, new Set());
+            if (item.inv?.invNumber) byPO.get(po).add(String(item.inv.invNumber));
+        }
+        const eligible = {};
+        for (const [po, refs] of byPO) {
+            const active = activeOf(await lookup(po));
+            if (!active) continue;
+            const [key, rec] = active;
+            eligible[po] = { key, po, supplier: String(field(rec, 'SupplierName') || ''),
+                project: String(field(rec, 'ProjectID') || ''), refs: [...refs] };
+        }
+        if (!Object.keys(eligible).length) return;
+        const batches = mainDb().ref(DAILY_PULL);
+        const merge = (batch, items) => {
+            const result = batch || { pending: true };
+            result.items ||= {};
+            for (const [po, item] of Object.entries(items)) {
+                const refs = [...new Set([...(result.items[po]?.refs || []), ...item.refs])];
+                result.items[po] = { ...item, refs };
+            }
+            return result;
+        };
+        const saved = await batches.child(day).transaction(batch =>
+            batch?.state ? undefined : merge(batch, eligible));
+        if (!saved.committed) {
+            // New collection after today's list was frozen joins the next workday.
+            const next = new Date(day + 'T12:00:00Z');
+            for (let i = 0; i < 7; i++) {
+                do { next.setUTCDate(next.getUTCDate() + 1); } while (next.getUTCDay() === 5);
+                const key = next.toISOString().slice(0, 10);
+                if ((await batches.child(key).transaction(batch => batch?.state ? undefined : merge(batch, eligible))).committed) return;
+            }
+            throw new Error('Could not find an open daily pull-out list.');
+        }
+    }
+
+    async function closeDailyPullOut(upTo) {
+        if (!isSuper() || dailyBusy || !window.ibaOfficePrint?.printDailyPullOut) return;
+        dailyBusy = true;
+        try {
+            const batches = mainDb().ref(DAILY_PULL);
+            // Completed batches are kept for the dated history. Query only pending days.
+            const pending = (await batches.orderByChild('pending').equalTo(true).once('value')).val() || {};
+            for (const day of Object.keys(pending).filter(day => day <= upTo).sort()) {
+                const ref = batches.child(day);
+                const claim = await ref.transaction(batch => {
+                    if (!batch?.pending || !batch.items || Number(batch.claimUntil || 0) > Date.now()) return;
+                    return { ...batch, state: batch.state || 'closing', claimUntil: Date.now() + 240000 };
+                });
+                if (!claim.committed) continue;
+                let batch = claim.snapshot.val();
+                try {
+                    if (batch.state === 'closing') {
+                        const items = {};
+                        for (const [po, item] of Object.entries(batch.items)) {
+                            const rec = (await progDb().ref('records/' + item.key).once('value')).val();
+                            const manual = (await mainDb().ref(LIST + '/' + item.key).once('value')).val();
+                            if (isActive(rec) && normPO(field(rec, 'PO')) === po && !manual?.givenTo && !manual?.pulled) items[po] = item;
+                        }
+                        if (!Object.keys(items).length) {
+                            await ref.update({ pending: false, state: 'empty', claimUntil: null });
+                            continue;
+                        }
+                        await ref.update({ items, state: 'queued' });
+                        batch = { ...batch, items, state: 'queued' };
+                    }
+                    if (batch.state === 'queued') {
+                        const ordered = Object.values(batch.items).sort((a,b) => Number(a.po) - Number(b.po));
+                        await window.ibaOfficePrint.printDailyPullOut(day, ordered);
+                        await ref.update({ state: 'accepted', acceptedAt: Date.now() });
+                    }
+                    const [yyyy, mm, dd] = day.split('-');
+                    const legacy = dd + '-' + MON[Number(mm) - 1] + '-' + yyyy;
+                    const count = Object.keys(batch.items).length;
+                    for (const item of Object.values(batch.items)) {
+                        const rec = progDb().ref('records/' + item.key);
+                        await rec.transaction(current => {
+                            if (!isActive(current) || normPO(field(current, 'PO')) !== item.po) return;
+                            return { ...current, [keyOf(current, 'Status')]: 'Inactive',
+                                [keyOf(current, 'DateReleased')]: legacy, DailyPullOutBatch: day };
+                        });
+                        await mainDb().ref(LIST + '/' + item.key).transaction(row =>
+                            row && !row.givenTo && !row.pulled ? null : undefined);
+                    }
+                    await ref.update({ pending: false, state: 'pulled', pulledAt: Date.now(), claimUntil: null, error: null });
+                    window.ibaOfficeLog?.('Sami: ' + count + ' POs on the ' + day + ' pull-out list accepted by THE NEW BLACK.');
+                } catch (error) {
+                    await ref.update({ claimUntil: Date.now() + 120000, error: String(error.message || error).slice(0, 250) });
+                    window.ibaOfficeLog?.('Sami: ' + day + ' pull-out list remains pending. ' + (error?.message || 'Check the print helper.'));
+                }
+            }
+        } finally { dailyBusy = false; }
+    }
+
     // ---- the Pull-out list window -----------------------------------------
     function money(v) { const n = Number(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) && String(v).trim() !== '' ? n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : esc(v); }
     const rows = () => Object.keys(list).map((k) => Object.assign({ key: k }, list[k])).sort((a, b) => Number(normPO(a.po)) - Number(normPO(b.po)));
@@ -520,5 +622,5 @@
     }
     hookNewInvoice();
 
-    window.ibaPoFile = { watchList, pendingPullPOs: () => listReady ? [...new Set(rows().map(row => String(row.po)))] : null, startPullReview, savedPullCount: () => savedPull.length, savedPullPOs: () => savedPull.map(row => String(row.po)), clearPullReview: () => { if (!startingPull) savedPull = []; }, activeOf, isActive, lookup, addToList, addOne, openList, markButton, today, classify, requestOriginal, offerReq, queueReq };
+    window.ibaPoFile = { collectDailyPullOut, closeDailyPullOut, watchList, pendingPullPOs: () => listReady ? [...new Set(rows().map(row => String(row.po)))] : null, startPullReview, savedPullCount: () => savedPull.length, savedPullPOs: () => savedPull.map(row => String(row.po)), clearPullReview: () => { if (!startingPull) savedPull = []; }, activeOf, isActive, lookup, addToList, addOne, openList, markButton, today, classify, requestOriginal, offerReq, queueReq };
 })();

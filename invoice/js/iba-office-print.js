@@ -451,6 +451,47 @@ async function resetRow(id) {
 }
 async function skipRow(id) { await mainDb().ref(`${ROOT}/${id}`).update({ state: 'skipped', skippedAt: Date.now(), skippedBy: me() }); if (Qd[id]) Object.assign(Qd[id], { state: 'skipped', skippedAt: Date.now() }); }
 function helperState() { return health; }
-window.ibaOfficePrint = { VERSION, scan, count, open, loadQueue, stampPage1, pdfLib, checkHelper, inHours, PRINTER, findPdf, list, resetRow, skipRow, helperState, printOne: (id) => { const x = Object.assign({ id }, Qd[id] || {}); return x.place === '' ? Promise.resolve(false) : printOne(x, x.place || 'M', false); } };
+async function printDailyPullOut(day, rows) {
+  const h = await checkHelper();
+  if (!h.ok || h.dailyPullOutPrinter !== 'THE NEW BLACK') {
+    throw new Error('THE NEW BLACK requires the updated local print helper.');
+  }
+  const lib = await pdfLib(), doc = await lib.PDFDocument.create();
+  const [year, month, date] = day.split('-');
+  const titleDate = year + '-' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(month) - 1] + '-' + date;
+  const perPage = 31;
+  for (let start = 0; start < rows.length; start += perPage) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1190; canvas.height = 1684;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, canvas.height);
+    g.fillStyle = '#111'; g.font = 'bold 44px Arial'; g.fillText('Daily PO Pull-out', 65, 92);
+    g.font = '26px Arial';
+    g.fillText(titleDate + '  |  ' + rows.length + ' POs  |  Page ' + (start / perPage + 1) + ' of ' + Math.ceil(rows.length / perPage), 65, 140);
+    const columns = [65, 205, 650, 800];
+    g.font = 'bold 26px Arial';
+    ['PO number', 'Vendor', 'Site', 'Invoice references'].forEach((label, i) => g.fillText(label, columns[i], 196));
+    g.font = '24px Arial';
+    rows.slice(start, start + perPage).forEach((row, index) => {
+      const y = 236 + index * 43;
+      g.fillStyle = '#ddd'; g.fillRect(65, y - 29, 1060, 1);
+      g.fillStyle = '#111';
+      [row.po, row.supplier, row.project, (row.refs || []).join(', ')].forEach((value, i) =>
+        g.fillText(String(value || '—'), columns[i], y, (columns[i + 1] || 1125) - columns[i] - 14));
+    });
+    const png = await doc.embedPng(canvas.toDataURL('image/png'));
+    const page = doc.addPage([595, 842]);
+    page.drawImage(png, { x: 0, y: 0, width: 595, height: 842 });
+  }
+  const bytes = await doc.save();
+  const receipt = await helper('/print-pullout?job=daily-pullout-' + encodeURIComponent(day), {
+    method: 'POST', body: bytes, headers: { 'Content-Type': 'application/pdf' }, timeout: 90000
+  });
+  if (!receipt.accepted || receipt.printer !== 'THE NEW BLACK') {
+    throw new Error('Windows queue acceptance was not confirmed. Check the printer before marking this list Pulled.');
+  }
+}
+
+window.ibaOfficePrint = { VERSION, printDailyPullOut, scan, count, open, loadQueue, stampPage1, pdfLib, checkHelper, inHours, PRINTER, findPdf, list, resetRow, skipRow, helperState, printOne: (id) => { const x = Object.assign({ id }, Qd[id] || {}); return x.place === '' ? Promise.resolve(false) : printOne(x, x.place || 'M', false); } };
 console.info('%cIBA Office Ready to Print ' + VERSION + ' loaded', 'color:#138A97;font-weight:700');
 })();

@@ -1,3 +1,8 @@
+18.0.0 patch 291 - 05-Dec-2026
+1. Reception collection, approved routing checks, and ESN queue checks run in the signed-in Invoice System with AI Office closed.
+2. One daily PO pull-out list closes after the 4:30 PM Qatar collection. Deduplicated active POs print to THE NEW BLACK in one job with date, vendor, site, and invoice references.
+3. Confirmed queue acceptance marks the list Pulled and updates the PO file. Failures stay pending. ESNs still print on A4 Color.
+
 18.0.0 patch 290 - 05-Dec-2026
   Loft (martin):
   - Blinds also on the cubicle corner: right-side windows from Print up to Warehouse, and the front windows in front

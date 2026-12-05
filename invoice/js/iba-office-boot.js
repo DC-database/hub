@@ -8,7 +8,7 @@
    the buttons they already have, search and chat. No bots, no setup, no extra Firebase reads. */
 (function () {
     'use strict';
-    var V = '18.0.0-p290', loading = null;
+    var V = '18.0.0-p291', loading = null;
     window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'iba_office', name: 'IBA Office (guest)', group: 'Office',
         desc: 'Who sees the Office menu. They get their own desk only: their tasks and transfers, the buttons they already have, INV / SRV in the side panel. No bots.', built: 'Only the Super Admin' },
         // p176: who may type "PO report N" / "Vendor report X" in the office (no rule = CEO, COO, Managing Director, Finance by Position)
@@ -23,12 +23,31 @@
     }
     function allowed() { return isSuper() || isGuest(); }
     window.ibaOfficeGuest = isGuest;
+    function script(src) {
+        return new Promise(function (ok, no) {
+            var s = document.createElement('script');
+            s.src = src; s.onload = ok; s.onerror = function () { no(new Error('Could not load ' + src)); };
+            document.head.appendChild(s);
+        });
+    }
+    var coreLoading = null;
+    function loadCore() {
+        if (!coreLoading) coreLoading = Promise.resolve()
+            .then(function () {
+                if (window.ibaOffice?.ready) return;
+                return script('js/iba-office-layout.js?t=' + Date.now()).catch(function () { window.IBA_OFFICE_LAYOUT ||= null; })
+                    .then(function () { return script('js/iba-office.js?v=' + V); });
+            })
+            .then(function () { if (!window.ibaOfficePrint) return script('js/iba-office-print.js?v=' + V); })
+            .catch(function (e) { coreLoading = null; throw e; });
+        return coreLoading;
+    }
+    var visualsLoaded = false;
     function load() {
-        if (window.ibaOffice && window.ibaOffice.ready) return Promise.resolve();
+        if (visualsLoaded) return Promise.resolve();
         if (loading) return loading;
         loading = new Promise(function (res, rej) {
             var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/iba-office.css?v=' + V; document.head.appendChild(l);
-            function script(src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { no(new Error('Could not load ' + src)); }; document.head.appendChild(s); }); }
             function three() {
                 if (window.THREE) return Promise.resolve();
                 return import('https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js').then(function (mod) { window.THREE = mod; }).catch(function () {
@@ -37,13 +56,11 @@
             }
             // p161: Irwin's own arrangement from Build mode (js/iba-office-layout.js). Always fetched fresh (no ?v= to bump);
             // when the file is not there the office uses the original plan.
-            three().then(function () { return script('js/iba-office-layout.js?t=' + Date.now()).catch(function () { window.IBA_OFFICE_LAYOUT = window.IBA_OFFICE_LAYOUT || null; }); })
-              .then(function () { return script('js/iba-office.js?v=' + V); })
+            loadCore().then(three)
               .then(function () { return script('js/iba-office-3d.js?v=' + V); })
               .then(function () { return script('js/iba-office-real.js?v=' + V).catch(function (e) { console.warn('IBA Office: realistic office not loaded, classic office only', e); }); }) // p180
-              .then(function () { return script('js/iba-office-print.js?v=' + V); })
               .then(function () { return script('js/iba-office-info.js?v=' + V + '-p181'); }) // p163: info robot search window (p181: transfers)
-              .then(res).catch(function (e) { loading = null; rej(e); });
+              .then(function () { visualsLoaded = true; res(); }).catch(function (e) { loading = null; rej(e); });
         });
         return loading;
     }
@@ -140,6 +157,19 @@
     }
     window.ibaOfficeOpen = function () { openOffice(); }; // p176: ({ full: true }) from My Desk = the same office
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint); else paint();
-    setInterval(function () { paint(); watchPhone(); phoneCard(); }, 2000);
+    var backgroundAt = 0, backgroundBusy = false;
+    function runBackground() {
+        if (!isSuper() || backgroundBusy || Date.now() < backgroundAt || !window.ibaReceptionBatch) return;
+        backgroundAt = Date.now() + 60000;
+        backgroundBusy = true;
+        var tick = function () { return loadCore().then(function () {
+            if (isSuper()) return window.ibaOffice?.backgroundTick?.();
+        }); };
+        var task = navigator.locks ? navigator.locks.request('iba-invoice-office-automation', { ifAvailable: true },
+            function (lock) { if (lock) return tick(); }) : tick();
+        task.catch(function (error) { console.warn('Office automation:', error); })
+            .finally(function () { backgroundBusy = false; });
+    }
+    setInterval(function () { paint(); watchPhone(); phoneCard(); runBackground(); }, 2000);
 })();
 
