@@ -1304,9 +1304,10 @@ function loftCubeBlock(x, z, ry, sections, CW = 1.9, cap = null) {
       const chair = g.at(x0 - 1.15, 0, zc + sd * .15, PI / 2); officeChair(chair); SEATS.push({ xf: chair, who: null, pose: 'type', dept: cap.name });
       seats.push(chair);
       // tall end panel at the front of the outer divider with the department name (vertical, gold), facing the front
-      const ez = sd * (CD - .35); g.box(.08, 1.55, .7, M.loftBlack, x0 - D, 0, ez); loftObstacle(g.at(x0 - D, 0, ez), .1, .7);
+      // p283 (martin): the name panel sits flush on the outer end of the end wall, facing out (no free-standing panel)
+      const ex = x0 - .38; g.box(.7, 1.55, .08, M.loftBlack, ex, 0, sd * CD);
       const vt = cnv(128, 512, (c2, w, h) => { c2.fillStyle = '#141618'; c2.fillRect(0, 0, w, h); c2.save(); c2.translate(64, 256); c2.rotate(-PI / 2); c2.fillStyle = '#c8a464'; let fs = 78; c2.font = `800 ${fs}px Manrope, Inter, sans-serif`; while (c2.measureText(cap.name).width > 470 && fs > 30) { fs -= 4; c2.font = `800 ${fs}px Manrope, Inter, sans-serif`; } c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText(cap.name, 0, 4); c2.restore(); });
-      const tp = new THREE.Mesh(new THREE.PlaneGeometry(.5, 1.25), std({ map: tex(vt), roughness: .5 })); tp.applyMatrix4(g.at(x0 - D - .045, .8, ez, -PI / 2).m); scene.add(tp);
+      const tp = new THREE.Mesh(new THREE.PlaneGeometry(.5, 1.25), std({ map: tex(vt), roughness: .5 })); tp.applyMatrix4(g.at(ex, .8, sd * (CD + .045), sd < 0 ? PI : 0).m); scene.add(tp);
       const gb = new THREE.Mesh(new THREE.SphereGeometry(.17, 16, 12), M.shade); gb.applyMatrix4(g.at(x0 - 1.0, 1.98, zc).m); scene.add(gb); g.cyl(.006, .006, .38, M.loftBlack, x0 - 1.0, 2.12, zc, 4);
     }
     g.box(.06, 1.0, .06, M.loftBlack, x0 - D, 1.5, 0); g.box(1.0, .06, .06, M.loftBlack, x0 - D + .5, 2.5, 0); g.box(.06, .06, 1.3, M.loftBlack, x0 - 1.0, 2.5, 0);
