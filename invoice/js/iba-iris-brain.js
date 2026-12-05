@@ -15,6 +15,17 @@
     if (window.ibaKnow) return;
     var ALL = [
  {
+  "id": "system-version",
+  "title": "System version and patch notes",
+  "who": "all",
+  "status": "ready",
+  "links": [
+   "How IRIS thinks"
+  ],
+  "words": "version patch notes update upload latest what changed changelog settings check now reload",
+  "text": "Settings > System Version shows the version and patch this page runs, and Check now says if a newer upload is on the server (Reload now gets it).\n\n- Patch notes (18.0.0 patch 285): opens a window with only what changed in the patch you are on, not the whole history. All patches in that window opens the full list (PATCH.txt). Ctrl+click Patch notes also opens the full list.\n- Every upload bumps the patch number, and each patch gets its own short entry."
+ },
+ {
   "id": "loft-office",
   "title": "Loft office (new)",
   "who": "super",

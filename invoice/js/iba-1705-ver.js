@@ -19,7 +19,7 @@
             '<div class="iba-ver-body"><b class="iba-ver-now">' + esc(label(v)) + '</b>' +
             (v.date ? '<small>Updated ' + esc(v.date) + '</small>' : '') +
             '<p class="iba-ver-msg" data-ver-msg></p>' +
-            '<button type="button" class="secondary-btn settings-audio-btn" data-ver-check><i class="fa-solid fa-rotate"></i> Check now</button> <a href="PATCH.txt" target="_blank" rel="noopener">Patch notes</a></div>';
+            '<button type="button" class="secondary-btn settings-audio-btn" data-ver-check><i class="fa-solid fa-rotate"></i> Check now</button> <a href="PATCH.txt" target="_blank" rel="noopener" data-ver-notes>Patch notes</a></div>';
     }
     function paint() {
         const sec = document.getElementById('wd-settings');
@@ -58,7 +58,26 @@
         }
         btn.disabled = false;
     }
+    // p285 (martin): "Patch notes" shows only what changed in THIS patch, not the whole history (full file one click away)
+    async function notes() {
+        const v = mine(); let text = '';
+        try { text = await (await fetch('PATCH.txt?ibaVer=' + Date.now(), { cache: 'no-store' })).text(); } catch (_) {}
+        const parts = text.split(/\r?\n(?=\d+\.\d+\.\d+ patch )/);
+        const head = (b) => (b.match(/^\d+\.\d+\.\d+ patch (\S+)/) || [])[1];
+        const block = parts.find((b) => head(b.trim()) === v.patch) || parts[0] || 'No patch notes found.';
+        document.getElementById('iba-ver-notes')?.remove();
+        const d = document.createElement('div'); d.id = 'iba-ver-notes';
+        d.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(5,10,18,.6);display:grid;place-items:center;padding:16px';
+        d.innerHTML = '<div style="background:#101826;color:#EEF2F7;border:1px solid #2a3a52;border-radius:14px;max-width:760px;width:100%;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.5)">' +
+            '<div style="display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #2a3a52"><b style="flex:1;color:#E3C98A">What changed in patch ' + esc(head(block.trim()) || v.patch) + '</b>' +
+            '<a href="PATCH.txt" target="_blank" rel="noopener" style="color:#8fc7ff;font-size:13px">All patches</a><button type="button" data-ver-close style="background:none;border:0;color:#EEF2F7;font-size:20px;cursor:pointer">&times;</button></div>' +
+            '<pre style="margin:0;padding:14px 16px;overflow:auto;white-space:pre-wrap;font:13px/1.5 Consolas,monospace">' + esc(block.trim()) + '</pre></div>';
+        d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-ver-close]')) d.remove(); });
+        document.body.appendChild(d);
+    }
     document.addEventListener('click', (e) => {
+        const n = e.target && e.target.closest ? e.target.closest('a[data-ver-notes]') : null;
+        if (n && !e.ctrlKey && !e.metaKey) { e.preventDefault(); notes(); return; }
         const t = e.target && e.target.closest ? e.target.closest('[data-ver-check], [data-ver-reload]') : null;
         if (!t) return;
         e.preventDefault();
@@ -71,5 +90,5 @@
         try { new MutationObserver(() => { if (!document.getElementById('iba-ver-card')) paint(); }).observe(document.body, { childList: true, subtree: true }); } catch (_) {}
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-    window.ibaVersion = { mine, check: () => { const b = document.querySelector('[data-ver-check]'); if (b) check(b); } };
+    window.ibaVersion = { mine, notes, check: () => { const b = document.querySelector('[data-ver-check]'); if (b) check(b); } };
 })();

@@ -1,3 +1,8 @@
+18.0.0 patch 285 - 05-Dec-2026
+  Settings > System Version > Patch notes now opens a window with only this patch's changes (martin: not the whole
+  history). "All patches" in that window opens the full list.
+  IRIS note: "System version and patch notes".
+
 18.0.0 patch 284 - 05-Dec-2026
   Loft Reception desk (martin: "his PC is below the desk"): the 2 screens sat at floor level inside the old solid block.
   Now a high counter + marble visitor ledge, desk-height work top behind with 2 PCs, keyboards, towers, 2 chairs
