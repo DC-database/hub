@@ -1,3 +1,10 @@
+18.0.0 patch 286 - 05-Dec-2026
+  Rina auto-collect (martin: Saturday 4 PM entries were not collected):
+  - The office works Saturday to Thursday: Rina now collects every day except Friday (was Sunday-Thursday only).
+  - Missed 4 PM run (office not open at 4:00-4:30 PM): from 4:30 PM to midnight she still collects today's entries
+    made before 4:30 PM as soon as the office is open. Later entries wait for the next run / 8 AM catch-up.
+  IRIS note: "Rina collection".
+
 18.0.0 patch 285 - 05-Dec-2026
   Settings > System Version > Patch notes now opens a window with only this patch's changes (martin: not the whole
   history). "All patches" in that window opens the full list.

@@ -3422,12 +3422,13 @@ async function rinaCollect(force, onePo) {
     if (!hit.length) { if (flt.po) log(`<b>Rina</b>: PO ${esc(flt.po)} is not in your Reception list. It is either already converted to an invoice, closed, or the entry was made for someone else (WorkDesk Job Records, "for: Invoice", attention you).`);
       else log(`<b>Rina</b>: nothing at Reception matches ${esc(flt.label)}, so I collected nothing. At Reception now: ${jobRows.length ? esc(Array.from(new Set(jobRows.map(jobVendor).filter(Boolean))).slice(0, 8).join(', ')) : 'nothing'}.`);
       say(b, `${flt.label} is not at Reception`, 3200); return; } }
-  const morning = !force && rinaMorning();
+  const morning = !force && rinaMorning(), late = !force && !morning && rinaLate();
   const clock = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Qatar', year: 'numeric', month: '2-digit', day: '2-digit' });
-  const todayKey = clock.format(new Date());
+  const todayKey = clock.format(new Date()), cutoff = Date.parse(todayKey + 'T16:30:00+03:00'); // Qatar has no DST
   const todo = pool.filter(r => !jobUnsure[r.key] && jobMatches(r, flt) &&
     /^new entry(?: \(with .+\))?$/i.test(String(r.job?.remarks || r.job?.status || r.status).trim()) &&
-    (!morning || (r.timestamp > 0 && clock.format(new Date(r.timestamp)) < todayKey)));
+    (!morning || (r.timestamp > 0 && clock.format(new Date(r.timestamp)) < todayKey)) &&
+    (!late || (r.timestamp > 0 && r.timestamp < cutoff)));
   if (!todo.length) { if (force) { log(flt ? `<b>Rina</b>: ${esc(flt.label)} is at Reception but needs you first (see the Reception cabinet).` : '<b>Rina</b>: nothing new at Reception.'); say(b, 'Nothing new at Reception', 2600); } return; }
   collecting = true; paintBots(true);
   try {
@@ -3774,7 +3775,7 @@ async function openTray() {
   }
   Q('.iba-off-pop h3').textContent = `Rina · Under Review (${list.length}) · waiting for your go`;
   Q('.iba-off-pop p').textContent = 'Vendor A-Z, then PO, then invoice date. IPC or previous Report work on the PO goes to Report. For SRV uses recent vendor and site history when there is a match. Change anything, tick Skip to keep one here, then Save. Back on Rina\'s card press Start: she waits for each PDF in DC Files\\INVOICE and Sami sends it by himself.';
-  Q('.iba-off-popb').innerHTML = `<div class="iba-off-trayhead"><label><input type="checkbox" class="iba-off-rina" ${rinaOn() ? 'checked' : ''}> Rina collects automatically (Sun–Thu, 8:00–9:00 AM catch-up and 4:00–4:30 PM Qatar time)</label><span class="iba-off-cnt">${list.length} in the set</span><button type="button" class="iba-off-copyall" title="Same list as the Under Review list skill: no header, tab between cells, one row per invoice name, vendor A-Z">Copy all for Excel</button></div><div class="iba-off-rows"></div><div class="iba-off-actions"><button type="button" class="iba-off-setcancel">Cancel</button><button type="button" class="iba-off-done">Save</button></div>`;
+  Q('.iba-off-popb').innerHTML = `<div class="iba-off-trayhead"><label><input type="checkbox" class="iba-off-rina" ${rinaOn() ? 'checked' : ''}> Rina collects automatically (Sat–Thu, 8:00–9:00 AM catch-up and 4:00–4:30 PM Qatar time; missed 4 PM run catches up until midnight)</label><span class="iba-off-cnt">${list.length} in the set</span><button type="button" class="iba-off-copyall" title="Same list as the Under Review list skill: no header, tab between cells, one row per invoice name, vendor A-Z">Copy all for Excel</button></div><div class="iba-off-rows"></div><div class="iba-off-actions"><button type="button" class="iba-off-setcancel">Cancel</button><button type="button" class="iba-off-done">Save</button></div>`;
   paintTray(); Q('.iba-off-pop').hidden = false;
   checkSetPdfs();
 }
@@ -4051,12 +4052,17 @@ let btTab = 'tasks', btSel = 'rina', btHtml = '', btLastTab = '', btLater = 0;
 const BOTC = { Rina: '#3FD1C1', Sami: '#E3C98A', Rafi: '#5AA9FF', Ana: '#FF7EB6' };
 const BOTROLE = { Rina: 'Reception · collects new entries into Under Review', Sami: 'Sorting · For SRV to the site person, Report to Gio', Rafi: 'Printing · approved ESNs on A4 Color', Ana: 'Accounts · finds any invoice' };
 function qatarDay() { try { const w = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Qatar', weekday: 'short' }).format(new Date()); return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(w); } catch (_) { return new Date().getDay(); } }
-// martin: Sun-Wed 4:00-4:30 PM, Thursday (half day) 1:00-1:30 PM, no collection Friday / Saturday
-function rinaStart(day) { return day >= 0 && day <= 4 ? 16 * 60 : -1; }
+// p286 (martin, Sat 05-Dec: "it should have been collected today"): the office works Saturday to Thursday, so Rina
+// collects every day except Friday at 4:00-4:30 PM (Qatar). Before, Saturday was skipped (Sun-Thu only).
+function rinaStart(day) { return day >= 0 && day !== 5 ? 16 * 60 : -1; }
 function rinaMorning() { const m = qatarMin(); return rinaStart(qatarDay()) >= 0 && m >= 8 * 60 && m < 9 * 60; }
-function rinaWindow() { const s = rinaStart(qatarDay()), m = qatarMin(); return rinaMorning() || (s >= 0 && m >= s && m < s + 30); }
+// p286: missed 4 PM run (office not open then): from 4:30 PM to midnight she still collects today's entries made
+// before 4:30 PM, so they are on the desk the same day (later entries wait for tomorrow's run / morning catch-up)
+function rinaLate() { const s = rinaStart(qatarDay()), m = qatarMin(); return s >= 0 && m >= s + 30; }
+function rinaWindow() { const s = rinaStart(qatarDay()), m = qatarMin(); return rinaMorning() || rinaLate() || (s >= 0 && m >= s && m < s + 30); }
 function nextCollect() {
   if (rinaMorning()) return 'now, collecting earlier New Entry records until 9:00 AM';
+  if (rinaLate()) return 'now, catching up today\'s entries made before 4:30 PM (missed 4 PM run)';
   if (rinaStart(qatarDay()) >= 0 && qatarMin() < 8 * 60) return 'today 8:00 AM (catch-up)';
   const d = qatarDay(), m = qatarMin(), names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   for (let i = 0; i < 8; i++) { const day = (d + i) % 7, s = rinaStart(day); if (s < 0) continue; if (i === 0 && m >= s + 30) continue; const t = (s / 60 % 12 || 12) + ':00 PM';
