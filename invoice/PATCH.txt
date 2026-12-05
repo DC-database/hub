@@ -1,3 +1,6 @@
+18.0.0 patch 274 - 05-Dec-2026
+IRIS separates document search, folder results, and preview, and remembers a selected folder while the page stays open. Adds Irwin’s animated character and matching display platforms.
+
 18.0.0 patch 273 - 05-Dec-2026
 IRIS file search uses folder cards, in-page previews and WhatsApp sharing. Irwin’s office gains a second display robot beside Mark 85.
 

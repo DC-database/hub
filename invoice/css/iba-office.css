@@ -861,3 +861,21 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-office-iris-workspace .iris-file-folder-tile::before{content:"";position:absolute;top:-6px;left:7px;width:34%;height:7px;background:inherit;border-radius:5px 6px 0 0}
 #iba-office-iris-workspace .iris-file-folder-head{display:grid;gap:5px;padding:5px;overflow-wrap:anywhere}
 #iba-office-iris-workspace .iris-file-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;overflow-wrap:anywhere}
+
+#iba-office-iris-workspace .iris-document-back{display:none}
+#iba-office-iris-workspace.iris-document-mode .iris-document-back{display:inline-flex;margin-inline-start:auto}
+#iba-office-iris-workspace.iris-document-mode :is(.iris-stage,.iris-dock,.iba-iris-answer){display:none}
+#iba-office #iba-office-iris-workspace.iris-v2.iris-document-mode:not([data-iris-stage="preview"]){width:min(850px,calc(100% - 24px))}
+#iba-office-iris-workspace .iris-document-source,#iba-office-iris-workspace .iris-document-location{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+#iba-office-iris-workspace [data-document-source][aria-pressed="true"]{background:#184e66;border-color:#53d2eb}
+#iba-office-iris-workspace .iris-document-query,#iba-office-iris-workspace [data-document-cloud]:not([hidden]){display:grid;gap:5px;margin:10px 0}
+#iba-office-iris-workspace .iris-document-report-tools{margin-top:11px}
+#iba-office-iris-workspace .iba-iris-browser:not([hidden]){display:block}
+#iba-office-iris-workspace .iba-iris-browser>nav{max-height:none}
+#iba-office-iris-workspace .iba-iris-browser>section[hidden]{display:none}
+#iba-office-iris-workspace .iris-file-folders{grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:16px 10px}
+#iba-office-iris-workspace .iris-file-folder-tile small{color:#284552}
+#iba-office-iris-workspace .iris-file-folder-head{margin-bottom:12px}
+#iba-office #iba-office-iris-workspace .iba-iris-ftree :is(.iris-file-back,.iris-file-share){width:auto;justify-self:start;background:transparent;box-shadow:none;color:#a9deed;border-color:#426574}
+#iba-office #iba-office-iris-workspace .iba-iris-ftree .iris-file-open{justify-content:space-between}
+#iba-office-iris-workspace .iris-file-open small{flex:none;color:#90ddf1}

@@ -1400,7 +1400,8 @@ function applyWorkwear(person, style) {
    office, then the browser keeps it. Until it arrives the person shows in the older body. Bots keep their own look. */
 const RB_V = '18.0.0-p251'; // same as p251 so the 14 older looks are not downloaded again
 // p252: 29 looks (was 14) so fewer people match; picked in Characters (saved online per person)
-const RB_NAME = { Business_Male_01: 'Dark suit', Business_Male_02: 'Navy suit', Business_Male_03: 'Black suit', Business_Male_04: 'Waistcoat', Business_Male_05: 'Check suit',
+const RB_IRWIN = "Irwin_Custom";
+const RB_NAME = { [RB_IRWIN]: "Irwin", Business_Male_01: 'Dark suit', Business_Male_02: 'Navy suit', Business_Male_03: 'Black suit', Business_Male_04: 'Waistcoat', Business_Male_05: 'Check suit',
   Business_Male_06: 'White shirt', Business_Male_07: 'Shirt + tie', Male_Adult_08: 'Blue shirt', Male_Adult_14: 'Smart casual', Male_Adult_02: 'Sweater', Male_Adult_12: 'Denim jacket',
   Male_Adult_04: 'Leather jacket', Male_Adult_05: 'Site jacket', Construction_Male_01: 'Site + helmet', Male_Adult_21: 'Thobe + ghutra', Male_Adult_19: 'Thobe + shemagh', Male_Adult_15: 'Thobe + cap',
   Business_Female_01: 'Trouser suit', Business_Female_02: 'Red blazer', Business_Female_03: 'Skirt suit', Business_Female_04: 'Pinstripe suit', Female_Adult_01: 'Pink blouse',
@@ -1424,7 +1425,7 @@ const rbOwner = () => (G?.people || []).find(rbIsOwner);
 function rbSaved(ap) { const lk = lookFor(ap); return { av: RB_NAME[lk.rb] ? lk.rb : '', c1: rbHex(lk.c1), c2: rbHex(lk.c2) }; }
 function rbAuto(ap, lk, avoid) {
   const f = lk.g === 'f', h = rbHash(ap.key || ap.full || ap.name);
-  if (rbIsOwner(ap) && !f) return 'Business_Male_02';
+  if (rbIsOwner(ap) && !f) return RB_IRWIN;
   let pick = '';
   if (!f && (lk.outfit === 'thobe' || ap.room === 'md' || ap.room === 'coo')) pick = ['Male_Adult_19', 'Male_Adult_21', 'Male_Adult_15'][h % 3];
   else if (lk.outfit === 'site' || ap.room === 'site' || ap.room === 'wh') pick = f ? 'Business_Female_01' : (h & 1 ? 'Male_Adult_05' : 'Construction_Male_01');
@@ -1442,7 +1443,7 @@ function rbOwnerLook() { const now = performance.now(); if (now - rbOwnCache.t <
 // the full look: model + 2 clothes colours. IRWIN's look and the gold colours are reserved for IRWIN.
 function rbSpec(ap, lk) {
   const own = rbIsOwner(ap), mine = own ? '' : rbOwnerLook(), o = rbPick(ap, lk);
-  if (!own) { if (o.av && o.av === mine) o.av = ''; if (RB_OWN_COLS.includes(o.c1)) o.c1 = ''; if (RB_OWN_COLS.includes(o.c2)) o.c2 = ''; }
+  if (!own) { if (o.av && (o.av === mine || o.av === RB_IRWIN)) o.av = ''; if (RB_OWN_COLS.includes(o.c1)) o.c1 = ''; if (RB_OWN_COLS.includes(o.c2)) o.c2 = ''; }
   if (!o.av) o.av = rbAuto(ap, lk, mine);
   return o;
 }
@@ -1502,7 +1503,14 @@ function rbApplyTint(inner, av, c1, c2) {
   const t = rbTint(av, c1, c2); if (!t) return;
   inner.traverse((o) => { if (!o.isMesh) return; const one = !Array.isArray(o.material), mats = [].concat(o.material).map((x) => { if (!/_body$/.test(x.name)) return x; const m = x.clone(); m.map = t; return m; }); o.material = one ? mats[0] : mats; });
 }
+function rbClipKey(av) { return av === RB_IRWIN ? RB_IRWIN : rbG(av); }
 function rbClips(g) {
+  if (g === RB_IRWIN) {
+    return RB.wait[g] ||= fetch('models/people/Irwin_Custom_clips.json?v=1')
+      .then(r => { if (!r.ok) throw new Error('Irwin animation clips unavailable'); return r.json(); })
+      .then(items => (RB.clips[g] = Object.fromEntries(Object.entries(items).map(([name, clip]) => [name, THREE.AnimationClip.parse(clip)]))))
+      .catch(error => { delete RB.wait[g]; throw error; });
+  }
   if (RB.clips[g]) return Promise.resolve(RB.clips[g]);
   const key = 'clips-' + g; if (RB.wait[key]) return RB.wait[key];
   return (RB.wait[key] = Promise.all(['walk', 'idle', 'sit', 'desk', 'wave'].map((k) => fetch('models/people/' + g + '_' + k + '.json?v=' + RB_V).then((r) => { if (!r.ok) throw new Error('clip ' + k); return r.json(); }).then((j) => { const c = THREE.AnimationClip.parse(j); c.tracks = c.tracks.filter((t) => !/^MotionExtractionHelper/.test(t.name)); if (k === 'walk') rbInPlace(c); return [k, c]; })))
@@ -1523,11 +1531,20 @@ function rbWalkRate(p, speed) { // feet move as fast as the body: no gliding
 }
 function rbEnsure(av) {
   if (RB.off || !RB_NAME[av]) return Promise.reject(new Error('no look'));
-  if (RB.avs[av] && RB.clips[rbG(av)]) return Promise.resolve();
+  if (RB.avs[av] && RB.clips[rbClipKey(av)]) return Promise.resolve();
   if (RB.wait[av]) return RB.wait[av];
-  return (RB.wait[av] = Promise.all([new GLTFLoader().loadAsync('models/people/' + av + '.glb?v=' + RB_V), rbClips(rbG(av))]).then(([gl]) => {
+  return (RB.wait[av] = Promise.all([new GLTFLoader().loadAsync('models/people/' + av + '.glb?v=' + RB_V), rbClips(rbClipKey(av))]).then(([gl]) => {
     gl.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
-    RB.avs[av] = gl.scene;
+    if (av === RB_IRWIN) {
+      const bounds = new THREE.Box3().setFromObject(gl.scene);
+      const size = bounds.getSize(new THREE.Vector3()), center = bounds.getCenter(new THREE.Vector3());
+      if (!(size.y > 0) || !Number.isFinite(size.y)) throw new Error('Invalid Irwin model bounds');
+      const group = new THREE.Group(), scale = 1.75 / size.y;
+      gl.scene.scale.multiplyScalar(scale);
+      gl.scene.position.multiplyScalar(scale).addScaledVector(new THREE.Vector3(center.x, bounds.min.y, center.z), -scale);
+      group.add(gl.scene);
+      RB.avs[av] = group;
+    } else RB.avs[av] = gl.scene;
     if (av === rbMine?.av || (G && av === rbLookFor(myRealAvatar() || {}, lookFor(myRealAvatar() || {})))) setTimeout(() => window.ibaOfficeRefreshProfile?.(), 50);
     ACT.forEach((a, ap) => { if (a.rbWant === av && !a.p.rb) removeRealActor(ap, a); }); // rebuilt next frame in the new body
   }).catch((e) => { console.warn('Office: realistic person look not loaded', av, e); delete RB.wait[av]; throw e; }));
@@ -1545,12 +1562,12 @@ function rbSet(p, kind, fade = .3) {
 function rbWave(p) { if (!p?.rb || !p.acts.wave || p.rbCur === 'walk' || p.rbCur === 'sit' || p.rbCur === 'desk') return; p.waving = true; rbSet(p, 'wave', .25); }
 function makeRBPerson(name, info) {
   const av = info.rb, g = rbG(av), inner = SkeletonUtils.clone(RB.avs[av]), root = new THREE.Group(); root.add(inner);
-  if (info.c1 || info.c2) rbApplyTint(inner, av, info.c1 || '', info.c2 || ''); // p252: clothes colours
+  if (av !== RB_IRWIN && (info.c1 || info.c2)) rbApplyTint(inner, av, info.c1 || '', info.c2 || ''); // p252: clothes colours
   const mixer = new THREE.AnimationMixer(inner); RB.mixers.add(mixer);
-  const acts = {}; for (const [k, clip] of Object.entries(RB.clips[g] || {})) acts[k] = mixer.clipAction(clip);
+  const acts = {}; for (const [k, clip] of Object.entries(RB.clips[rbClipKey(av)] || {})) acts[k] = mixer.clipAction(clip);
   const hit = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, 1.7, 8), new THREE.MeshBasicMaterial({ visible: false }));
   hit.position.y = .85; root.add(hit); hit.userData.person = name;
-  let pelvis = null, head = null; inner.traverse((o) => { if (o.isBone && o.name === 'Bip01_Pelvis') pelvis = o; if (o.isBone && o.name === 'Bip01_Head') head = o; });
+  let pelvis = null, head = null; inner.traverse((o) => { if (o.isBone && (o.name === 'Bip01_Pelvis' || o.name === 'pelvis_09')) pelvis = o; if (o.isBone && (o.name === 'Bip01_Head' || o.name === 'head_0121')) head = o; });
   const top = { getWorldPosition: (v) => (head ? head.getWorldPosition(v) : root.getWorldPosition(v).setY(1.6)).add(V(0, .13, 0)) };
   const p = { name, root, inner, info, hit, mixer, acts, rb: av, g, bones: { Hips: pelvis, Head: head, HeadTop_End: top }, seed: rbHash(name) % 17, acc: 0 };
   mixer.addEventListener('finished', (e) => { if (e.action === acts.wave) { p.waving = false; p.rbCur = 'wave'; rbSet(p, p.pose || 'stand', .4); } });
@@ -1591,7 +1608,7 @@ function seatFit(xf) {
 function makePerson(name, models, infoIn) { // p180: the real office passes the person's look
   const info = infoIn || PEOPLE[name] || { g: 'm' }; const src = models[info.g];
   if (info.bot) return makeCuteBot(name, info);
-  if (info.rb && RB.avs[info.rb] && RB.clips[rbG(info.rb)]) return makeRBPerson(name, info); // p251
+  if (info.rb && RB.avs[info.rb] && RB.clips[rbClipKey(info.rb)]) return makeRBPerson(name, info); // p251
   const inner = SkeletonUtils.clone(src.scene); const root = new THREE.Group(); root.add(inner);
   inner.traverse(o => {
     if (o.isMesh) {
@@ -1724,7 +1741,7 @@ function seat(p, xf) {
     p.inner.position.set(0, 0, 0); rbSet(p, p.pose === 'type' ? 'type' : 'sit', 0); p.mixer.update(0); p.root.updateMatrixWorld(true);
     const fit = seatFit(xf), h = p.bones.Hips.getWorldPosition(new THREE.Vector3()); p.root.worldToLocal(h);
     // knees just past the front edge, but never further back than the backrest allows
-    let knee = null; p.inner.traverse((o) => { if (!knee && o.isBone && /Bip01_L_Calf$/.test(o.name)) knee = o; });
+    let knee = null; p.inner.traverse((o) => { if (!knee && o.isBone && /^(?:Bip01_L_Calf|calf_l_0293)$/.test(o.name)) knee = o; });
     const kz = knee ? p.root.worldToLocal(knee.getWorldPosition(new THREE.Vector3())).z - h.z : .42;
     let wantZ = fit.back != null ? fit.back + .14 : -.02;
     if (fit.front != null) wantZ = Math.max(wantZ, fit.front + .05 - kz);
@@ -2324,7 +2341,7 @@ function profilePortrait(style) {
     }
     const { r, s, c } = portraitSetup;
     const rbl = style.rb || rbLookFor(me, look); // p251: realistic look
-    if (RB.avs[rbl] && RB.clips[rbG(rbl)]) {
+    if (RB.avs[rbl] && RB.clips[rbClipKey(rbl)]) {
       const rk = 'rb:' + rbl; if (portraitCache.has(rk)) return portraitCache.get(rk);
       const av = makeRBPerson(me.name || 'Profile', { rb: rbl }); av.root.rotation.y = -.15; s.add(av.root); av.mixer.update(0); av.root.updateMatrixWorld(true);
       const hy = av.bones.HeadTop_End.getWorldPosition(new THREE.Vector3()).y;
@@ -2352,7 +2369,7 @@ function profilePortrait(style) {
 let charPrev = null;
 function charPreview(spec, name) {
   try {
-    if (!RB.avs[spec.av] || !RB.clips[rbG(spec.av)]) return '';
+    if (!RB.avs[spec.av] || !RB.clips[rbClipKey(spec.av)]) return '';
     if (!charPrev) { const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(260, 360, false); r.outputColorSpace = THREE.SRGBColorSpace;
       const s = new THREE.Scene(); s.add(new THREE.HemisphereLight(0xffffff, 0x9a9a9a, 1.8)); const l = new THREE.DirectionalLight(0xffffff, 1.9); l.position.set(.8, 2.6, 3); s.add(l);
       const c = new THREE.PerspectiveCamera(30, 260 / 360, .05, 20); c.position.set(.35, 1.05, 3.9); c.lookAt(0, .9, 0); charPrev = { r, s, c }; }
@@ -2368,7 +2385,7 @@ function editProfile(who) {
   const d = document.createElement('dialog'); d.className = 'iba-real-chars'; d.setAttribute('aria-label', 'Characters');
   const sw = (k, own) => `<button type="button" class="ch-sw ch-orig" data-k="${k}" data-v="" title="Original colour" aria-label="Original colour">Original</button>` + RB_COLS.map((c) => `<button type="button" class="ch-sw" data-k="${k}" data-v="${c}" style="background:${c}" title="${c}" aria-label="${k === 'c1' ? 'Main' : 'Second'} colour ${c}"></button>`).join('')
     + `<span class="ch-gold"${own ? '' : ' hidden'}>` + RB_OWN_COLS.map((c) => `<button type="button" class="ch-sw own" data-k="${k}" data-v="${c}" style="background:${c}" title="Gold · only you" aria-label="Gold colour ${c}, only for you"></button>`).join('') + '</span>';
-  const grid = (ids, title) => `<div class="ch-h">${title}</div><div class="ch-grid">` + ids.map((id) => `<button type="button" class="ch-look" data-v="${id}"><img src="models/people/thumbs/${id}.jpg?v=${RB_V}" alt="" loading="lazy" width="60" height="80"><span>${esc(RB_NAME[id])}</span><b class="ch-lock" hidden>🔒 IRWIN</b></button>`).join('') + '</div>';
+  const grid = (ids, title) => `<div class="ch-h">${title}</div><div class="ch-grid">` + ids.map((id) => `<button type="button" class="ch-look" data-v="${id}">${id === RB_IRWIN ? '<span aria-hidden="true">IR</span>' : `<img src="models/people/thumbs/${id}.jpg?v=${RB_V}" alt="" loading="lazy" width="60" height="80">`}<span>${esc(RB_NAME[id])}</span><b class="ch-lock" hidden>🔒 IRWIN</b></button>`).join('') + '</div>';
   const men = Object.keys(RB_NAME).filter((k) => rbG(k) === 'm'), women = Object.keys(RB_NAME).filter((k) => rbG(k) === 'f');
   d.innerHTML = `<div class="ch-box"><div class="ch-prev"><img alt="Character preview" width="260" height="360"><div class="ch-wait">Loading look…</div><p class="ch-own-note" hidden>★ Only you: nobody else can pick your look or the gold colours. You also get a gold ring and a gold name tag.</p></div>
 <div class="ch-side"><h3>Characters</h3>${list.length > 1 ? '<label class="ch-row"><span>Person</span><select class="ch-who">' + list.map((p, i) => `<option value="${i}">${esc(p.full || p.name)}${p.me ? ' (you)' : ''}</option>`).join('') + '</select></label>' : ''}
@@ -2382,7 +2399,7 @@ function editProfile(who) {
   const load = (p) => { person = p; const lk = lookFor(p); cur = rbSpec(p, lk); paint(); };
   const paint = () => {
     const own = rbIsOwner(person), lockAv = own ? '' : rbOwnerLook();
-    d.querySelectorAll('.ch-look').forEach((b) => { const v = b.dataset.v, locked = v === lockAv; b.disabled = locked; b.querySelector('.ch-lock').hidden = !locked; b.setAttribute('aria-pressed', String(v === cur.av)); });
+    d.querySelectorAll('.ch-look').forEach((b) => { const v = b.dataset.v, locked = v === lockAv || (v === RB_IRWIN && !own); b.hidden = v === RB_IRWIN && !own; b.disabled = locked; b.querySelector('.ch-lock').hidden = !locked; b.setAttribute('aria-pressed', String(v === cur.av)); });
     d.querySelectorAll('.ch-gold').forEach((s) => { s.hidden = !own; }); $('.ch-own-note').hidden = !own;
     d.querySelectorAll('.ch-sw').forEach((b) => b.setAttribute('aria-pressed', String((cur[b.dataset.k] || '') === b.dataset.v)));
     const want = rbStr(cur), src = charPreview(cur, person.name);
@@ -2633,12 +2650,16 @@ function buildIrwinOfficeRobot(xf) {
     const size = bounds.getSize(new THREE.Vector3());
     if (size.y <= 0 || !Number.isFinite(size.y)) return;
     const center = bounds.getCenter(new THREE.Vector3());
-    const scale = Math.min(1.45 / size.y, .77 / Math.max(size.x, size.z));
+    const scale = 1.57 / size.y;
+    const pedestalHeight = .08;
+    const radius = Math.max(.38, Math.max(size.x, size.z) * scale / 2);
+    xf.cyl(radius - .04, radius, pedestalHeight, M.metalDark);
     const display = new THREE.Group();
     display.matrixAutoUpdate = false;
     display.matrix.copy(xf.m);
     model.scale.multiplyScalar(scale);
     model.position.multiplyScalar(scale).addScaledVector(new THREE.Vector3(center.x, bounds.min.y, center.z), -scale);
+    model.position.y += pedestalHeight;
     model.traverse((object) => { if (object.isMesh) object.castShadow = true; });
     display.add(model);
     targetScene.add(display);

@@ -2483,6 +2483,7 @@ async function irisFileText(file, scanSignal) {
     Promise.resolve().then(() => task.destroy()).catch(() => {});
   }
 }
+let irisDocumentFolder = [];
 function openIrisWorkspace(initialQuestion = '') {
   if (root.hidden || !isSuperNow() || GUEST || document.getElementById('iba-office-iris-workspace')) return;
   const dialog = document.createElement('dialog');
@@ -2503,16 +2504,24 @@ function openIrisWorkspace(initialQuestion = '') {
     <section class="iba-iris-invoice-search" hidden><p data-count aria-live="polite"></p><div class="iba-iris-search-grid">
       <nav data-results-tree aria-label="Invoice matches"></nav>
     </div></section>
-    <details class="iba-iris-tools" hidden><summary>Files and reports</summary>
-      <div class="iba-iris-inputs">
-        <div><button type="button" data-pick-files>Choose files</button> <span data-file-selection>No files selected</span>
-          <input data-iris-files type="file" multiple accept=".pdf,.csv,.txt,.png,.jpg,.jpeg,.webp" hidden></div>
-        <div><button type="button" data-pick-folder>Choose folder</button> <span data-folder-selection>No folder selected</span>
-          <input data-iris-folder type="file" webkitdirectory multiple hidden></div>
-        <label>Search phrase <input data-iris-query type="search" placeholder="Computer card or drawing number"></label>
-        <label>SharePoint folder link (optional) <input data-iris-sp-folder type="url" placeholder="Paste a folder link to search only there, or leave empty for all"></label>
+    <details class="iba-iris-tools" hidden><summary>Document search</summary>
+      <div class="iris-document-source" role="group" aria-label="Search source">
+        <button type="button" data-document-source="local" aria-pressed="true">This PC</button>
+        <button type="button" data-document-source="sharepoint" aria-pressed="false">SharePoint</button>
       </div>
-      <div class="iba-iris-shortcuts"><button type="button" data-sp-search>Search SharePoint</button><button type="button" data-review disabled>Search chosen files</button><button type="button" data-stop-review hidden>Stop scan</button><button type="button" data-drawings disabled>Drawing revision report</button><button type="button" data-export disabled>Download PDF</button></div>
+      <div data-document-local class="iris-document-location">
+        <button type="button" data-pick-files>Choose files</button>
+        <button type="button" data-pick-folder>Choose folder</button><button type="button" data-clear-folder hidden>Clear folder</button>
+        <span data-file-selection hidden></span><span data-folder-selection hidden></span>
+        <input data-iris-files type="file" multiple accept=".pdf,.csv,.txt,.png,.jpg,.jpeg,.webp" hidden>
+        <input data-iris-folder type="file" webkitdirectory multiple hidden>
+      </div>
+      <label data-document-cloud hidden>SharePoint folder link (optional)<input data-iris-sp-folder type="url" placeholder="Leave blank to search all accessible folders"></label>
+      <label class="iris-document-query">Search phrase<input data-iris-query type="search" placeholder="Completion certificate or drawing number"></label>
+      <div class="iba-iris-shortcuts"><button type="button" data-sp-search hidden>Search SharePoint</button><button type="button" data-review disabled>Search files</button><button type="button" data-stop-review hidden>Stop scan</button></div>
+      <details class="iris-document-report-tools"><summary>Drawing reports</summary>
+        <button type="button" data-drawings disabled>Drawing revision report</button><button type="button" data-export disabled>Download PDF</button>
+      </details>
     </details>
     <p role="status"></p><div class="iba-iris-browser" hidden><nav aria-label="Matching folders and files"></nav><section aria-label="File preview"></section></div>
     <details class="iba-iris-report" hidden><summary>Report details</summary><pre hidden></pre></details>
@@ -2578,14 +2587,39 @@ function openIrisWorkspace(initialQuestion = '') {
   const download = dialog.querySelector('[data-export]');
   const status = dialog.querySelector('p[role="status"]');
   const output = dialog.querySelector('pre');
+  const documentTools = dialog.querySelector('.iba-iris-tools');
+  const backToAsk = document.createElement('button');
+  backToAsk.type = 'button';
+  backToAsk.textContent = 'Back to Ask IRIS';
+  backToAsk.className = 'iris-document-back';
+  backToAsk.onclick = () => {
+    documentTools.hidden = true;
+    showFileResults([]);
+    dialog.querySelector('.iba-iris-ask input')?.focus();
+  };
+  dialog.querySelector('.iba-iris-top').insertBefore(backToAsk, dialog.querySelector('[data-close]'));
+  const syncDocumentMode = () => { dialog.classList.toggle('iris-document-mode', !documentTools.hidden); };
+  const documentObserver = new MutationObserver(syncDocumentMode);
+  documentObserver.observe(documentTools, { attributes: true, attributeFilter: ['hidden'] });
+  dialog.addEventListener('close', () => documentObserver.disconnect(), { once: true });
+  const sources = dialog.querySelectorAll('[data-document-source]');
+  for (const button of sources) button.addEventListener('click', () => {
+    const cloud = button.dataset.documentSource === 'sharepoint';
+    sources.forEach((source) => source.setAttribute('aria-pressed', String(source === button)));
+    dialog.querySelector('[data-document-local]').hidden = cloud;
+    dialog.querySelector('[data-document-cloud]').hidden = !cloud;
+    dialog.querySelector('[data-sp-search]').hidden = !cloud;
+    review.hidden = cloud;
+  });
   const browser = dialog.querySelector('.iba-iris-browser');
   const resultsList = browser.querySelector('nav');
   const preview = browser.querySelector('section');
   const pathOf = file => file.webkitRelativePath || file.name;
-  let files = [], previewUrl = '', previewVersion = 0;
+  let files = irisDocumentFolder, previewUrl = '', previewVersion = 0;
   function clearPreview() {
     previewVersion++;
     preview.replaceChildren();
+    preview.hidden = true;
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = '';
   }
@@ -2610,12 +2644,13 @@ function openIrisWorkspace(initialQuestion = '') {
     }
     dialog.dataset.irisStage = 'search';
     if (file && file.__sp) { // p268: a SharePoint search result: read that one file from Microsoft 365, then preview it the same way
-      clearPreview(); const v = previewVersion; preview.textContent = 'Reading ' + file.name + ' from SharePoint…';
+      clearPreview(); preview.hidden = false; const v = previewVersion; preview.textContent = 'Reading ' + file.name + ' from SharePoint…';
       try { const bytes = await window.ibaM365.download(file.__sp); if (v !== previewVersion || !dialog.open) return;
         file = new File([bytes], file.name); }
       catch (error) { if (v === previewVersion && dialog.open) preview.textContent = error.message || String(error); return; }
     }
     clearPreview();
+    preview.hidden = false;
     const version = previewVersion;
     const title = document.createElement('h3');
     title.textContent = file.name;
@@ -2719,12 +2754,14 @@ function openIrisWorkspace(initialQuestion = '') {
       header.className = 'iris-file-folder-head';
       const back = document.createElement('button');
       back.type = 'button';
-      back.textContent = '‹ Back to folders';
+      back.className = 'iris-file-back';
+      back.textContent = '‹ All folders';
       back.onclick = () => display();
       const name = document.createElement('strong');
       name.textContent = folder;
       const share = document.createElement('button');
       share.type = 'button';
+      share.className = 'iris-file-share';
       share.textContent = entries[0].__sp?.webUrl ? 'Share folder link on WhatsApp' : 'Share folder path on WhatsApp';
       share.onclick = () => shareFileResult(entries[0], true);
       header.append(back, name, share);
@@ -2734,7 +2771,12 @@ function openIrisWorkspace(initialQuestion = '') {
         row.className = 'iris-file-row';
         const open = document.createElement('button');
         open.type = 'button';
-        open.textContent = file.name;
+        open.className = 'iris-file-open';
+        const filename = document.createElement('span');
+        filename.textContent = file.name;
+        const action = document.createElement('small');
+        action.textContent = 'Preview ›';
+        open.append(filename, action);
         open.title = pathOf(file);
         open.onclick = () => {
           resultsList.querySelector('[aria-current="true"]')?.removeAttribute('aria-current');
@@ -2743,18 +2785,14 @@ function openIrisWorkspace(initialQuestion = '') {
         };
         const send = document.createElement('button');
         send.type = 'button';
-        send.textContent = 'WhatsApp';
+        send.className = 'iris-file-share';
+        send.textContent = 'Share';
         send.setAttribute('aria-label', 'Share ' + file.name + ' on WhatsApp');
         send.onclick = () => shareFileResult(file, false);
         row.append(open, send);
         resultsList.append(row);
       }
-      if (matchMedia('(min-width:821px)').matches) {
-        dialog.dataset.irisStage = 'preview';
-        const placeholder = document.createElement('p');
-        placeholder.textContent = 'Select a PDF to preview.';
-        fileViewer.append(placeholder);
-      }
+
     }
     display(folders.has(fileFolder) ? fileFolder : '');
     if (folders.size) dialog.querySelector('.iba-iris-tools').open = false;
@@ -2790,6 +2828,30 @@ function openIrisWorkspace(initialQuestion = '') {
   const pickFolder = dialog.querySelector('[data-pick-folder]');
   const fileSelection = dialog.querySelector('[data-file-selection]');
   const folderSelection = dialog.querySelector('[data-folder-selection]');
+  const clearFolder = dialog.querySelector('[data-clear-folder]');
+  const displayFolder = () => {
+    const selected = irisDocumentFolder.length > 0;
+    pickFolder.textContent = selected ? 'Change folder' : 'Choose folder';
+    folderSelection.hidden = !selected;
+    clearFolder.hidden = !selected;
+    folderSelection.textContent = selected ? pathOf(irisDocumentFolder[0]).split('/')[0] + ' · ' + irisDocumentFolder.length + ' files' : '';
+  };
+  displayFolder();
+  review.disabled = !files.length;
+  drawings.disabled = !files.some(file => /\.pdf$/i.test(file.name));
+  clearFolder.addEventListener('click', () => {
+    if (activeReview) return;
+    if (files === irisDocumentFolder) {
+      files = [];
+      showFileResults([]);
+      review.disabled = drawings.disabled = download.disabled = true;
+      output.hidden = true;
+      output.closest('details').hidden = true;
+    }
+    irisDocumentFolder = [];
+    displayFolder();
+    status.textContent = 'Folder cleared.';
+  });
   pickFiles.addEventListener('click', () => { filesInput.value = ''; filesInput.click(); });
   pickFolder.addEventListener('click', () => { folderInput.value = ''; folderInput.click(); });
   for (const input of [filesInput, folderInput]) input.addEventListener('cancel', () => {
@@ -2803,8 +2865,11 @@ function openIrisWorkspace(initialQuestion = '') {
       return;
     }
     files = selected;
+    fileSelection.hidden = input !== filesInput;
+    if (input === folderInput) irisDocumentFolder = files;
+    displayFolder();
     fileSelection.textContent = input === filesInput ? files.length + ' files selected' : 'No files selected';
-    folderSelection.textContent = input === folderInput ? pathOf(files[0]).split('/')[0] + ' · ' + files.length + ' files' : 'No folder selected';
+
     showFileResults([]);
     review.disabled = false;
     drawings.disabled = !files.some(file => /\.pdf$/i.test(file.name));
