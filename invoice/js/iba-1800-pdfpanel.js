@@ -72,7 +72,7 @@ function isPc() { try { return !(document.body && document.body.classList.contai
 function folderOk() { return typeof window.showDirectoryPicker === 'function'; }
 function canPanel(kind) { return kind !== 'LPO' && !!KINDS[kind] && (!!token() || folderOk() || !!window.ibaM365) && isPc() && !!window.pdfjsLib; }
 // Invoice Records keeps its old behaviour until this PC has the helper or a picked folder (no new step for anyone)
-function readyPanel(kind) { return canPanel(kind) && (!!token() || !!dcHandles[kind] || !!window.ibaM365?.has()); }
+function readyPanel(kind) { return canPanel(kind) && (!!token() || !!dcHandles[kind] || !!window.ibaM365); } // p272: with Microsoft 365 every PC previews in the pane (it asks to sign in once)
 
 // ---- p172: the user's own DC Files folder (File System Access API) ----
 const SUB = { INV: 'INVOICE', SRV: 'SRV' };
@@ -555,8 +555,8 @@ async function open(o) {
         else if (!folderOk() || !(await dcLoad(kind))) { if (cur === me) notFound(me, K, f.candidates); return true; }
       } catch (e) {
         if (cur !== me) return true;
-        if (!folderOk()) throw e;
-        if (!(await dcLoad(kind))) { if (cur === me) askFolder(me, 'pick', e.message); return true; }
+        if (!folderOk() && !window.ibaM365) throw e;
+        if (!window.ibaM365 && !(await dcLoad(kind))) { if (cur === me) askFolder(me, 'pick', e.message); return true; } // p272: helper off (e.g. at home) -> Microsoft 365 below, not a folder pick
       }
     }
     // 2) p268: Microsoft 365 (SharePoint / OneDrive) when this PC has no allowed DC Files folder: no sync, no folder pick
@@ -677,8 +677,10 @@ function close() {
 // Others: unchanged (docked window).
 window.addEventListener('click', (e) => {
   if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-  const a = e.target.closest && e.target.closest('#im-reporting-content a.invoice-pdf-btn[href], #im-reporting-content a.srv-pdf-btn[href]');
-  const kind = a && a.classList.contains('srv-pdf-btn') ? 'SRV' : 'INV';
+  // p272 (martin: "still opening a new tab"): every INV / SRV link in the app (Invoice Records, Invoice Entry, ...), not only Records
+  const a = e.target.closest && e.target.closest('a.invoice-pdf-btn[href], a.srv-pdf-btn[href]');
+  if (a && !/sharepoint\.com\/.+\/(INVOICE|SRV)\/[^/]+\.pdf/i.test(a.href)) return;
+  const kind = a && (a.classList.contains('srv-pdf-btn') || /\/SRV\//i.test(a.href)) ? 'SRV' : 'INV';
   if (!a || !readyPanel(kind)) return;
   let name = ''; try { name = decodeURIComponent(a.href.split('?')[0].split('/').pop()).replace(/\.pdf$/i, ''); } catch (_) { return; }
   if (!name) return;

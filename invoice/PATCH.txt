@@ -1,3 +1,12 @@
+18.0.0 patch 272 - 05-Dec-2026
+  PDF still opened in a new tab (martin, home PC): two causes fixed in js/iba-1800-pdfpanel.js.
+  - INV / SRV links were only caught in Invoice Records, and only after a Microsoft 365 sign-in in that same tab
+    (sign-in is kept per tab, ~1 hour). Now every INV / SRV SharePoint link on a PC opens the pane; the pane asks
+    "Sign in with Microsoft 365" when needed.
+  - With the print helper set up but not running (home), the pane asked for a DC Files folder; now it goes to 365.
+  IRIS note: "PDF folders and naming".
+  Not included: phone (unchanged, SharePoint web viewer), robot (plan sent, waiting go).
+
 18.0.0 patch 271 - 03-Dec-2026
   IRIS file results open laid out: wide viewer at once with the best-matching PDF already showing, its folders open and
   highlighted in the list (martin: "the preview pane is waiting for me to click").
