@@ -1,3 +1,17 @@
+18.0.0 patch 283 - 05-Dec-2026
+  Loft fixes from martin's review of p282 (Claude).
+  - Warehouse: the 2 extra desks against the window became 2 cubicles on block B's front end wall (his sketch: L desk
+    along the wall, dividers, open front, gold WAREHOUSE end panel). Block B columns 1.8 m, block moved for walkways.
+  - MD suite: 6-seat meeting table + TV back between the lounge and the private WC; WC window fully frosted; wash basin.
+  - Lift: solid steel platform and roof, steel posts, landing frames and floor bands, brushed-steel doors.
+  - Procurement door on its side wall facing the Designer / Architect door; HR door moved clear of the manager's glass.
+  - Entrance: Reception glass box removed; real double sliding glass front doors + canopy in the facade (open as you
+    walk up).
+  - Room name plates centred above each door (doorPlate).
+  - Blinds: black venetian slats with see-through gaps, only on closed-room windows; Lower blinds = part-way down.
+  IRIS note: "Loft office (new)".
+  Not included: game room as lounge, real vending/arcade models, playable arcade (waiting martin's downloads).
+
 18.0.0 patch 282 - 05-Dec-2026
 1. Loft walking routes around desks, cubicle dividers, sofas, and the reception counter.
 2. Loft movement is broadcast through office presence. Occupied chairs show an immediate message when selected.

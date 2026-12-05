@@ -1081,7 +1081,8 @@ const XY = (x, y, z, ry = 0) => new Xf().at(x, y, z, ry);
 const LOFT_PIECES = { roof: null, info: null, screen: null, orb: null };
 let loftLiftCab = null, loftLiftDoors = [], loftDoorOpen = 0, loftLiftButton;
 const loftFacades = [], loftTravelHits = [];
-let loftPantryDoor, loftPrivateDoor, loftReceptionDoor;
+let loftPantryDoor, loftPrivateDoor, loftReceptionDoor, loftEntryDoors = [];
+const LOFT_ENTRY_X = -2.5; // p283 (martin): real sliding glass front doors in the facade, in front of Reception
 const loftFurniture = [[], []];
 const loftProbe = new THREE.Vector3();
 function loftObstacle(xf, w, d) {
@@ -1123,8 +1124,18 @@ function loftDoor(a, b, y0, y1, at = .5, solid = false, glass = M.glass) {
   return { left, right, mid, top };
 }
 function lplate(text, x, y, z, ry, w = 1.3) { return plaque(text, x, y, z, ry, w); }
+// p283 (martin): every room name sits centred over its own door, like the Toilets sign (out = which side faces the walkway)
+function doorPlate(text, door, ry, w = 1.1) { const o = .08, dx = Math.sin(ry) * o, dz = Math.cos(ry) * o; return plaque(text, door.mid[0] + dx, door.top + .38, door.mid[1] + dz, ry, w); }
 // draw into a separate batch (roof / front facade groups that hide when zoomed in)
 function intoGroup(fn) { const prev = geometryBatches, mine = new Map(); geometryBatches = mine; try { fn(); } finally { geometryBatches = prev; } const g = new THREE.Group(); flushStatic(mine, g); scene.add(g); return g; }
+// p283 (martin): blinds only where a window belongs to a closed room (offices, meeting rooms, pantry...), never on the
+// open office, reception, breakout or the building front by the entrance
+const LOFT_BLIND_ROOMS = new Set(['acc', 'spare', 'hr', 'it', 'game', 'proc', 'board', 'pantry', 'men', 'irwin', 'coo', 'md', 'meet2', 'fin', 'pd', 'mep']);
+function loftBlindBay(x, z, normal, upper) {
+  const px = x - normal[0] * .6, pz = z - normal[1] * .6, lv = upper ? 1 : 0;
+  const r = ROOMS.find((q) => !q.hide && (q.lv || 0) === lv && inRoom(q, px, pz));
+  return !!r && LOFT_BLIND_ROOMS.has(r.id);
+}
 function buildLoftShell() {
   // outside: lawn, paving, a few trees (same sky + towers as the old office come from lights())
   const ground = new THREE.Mesh(new THREE.CircleGeometry(240, 64), std({ color: 0xcfcac1, roughness: .9 })); ground.rotation.x = -PI / 2; ground.position.y = -.03; ground.receiveShadow = true; scene.add(ground);
@@ -1137,6 +1148,10 @@ function buildLoftShell() {
   M.loftDark = new THREE.MeshPhysicalMaterial({ color: 0x2b3036, roughness: .05, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide });
   M.loftFrost = new THREE.MeshPhysicalMaterial({ color: 0xf2f4f6, roughness: .6, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide });
   M.loftSteel = std({ color: 0x9aa1a6, metalness: .95, roughness: .25 });
+  // p283 (martin): black venetian blinds: 6 cm slats with see-through gaps (texture repeat keeps the slat size while they move)
+  { const t = tex(cnv(8, 64, (g, w, h) => { g.clearRect(0, 0, w, h); const gr = g.createLinearGradient(0, 0, 0, 44); gr.addColorStop(0, '#2c2f33'); gr.addColorStop(.5, '#121416'); gr.addColorStop(1, '#060708'); g.fillStyle = gr; g.fillRect(0, 0, w, 44); }));
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 57);
+    M.loftSlats = std({ map: t, alphaTest: .5, transparent: false, roughness: .55, metalness: .2, side: THREE.DoubleSide }); }
   lbox(30.4, .2, 20.4, M.loftWall, 0, -.2, 0); lbox(30, .012, 20, M.loftTile, 0, 0, 0);
   // Each facade is culled independently when it crosses a close camera sightline.
   for (const [start, end, normal] of [
@@ -1146,19 +1161,29 @@ function buildLoftShell() {
     const segments = Math.ceil(Math.hypot(end[0] - start[0], end[1] - start[1]) / 5);
     for (let i = 0; i < segments; i++) {
       const a = lerp2(start, end, i / segments), b = lerp2(start, end, (i + 1) / segments);
-      const glass = intoGroup(() => {
-        glassSeg(a, b, M.glass, 0, LMZ, 1.85, .13);
-        glassSeg(a, b, M.glass, LMZ, LHT, 1.85, .13);
-      });
       const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const bays = Math.round(length / 1.85), yaw = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+      const door = normal[1] === 1 && a[0] < LOFT_ENTRY_X && b[0] > LOFT_ENTRY_X; // p283: the building's front door
+      const glass = intoGroup(() => {
+        if (door) { // glass either side, steel portal, transom glass over the opening
+          const l = [LOFT_ENTRY_X - .85, LZ1], r = [LOFT_ENTRY_X + .85, LZ1];
+          glassSeg(a, l, M.glass, 0, LMZ, 1.85, .13); glassSeg(r, b, M.glass, 0, LMZ, 1.85, .13); glassSeg(l, r, M.glass, 2.45, LMZ, 1.85, .13);
+          for (const sx of [-1, 1]) lbox(.14, 2.45, .2, M.loftBlack, LOFT_ENTRY_X + sx * .85, 0, LZ1);
+          lbox(1.84, .14, .2, M.loftBlack, LOFT_ENTRY_X, 2.38, LZ1); lbox(2.6, .1, 1.5, M.loftBlack, LOFT_ENTRY_X, 2.75, LZ1 + .75); // canopy
+          lbox(1.6, .015, 1.2, M.loftBlack, LOFT_ENTRY_X, 0, LZ1 - .7); // mat
+        } else glassSeg(a, b, M.glass, 0, LMZ, 1.85, .13);
+        glassSeg(a, b, M.glass, LMZ, LHT, 1.85, .13);
+        for (const top of [LMZ - .12, LHT - .12]) for (let i = 0; i < bays; i++) { const [x, z] = lerp2(a, b, (i + .5) / bays); if (!loftBlindBay(x, z, normal, top > LMZ)) continue; lbox(length / bays - .1, .09, .08, M.loftBlack, x - normal[0] * .10, top - .09, z - normal[1] * .10, yaw); } // head-rails
+      });
       const blinds = [0, LMZ].map(bottom => {
         const top = bottom ? LHT - .12 : LMZ - .12;
         const group = intoGroup(() => {
           for (let i = 0; i < bays; i++) {
             const [x, z] = lerp2(a, b, (i + .5) / bays);
-            lbox(length / bays - .12, top - bottom - .15, .025, M.loftWall,
+            if (!loftBlindBay(x, z, normal, !!bottom)) continue; // p283 (martin): blinds only on windows of closed rooms
+            lbox(length / bays - .12, top - bottom - .24, .012, M.loftSlats,
               x - normal[0] * .10, bottom + .15, z - normal[1] * .10, yaw);
+            lbox(length / bays - .12, .03, .05, M.loftBlack, x - normal[0] * .10, bottom + .12, z - normal[1] * .10, yaw); // bottom rail
           }
         });
         group.children.forEach(child => { child.position.y -= top; });
@@ -1166,6 +1191,7 @@ function buildLoftShell() {
         return group;
       });
       loftFacades.push({ glass, blinds, a, b, normal });
+      if (door) for (const sx of [-1, 1]) { const leaf = intoGroup(() => { lbox(.8, 2.3, .03, M.glass, LOFT_ENTRY_X + sx * .41, .04, LZ1 - .14); lbox(.8, .06, .05, M.loftBlack, LOFT_ENTRY_X + sx * .41, 2.3, LZ1 - .14); lbox(.8, .08, .05, M.loftBlack, LOFT_ENTRY_X + sx * .41, .02, LZ1 - .14); lbox(.04, 2.3, .05, M.loftBlack, LOFT_ENTRY_X + sx * .03, .04, LZ1 - .14); }); leaf.userData.side = sx; loftEntryDoors.push(leaf); }
     }
   }
   // mezzanine slab (L): back strip z -10..-3.5 full width, left wing x -15..-8 z -3.5..10
@@ -1197,15 +1223,28 @@ function buildLoftShell() {
       loftLiftCab.add(mesh);
       return mesh;
     };
-    part(1.96, .12, 1.96, M.loftSteel, 0, -.06, 0);
-    part(1.96, .06, 1.96, M.glass, 0, 2.28, 0);
+    // p283 (martin): a real lift, not all glass: solid steel platform and roof, steel corner posts and frames,
+    // brushed-steel sliding doors you can read as doors; glass only on the two side walls
+    part(2.0, .22, 2.0, M.loftBlack, 0, -.11, 0); part(1.96, .02, 1.96, M.loftSteel, 0, .01, 0);
+    part(2.0, .16, 2.0, M.loftSteel, 0, 2.36, 0); part(1.7, .015, 1.7, M.led, 0, 2.275, 0);
+    for (const [cx, cz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) part(.08, 2.3, .08, M.loftSteel, cx * .96, 1.15, cz * .96);
     for (const side of [-1, 1]) {
-      part(.04, 2.23, 1.92, M.loftDark, side * .95, 1.115, 0);
+      part(.03, 2.0, 1.84, M.glass, side * .96, 1.27, 0);
+      part(.05, .26, 1.86, M.loftSteel, side * .96, .13, 0);
+      part(.05, .05, 1.7, M.chrome, side * .9, .95, 0);
       for (const entrance of [-1, 1]) {
-        const door = part(.88, 2.22, .035, M.glass, side * .44, 1.11, entrance * .95);
+        part(.1, .14, .06, M.loftSteel, side * .9, 2.21, entrance * .97);
+        const door = part(.9, 2.14, .045, M.loftSteel, side * .45, 1.07, entrance * .95);
+        const seam = new THREE.Mesh(new THREE.BoxGeometry(.012, 2.1, .05), M.loftBlack); seam.position.set(-side * .44, 0, 0); door.add(seam);
         loftLiftDoors.push({ door, side, floor: entrance < 0 ? 1 : 0 });
       }
     }
+    // steel landing frames (jambs + header + floor sill) at both entrances, and steel bands at each floor level
+    for (const [y0, zf] of [[0, ez + ew / 2], [LMZ, ez - ew / 2]]) {
+      for (const sx of [-1, 1]) lbox(.16, 2.35, .14, M.loftSteel, ex + sx * 1.0, y0, zf);
+      lbox(2.2, .32, .14, M.loftSteel, ex, y0 + 2.35, zf); lbox(2.0, .03, .2, M.loftSteel, ex, y0, zf);
+    }
+    for (const y of [LMZ - .32, LHT - .45]) { lbox(ew + .14, .12, .14, M.loftSteel, ex, y, ez - ew / 2); lbox(ew + .14, .12, .14, M.loftSteel, ex, y, ez + ew / 2); lbox(.14, .12, ew, M.loftSteel, ex - ew / 2, y, ez); lbox(.14, .12, ew, M.loftSteel, ex + ew / 2, y, ez); }
   }
   loftTravelHit('stairs', loftStairX, 1.2, LME + loftStairRun * .53, 1.15, 2.35, loftStairRun);
   loftTravelHit('stairs', loftStairX, LMZ + .28, LME - .27, 1.15, .56, .65);
@@ -1216,15 +1255,18 @@ function buildLoftShell() {
 }
 // ---------------------------------------------------------------- cubicle blocks (black frame, walnut slats, frosted top)
 const LOFT_CUBICLE_BOTS = ['Rina', 'Sami', 'Rafi', 'Ana'];
-function loftCubeBlock(x, z, ry, sections) {
-  const g = XY(x, 0, z, ry), CW = 1.9, CD = 2.0, cols = sections.reduce((a, s) => a + s[1], 0), W2 = cols * CW;
-  const dept = []; for (const [n, k] of sections) for (let i = 0; i < k; i++) dept.push(n);
+function loftCubeBlock(x, z, ry, sections, CW = 1.9, cap = null) {
+  const g = XY(x, 0, z, ry), CD = 2.0, cols = sections.reduce((a, s) => a + s[1], 0), W2 = cols * CW;
+  // p283 (martin): a section can be one-sided: [name, columns, -1] keeps only the aisle-side cubicles (sd -1)
+  const dept = [], only = []; for (const [n, k, sd] of sections) for (let i = 0; i < k; i++) { dept.push(n); only.push(sd || 0); }
+  const has = (c, sd) => c >= 0 && c < cols && (!only[c] || only[c] === sd);
   const isP = (c) => dept[c] === 'PRINT & PAPER';
   const panel = (len, px, pz, alongX) => { const p = g.at(px, 0, pz, alongX ? 0 : PI / 2); loftObstacle(p, len, .08); p.box(len, 1.05, .03, M.slat, 0, .1, 0); p.box(len, .33, .02, M.loftFrost, 0, 1.17, 0); for (const yy of [.06, .62, 1.15, 1.48]) p.box(len, .05, .05, M.loftBlack, 0, yy, 0); const n = Math.max(1, Math.round(len / .85)); for (let i = 0; i <= n; i++) p.box(.05, 1.5, .05, M.loftBlack, -len / 2 + i * len / n, .05, 0); };
   for (let c = 0; c < cols; c++) if (!isP(c)) panel(CW, -W2 / 2 + CW / 2 + c * CW, 0, true);
-  for (let c = 0; c <= cols; c++) { const dx = -W2 / 2 + c * CW, openEnd = c === cols && isP(c - 1); for (const sd of [-1, 1]) { if (!openEnd) panel(CD, dx, sd * CD / 2, false); g.box(.12, 1.62, .12, M.loftBlack, dx, 0, sd * CD); } if (!openEnd) g.box(.12, 1.62, .12, M.loftBlack, dx, 0, 0); }
+  for (let c = 0; c <= cols; c++) { const dx = -W2 / 2 + c * CW, openEnd = c === cols && isP(c - 1); for (const sd of [-1, 1]) { if (!has(c - 1, sd) && !has(c, sd)) continue; if (!openEnd) panel(CD, dx, sd * CD / 2, false); g.box(.12, 1.62, .12, M.loftBlack, dx, 0, sd * CD); } if (!openEnd) g.box(.12, 1.62, .12, M.loftBlack, dx, 0, 0); }
   const seats = [];
   for (let c = 0; c < cols; c++) for (const sd of [-1, 1]) {
+    if (!has(c, sd)) continue;
     const dx = -W2 / 2 + CW / 2 + c * CW, deptName = dept[c];
     const who = deptName === 'BOTS' ? LOFT_CUBICLE_BOTS[c * 2 + (sd > 0 ? 1 : 0)] : null;
     const name = who || deptName;
@@ -1246,9 +1288,29 @@ function loftCubeBlock(x, z, ry, sections) {
     const vt = cnv(128, 512, (c2, w, h) => { c2.fillStyle = '#141618'; c2.fillRect(0, 0, w, h); c2.save(); c2.translate(64, 256); c2.rotate(-PI / 2); c2.fillStyle = '#c8a464'; let fs = 78; c2.font = `800 ${fs}px Manrope, Inter, sans-serif`; while (c2.measureText(name).width > 470 && fs > 30) { fs -= 4; c2.font = `800 ${fs}px Manrope, Inter, sans-serif`; } c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText(name, 0, 4); c2.restore(); });
     const tp = new THREE.Mesh(new THREE.PlaneGeometry(.5, 1.25), std({ map: tex(vt), roughness: .5 })); tp.applyMatrix4(g.at(ex, .8, sd * (CD + .045), sd < 0 ? PI : 0).m); scene.add(tp);
   }
+  // p283 (martin's sketch): a pair of cubicles on the block's end wall (cap): desk along the end wall (his yellow L),
+  // dividers coming out from it (his red lines), open to the front, one each side of the spine
+  if (cap) { const x0 = -W2 / 2, D = cap.depth || 1.8;
+    for (const zz of [-CD, 0, CD]) { panel(D, x0 - D / 2, zz, true); g.box(.12, 1.62, .12, M.loftBlack, x0 - D, 0, zz); }
+    for (const sd of [-1, 1]) { const zc = sd * CD / 2;
+      loftObstacle(g.at(x0 - .38, 0, zc), .7, 1.8); g.box(.7, .04, 1.84, M.lightwood, x0 - .38, .72, zc);
+      loftObstacle(g.at(x0 - 1.15, 0, sd * (CD - .36)), .85, .65); g.box(.85, .04, .65, M.lightwood, x0 - 1.15, .72, sd * (CD - .36));
+      g.box(.65, .72, .04, M.loftBlack, x0 - 1.55, 0, sd * (CD - .36));
+      g.at(x0 - 1.15, 0, sd * (CD - .4)).box(.45, .6, .5, M.metalDark, 0, 0, 0, .01);
+      monitor(g.at(x0 - .22, 0, zc, -PI / 2), 1, .56); keyboard(g.at(x0 - .52, 0, zc, -PI / 2));
+      const chair = g.at(x0 - 1.15, 0, zc - sd * .1, PI / 2); officeChair(chair); SEATS.push({ xf: chair, who: null, pose: 'type', dept: cap.name });
+      seats.push(chair);
+      // tall end panel at the front of the outer divider with the department name (vertical, gold), facing the front
+      const ez = sd * (CD - .35); g.box(.08, 1.55, .7, M.loftBlack, x0 - D, 0, ez);
+      const vt = cnv(128, 512, (c2, w, h) => { c2.fillStyle = '#141618'; c2.fillRect(0, 0, w, h); c2.save(); c2.translate(64, 256); c2.rotate(-PI / 2); c2.fillStyle = '#c8a464'; let fs = 78; c2.font = `800 ${fs}px Manrope, Inter, sans-serif`; while (c2.measureText(cap.name).width > 470 && fs > 30) { fs -= 4; c2.font = `800 ${fs}px Manrope, Inter, sans-serif`; } c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText(cap.name, 0, 4); c2.restore(); });
+      const tp = new THREE.Mesh(new THREE.PlaneGeometry(.5, 1.25), std({ map: tex(vt), roughness: .5 })); tp.applyMatrix4(g.at(x0 - D - .045, .8, ez, -PI / 2).m); scene.add(tp);
+      const gb = new THREE.Mesh(new THREE.SphereGeometry(.17, 16, 12), M.shade); gb.applyMatrix4(g.at(x0 - 1.0, 1.98, zc).m); scene.add(gb); g.cyl(.006, .006, .38, M.loftBlack, x0 - 1.0, 2.12, zc, 4);
+    }
+    g.box(.06, 1.0, .06, M.loftBlack, x0 - D, 1.5, 0); g.box(1.0, .06, .06, M.loftBlack, x0 - D + .5, 2.5, 0); g.box(.06, .06, 1.3, M.loftBlack, x0 - 1.0, 2.5, 0);
+  }
   // T-post with two smoked globe pendants over each desk
   for (let c = 0; c < cols; c++) { if (isP(c)) continue; const dx = -W2 / 2 + CW / 2 + c * CW; g.box(.06, 1.0, .06, M.loftBlack, dx, 1.5, 0); g.box(.06, .06, 1.3, M.loftBlack, dx, 2.5, 0);
-    for (const sd of [-1, 1]) { g.cyl(.006, .006, .38, M.loftBlack, dx, 2.12, sd * .6, 4); const gb = new THREE.Mesh(new THREE.SphereGeometry(.17, 16, 12), M.shade); gb.applyMatrix4(g.at(dx, 1.98, sd * .6).m); scene.add(gb); } }
+    for (const sd of [-1, 1]) { if (!has(c, sd)) continue; g.cyl(.006, .006, .38, M.loftBlack, dx, 2.12, sd * .6, 4); const gb = new THREE.Mesh(new THREE.SphereGeometry(.17, 16, 12), M.shade); gb.applyMatrix4(g.at(dx, 1.98, sd * .6).m); scene.add(gb); } }
   return seats;
 }
 // ---------------------------------------------------------------- IBA Information: egg AI pod on 3 feet with a big hologram screen
@@ -1346,7 +1408,8 @@ function furnishLoft() {
   const G0 = 0, GH = LMZ - .3; // ground room partitions are this high (under the mezzanine)
   // ---- left column: Accounts, Designer, HR (manager + 3), IT room, Game room; glass to the corridor at x -10
   const RX = -10; const left = [['Accounts', -10, -6], ['Designer / Architect', -6, -3.5], ['HR', -3.5, 1.5], ['IT room', 1.5, 3.6], ['Game room', 3.6, 10]];
-  for (const [n, za, zb] of left) { loftDoor([RX, za], [RX, zb], 0, GH, n === 'Game room' ? .18 : .52); if (za > -10) lwall([LX0, za], [RX, za], 0, GH); lplate(n, RX + .1, 2.45, (za + zb) / 2 + (zb - za > 3 ? 1 : 0), PI / 2, Math.min(1.4, zb - za - .5)); }
+  // p283: the HR door moved to the staff side (at .52 the HR manager's glass wall at z -1 ran into the middle of it)
+  for (const [n, za, zb] of left) { const door = loftDoor([RX, za], [RX, zb], 0, GH, n === 'Game room' ? .18 : n === 'HR' ? .86 : .52); if (za > -10) lwall([LX0, za], [RX, za], 0, GH); doorPlate(n, door, PI / 2, Math.min(1.3, zb - za - .5)); }
   // Accounts: 4 desks (2 x 2) + filing
   workstation(X(-13.3, -8.2, 0), 'Accounts 1', { w: 1.4 }); workstation(X(-11.6, -8.2, 0), 'Accounts 2', { w: 1.4, k: 1 });
   workstation(X(-13.3, -6.9, PI), 'Accounts 3', { w: 1.4, k: 2 }); workstation(X(-11.6, -6.9, PI), 'Accounts 4', { w: 1.4 });
@@ -1367,11 +1430,12 @@ function furnishLoft() {
   loftObstacle(X(LOUNGE_JUKEBOX.x, LOUNGE_JUKEBOX.z, PI / 2), LOUNGE_JUKEBOX.width, LOUNGE_JUKEBOX.depth);
   // ---- back strip under the mezzanine: Procurement | Meeting room | Pantry | Toilets | IRWIN
   const BZ0 = LZ0, BZ1 = LME;
-  lwall([-8, BZ0], [-8, BZ1], 0, GH); loftDoor([-8, BZ1], [-3, BZ1], 0, GH, .16); lplate('Procurement', -6.8, 2.45, BZ1 + .08, 0, 1.4);
+  // p283 (martin): Procurement door on its side wall, facing the Designer / Architect door (z -4.7), away from the stairs
+  doorPlate('Procurement', loftDoor([-8, BZ0], [-8, BZ1], 0, GH, (-4.7 - BZ0) / (BZ1 - BZ0)), -PI / 2, 1.2); lglass([-8, BZ1], [-3, BZ1], 0, GH, 1.25);
   workstation(X(-5.5, -8.8, PI), 'Procurement Lead', { exec: true, lamp: true, two: true });
   [[-6.2, -6.6, 0], [-4.8, -6.6, 0], [-6.2, -5.3, PI], [-4.8, -5.3, PI]].forEach(([x, z, r], i) => workstation(X(x, z, r), 'Procurement ' + (i + 1), { w: 1.3, k: i }));
   lbox(2.8, .03, .03, M.frosted, -5.5, 1.1, -5.95); shelf(X(-7.75, -8.6, PI / 2), 1.6, 2.0, .38);
-  lglass([-3, BZ0], [-3, BZ1], 0, GH, 1.3); loftDoor([-3, BZ1], [4, BZ1], 0, GH, .25); lplate('Meeting room', .5, 2.45, BZ1 + .08, 0, 1.4);
+  lglass([-3, BZ0], [-3, BZ1], 0, GH, 1.3); doorPlate('Meeting room', loftDoor([-3, BZ1], [4, BZ1], 0, GH, .25), 0, 1.2);
   { const t = X(.5, -6.9); loftObstacle(t, 5.4, 1.4); t.box(5.4, .06, 1.4, M.walnut, 0, .72, 0, .02); t.box(3.6, .72, .5, M.metalDark, 0, 0, 0); for (let i = 0; i < 5; i++) { const dx = -2.1 + i * 1.05; officeChair(t.at(dx, 0, -1.0, 0), true); officeChair(t.at(dx, 0, 1.0, PI), true); } }
   tvUnit(X(.5, -9.6), 2.4);
   const pantryGlass = M.loftFrost.clone();
@@ -1387,12 +1451,12 @@ function furnishLoft() {
   });
   loftPantryDoor.userData.entry = pantryEntry.mid;
   loftPantryDoor.userData.travel = doorWidth + .04;
-  pantryCounter(X(5.75, -9.55), 3.2); waterCooler(X(7.1, -9.5)); lplate('Pantry', 5.75, 2.45, BZ1 + .02, 0, 1.0);
+  pantryCounter(X(5.75, -9.55), 3.2); waterCooler(X(7.1, -9.5)); doorPlate('Pantry', pantryEntry, 0, 1.0);
   { const b = X(5.6, -5.6); b.box(2.0, 1.0, .7, M.white, 0, 0, 0, .02); b.box(2.2, .05, .9, M.walnut, 0, 1.0, 0, .01); for (const sx of [-.5, .5]) stool(b.at(sx, 0, .75)); }
-  lglass([7.5, BZ0], [7.5, BZ1], 0, GH, 1.25, pantryGlass); loftDoor([7.5, BZ1], [10, BZ1], 0, GH, .5, true); lwall([10, BZ0], [10, BZ1], 0, GH); lplate('Toilets', 8.75, 2.55, BZ1 + .08, 0, .9);
+  lglass([7.5, BZ0], [7.5, BZ1], 0, GH, 1.25, pantryGlass); const wcDoor = loftDoor([7.5, BZ1], [10, BZ1], 0, GH, .5, true); lwall([10, BZ0], [10, BZ1], 0, GH); doorPlate('Toilets', wcDoor, 0, .9);
   lwall([8.75, BZ0], [8.75, -6.5], 0, 2.1, M.cubicle, .05); wcPan(X(8.1, -9.4)); wcPan(X(9.4, -9.4)); basin(X(8.1, -4.25, PI)); basin(X(9.4, -4.25, PI));
   // IRWIN (back right, bigger): desk, drawers, printer, sofa, TV, the two robot displays, IRIS beside the desk
-  loftDoor([10, BZ1], [15, BZ1], 0, GH, .28); lplate('IRWIN', 12.5, 2.45, BZ1 + .08, 0, 1.2);
+  doorPlate('IRWIN', loftDoor([10, BZ1], [15, BZ1], 0, GH, .28), 0, 1.0);
   const irwinDesk = X(12.4, -8.0, PI + Math.atan2(11.4 - 12.4, BZ1 + 8));
   workstation(irwinDesk, 'IRWIN', { exec: true, two: true, lamp: true, w: 1.9, k: 1 });
   for (const sx of [-.5, .5]) guestChair(irwinDesk.at(sx, 0, -1.3), M.fabricBlue);
@@ -1402,50 +1466,23 @@ function furnishLoft() {
   buildIrwinArmour(X(10.45, -8.6, PI / 2)); buildIrwinOfficeRobot(X(10.45, -6.0, PI / 2));
   // ---- open floor: cubicle blocks A and B, reception, breakout with the jukebox, bot desks, Information pod
   loftCubeBlock(3.2, 1.6, 0, [['BOTS', 2], ['SITE DC', 1], ['DRAFTSMAN', 2]]);
-  loftCubeBlock(10.45, 3.0, PI / 2, [['WAREHOUSE', 1], ['LOGISTICS', 1], ['DOCUMENT CONTROL', 2], ['PRINT & PAPER', 1]]);
-  // The Warehouse extension uses the same desk depth and finish as the adjacent block.
-  for (const z of [4.9, 6.8]) {
-    const d = X(13.02, z - .49);
-    desk(d, 1.25, .62);
-    const side = d.at(-.48, 0, .57);
-    loftObstacle(side, .30, .67);
-    side.box(.30, .045, .67, M.walnut, 0, .72, 0);
-    monitor(d.at(0, 0, -.09)); keyboard(d.at(0, 0, .17));
-    const chair = d.at(.08, 0, .65, PI);
-    officeChair(chair);
-    SEATS.push({ xf: chair, pose: 'type', dept: 'WAREHOUSE' });
-  }
-  for (const z of [3.95, 5.85, 7.75]) {
-    const partition = X(13.17, z);
-    loftObstacle(partition, 1.45, .08);
-    partition.box(1.45, 1.12, .06, M.slat);
-    partition.box(1.45, .32, .035, M.loftFrost, 0, 1.12, 0);
-    for (const y of [.04, 1.1, 1.43]) partition.box(1.45, .05, .07, M.loftBlack, 0, y, 0);
-    for (const x of [-.72, .72]) partition.box(.06, 1.48, .07, M.loftBlack, x);
-  }
+  // p283 (martin's sketch): the 2 extra Warehouse desks p282 put against the window are now 2 cubicles on the block's
+  // front end wall (A aisle side, B window side), facing the front. 1.8 m columns, block moved back: walkways both ends.
+  loftCubeBlock(10.45, 2.4, PI / 2, [['WAREHOUSE', 1], ['LOGISTICS', 1], ['DOCUMENT CONTROL', 2], ['PRINT & PAPER', 1]], 1.8, { name: 'WAREHOUSE', depth: 1.8 });
   { const d = X(-3, 7.6, PI); loftObstacle(d, 3.8, .9); d.box(3.6, 1.05, .7, M.white, 0, 0, 0, .02); d.box(3.8, .05, .9, M.whiteMarble, 0, 1.05, .03); d.box(3.5, .02, .02, M.led, 0, .05, -.36);
     monitor(d.at(-.6, -.025, -.12), 0); monitor(d.at(.6, -.025, -.12), 2, .5);
     const c1 = X(-3.6, 6.7, 0); officeChair(c1); SEATS.push({ xf: c1, who: 'Hafiz', pose: 'type' });
     lplate('Reception', -3, 1.6, 8.0, PI, 1.4); }
-  const receptionEntry = loftDoor([-5.1, 5.8], [-.9, 5.8], 0, 2.45, .70);
-  lglass([-5.1, 5.8], [-5.1, 9.8], 0, 2.45);
-  lglass([-.9, 5.8], [-.9, 9.8], 0, 2.45);
-  loftReceptionDoor = intoGroup(() => {
-    const [x, z] = receptionEntry.mid;
-    lbox(1.10, 2.04, .05, M.glass, x, .04, z + .08);
-    lbox(1.10, .06, .07, M.loftBlack, x, .04, z + .08);
-    lbox(.08, .25, .07, M.loftSteel, x - .36, .95, z + .08);
-  });
-  loftReceptionDoor.userData.entry = receptionEntry.mid;
+  // p283 (martin): Reception is open again (p282's glass box removed); the building has a real front door instead
   // breakout lounge at the front + the jukebox
   rug(X(4.2, 7.3), 4.0, 2.6); sofa(X(4.2, 9.2, PI), 3.0, M.fabricBlue); sofa(X(1.0, 7.3, PI / 2), 2.0, M.fabric); sofa(X(7.4, 7.3, -PI / 2), 2.0, M.fabric); coffeeTable(X(4.2, 7.3), true, .55);
   loftInfoPod(loftInfoX, loftInfoZ, .46);
   for (const [x, y, z, h] of [[-9.0, 0, 9.3, 1.4], [.6, 0, -2.9, 1.3], [-14.4, 0, 9.3, 1.4], [-10.2, LMZ, 9.3, 1.4], [-3.9, LMZ, -9.4, 1.3], [-7.6, LMZ, -9.4, 1.4]]) plant(XY(x, y, z), h, M.potWhite);
   // ---- UPSTAIRS (mezzanine): COO, MD suite, lobby, Exclusive meeting, Finance, Project Manager, MEP
   const U = LMZ, UH = LHT - LMZ, CX = -9.5, OF = -5.4;
-  loftDoor([CX, -10], [CX, -5], U, LHT, .76); lwall([LX0, -5], [CX, -5], U, UH); lplate('COO', CX + .1, U + 2.45, -6.0, PI / 2, .9);
+  doorPlate('COO', loftDoor([CX, -10], [CX, -5], U, LHT, .76), PI / 2, .9); lwall([LX0, -5], [CX, -5], U, UH);
   workstation(XU(-12.6, -7.6, -PI / 2), 'COO', { exec: true, lamp: true, two: true }); for (const sz of [-.4, .4]) guestChair(XU(-11.3, -7.6 + sz, -PI / 2), M.leather); credenza(XU(-14.75, -7.6, PI / 2), 1.6);
-  loftDoor([CX, -5], [CX, 10], U, LHT, .49); lplate('Managing Director', CX + .1, U + 2.45, -4.0, PI / 2, 1.5);
+  doorPlate('Managing Director', loftDoor([CX, -5], [CX, 10], U, LHT, .49), PI / 2, 1.4);
   const privateEntry = loftDoor([-13.4, -5], [-13.4, -3.4], U, LHT - .2, .5, true);
   lwall([LX0, -3.4], [-13.4, -3.4], U, UH - .2);
   const privateWidth = privateEntry.right[1] - privateEntry.left[1] - .04;
@@ -1458,22 +1495,23 @@ function furnishLoft() {
   loftPrivateDoor.add(privatePanel);
   loftPrivateDoor.userData.entry = privateEntry.mid;
   // The CR's own window shade stays lowered even when office blinds are raised.
-  const privacyShade = M.loftWall;
-  lbox(.035, 2.55, 1.57, privacyShade, LX0 + .12, U + .2, -4.2);
+  // p283 (martin): the whole WC window is frosted top to bottom (nobody visible inside from outside)
+  const privacyShade = M.loftFrost.clone(); privacyShade.opacity = .97;
+  lbox(.03, LHT - U - .14, 1.58, privacyShade, LX0 + .09, U + .01, -4.2);
   scene.add(loftPrivateDoor);
-  lplate('Private WC', -13.3, U + 2.3, -4.2, PI / 2, .7);
-  wcPan(XU(-14.4, -4.5, PI / 2));
-  { const t = XU(-11.9, 5.9); loftObstacle(t, 2.8, 1.2); t.box(2.8, .06, 1.2, M.walnut, 0, .72, 0, .02); t.box(1.8, .72, .4, M.metalDark); for (let i = 0; i < 3; i++) { const dx = -.9 + i * .9; officeChair(t.at(dx, 0, -.85, 0), true); officeChair(t.at(dx, 0, .85, PI), true); } }
-  tvUnit(XU(-14.65, 5.9, PI / 2), 2.2);
+  doorPlate('Private WC', privateEntry, PI / 2, .7);
+  wcPan(XU(-14.6, -3.75, PI / 2)); basin(XU(-14.6, -4.78, 0)); // p283: single wash basin, both clear of the door swing
+  { const t = XU(-11.9, -1.2); /* p283 (martin): back in the open space between the lounge and the private WC */ loftObstacle(t, 2.8, 1.2); t.box(2.8, .06, 1.2, M.walnut, 0, .72, 0, .02); t.box(1.8, .72, .4, M.metalDark); for (let i = 0; i < 3; i++) { const dx = -.9 + i * .9; officeChair(t.at(dx, 0, -.85, 0), true); officeChair(t.at(dx, 0, .85, PI), true); } }
+  tvUnit(XU(-14.65, -1.2, PI / 2), 2.2);
   rug(XU(-12.3, 2.6), 3.4, 2.6); sofa(XU(-12.2, 4.3, PI), 2.4, M.leather); sofa(XU(-14.3, 2.6, PI / 2), 1.7, M.leather); armchair(XU(-10.4, 2.6, -PI / 2), M.leather); coffeeTable(XU(-12.3, 2.6), false);
   workstation(XU(-12.6, 8.35, -PI / 2), 'Managing Director', { exec: true, lamp: true, two: true, w: 2.0 }); for (const sz of [-.45, .45]) guestChair(XU(-11.2, 8.35 + sz, -PI / 2), M.leather); credenza(XU(-14.75, 8.35, PI / 2), 1.8);
   sofa(XU(-5.8, -9.4, 0), 2.4, M.fabric); coffeeTable(XU(-5.8, -8.4), false); lplate('Executive floor', -5.8, U + 2.0, LZ0 + .02, 0, 1.6);
-  loftDoor([-3.5, OF], [2.5, OF], U, LHT, .2); lglass([-3.5, LZ0], [-3.5, OF], U, LHT, 1.53); lglass([2.5, LZ0], [2.5, OF], U, LHT, 1.53); lplate('Exclusive meeting', -.5, U + 2.45, OF + .06, 0, 1.5);
+  doorPlate('Exclusive meeting', loftDoor([-3.5, OF], [2.5, OF], U, LHT, .2), 0, 1.3); lglass([-3.5, LZ0], [-3.5, OF], U, LHT, 1.53); lglass([2.5, LZ0], [2.5, OF], U, LHT, 1.53);
   { const t = XU(-.5, -7.6); loftObstacle(t, 4, 1.4); t.box(4.0, .06, 1.4, M.walnut, 0, .72, 0, .02); t.box(2.6, .72, .5, M.metalDark); for (let i = 0; i < 4; i++) { const dx = -1.5 + i; officeChair(t.at(dx, 0, -1.0, 0), true); officeChair(t.at(dx, 0, 1.0, PI), true); } } tvUnit(XU(-.5, -9.6), 2.4);
   const OW = 12.5 / 3; [['Finance Manager', 2.5], ['Project Manager', 2.5 + OW], ['MEP Manager', 2.5 + 2 * OW]].forEach(([n, x], i) => {
-    loftDoor([x, OF], [x + OW, OF], U, LHT, .25); if (i < 2) lglass([x + OW, LZ0], [x + OW, OF], U, LHT, 1.53);
+    const door = loftDoor([x, OF], [x + OW, OF], U, LHT, .25); if (i < 2) lglass([x + OW, LZ0], [x + OW, OF], U, LHT, 1.53);
     workstation(XU(x + OW / 2, -8.2, PI), n, { exec: true, lamp: true, two: i === 2 }); for (const sx of [-.45, .45]) guestChair(XU(x + OW / 2 + sx, -6.9, PI), M.leather); credenza(XU(x + OW / 2, -9.7, PI), 1.6);
-    lplate(n, x + OW / 2, U + 2.45, OF + .06, 0, 1.4); });
+    doorPlate(n, door, 0, 1.3); });
 }
 
 // p276: which loft room an app person belongs to (the old Site room is split by job: DC, Draftsman / QS, Site)
@@ -3808,6 +3846,10 @@ function frame(t, state) {
       const near = avatar?.floor === 0 && Math.hypot(x - avatar.x, z - avatar.z) < 2.15;
       loftPantryDoor.position.x = THREE.MathUtils.damp(loftPantryDoor.position.x, near ? loftPantryDoor.userData.travel : 0, 9, dt);
     }
+    for (const leaf of loftEntryDoors) {
+      const avatar = currentLoftPosition(), near = avatar?.floor === 0 && Math.hypot(avatar.x - LOFT_ENTRY_X, avatar.z - LZ1) < 2.4;
+      leaf.position.x = THREE.MathUtils.damp(leaf.position.x, near ? leaf.userData.side * .78 : 0, 7, dt);
+    }
     if (loftReceptionDoor) {
       const avatar = currentLoftPosition(), [x, z] = loftReceptionDoor.userData.entry;
       const near = avatar?.floor === 0 && Math.hypot(avatar.x - x, avatar.z - z) < 1.5;
@@ -3830,10 +3872,11 @@ function frame(t, state) {
       const hit = THREE.MathUtils.lerp(camera.position[axis], controls.target[axis], fraction);
       glass.visible = !(distance < 9 && crosses && hitY >= 0 && hitY < LHT && hit >= a[index] && hit <= b[index]);
       for (const blind of blinds) {
-        blind.scale.y = THREE.MathUtils.damp(blind.scale.y, loftBlindsDown ? 1 : .035, 8, dt);
+        blind.scale.y = THREE.MathUtils.damp(blind.scale.y, loftBlindsDown ? .62 : .02, 8, dt); // p283: lowered part-way, like martin's photo
         blind.visible = glass.visible;
       }
     }
+    if (M.loftSlats && loftFacades[0]) M.loftSlats.map.repeat.y = 57 * loftFacades[0].blinds[0].scale.y; // slats keep their 6 cm size
     if (loftLiftCab) {
       if (!loftTrip || loftTrip.kind !== 'lift') loftDoorOpen = Math.max(0, loftDoorOpen - dt * 1.45);
       loftLiftCab.position.y = loftLiftY;
@@ -4020,8 +4063,8 @@ function loftRooms() {
     R('proc', 'Procurement', -8, -10, -3, -3.5), R('board', 'Meeting room', -3, -10, 4, -3.5), R('pantry', 'Pantry', 4, -10, 7.5, -3.5),
     R('men', 'Toilets', 7.5, -10, 10, -3.5), R('irwin', 'IRWIN', 10, -10, 15, -3.5),
     R('bots', 'Bot cubicles', -1.55, -.4, 2.25, 3.6, 0, { sz: 4.3 }), R('site', 'Site DC', 2.25, -.4, 4.15, 3.6, 0, { sz: 4.3 }), R('draft', 'Draftsman', 4.15, -.4, 7.95, 3.6, 0, { sz: 4.3 }),
-    R('wh', 'Warehouse', 8.45, 5.85, 14, 7.75, 0, { sx: 9.4 }), R('log', 'Logistics', 8.45, 3.95, 12.45, 5.85, 0, { sx: 9.4 }), R('dc', 'Document Control', 8.45, .15, 12.45, 3.95, 0, { sx: 9.4 }),
-    R('print', 'Print & Paper', 8.45, -1.75, 12.45, .15, 0, { hide: true }),
+    R('wh', 'Warehouse', 8.45, 5.1, 12.45, 8.7, 0, { sx: 9.4 }), R('log', 'Logistics', 8.45, 3.3, 12.45, 5.1, 0, { sx: 9.4 }), R('dc', 'Document Control', 8.45, -.3, 12.45, 3.3, 0, { sx: 9.4 }),
+    R('print', 'Print & Paper', 8.45, -2.1, 12.45, -.3, 0, { hide: true }),
     R('rec', 'Reception', -5, 6, -1, 10, 0, { sz: 8.7 }), R('lounge', 'Breakout', .5, 5.5, 8, 10),
     R('coo', 'COO', -15, -10, -9.5, -5, 1), R('md', 'Managing Director', -15, -5, -9.5, 10, 1),
     R('lobby', 'Executive lobby', -9.5, -10, -3.5, -3.5, 1, { hide: true }), R('meet2', 'Exclusive meeting', -3.5, -10, 2.5, -5.4, 1),
