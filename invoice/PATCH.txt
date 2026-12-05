@@ -10,6 +10,7 @@
   - Room name plates centred above each door (doorPlate).
   - Blinds: black venetian slats with see-through gaps, only on closed-room windows; Lower blinds = part-way down.
   IRIS note: "Loft office (new)".
+  - Cubicle blocks A and B moved apart: the aisle between them was ~0.5 m, now ~1.55 m.
   Not included: game room as lounge, real vending/arcade models, playable arcade (waiting martin's downloads).
 
 18.0.0 patch 282 - 05-Dec-2026

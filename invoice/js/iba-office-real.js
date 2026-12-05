@@ -1469,10 +1469,11 @@ function furnishLoft() {
   sofa(X(14.3, -5.2, -PI / 2), 1.9, M.fabricWarm); plant(X(10.5, -9.5), 1.4, M.potWhite);
   buildIrwinArmour(X(10.45, -8.6, PI / 2)); buildIrwinOfficeRobot(X(10.45, -6.0, PI / 2));
   // ---- open floor: cubicle blocks A and B, reception, breakout with the jukebox, bot desks, Information pod
-  loftCubeBlock(3.2, 1.6, 0, [['BOTS', 2], ['SITE DC', 1], ['DRAFTSMAN', 2]]);
+  // p283 (martin): blocks A and B moved apart: the aisle between them was ~0.5 m, now ~1.55 m
+  loftCubeBlock(2.9, 1.6, 0, [['BOTS', 2], ['SITE DC', 1], ['DRAFTSMAN', 2]]);
   // p283 (martin's sketch): the 2 extra Warehouse desks p282 put against the window are now 2 cubicles on the block's
   // front end wall (A aisle side, B window side), facing the front. 1.8 m columns, block moved back: walkways both ends.
-  loftCubeBlock(10.45, 2.4, PI / 2, [['WAREHOUSE', 1], ['LOGISTICS', 1], ['DOCUMENT CONTROL', 2], ['PRINT & PAPER', 1]], 1.8, { name: 'WAREHOUSE', depth: 1.8 });
+  loftCubeBlock(11.2, 2.4, PI / 2, [['WAREHOUSE', 1], ['LOGISTICS', 1], ['DOCUMENT CONTROL', 2], ['PRINT & PAPER', 1]], 1.8, { name: 'WAREHOUSE', depth: 1.8 });
   { const d = X(-3, 7.6, PI); loftObstacle(d, 3.8, .9); d.box(3.6, 1.05, .7, M.white, 0, 0, 0, .02); d.box(3.8, .05, .9, M.whiteMarble, 0, 1.05, .03); d.box(3.5, .02, .02, M.led, 0, .05, -.36);
     monitor(d.at(-.6, -.025, -.12), 0); monitor(d.at(.6, -.025, -.12), 2, .5);
     const c1 = X(-3.6, 6.7, 0); officeChair(c1); SEATS.push({ xf: c1, who: 'Hafiz', pose: 'type' });
@@ -4066,9 +4067,9 @@ function loftRooms() {
     R('it', 'IT room', -15, 1.5, -10, 3.6), R('game', 'Game room', -15, 3.6, -10, 10),
     R('proc', 'Procurement', -8, -10, -3, -3.5), R('board', 'Meeting room', -3, -10, 4, -3.5), R('pantry', 'Pantry', 4, -10, 7.5, -3.5),
     R('men', 'Toilets', 7.5, -10, 10, -3.5), R('irwin', 'IRWIN', 10, -10, 15, -3.5),
-    R('bots', 'Bot cubicles', -1.55, -.4, 2.25, 3.6, 0, { sz: 4.3 }), R('site', 'Site DC', 2.25, -.4, 4.15, 3.6, 0, { sz: 4.3 }), R('draft', 'Draftsman', 4.15, -.4, 7.95, 3.6, 0, { sz: 4.3 }),
-    R('wh', 'Warehouse', 8.45, 5.1, 12.45, 8.7, 0, { sx: 9.4 }), R('log', 'Logistics', 8.45, 3.3, 12.45, 5.1, 0, { sx: 9.4 }), R('dc', 'Document Control', 8.45, -.3, 12.45, 3.3, 0, { sx: 9.4 }),
-    R('print', 'Print & Paper', 8.45, -2.1, 12.45, -.3, 0, { hide: true }),
+    R('bots', 'Bot cubicles', -1.85, -.4, 1.95, 3.6, 0, { sz: 4.3 }), R('site', 'Site DC', 1.95, -.4, 3.85, 3.6, 0, { sz: 4.3 }), R('draft', 'Draftsman', 3.85, -.4, 7.65, 3.6, 0, { sz: 4.3 }),
+    R('wh', 'Warehouse', 9.2, 5.1, 13.2, 8.7, 0, { sx: 10.15 }), R('log', 'Logistics', 9.2, 3.3, 13.2, 5.1, 0, { sx: 10.15 }), R('dc', 'Document Control', 9.2, -.3, 13.2, 3.3, 0, { sx: 10.15 }),
+    R('print', 'Print & Paper', 9.2, -2.1, 13.2, -.3, 0, { hide: true }),
     R('rec', 'Reception', -5, 6, -1, 10, 0, { sz: 8.7 }), R('lounge', 'Breakout', .5, 5.5, 8, 10),
     R('coo', 'COO', -15, -10, -9.5, -5, 1), R('md', 'Managing Director', -15, -5, -9.5, 10, 1),
     R('lobby', 'Executive lobby', -9.5, -10, -3.5, -3.5, 1, { hide: true }), R('meet2', 'Exclusive meeting', -3.5, -10, 2.5, -5.4, 1),
