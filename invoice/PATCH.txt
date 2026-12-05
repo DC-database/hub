@@ -1,3 +1,6 @@
+18.0.0 patch 277 - 05-Dec-2026
+Super Admin Loft supports local walking on both floors and travel using Stairs or Lift. IRIS document search animates briefly and opens images in the side preview.
+
 18.0.0 patch 275 - 05-Dec-2026
 IRIS shares only the containing folder location from each file row. Walking-in adds Reset view and the custom Irwin look is reserved for Irwin.
 

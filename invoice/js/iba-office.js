@@ -2628,6 +2628,32 @@ function openIrisWorkspace(initialQuestion = '') {
     previewUrl = '';
   }
   async function previewFile(file) {
+    if (/\.(?:png|jpe?g|webp)$/i.test(file.name)) {
+      clearPreview();
+      const version = previewVersion, box = dialog.querySelector('[data-invoice-viewer]');
+      window.ibaPdfPanel?.close();
+      box.replaceChildren();
+      dialog.dataset.irisStage = 'preview';
+      const back = document.createElement('button');
+      back.type = 'button'; back.className = 'iba-iris-back-results'; back.textContent = 'Back to files';
+      back.onclick = () => { clearPreview(); box.replaceChildren(); dialog.dataset.irisStage = 'search'; };
+      const title = document.createElement('h3'); title.textContent = file.name;
+      const where = document.createElement('p'); where.textContent = pathOf(file);
+      box.append(back, title, where);
+      try {
+        if (file.size > 50 * 1024 * 1024) throw new Error('This image is too large to preview here.');
+        const ext = file.name.split('.').pop().toLowerCase();
+        const bytes = file.__sp ? await window.ibaM365.download(file.__sp) : file;
+        if (version !== previewVersion || !dialog.open) return;
+        previewUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/' + (ext === 'jpg' ? 'jpeg' : ext) }));
+        const photo = document.createElement('img');
+        photo.className = 'iris-image-preview'; photo.alt = file.name; photo.src = previewUrl;
+        box.append(photo);
+      } catch (error) {
+        if (version === previewVersion && dialog.open) box.append(error.message || 'Could not open the image.');
+      }
+      return;
+    }
     if (/\.pdf$/i.test(file.name) && window.ibaPdfPanel?.previewLocal && file.size <= 50 * 1024 * 1024) { // p269 (martin): the same wide viewer as INV / SRV / LPO
       clearPreview();
       const box = dialog.querySelector('[data-invoice-viewer]');
@@ -2801,6 +2827,21 @@ function openIrisWorkspace(initialQuestion = '') {
   }
   // p268 (martin): search SharePoint itself instead of choosing a 300,000-file folder: Microsoft 365 already indexes the
   // names and the text inside the files, so only the matches come back and only the clicked file is read.
+  const documentScan = document.createElement('div');
+  documentScan.className = 'iris-document-scan';
+  documentScan.hidden = true;
+  documentScan.setAttribute('aria-hidden', 'true');
+  status.after(documentScan);
+  async function scanDocumentSource(label) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    documentScan.hidden = false;
+    window.ibaOfficeInfo?.paintCabinetScan?.(documentScan, ['Folders', 'Files', 'Matches']);
+    status.textContent = label;
+    await new Promise(resolve => setTimeout(resolve, 480));
+    documentScan.hidden = true;
+    documentScan.replaceChildren();
+  }
+  let startingDocumentScan = false;
   const spSearch = dialog.querySelector('[data-sp-search]');
   const spFolder = dialog.querySelector('[data-iris-sp-folder]');
   try { spFolder.value = localStorage.getItem('iba-iris-sp-folder-v1') || ''; } catch (_) {}
@@ -2816,7 +2857,7 @@ function openIrisWorkspace(initialQuestion = '') {
       if (!M.has()) { status.textContent = 'Signing in with Microsoft 365…'; await M.signIn(); }
       status.textContent = 'Searching SharePoint for "' + q + '"…';
       dialog.__irisTopic?.(q); dialog.dataset.irisStage = 'search'; dialog.dataset.irisBusy = 'true'; // p269: same scan animation as the invoice search
-      let hits; try { hits = await M.searchAll(q, link); } finally { delete dialog.dataset.irisBusy; }
+      let hits; try { [hits] = await Promise.all([M.searchAll(q, link), scanDocumentSource('Searching SharePoint…')]); } finally { delete dialog.dataset.irisBusy; }
       if (!dialog.open) return;
       const list = hits.map((h) => ({ name: h.name, size: h.size, webkitRelativePath: M.folderOf(h.webUrl) + '/' + h.name, __sp: h }));
       showFileResults(list);
@@ -3000,7 +3041,14 @@ function openIrisWorkspace(initialQuestion = '') {
       drawings.disabled = !files.some(file => /\.pdf$/i.test(file.name));
     }
   }
-  review.addEventListener('click', () => reviewFiles(false));
+  review.addEventListener('click', async () => {
+    if (activeReview || startingDocumentScan) return;
+    startingDocumentScan = true;
+    try {
+      await scanDocumentSource('Searching selected files…');
+      if (dialog.open && !documentTools.hidden) await reviewFiles(false);
+    } finally { startingDocumentScan = false; }
+  });
   drawings.addEventListener('click', () => reviewFiles(true));
   download.addEventListener('click', async () => {
     download.disabled = review.disabled = drawings.disabled = filesInput.disabled = folderInput.disabled = pickFiles.disabled = pickFolder.disabled = true;

@@ -1079,11 +1079,15 @@ const XU = (x, z, ry = 0) => new Xf().at(x, LMZ, z, ry);
 const XY = (x, y, z, ry = 0) => new Xf().at(x, y, z, ry);
 const LOFT_PIECES = { roof: null, front: null, info: null, screen: null, orb: null };
 let loftLiftCab = null;
+const loftWalls = [], loftStairX = LLW + .65, loftStairRun = 5.6;
+const loftLiftX = -5.35, loftLiftZ = -2.3;
+let loftPosition = null, loftTrip = null, loftWalking = false, loftLiftY = 0;
+function recordLoftWall(a, b, y) { loftWalls.push({ a, b, level: y >= LMZ - .05 ? 1 : 0 }); }
 // a box from its centre-bottom on any floor (y = bottom)
 function lbox(w, h, d, mat, x, y, z, ry = 0, r = 0) { XY(x, y, z, ry).box(w, h, d, mat, 0, 0, 0, r); }
 // glass partition with black frames, along x (z fixed) or along z (x fixed)
-function lglass(a, b, y0, y1, step = 1.25) { glassSeg(a, b, M.glass, y0, y1, step, .1); }
-function lwall(a, b, y0, h, mat = M.white, th = .14) { const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); XY((a[0] + b[0]) / 2, y0, (a[1] + b[1]) / 2, -Math.atan2(dz, dx)).box(L, h, th, mat); }
+function lglass(a, b, y0, y1, step = 1.25) { if (y0 === 0 || y0 === LMZ) recordLoftWall(a, b, y0); glassSeg(a, b, M.glass, y0, y1, step, .1); }
+function lwall(a, b, y0, h, mat = M.white, th = .14) { if (y0 === 0 || y0 === LMZ) recordLoftWall(a, b, y0); const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); XY((a[0] + b[0]) / 2, y0, (a[1] + b[1]) / 2, -Math.atan2(dz, dx)).box(L, h, th, mat); }
 function loftDoor(a, b, y0, y1, at = .5, solid = false) {
   const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const half = Math.min(.58, length * .3) / length;
@@ -1136,7 +1140,7 @@ function buildLoftShell() {
   { const ex = -5.35, ez = -2.3, ew = 2.2; for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) lbox(.12, LHT - .3, .12, M.loftBlack, ex + dx * ew / 2, 0, ez + dz * ew / 2);
     lbox(ew, LHT - .3, .03, M.glass, ex, 0, ez + ew / 2); lbox(.03, LHT - .3, ew, M.glass, ex - ew / 2, 0, ez); lbox(.03, LHT - .3, ew, M.glass, ex + ew / 2, 0, ez);
     for (const y of [LMZ - .3, LMZ, LHT - .4]) lbox(ew + .1, .08, ew + .1, M.loftBlack, ex, y, ez);
-    loftLiftCab = new THREE.Mesh(new THREE.BoxGeometry(1.9, 2.3, 1.9), std({ color: 0xc4cad0, metalness: .95, roughness: .15 })); loftLiftCab.position.set(ex, 1.2, ez); loftLiftCab.castShadow = true; scene.add(loftLiftCab); }
+    loftLiftCab = new THREE.Mesh(new THREE.BoxGeometry(1.9, .12, 1.9), std({ color: 0xc4cad0, metalness: .95, roughness: .15 })); loftLiftCab.position.set(ex, -.06, ez); loftLiftCab.castShadow = true; scene.add(loftLiftCab); }
   // roof (only zoomed out) and the ceiling lights
   LOFT_PIECES.roof = intoGroup(() => { lbox(30, .06, 20, M.loftWall, 0, LHT - .06, 0); for (let z = -7; z <= 7; z += 3.5) lbox(10, .04, .06, M.led, 4, LHT - .1, z); lbox(30.6, .25, 20.6, M.outer, 0, LHT, 0); for (const [w, d, x, z] of [[30.8, .2, 0, LZ0 - .1], [30.8, .2, 0, LZ1 + .1], [.2, 20.8, LX0 - .1, 0], [.2, 20.8, LX1 + .1, 0]]) lbox(w, .4, d, M.loftWall, x, LHT, z); });
   // front facade (hidden when zoomed in): white piers, black framed glass bays, double-height glass entrance, IBA sign
@@ -1266,7 +1270,7 @@ function furnishLoft() {
   makeJukeboxReal(LOUNGE_JUKEBOX.x, LOUNGE_JUKEBOX.z, PI);
   // ---- back strip under the mezzanine: Procurement | Meeting room | Pantry | Toilets | IRWIN
   const BZ0 = LZ0, BZ1 = LME;
-  lwall([-8, BZ0], [-8, BZ1], 0, GH); loftDoor([-8, BZ1], [-3, BZ1], 0, GH, .23); lplate('Procurement', -6.8, 2.45, BZ1 + .08, 0, 1.4);
+  lwall([-8, BZ0], [-8, BZ1], 0, GH); loftDoor([-8, BZ1], [-3, BZ1], 0, GH, .53); lplate('Procurement', -6.8, 2.45, BZ1 + .08, 0, 1.4);
   workstation(X(-5.5, -9.0, 0), 'Procurement Lead', { exec: true, lamp: true, two: true });
   [[-6.2, -6.6, 0], [-4.8, -6.6, 0], [-6.2, -5.3, PI], [-4.8, -5.3, PI]].forEach(([x, z, r], i) => workstation(X(x, z, r), 'Procurement ' + (i + 1), { w: 1.3, k: i }));
   lbox(2.8, .03, .03, M.frosted, -5.5, 1.1, -5.95); shelf(X(-7.75, -8.6, PI / 2), 1.6, 2.0, .38);
@@ -2345,6 +2349,79 @@ function canUseWalkingKeys(target) {
     !office.classList.contains('iba-off-monitor-open') && !document.querySelector('dialog[open]') && !office.querySelector('.iba-off-pop:not([hidden])') &&
     !target?.closest?.('input,textarea,select,[contenteditable]');
 }
+function loftCanWalk(x, z, floor) {
+  if (x < LX0 + .2 || x > LX1 - .2 || z < LZ0 + .2 || z > LZ1 - .2) return false;
+  if (floor && x > LLW - .2 && z > LME - .2) return false;
+  if (Math.abs(x - loftLiftX) < 1.18 && Math.abs(z - loftLiftZ) < 1.18) return false;
+  return !loftWalls.some(({ a, b, level }) => {
+    if (level !== floor) return false;
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = dx * dx + dz * dz;
+    if (!len) return false;
+    const t = THREE.MathUtils.clamp(((x - a[0]) * dx + (z - a[1]) * dz) / len, 0, 1);
+    return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < .23;
+  });
+}
+function currentLoftPosition() {
+  if (loftPosition) return loftPosition;
+  const me = myRealAvatar(), actor = me && ACT.get(me)?.p.root;
+  if (!actor?.visible) return null;
+  const { x, y, z } = actor.position;
+  return { x, y: y >= LMZ / 2 ? LMZ : 0, z, floor: Number(y >= LMZ / 2) };
+}
+function routeLoft(from, x, z, floor) {
+  if (!loftCanWalk(x, z, floor)) return null;
+  return walkRoute(from.x, from.z, [[x, z]], (wx, wz) => loftCanWalk(wx, wz, floor));
+}
+function startLoftTrip(kind) {
+  const from = currentLoftPosition();
+  if (!from || loftTrip) return;
+  const upper = from.floor === 1, ground = [loftStairX, LME + loftStairRun + .36], top = [loftStairX, LME - .35];
+  const liftDoor = [loftLiftX, LME - .48], exit = kind === 'lift' ? liftDoor : upper ? ground : top;
+  const entry = kind === 'lift' ? liftDoor : upper ? top : ground;
+  const path = routeLoft(from, ...entry, from.floor);
+  if (!path) { window.ibaOfficeLog?.('No clear route to the ' + kind + '.'); return; }
+  const floor = 1 - from.floor, y = floor * LMZ, steps = path.map(([x, z]) => ({ x, y: from.y, z }));
+  if (kind === 'lift') {
+    steps.push({ x: loftLiftX, y: from.y, z: loftLiftZ, lift: 'board' }, { x: loftLiftX, y, z: loftLiftZ, lift: 'ride' });
+  } else {
+    const treads = Array.from({ length: 20 }, (_, i) => ({
+      x: loftStairX, y: (i + 1) * LMZ / 20,
+      z: LME + loftStairRun - (i + .5) * loftStairRun / 20
+    }));
+    steps.push(...(upper ? treads.reverse() : treads));
+  }
+  steps.push({ x: exit[0], y, z: exit[1] });
+  loftPosition = from;
+  loftTrip = { steps, floor, kind };
+}
+function stepLoftTrip(dt) {
+  if (!loftTrip || !loftPosition) return false;
+  const { steps, floor } = loftTrip, to = steps[0], from = loftPosition;
+  if (to.lift === 'board' && Math.abs(loftLiftY - from.y) > .005) {
+    loftLiftY += Math.sign(from.y - loftLiftY) * Math.min(Math.abs(from.y - loftLiftY), dt * 1.9);
+    loftWalking = false;
+    return false;
+  }
+  const distance = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
+  const speed = to.lift === 'ride' ? 1.9 : Math.abs(to.y - from.y) > .01 ? 1.25 : 2.35;
+  const t = distance > 0 ? Math.min(1, dt * speed / distance) : 1;
+  for (const key of ['x', 'y', 'z']) from[key] += (to[key] - from[key]) * t;
+  if (to.lift === 'ride') loftLiftY = from.y;
+  loftWalking = to.lift !== 'ride';
+  if (t === 1) {
+    steps.shift();
+    if (!steps.length) {
+      from.floor = floor;
+      const { target } = loftTrip, me = myRealAvatar();
+      loftTrip = null;
+      if (target && me) {
+        interaction = { me, target, until: tAcc + 2.5 };
+        if (target.action) window.ibaOfficeLog?.(target.action);
+      }
+    }
+  }
+  return loftWalking;
+}
 function canWalkReal(x, z) {
   const radius = .17;
   if (Math.abs(x) >= BX - radius || Math.abs(z) >= BZ - radius) return false;
@@ -2398,26 +2475,26 @@ function buildInteractionHits() {
     interactionHits.push(hit);
   }
 }
-function walkSegment(ax, az, bx, bz) {
+function walkSegment(ax, az, bx, bz, walkable = canWalkReal) {
   const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / .15));
   for (let i = 1; i <= steps; i++) {
-    if (!canWalkReal(ax + (bx - ax) * i / steps, az + (bz - az) * i / steps)) return false;
+    if (!walkable(ax + (bx - ax) * i / steps, az + (bz - az) * i / steps)) return false;
   }
   return true;
 }
 // p250 (martin): sitting at a desk puts you inside the desk/chair outline, so every route from there looked blocked and
 // people could not stand up. Start the route from the nearest free spot (a short step out of the chair).
-function escapeSpot(x, z) {
-  if (canWalkReal(x, z)) return null;
-  for (let r = .2; r <= 1.6; r += .2) for (let a = 0; a < 16; a++) { const px = x + Math.sin(a * PI / 8) * r, pz = z + Math.cos(a * PI / 8) * r; if (canWalkReal(px, pz)) return [px, pz]; }
+function escapeSpot(x, z, walkable = canWalkReal) {
+  if (walkable(x, z)) return null;
+  for (let r = .2; r <= 1.6; r += .2) for (let a = 0; a < 16; a++) { const px = x + Math.sin(a * PI / 8) * r, pz = z + Math.cos(a * PI / 8) * r; if (walkable(px, pz)) return [px, pz]; }
   return null;
 }
-function walkRoute(x, z, goals) {
-  const out = escapeSpot(x, z);
-  if (out) { const rest = walkRoute(out[0], out[1], goals); return rest ? [out, ...rest] : null; }
+function walkRoute(x, z, goals, walkable = canWalkReal) {
+  const out = escapeSpot(x, z, walkable);
+  if (out) { const rest = walkRoute(out[0], out[1], goals, walkable); return rest ? [out, ...rest] : null; }
   const close = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
   for (const goal of goals) {
-    if (walkSegment(x, z, ...goal)) return [goal];
+    if (walkSegment(x, z, ...goal, walkable)) return [goal];
   }
   const side = .4, width = Math.ceil(BX * 2 / side), height = Math.ceil(BZ * 2 / side);
   const point = (i, j) => [(i + .5) * side - BX, (j + .5) * side - BZ];
@@ -2428,14 +2505,14 @@ function walkRoute(x, z, goals) {
   function add(i, j, prev) {
     if (i < 0 || i >= width || j < 0 || j >= height || parent.has(key(i, j))) return;
     const destination = point(i, j);
-    if (!walkSegment(...(prev ? point(...prev) : [x, z]), ...destination)) return;
+    if (!walkSegment(...(prev ? point(...prev) : [x, z]), ...destination, walkable)) return;
     const node = [i, j]; parent.set(key(i, j), prev); queue.push(node);
   }
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) add(sx + i, sz + j, null);
   for (let head = 0; head < queue.length; head++) {
     let node = queue[head];
     const [i, j] = node, [wx, wz] = point(i, j);
-    const goal = goals.find(([gx, gz]) => close(gx, gz, wx, wz) < .65 && walkSegment(wx, wz, gx, gz));
+    const goal = goals.find(([gx, gz]) => close(gx, gz, wx, wz) < .65 && walkSegment(wx, wz, gx, gz, walkable));
     if (goal) {
       const path = [goal];
       while (node) {
@@ -2447,7 +2524,7 @@ function walkRoute(x, z, goals) {
       let origin = [x, z];
       for (let k = 0; k < path.length;) {
         let end = k;
-        while (end + 1 < path.length && walkSegment(...origin, ...path[end + 1])) end++;
+        while (end + 1 < path.length && walkSegment(...origin, ...path[end + 1], walkable)) end++;
         origin = path[end]; direct.push(origin); k = end + 1;
       }
       return direct;
@@ -2457,7 +2534,20 @@ function walkRoute(x, z, goals) {
   return null;
 }
 function startClickWalk(point, target) {
-  if (LOFT) { window.ibaOfficeLog?.('Walking in the loft office comes in the next step. People sit at their desks for now.'); return false; }
+  if (LOFT) {
+    const from = currentLoftPosition();
+    if (!from || loftTrip?.kind === 'lift' || loftTrip?.kind === 'stairs' || (!point && !target)) return false;
+    const item = target?.xf.world(0, 0, 0);
+    if (item && Number(item.y >= LMZ / 2) !== from.floor) return false;
+    const goals = target ? [[0, target.depth / 2 + .35], [0, -target.depth / 2 - .35],
+      [target.width / 2 + .35, 0], [-target.width / 2 - .35, 0]].map(([x, z]) => target.xf.world(x, 0, z)) : [point];
+    let path = null;
+    for (const goal of goals) { path = routeLoft(from, goal.x, goal.z, from.floor); if (path) break; }
+    if (!path) { window.ibaOfficeLog?.('No clear route to that spot.'); return false; }
+    loftPosition = from;
+    loftTrip = { steps: path.map(([x, z]) => ({ x, y: from.y, z })), floor: from.floor, kind: 'walk', target };
+    return true;
+  }
   const me = myRealAvatar(), actor = me && ACT.get(me);
   if (!actor?.p.root.visible || me.inside === false || me.path?.length) return false;
   const [x, z] = TW(me.x, me.y);
@@ -2543,6 +2633,17 @@ function stepWalkingKeys(dt) {
   const angle = walkingHeading + walkingYaw + Math.atan2(left, forward);
   const distance = 2.6 * dt;
   const dx = Math.sin(angle) * distance, dz = Math.cos(angle) * distance;
+  if (LOFT) {
+    if (loftTrip && loftTrip.kind !== 'walk') return false;
+    const from = currentLoftPosition();
+    if (!from) return false;
+    loftTrip = null;
+    const nx = from.x + dx, nz = from.z + dz;
+    if (!loftCanWalk(nx, nz, from.floor) && loftCanWalk(from.x, from.z, from.floor)) return false;
+    loftPosition = { ...from, x: nx, z: nz };
+    loftWalking = true;
+    return true;
+  }
   const [x, z] = TW(me.x, me.y);
   if (canWalkReal(x + dx, z + dz) || !canWalkReal(x, z)) { // p250: from a chair you can always step out
     me.x += dx;
@@ -2826,13 +2927,13 @@ function stepPeople(dt, movingByKeyboard) {
         } else continue;
       }
     }
-    const walking = !LOFT && ((ap.me && movingByKeyboard) || !!(ap.path && ap.path.length)), atRest = (LOFT && !(ap.path && ap.path.length)) || !walking && Math.abs(ap.x - Math.round(ap.x)) < .06 && Math.abs(ap.y - Math.round(ap.y)) < .06;
-    const chair = (LOFT && atRest && !ap.carry) || atRest && (G.chairs || []).some((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y) && !c.hidden);
+    const walking = LOFT ? ap.me && loftWalking : (ap.me && movingByKeyboard) || !!(ap.path && ap.path.length), atRest = (LOFT && !(ap.path && ap.path.length) && !(ap.me && loftPosition)) || !walking && Math.abs(ap.x - Math.round(ap.x)) < .06 && Math.abs(ap.y - Math.round(ap.y)) < .06;
+    const chair = LOFT ? atRest && !ap.carry : atRest && (G.chairs || []).some((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y) && !c.hidden);
     if (chair && !ap.carry) {
       if (a.mode !== 'seat' || !a.seat) { freeSeat(a); a.mode = 'seat'; if (!takeSeat(ap, a)) a.mode = 'stand0'; }
       if (a.mode === 'seat') continue;
     } else if (a.mode === 'seat') { a.interactionSeat = null; freeSeat(a); p.inner.position.set(0, p.foot, 0); if (!p.cute) p.inner.position.x = p.inner.position.z = 0; }
-    const LS = LOFT ? loftStand(ap) : null; // p276: step 1 of the loft = nobody walks, people who are up stand in their room
+    const LS = LOFT ? ap.me && loftPosition ? [loftPosition.x, loftPosition.y, loftPosition.z] : loftStand(ap) : null;
     const [x, z] = LS ? [LS[0], LS[2]] : TW(ap.x, ap.y), dx = x - p.root.position.x, dz = z - p.root.position.z, moved = Math.hypot(dx, dz);
     if (p.cute) p.inner.position.set(0, .16, 0); else { p.inner.position.x = 0; p.inner.position.z = 0; }
     p.root.position.set(x, LS ? LS[1] : 0, z); p.root.quaternion.identity();
@@ -3283,7 +3384,8 @@ canvas.addEventListener('pointermove', (e) => {
     const me = myRealAvatar();
     const floor = !realBuild && me && !me.hidden && me.inside !== false &&
       !hitsAt(e).length && !pick.intersectObjects(interactionHits, false).length &&
-      pick.ray.intersectPlane(floorPlane, floorPoint) && canWalkReal(floorPoint.x, floorPoint.z);
+      pick.ray.intersectPlane(LOFT ? new THREE.Plane(new THREE.Vector3(0, 1, 0), -(currentLoftPosition()?.floor || 0) * LMZ) : floorPlane, floorPoint) &&
+      (LOFT ? loftCanWalk(floorPoint.x, floorPoint.z, currentLoftPosition()?.floor || 0) : canWalkReal(floorPoint.x, floorPoint.z));
     canvas.classList.toggle('iba-real-floor-hover', !!floor);
     return;
   }
@@ -3319,7 +3421,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (onPick(e)) return;
   // A short tap sets a destination. Room labels and Overview still control the camera.
   const r = canvas.getBoundingClientRect(); pick.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera); const pt = new THREE.Vector3();
-  if (pick.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt)) {
+  if (pick.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), LOFT ? -(currentLoftPosition()?.floor || 0) * LMZ : 0), pt)) {
     if (Math.abs(pt.x) < BX && Math.abs(pt.z) < BZ && startClickWalk(pt)) showFloorMarker(e);
   } });
 canvas.addEventListener('pointerleave', () => canvas.classList.remove('iba-real-floor-hover'));
@@ -3395,6 +3497,14 @@ function buildZoom(host) {
     controls.mouseButtons.LEFT = enabled ? THREE.MOUSE.PAN : null;
   });
   z.prepend(overviewButton, walkingButton, overviewPanButton);
+  if (LOFT) for (const [label, kind] of [['Stairs', 'stairs'], ['Lift', 'lift']]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.title = 'Go to the other floor using the ' + kind;
+    button.onclick = () => startLoftTrip(kind);
+    z.append(button);
+  }
   host.appendChild(z);
   touchWalkingPad = document.createElement('div');
   touchWalkingPad.className = 'iba-real-walk-pad';
@@ -3470,11 +3580,14 @@ function frame(t, state) {
   if (quality === 'performance' && last && t - last < 30) return;
   FPS = FPS * .9 + (last && t > last ? 1000 / (t - last) : 0) * .1; G = state; const dt = last ? Math.min(Math.max(0, (t - last) / 1000), .05) : .016; last = t; tAcc += dt;
   if (fly) { fly.k = Math.min(1, fly.k + dt / 1.1); const e = fly.k < .5 ? 4 * fly.k ** 3 : 1 - (-2 * fly.k + 2) ** 3 / 2; controls.target.lerpVectors(fly.t0, fly.t1, e); camera.position.lerpVectors(fly.c0, fly.c1, e); if (fly.k >= 1) fly = null; }
-  followApp(); stepPeople(dt, (walkingView && stepWalkingKeys(dt)) || stepClickWalk(dt)); stepCabs(); liveNumbers(tAcc);
+  followApp(); loftWalking = false;
+  const manual = walkingView && stepWalkingKeys(dt);
+  if (LOFT && !manual) stepLoftTrip(dt);
+  stepPeople(dt, manual || (!LOFT && stepClickWalk(dt))); stepCabs(); liveNumbers(tAcc);
   if (todPick === 'now' && tAcc > nowCheck) { nowCheck = tAcc + 60; const k = todNowDoha(); if (k !== todKey) setTod(k); }
   cuteTick(tAcc); wowTick(dt, tAcc); todTick(dt); rbTick(dt); jukeTick(dt, tAcc);
   irisOrb.position.y = IRIS_POSITION.y + Math.sin(tAcc * 1.2) * .035;
-  if (LOFT) { loftScreenTick(tAcc); const far = walkingView ? false : camera.position.distanceTo(controls.target) > 62; if (LOFT_PIECES.roof) LOFT_PIECES.roof.visible = far; if (LOFT_PIECES.front) LOFT_PIECES.front.visible = far; if (loftLiftCab) loftLiftCab.position.y = 1.2 + (Math.sin(tAcc * .25) * .5 + .5) * LMZ; }
+  if (LOFT) { loftScreenTick(tAcc); const far = walkingView ? false : camera.position.distanceTo(controls.target) > 62; if (LOFT_PIECES.roof) LOFT_PIECES.roof.visible = far; if (LOFT_PIECES.front) LOFT_PIECES.front.visible = far; if (loftLiftCab) loftLiftCab.position.y = loftLiftY - .06; }
   irisRotor.rotation.set(Math.sin(tAcc * .26) * .18, tAcc * .24, .12);
   irisParticles.rotation.set(tAcc * .16, -tAcc * .38, .22);
   if (!LOFT) stepIrwinDisplays(tAcc);

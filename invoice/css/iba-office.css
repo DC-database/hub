@@ -879,3 +879,6 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-office #iba-office-iris-workspace .iba-iris-ftree :is(.iris-file-back,.iris-file-share){width:auto;justify-self:start;background:transparent;box-shadow:none;color:#a9deed;border-color:#426574}
 #iba-office #iba-office-iris-workspace .iba-iris-ftree .iris-file-open{justify-content:space-between}
 #iba-office-iris-workspace .iris-file-open small{flex:none;color:#90ddf1}
+
+#iba-office-iris-workspace .iris-image-preview{display:block;object-fit:contain;min-height:0;max-width:100%;width:100%;flex:1}
+#iba-office-iris-workspace .iris-document-scan:not([hidden]){margin:8px 0;max-width:420px}
