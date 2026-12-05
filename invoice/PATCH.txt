@@ -1,3 +1,13 @@
+18.0.0 patch 281 - 05-Dec-2026
+  Review of the Loft patches 277-280 (Claude).
+  - Fix: 14 people stood beside their desks in the Loft (MD, COO, Project Director, Finance, Accounts, HR, Reception,
+    Irwin). takeSeat only used unlabelled seats, but every room workstation is labelled ('Managing Director',
+    'Accounts 1', 'IRWIN'). Now: own named seat (full or first name), then a spare seat, then any free seat not named
+    for someone else. All 23 test people sit.
+  - Fix: Stairs, Lift and Lower blinds buttons were squeezed into the 36 px icon size ("Stair", "Lowe blind").
+  IRIS note: "Loft office (new)".
+  Not included: furniture blocking in Loft walking (walls only), others seeing your Loft walk live.
+
 18.0.0 patch 280 - 05-Dec-2026
 The Managing Director Loft suite has a solid, opening door at the private CR.
 

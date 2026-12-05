@@ -2924,8 +2924,14 @@ function takeSeat(ap, a) {
     const shared = ['site', 'wh', 'dc'];
     const rooms = shared.includes(rid) ? [rid, ...shared.filter(room => room !== rid)] : [rid];
     const free = SEATP.filter(s => !s.by && rooms.includes(s.room));
-    const best = free.find(s => s.s.who === ap.name) ||
-      rooms.map(room => free.find(s => s.room === room && !s.s.who)).find(Boolean);
+    // p281: workstations carry a label ('Managing Director', 'Accounts 1', 'IRWIN'), not a person's name, so only taking
+    // unlabelled seats left 14 people standing. Own seat first (full or first name), then unlabelled, then any free seat
+    // that is not named for someone else in the office.
+    const first = (n) => String(n || '').trim().split(/\s+/)[0].toLowerCase(), mine = (w) => w === ap.name || first(w) === first(ap.name);
+    const named = new Set((G?.people || []).filter((p) => p !== ap).flatMap((p) => [p.name, first(p.name)]));
+    const best = free.find(s => s.s.who && mine(s.s.who)) ||
+      rooms.map(room => free.find(s => s.room === room && !s.s.who)).find(Boolean) ||
+      rooms.map(room => free.find(s => s.room === room && !named.has(s.s.who) && !named.has(first(s.s.who)))).find(Boolean);
     if (!best) return false; best.by = ap; a.seat = best; a.p.pose = a.p.cute ? 'type' : best.s.pose || 'type'; seat(a.p, best.s.xf); return true; }
   const rid = ROOMMAP[ap.room] || '', [tx, tz] = TW(ap.x, ap.y); let best = null, bd = 1e9;
   for (const s of SEATP) { if (s.by || (rid && s.room !== rid)) continue; const d = (s.x - tx) ** 2 + (s.z - tz) ** 2; if (d < bd) { bd = d; best = s; } }
@@ -3577,6 +3583,7 @@ function buildZoom(host) {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = label;
+    button.className = 'iba-real-camera-mode'; // p281: text buttons were squeezed into the 36 px icon size ("Stair", "Lowe blind")
     button.title = 'Go to the other floor using the ' + kind;
     button.onclick = () => startLoftTrip(kind);
     z.append(button);
@@ -3585,6 +3592,7 @@ function buildZoom(host) {
   if (LOFT) {
     const blinds = document.createElement('button');
     blinds.type = 'button';
+    blinds.className = 'iba-real-camera-mode';
     const label = () => {
       blinds.textContent = loftBlindsDown ? 'Raise blinds' : 'Lower blinds';
       blinds.setAttribute('aria-pressed', String(loftBlindsDown));
