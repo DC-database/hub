@@ -2,6 +2,10 @@
   Loft Reception desk (martin: "his PC is below the desk"): the 2 screens sat at floor level inside the old solid block.
   Now a high counter + marble visitor ledge, desk-height work top behind with 2 PCs, keyboards, towers, 2 chairs
   (Hafiz, Rina); Reception sign on the counter front facing the entrance.
+  - IRWIN room per martin's diagram: desk at the back facing the door, long drawer on the back wall behind Irwin,
+    2 guest chairs, plant + printer in the toilets-wall corner, IRIS in the back window corner, 3-seat sofa along the
+    door wall, the 2 robot displays along the window.
+  - Mezzanine columns moved from in front of the Pantry and IRWIN doors onto the room walls (x 7.5, 10).
   IRIS note: "Loft office (new)".
 
 18.0.0 patch 283 - 05-Dec-2026

@@ -1201,7 +1201,7 @@ function buildLoftShell() {
   // dark tinted glass balustrade with a black cap
   const bal = (a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), ry = -Math.atan2(dz, dx), x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2; XY(x, LMZ, z, ry).box(L, 1.05, .03, M.loftDark); XY(x, LMZ + 1.03, z, ry).box(L, .05, .07, M.loftBlack); };
   bal([-4.1, LME + .05], [LX1, LME + .05]); bal([LLW + .05, LME + 2.3], [LLW + .05, LZ1]);
-  for (const x of [.1, 6, 11]) lbox(.18, LMZ - .3, .18, M.loftBlack, x, 0, LME);
+  for (const x of [.1, 7.5, 10]) lbox(.18, LMZ - .3, .18, M.loftBlack, x, 0, LME); // p284 (martin): columns on the room walls, not in front of the Pantry / IRWIN doors
   lbox(.18, LMZ - .3, .18, M.loftBlack, LLW, 0, 6.2); lbox(.18, LMZ - .3, .18, M.loftBlack, LLW, 0, 9.8);
   // floating oak stairs on two steel stringers (no wall: steel posts and braces only)
   { const NS = 20, RUN = 5.6, ZB = LME + RUN; for (let i = 0; i < NS; i++) lbox(1.25, .09, RUN / NS + .02, M.oakFloor, LLW + .65, (i + 1) * LMZ / NS - .09, ZB - (i + .5) * RUN / NS);
@@ -1461,13 +1461,20 @@ function furnishLoft() {
   lwall([8.75, BZ0], [8.75, -6.5], 0, 2.1, M.cubicle, .05); wcPan(X(8.1, -9.4)); wcPan(X(9.4, -9.4)); basin(X(8.1, -4.25, PI)); basin(X(9.4, -4.25, PI));
   // IRWIN (back right, bigger): desk, drawers, printer, sofa, TV, the two robot displays, IRIS beside the desk
   doorPlate('IRWIN', loftDoor([10, BZ1], [15, BZ1], 0, GH, .28), 0, 1.0);
-  const irwinDesk = X(12.4, -8.0, PI + Math.atan2(11.4 - 12.4, BZ1 + 8));
-  workstation(irwinDesk, 'IRWIN', { exec: true, two: true, lamp: true, w: 1.9, k: 1 });
-  for (const sx of [-.5, .5]) guestChair(irwinDesk.at(sx, 0, -1.3), M.fabricBlue);
-  irwinPrinter = X(14.45, -8.9, -PI / 2); printerBox(irwinPrinter);
-  irwinDrawer = X(14.45, -7.6, -PI / 2); irwinDrawer.box(1.28, .65, .48, M.walnut, 0, 0, 0, .02); for (const y of [.05, .27]) { irwinDrawer.box(1.16, .19, .04, M.batten, 0, y, .245, .01); irwinDrawer.box(.24, .028, .04, M.chrome, 0, y + .11, .27, .006); }
-  sofa(X(14.3, -5.2, -PI / 2), 1.9, M.fabricWarm); plant(X(10.5, -9.5), 1.4, M.potWhite);
-  buildIrwinArmour(X(10.45, -8.6, PI / 2)); buildIrwinOfficeRobot(X(10.45, -6.0, PI / 2));
+  // p284 (martin's diagram): desk at the back facing the door, Irwin between desk and a long drawer on the back wall,
+  // 2 guest chairs in front, plant + printer in the corner by the toilets wall, IRIS in the back window corner,
+  // 3-seat sofa along the door wall, the 2 robot displays along the window
+  const irwinDesk = X(11.9, -8.4, PI);
+  workstation(irwinDesk, 'IRWIN', { exec: true, two: true, lamp: true, w: 2.1, k: 1 });
+  loftObstacle(irwinDesk, 2.1, .85);
+  for (const gx of [11.3, 12.5]) { guestChair(X(gx, -7.35, PI), M.fabricBlue); loftObstacle(X(gx, -7.35), .55, .55); }
+  irwinPrinter = X(10.45, -9.4, PI / 2); printerBox(irwinPrinter); loftObstacle(irwinPrinter, .7, .6);
+  irwinDrawer = X(12.1, -9.74, 0); irwinDrawer.box(2.0, .65, .48, M.walnut, 0, 0, 0, .02); for (const y of [.05, .27]) for (const dx of [-.5, .5]) { irwinDrawer.box(.94, .19, .04, M.batten, dx, y, .245, .01); irwinDrawer.box(.24, .028, .04, M.chrome, dx, y + .11, .27, .006); }
+  loftObstacle(irwinDrawer, 2.0, .48);
+  plant(X(10.5, -8.25), 1.4, M.potWhite);
+  sofa(X(13.4, -4.0, PI), 2.2, M.fabricWarm); loftObstacle(X(13.4, -4.0), 2.2, .9);
+  buildIrwinOfficeRobot(X(14.25, -5.45, -PI / 2)); buildIrwinArmour(X(14.25, -6.55, -PI / 2));
+  loftObstacle(X(14.25, -5.45), .8, .8); loftObstacle(X(14.25, -6.55), .8, .8);
   // ---- open floor: cubicle blocks A and B, reception, breakout with the jukebox, bot desks, Information pod
   // p283 (martin): blocks A and B moved apart: the aisle between them was ~0.5 m, now ~1.55 m
   loftCubeBlock(2.9, 1.6, 0, [['BOTS', 2], ['SITE DC', 1], ['DRAFTSMAN', 2]]);
@@ -3263,7 +3270,7 @@ function stepCabs() {
 // room names: the app's names (Setup can rename rooms) on the sample's plates
 const ROOMLAB = [];
 let irisOrb, irisRotor, irisParticles, irisHit;
-const IRIS_POSITION = LOFT ? V(13.6, 1.65, -8.2) : V(-20.15, 1.60, 16.12);
+const IRIS_POSITION = LOFT ? V(14.1, 1.65, -9.1) : V(-20.15, 1.60, 16.12);
 function openIrwinIris() {
   window.ibaOfficeOpenIris?.();
 }
