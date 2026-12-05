@@ -905,3 +905,28 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-loft-arcade button:disabled { opacity: .55; }
 #iba-loft-arcade output { display: block; color: #8ee6f0; margin-top: 8px; }
 #iba-loft-arcade [data-arcade-result] { margin: 10px 0 0; min-height: 1.4em; color: #d0e6ed; }
+
+/* Loft lift destination picker */
+#iba-loft-floor-picker {
+  width: min(300px, calc(100vw - 32px));
+  padding: 18px;
+  border: 1px solid #70c2d4;
+  border-radius: 12px;
+  background: #10202c;
+  color: #effbff;
+}
+#iba-loft-floor-picker::backdrop { background: #0b131b80; }
+#iba-loft-floor-picker h3 { margin: 0 0 12px; }
+#iba-loft-floor-picker button {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  margin-top: 7px;
+  padding: 6px 10px;
+  border: 1px solid #476879;
+  border-radius: 7px;
+  background: #1a3242;
+  color: inherit;
+  text-align: left;
+}
+#iba-loft-floor-picker button:disabled { opacity: .6; }

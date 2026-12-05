@@ -1,3 +1,8 @@
+18.0.0 patch 293 - 05-Dec-2026
+1. Loft lift has four stops including a rooftop garden with seating and perimeter railings.
+2. Irwin-only Basement houses both basketball arcades, the jukebox, and the soda vending machine. The former game room is a lounge.
+3. Pantry front and sliding door use clear glass. The side partitions retain frosted glass.
+
 18.0.0 patch 292 - 05-Dec-2026
 1. Click either Loft basketball cabinet to play. Aim and set power, shoot, and see baskets, shot count, and score.
 2. Irwin’s Loft desk uses the supplied 3D computer. Clicking the computer opens the existing Invoice System work monitor.
