@@ -1,3 +1,11 @@
+18.0.0 patch 290 - 05-Dec-2026
+  Loft (martin):
+  - Blinds also on the cubicle corner: right-side windows from Print up to Warehouse, and the front windows in front
+    of the Warehouse (Lower blinds / Raise blinds).
+  - 2 emergency exit doors (glass door in a black frame, push bar, green EXIT sign): right side in the Print corner next to IRWIN, and
+    the back wall in the walkway between Accounts and Procurement.
+  IRIS note: "Loft office (new)".
+
 18.0.0 patch 289 - 05-Dec-2026
   Loft room fixes (martin):
   - MD room: door moved one glass panel along; the single sofa that blocked it now sits in the lounge corner.

@@ -1133,6 +1133,10 @@ function intoGroup(fn) { const prev = geometryBatches, mine = new Map(); geometr
 const LOFT_BLIND_ROOMS = new Set(['acc', 'spare', 'hr', 'it', 'game', 'proc', 'board', 'pantry', 'men', 'irwin', 'coo', 'md', 'meet2', 'fin', 'pd', 'mep']);
 function loftBlindBay(x, z, normal, upper) {
   const px = x - normal[0] * .6, pz = z - normal[1] * .6, lv = upper ? 1 : 0;
+  // p290 (martin): the cubicle corner too: right-side windows from Print up to Warehouse, and the front windows in
+  // front of the Warehouse
+  if (!upper && normal[0] > .5 && z > -1.9) return true; // (the exit door at z -2.75 stays clear)
+  if (!upper && normal[1] > .5 && x > 8.8) return true;
   const r = ROOMS.find((q) => !q.hide && (q.lv || 0) === lv && inRoom(q, px, pz));
   return !!r && LOFT_BLIND_ROOMS.has(r.id);
 }
@@ -1411,9 +1415,26 @@ function loftBeanbag(x, z, color, yaw) {
   addG(geometry, std({ color, roughness: .99 }), X(x,z,yaw).m);
   loftObstacle(X(x,z,yaw), .86, .92);
 }
+// p290 (martin): emergency exit doors in the facade (steel frame, push bar, green EXIT sign over the door both sides)
+function loftExitDoor(door) {
+  const lab = cnv(256, 72, (ctx) => { ctx.fillStyle = '#147141'; ctx.fillRect(0, 0, 256, 72); ctx.fillStyle = '#fff'; ctx.font = 'bold 40px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('EXIT', 128, 37); });
+  const sign = new THREE.MeshBasicMaterial({ map: tex(lab), toneMapped: false }); // (tex(lab, false) = repeat 0: blank green)
+  for (const x of [-.61, .61]) door.box(.08, 2.48, .24, M.loftBlack, x);
+  door.box(1.22, .31, .24, M.loftBlack, 0, 2.17);
+  // glass leaf (martin: glass type like the facade, not metal) with a thin black frame and a chrome push bar
+  for (const x of [-.55, .55]) door.box(.045, 2.1, .07, M.loftBlack, x, .04);
+  door.box(1.1, .045, .07, M.loftBlack, 0, 2.1); door.box(1.1, .08, .07, M.loftBlack, 0, .04);
+  door.at(0, 1.12, 0).geo(new THREE.PlaneGeometry(1.06, 2.0), M.glass);
+  door.box(.88, .06, .05, M.chrome, 0, 1.04, .06); for (const x of [-.39, .39]) door.box(.06, .08, .06, M.loftBlack, x, 1.03, .035);
+  door.at(0, 2.34, .135).geo(new THREE.PlaneGeometry(.66, .18), sign); door.at(0, 2.34, -.135, PI).geo(new THREE.PlaneGeometry(.66, .18), sign);
+  door.box(1.2, .012, .9, M.loftBlack, 0, 0, .55);
+}
 // ---------------------------------------------------------------- rooms + furniture
 function furnishLoft() {
   const G0 = 0, GH = LMZ - .3; // ground room partitions are this high (under the mezzanine)
+  // p290 (martin): 2 emergency exits: right side in the Print corner next to IRWIN, and the back wall in the walkway
+  // between Accounts and Procurement
+  loftExitDoor(X(LX1 - .12, -2.75, -PI / 2)); loftExitDoor(X(-9, LZ0 + .12, 0));
   // ---- left column: Accounts, Designer, HR (manager + 3), IT room, Game room; glass to the corridor at x -10
   const RX = -10; const left = [['Accounts', -10, -6], ['Designer / Architect', -6, -3.5], ['HR', -3.5, 1.5], ['IT room', 1.5, 3.6], ['Game room', 3.6, 10]];
   // p283: the HR door moved to the staff side (at .52 the HR manager's glass wall at z -1 ran into the middle of it)
