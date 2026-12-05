@@ -1080,7 +1080,7 @@ const XY = (x, y, z, ry = 0) => new Xf().at(x, y, z, ry);
 const LOFT_PIECES = { roof: null, info: null, screen: null, orb: null };
 let loftLiftCab = null, loftLiftDoors = [], loftDoorOpen = 0, loftLiftButton;
 const loftFacades = [];
-let loftPantryDoor;
+let loftPantryDoor, loftPrivateDoor;
 let loftBlindsDown = false;
 try { loftBlindsDown = localStorage.getItem('iba-loft-blinds') === 'down'; } catch (_) {}
 const loftWalls = [], loftStairX = LLW + .65, loftStairRun = 5.6;
@@ -1359,7 +1359,20 @@ function furnishLoft() {
   loftDoor([CX, -10], [CX, -5], U, LHT, .76); lwall([LX0, -5], [CX, -5], U, UH); lplate('COO', CX + .1, U + 2.45, -6.0, PI / 2, .9);
   workstation(XU(-12.6, -7.6, -PI / 2), 'COO', { exec: true, lamp: true, two: true }); for (const sz of [-.4, .4]) guestChair(XU(-11.3, -7.6 + sz, -PI / 2), M.leather); credenza(XU(-14.75, -7.6, PI / 2), 1.6);
   loftDoor([CX, -5], [CX, 10], U, LHT, .49); lplate('Managing Director', CX + .1, U + 2.45, -4.0, PI / 2, 1.5);
-  lwall([-13.4, -5], [-13.4, -3.4], U, UH - .2); lwall([LX0, -3.4], [-13.4, -3.4], U, UH - .2); lplate('Private WC', -13.3, U + 2.3, -4.2, PI / 2, .7); wcPan(XU(-14.4, -4.5, PI / 2));
+  const privateEntry = loftDoor([-13.4, -5], [-13.4, -3.4], U, LHT - .2, .5, true);
+  lwall([LX0, -3.4], [-13.4, -3.4], U, UH - .2);
+  const privateWidth = privateEntry.right[1] - privateEntry.left[1] - .04;
+  const privatePanel = intoGroup(() => {
+    lbox(.055, privateEntry.top - U - .09, privateWidth, M.walnut, 0, .04, privateWidth / 2);
+    lbox(.12, .035, .15, M.loftSteel, 0, 1, privateWidth - .13);
+  });
+  loftPrivateDoor = new THREE.Group();
+  loftPrivateDoor.position.set(privateEntry.left[0], U, privateEntry.left[1] + .02);
+  loftPrivateDoor.add(privatePanel);
+  loftPrivateDoor.userData.entry = privateEntry.mid;
+  scene.add(loftPrivateDoor);
+  lplate('Private WC', -13.3, U + 2.3, -4.2, PI / 2, .7);
+  wcPan(XU(-14.4, -4.5, PI / 2));
   { const t = XU(-11.9, -1.6); t.box(2.8, .06, 1.2, M.walnut, 0, .72, 0, .02); t.box(1.8, .72, .4, M.metalDark); for (let i = 0; i < 3; i++) { const dx = -.9 + i * .9; officeChair(t.at(dx, 0, -.85, 0), true); officeChair(t.at(dx, 0, .85, PI), true); } }
   tvUnit(XU(-11.6, -4.75), 2.2);
   rug(XU(-12.3, 2.6), 3.4, 2.6); sofa(XU(-12.2, 4.3, PI), 2.4, M.leather); sofa(XU(-14.3, 2.6, PI / 2), 1.7, M.leather); armchair(XU(-10.4, 2.6, -PI / 2), M.leather); coffeeTable(XU(-12.3, 2.6), false);
@@ -3672,6 +3685,11 @@ function frame(t, state) {
       const avatar = currentLoftPosition(), [x, z] = loftPantryDoor.userData.entry;
       const near = avatar?.floor === 0 && Math.hypot(x - avatar.x, z - avatar.z) < 2.15;
       loftPantryDoor.position.x = THREE.MathUtils.damp(loftPantryDoor.position.x, near ? loftPantryDoor.userData.travel : 0, 9, dt);
+    }
+    if (loftPrivateDoor) {
+      const avatar = currentLoftPosition(), [x, z] = loftPrivateDoor.userData.entry;
+      const near = avatar?.floor === 1 && Math.abs(avatar.x - x) < .75 && Math.abs(avatar.z - z) < .7;
+      loftPrivateDoor.rotation.y = THREE.MathUtils.damp(loftPrivateDoor.rotation.y, near ? PI / 2 : 0, 12, dt);
     }
     const distance = camera.position.distanceTo(controls.target);
     LOFT_PIECES.roof.visible = !walkingView && distance > 62;
