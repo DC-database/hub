@@ -1077,10 +1077,14 @@ function furnish() {
 const LX0 = -15, LX1 = 15, LZ0 = -10, LZ1 = 10, LHT = 7.4, LMZ = 3.7, LME = -3.5, LLW = -8;
 const XU = (x, z, ry = 0) => new Xf().at(x, LMZ, z, ry);
 const XY = (x, y, z, ry = 0) => new Xf().at(x, y, z, ry);
-const LOFT_PIECES = { roof: null, front: null, info: null, screen: null, orb: null };
-let loftLiftCab = null;
+const LOFT_PIECES = { roof: null, info: null, screen: null, orb: null };
+let loftLiftCab = null, loftLiftDoors = [], loftDoorOpen = 0, loftLiftButton;
+const loftFacades = [];
+let loftBlindsDown = false;
+try { loftBlindsDown = localStorage.getItem('iba-loft-blinds') === 'down'; } catch (_) {}
 const loftWalls = [], loftStairX = LLW + .65, loftStairRun = 5.6;
 const loftLiftX = -5.35, loftLiftZ = -2.3;
+const loftInfoX = -3.0, loftInfoZ = 2.55;
 let loftPosition = null, loftTrip = null, loftWalking = false, loftLiftY = 0;
 function recordLoftWall(a, b, y) { loftWalls.push({ a, b, level: y >= LMZ - .05 ? 1 : 0 }); }
 // a box from its centre-bottom on any floor (y = bottom)
@@ -1117,10 +1121,32 @@ function buildLoftShell() {
   M.loftFrost = new THREE.MeshPhysicalMaterial({ color: 0xf2f4f6, roughness: .6, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide });
   M.loftSteel = std({ color: 0x9aa1a6, metalness: .95, roughness: .25 });
   lbox(30.4, .2, 20.4, M.loftWall, 0, -.2, 0); lbox(30, .012, 20, M.loftTile, 0, 0, 0);
-  // back + left walls with black framed windows
-  lbox(30.4, LHT, .3, M.loftWall, 0, 0, LZ0 - .15); lbox(.3, LHT, 20.4, M.loftWall, LX0 - .15, 0, 0);
-  // right side: full-height black-grid curtain glass
-  lglass([LX1, LZ0], [LX1, LZ1], 0, LMZ - .02, 2.0); lglass([LX1, LZ0], [LX1, LZ1], LMZ - .02, LHT, 2.0);
+  // Each facade is culled independently when it crosses a close camera sightline.
+  for (const [a, b, normal] of [
+    [[LX0, LZ0], [LX1, LZ0], [0, -1]], [[LX0, LZ1], [LX1, LZ1], [0, 1]],
+    [[LX0, LZ0], [LX0, LZ1], [-1, 0]], [[LX1, LZ0], [LX1, LZ1], [1, 0]]
+  ]) {
+    const glass = intoGroup(() => {
+      glassSeg(a, b, M.glass, 0, LMZ, 1.85, .13);
+      glassSeg(a, b, M.glass, LMZ, LHT, 1.85, .13);
+    });
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const bays = Math.round(length / 1.85), yaw = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+    const blinds = [0, LMZ].map(bottom => {
+      const top = bottom ? LHT - .12 : LMZ - .12;
+      const group = intoGroup(() => {
+        for (let i = 0; i < bays; i++) {
+          const [x, z] = lerp2(a, b, (i + .5) / bays);
+          lbox(length / bays - .12, top - bottom - .15, .025, M.loftWall,
+            x - normal[0] * .10, bottom + .15, z - normal[1] * .10, yaw);
+        }
+      });
+      group.children.forEach(child => { child.position.y -= top; });
+      group.position.y = top;
+      return group;
+    });
+    loftFacades.push({ glass, blinds, a, normal });
+  }
   // mezzanine slab (L): back strip z -10..-3.5 full width, left wing x -15..-8 z -3.5..10
   const slab = (x0, z0, x1, z1) => { const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; lbox(w, .3, d, M.loftWall, cx, LMZ - .3, cz); lbox(w, .012, d, M.loftTile, cx, LMZ, cz); lbox(w, .012, d, M.oakFloor, cx, LMZ - .312, cz); };
   slab(LX0, LZ0, LX1, LME); slab(LX0, LME, LLW, LZ1);
@@ -1138,19 +1164,31 @@ function buildLoftShell() {
     new Xf().at(LLW + 1.3, LMZ / 2 + .55, ZB - RUN / 2).rot(ang, 0, 0).box(.03, 1.0, ln, M.loftDark); }
   // glass lift beside the stairs
   { const ex = -5.35, ez = -2.3, ew = 2.2; for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) lbox(.12, LHT - .3, .12, M.loftBlack, ex + dx * ew / 2, 0, ez + dz * ew / 2);
-    lbox(ew, LHT - .3, .03, M.glass, ex, 0, ez + ew / 2); lbox(.03, LHT - .3, ew, M.glass, ex - ew / 2, 0, ez); lbox(.03, LHT - .3, ew, M.glass, ex + ew / 2, 0, ez);
-    for (const y of [LMZ - .3, LMZ, LHT - .4]) lbox(ew + .1, .08, ew + .1, M.loftBlack, ex, y, ez);
-    loftLiftCab = new THREE.Mesh(new THREE.BoxGeometry(1.9, .12, 1.9), std({ color: 0xc4cad0, metalness: .95, roughness: .15 })); loftLiftCab.position.set(ex, -.06, ez); loftLiftCab.castShadow = true; scene.add(loftLiftCab); }
+    lbox(ew, LMZ - .3, .03, M.glass, ex, 0, ez - ew / 2);
+    lbox(ew, LHT - LMZ - .3, .03, M.glass, ex, LMZ, ez + ew / 2); lbox(.03, LHT - .3, ew, M.glass, ex - ew / 2, 0, ez); lbox(.03, LHT - .3, ew, M.glass, ex + ew / 2, 0, ez);
+    lbox(ew + .1, .08, ew + .1, M.loftBlack, ex, LHT - .12, ez);
+    loftLiftCab = new THREE.Group();
+    loftLiftCab.position.set(ex, 0, ez);
+    scene.add(loftLiftCab);
+    const part = (w, h, d, material, x, y, z) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+      mesh.position.set(x, y, z);
+      loftLiftCab.add(mesh);
+      return mesh;
+    };
+    part(1.96, .12, 1.96, M.loftSteel, 0, -.06, 0);
+    part(1.96, .09, 1.96, M.loftSteel, 0, 2.28, 0);
+    for (const side of [-1, 1]) {
+      part(.04, 2.23, 1.92, M.loftDark, side * .95, 1.115, 0);
+      for (const entrance of [-1, 1]) {
+        const door = part(.88, 2.22, .055, M.loftSteel, side * .44, 1.11, entrance * .95);
+        loftLiftDoors.push({ door, side, floor: entrance < 0 ? 1 : 0 });
+      }
+    }
+  }
   // roof (only zoomed out) and the ceiling lights
   LOFT_PIECES.roof = intoGroup(() => { lbox(30, .06, 20, M.loftWall, 0, LHT - .06, 0); for (let z = -7; z <= 7; z += 3.5) lbox(10, .04, .06, M.led, 4, LHT - .1, z); lbox(30.6, .25, 20.6, M.outer, 0, LHT, 0); for (const [w, d, x, z] of [[30.8, .2, 0, LZ0 - .1], [30.8, .2, 0, LZ1 + .1], [.2, 20.8, LX0 - .1, 0], [.2, 20.8, LX1 + .1, 0]]) lbox(w, .4, d, M.loftWall, x, LHT, z); });
-  // front facade (hidden when zoomed in): white piers, black framed glass bays, double-height glass entrance, IBA sign
-  LOFT_PIECES.front = intoGroup(() => {
-    const bays = [-13, -8, -3, 2, 7, 12]; lbox(30.4, .5, .32, M.loftWall, 0, LHT - .5, LZ1); lbox(30.4, .55, .32, M.loftWall, 0, LMZ - .25, LZ1);
-    let px = LX0; for (const b of bays) { const l = b - 1.9; if (l > px) lbox(l - px, LHT - .5, .32, M.loftWall, (px + l) / 2, 0, LZ1); px = b + 1.9; } lbox(LX1 - px, LHT - .5, .32, M.loftWall, (px + LX1) / 2, 0, LZ1);
-    for (const b of bays) { if (b === -3) lglass([b - 1.9, LZ1], [b + 1.9, LZ1], 0, LHT - .5, 1.27); else { lglass([b - 1.9, LZ1], [b + 1.9, LZ1], 0, LMZ - .25, 1.9); lglass([b - 1.9, LZ1], [b + 1.9, LZ1], LMZ + .3, LHT - .5, 1.9); } }
-    lbox(4.6, .15, 1.8, M.loftBlack, -3, 3.0, LZ1 + .9);
-  });
-  { const c = cnv(512, 128, (g) => { g.fillStyle = '#17191c'; g.font = '800 104px Manrope, Inter, sans-serif'; g.textAlign = 'center'; g.fillText('IBA', 256, 104); }); const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.6, .65), std({ map: tex(c), transparent: true })); pl.position.set(-8, LHT - .27, LZ1 + .17); LOFT_PIECES.front.add(pl); }
+
 }
 // ---------------------------------------------------------------- cubicle blocks (black frame, walnut slats, frosted top)
 const LOFT_CUBICLE_BOTS = ['Rina', 'Sami', 'Rafi', 'Ana'];
@@ -1281,9 +1319,11 @@ function furnishLoft() {
   { const b = X(5.6, -5.6); b.box(2.0, 1.0, .7, M.white, 0, 0, 0, .02); b.box(2.2, .05, .9, M.walnut, 0, 1.0, 0, .01); for (const sx of [-.5, .5]) stool(b.at(sx, 0, .75)); }
   lwall([7.5, BZ0], [7.5, BZ1], 0, GH); loftDoor([7.5, BZ1], [10, BZ1], 0, GH, .5, true); lwall([10, BZ0], [10, BZ1], 0, GH); lplate('Toilets', 8.75, 2.55, BZ1 + .08, 0, .9);
   lwall([8.75, BZ0], [8.75, -6.5], 0, 2.1, M.cubicle, .05); wcPan(X(8.1, -9.4)); wcPan(X(9.4, -9.4)); basin(X(8.1, -4.25, PI)); basin(X(9.4, -4.25, PI));
-  // IRWIN (back right, bigger): desk, drawers, printer, sofa, TV, the two robot displays, IRIS stays on the Information pod
+  // IRWIN (back right, bigger): desk, drawers, printer, sofa, TV, the two robot displays, IRIS beside the desk
   loftDoor([10, BZ1], [15, BZ1], 0, GH, .28); lplate('IRWIN', 12.5, 2.45, BZ1 + .08, 0, 1.2);
-  workstation(X(12.4, -8.0, 0), 'IRWIN', { exec: true, two: true, lamp: true, w: 1.9, k: 1 }); for (const sx of [-.5, .5]) guestChair(X(12.4 + sx, -6.7, PI), M.fabricBlue);
+  const irwinDesk = X(12.4, -8.0, PI + Math.atan2(11.4 - 12.4, BZ1 + 8));
+  workstation(irwinDesk, 'IRWIN', { exec: true, two: true, lamp: true, w: 1.9, k: 1 });
+  for (const sx of [-.5, .5]) guestChair(irwinDesk.at(sx, 0, -1.3), M.fabricBlue);
   irwinPrinter = X(14.45, -8.9, -PI / 2); printerBox(irwinPrinter);
   irwinDrawer = X(14.45, -7.6, -PI / 2); irwinDrawer.box(1.28, .65, .48, M.walnut, 0, 0, 0, .02); for (const y of [.05, .27]) { irwinDrawer.box(1.16, .19, .04, M.batten, 0, y, .245, .01); irwinDrawer.box(.24, .028, .04, M.chrome, 0, y + .11, .27, .006); }
   sofa(X(14.3, -5.2, -PI / 2), 1.9, M.fabricWarm); plant(X(10.5, -9.5), 1.4, M.potWhite);
@@ -1292,12 +1332,12 @@ function furnishLoft() {
   loftCubeBlock(3.2, 1.6, 0, [['BOTS', 2], ['SITE', 1], ['DRAFTSMAN', 2]]);
   loftCubeBlock(12.0, 3.0, PI / 2, [['WAREHOUSE', 1], ['LOGISTICS', 1], ['DOCUMENT CONTROL', 2], ['PRINT & PAPER', 1]]);
   { const d = X(-3, 7.6, PI); d.box(3.6, 1.05, .7, M.white, 0, 0, 0, .02); d.box(3.8, .05, .9, M.whiteMarble, 0, 1.05, .03); d.box(3.5, .02, .02, M.led, 0, .05, -.36);
-    monitor(d.at(-.6, 0, .55, PI).at(0, -.025, 0), 0); monitor(d.at(.6, 0, .55, PI).at(0, -.025, 0), 2, .5);
-    const c1 = X(-3.6, 6.7, PI); officeChair(c1); SEATS.push({ xf: c1, who: 'Hafiz', pose: 'type' });
+    monitor(d.at(-.6, -.025, -.12), 0); monitor(d.at(.6, -.025, -.12), 2, .5);
+    const c1 = X(-3.6, 6.7, 0); officeChair(c1); SEATS.push({ xf: c1, who: 'Hafiz', pose: 'type' });
     lplate('Reception', -3, 1.6, 8.0, PI, 1.4); }
   // breakout lounge at the front + the jukebox
   rug(X(4.2, 7.3), 4.0, 2.6); sofa(X(4.2, 9.2, PI), 3.0, M.fabricBlue); sofa(X(1.0, 7.3, PI / 2), 2.0, M.fabric); sofa(X(7.4, 7.3, -PI / 2), 2.0, M.fabric); coffeeTable(X(4.2, 7.3), true, .55);
-  loftInfoPod(-3.6, 1.0, .46);
+  loftInfoPod(loftInfoX, loftInfoZ, .46);
   for (const [x, y, z, h] of [[-9.0, 0, 9.3, 1.4], [-0.9, 0, -2.9, 1.3], [-14.4, 0, 9.3, 1.4], [-10.2, LMZ, 9.3, 1.4], [-3.9, LMZ, -9.4, 1.3], [-7.6, LMZ, -9.4, 1.4]]) plant(XY(x, y, z), h, M.potWhite);
   // ---- UPSTAIRS (mezzanine): COO, MD suite, lobby, Exclusive meeting, Finance, Project Manager, MEP
   const U = LMZ, UH = LHT - LMZ, CX = -9.5, OF = -5.4;
@@ -2319,7 +2359,7 @@ function setWalkingView(on) {
 }
 function goView(key) {
   if (walkingView) setWalkingView(false);
-  let v; if (key === 'all') v = defaultView(); else if (key === 'info') v = LOFT ? { t: [-3.6, 1.4, 1.0], c: [-.4, 4.2, 7.6] } : { t: [0, .6, HZ], c: [0, 8, HZ + 9] }; else v = roomView(roomById(key));
+  let v; if (key === 'all') v = defaultView(); else if (key === 'info') v = LOFT ? { t: [loftInfoX, 1.4, loftInfoZ], c: [-.4, 4.2, 7.6] } : { t: [0, .6, HZ], c: [0, 8, HZ + 9] }; else v = roomView(roomById(key));
   fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: V(...v.t), c1: V(...v.c), k: 0 };
 }
 function defaultView() { if (LOFT) { const ox = innerWidth > 1000 ? 4 : 0; return innerHeight > innerWidth * 1.1 ? { t: [0, 1, 0], c: [0, 34, 26] } : { t: [ox, 1, 0], c: [ox + 12, 34, 38] }; } const portrait = innerHeight > innerWidth * 1.1; const ox = innerWidth > 1000 ? 7.5 : 0; /* p180: side panel is on the right */ return portrait ? { t: [0, 0, 2], c: [0, 96, 54] } : { t: [ox, 0, 1.6], c: [ox, 62, 54] }; }
@@ -2376,8 +2416,9 @@ function startLoftTrip(kind) {
   const from = currentLoftPosition();
   if (!from || loftTrip) return;
   const upper = from.floor === 1, ground = [loftStairX, LME + loftStairRun + .36], top = [loftStairX, LME - .35];
-  const liftDoor = [loftLiftX, LME - .48], exit = kind === 'lift' ? liftDoor : upper ? ground : top;
-  const entry = kind === 'lift' ? liftDoor : upper ? top : ground;
+  const lowerLiftDoor = [loftLiftX, loftLiftZ + 1.62], upperLiftDoor = [loftLiftX, LME - .48];
+  const exit = kind === 'lift' ? (upper ? lowerLiftDoor : upperLiftDoor) : upper ? ground : top;
+  const entry = kind === 'lift' ? (upper ? upperLiftDoor : lowerLiftDoor) : upper ? top : ground;
   const path = routeLoft(from, ...entry, from.floor);
   if (!path) { window.ibaOfficeLog?.('No clear route to the ' + kind + '.'); return; }
   const floor = 1 - from.floor, y = floor * LMZ, steps = path.map(([x, z]) => ({ x, y: from.y, z }));
@@ -2390,7 +2431,7 @@ function startLoftTrip(kind) {
     }));
     steps.push(...(upper ? treads.reverse() : treads));
   }
-  steps.push({ x: exit[0], y, z: exit[1] });
+  steps.push({ x: exit[0], y, z: exit[1], lift: kind === 'lift' ? 'exit' : undefined });
   loftPosition = from;
   loftTrip = { steps, floor, kind };
 }
@@ -2401,6 +2442,12 @@ function stepLoftTrip(dt) {
     loftLiftY += Math.sign(from.y - loftLiftY) * Math.min(Math.abs(from.y - loftLiftY), dt * 1.9);
     loftWalking = false;
     return false;
+  }
+  if (to.lift) {
+    const opening = to.lift === 'ride' ? 0 : 1;
+    const change = opening - loftDoorOpen;
+    loftDoorOpen += Math.sign(change) * Math.min(Math.abs(change), dt * 1.45);
+    if (loftDoorOpen !== opening) return false;
   }
   const distance = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
   const speed = to.lift === 'ride' ? 1.9 : Math.abs(to.y - from.y) > .01 ? 1.25 : 2.35;
@@ -2906,8 +2953,9 @@ function stepPeople(dt, movingByKeyboard) {
           }
           continue;
         }
-        const [x, z] = TW(ap.x, ap.y), item = target.xf.world(0, 0, 0);
-        p.root.position.set(x, 0, z);
+        const item = target.xf.world(0, 0, 0);
+        const [x, z] = LOFT && loftPosition ? [loftPosition.x, loftPosition.z] : TW(ap.x, ap.y);
+        p.root.position.set(x, LOFT && loftPosition ? loftPosition.y : 0, z);
         p.root.rotation.y = Math.atan2(item.x - x, item.z - z);
         p.root.updateMatrixWorld(true);
         pose(p, target.kind, tAcc);
@@ -2915,7 +2963,7 @@ function stepPeople(dt, movingByKeyboard) {
       }
       interaction = null;
     }
-    if (!ap.me && ap.liveSeat && !(ap.path && ap.path.length)) { // p253: someone else sits on a sofa / armchair / any 3D seat
+    if (!LOFT && !ap.me && ap.liveSeat && !(ap.path && ap.path.length)) { // p253: someone else sits on a sofa / armchair / any 3D seat
       const t = seatById(ap.liveSeat);
       if (t) {
         const multi = slotCount(t) > 1, occ = multi ? null : SEATP.find((c) => c.s.xf === t.xf); if (occ && occ.by && occ.by !== ap) occ.by = null;
@@ -2928,7 +2976,7 @@ function stepPeople(dt, movingByKeyboard) {
       }
     }
     const walking = LOFT ? ap.me && loftWalking : (ap.me && movingByKeyboard) || !!(ap.path && ap.path.length), atRest = (LOFT && !(ap.path && ap.path.length) && !(ap.me && loftPosition)) || !walking && Math.abs(ap.x - Math.round(ap.x)) < .06 && Math.abs(ap.y - Math.round(ap.y)) < .06;
-    const chair = LOFT ? atRest && !ap.carry : atRest && (G.chairs || []).some((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y) && !c.hidden);
+    const chair = LOFT ? !(ap.me && loftPosition) : atRest && (G.chairs || []).some((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y) && !c.hidden);
     if (chair && !ap.carry) {
       if (a.mode !== 'seat' || !a.seat) { freeSeat(a); a.mode = 'seat'; if (!takeSeat(ap, a)) a.mode = 'stand0'; }
       if (a.mode === 'seat') continue;
@@ -3019,7 +3067,7 @@ function stepCabs() {
 // room names: the app's names (Setup can rename rooms) on the sample's plates
 const ROOMLAB = [];
 let irisOrb, irisRotor, irisParticles, irisHit;
-const IRIS_POSITION = LOFT ? V(-2.97, 2.95, .58) : V(-20.15, 1.60, 16.12);
+const IRIS_POSITION = LOFT ? V(13.6, 1.65, -8.2) : V(-20.15, 1.60, 16.12);
 function openIrwinIris() {
   window.ibaOfficeOpenIris?.();
 }
@@ -3264,7 +3312,7 @@ function buildRoomLabels() {
   const d = document.createElement('button'); d.type = 'button'; d.className = 'lab zone iba-real-info';
   d.textContent = LOFT ? 'IBA Information' : 'Information'; d.title = 'Search by vendor, invoice, PO or site';
   d.addEventListener('click', () => window.ibaOffice3DSelectKiosk?.());
-  labelsEl.appendChild(d); ROOMLAB.push({ d, pos: LOFT ? V(-3.6, 3.75, 1.0) : V(0, 4.1, HZ) });
+  labelsEl.appendChild(d); ROOMLAB.push({ d, pos: LOFT ? V(loftInfoX, 2.95, loftInfoZ) : V(0, 4.1, HZ) });
 }
 function updateLabs() {
   const w = canvas.clientWidth, h = canvas.clientHeight, dist = camera.position.distanceTo(controls.target);
@@ -3504,6 +3552,22 @@ function buildZoom(host) {
     button.title = 'Go to the other floor using the ' + kind;
     button.onclick = () => startLoftTrip(kind);
     z.append(button);
+    if (kind === 'lift') loftLiftButton = button;
+  }
+  if (LOFT) {
+    const blinds = document.createElement('button');
+    blinds.type = 'button';
+    const label = () => {
+      blinds.textContent = loftBlindsDown ? 'Raise blinds' : 'Lower blinds';
+      blinds.setAttribute('aria-pressed', String(loftBlindsDown));
+    };
+    label();
+    blinds.onclick = () => {
+      loftBlindsDown = !loftBlindsDown;
+      try { localStorage.setItem('iba-loft-blinds', loftBlindsDown ? 'down' : 'up'); } catch (_) {}
+      label();
+    };
+    z.append(blinds);
   }
   host.appendChild(z);
   touchWalkingPad = document.createElement('div');
@@ -3587,7 +3651,34 @@ function frame(t, state) {
   if (todPick === 'now' && tAcc > nowCheck) { nowCheck = tAcc + 60; const k = todNowDoha(); if (k !== todKey) setTod(k); }
   cuteTick(tAcc); wowTick(dt, tAcc); todTick(dt); rbTick(dt); jukeTick(dt, tAcc);
   irisOrb.position.y = IRIS_POSITION.y + Math.sin(tAcc * 1.2) * .035;
-  if (LOFT) { loftScreenTick(tAcc); const far = walkingView ? false : camera.position.distanceTo(controls.target) > 62; if (LOFT_PIECES.roof) LOFT_PIECES.roof.visible = far; if (LOFT_PIECES.front) LOFT_PIECES.front.visible = far; if (loftLiftCab) loftLiftCab.position.y = loftLiftY - .06; }
+  if (LOFT) {
+    loftScreenTick(tAcc);
+    const distance = camera.position.distanceTo(controls.target);
+    LOFT_PIECES.roof.visible = !walkingView && distance > 62;
+    for (const { glass, blinds, a, normal } of loftFacades) {
+      const outside = (camera.position.x - a[0]) * normal[0] + (camera.position.z - a[1]) * normal[1];
+      const targetOutside = (controls.target.x - a[0]) * normal[0] + (controls.target.z - a[1]) * normal[1];
+      glass.visible = !(distance < 27 && outside > 0 && targetOutside < 0);
+      for (const blind of blinds) {
+        blind.scale.y = THREE.MathUtils.damp(blind.scale.y, loftBlindsDown ? 1 : .035, 8, dt);
+        blind.visible = glass.visible;
+      }
+    }
+    if (loftLiftCab) {
+      if (!loftTrip || loftTrip.kind !== 'lift') loftDoorOpen = Math.max(0, loftDoorOpen - dt * 1.45);
+      loftLiftCab.position.y = loftLiftY;
+      for (const { door, side, floor } of loftLiftDoors) {
+        const open = Math.abs(loftLiftY - floor * LMZ) < .005 ? loftDoorOpen : 0;
+        door.position.x = side * (.44 + open * .54);
+      }
+      if (loftLiftButton) {
+        const phase = loftTrip?.kind === 'lift' ? loftTrip.steps[0]?.lift : null;
+        const label = phase === 'ride' ? 'Lift moving' : phase === 'board' ? 'Lift arriving' : phase === 'exit' ? 'Lift doors open' : 'Lift';
+        if (loftLiftButton.textContent !== label) loftLiftButton.textContent = label;
+        loftLiftButton.disabled = !!loftTrip;
+      }
+    }
+  }
   irisRotor.rotation.set(Math.sin(tAcc * .26) * .18, tAcc * .24, .12);
   irisParticles.rotation.set(tAcc * .16, -tAcc * .38, .22);
   if (!LOFT) stepIrwinDisplays(tAcc);
