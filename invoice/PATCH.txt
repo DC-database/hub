@@ -1,3 +1,8 @@
+18.0.0 patch 288 - 05-Dec-2026
+  Loft Print area (martin): the two end partitions and their 2 corner posts are removed; each end now has only a slim
+  black name wall saying PRINT.
+  IRIS note: "Loft office (new)".
+
 18.0.0 patch 287 - 05-Dec-2026
   - Office hours: the office closes at 5:30 PM (was 6:00 PM) and is closed all Friday (day off). After that everyone
     except Irwin is signed off from the office automatically, even with the office open on mobile or desktop. They

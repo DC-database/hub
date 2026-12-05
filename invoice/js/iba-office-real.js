@@ -1263,15 +1263,21 @@ function loftCubeBlock(x, z, ry, sections, CW = 1.9, cap = null) {
   const isP = (c) => dept[c] === 'PRINT & PAPER';
   const panel = (len, px, pz, alongX) => { const p = g.at(px, 0, pz, alongX ? 0 : PI / 2); loftObstacle(p, len, .08); p.box(len, 1.05, .03, M.slat, 0, .1, 0); p.box(len, .33, .02, M.loftFrost, 0, 1.17, 0); for (const yy of [.06, .62, 1.15, 1.48]) p.box(len, .05, .05, M.loftBlack, 0, yy, 0); const n = Math.max(1, Math.round(len / .85)); for (let i = 0; i <= n; i++) p.box(.05, 1.5, .05, M.loftBlack, -len / 2 + i * len / n, .05, 0); };
   for (let c = 0; c < cols; c++) if (!isP(c)) panel(CW, -W2 / 2 + CW / 2 + c * CW, 0, true);
-  for (let c = 0; c <= cols; c++) { const dx = -W2 / 2 + c * CW, openEnd = c === cols && isP(c - 1); for (const sd of [-1, 1]) { if (!has(c - 1, sd) && !has(c, sd)) continue; if (!openEnd) panel(CD, dx, sd * CD / 2, false); g.box(.12, 1.62, .12, M.loftBlack, dx, 0, sd * CD); } if (!openEnd) g.box(.12, 1.62, .12, M.loftBlack, dx, 0, 0); }
+  for (let c = 0; c <= cols; c++) { const dx = -W2 / 2 + c * CW, openEnd = c === cols && isP(c - 1); for (const sd of [-1, 1]) { if (!has(c - 1, sd) && !has(c, sd)) continue; if (!openEnd) { panel(CD, dx, sd * CD / 2, false); g.box(.12, 1.62, .12, M.loftBlack, dx, 0, sd * CD); } } if (!openEnd) g.box(.12, 1.62, .12, M.loftBlack, dx, 0, 0); }
   const seats = [];
+  function endName(dx, sd, name) {
+    const ex = dx - CW / 2 + .35; g.box(.7, 1.55, .08, M.loftBlack, ex, 0, sd * CD);
+    const vt = cnv(128, 512, (c2, w, h) => { c2.fillStyle = '#141618'; c2.fillRect(0, 0, w, h); c2.save(); c2.translate(64, 256); c2.rotate(-PI / 2); c2.fillStyle = '#c8a464'; let fs = 78; c2.font = `800 ${fs}px Manrope, Inter, sans-serif`; while (c2.measureText(name).width > 470 && fs > 30) { fs -= 4; c2.font = `800 ${fs}px Manrope, Inter, sans-serif`; } c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText(name, 0, 4); c2.restore(); });
+    const tp = new THREE.Mesh(new THREE.PlaneGeometry(.5, 1.25), std({ map: tex(vt), roughness: .5 })); tp.applyMatrix4(g.at(ex, .8, sd * (CD + .045), sd < 0 ? PI : 0).m); scene.add(tp);
+  }
   for (let c = 0; c < cols; c++) for (const sd of [-1, 1]) {
     if (!has(c, sd)) continue;
     const dx = -W2 / 2 + CW / 2 + c * CW, deptName = dept[c];
     const who = deptName === 'BOTS' ? LOFT_CUBICLE_BOTS[c * 2 + (sd > 0 ? 1 : 0)] : null;
     const name = who || deptName;
     if (isP(c)) { // one open print area: closed both ends, 1 printer, 1 long desk, 1 file cabinet, all facing the open front
-      panel(CW, dx, sd * CD, true);
+      // p288 (martin): no full partition at the two ends, only the slim black name wall saying PRINT
+      endName(dx, sd, 'PRINT'); loftObstacle(g.at(dx - CW / 2 + .35, 0, sd * CD), .7, .08);
       if (sd < 0) { const pr = g.at(dx - .6, 0, -1.6, -PI / 2); printerBox(pr); LOFT_PIECES.printer = pr; const d = g.at(dx - .62, 0, 0); d.box(.55, .9, 2.1, M.white); d.box(.6, .04, 2.14, M.lightwood, 0, .9, 0); papers(d.at(0, .14, -.4), 4); }
       else { const cab = g.at(dx - .6, 0, 1.68, -PI / 2); cab.box(.47, 1.36, .62, M.metalDark, 0, 0, 0, .01); for (let i = 0; i < 4; i++) cab.box(.43, .3, .01, M.chrome, 0, .04 + i * .33, .315); LOFT_PIECES.files = cab; }
       continue;
@@ -1284,9 +1290,7 @@ function loftCubeBlock(x, z, ry, sections, CW = 1.9, cap = null) {
     const chair = g.at(dx + .3, 0, sd * 1.15, sd > 0 ? PI : 0); officeChair(chair); SEATS.push({ xf: chair, who, pose: 'type', dept: deptName });
     seats.push(chair);
     // end panel at the open side hides the pedestal and carries the department name (vertical, gold)
-    const ex = dx - CW / 2 + .35; g.box(.7, 1.55, .08, M.loftBlack, ex, 0, sd * CD);
-    const vt = cnv(128, 512, (c2, w, h) => { c2.fillStyle = '#141618'; c2.fillRect(0, 0, w, h); c2.save(); c2.translate(64, 256); c2.rotate(-PI / 2); c2.fillStyle = '#c8a464'; let fs = 78; c2.font = `800 ${fs}px Manrope, Inter, sans-serif`; while (c2.measureText(name).width > 470 && fs > 30) { fs -= 4; c2.font = `800 ${fs}px Manrope, Inter, sans-serif`; } c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText(name, 0, 4); c2.restore(); });
-    const tp = new THREE.Mesh(new THREE.PlaneGeometry(.5, 1.25), std({ map: tex(vt), roughness: .5 })); tp.applyMatrix4(g.at(ex, .8, sd * (CD + .045), sd < 0 ? PI : 0).m); scene.add(tp);
+    endName(dx, sd, name);
   }
   // p283 (martin's sketch): a pair of cubicles on the block's end wall (cap): desk along the end wall (his yellow L),
   // dividers coming out from it (his red lines), open to the front, one each side of the spine
