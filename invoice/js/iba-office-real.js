@@ -976,9 +976,9 @@ function furnishRoom(r) {
       drawers.box(.24, .028, .04, M.chrome, 0, y + .11, .27, .006);
     }
     sofa(X(-19.4, 9.63), 1.85, M.fabricWarm);
-    coffeeTable(X(-19.4, 10.73), true, .29);
     plant(X(-17.5, 16.5), 1.4, M.potWhite);
     buildIrwinArmour(X(-20.45, 11.92, PI / 2));
+    buildIrwinOfficeRobot(X(-20.45, 10.87, PI / 2));
     return;
   }
   if (t === 'lounge') {
@@ -2624,6 +2624,25 @@ function toggleArmourCue() {
   cue.addEventListener('ended', finish, { once: true });
   cue.addEventListener('error', failed, { once: true });
   cue.play().catch(failed);
+}
+function buildIrwinOfficeRobot(xf) {
+  const targetScene = scene;
+  new GLTFLoader().load('models/office-robot-display.glb', ({ scene: model }) => {
+    if (scene !== targetScene) return;
+    const bounds = new THREE.Box3().setFromObject(model);
+    const size = bounds.getSize(new THREE.Vector3());
+    if (size.y <= 0 || !Number.isFinite(size.y)) return;
+    const center = bounds.getCenter(new THREE.Vector3());
+    const scale = Math.min(1.45 / size.y, .77 / Math.max(size.x, size.z));
+    const display = new THREE.Group();
+    display.matrixAutoUpdate = false;
+    display.matrix.copy(xf.m);
+    model.scale.multiplyScalar(scale);
+    model.position.multiplyScalar(scale).addScaledVector(new THREE.Vector3(center.x, bounds.min.y, center.z), -scale);
+    model.traverse((object) => { if (object.isMesh) object.castShadow = true; });
+    display.add(model);
+    targetScene.add(display);
+  }, undefined, (error) => console.warn('Office robot display could not load', error));
 }
 function buildIrwinArmour(xf) {
   armourHit = new THREE.Mesh(new THREE.BoxGeometry(.76, 1.65, .59),

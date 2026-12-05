@@ -2608,6 +2608,7 @@ function openIrisWorkspace(initialQuestion = '') {
         async () => src.__sp ? window.ibaM365.download(src.__sp) : new Uint8Array(await src.arrayBuffer()));
       return;
     }
+    dialog.dataset.irisStage = 'search';
     if (file && file.__sp) { // p268: a SharePoint search result: read that one file from Microsoft 365, then preview it the same way
       clearPreview(); const v = previewVersion; preview.textContent = 'Reading ' + file.name + ' from SharePoint…';
       try { const bytes = await window.ibaM365.download(file.__sp); if (v !== previewVersion || !dialog.open) return;
@@ -2651,69 +2652,112 @@ function openIrisWorkspace(initialQuestion = '') {
       if (version === previewVersion && dialog.open) preview.append(error.message);
     }
   }
-  // p270 (martin): files as a folder tree like the invoice results (Site > section > folder), not long paths.
-  // A chain of folders with only one sub-folder is shown as one step ("8. Closeout Documents › 3. Completion Certificates").
   const JUNK = /^(thumbs\.db|desktop\.ini|\.ds_store)$|^~\$/i;
-  let autoShown = null;
-  function showFileResults(matches, auto) {
-    clearPreview();
-    resultsList.replaceChildren();
-    resultsList.classList.add('iba-iris-ftree');
-    matches = matches.filter((file) => !JUNK.test(file.name));
-    browser.hidden = !matches.length;
-    if (!matches.length) return;
-    const root = { dirs: new Map(), files: [], n: 0 };
+  const fileViewer = dialog.querySelector('[data-invoice-viewer]');
+  let fileFolder = '';
+  function shareFileResult(file, folder) {
+    let link = file.__sp?.webUrl || '';
+    if (link) {
+      try {
+        const url = new URL(link);
+        if (url.protocol !== 'https:' || !url.hostname.endsWith('.sharepoint.com')) throw new Error('Invalid SharePoint link');
+        if (folder) {
+          url.pathname = url.pathname.slice(0, url.pathname.lastIndexOf('/'));
+          url.search = '';
+          url.hash = '';
+        }
+        link = url.href;
+      } catch (_) { link = ''; }
+    }
+    const path = pathOf(file);
+    const relative = folder ? path.slice(0, path.lastIndexOf('/')) || 'Selected files' : path;
+    const message = link || 'Relative path in the shared drive: ' + relative;
+    window.open('https://wa.me/?text=' + encodeURIComponent(message), '_blank', 'noopener');
+  }
+  function showFileResults(matches) {
+    const folders = new Map();
     for (const file of matches) {
-      const parts = pathOf(file).split('/'); parts.pop();
-      let node = root; node.n++;
-      for (const part of (parts.length ? parts : ['Selected files'])) {
-        if (!node.dirs.has(part)) node.dirs.set(part, { dirs: new Map(), files: [], n: 0 });
-        node = node.dirs.get(part); node.n++;
-      }
-      node.files.push(file);
+      if (JUNK.test(file.name)) continue;
+      const path = pathOf(file);
+      const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : 'Selected files';
+      if (!folders.has(folder)) folders.set(folder, []);
+      folders.get(folder).push(file);
     }
-    const nice = (x) => String(x).replace(/^\d+\s*[.)-]\s*/, '').trim() || x;
-    const buttons = [];
-    function draw(node, host, depth) {
-      for (let [name, child] of node.dirs) {
-        let label = nice(name);
-        while (!child.files.length && child.dirs.size === 1) { const [n2, c2] = [...child.dirs][0]; label += ' › ' + nice(n2); child = c2; }
-        const box = document.createElement('details');
-        const sum = document.createElement('summary');
-        const b = document.createElement('b'); b.textContent = label;
-        const c = document.createElement('small'); c.textContent = child.n + (child.n === 1 ? ' file' : ' files');
-        sum.append(b, c); sum.title = name; box.append(sum);
-        box.open = false;
-        draw(child, box, depth + 1);
-        host.append(box);
+    resultsList.classList.add('iba-iris-ftree');
+    browser.hidden = !folders.size;
+    function display(folder = '') {
+      fileFolder = folder;
+      clearPreview();
+      window.ibaPdfPanel?.close();
+      fileViewer.replaceChildren();
+      resultsList.replaceChildren();
+      dialog.dataset.irisStage = 'search';
+      if (!folders.size) return;
+      if (!folder) {
+        const tiles = document.createElement('div');
+        tiles.className = 'iris-file-folders';
+        const colors = ['#a8e6c4', '#9fd7e0', '#f3d48f', '#c9b6ff'];
+        [...folders.entries()].forEach(([path, entries], index) => {
+          const tile = document.createElement('button');
+          tile.type = 'button';
+          tile.className = 'iris-file-folder-tile';
+          tile.style.setProperty('--file-folder-color', colors[index % colors.length]);
+          const label = document.createElement('strong');
+          const count = document.createElement('small');
+          label.textContent = path.split('/').pop();
+          count.textContent = entries.length + (entries.length === 1 ? ' match' : ' matches');
+          tile.title = path;
+          tile.append(label, count);
+          tile.onclick = () => display(path);
+          tiles.append(tile);
+        });
+        resultsList.append(tiles);
+        return;
       }
-      for (const file of node.files) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        const ext = (file.name.split('.').pop() || '').toUpperCase();
-        button.innerHTML = '<span class="ft-ext"></span><span class="ft-name"></span>';
-        button.firstChild.textContent = ext.length <= 4 ? ext : 'FILE';
-        button.lastChild.textContent = file.name.replace(/\.[^.]+$/, '');
-        button.title = file.name; buttons.push([button, file]);
-        button.addEventListener('click', () => { resultsList.querySelector('[aria-current="true"]')?.removeAttribute('aria-current'); button.setAttribute('aria-current', 'true'); previewFile(file); });
-        host.append(button);
+      const entries = folders.get(folder);
+      const header = document.createElement('div');
+      header.className = 'iris-file-folder-head';
+      const back = document.createElement('button');
+      back.type = 'button';
+      back.textContent = '‹ Back to folders';
+      back.onclick = () => display();
+      const name = document.createElement('strong');
+      name.textContent = folder;
+      const share = document.createElement('button');
+      share.type = 'button';
+      share.textContent = entries[0].__sp?.webUrl ? 'Share folder link on WhatsApp' : 'Share folder path on WhatsApp';
+      share.onclick = () => shareFileResult(entries[0], true);
+      header.append(back, name, share);
+      resultsList.append(header);
+      for (const file of entries) {
+        const row = document.createElement('div');
+        row.className = 'iris-file-row';
+        const open = document.createElement('button');
+        open.type = 'button';
+        open.textContent = file.name;
+        open.title = pathOf(file);
+        open.onclick = () => {
+          resultsList.querySelector('[aria-current="true"]')?.removeAttribute('aria-current');
+          open.setAttribute('aria-current', 'true');
+          previewFile(file);
+        };
+        const send = document.createElement('button');
+        send.type = 'button';
+        send.textContent = 'WhatsApp';
+        send.setAttribute('aria-label', 'Share ' + file.name + ' on WhatsApp');
+        send.onclick = () => shareFileResult(file, false);
+        row.append(open, send);
+        resultsList.append(row);
+      }
+      if (matchMedia('(min-width:821px)').matches) {
+        dialog.dataset.irisStage = 'preview';
+        const placeholder = document.createElement('p');
+        placeholder.textContent = 'Select a PDF to preview.';
+        fileViewer.append(placeholder);
       }
     }
-    draw(root, resultsList, 0);
-    // p271 (martin): lay it out at once: the best-matching file's folders open, its PDF already in the wide viewer
-    if (auto !== false && buttons.length) {
-      const terms = (query.value || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((t) => t.length > 1);
-      const score = (f) => { const n = f.name.toLowerCase(), p = pathOf(f).toLowerCase(); let k = 0; for (const t of terms) { if (n.includes(t)) k += 3; else if (p.includes(t)) k += 1; } return k + (/\.pdf$/i.test(f.name) ? .5 : 0); };
-      let best = buttons[0]; for (const b of buttons) if (score(b[1]) > score(best[1])) best = b;
-      for (let el = best[0].parentElement; el && el !== resultsList; el = el.parentElement) if (el.tagName === 'DETAILS') el.open = true;
-      if (resultsList.querySelectorAll(':scope > details').length <= 3) resultsList.querySelectorAll(':scope > details').forEach((d) => { d.open = true; });
-      best[0].setAttribute('aria-current', 'true');
-      if (/\.pdf$/i.test(best[1].name) && autoShown !== pathOf(best[1])) { autoShown = pathOf(best[1]); previewFile(best[1]); }
-      else if (/\.pdf$/i.test(best[1].name)) dialog.dataset.irisStage = 'preview';
-      requestAnimationFrame(() => best[0].scrollIntoView({ block: 'nearest' }));
-    }
-    const tools = dialog.querySelector('.iba-iris-tools'); if (tools) tools.open = false; // p270: room for the list; click "Files and reports" to search again
-    preview.textContent = 'Open a folder and select a file to preview.';
+    display(folders.has(fileFolder) ? fileFolder : '');
+    if (folders.size) dialog.querySelector('.iba-iris-tools').open = false;
   }
   // p268 (martin): search SharePoint itself instead of choosing a 300,000-file folder: Microsoft 365 already indexes the
   // names and the text inside the files, so only the matches come back and only the clicked file is read.
@@ -2736,7 +2780,7 @@ function openIrisWorkspace(initialQuestion = '') {
       if (!dialog.open) return;
       const list = hits.map((h) => ({ name: h.name, size: h.size, webkitRelativePath: M.folderOf(h.webUrl) + '/' + h.name, __sp: h }));
       showFileResults(list);
-      status.textContent = list.length ? list.length + (list.length >= 100 ? '+' : '') + ' files found in SharePoint' + (link ? ' (only that folder)' : '') + '. The best match is open; pick another file on the left.'
+      status.textContent = list.length ? list.length + (list.length >= 100 ? '+' : '') + ' files found in SharePoint' + (link ? ' (only that folder)' : '') + '. Choose a folder to see its matches.'
         : 'Nothing in SharePoint matches "' + q + '"' + (link ? ' in that folder' : '') + '. Try fewer or other words.';
     } catch (error) {
       status.textContent = error.code === 'signin' || /popup|auth\//i.test(String(error.code || error.message)) ? M.signInError(error) : (error.message || String(error));
@@ -2861,7 +2905,7 @@ function openIrisWorkspace(initialQuestion = '') {
       if (drawingMode || (terms.length && found.size !== named.length)) {
         showFileResults(drawingMode ? selection.slice(0, attempted) : [...found].slice(0, 250));
       }
-      const countText = found.size ? found.size + ' files found. The best match is open; pick another file on the left.' :
+      const countText = found.size ? found.size + ' files found. Choose a folder to see its matches.' :
         (largeFolder ? 'No matching filenames or paths.' : 'No matching files in the checked names or readable text.');
       const scope = largeFolder && !drawingMode ? ' Names and paths only. Choose a subfolder to search inside documents.' : '';
       const limit = !drawingMode && found.size > 250 ? ' Showing the first 250 matches.' : '';
