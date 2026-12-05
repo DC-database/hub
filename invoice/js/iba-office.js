@@ -86,7 +86,7 @@ root.innerHTML = `
         <label class="iba-off-quality">View
           <select data-office-view aria-label="Office view">
             <option value="realistic">Realistic</option>
-            <option value="classic">Classic</option>
+            <option value="loft">Loft (new)</option>
           </select>
         </label>
       </div>
@@ -128,7 +128,7 @@ function refreshOfficeSettings() {
   const activeView = graphics?.view?.();
   view.disabled = !activeView;
   if (activeView) view.value = activeView;
-  quality.disabled = !mode || activeView === 'classic';
+  quality.disabled = !mode;
   if (mode) quality.value = mode;
   Q('[data-office-control="build"]').disabled = root.classList.contains('iba-real')
     ? !graphics?.api()?.openRealBuild : !Q('.iba-off-ctrl .iba-off-build');
@@ -140,7 +140,7 @@ Q('[data-office-view]').addEventListener('change', (event) => {
   if (!isSuperNow() || root.hidden) return;
   const graphics = window.ibaOfficeReal;
   if (!graphics) return;
-  if (event.target.value === 'classic') graphics.off();
+  if (graphics.setView) graphics.setView(event.target.value === 'loft' ? 'loft' : 'realistic'); // p276: Classic removed, Loft (new) added
   else graphics.on();
   setOfficeSettingsOpen(false);
 });
@@ -662,7 +662,7 @@ function buildStaff() {
     const seats = SEATS[rid] || []; const list = Array.isArray(rooms[rid]) ? rooms[rid] : [];
     list.slice(0, seats.length).forEach((m, i) => {
       const h = hash(m.name || m.key); const isMe = norm(m.name) === norm(meName());
-      const p = person({ name: isMe ? meName() : String(m.name || '').split(/\s+/).slice(0, 2).join(' '), full: m.name, key: m.key, human: true, me: isMe, room: rid,
+      const p = person({ name: isMe ? meName() : String(m.name || '').split(/\s+/).slice(0, 2).join(' '), full: m.name, key: m.key, pos: (approvers().find((x) => x.key === m.key) || {}).Position || '', human: true, me: isMe, room: rid,
         hair: m.hair || HAIR[h % HAIR.length], skin: m.skin || SKIN[(h >> 3) % SKIN.length], suit: m.suit || (isMe ? '#E3C98A' : SUIT[(h >> 5) % SUIT.length]), beard: m.beard != null ? !!m.beard : !!(h & 1),
         x: seats[i][0], y: seats[i][1], home: seats[i] });
       staff.push(p);
