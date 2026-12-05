@@ -2484,6 +2484,7 @@ async function irisFileText(file, scanSignal) {
   }
 }
 let irisDocumentFolder = [];
+let irisDocumentSharePath = '';
 function openIrisWorkspace(initialQuestion = '') {
   if (root.hidden || !isSuperNow() || GUEST || document.getElementById('iba-office-iris-workspace')) return;
   const dialog = document.createElement('dialog');
@@ -2515,6 +2516,9 @@ function openIrisWorkspace(initialQuestion = '') {
         <span data-file-selection hidden></span><span data-folder-selection hidden></span>
         <input data-iris-files type="file" multiple accept=".pdf,.csv,.txt,.png,.jpg,.jpeg,.webp" hidden>
         <input data-iris-folder type="file" webkitdirectory multiple hidden>
+        <details class="iris-document-report-tools" data-share-path-options hidden><summary>WhatsApp path format</summary>
+          <label>Selected folder’s full Windows path (optional)<input data-iris-share-path type="text" placeholder="V:\\02 - Company Documents\\01 - IBA Trdg &amp; Cont"></label>
+        </details>
       </div>
       <label data-document-cloud hidden>SharePoint folder link (optional)<input data-iris-sp-folder type="url" placeholder="Leave blank to search all accessible folders"></label>
       <label class="iris-document-query">Search phrase<input data-iris-query type="search" placeholder="Completion certificate or drawing number"></label>
@@ -2690,23 +2694,25 @@ function openIrisWorkspace(initialQuestion = '') {
   const JUNK = /^(thumbs\.db|desktop\.ini|\.ds_store)$|^~\$/i;
   const fileViewer = dialog.querySelector('[data-invoice-viewer]');
   let fileFolder = '';
-  function shareFileResult(file, folder) {
+  function shareFileFolder(file) {
     let link = file.__sp?.webUrl || '';
     if (link) {
       try {
         const url = new URL(link);
         if (url.protocol !== 'https:' || !url.hostname.endsWith('.sharepoint.com')) throw new Error('Invalid SharePoint link');
-        if (folder) {
-          url.pathname = url.pathname.slice(0, url.pathname.lastIndexOf('/'));
-          url.search = '';
-          url.hash = '';
-        }
+        url.pathname = url.pathname.slice(0, url.pathname.lastIndexOf('/')) || '/';
+        url.search = '';
+        url.hash = '';
         link = url.href;
       } catch (_) { link = ''; }
     }
     const path = pathOf(file);
-    const relative = folder ? path.slice(0, path.lastIndexOf('/')) || 'Selected files' : path;
-    const message = link || 'Relative path in the shared drive: ' + relative;
+    const relative = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+    if (!link && !relative) return;
+    const selectedRoot = file.webkitRelativePath && files === irisDocumentFolder ? irisDocumentSharePath : '';
+    const childPath = relative.split('/').slice(1).join('\\');
+    const windowsPath = selectedRoot ? [selectedRoot.replace(/[\\/]+$/, ''), childPath].filter(Boolean).join('\\') : relative.replaceAll('/', '\\');
+    const message = link || windowsPath;
     window.open('https://wa.me/?text=' + encodeURIComponent(message), '_blank', 'noopener');
   }
   function showFileResults(matches) {
@@ -2759,12 +2765,7 @@ function openIrisWorkspace(initialQuestion = '') {
       back.onclick = () => display();
       const name = document.createElement('strong');
       name.textContent = folder;
-      const share = document.createElement('button');
-      share.type = 'button';
-      share.className = 'iris-file-share';
-      share.textContent = entries[0].__sp?.webUrl ? 'Share folder link on WhatsApp' : 'Share folder path on WhatsApp';
-      share.onclick = () => shareFileResult(entries[0], true);
-      header.append(back, name, share);
+      header.append(back, name);
       resultsList.append(header);
       for (const file of entries) {
         const row = document.createElement('div');
@@ -2786,10 +2787,11 @@ function openIrisWorkspace(initialQuestion = '') {
         const send = document.createElement('button');
         send.type = 'button';
         send.className = 'iris-file-share';
-        send.textContent = 'Share';
-        send.setAttribute('aria-label', 'Share ' + file.name + ' on WhatsApp');
-        send.onclick = () => shareFileResult(file, false);
-        row.append(open, send);
+        send.textContent = 'Share folder location';
+        send.setAttribute('aria-label', 'Share the folder location for ' + file.name + ' on WhatsApp');
+        send.onclick = () => shareFileFolder(file);
+        row.append(open);
+        if (file.__sp?.webUrl || pathOf(file).includes('/')) row.append(send);
         resultsList.append(row);
       }
 
@@ -2829,11 +2831,18 @@ function openIrisWorkspace(initialQuestion = '') {
   const fileSelection = dialog.querySelector('[data-file-selection]');
   const folderSelection = dialog.querySelector('[data-folder-selection]');
   const clearFolder = dialog.querySelector('[data-clear-folder]');
+  const pathOptions = dialog.querySelector('[data-share-path-options]');
+  const sharePath = dialog.querySelector('[data-iris-share-path]');
+  sharePath.value = irisDocumentSharePath;
+  sharePath.addEventListener('input', () => {
+    irisDocumentSharePath = sharePath.value.trim().replaceAll('/', '\\');
+  });
   const displayFolder = () => {
     const selected = irisDocumentFolder.length > 0;
     pickFolder.textContent = selected ? 'Change folder' : 'Choose folder';
     folderSelection.hidden = !selected;
     clearFolder.hidden = !selected;
+    pathOptions.hidden = !selected || files !== irisDocumentFolder;
     folderSelection.textContent = selected ? pathOf(irisDocumentFolder[0]).split('/')[0] + ' · ' + irisDocumentFolder.length + ' files' : '';
   };
   displayFolder();
@@ -2849,6 +2858,7 @@ function openIrisWorkspace(initialQuestion = '') {
       output.closest('details').hidden = true;
     }
     irisDocumentFolder = [];
+    irisDocumentSharePath = sharePath.value = '';
     displayFolder();
     status.textContent = 'Folder cleared.';
   });
@@ -2866,7 +2876,10 @@ function openIrisWorkspace(initialQuestion = '') {
     }
     files = selected;
     fileSelection.hidden = input !== filesInput;
-    if (input === folderInput) irisDocumentFolder = files;
+    if (input === folderInput) {
+      irisDocumentFolder = files;
+      irisDocumentSharePath = sharePath.value = '';
+    }
     displayFolder();
     fileSelection.textContent = input === filesInput ? files.length + ' files selected' : 'No files selected';
 

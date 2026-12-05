@@ -1421,11 +1421,20 @@ let rbMine = null; const RB_MINE_KEY = 'iba-office-rb-look-v1';
 try { const v = rbParse(localStorage.getItem(RB_MINE_KEY)); if (v.av) rbMine = v; } catch (_) {}
 window.ibaOfficeMyLook = () => rbStr(rbMine) || rbStr(rbSaved(myRealAvatar() || {})); // sent with my live position, so everyone sees it at once
 const rbIsOwner = (ap) => !!ap && ap.human !== false && ap.room === 'me';
+function rbIsIrwin(person) {
+  if (!person || person.human === false) return false;
+  const name = String(person.full || person.name || '').trim();
+  const owner = typeof SUPER_ADMIN_NAME === 'undefined' ? 'Irwin' : SUPER_ADMIN_NAME;
+  const normalize = typeof imNormalizeSuperAdminName === 'function' ? imNormalizeSuperAdminName :
+    (value) => String(value || '').trim().toLowerCase();
+  return !!name && normalize(name) === normalize(owner);
+}
 const rbOwner = () => (G?.people || []).find(rbIsOwner);
 function rbSaved(ap) { const lk = lookFor(ap); return { av: RB_NAME[lk.rb] ? lk.rb : '', c1: rbHex(lk.c1), c2: rbHex(lk.c2) }; }
 function rbAuto(ap, lk, avoid) {
   const f = lk.g === 'f', h = rbHash(ap.key || ap.full || ap.name);
-  if (rbIsOwner(ap) && !f) return RB_IRWIN;
+  if (rbIsIrwin(ap)) return RB_IRWIN;
+  if (rbIsOwner(ap) && !f) return 'Business_Male_02';
   let pick = '';
   if (!f && (lk.outfit === 'thobe' || ap.room === 'md' || ap.room === 'coo')) pick = ['Male_Adult_19', 'Male_Adult_21', 'Male_Adult_15'][h % 3];
   else if (lk.outfit === 'site' || ap.room === 'site' || ap.room === 'wh') pick = f ? 'Business_Female_01' : (h & 1 ? 'Male_Adult_05' : 'Construction_Male_01');
@@ -1443,7 +1452,8 @@ function rbOwnerLook() { const now = performance.now(); if (now - rbOwnCache.t <
 // the full look: model + 2 clothes colours. IRWIN's look and the gold colours are reserved for IRWIN.
 function rbSpec(ap, lk) {
   const own = rbIsOwner(ap), mine = own ? '' : rbOwnerLook(), o = rbPick(ap, lk);
-  if (!own) { if (o.av && (o.av === mine || o.av === RB_IRWIN)) o.av = ''; if (RB_OWN_COLS.includes(o.c1)) o.c1 = ''; if (RB_OWN_COLS.includes(o.c2)) o.c2 = ''; }
+  if (o.av === RB_IRWIN && !rbIsIrwin(ap)) o.av = '';
+  if (!own) { if (o.av && o.av === mine && !rbIsIrwin(ap)) o.av = ''; if (RB_OWN_COLS.includes(o.c1)) o.c1 = ''; if (RB_OWN_COLS.includes(o.c2)) o.c2 = ''; }
   if (!o.av) o.av = rbAuto(ap, lk, mine);
   return o;
 }
@@ -2002,6 +2012,14 @@ function clearWalkingKeys() {
 }
 let walkingYaw = 0, walkingPitch = .31, walkingPanX = 0, walkingPanY = 0;
 const walkingTarget = new THREE.Vector3(), walkingCamera = new THREE.Vector3();
+function resetWalkingCamera() {
+  const me = (G?.people || []).find((person) => person.me);
+  walkingHeading = me ? ACT.get(me)?.p.root.rotation.y ?? null : null;
+  walkingYaw = 0;
+  walkingPitch = .31;
+  walkingPanX = walkingPanY = 0;
+  snapWalkingView = true;
+}
 function setWalkingView(on) {
   walkingView = on;
   if (touchWalkingPad) touchWalkingPad.hidden = !on;
@@ -2017,6 +2035,13 @@ function setWalkingView(on) {
   walkingButton?.setAttribute('aria-pressed', String(on));
   if (overviewPanButton) overviewPanButton.disabled = on;
   const strip = overviewButton?.parentElement;
+  const home = strip?.querySelector('[data-z="home"]');
+  if (home) {
+    const label = on ? 'Reset third-person view' : 'Whole office';
+    home.title = label;
+    home.setAttribute('aria-label', label);
+    home.textContent = on ? 'Reset view' : '⌂';
+  }
   strip?.querySelectorAll('[data-z="in"],[data-z="out"],[data-z="spin"]').forEach((button) => {
     button.disabled = on;
     if (on && button.dataset.z === 'spin') button.setAttribute('aria-pressed', 'false');
@@ -2399,7 +2424,8 @@ function editProfile(who) {
   const load = (p) => { person = p; const lk = lookFor(p); cur = rbSpec(p, lk); paint(); };
   const paint = () => {
     const own = rbIsOwner(person), lockAv = own ? '' : rbOwnerLook();
-    d.querySelectorAll('.ch-look').forEach((b) => { const v = b.dataset.v, locked = v === lockAv || (v === RB_IRWIN && !own); b.hidden = v === RB_IRWIN && !own; b.disabled = locked; b.querySelector('.ch-lock').hidden = !locked; b.setAttribute('aria-pressed', String(v === cur.av)); });
+    const customAllowed = person.me && isSuper() && rbIsIrwin(person);
+    d.querySelectorAll('.ch-look').forEach((b) => { const v = b.dataset.v, locked = v === lockAv || (v === RB_IRWIN && !customAllowed); b.hidden = v === RB_IRWIN && !customAllowed; b.disabled = locked; b.querySelector('.ch-lock').hidden = !locked; b.setAttribute('aria-pressed', String(v === cur.av)); });
     d.querySelectorAll('.ch-gold').forEach((s) => { s.hidden = !own; }); $('.ch-own-note').hidden = !own;
     d.querySelectorAll('.ch-sw').forEach((b) => b.setAttribute('aria-pressed', String((cur[b.dataset.k] || '') === b.dataset.v)));
     const want = rbStr(cur), src = charPreview(cur, person.name);
@@ -2417,7 +2443,9 @@ function editProfile(who) {
   d.addEventListener('keydown', (e) => { if (e.key === 'Escape') e.stopPropagation(); });
   d.addEventListener('close', () => d.remove());
   const save = (spec) => {
-    const p = person, fields = spec ? { rb: spec.av, c1: spec.c1 || null, c2: spec.c2 || null } : { rb: null, c1: null, c2: null };
+    const p = person;
+    if (spec?.av === RB_IRWIN && (!p.me || !isSuper() || !rbIsIrwin(p))) return Promise.resolve(false);
+    const fields = spec ? { rb: spec.av, c1: spec.c1 || null, c2: spec.c2 || null } : { rb: null, c1: null, c2: null };
     if (p.me) { rbMine = spec ? { ...spec } : null; try { if (spec) localStorage.setItem(RB_MINE_KEY, rbStr(spec)); else localStorage.removeItem(RB_MINE_KEY); } catch (_) {} }
     rbOwnCache.t = 0; msgEl.textContent = 'Saving…';
     const done = (ok, t) => { msgEl.textContent = t; const a = ACT.get(p); if (a) removeRealActor(p, a); if (p.me) { portraitCache.clear(); window.ibaOfficeRefreshProfile?.(); } return ok; };
@@ -3059,6 +3087,7 @@ function buildZoom(host) {
   z.addEventListener('click', (e) => { const b = e.target.closest('[data-z]'); if (!b) return; const k = b.dataset.z;
     if (k === 'in' || k === 'out') { const d = camera.position.clone().sub(controls.target); const L = THREE.MathUtils.clamp(d.length() * (k === 'in' ? .72 : 1.38), controls.minDistance, controls.maxDistance); fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: controls.target.clone(), c1: controls.target.clone().add(d.setLength(L)), k: 0 }; }
     else if (k === 'spin') { controls.autoRotate = !controls.autoRotate; controls.autoRotateSpeed = .6; b.setAttribute('aria-pressed', String(controls.autoRotate)); }
+    else if (walkingView) resetWalkingCamera();
     else goView('all'); });
   overviewButton = document.createElement('button'); overviewButton.type = 'button';
   overviewButton.className = 'iba-real-camera-mode'; overviewButton.textContent = 'Overview';
