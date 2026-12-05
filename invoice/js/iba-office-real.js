@@ -1537,6 +1537,7 @@ const LOFT_ROOMMAP = { md: 'md', coo: 'coo', pd: 'pd', meet: 'board', spA: 'mep'
   acc: 'acc', spB: 'spare', hrd: 'hr', site: 'site', wh: 'wh', hr: 'proc', me: 'irwin', break: 'lounge', rec: 'rec', pantry: 'pantry', wc: 'men', wcl: 'men', wca: 'men', wcw: 'men' };
 function loftRoomOf(ap) {
   if (!ap.human && LOFT_CUBICLE_BOTS.includes(ap.name)) return 'bots';
+  if (ap.dept === 'draft') return 'draft'; // p287: Setup > Draftsman
   if (ap.room === 'site') { const p = String(ap.pos || '').toLowerCase(); return /draft|\bqs\b|quantity/.test(p) ? 'draft' : /\bdc\b|document/.test(p) ? 'dc' : 'site'; }
   return LOFT_ROOMMAP[ap.room] || 'hall';
 }

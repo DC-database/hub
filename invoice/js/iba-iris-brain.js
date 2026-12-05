@@ -15,6 +15,19 @@
     if (window.ibaKnow) return;
     var ALL = [
  {
+  "id": "office-hours",
+  "title": "Office hours and Setup rooms",
+  "who": "super",
+  "status": "ready",
+  "links": [
+   "Live office and characters",
+   "Loft office (new)",
+   "Rina collection"
+  ],
+  "words": "office hours closed 5:30 friday day off sign off overtime after hours setup rooms it room draftsman put people in rooms",
+  "text": "## Office hours (18.0.0 patch 287)\n- The office is open Saturday to Thursday, 6:00 AM to 5:30 PM Qatar time. Friday is the day off: the office is closed all day.\n- From 5:30 PM (and all Friday) everyone except Irwin is signed off from the office automatically: they walk out and are not shown, even if their app or office is still open on mobile or desktop. Their own office stops sending their position.\n- They stay signed in to the invoice app; only the office is closed. Irwin stays in on overtime.\n\n## Setup rooms (patch 287)\n- Office settings > Setup now also has **IT room** and **Draftsman**.\n- Draftsman people share the Site room desks in the classic/realistic office and sit in the DRAFTSMAN cubicles in the Loft.\n- IT room people sit in the IT room (Loft: IT desk by the racks).\n\nRelated: [[Live office and characters]], [[Loft office (new)]]"
+ },
+ {
   "id": "system-version",
   "title": "System version and patch notes",
   "who": "all",

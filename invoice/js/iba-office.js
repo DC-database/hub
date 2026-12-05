@@ -574,6 +574,7 @@ const SEATS = {
   hr: [[40, 22, 'W'], [36, 21, 'S'], [37, 21, 'S'], [36, 23, 'N'], [37, 23, 'N']], // lead, team of 3, architect
   site: [[36, 11, 'S'], [37, 11, 'S'], [36, 13, 'N'], [37, 13, 'N'], [39, 11, 'S'], [40, 11, 'S'], [39, 13, 'N'], [40, 13, 'N'], [36, 14, 'S'], [37, 14, 'S'], [36, 16, 'N'], [37, 16, 'N'], [40, 15, 'W']], // 8 Site DC, 4 QS, head draftsman
   wh: [[37, 17, 'S'], [38, 17, 'S'], [37, 19, 'N'], [38, 19, 'N']],
+  it: [[20, 15, 'N'], [21, 15, 'N']], // p287: IT staff (below the 2 server racks)
   spB: [[2, 17, 'W'], [4, 18, 'N']], // p254: architect + designer (were 0 seats, so they ended up at the Procurement table)
   hrd: [[2, 20, 'S'], [3, 20, 'S'], [2, 22, 'N'], [3, 22, 'N']],
 };const DIRV = { S: [0, 1], N: [0, -1], W: [-1, 0], E: [1, 0] };
@@ -645,6 +646,8 @@ function defaultCfg() {
     acc: pick((a) => /\bgio\b/.test(nm(a)) || /account/.test(pos(a)), 6),
     wh: pick((a) => /store ?keeper|warehouse/.test(pos(a)), 4),
     site: pick((a) => /\bdc\b|document control/.test(pos(a)), 7),
+    draft: pick((a) => /draft|\bqs\b|quantity/.test(pos(a)), 4),
+    it: pick((a) => /\bit\b|information tech/.test(pos(a)), 2),
   }, names: {} };
 }
 function buildStaff() {
@@ -658,11 +661,14 @@ function buildStaff() {
       rooms[rid] = rooms[rid].filter((m) => { if (spB.length < SEATS.spB.length && /architect|designer/.test(posOf(m))) { spB.push(m); return false; } return true; }); });
     rooms.spB = spB;
   }
+  // p287: Draftsman (Setup) sit at the Site room desks after the site people; dept 'draft' puts them in the Loft's
+  // DRAFTSMAN cubicles
+  if (Array.isArray(rooms.draft)) { rooms.site = (Array.isArray(rooms.site) ? rooms.site : []).concat(rooms.draft.map((m) => Object.assign({}, m, { dept: 'draft' }))); delete rooms.draft; }
   Object.keys(rooms).forEach((rid) => {
     const seats = SEATS[rid] || []; const list = Array.isArray(rooms[rid]) ? rooms[rid] : [];
     list.slice(0, seats.length).forEach((m, i) => {
       const h = hash(m.name || m.key); const isMe = norm(m.name) === norm(meName());
-      const p = person({ name: isMe ? meName() : String(m.name || '').split(/\s+/).slice(0, 2).join(' '), full: m.name, key: m.key, pos: (approvers().find((x) => x.key === m.key) || {}).Position || '', human: true, me: isMe, room: rid,
+      const p = person({ name: isMe ? meName() : String(m.name || '').split(/\s+/).slice(0, 2).join(' '), full: m.name, key: m.key, pos: (approvers().find((x) => x.key === m.key) || {}).Position || '', dept: m.dept || '', human: true, me: isMe, room: rid,
         hair: m.hair || HAIR[h % HAIR.length], skin: m.skin || SKIN[(h >> 3) % SKIN.length], suit: m.suit || (isMe ? '#E3C98A' : SUIT[(h >> 5) % SUIT.length]), beard: m.beard != null ? !!m.beard : !!(h & 1),
         x: seats[i][0], y: seats[i][1], home: seats[i] });
       staff.push(p);
@@ -705,8 +711,12 @@ function liveStop() {
   liveRef = null; liveMine = null; const keys = Object.keys(liveRecs); liveRecs = {}; liveSeen = {}; keys.forEach(liveApply);
 }
 // my own position: sent when I moved (max 4 a second) or as a heartbeat every 25 s
+let liveClosedOff = false;
 function liveSend(t) {
-  if (!liveMine || document.hidden) return; const me = staff.find((p) => p.me); if (!me) return;
+  if (!liveMine || document.hidden) return;
+  // p287: after 5:30 PM everyone except Irwin (Super Admin) is signed off from the office: my live record goes away
+  if (officeClosed() && !isSuperNow()) { if (!liveClosedOff) { liveClosedOff = true; try { liveMine.remove(); } catch (_) {} log(qatarDay() === 5 ? 'Friday is the day off: the office is closed. You are still signed in to the app.' : 'The office closed at 5:30 PM. You are still signed in to the app, but not shown in the office (Irwin only after hours).'); } return; }
+  liveClosedOff = false; const me = staff.find((p) => p.me); if (!me) return;
   const hid = me.hidden || me.inside === false ? 1 : 0, dist = Math.hypot(me.x - liveLast.x, me.y - liveLast.y), walk = dist > .02 ? 1 : 0;
   const look = (window.ibaOfficeMyLook && window.ibaOfficeMyLook()) || '', seatId = (window.ibaOfficeMySeat && window.ibaOfficeMySeat()) || '';
   const loft = window.ibaOfficeReal?.api?.()?.loftLive?.();
@@ -731,7 +741,8 @@ function liveSend(t) {
 }
 function liveFind(k, r) { const n = norm(r && r.n); return staff.find((p) => !p.me && liveKeyOf(p.key) === k) || (n ? staff.find((p) => !p.me && norm(p.full || p.name) === n) : null); }
 function liveApply(k) {
-  const r = liveRecs[k]; let p = staff.find((q) => q.liveK === k) || liveFind(k, r);
+  let r = liveRecs[k]; let p = staff.find((q) => q.liveK === k) || liveFind(k, r);
+  if (r && officeClosed() && !isIrwinP(p)) r = null; // p287: after 5:30 PM only Irwin is shown live
   if (!r) { // they closed the office: visitors leave through the door, staff go back to their desk (or out if signed off)
     if (!p) return; p.live = null; p.liveK = null;
     if (p.visitor) { p.inside = false; walkOut(p).then(() => { if (p.live) return; const i = staff.indexOf(p); if (i >= 0) staff.splice(i, 1); const j = people.indexOf(p); if (j >= 0) people.splice(j, 1); }); }
@@ -753,11 +764,15 @@ function liveTick(t) {
 let online = null;
 function isOnline(p) { if (p.me || !online) return true; return online.keys.has(String(p.key)) || online.names.has(norm(p.full || p.name)); }
 // patch 141 (martin): everyone who signs in comes in through the entrance door and walks to their desk;
-// signing off = walks out through the door. Office closes at 6:00 PM (Qatar): whoever is still in goes home
-// then, so after 6 no one is in the office (until 6:00 AM). All times shown as 8:30 AM / 5:45 PM.
+// signing off = walks out through the door. Office closes at 5:30 PM (Qatar, p287; was 6:00 PM): whoever is still in goes home
+// then, so after 5:30 only Irwin is in the office (until 6:00 AM). All times shown as 8:30 AM / 5:45 PM.
 const DOOR = [21, 33]; // p178: the main entrance in the middle of the south wall (Reception)
 function qatarMin() { try { const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Qatar', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date()); return (+p.find((x) => x.type === 'hour').value % 24) * 60 + (+p.find((x) => x.type === 'minute').value); } catch (_) { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); } }
-function officeClosed() { const m = qatarMin(); return m >= 18 * 60 || m < 6 * 60; }
+// p287 (martin): the office closes at 5:30 PM (was 6:00 PM). After that everyone except Irwin is signed off from the
+// office automatically (also people who still have it open); Irwin stays in on overtime.
+// Friday is the day off: closed all day. Signing in to the app still works (mobile / desktop); only the office is closed.
+function officeClosed() { const m = qatarMin(); return qatarDay() === 5 || m >= 17 * 60 + 30 || m < 6 * 60; }
+const isIrwinP = (p) => !!p && p.room === 'me' && !p.visitor;
 function awayHides(p) { return !!(p.away && AWAY[p.away.what] && AWAY[p.away.what].hide); }
 // p157 (martin): a taxi drops staff at the entrance / picks them up; Irwin + managers drive their own car (3D view only)
 function ride(p, dir) { try { return (window.ibaOffice3DRide && window.ibaOffice3DRide(p.room, dir)) || 0; } catch (_) { return 0; } }
@@ -775,7 +790,7 @@ function applyPresence(quiet) {
   }
   if (!closed) closedLogged = false;
   staff.forEach((p) => {
-    const on = !!p.live || (isOnline(p) && (!closed || p.me)); // p250: live = in the office now; your own avatar is in while your office is open
+    const on = closed && !p.me && !isIrwinP(p) ? false : !!p.live || (isOnline(p) && (!closed || p.me)); // p287: after 5:30 PM only Irwin stays in // p250: live = in the office now; your own avatar is in while your office is open
     if (p.inside === undefined) {   // first look: people already in stay at their desk; you walk in once a day
       p.inside = on; p.hidden = !on || awayHides(p);
       if (on && p.me && !awayHides(p)) { let seen = ''; try { seen = localStorage.getItem('iba-office-in-v1') || ''; } catch (_) {} if (seen !== todayQ()) { markWalkInToday(); walkIn(p); } }
@@ -855,7 +870,7 @@ function applyLayout(L) {
   ROOMS.forEach((r) => { const m = (L.floors || {})[r.id]; if (m && LAYOUT_FLOORS.includes(m)) r.mat = m; else delete r.mat; });
   // seats: a work chair belongs to the room it stands in (when people sit in that room), else to the room it came from
   const by = {}; CHAIRS.forEach((c) => { if (!c.seat) return; const here = roomAtTile(c.x, c.y); const rid = here && SEATS[here.id] ? here.id : c.seat[0]; if (!SEATS[rid]) return; c.seat = [rid, c.seat[1] == null ? 999 : c.seat[1]]; (by[rid] = by[rid] || []).push(c); });
-  Object.keys(SEATS).forEach((rid) => { SEATS[rid].length = 0; (by[rid] || []).sort((a, b) => a.seat[1] - b.seat[1]).forEach((c) => SEATS[rid].push([c.x, c.y, c.dir || 'S'])); });
+  Object.keys(SEATS).forEach((rid) => { if (rid === 'it' && !by[rid]) return; /* p287: layouts saved before IT had desks keep the default */ SEATS[rid].length = 0; (by[rid] || []).sort((a, b) => a.seat[1] - b.seat[1]).forEach((c) => SEATS[rid].push([c.x, c.y, c.dir || 'S'])); });
   BOTS.forEach((b) => { const c = CHAIRS.find((q) => q.bot === b.name); if (!c) return; const at = b.x === b.home[0] && b.y === b.home[1]; b.home = [c.x, c.y]; b.dir = c.dir; if (at && !b.path.length) { b.x = b.px = c.x; b.y = b.py = c.y; } });
   const spots = (k) => CHAIRS.filter((c) => c.spot === k).map((c) => [c.x, c.y, c.dir]);
   const meet = spots('meet'), sofa = spots('sofa'), pan = spots('pantry');
@@ -3200,9 +3215,12 @@ Q('.iba-off-cmd').addEventListener('submit', async (e) => { e.preventDefault(); 
 Q('#iba-off-in').addEventListener('input', () => { const a = ocApi(); if (a && OC.mode === 'dm' && OC.with) a.typing(ocTid()); });
 // ---------- setup (people in rooms) ----------
 const CFG_PATH = 'system_settings/office_v1';
-const ROOM_SETUP = ['me', 'md', 'coo', 'pd', 'fin', 'hr', 'hrd', 'acc', 'log', 'rec', 'site', 'wh', 'spA', 'spB'];
+// p287 (martin): Setup also has IT room and Draftsman (Draftsman shares the Site room desks in the classic office,
+// in the Loft they sit in the DRAFTSMAN cubicles)
+const ROOM_SETUP = ['me', 'md', 'coo', 'pd', 'fin', 'hr', 'hrd', 'acc', 'log', 'rec', 'site', 'draft', 'wh', 'it', 'spA', 'spB'];
+const setupSeats = (id) => SEATS[id === 'draft' ? 'site' : id] || [];
 const BASE_NAMES = {}; ROOMS.forEach((r) => { BASE_NAMES[r.id] = r.name; });
-const FIXED_ROOM_NAMES={meet:'Boardroom',rec:'Reception',me:'IRWIN',md:'Managing Director',spA:'MEP Manager',fin:'Finance Manager',coo:'COO office',pd:'Project Director',hr:'Procurement',hrd:'HR',acc:'Accounts',site:'Site room',break:'Lounge',spB:'Architect & Designer'};
+const FIXED_ROOM_NAMES={draft:'Draftsman',it:'IT room',meet:'Boardroom',rec:'Reception',me:'IRWIN',md:'Managing Director',spA:'MEP Manager',fin:'Finance Manager',coo:'COO office',pd:'Project Director',hr:'Procurement',hrd:'HR',acc:'Accounts',site:'Site room',break:'Lounge',spB:'Architect & Designer'};
 function applyNames(){const n=(cfg&&cfg.names)||{};ROOMS.forEach((r)=>{r.name=FIXED_ROOM_NAMES[r.id]||n[r.id]||BASE_NAMES[r.id]||'';});}
 
 async function loadCfg() {
@@ -3217,7 +3235,7 @@ function openSetup() {
   const rooms = (cfg && cfg.rooms) || {};
   Q('.iba-off-pop h3').textContent = 'Office setup';
   Q('.iba-off-pop p').textContent = 'Put people in rooms, pick a suit colour, and rename a room (Office A / Office B are spare rooms for a new department). Same-name users stay separate (picked by their user record). Saved for the office only.';
-  Q('.iba-off-popb').innerHTML = ROOM_SETUP.map((id) => { const label = id === 'me' ? 'Your office' : (FIXED_ROOM_NAMES[id] || (cfg.names || {})[id] || BASE_NAMES[id] || 'Support / expansion'); return `<div class="iba-off-room" data-room="${id}"><h4>${id === 'me' ? 'Your office' : `<input class="iba-off-rname" value="${esc(label)}" aria-label="Room name" maxlength="28">`} <small>${(SEATS[id] || []).length} desks</small></h4><div class="iba-off-ppl">${(rooms[id] || []).map((m) => pplRow(m)).join('')}</div><div class="iba-off-add"><select aria-label="Add a person to ${esc(label)}"><option value="">+ Add person…</option>${opts}</select></div></div>`; }).join('')
+  Q('.iba-off-popb').innerHTML = ROOM_SETUP.map((id) => { const label = id === 'me' ? 'Your office' : (FIXED_ROOM_NAMES[id] || (cfg.names || {})[id] || BASE_NAMES[id] || 'Support / expansion'); return `<div class="iba-off-room" data-room="${id}"><h4>${id === 'me' ? 'Your office' : `<input class="iba-off-rname" value="${esc(label)}" aria-label="Room name" maxlength="28">`} <small>${id === 'draft' ? 'shares the Site room desks' : setupSeats(id).length + ' desks'}</small></h4><div class="iba-off-ppl">${(rooms[id] || []).map((m) => pplRow(m)).join('')}</div><div class="iba-off-add"><select aria-label="Add a person to ${esc(label)}"><option value="">+ Add person…</option>${opts}</select></div></div>`; }).join('')
     + '<div class="iba-off-actions"><button type="button" class="iba-off-save">Save</button><button type="button" class="iba-off-reset">Reset to suggested</button></div>';
   Q('.iba-off-pop').hidden = false;
 }
@@ -3225,7 +3243,7 @@ function pplRow(m) { const h = hash(m.name || m.key); const suit = m.suit || SUI
   return `<div class="iba-off-p" data-key="${esc(m.key)}" data-name="${esc(m.name)}"><span>${esc(m.name)}</span><input type="color" value="${esc(suit)}" aria-label="Suit colour"><label><input type="checkbox" ${m.beard ? 'checked' : ''}> beard</label><button type="button" class="iba-off-rm" aria-label="Remove">×</button></div>`; }
 async function saveSetup() {
   const rooms = {};
-  root.querySelectorAll('.iba-off-room').forEach((el) => { const id = el.dataset.room; const max = (SEATS[id] || []).length;
+  root.querySelectorAll('.iba-off-room').forEach((el) => { const id = el.dataset.room; const max = setupSeats(id).length;
     rooms[id] = Array.from(el.querySelectorAll('.iba-off-p')).slice(0, max).map((p) => ({ key: p.dataset.key, name: p.dataset.name, suit: p.querySelector('input[type=color]').value, beard: p.querySelector('input[type=checkbox]').checked })); });
   const names = {}; root.querySelectorAll('.iba-off-room').forEach((el) => { const i = el.querySelector('.iba-off-rname'); if (i && i.value.trim() && i.value.trim() !== BASE_NAMES[el.dataset.room]) names[el.dataset.room] = i.value.trim().slice(0, 28); });
   cfg = { rooms, names }; applyNames(); buildStaff(); applyPresence(true);

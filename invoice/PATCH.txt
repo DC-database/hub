@@ -1,3 +1,11 @@
+18.0.0 patch 287 - 05-Dec-2026
+  - Office hours: the office closes at 5:30 PM (was 6:00 PM) and is closed all Friday (day off). After that everyone
+    except Irwin is signed off from the office automatically, even with the office open on mobile or desktop. They
+    stay signed in to the app. Irwin stays in on overtime.
+  - Office settings > Setup: new IT room and Draftsman groups (Draftsman share the Site room desks in the classic
+    office and sit in the DRAFTSMAN cubicles in the Loft).
+  IRIS note: "Office hours and Setup rooms".
+
 18.0.0 patch 286 - 05-Dec-2026
   Rina auto-collect (martin: Saturday 4 PM entries were not collected):
   - The office works Saturday to Thursday: Rina now collects every day except Friday (was Sunday-Thursday only).
