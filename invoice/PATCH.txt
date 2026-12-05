@@ -1,3 +1,13 @@
+18.0.0 patch 289 - 05-Dec-2026
+  Loft room fixes (martin):
+  - MD room: door moved one glass panel along; the single sofa that blocked it now sits in the lounge corner.
+  - Pantry: the fridge stood inside the toilets wall; shorter counter keeps it inside, water cooler on the side wall,
+    round dining table with 4 chairs instead of the high table + stools.
+  - IRWIN: desk 0.4 m forward so the chair is clear of the drawer; guest chairs moved with it.
+  - Accounts: 2 side by side facing the other 2 (chairs were back to back and people overlapped), frosted divider.
+  - Designer / Architect: 2 desks side by side (Designer, Architect).
+  IRIS note: "Loft office (new)".
+
 18.0.0 patch 288 - 05-Dec-2026
   Loft Print area (martin): the two end partitions and their 2 corner posts are removed; each end now has only a slim
   black name wall saying PRINT.

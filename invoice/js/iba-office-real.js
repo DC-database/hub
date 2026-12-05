@@ -1419,11 +1419,13 @@ function furnishLoft() {
   // p283: the HR door moved to the staff side (at .52 the HR manager's glass wall at z -1 ran into the middle of it)
   for (const [n, za, zb] of left) { const door = loftDoor([RX, za], [RX, zb], 0, GH, n === 'Game room' ? .18 : n === 'HR' ? .86 : .52); if (za > -10) lwall([LX0, za], [RX, za], 0, GH); doorPlate(n, door, PI / 2, Math.min(1.3, zb - za - .5)); }
   // Accounts: 4 desks (2 x 2) + filing
-  workstation(X(-13.3, -8.2, 0), 'Accounts 1', { w: 1.4 }); workstation(X(-11.6, -8.2, 0), 'Accounts 2', { w: 1.4, k: 1 });
-  workstation(X(-13.3, -6.9, PI), 'Accounts 3', { w: 1.4, k: 2 }); workstation(X(-11.6, -6.9, PI), 'Accounts 4', { w: 1.4 });
-  lbox(1.5, .03, .03, M.frosted, -12.45, 1.1, -7.55); shelf(X(-14.75, -8.2, PI / 2), 1.6, 2.0, .38);
+  // p289 (martin): 2 side by side, facing the other 2 across the desks (the chairs were back to back, people overlapped)
+  workstation(X(-13.3, -8.0, PI), 'Accounts 1', { w: 1.4 }); workstation(X(-11.6, -8.0, PI), 'Accounts 2', { w: 1.4, k: 1 });
+  workstation(X(-13.3, -7.2, 0), 'Accounts 3', { w: 1.4, k: 2 }); workstation(X(-11.6, -7.2, 0), 'Accounts 4', { w: 1.4 });
+  lbox(3.1, .35, .03, M.frosted, -12.45, .76, -7.6); shelf(X(-14.75, -8.2, PI / 2), 1.6, 2.0, .38);
   // Designer / Architect: one person + plan table
-  workstation(X(-12.2, -4.6, 0), 'Designer', { w: 1.6, two: true, lamp: true }); planTable(X(-14.2, -4.75, PI / 2));
+  // p289 (martin): 2 desks side by side (Designer + Architect)
+  workstation(X(-13.5, -4.7, 0), 'Designer', { w: 1.5, two: true, lamp: true }); workstation(X(-11.8, -4.7, 0), 'Architect', { w: 1.5, k: 1, two: true });
   // HR: manager glass office (z -3.5..-1) + 3 staff side by side
   loftDoor([LX0, -1], [RX, -1], 0, GH, .81); workstation(X(-12.6, -2.85, PI), 'HR Manager', { exec: true, lamp: true }); for (const sx of [-.4, .4]) guestChair(X(-12.6 + sx, -1.55, PI), M.fabricBlue);
   [-13.6, -12.3, -11.0].forEach((x, i) => workstation(X(x, .4, PI), 'HR ' + (i + 1), { w: 1.2, k: i }));
@@ -1459,8 +1461,10 @@ function furnishLoft() {
   });
   loftPantryDoor.userData.entry = pantryEntry.mid;
   loftPantryDoor.userData.travel = doorWidth + .04;
-  pantryCounter(X(5.75, -9.55), 3.2); waterCooler(X(7.1, -9.5)); doorPlate('Pantry', pantryEntry, 0, 1.0);
-  { const b = X(5.6, -5.6); b.box(2.0, 1.0, .7, M.white, 0, 0, 0, .02); b.box(2.2, .05, .9, M.walnut, 0, 1.0, 0, .01); for (const sx of [-.5, .5]) stool(b.at(sx, 0, .75)); }
+  // p289 (martin): the fridge stood inside the toilets wall (x 7.73 > 7.5): shorter counter so the fridge is inside the
+  // Pantry, water cooler on the side wall; round dining table with 4 chairs instead of the high table + stools
+  pantryCounter(X(5.2, -9.55), 2.4); waterCooler(X(7.22, -8.3, -PI / 2)); doorPlate('Pantry', pantryEntry, 0, 1.0);
+  roundTable(5.75, -6.4, .6, 4, M.leather); loftObstacle(X(5.75, -6.4), 1.3, 1.3);
   lglass([7.5, BZ0], [7.5, BZ1], 0, GH, 1.25, pantryGlass); const wcDoor = loftDoor([7.5, BZ1], [10, BZ1], 0, GH, .5, true); lwall([10, BZ0], [10, BZ1], 0, GH); doorPlate('Toilets', wcDoor, 0, .9);
   lwall([8.75, BZ0], [8.75, -6.5], 0, 2.1, M.cubicle, .05); wcPan(X(8.1, -9.4)); wcPan(X(9.4, -9.4)); basin(X(8.1, -4.25, PI)); basin(X(9.4, -4.25, PI));
   // IRWIN (back right, bigger): desk, drawers, printer, sofa, TV, the two robot displays, IRIS beside the desk
@@ -1468,10 +1472,10 @@ function furnishLoft() {
   // p284 (martin's diagram): desk at the back facing the door, Irwin between desk and a long drawer on the back wall,
   // 2 guest chairs in front, plant + printer in the corner by the toilets wall, IRIS in the back window corner,
   // 3-seat sofa along the door wall, the 2 robot displays along the window
-  const irwinDesk = X(11.9, -8.4, PI);
+  const irwinDesk = X(11.9, -8.0, PI) /* p289 (martin): .4 m forward, chair clear of the drawer */;
   workstation(irwinDesk, 'IRWIN', { exec: true, two: true, lamp: true, w: 2.1, k: 1 });
   loftObstacle(irwinDesk, 2.1, .85);
-  for (const gx of [11.3, 12.5]) { guestChair(X(gx, -7.35, PI), M.fabricBlue); loftObstacle(X(gx, -7.35), .55, .55); }
+  for (const gx of [11.3, 12.5]) { guestChair(X(gx, -6.9, PI), M.fabricBlue); loftObstacle(X(gx, -6.9), .55, .55); }
   irwinPrinter = X(10.45, -9.4, PI / 2); printerBox(irwinPrinter); loftObstacle(irwinPrinter, .7, .6);
   irwinDrawer = X(12.1, -9.74, 0); irwinDrawer.box(2.0, .65, .48, M.walnut, 0, 0, 0, .02); for (const y of [.05, .27]) for (const dx of [-.5, .5]) { irwinDrawer.box(.94, .19, .04, M.batten, dx, y, .245, .01); irwinDrawer.box(.24, .028, .04, M.chrome, dx, y + .11, .27, .006); }
   loftObstacle(irwinDrawer, 2.0, .48);
@@ -1504,7 +1508,7 @@ function furnishLoft() {
   const U = LMZ, UH = LHT - LMZ, CX = -9.5, OF = -5.4;
   doorPlate('COO', loftDoor([CX, -10], [CX, -5], U, LHT, .76), PI / 2, .9); lwall([LX0, -5], [CX, -5], U, UH);
   workstation(XU(-12.6, -7.6, -PI / 2), 'COO', { exec: true, lamp: true, two: true }); for (const sz of [-.4, .4]) guestChair(XU(-11.3, -7.6 + sz, -PI / 2), M.leather); credenza(XU(-14.75, -7.6, PI / 2), 1.6);
-  doorPlate('Managing Director', loftDoor([CX, -5], [CX, 10], U, LHT, .49), PI / 2, 1.4);
+  doorPlate('Managing Director', loftDoor([CX, -5], [CX, 10], U, LHT, .4), PI / 2, 1.4); // p289 (martin): door one panel along, clear of the lounge
   const privateEntry = loftDoor([-13.4, -5], [-13.4, -3.4], U, LHT - .2, .5, true);
   lwall([LX0, -3.4], [-13.4, -3.4], U, UH - .2);
   const privateWidth = privateEntry.right[1] - privateEntry.left[1] - .04;
@@ -1525,7 +1529,7 @@ function furnishLoft() {
   wcPan(XU(-14.6, -3.75, PI / 2)); basin(XU(-14.6, -4.78, 0)); // p283: single wash basin, both clear of the door swing
   { const t = XU(-11.9, -1.2); /* p283 (martin): back in the open space between the lounge and the private WC */ loftObstacle(t, 2.8, 1.2); t.box(2.8, .06, 1.2, M.walnut, 0, .72, 0, .02); t.box(1.8, .72, .4, M.metalDark); for (let i = 0; i < 3; i++) { const dx = -.9 + i * .9; officeChair(t.at(dx, 0, -.85, 0), true); officeChair(t.at(dx, 0, .85, PI), true); } }
   tvUnit(XU(-14.65, -1.2, PI / 2), 2.2);
-  rug(XU(-12.3, 2.6), 3.4, 2.6); sofa(XU(-12.2, 4.3, PI), 2.4, M.leather); sofa(XU(-14.3, 2.6, PI / 2), 1.7, M.leather); armchair(XU(-10.4, 2.6, -PI / 2), M.leather); coffeeTable(XU(-12.3, 2.6), false);
+  rug(XU(-12.3, 2.6), 3.4, 2.6); sofa(XU(-12.2, 4.3, PI), 2.4, M.leather); sofa(XU(-14.3, 2.6, PI / 2), 1.7, M.leather); armchair(XU(-13.6, .95, .68), M.leather); /* p289 (martin): single sofa out of the door way, in the corner by the long sofa, facing the coffee table */ coffeeTable(XU(-12.3, 2.6), false);
   workstation(XU(-12.6, 8.35, -PI / 2), 'Managing Director', { exec: true, lamp: true, two: true, w: 2.0 }); for (const sz of [-.45, .45]) guestChair(XU(-11.2, 8.35 + sz, -PI / 2), M.leather); credenza(XU(-14.75, 8.35, PI / 2), 1.8);
   sofa(XU(-5.8, -9.4, 0), 2.4, M.fabric); coffeeTable(XU(-5.8, -8.4), false); lplate('Executive floor', -5.8, U + 2.0, LZ0 + .02, 0, 1.6);
   doorPlate('Exclusive meeting', loftDoor([-3.5, OF], [2.5, OF], U, LHT, .2), 0, 1.3); lglass([-3.5, LZ0], [-3.5, OF], U, LHT, 1.53); lglass([2.5, LZ0], [2.5, OF], U, LHT, 1.53);
