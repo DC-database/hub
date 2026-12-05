@@ -1,3 +1,7 @@
+18.0.0 patch 292 - 05-Dec-2026
+1. Click either Loft basketball cabinet to play. Aim and set power, shoot, and see baskets, shot count, and score.
+2. Irwin’s Loft desk uses the supplied 3D computer. Clicking the computer opens the existing Invoice System work monitor.
+
 18.0.0 patch 291 - 05-Dec-2026
 1. Reception collection, approved routing checks, and ESN queue checks run in the signed-in Invoice System with AI Office closed.
 2. One daily PO pull-out list closes after the 4:30 PM Qatar collection. Deduplicated active POs print to THE NEW BLACK in one job with date, vendor, site, and invoice references.

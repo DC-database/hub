@@ -882,3 +882,26 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 
 #iba-office-iris-workspace .iris-image-preview{display:block;object-fit:contain;min-height:0;max-width:100%;width:100%;flex:1}
 #iba-office-iris-workspace .iris-document-scan:not([hidden]){margin:8px 0;max-width:420px}
+
+/* Loft basketball arcade */
+#iba-loft-arcade {
+  position: fixed;
+  inset: auto max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) auto;
+  margin: 0;
+  width: min(320px, calc(100vw - 32px));
+  padding: 16px;
+  border: 1px solid #76cbd9;
+  border-radius: 12px;
+  background: #101c28f5;
+  color: #edf8fc;
+  box-shadow: 0 18px 55px #0008;
+}
+#iba-loft-arcade::backdrop { background: #0a111623; }
+#iba-loft-arcade header, #iba-loft-arcade .iba-arcade-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#iba-loft-arcade label { display: grid; grid-template-columns: 1fr auto; margin-top: 12px; color: #d0e6ed; }
+#iba-loft-arcade input { grid-column: 1 / -1; width: 100%; accent-color: #6ce4ef; margin: 8px 0; }
+#iba-loft-arcade button { min-height: 34px; border: 1px solid #456474; border-radius: 7px; color: inherit; background: #1a3040; padding: 4px 12px; }
+#iba-loft-arcade button[data-shoot] { background: #83e7ef; color: #0f252b; font-weight: 700; }
+#iba-loft-arcade button:disabled { opacity: .55; }
+#iba-loft-arcade output { display: block; color: #8ee6f0; margin-top: 8px; }
+#iba-loft-arcade [data-arcade-result] { margin: 10px 0 0; min-height: 1.4em; color: #d0e6ed; }

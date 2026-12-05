@@ -805,8 +805,12 @@ function workstation(xf, who, opts = {}) {
   const exec = !!opts.exec, w = opts.w || (exec ? 1.9 : 1.5), d = exec ? .85 : .72;
   desk(xf, w, d, exec);
   const front = xf.at(0, 0, d / 2 - .25);
-  monitor(front.at(opts.two ? -.3 : 0, 0, -.1), opts.k || 0, .56, who); if (opts.two) monitor(front.at(.32, 0, -.1, -.25), (opts.k || 0) + 1, .5, who);
-  keyboard(xf.at(0, 0, d / 2 - .12 - .1 + .14));
+  const computer = () => {
+    monitor(front.at(opts.two ? -.3 : 0, 0, -.1), opts.k || 0, .56, who); if (opts.two) monitor(front.at(.32, 0, -.1, -.25), (opts.k || 0) + 1, .5, who);
+    keyboard(xf.at(0, 0, d / 2 - .12 - .1 + .14));
+  };
+  if (opts.customComputer) buildIrwinComputer(xf, intoGroup(computer));
+  else computer();
   papers(xf.at(-w / 2 + .3, 0, .05), 3);
   if (opts.lamp) deskLamp(xf, w / 2 - .18, -d / 2 + .18);
   if (opts.plant) smallPlant(xf.at(-w / 2 + .15, 0, -d / 2 + .15));
@@ -1370,7 +1374,108 @@ function loftScreenTick(t) {
   s.t.needsUpdate = true;
 }
 // ---------------------------------------------------------------- arcade basketball (game room)
-function loftHoops(x, z, col) {
+const loftArcadeHits = [];
+let arcadeModel, arcadeDialog, arcadeShot;
+function loftHoops(x, z, color) {
+  const fallback = intoGroup(() => loftHoopsFallback(x, z, color));
+  const cabinet = { hoop: V(x - .85, 1.75, z), launch: V(x + 1.19, 1.28, z), score: 0, shots: 0 };
+  const hit = new THREE.Mesh(new THREE.BoxGeometry(2.58, 2.62, .90), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.position.set(x, 1.31, z);
+  hit.userData.arcade = cabinet;
+  loftArcadeHits.push(hit); scene.add(hit);
+  loftObstacle(X(x,z), 2.55, .94);
+  arcadeModel ||= new GLTFLoader().loadAsync('models/loft-basketball.glb').then(({ scene: model }) => {
+    const ball = model.getObjectByName('Object_4');
+    const rim = model.getObjectByName('Object_8');
+    model.getObjectByName('Object_12')?.removeFromParent(); // image backdrop is outside the cabinet
+    const shape = new THREE.Box3().setFromObject(model), center = shape.getCenter(new THREE.Vector3());
+    const rimCenter = rim ? new THREE.Box3().setFromObject(rim).getCenter(new THREE.Vector3()) : null;
+    const scale = 2.50 / (shape.max.y - shape.min.y);
+    model.scale.multiplyScalar(scale);
+    model.position.multiplyScalar(scale).addScaledVector(new THREE.Vector3(center.x, shape.min.y, center.z), -scale);
+    const hoop = rimCenter?.sub(new THREE.Vector3(center.x, shape.min.y, center.z)).multiplyScalar(scale);
+    return { model, hoop, material: ball?.material };
+  }).catch(error => { console.warn('Loft basketball model could not load', error); return null; });
+  arcadeModel.then(asset => {
+    if (!asset) return;
+    const display = asset.model.clone(true);
+    display.position.add(V(x,0,z));
+    scene.add(display); fallback.removeFromParent();
+    if (asset.hoop) cabinet.hoop.copy(asset.hoop).add(V(x,0,z));
+    cabinet.material = asset.material;
+  });
+}
+function arcadeUpdateHud(cabinet, text) {
+  if (arcadeDialog?.cabinet !== cabinet) return;
+  arcadeDialog.querySelector('output').textContent = cabinet.score + ' points · ' + cabinet.shots + (cabinet.shots === 1 ? ' shot' : ' shots');
+  arcadeDialog.querySelector('[data-arcade-result]').textContent = text;
+  arcadeDialog.querySelector('[data-shoot]').disabled = !!arcadeShot;
+}
+function shootArcade(cabinet, aim, power) {
+  if (arcadeShot) return;
+  const from = cabinet.launch.clone(), rim = cabinet.hoop, duration = .85, gravity = 9.8;
+  const factor = power / 70;
+  const speed = V((rim.x - from.x) / duration * factor,
+    ((rim.y - from.y) / duration + gravity * duration / 2) * factor,
+    (rim.z - from.z) / duration + Math.tan(aim * PI / 180) * 2.5);
+  const material = cabinet.material || M.rackOrange;
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(.105, 20, 14), material);
+  ball.position.copy(from);
+  scene.add(ball);
+  arcadeShot = { cabinet, ball, from, speed, gravity, time: 0, startY: from.y, crossed: false, made: false };
+  cabinet.shots++;
+  arcadeUpdateHud(cabinet, 'Ball in the air');
+}
+function arcadeTick(dt) {
+  if (!arcadeShot) return;
+  const shot = arcadeShot, rim = shot.cabinet.hoop;
+  const t0 = shot.time;
+  shot.time += dt;
+  const p = shot.ball.position, t = shot.time;
+  p.copy(shot.from).addScaledVector(shot.speed, t);
+  p.y -= .5 * shot.gravity * t * t;
+  shot.ball.rotation.z -= 8 * dt;
+  if (!shot.crossed && shot.startY >= rim.y && p.y < rim.y) {
+    shot.crossed = true;
+    const cross = THREE.MathUtils.lerp(t0,t,(shot.startY - rim.y)/(shot.startY - p.y));
+    const x = shot.from.x + shot.speed.x * cross, z = shot.from.z + shot.speed.z * cross;
+    if (Math.hypot(x-rim.x,z-rim.z) < .085) { shot.made = true; shot.cabinet.score += 2; }
+  }
+  shot.startY = p.y;
+  if (p.y > .22 && t < 2.4) return;
+  shot.ball.removeFromParent(); shot.ball.geometry.dispose();
+  arcadeShot = null;
+  arcadeUpdateHud(shot.cabinet, shot.made ? 'Basket! +2 points' : 'Missed. Adjust your aim or power.');
+}
+function openLoftArcade(cabinet) {
+  if (arcadeDialog?.open) return;
+  clearWalkingKeys();
+  const office = document.getElementById('iba-office');
+  const dialog = document.createElement('dialog');
+  dialog.id = 'iba-loft-arcade';
+  dialog.cabinet = cabinet;
+  dialog.setAttribute('aria-label', 'Basketball arcade');
+  dialog.innerHTML = '<header><strong>Basketball arcade</strong><form method="dialog"><button aria-label="Close basketball">×</button></form></header>' +
+    '<output aria-live="polite"></output><label>Aim <span data-aim-value>0°</span><input data-aim type="range" min="-15" max="15" value="0"></label>' +
+    '<label>Power <span data-power-value>65%</span><input data-power type="range" min="40" max="100" value="65"></label>' +
+    '<div class="iba-arcade-actions"><button type="button" data-shoot>Shoot</button><button type="button" data-reset>Reset score</button></div><p data-arcade-result aria-live="polite"></p>';
+  const aim = dialog.querySelector('[data-aim]'), power = dialog.querySelector('[data-power]');
+  aim.oninput = () => { dialog.querySelector('[data-aim-value]').textContent = aim.value + '°'; };
+  power.oninput = () => { dialog.querySelector('[data-power-value]').textContent = power.value + '%'; };
+  dialog.querySelector('[data-shoot]').onclick = () => shootArcade(cabinet, Number(aim.value), Number(power.value));
+  dialog.querySelector('[data-reset]').onclick = () => {
+    if (arcadeShot) return;
+    cabinet.score = cabinet.shots = 0;
+    arcadeUpdateHud(cabinet, 'Score reset');
+  };
+  dialog.onclose = () => { dialog.remove(); if (arcadeDialog === dialog) arcadeDialog = null; };
+  office.append(dialog);
+  arcadeDialog = dialog;
+  goView('game');
+  dialog.showModal();
+  arcadeUpdateHud(cabinet, 'Adjust your aim and power, then shoot.');
+}
+function loftHoopsFallback(x, z, col) {
   const g = XY(x, 0, z, 0), m = std({ color: col, roughness: .4 }), neon = new THREE.MeshBasicMaterial({ color: 0x40e0ff, toneMapped: false }), score = new THREE.MeshBasicMaterial({ color: 0xff3020, toneMapped: false });
   g.box(2.4, .9, .85, m, 0, 0, 0, .03); g.at(.05, .9, 0).rot(0, 0, .12).box(2.2, .04, .75, M.blackPlastic); g.box(.25, 2.7, .9, m, -1.2, 0, 0, .02); g.box(.05, 1.0, .9, M.white, -1.05, 1.6, 0);
   g.box(.04, .9, .7, M.frosted, -.4, 1.0, .43); g.box(.04, .9, .7, M.frosted, -.4, 1.0, -.43); g.box(.06, .25, .6, score, -1.05, 2.4, 0); g.box(.06, .05, .9, neon, -1.05, 2.72, 0);
@@ -1494,7 +1599,7 @@ function furnishLoft() {
   // 2 guest chairs in front, plant + printer in the corner by the toilets wall, IRIS in the back window corner,
   // 3-seat sofa along the door wall, the 2 robot displays along the window
   const irwinDesk = X(11.9, -8.0, PI) /* p289 (martin): .4 m forward, chair clear of the drawer */;
-  workstation(irwinDesk, 'IRWIN', { exec: true, two: true, lamp: true, w: 2.1, k: 1 });
+  workstation(irwinDesk, 'IRWIN', { exec: true, two: true, lamp: true, w: 2.1, k: 1, customComputer: true });
   loftObstacle(irwinDesk, 2.1, .85);
   for (const gx of [11.3, 12.5]) { guestChair(X(gx, -6.9, PI), M.fabricBlue); loftObstacle(X(gx, -6.9), .55, .55); }
   irwinPrinter = X(10.45, -9.4, PI / 2); printerBox(irwinPrinter); loftObstacle(irwinPrinter, .7, .6);
@@ -3330,6 +3435,35 @@ function toggleArmourCue() {
   cue.addEventListener('error', failed, { once: true });
   cue.play().catch(failed);
 }
+function buildIrwinComputer(xf, fallback) {
+  const fallbackHits = deskMonitorHits.filter(hit => hit.userData.monitorOwner === 'IRWIN');
+  new GLTFLoader().load('models/irwin-desk-computer.glb', ({ scene: model }) => {
+    // The source includes its own tabletop and legs. Keep the computer equipment on the existing Loft desk.
+    for (const name of ['Object_5', 'Object_7', 'Object_9', 'Object_25', 'Object_27']) model.getObjectByName(name)?.removeFromParent();
+    const bounds = new THREE.Box3().setFromObject(model), size = bounds.getSize(new THREE.Vector3());
+    if (size.x <= 0 || size.y <= 0 || !Number.isFinite(size.x)) return;
+    const center = bounds.getCenter(new THREE.Vector3()), scale = 1.20 / size.x;
+    const group = new THREE.Group();
+    group.matrixAutoUpdate = false; group.matrix.copy(xf.m);
+    model.scale.multiplyScalar(scale);
+    model.position.multiplyScalar(scale).addScaledVector(new THREE.Vector3(center.x, bounds.min.y, center.z), -scale);
+    model.position.y += .766;
+    model.traverse(object => { if (object.isMesh) object.castShadow = true; });
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(1.22, size.y * scale, size.z * scale + .04), new THREE.MeshBasicMaterial({ visible: false }));
+    hit.position.set(0, .766 + size.y * scale / 2, 0);
+    hit.userData.monitorOwner = 'IRWIN';
+    hit.userData.monitorPosition = xf.world(0, 0, 0);
+    group.add(model, hit);
+    scene.add(group);
+    fallback.removeFromParent();
+    for (const old of fallbackHits) {
+      const index = deskMonitorHits.indexOf(old);
+      if (index >= 0) deskMonitorHits.splice(index, 1);
+      old.removeFromParent();
+    }
+    deskMonitorHits.push(hit);
+  }, undefined, error => console.warn('Irwin desk computer could not load', error));
+}
 function buildIrwinOfficeRobot(xf) {
   const targetScene = scene;
   new GLTFLoader().load('models/office-robot-display.glb', ({ scene: model }) => {
@@ -3587,7 +3721,7 @@ function showFloorMarker(event) {
   floorMarkerTimer = setTimeout(() => { floorMarker.hidden = true; }, 850);
 }
 function hitsAt(e) { const r = canvas.getBoundingClientRect(); pick.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
-  const objs = [...people.filter((p) => p.root.visible).map((p) => p.hit), robot && robot.hit, informationAttendant?.hit, irisHit, armourHit, ...loftTravelHits, ...deskMonitorHits, ...cabHits].filter(Boolean); return pick.intersectObjects(objs, false); }
+  const objs = [...people.filter((p) => p.root.visible).map((p) => p.hit), robot && robot.hit, informationAttendant?.hit, irisHit, armourHit, ...loftTravelHits, ...loftArcadeHits, ...deskMonitorHits, ...cabHits].filter(Boolean); return pick.intersectObjects(objs, false); }
 function ownsMonitor(monitor) {
   const me = myRealAvatar();
   if (!me || !monitor.monitorOwner) return false;
@@ -3628,6 +3762,7 @@ function onPick(e, wheel = false) {
     }
   }
   if (!h) return false; const u = h.object.userData;
+  if (u.arcade && !wheel) { openLoftArcade(u.arcade); return true; }
   if (u.loftTravel && !wheel) { startLoftTrip(u.loftTravel); return true; }
   if (u.monitorOwner) {
     if (!wheel && ownsMonitor(u)) {
@@ -3885,7 +4020,7 @@ function frame(t, state) {
   if (LOFT && !manual) stepLoftTrip(dt);
   stepPeople(dt, manual || (!LOFT && stepClickWalk(dt))); stepCabs(); liveNumbers(tAcc);
   if (todPick === 'now' && tAcc > nowCheck) { nowCheck = tAcc + 60; const k = todNowDoha(); if (k !== todKey) setTod(k); }
-  cuteTick(tAcc); wowTick(dt, tAcc); todTick(dt); rbTick(dt); jukeTick(dt, tAcc);
+  cuteTick(tAcc); wowTick(dt, tAcc); todTick(dt); rbTick(dt); jukeTick(dt, tAcc); arcadeTick(dt);
   irisOrb.position.y = IRIS_POSITION.y + Math.sin(tAcc * 1.2) * .035;
   if (LOFT) {
     loftScreenTick(tAcc);
@@ -3948,7 +4083,7 @@ function frame(t, state) {
   if (walkingView) followMyAvatar(dt); else controls.update();
   composer.render(); updateLabs();
 }
-return { loftLive: () => LOFT && loftPosition ? { x: loftPosition.x, y: loftPosition.y, z: loftPosition.z, walking: loftWalking } : null, dispose: () => { try { RB.mixers.clear(); renderer.dispose(); renderer.forceContextLoss?.(); } catch (_) {} canvas.remove(); labelsEl.remove(); }, loft: LOFT, sitAt: (x, z) => { const me = myRealAvatar(); let best = null, bd = 1e9; for (const t of interactionTargets) { if (t.kind !== 'seat') continue; const w = t.xf.world(0, 0, 0), d = (w.x - x) ** 2 + (w.z - z) ** 2; if (d < bd) { bd = d; best = t; } } if (!me || !best) return null; const w = best.xf.world(0, 0, .6); me.x = w.x - .5 + BX; me.y = w.z - .5 + BZ; me.path = []; interaction = { me, target: best, until: tAcc + 9999 }; return [w.x, w.z]; }, cam: (t, c) => { fly = null; controls.target.set(...t); camera.position.set(...c); controls.update(); }, rbInfo: () => people.filter((p) => p.rb).map((p) => [p.name, p.rb, p.rbCur, +p.root.position.x.toFixed(2), +p.root.position.z.toFixed(2)]), dbg: () => [...ACT.entries()].slice(0, 40).map(([ap, a]) => [ap.name, ap.room, ap.x, ap.y, a.mode, a.seat && a.seat.room, (G.chairs || []).filter((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y)).length, (ap.path || []).length]), start, frame, resize, openRealBuild, closeRealBuild, blocksRealFurniture, profilePortrait, editProfile, canvas, labels: labelsEl, goView: (k, now) => { goView(k); if (now && fly) fly.k = .999; }, exitWalkingView: () => { if (walkingView) setWalkingView(false); }, fps: () => FPS, setQuality, quality: () => quality, rebuildNames: () => { buildRoomLabels(); }, setTod: (k) => { todPick = k; setTod(k === 'now' ? todNowDoha() : k, true); todUI(); } };
+return { loftLive: () => LOFT && loftPosition ? { x: loftPosition.x, y: loftPosition.y, z: loftPosition.z, walking: loftWalking } : null, dispose: () => { if (arcadeDialog?.open) arcadeDialog.close(); try { RB.mixers.clear(); renderer.dispose(); renderer.forceContextLoss?.(); } catch (_) {} canvas.remove(); labelsEl.remove(); }, loft: LOFT, sitAt: (x, z) => { const me = myRealAvatar(); let best = null, bd = 1e9; for (const t of interactionTargets) { if (t.kind !== 'seat') continue; const w = t.xf.world(0, 0, 0), d = (w.x - x) ** 2 + (w.z - z) ** 2; if (d < bd) { bd = d; best = t; } } if (!me || !best) return null; const w = best.xf.world(0, 0, .6); me.x = w.x - .5 + BX; me.y = w.z - .5 + BZ; me.path = []; interaction = { me, target: best, until: tAcc + 9999 }; return [w.x, w.z]; }, cam: (t, c) => { fly = null; controls.target.set(...t); camera.position.set(...c); controls.update(); }, rbInfo: () => people.filter((p) => p.rb).map((p) => [p.name, p.rb, p.rbCur, +p.root.position.x.toFixed(2), +p.root.position.z.toFixed(2)]), dbg: () => [...ACT.entries()].slice(0, 40).map(([ap, a]) => [ap.name, ap.room, ap.x, ap.y, a.mode, a.seat && a.seat.room, (G.chairs || []).filter((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y)).length, (ap.path || []).length]), start, frame, resize, openRealBuild, closeRealBuild, blocksRealFurniture, profilePortrait, editProfile, canvas, labels: labelsEl, goView: (k, now) => { goView(k); if (now && fly) fly.k = .999; }, exitWalkingView: () => { if (walkingView) setWalkingView(false); }, fps: () => FPS, setQuality, quality: () => quality, rebuildNames: () => { buildRoomLabels(); }, setTod: (k) => { todPick = k; setTod(k === 'now' ? todNowDoha() : k, true); todUI(); } };
 }
 
 // ---------------------------------------------------------------- switch between the realistic office and the classic drawing
