@@ -1474,10 +1474,16 @@ function furnishLoft() {
   // p283 (martin's sketch): the 2 extra Warehouse desks p282 put against the window are now 2 cubicles on the block's
   // front end wall (A aisle side, B window side), facing the front. 1.8 m columns, block moved back: walkways both ends.
   loftCubeBlock(11.2, 2.4, PI / 2, [['WAREHOUSE', 1], ['LOGISTICS', 1], ['DOCUMENT CONTROL', 2], ['PRINT & PAPER', 1]], 1.8, { name: 'WAREHOUSE', depth: 1.8 });
-  { const d = X(-3, 7.6, PI); loftObstacle(d, 3.8, .9); d.box(3.6, 1.05, .7, M.white, 0, 0, 0, .02); d.box(3.8, .05, .9, M.whiteMarble, 0, 1.05, .03); d.box(3.5, .02, .02, M.led, 0, .05, -.36);
-    monitor(d.at(-.6, -.025, -.12), 0); monitor(d.at(.6, -.025, -.12), 2, .5);
-    const c1 = X(-3.6, 6.7, 0); officeChair(c1); SEATS.push({ xf: c1, who: 'Hafiz', pose: 'type' });
-    lplate('Reception', -3, 1.6, 8.0, PI, 1.4); }
+  // p284 (martin): a proper reception desk: high counter + marble ledge for visitors, desk-height work top behind it
+  // with 2 PCs (screens were sitting at floor level inside the old block), 2 chairs (Hafiz + Rina)
+  { const d = X(-3, 7.6, PI); loftObstacle(d, 3.9, 1.0);
+    d.box(3.8, 1.1, .12, M.white, 0, 0, -.38, .02); d.box(3.9, .05, .4, M.whiteMarble, 0, 1.1, -.4); d.box(3.7, .02, .02, M.led, 0, .05, -.45);
+    d.box(3.6, .04, .75, M.white, 0, .72, .05, .01); for (const sx of [-1, 1]) { d.box(.06, .72, .75, M.white, sx * 1.8, 0, .05); d.box(.2, .42, .45, M.blackPlastic, sx * 1.4, 0, .1, .01); }
+    for (const [sx, k] of [[-.8, 0], [.8, 2]]) { monitor(d.at(sx, 0, -.12), k); keyboard(d.at(sx, 0, .18)); }
+    papers(d.at(0, 0, 0), 2);
+    const c1 = X(-3.8, 6.75, 0); officeChair(c1); SEATS.push({ xf: c1, who: 'Hafiz', pose: 'type' });
+    const c2 = X(-2.2, 6.75, 0); officeChair(c2); SEATS.push({ xf: c2, who: 'Rina', pose: 'type' });
+    lplate('Reception', -3, .42, 8.05, 0, 1.4); }
   // p283 (martin): Reception is open again (p282's glass box removed); the building has a real front door instead
   // breakout lounge at the front + the jukebox
   rug(X(4.2, 7.3), 4.0, 2.6); sofa(X(4.2, 9.2, PI), 3.0, M.fabricBlue); sofa(X(1.0, 7.3, PI / 2), 2.0, M.fabric); sofa(X(7.4, 7.3, -PI / 2), 2.0, M.fabric); coffeeTable(X(4.2, 7.3), true, .55);
