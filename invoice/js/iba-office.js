@@ -709,10 +709,22 @@ function liveSend(t) {
   if (!liveMine || document.hidden) return; const me = staff.find((p) => p.me); if (!me) return;
   const hid = me.hidden || me.inside === false ? 1 : 0, dist = Math.hypot(me.x - liveLast.x, me.y - liveLast.y), walk = dist > .02 ? 1 : 0;
   const look = (window.ibaOfficeMyLook && window.ibaOfficeMyLook()) || '', seatId = (window.ibaOfficeMySeat && window.ibaOfficeMySeat()) || '';
-  const due = t - liveLast.at > 25000 || hid !== liveLast.h || look !== liveLast.l || seatId !== liveLast.s || (!walk && liveLast.w === 1) || (dist > .12 && t - liveLast.at > 500) /* p250d: max 2 a second (half the chat database download) */;
+  const loft = window.ibaOfficeReal?.api?.()?.loftLive?.();
+  const lastLoft = liveLast.loft;
+  const loftChanged = !!loft !== !!lastLoft || !!loft && !!lastLoft &&
+    (loft.walking !== lastLoft.walking || t - liveLast.at > 500 &&
+      Math.hypot(loft.x - lastLoft.x, loft.y - lastLoft.y, loft.z - lastLoft.z) > .06);
+  const due = loftChanged || t - liveLast.at > 25000 || hid !== liveLast.h || look !== liveLast.l || seatId !== liveLast.s || (!walk && liveLast.w === 1) || (dist > .12 && t - liveLast.at > 500) /* p250d: max 2 a second (half the chat database download) */;
   if (!due) return;
-  liveLast = { x: me.x, y: me.y, at: t, w: walk, h: hid, l: look, s: seatId };
+  liveLast = { x: me.x, y: me.y, at: t, w: walk, h: hid, l: look, s: seatId, loft };
   const rec = { n: meName(), x: Math.round(me.x * 100) / 100, y: Math.round(me.y * 100) / 100, w: walk, h: hid, at: firebase.database.ServerValue.TIMESTAMP };
+  if (loft) {
+    rec.v = 'loft';
+    rec.lx = Math.round(loft.x * 100) / 100;
+    rec.ly = Math.round(loft.y * 100) / 100;
+    rec.lz = Math.round(loft.z * 100) / 100;
+    rec.lw = loft.walking ? 1 : 0;
+  }
   if (seatId) rec.s = seatId; // p253: the chair / sofa I sit on, so everyone sees me sitting there
   if (look) rec.l = look; // p251: my realistic look, so everyone sees the one I picked
   liveMine.set(rec).catch((e) => { console.warn('Office live: could not send my position', e); });

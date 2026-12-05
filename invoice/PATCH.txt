@@ -1,3 +1,14 @@
+18.0.0 patch 282 - 05-Dec-2026
+1. Loft walking routes around desks, cubicle dividers, sofas, and the reception counter.
+2. Loft movement is broadcast through office presence. Occupied chairs show an immediate message when selected.
+3. Click the stairs or lift in the Loft, or use their toolbar buttons. The lift has clear glazing and opens on the correct side for each floor.
+4. Procurement has a separate clear entry beside the lift. Reception has a sliding glass door.
+5. Two Warehouse cubicles have matching L desks. The Site cubicle is labeled Site DC.
+6. Exterior glass hides only at close desk-level zoom when it blocks the camera. Use Raise blinds or Lower blinds for exterior privacy.
+7. The MD meeting area is farther from the private CR, which has a separate privacy shade.
+8. The IBA Information pod is smaller. IRIS stays in Irwin’s room.
+9. The game room jukebox clears the sofa, the vending machine shows drinks and shelving, and the beanbags have shaped cushions.
+
 18.0.0 patch 281 - 05-Dec-2026
   Review of the Loft patches 277-280 (Claude).
   - Fix: 14 people stood beside their desks in the Loft (MD, COO, Project Director, Finance, Accounts, HR, Reception,

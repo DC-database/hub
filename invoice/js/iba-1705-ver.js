@@ -19,7 +19,7 @@
             '<div class="iba-ver-body"><b class="iba-ver-now">' + esc(label(v)) + '</b>' +
             (v.date ? '<small>Updated ' + esc(v.date) + '</small>' : '') +
             '<p class="iba-ver-msg" data-ver-msg></p>' +
-            '<button type="button" class="secondary-btn settings-audio-btn" data-ver-check><i class="fa-solid fa-rotate"></i> Check now</button></div>';
+            '<button type="button" class="secondary-btn settings-audio-btn" data-ver-check><i class="fa-solid fa-rotate"></i> Check now</button> <a href="PATCH.txt" target="_blank" rel="noopener">Patch notes</a></div>';
     }
     function paint() {
         const sec = document.getElementById('wd-settings');
