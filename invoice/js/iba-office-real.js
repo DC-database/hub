@@ -1291,17 +1291,20 @@ function loftCubeBlock(x, z, ry, sections, CW = 1.9, cap = null) {
   // p283 (martin's sketch): a pair of cubicles on the block's end wall (cap): desk along the end wall (his yellow L),
   // dividers coming out from it (his red lines), open to the front, one each side of the spine
   if (cap) { const x0 = -W2 / 2, D = cap.depth || 1.8;
-    for (const zz of [-CD, 0, CD]) { panel(D, x0 - D / 2, zz, true); g.box(.12, 1.62, .12, M.loftBlack, x0 - D, 0, zz); }
+    // p283 (martin): only the middle divider stays; the outer sides are open (more room to walk), the gold name panel
+    // stands at each outer front corner
+    panel(D, x0 - D / 2, 0, true); g.box(.12, 1.62, .12, M.loftBlack, x0 - D, 0, 0);
     for (const sd of [-1, 1]) { const zc = sd * CD / 2;
       loftObstacle(g.at(x0 - .38, 0, zc), .7, 1.8); g.box(.7, .04, 1.84, M.lightwood, x0 - .38, .72, zc);
-      loftObstacle(g.at(x0 - 1.15, 0, sd * (CD - .36)), .85, .65); g.box(.85, .04, .65, M.lightwood, x0 - 1.15, .72, sd * (CD - .36));
-      g.box(.65, .72, .04, M.loftBlack, x0 - 1.55, 0, sd * (CD - .36));
-      g.at(x0 - 1.15, 0, sd * (CD - .4)).box(.45, .6, .5, M.metalDark, 0, 0, 0, .01);
+      // p283 (martin): the L return now runs along the middle divider (the outer side is open)
+      loftObstacle(g.at(x0 - 1.15, 0, sd * .38), .85, .65); g.box(.85, .04, .65, M.lightwood, x0 - 1.15, .72, sd * .38);
+      g.box(.65, .72, .04, M.loftBlack, x0 - 1.55, 0, sd * .38);
+      g.at(x0 - 1.15, 0, sd * .42).box(.45, .6, .5, M.metalDark, 0, 0, 0, .01);
       monitor(g.at(x0 - .22, 0, zc, -PI / 2), 1, .56); keyboard(g.at(x0 - .52, 0, zc, -PI / 2));
-      const chair = g.at(x0 - 1.15, 0, zc - sd * .1, PI / 2); officeChair(chair); SEATS.push({ xf: chair, who: null, pose: 'type', dept: cap.name });
+      const chair = g.at(x0 - 1.15, 0, zc + sd * .15, PI / 2); officeChair(chair); SEATS.push({ xf: chair, who: null, pose: 'type', dept: cap.name });
       seats.push(chair);
       // tall end panel at the front of the outer divider with the department name (vertical, gold), facing the front
-      const ez = sd * (CD - .35); g.box(.08, 1.55, .7, M.loftBlack, x0 - D, 0, ez);
+      const ez = sd * (CD - .35); g.box(.08, 1.55, .7, M.loftBlack, x0 - D, 0, ez); loftObstacle(g.at(x0 - D, 0, ez), .1, .7);
       const vt = cnv(128, 512, (c2, w, h) => { c2.fillStyle = '#141618'; c2.fillRect(0, 0, w, h); c2.save(); c2.translate(64, 256); c2.rotate(-PI / 2); c2.fillStyle = '#c8a464'; let fs = 78; c2.font = `800 ${fs}px Manrope, Inter, sans-serif`; while (c2.measureText(cap.name).width > 470 && fs > 30) { fs -= 4; c2.font = `800 ${fs}px Manrope, Inter, sans-serif`; } c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText(cap.name, 0, 4); c2.restore(); });
       const tp = new THREE.Mesh(new THREE.PlaneGeometry(.5, 1.25), std({ map: tex(vt), roughness: .5 })); tp.applyMatrix4(g.at(x0 - D - .045, .8, ez, -PI / 2).m); scene.add(tp);
       const gb = new THREE.Mesh(new THREE.SphereGeometry(.17, 16, 12), M.shade); gb.applyMatrix4(g.at(x0 - 1.0, 1.98, zc).m); scene.add(gb); g.cyl(.006, .006, .38, M.loftBlack, x0 - 1.0, 2.12, zc, 4);
