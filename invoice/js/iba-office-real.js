@@ -1125,7 +1125,7 @@ function loftLiftLanding(floor) {
 }
 let loftFloorDialog;
 const basementBounds = { left: -13, right: 14, back: -8, front: 7 };
-const privateLift = { x: 13.15, z: -5.95, half: .62, platform: null };
+const privateLift = { x: 13.82, z: -8.64, half: .62, platform: null };
 let basementRoom = null, viewingBasementLastFrame = false;
 function loftBasementInView() {
   const position = currentLoftPosition();
@@ -1523,9 +1523,30 @@ function loftScreenTick(t) {
 // ---------------------------------------------------------------- arcade basketball (game room)
 const loftArcadeHits = [];
 let arcadeModel, arcadeDialog, arcadeShot;
+function arcadeNet(room, center) {
+  const points = [], segments = 12;
+  const ring = (i, radius, y) => V(Math.cos(i * 2 * PI / segments) * radius, y, Math.sin(i * 2 * PI / segments) * radius);
+  for (let i = 0; i < segments; i++) {
+    points.push(ring(i, .17, 0), ring(i + .5, .126, -.15),
+      ring(i + 1, .17, 0), ring(i + .5, .126, -.15),
+      ring(i + .5, .126, -.15), ring(i, .094, -.3),
+      ring(i + .5, .126, -.15), ring(i + 1, .094, -.3));
+  }
+  const net = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points),
+    new THREE.LineBasicMaterial({ color: 0xf6fafc, toneMapped: false }));
+  const flash = new THREE.Mesh(new THREE.TorusGeometry(.175, .011, 8, 32).rotateX(PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0x69ffb8, toneMapped: false }));
+  flash.visible = false;
+  const group = new THREE.Group();
+  group.position.copy(center);
+  group.add(net, flash);
+  room.add(group);
+  return { group, net, flash };
+}
 function loftHoops(x, z, color, y = 0, room = scene) {
   const fallback = intoGroup(() => loftHoopsFallback(x, z, color, y));
   const cabinet = { hoop: V(x - .85, y + 1.75, z), launch: V(x + 1.19, y + 1.28, z), y, score: 0, shots: 0 };
+  cabinet.feedback = arcadeNet(room, cabinet.hoop);
   const hit = new THREE.Mesh(new THREE.BoxGeometry(2.58, 2.62, .90), new THREE.MeshBasicMaterial({ visible: false }));
   hit.position.set(x, y + 1.31, z);
   hit.userData.arcade = cabinet;
@@ -1534,6 +1555,7 @@ function loftHoops(x, z, color, y = 0, room = scene) {
   arcadeModel ||= new GLTFLoader().loadAsync('models/loft-basketball.glb').then(({ scene: model }) => {
     const ball = model.getObjectByName('Object_4');
     const rim = model.getObjectByName('Object_8');
+    model.getObjectByName('Object_7')?.removeFromParent(); // the animated net replaces the model's static net
     model.getObjectByName('Object_12')?.removeFromParent(); // image backdrop is outside the cabinet
     const shape = new THREE.Box3().setFromObject(model), center = shape.getCenter(new THREE.Vector3());
     const rimCenter = rim ? new THREE.Box3().setFromObject(rim).getCenter(new THREE.Vector3()) : null;
@@ -1549,6 +1571,7 @@ function loftHoops(x, z, color, y = 0, room = scene) {
     display.position.add(V(x,y,z));
     room.add(display); fallback.removeFromParent();
     if (asset.hoop) cabinet.hoop.copy(asset.hoop).add(V(x,y,z));
+    cabinet.feedback.group.position.copy(cabinet.hoop);
     cabinet.launch.z = cabinet.hoop.z;
     cabinet.material = asset.material;
   });
@@ -1556,7 +1579,9 @@ function loftHoops(x, z, color, y = 0, room = scene) {
 function arcadeUpdateHud(cabinet, text) {
   if (arcadeDialog?.cabinet !== cabinet) return;
   arcadeDialog.querySelector('output').textContent = cabinet.score + ' points · ' + cabinet.shots + (cabinet.shots === 1 ? ' shot' : ' shots');
-  arcadeDialog.querySelector('[data-arcade-result]').textContent = text;
+  const result = arcadeDialog.querySelector('[data-arcade-result]');
+  result.textContent = text;
+  result.classList.toggle('is-basket', text.startsWith('Basket!'));
   arcadeDialog.querySelector('[data-ball]').disabled = !!arcadeShot;
 }
 function shootArcade(cabinet, aim, power) {
@@ -1587,10 +1612,28 @@ function arcadeTick(dt) {
     shot.crossed = true;
     const cross = THREE.MathUtils.lerp(t0,t,(shot.startY - rim.y)/(shot.startY - p.y));
     const x = shot.from.x + shot.speed.x * cross, z = shot.from.z + shot.speed.z * cross;
-    if (Math.hypot(x-rim.x,z-rim.z) < .085) { shot.made = true; shot.cabinet.score += 2; }
+    if (Math.hypot(x - rim.x, z - rim.z) < .085) {
+      shot.made = true;
+      shot.madeAt = cross;
+      shot.entry = V(x, rim.y, z);
+      shot.cabinet.score += 2;
+      arcadeUpdateHud(shot.cabinet, 'Basket! +2 points');
+    }
+  }
+  const { net, flash } = shot.cabinet.feedback;
+  if (shot.made) {
+    const age = t - shot.madeAt;
+    const fall = THREE.MathUtils.smoothstep(age, 0, .27);
+    // Preserve the point where the ball crossed the rim, then drop it through the net.
+    p.x = THREE.MathUtils.lerp(shot.entry.x, rim.x, fall);
+    p.z = THREE.MathUtils.lerp(shot.entry.z, rim.z, fall);
+    const swish = Math.sin(22 * age) * Math.max(0, 1 - age / .48);
+    net.scale.set(1 + .18 * swish, 1 + .29 * Math.abs(swish), 1 + .18 * swish);
+    flash.visible = age < .4;
   }
   shot.startY = p.y;
   if (p.y > shot.cabinet.y + .22 && t < 2.4) return;
+  net.scale.setScalar(1); flash.visible = false;
   shot.ball.removeFromParent(); shot.ball.geometry.dispose();
   arcadeShot = null;
   arcadeUpdateHud(shot.cabinet, shot.made ? 'Basket! +2 points' : 'Missed. Adjust the pull and try again.');
@@ -1608,7 +1651,7 @@ function openLoftArcade(cabinet) {
     '<div class="iba-arcade-actions"><span data-shot-settings></span><button type="button" data-reset>Reset score</button></div><p data-arcade-result aria-live="polite"></p>';
   const ball = dialog.querySelector('[data-ball]'), pull = ball.parentElement;
   const tether = pull.querySelector('.iba-arcade-tether'), settings = dialog.querySelector('[data-shot-settings]');
-  let drag = null, keyboardAim = 0, keyboardPower = 65;
+  let drag = null, keyboardAim = 0, keyboardPower = 70;
   const maxPull = 74, minPull = 11;
   function display(x, y, aim, power) {
     ball.style.transform = 'translate(' + x + 'px,' + y + 'px)';

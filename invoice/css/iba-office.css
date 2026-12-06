@@ -927,6 +927,7 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-loft-arcade button:disabled { opacity: .55; }
 #iba-loft-arcade output { display: block; color: #8ee6f0; margin-top: 8px; }
 #iba-loft-arcade [data-arcade-result] { margin: 10px 0 0; min-height: 1.4em; color: #d0e6ed; }
+#iba-loft-arcade [data-arcade-result].is-basket { color: #73f5ab; font-weight: 800; }
 
 /* Loft lift destination picker */
 #iba-loft-floor-picker {

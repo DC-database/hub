@@ -1,3 +1,7 @@
+18.0.0 patch 340 - 06-Dec-2026
+1. A made basketball shot updates the score at the rim, flashes the hoop, and drops the ball through the moving net.
+2. The private floor lift moved to the IRIS corner of Irwin's Loft office.
+
 18.0.0 patch 339 - 06-Dec-2026
 1. Loft Print Area and Print Bot open the same staff workflow for invoice search, printing an open document, or previewing an attached PDF.
 2. Staff choose the printer and number of copies in the standard print dialog. Existing automatic bot jobs stay separate.
