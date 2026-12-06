@@ -1874,27 +1874,55 @@ function openMyInvoiceTasks(initial = 'srv done') {
     return found;
   }
   const TAB_ORDER = ['report','approved','srv done','in process','ceo approval','summary'];
-  let hopTimer = 0;
+  const TAB_NAME = { report: 'Report', approved: 'Approved', 'srv done': 'SRV Done', 'in process': 'In Process', 'ceo approval': 'CEO Approval', summary: 'Summary Notes' };
+  function useTab(k) { // p312: a search hit from another tab: work in that tab without leaving the results
+    if (tab === k) return; tab = k;
+    for (const el of q('nav').children) el.setAttribute('aria-pressed', String(el.dataset.task === k));
+    q('.iba-invtask-help').textContent = RECEIPT_TABS.includes(k) ? TAB_NAME[k] + ': Space saves the chosen invoice as ' + RECEIPT_NEXT[k] + '. ↑/↓ choose. Check the amount before Space.' : '';
+  }
+  function rowsKeys(controls, found, tabOf) {
+    controls.forEach((el,i) => el.onkeydown = event => {
+      if (event.key === ' ') {
+        event.preventDefault();
+        if (!event.repeat) { const k = tabOf(i); useTab(k); if (RECEIPT_TABS.includes(k)) confirmReceipt(found[i],i); else select(found[i]); }
+      }
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        (event.key === 'ArrowUp' ? controls[i-1] || search : controls[i+1] || el).focus();
+      }
+    });
+  }
+  let scanTimer = 0, scannedTerm = '';
   function buildList(focus = -1) {
     const term = norm(search.value);
-    let found = groupsFor(tab, term);
-    if (term && !found.length) { // p311 (martin): not in this tab -> find the tab it is in, jump there, show where
-      const other = TAB_ORDER.find(k => k !== tab && groupsFor(k, term).length);
-      if (other) {
-        const btn = q('nav [data-task="' + other + '"]'), from = q('nav [data-task="' + tab + '"]');
-        dialog.classList.add('is-hunting'); list.innerHTML = '<div class="iba-invtask-hunt"><i></i><span>Looking in every tab…</span></div>';
-        clearTimeout(hopTimer);
-        hopTimer = setTimeout(() => {
-          dialog.classList.remove('is-hunting');
-          if (!btn || norm(search.value) !== term) return;
-          btn.click();
-          btn.classList.remove('is-found'); void btn.offsetWidth; btn.classList.add('is-found');
-          notice.textContent = 'Found in the ' + btn.textContent + ' tab.';
-          list.querySelector('button')?.classList.add('is-hit');
-        }, 650);
-        return;
-      }
+    clearTimeout(scanTimer);
+    if (term) { // p312 (martin): one search looks in EVERY tab at once (IRIS folder scan), results grouped by tab
+      const hits = TAB_ORDER.map(k => ({ k, found: groupsFor(k, term) })).filter(x => x.found.length);
+      const paint = () => {
+        dialog.classList.remove('is-hunting');
+        list.replaceChildren();
+        if (!hits.length) { list.textContent = 'No matching records in any tab.'; if (focus >= 0) { search.focus(); search.select(); } return; }
+        const all = [], tabs = [], controls = [];
+        for (const { k, found } of hits) {
+          const head = document.createElement('div'); head.className = 'iba-invtask-folder';
+          head.textContent = '📁 ' + TAB_NAME[k] + (RECEIPT_NEXT[k] ? ' → ' + RECEIPT_NEXT[k] : '') + ' · ' + found.length; list.append(head);
+          for (const group of found.slice(0, 60)) {
+            const el = button(list, group.label + (group.note ? ' · ' + group.items.length + ' invoices' : ''), () => { useTab(k); select(group); });
+            if (!controls.length) el.classList.add('is-hit'); all.push(group); tabs.push(k); controls.push(el);
+          }
+        }
+        notice.textContent = hits.length > 1 ? 'Found in ' + hits.length + ' tabs.' : 'Found in ' + TAB_NAME[hits[0].k] + '.';
+        rowsKeys(controls, all, i => tabs[i]);
+        if (focus >= 0) controls[Math.min(controls.length-1,focus)]?.focus();
+      };
+      if (scannedTerm === term || !window.ibaOfficeInfo?.paintCabinetScan || matchMedia('(prefers-reduced-motion: reduce)').matches) { paint(); return; }
+      scannedTerm = term; dialog.classList.add('is-hunting');
+      window.ibaOfficeInfo.paintCabinetScan(list, TAB_ORDER.map(k => TAB_NAME[k]));
+      scanTimer = setTimeout(paint, 700);
+      return;
     }
+    scannedTerm = '';
+    const found = groupsFor(tab, term);
     list.replaceChildren();
     if (!found.length) {
       list.textContent = 'No matching records.';
@@ -1906,16 +1934,7 @@ function openMyInvoiceTasks(initial = 'srv done') {
       el.dataset.index = index;
       return el;
     });
-    controls.forEach((el,i) => el.onkeydown = event => {
-      if (event.key === ' ') {
-        event.preventDefault();
-        if (!event.repeat) { if (RECEIPT_TABS.includes(tab)) confirmReceipt(found[i],i); else select(found[i]); }
-      }
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        event.preventDefault();
-        (event.key === 'ArrowUp' ? controls[i-1] || search : controls[i+1] || el).focus();
-      }
-    });
+    rowsKeys(controls, found, () => tab);
     if (focus >= 0) controls[Math.min(controls.length-1,focus)]?.focus();
   }
   function showSummary(group) {
@@ -1981,7 +2000,7 @@ function openMyInvoiceTasks(initial = 'srv done') {
   for (const [key,label] of [['report','Report'],['approved','Approved'],['srv done','SRV Done'],['in process','In Process'],['ceo approval','CEO Approval'],['summary','Summary Notes']]) {
     const tabButton = button(q('nav'),label + (RECEIPT_NEXT[key] ? ' → ' + RECEIPT_NEXT[key] : ''),() => {
       if (busy) return;
-      tab = key; selection = null; tools.replaceChildren(); action.replaceChildren(); notice.textContent = '';
+      tab = key; selection = null; tools.replaceChildren(); action.replaceChildren(); notice.textContent = ''; search.value = ''; // p312: a tab click shows that tab's list
       window.ibaPdfPanel?.close(); paper.textContent = 'Select a record to preview.';
       for (const el of q('nav').children) el.setAttribute('aria-pressed',String(el === tabButton));
       q('.iba-invtask-help').textContent = RECEIPT_TABS.includes(key) ? label + ' tab: Space saves the chosen invoice as ' + RECEIPT_NEXT[key] + ' (attention set by the Batch Entry rules). Enter focuses the first invoice, ↑/↓ choose. Check the amount before Space.' : '';

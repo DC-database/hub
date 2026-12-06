@@ -1,3 +1,8 @@
+18.0.0 patch 312 - 06-Dec-2026
+1. My invoice tasks search looks in every tab at once with the IRIS cabinet scan animation, then shows the matches grouped by tab (folder headers with the next step and count). No need to open a tab first.
+2. Space on a match saves it as that tab's next step. Clicking a tab clears the search and shows that tab's list.
+  IRIS note: "Manual Batch Entry and saved summary notes".
+
 18.0.0 patch 311 - 06-Dec-2026
 1. My invoice tasks: one search finds the invoice in any tab. If it is not in the open tab, a short search light runs, then it jumps to the right tab, pulses that tab and highlights the row ("Found in the ... tab").
   IRIS note: "Manual Batch Entry and saved summary notes".
