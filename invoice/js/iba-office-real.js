@@ -1206,8 +1206,17 @@ function buildLoftShell() {
     [[LX0, LZ0], [LX0, LZ1], [-1, 0]], [[LX1, LZ0], [LX1, LZ1], [1, 0]]
   ]) {
     const segments = Math.ceil(Math.hypot(end[0] - start[0], end[1] - start[1]) / 5);
-    for (let i = 0; i < segments; i++) {
-      const a = lerp2(start, end, i / segments), b = lerp2(start, end, (i + 1) / segments);
+    let edges = Array.from({ length: segments + 1 }, (_, i) => i / segments);
+    const wcSpan = normal[1] === -1 ? [7.5, 10] : normal[0] === -1 ? [-5, -3.4] : null;
+    const axis = normal[0] ? 1 : 0;
+    if (wcSpan) {
+      const [lo, hi] = wcSpan.map(value => (value - start[axis]) / (end[axis] - start[axis]));
+      edges = edges.filter(edge => edge < lo || edge > hi).concat(lo, hi).sort((a, b) => a - b);
+    }
+    for (let i = 0; i < edges.length - 1; i++) {
+      const a = lerp2(start, end, edges[i]), b = lerp2(start, end, edges[i + 1]);
+      const toiletRear = wcSpan && Math.abs(a[axis] - wcSpan[0]) < .001 && Math.abs(b[axis] - wcSpan[1]) < .001;
+      const wcFloor = toiletRear ? (axis === 1 ? LMZ : 0) : null;
       const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const bays = Math.round(length / 1.85), yaw = -Math.atan2(b[1] - a[1], b[0] - a[0]);
       const door = normal[1] === 1 && a[0] < LOFT_ENTRY_X && b[0] > LOFT_ENTRY_X; // p283: the building's front door
@@ -1218,16 +1227,26 @@ function buildLoftShell() {
           for (const sx of [-1, 1]) lbox(.14, 2.45, .2, M.loftBlack, LOFT_ENTRY_X + sx * .85, 0, LZ1);
           lbox(1.84, .14, .2, M.loftBlack, LOFT_ENTRY_X, 2.38, LZ1); lbox(2.6, .1, 1.5, M.loftBlack, LOFT_ENTRY_X, 2.75, LZ1 + .75); // canopy
           lbox(1.6, .015, 1.2, M.loftBlack, LOFT_ENTRY_X, 0, LZ1 - .7); // mat
-        } else glassSeg(a, b, M.glass, 0, LMZ, 1.85, .13);
-        glassSeg(a, b, M.glass, LMZ, LHT, 1.85, .13);
-        for (const top of [LMZ - .12, LHT - .12]) for (let i = 0; i < bays; i++) { const [x, z] = lerp2(a, b, (i + .5) / bays); if (!loftBlindBay(x, z, normal, top > LMZ)) continue; lbox(length / bays - .1, .09, .08, M.loftBlack, x - normal[0] * .10, top - .09, z - normal[1] * .10, yaw); } // head-rails
+        } else if (wcFloor !== 0) glassSeg(a, b, M.glass, 0, LMZ, 1.85, .13);
+        if (wcFloor !== LMZ) glassSeg(a, b, M.glass, LMZ, LHT, 1.85, .13);
+        if (wcFloor !== null) {
+          const left = lerp2(a, b, .5 - .34 / length), right = lerp2(a, b, .5 + .34 / length);
+          const ceiling = wcFloor ? LHT : LMZ;
+          const sill = ceiling - .88, top = ceiling - .49;
+          lwall(a, b, wcFloor, sill - wcFloor);
+          lwall(a, left, sill, top - sill);
+          lwall(right, b, sill, top - sill);
+          lwall(a, b, top, ceiling - top);
+          glassSeg(left, right, M.loftFrost, sill, top, .68, .13);
+        }
+        for (const top of [LMZ - .12, LHT - .12]) for (let i = 0; i < bays; i++) { const [x, z] = lerp2(a, b, (i + .5) / bays); if (wcFloor === (top > LMZ ? LMZ : 0) || !loftBlindBay(x, z, normal, top > LMZ)) continue; lbox(length / bays - .1, .09, .08, M.loftBlack, x - normal[0] * .10, top - .09, z - normal[1] * .10, yaw); } // head-rails
       });
       const blinds = [0, LMZ].map(bottom => {
         const top = bottom ? LHT - .12 : LMZ - .12;
         const group = intoGroup(() => {
           for (let i = 0; i < bays; i++) {
             const [x, z] = lerp2(a, b, (i + .5) / bays);
-            if (!loftBlindBay(x, z, normal, !!bottom)) continue; // p283 (martin): blinds only on windows of closed rooms
+            if (wcFloor === bottom || !loftBlindBay(x, z, normal, !!bottom)) continue; // p283 (martin): blinds only on windows of closed rooms
             lbox(length / bays - .12, top - bottom - .24, .012, M.loftSlats,
               x - normal[0] * .10, bottom + .15, z - normal[1] * .10, yaw);
             lbox(length / bays - .12, .03, .05, M.loftBlack, x - normal[0] * .10, bottom + .12, z - normal[1] * .10, yaw); // bottom rail
@@ -1815,10 +1834,6 @@ function furnishLoft() {
   loftPrivateDoor.position.set(privateEntry.left[0], U, privateEntry.left[1] + .02);
   loftPrivateDoor.add(privatePanel);
   loftPrivateDoor.userData.entry = privateEntry.mid;
-  // The CR's own window shade stays lowered even when office blinds are raised.
-  // p283 (martin): the whole WC window is frosted top to bottom (nobody visible inside from outside)
-  const privacyShade = M.loftFrost.clone(); privacyShade.opacity = .97;
-  lbox(.03, LHT - U - .14, 1.58, privacyShade, LX0 + .09, U + .01, -4.2);
   scene.add(loftPrivateDoor);
   doorPlate('Private WC', privateEntry, PI / 2, .7);
   wcPan(XU(-14.6, -3.75, PI / 2)); basin(XU(-14.6, -4.78, 0)); // p283: single wash basin, both clear of the door swing

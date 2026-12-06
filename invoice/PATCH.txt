@@ -1,3 +1,6 @@
+18.0.0 patch 330 - 06-Dec-2026
+1. Loft ground-floor toilets and the MD private WC have solid exterior rear walls with small high frosted ventilation windows.
+
 18.0.0 patch 329 - 06-Dec-2026
 1. Loft basement view hides the overlying ground slab so the game room can be seen.
 2. WhatsApp invoice images and text distinguish COO review, pending approval, approval, Accounts and payment without inferring prior steps.
