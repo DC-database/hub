@@ -951,3 +951,36 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
   text-align: left;
 }
 #iba-loft-floor-picker button:disabled { opacity: .6; }
+
+/* My invoice tasks */
+#iba-office-invoice-tasks {
+  width: min(1440px, calc(100vw - 26px)); max-width: none; height: min(900px, calc(100dvh - 26px));
+  max-height: none; padding: 14px; color: #edfaff; background: #081723ef;
+  border: 1px solid #4b9cab; border-radius: 16px;
+}
+#iba-office-invoice-tasks::backdrop { background: #02111b65; backdrop-filter: blur(3px); }
+#iba-office-invoice-tasks[open] { display: flex; flex-direction: column; gap: 10px; }
+#iba-office-invoice-tasks header { display: flex; align-items: center; justify-content: space-between; }
+#iba-office-invoice-tasks h2 { margin: 0; font-size: 1.2rem; }
+#iba-office-invoice-tasks nav, .iba-invtask-docs { display: flex; flex-wrap: wrap; gap: 6px; }
+#iba-office-invoice-tasks button, #iba-office-invoice-tasks input {
+  color: #effbff; background: #0d2535; border: 1px solid #365e6e; border-radius: 8px; padding: 8px 10px;
+}
+#iba-office-invoice-tasks button[aria-pressed=true], #iba-office-invoice-tasks button:focus-visible { border-color: #6de9fa; background: #12485a; }
+#iba-office-invoice-tasks button:disabled { opacity: .52; }
+.iba-invtask-layout { display: grid; grid-template-columns: minmax(270px, 2fr) minmax(0, 3fr); flex: 1; min-height: 0; gap: 10px; }
+.iba-invtask-work, .iba-invtask-preview { border: 1px solid #356579; border-radius: 12px; background: #0a1b2bd9; padding: 12px; min-height: 0; }
+.iba-invtask-work, .iba-invtask-preview { display: flex; flex-direction: column; gap: 8px; }
+.iba-invtask-help, .iba-invtask-status { margin: 0; color: #a5deec; }
+.iba-invtask-help:empty, .iba-invtask-status:empty { display: none; }
+.iba-invtask-results, .iba-invtask-paper { overflow: auto; flex: 1; min-height: 0; }
+.iba-invtask-results button { display: block; width: 100%; text-align: left; margin-block: 0 5px; }
+.iba-invtask-action { display: grid; gap: 7px; }
+.iba-invtask-action input { width: 100%; margin-top: 5px; }
+.iba-invtask-paper article { background: #fff; color: #122331; padding: clamp(12px,4vw,40px); min-height: 70%; }
+.iba-invtask-paper table { width: 100%; border-collapse: collapse; text-align: left; }
+.iba-invtask-paper th, .iba-invtask-paper td { padding: 7px; border-bottom: 1px solid #c7d8e0; }
+@media (max-width: 680px) {
+  .iba-invtask-layout { grid-template-columns: 1fr; grid-template-rows: minmax(210px,1fr) minmax(170px,1fr); overflow: auto; }
+  #iba-office-invoice-tasks button { min-height: 38px; }
+}

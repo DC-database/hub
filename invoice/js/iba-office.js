@@ -1748,65 +1748,217 @@ async function saveReceivedInvoice(row, from, target) {
   paintSum();
   return pending.some(item => item.status === 'rejected');
 }
-function openStatusReview(status) {
-  if (!isSuperNow() || GUEST || !['srv done', 'in process'].includes(status)) return;
-  const target = status === 'srv done' ? 'In Process' : 'CEO Approval';
-  const title = status === 'srv done' ? 'SRV Done · Confirm physical receipt' : 'In Process · Confirm signed return';
-  showList(title, 'Search the list. Press ↓ to focus a result, then Space to confirm and save as ' + target + '.', [], false);
-  const body = Q('.iba-off-popb');
-  body.innerHTML = '<div class="iba-off-search"><input type="search" aria-label="Find invoice" placeholder="Search PO, invoice number, vendor or site"></div>' +
-    '<p role="status" aria-live="polite"></p><div class="iba-off-receipt-list"></div>';
-  const search = body.querySelector('input'), message = body.querySelector('[role=status]'), list = body.querySelector('.iba-off-receipt-list');
-  let busy = false;
-  function render(focusIndex = -1) {
-    const query = norm(search.value);
-    list.replaceChildren();
-    const found = rows.filter(row => norm(row.status) === status && (() => {
-      const po = poInfo(row.po, row);
-      return !query || [row.po, row.invNumber, row.invEntryID, po.vendor, po.site, row.site_name].some(value => norm(value).includes(query));
-    })());
-    if (!found.length) { list.textContent = 'No matching invoices.'; if (focusIndex >= 0) search.focus(); return; }
-    const buttons = found.slice(0, 150).map(row => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'iba-off-sm';
-      const po = poInfo(row.po, row);
-      button.textContent = ['PO ' + row.po, row.invNumber || row.invEntryID, po.vendor, po.site].filter(Boolean).join(' · ');
-      button.onclick = async () => {
-        if (busy) return;
-        busy = true;
-        message.textContent = 'Saving PO ' + row.po + '…';
-        try {
-          const followUp = await saveReceivedInvoice(row, status, target);
-          message.textContent = 'PO ' + row.po + ' saved as ' + target + (followUp ? '. Check the office log for a pending follow-up.' : '.');
-        } catch (error) { message.textContent = error.message || 'Could not save the invoice.'; }
-        finally { busy = false; render(buttons.indexOf(button)); }
-      };
-      const line = document.createElement('div');
-      line.append(button);
-      list.append(line);
-      return button;
-    });
-    if (focusIndex >= 0) buttons[Math.min(focusIndex, buttons.length - 1)].focus();
-    for (const [index, button] of buttons.entries()) {
-      button.addEventListener('keydown', event => {
-        if (event.key === ' ' && event.repeat) event.preventDefault();
-        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-        event.preventDefault();
-        const next = index + (event.key === 'ArrowDown' ? 1 : -1);
-        if (next < 0) search.focus();
-        else buttons[Math.min(next, buttons.length - 1)].focus();
-      });
+function invoiceAccountsName(row, note) {
+  const po = poInfo(row.po, row);
+  const [year, month, date] = todayQ().split('-');
+  if (note) return cutText(nameText(po.vendor || row.vendor_name || ''), 23) + ' ' + date + '-' +
+    ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(month) - 1] + '-' + year;
+  return String(row.srvName || '').trim() || nameText(
+    (year + month + date) + '-' + row.po + '-' + (row.invEntryID || 'INV-XX') + '-' +
+    (po.site || row.site_name || 'N/A') + '-' + (cutText(nameText(po.vendor || row.vendor_name), 21) || 'Vendor'));
+}
+let accountsHandoffBusy = false;
+async function saveOfficeAccounts(group, srvName) {
+  if (!isSuperNow() || GUEST || accountsHandoffBusy) throw new Error('Another Accounts handoff is active or access is unavailable.');
+  if (!srvName) throw new Error('Enter the SRV filename before sending.');
+  accountsHandoffBusy = true;
+  try {
+    const { note, items } = group, database = invDb();
+    if (note) {
+      const vendors = new Set(items.map(row => norm(poInfo(row.po,row).vendor || row.vendor_name)));
+      if (vendors.size !== 1 || vendors.has('')) throw new Error('Confirm that the summary is for one vendor before sending it to Accounts.');
+      const getRefs = G('loadInvoiceNoteRefs');
+      const refs = typeof getRefs === 'function' ? await getRefs(note) : [];
+      const indexed = new Set(refs.map(r => uid({ po: r.po, key: r.invoiceKey })));
+      if (indexed.size !== items.length || items.some(r => !indexed.has(uid(r)))) {
+        throw new Error('The saved summary membership does not match this preview. Refresh or open the original Summary Note.');
+      }
     }
+    const resolved = await Promise.all(items.map(async row => {
+      const path = 'invoice_entries/' + uid(row);
+      const current = (await database.ref(path).once('value')).val();
+      if (!current || norm(current.status) !== 'ceo approval' || norm(window.ibaSumNoteOf?.(current)) !== norm(note)) {
+        throw new Error('PO ' + row.po + ' changed. Refresh and review the current records.');
+      }
+      const upd = { status: 'With Accounts', attention: '', srvName, releaseDate: today(), lastUpdated: TS(),
+        updatedAt: TS(), statusChangedAt: TS(), updatedBy: meName() };
+      const guard = await window.ibaApprovals?.prepareStatusSave?.(row.po, row.key, current, upd, upd.status);
+      if (guard?.ok === false) throw new Error(guard.message);
+      return { row, path, current, upd };
+    }));
+    if (note) {
+      const paths = {};
+      for (const { path, upd } of resolved) for (const [key,value] of Object.entries(upd)) paths[path+'/'+key] = value;
+      await database.ref().update(paths);
+    } else {
+      const { path, current, upd } = resolved[0];
+      const result = await database.ref(path).transaction(record => {
+        if (record && norm(record.status) === 'ceo approval' && !window.ibaSumNoteOf?.(record) &&
+            record.lastUpdated === current.lastUpdated) return { ...record, ...upd };
+      });
+      if (!result.committed) throw new Error('The invoice changed before the Accounts handoff.');
+    }
+    const metadata = resolved.flatMap(({ row,current,upd }) => {
+      const saved = { ...current,...upd };
+      Object.assign(row,saved);
+      byStatus[current.status] = (byStatus[current.status] || []).filter(item => item !== row);
+      (byStatus['With Accounts'] ||= []).unshift(row);
+      const owner = norm(current.attention);
+      if (owner) byAtt[owner] = (byAtt[owner] || []).filter(item => item !== row);
+      const local = G('allInvoiceData');
+      if (local?.[row.po]?.[row.key]) Object.assign(local[row.po][row.key], saved);
+      const effects = [
+        () => G('updateInvoiceTaskLookup')?.(row.po,row.key,saved,current.attention),
+        () => G('updateLinkedJobEntry')?.(row.po,row.key,upd.status,'Sent to Accounts in AI Office'),
+        () => window.logInvoiceHistory?.(row.po,row.key,upd.status,note ? 'Sent via summary ' + note + ' in AI Office' : 'Sent as individual invoice in AI Office')
+      ];
+      if (note) effects.push(() => G('saveInvoiceNoteToIndex')?.(note, {
+        po: row.po, invoiceKey: row.key, status: upd.status, vendor: poInfo(row.po,row).vendor || saved.vendor_name,
+        site: saved.site_name, group: saved.group, srvName, invoiceDate: saved.invoiceDate,
+        invValue: saved.invValue, amountPaid: saved.amountPaid, source: 'summary-note-update'
+      }));
+      return effects.map(effect => Promise.resolve().then(effect));
+    });
+    window.__imInvoiceReportingDirty = true;
+    const errors = (await Promise.allSettled(metadata)).filter(result => result.status === 'rejected');
+    for (const error of errors) log('Accounts handoff follow-up: ' + esc(error.reason?.message || error.reason));
+    paintSum();
+    return errors.length;
+  } finally { accountsHandoffBusy = false; }
+}
+
+let invoiceTaskWindow;
+function openMyInvoiceTasks(initial = 'srv done') {
+  if (!isSuperNow() || GUEST || root.hidden) return;
+  if (invoiceTaskWindow?.open) return;
+  const dialog = document.createElement('dialog');
+  dialog.id = 'iba-office-invoice-tasks';
+  dialog.innerHTML = '<header><h2>My invoice tasks</h2><button type="button" data-close aria-label="Close invoice tasks">×</button></header>' +
+    '<nav aria-label="Invoice task tabs"></nav><div class="iba-invtask-layout"><section class="iba-invtask-work">' +
+    '<input type="search" aria-label="Search invoices" placeholder="Search PO, invoice, vendor or site"><p class="iba-invtask-help"></p>' +
+    '<div class="iba-invtask-results"></div><div class="iba-invtask-action"></div><p class="iba-invtask-status" role="status"></p>' +
+    '</section><section class="iba-invtask-preview"><div class="iba-invtask-docs"></div><div class="iba-invtask-paper">Select a record to preview.</div></section></div>';
+  const q = selector => dialog.querySelector(selector), search = q('input'), list = q('.iba-invtask-results');
+  const paper = q('.iba-invtask-paper'), tools = q('.iba-invtask-docs'), action = q('.iba-invtask-action');
+  const notice = q('[role=status]');
+  let tab = initial, selection, busy = false;
+  function button(host, label, run) {
+    const el = document.createElement('button'); el.type = 'button'; el.textContent = label;
+    el.addEventListener('click',run); host.append(el); return el;
   }
-  search.addEventListener('input', () => render());
-  search.addEventListener('keydown', event => {
-    if (event.key !== 'ArrowDown') return;
-    event.preventDefault();
-    list.querySelector('button')?.focus();
-  });
-  render();
-  search.focus();
+  function buildList(focus = -1) {
+    const grouped = new Map(), term = norm(search.value);
+    for (const row of rows) {
+      const note = window.ibaSumNoteOf?.(row) || '';
+      if (tab === 'summary') {
+        if (!note) continue;
+      } else if (norm(row.status) !== tab || (tab === 'ceo approval' && note)) continue;
+      const id = tab === 'summary' ? norm(note) : uid(row), po = poInfo(row.po,row);
+      const group = grouped.get(id) || { note: tab === 'summary' ? note : '', items: [], label: tab === 'summary' ? note : 'PO ' + row.po + ' · ' + (row.invNumber || row.invEntryID) + ' · ' + (po.vendor || '') };
+      group.items.push(row); grouped.set(id,group);
+    }
+    const found = [...grouped.values()].filter(group =>
+      (tab !== 'summary' || group.items.some(r => norm(r.status) === 'ceo approval')) &&
+      (!term || norm(group.label).includes(term) || group.items.some(r => {
+        const p = poInfo(r.po,r);
+        return [r.po,r.invNumber,p.vendor,p.site].some(v => norm(v).includes(term));
+      })));
+    list.replaceChildren();
+    if (!found.length) { list.textContent = 'No matching records.'; if (focus >= 0) search.focus(); return; }
+    const controls = found.slice(0,150).map((group,index) => {
+      const el = button(list,group.label + (group.note ? ' · ' + group.items.length + ' invoices' : ''),() => select(group));
+      el.dataset.index = index;
+      return el;
+    });
+    controls.forEach((el,i) => el.onkeydown = event => {
+      if (event.key === ' ') {
+        event.preventDefault();
+        if (!event.repeat) { if (tab === 'srv done' || tab === 'in process') confirmReceipt(found[i],i); else select(found[i]); }
+      }
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        (event.key === 'ArrowUp' ? controls[i-1] || search : controls[i+1] || el).focus();
+      }
+    });
+    if (focus >= 0) controls[Math.min(controls.length-1,focus)]?.focus();
+  }
+  function showSummary(group) {
+    window.ibaPdfPanel?.close();
+    paper.innerHTML = '<article><h3>Summary Note</h3><p>' + esc(group.note) + '</p><table><thead><tr><th>PO</th><th>Invoice</th><th>Status</th></tr></thead><tbody>' +
+      group.items.map(r => '<tr><td>'+esc(r.po)+'</td><td>'+esc(r.invNumber || r.invEntryID)+'</td><td>'+esc(r.status)+'</td></tr>').join('') + '</tbody></table></article>';
+  }
+  function showFile(row,kind) {
+    paper.replaceChildren();
+    window.ibaPdfPanel?.open({ host: paper, kind, name: kind === 'SRV' ? row.srvName : row.invName,
+      po: row.po, site: poInfo(row.po,row).site, invEntryID: row.invEntryID, title: kind + ' · PO ' + row.po });
+  }
+  async function confirmReceipt(group,index) {
+    if (busy) return;
+    select(group);
+    busy = true;
+    const target = tab === 'srv done' ? 'In Process' : 'CEO Approval';
+    notice.textContent = 'Saving…';
+    try {
+      const pending = await saveReceivedInvoice(group.items[0],tab,target);
+      notice.textContent = 'Saved as ' + target + (pending ? '. Check the office log for a pending follow-up.' : '.');
+      action.replaceChildren();
+      buildList(index);
+    } catch (e) { notice.textContent = e.message; }
+    finally { busy = false; }
+  }
+  function select(group) {
+    if (busy) return;
+    selection = group;
+    const row = group.items[0];
+    tools.replaceChildren(); action.replaceChildren();
+    if (group.note) {
+      button(tools,'Summary details',() => showSummary(group));
+      if (hasPdf(row.srvName) && group.items.every(item => norm(item.srvName) === norm(row.srvName))) {
+        button(tools,'Saved SRV PDF',() => showFile(row,'SRV'));
+      }
+      for (const item of group.items) button(tools,'INV · ' + (item.invNumber || item.po),() => showFile(item,'INV'));
+      showSummary(group);
+    } else {
+      button(tools,'INV',() => showFile(row,'INV'));
+      if (hasPdf(row.srvName)) button(tools,'SRV',() => showFile(row,'SRV'));
+      showFile(row,'INV');
+    }
+    if (tab === 'srv done' || tab === 'in process') {
+      button(action,'Confirm physical receipt',() => confirmReceipt(group,0));
+      return;
+    }
+    const field = document.createElement('input'), label = document.createElement('label');
+    field.value = invoiceAccountsName(row,group.note); label.append('SRV filename ',field); action.append(label);
+    const control = button(action,'Send to Accounts',async () => {
+      if (busy || selection !== group || !confirm(group.note ? 'Send all ' + group.items.length + ' invoices on this summary to Accounts?' : 'Send this invoice to Accounts?')) return;
+      busy = true; control.disabled = true; notice.textContent = 'Saving…';
+      try {
+        const warnings = await saveOfficeAccounts(group,field.value.trim());
+        notice.textContent = 'Saved as With Accounts.' + (warnings ? ' Check the office log for a pending follow-up.' : '');
+        action.replaceChildren(); buildList();
+      } catch (e) { notice.textContent = e.message; }
+      finally { busy = false; control.disabled = false; }
+    });
+    control.disabled = group.items.some(item => norm(item.status) !== 'ceo approval');
+  }
+  for (const [key,label] of [['srv done','SRV Done'],['in process','In Process'],['ceo approval','CEO Approval'],['summary','Summary Notes']]) {
+    const tabButton = button(q('nav'),label,() => {
+      if (busy) return;
+      tab = key; selection = null; tools.replaceChildren(); action.replaceChildren(); notice.textContent = '';
+      window.ibaPdfPanel?.close(); paper.textContent = 'Select a record to preview.';
+      for (const el of q('nav').children) el.setAttribute('aria-pressed',String(el === tabButton));
+      q('.iba-invtask-help').textContent = key === 'srv done' || key === 'in process' ? '↓ to focus, Space to confirm physical receipt.' : '';
+      buildList(); search.focus();
+    });
+    tabButton.dataset.task = key;
+  }
+  search.oninput = () => buildList();
+  search.onkeydown = event => { if (event.key === 'ArrowDown') { event.preventDefault(); list.querySelector('button')?.focus(); } };
+  q('[data-close]').onclick = () => { if (!busy) dialog.close(); };
+  dialog.oncancel = event => { if (busy) event.preventDefault(); };
+  dialog.onclose = () => { window.ibaPdfPanel?.close(); dialog.remove(); invoiceTaskWindow = null; };
+  root.append(dialog); invoiceTaskWindow = dialog; dialog.showModal();
+  q('nav [data-task="' + initial + '"]')?.click();
 }
 function openAdminTasks(name) {
   if (!isSuperNow() || GUEST) { log('Admin tasks are available to Super Admins. Type "my tasks" to see your own work.'); return; }
@@ -4297,7 +4449,7 @@ function botReviewHtml() {
   const cards = asks.map(q => `<article class="iba-off-ask" style="--c:${BOTC[q.b]}"><div class="iba-off-who2">${av(q.b, BOTC[q.b])}${esc(q.b)}</div><p>${q.t}</p><div class="iba-off-room">${esc(q.room)}</div>${q.btns}</article>`).join('');
   return `<section class="iba-off-attention"><h3>Needs your attention <span>${asks.length}</span></h3>
     ${cards || '<p class="iba-off-empty">You’re caught up. No reviews are waiting.</p>'}</section>
-    <section class="iba-off-panel-tools"><h3>Other actions</h3><button type="button" data-bt="wa-review">Review WhatsApp reminder</button></section>`;
+    <section class="iba-off-panel-tools"><h3>Other actions</h3><button type="button" data-bt="invoice-tasks">My invoice tasks</button><button type="button" data-bt="wa-review">Review WhatsApp reminder</button></section>`;
 }
 function botsHtml() {
   const list = setRows();
@@ -4396,10 +4548,11 @@ function openWhatsAppApprovalReview() {
   dialog.showModal();
 }
 async function btAction(act) {
+  if (act === 'invoice-tasks') return openMyInvoiceTasks();
   if (act === 'desk' && openMyDesk()) return; // p176: My Desk
   if (GUEST) { if (act === 'desk') { mwCab = null; mwQ = ''; paintMyWork(true); } else if (act === 'look' && window.ibaOffice3DLooks) { const m = staff.find((p) => p.me); if (m) window.ibaOffice3DLooks(m); } return; } // p172
-  if (act === 'review-srv-done') return openStatusReview('srv done');
-  if (act === 'review-in-process') return openStatusReview('in process');
+  if (act === 'review-srv-done') return openMyInvoiceTasks('srv done');
+  if (act === 'review-in-process') return openMyInvoiceTasks('in process');
   if (act === 'wa-review') return openWhatsAppApprovalReview();
   if (act === 'set') { if (setRows().length) openTray(); else log('<b>Rina</b>: nothing in Under Review right now.'); return; }
   if (act === 'start') return setStart();
@@ -4901,6 +5054,7 @@ async function open() {
   if (!loadedAt || Date.now() - loadedAt > 120000) await loadData(); botsReport();
 }
 function close() {
+  if (invoiceTaskWindow?.open) invoiceTaskWindow.close();
   returnFromInvoiceMonitor();
   closeLoungeJukebox();
   window.ibaOfficeStopArmourCue?.();

@@ -1,3 +1,7 @@
+18.0.0 patch 296 - 06-Dec-2026
+1. My invoice tasks opens from the AI Office side panel with four tabs, search and a right-hand document preview.
+2. CEO Approval sends a single invoice to With Accounts with its individual SRV filename. Summary Notes verifies the saved membership and moves the group with one shared vendor-and-date SRV filename.
+
 18.0.0 patch 295 - 06-Dec-2026
 1. Search Sami's SRV Done and In Process lists and press Space on a focused result to confirm the physical papers arrived. The new status saves immediately through the existing Batch Entry assignee rules.
 2. Both confirmations check for a missed PO pull-out and reuse the daily THE NEW BLACK batch.
