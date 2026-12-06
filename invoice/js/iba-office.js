@@ -3445,6 +3445,9 @@ function copyText(text, btn) {
   try { navigator.clipboard.writeText(v).then(done, old); } catch (_) { old(); }
 }
 const COPY_INV = /^(?:please\s+)?(?:copy|cp)\s+(?:the\s+)?(?:inv(?:oice)?s?\.?\s*(?:no\.?|nos?\b|number|num|#|ref)?)\s*(?:for|of|on)?\s*(?:po|lpo|p\.o\.?)?\s*(?:no\.?|#)?\s*(\d{4,7})\b/i;
+// p305: invoice no. of a running / finished set item (saved items have no number: look it up by PO + key)
+function invNoOf(x) { if (!x) return ''; if (x.inv) return String(x.inv); if (x.invNumber) return String(x.invNumber); const r = rows.find((q) => q.po === x.po && (!x.key || q.key === x.key)); return r ? String(r.invNumber || '') : ''; }
+const copyBtn = (v) => v ? `<button type="button" class="iba-off-sm" data-copytext="${esc(v)}" title="Copy the invoice no. (for the SRV)">Copy</button>` : '';
 async function copyInvNo(po) {
   if (!rows.length) await loadData(true);
   const inv = rows.filter((r) => String(r.po).replace(/\D/g, '') === po && String(r.invNumber || '').trim())
@@ -4631,13 +4634,13 @@ function botsHtml() {
   if (all.length) { const w = all.filter((x) => x.state === 'wait'), done = all.length - w.length, pct = Math.round(done / all.length * 100);
     run = `<div class="iba-off-ask" style="--c:${BOTC.Rina}"><div class="iba-off-who2">${av('Rina', BOTC.Rina)}Rina · working on your set</div><p><b>${done} of ${all.length}</b> sorted${w.length ? ` · ${w.length} waiting for the PDF in DC Files\\INVOICE` : ' · all done'}</p><div class="iba-off-bar"><i style="width:${pct}%;background:${BOTC.Rina}"></i></div>
       ${setNote ? `<div class="iba-off-why is-bad">Paused: ${esc(setNote)}</div>` : ''}
-      ${w.length ? `<div class="iba-off-btrows">${w.slice(0, 12).map((x) => `<div class="iba-off-btrow"><div class="l"><b>PO ${esc(x.po)}</b> · ${esc(x.task)} → ${esc(x.to)}<small>Waiting for ${esc(x.name)}.pdf</small></div></div>`).join('')}${w.length > 12 ? `<div class="iba-off-why">and ${w.length - 12} more</div>` : ''}</div>` : ''}
+      ${w.length ? `<div class="iba-off-btrows">${w.slice(0, 12).map((x) => `<div class="iba-off-btrow"><div class="l"><b>PO ${esc(x.po)}</b> · ${esc(x.task)} → ${esc(x.to)}<small>${invNoOf(x) ? 'Inv no. ' + esc(invNoOf(x)) + ' · ' : ''}Waiting for ${esc(x.name)}.pdf</small></div>${copyBtn(invNoOf(x))}</div>`).join('')}${w.length > 12 ? `<div class="iba-off-why">and ${w.length - 12} more</div>` : ''}</div>` : ''}
       <div class="iba-off-btns"><button type="button" data-bt="check">Check now</button><button type="button" class="is-cancel" data-bt="stop">Stop watching</button></div></div>`; }
   // the picked bot's own work
   let work = '';
   if (B.name === 'Rina') { const h = SET.history || [];
     work = `<div class="iba-off-card"><h4>Rina is doing</h4><div class="iba-off-empty">${collecting ? 'Collecting your Reception entries now.' : runWaiting().length ? `Watching the INVOICE folder for ${runWaiting().length} PDF${runWaiting().length > 1 ? 's' : ''}.` : list.length ? `Waiting for your go on ${list.length} invoice${list.length > 1 ? 's' : ''}.` : 'Nothing right now.'} ${rinaOn() ? 'Next collection: ' + esc(nextCollect()) + '.' : 'Collecting by herself is paused (Collect now still works).'}${jobRows.length ? ` ${jobRows.length} at Reception now.` : ''}</div>
-      ${h.length ? `<details class="iba-off-hist"><summary>History · finished sets (${h.length})</summary>${h.slice(0, 10).map((s) => `<div class="iba-off-btrow"><div class="l"><b>${s.done} of ${s.n} sorted</b><small>Finished ${esc(new Date(s.at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }))} ${esc(ampm(s.at))} · ${esc((s.items || []).slice(0, 4).map((i) => i.po + ' ' + i.task + ' → ' + i.to).join(', '))}${(s.items || []).length > 4 ? '…' : ''}</small></div></div>`).join('')}</details>` : ''}</div>`; }
+      ${h.length ? `<details class="iba-off-hist"><summary>History · finished sets (${h.length})</summary>${h.slice(0, 10).map((s) => `<div class="iba-off-btrow"><div class="l"><b>${s.done} of ${s.n} sorted</b><small>Finished ${esc(new Date(s.at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }))} ${esc(ampm(s.at))}</small></div></div>${(s.items || []).map((i) => `<div class="iba-off-btrow"><div class="l"><b>PO ${esc(i.po)}</b> · ${esc(i.task)} → ${esc(i.to)}<small>${invNoOf(i) ? 'Inv no. ' + esc(invNoOf(i)) : ''}</small></div>${copyBtn(invNoOf(i))}</div>`).join('')}`).join('')}</details>` : ''}</div>`; }
   if (B.name === 'Sami') { const w = runWaiting();
     work = `<div class="iba-off-card"><h4>Sami is doing</h4>${w.length ? `<div class="iba-off-btrows">${w.map((x) => `<div class="iba-off-btrow"><div class="l"><b>PO ${esc(x.po)}</b> · ${esc(x.task)} → ${esc(x.to)}<small>Sends it by himself when ${esc(x.name)}.pdf is in DC Files\\INVOICE</small></div></div>`).join('')}</div>` : '<div class="iba-off-empty">Nothing waiting. He sends Rina\'s set after you press Start.</div>'}</div>`; }
   if (B.name === 'Rafi') { const p = prints().filter((x) => x.state === 'staged' || x.state === 'printing' || x.state === 'error');
