@@ -1839,7 +1839,7 @@ function openMyInvoiceTasks(initial = 'srv done') {
   dialog.id = 'iba-office-invoice-tasks';
   dialog.innerHTML = '<header><h2>My invoice tasks</h2><button type="button" data-close aria-label="Close invoice tasks">×</button></header>' +
     '<nav aria-label="Invoice task tabs"></nav><div class="iba-invtask-layout"><section class="iba-invtask-work">' +
-    '<input type="search" aria-label="Search invoices" placeholder="Search PO, invoice, vendor or site"><p class="iba-invtask-help"></p>' +
+    '<input type="search" aria-label="Search invoices" placeholder="Search PO, invoice, vendor or site (finds the tab by itself)"><p class="iba-invtask-help"></p>' +
     '<div class="iba-invtask-results"></div><div class="iba-invtask-action"></div><p class="iba-invtask-status" role="status"></p>' +
     '</section><section class="iba-invtask-preview"><div class="iba-invtask-docs"></div><div class="iba-invtask-paper">Select a record to preview.</div></section></div>';
   const q = selector => dialog.querySelector(selector), search = q('input'), list = q('.iba-invtask-results');
@@ -1850,26 +1850,50 @@ function openMyInvoiceTasks(initial = 'srv done') {
     const el = document.createElement('button'); el.type = 'button'; el.textContent = label;
     el.addEventListener('click',run); host.append(el); return el;
   }
-  function buildList(focus = -1) {
-    const grouped = new Map(), term = norm(search.value);
+  function groupsFor(t, term) { // p311: one tab's matches (the smart search checks every tab)
+    const grouped = new Map();
     for (const row of rows) {
       const note = window.ibaSumNoteOf?.(row) || '';
-      if (tab === 'summary') {
+      if (t === 'summary') {
         if (!note) continue;
-      } else if (norm(row.status) !== tab || (tab === 'ceo approval' && note)) continue;
-      const id = tab === 'summary' ? norm(note) : uid(row), po = poInfo(row.po,row);
-      const group = grouped.get(id) || { note: tab === 'summary' ? note : '', items: [], label: tab === 'summary' ? note : 'PO ' + row.po + ' · ' + (row.invNumber || row.invEntryID) + ' · ' + (po.vendor || '') + (money(row.invValue) ? ' · QAR ' + money(row.invValue) : '') + (RECEIPT_NEXT[tab] ? '  →  ' + RECEIPT_NEXT[tab] : '') };
+      } else if (norm(row.status) !== t || (t === 'ceo approval' && note)) continue;
+      const id = t === 'summary' ? norm(note) : uid(row), po = poInfo(row.po,row);
+      const group = grouped.get(id) || { note: t === 'summary' ? note : '', items: [], label: t === 'summary' ? note : 'PO ' + row.po + ' · ' + (row.invNumber || row.invEntryID) + ' · ' + (po.vendor || '') + (money(row.invValue) ? ' · QAR ' + money(row.invValue) : '') + (RECEIPT_NEXT[t] ? '  →  ' + RECEIPT_NEXT[t] : '') };
       group.items.push(row); grouped.set(id,group);
     }
     let found = [...grouped.values()].filter(group =>
-      (tab !== 'summary' || group.items.some(r => norm(r.status) === 'ceo approval')) &&
+      (t !== 'summary' || group.items.some(r => norm(r.status) === 'ceo approval')) &&
       (!term || norm(group.label).includes(term) || group.items.some(r => {
         const p = poInfo(r.po,r);
         return [r.po,r.invNumber,p.vendor,p.site].some(v => norm(v).includes(term));
       })));
-    if (RECEIPT_TABS.includes(tab) && /^\d+$/.test(term)) {
+    if (RECEIPT_TABS.includes(t) && /^\d+$/.test(term)) {
       const exact = found.filter(group => String(group.items[0].po) === term);
       if (exact.length) found = exact;
+    }
+    return found;
+  }
+  const TAB_ORDER = ['report','approved','srv done','in process','ceo approval','summary'];
+  let hopTimer = 0;
+  function buildList(focus = -1) {
+    const term = norm(search.value);
+    let found = groupsFor(tab, term);
+    if (term && !found.length) { // p311 (martin): not in this tab -> find the tab it is in, jump there, show where
+      const other = TAB_ORDER.find(k => k !== tab && groupsFor(k, term).length);
+      if (other) {
+        const btn = q('nav [data-task="' + other + '"]'), from = q('nav [data-task="' + tab + '"]');
+        dialog.classList.add('is-hunting'); list.innerHTML = '<div class="iba-invtask-hunt"><i></i><span>Looking in every tab…</span></div>';
+        clearTimeout(hopTimer);
+        hopTimer = setTimeout(() => {
+          dialog.classList.remove('is-hunting');
+          if (!btn || norm(search.value) !== term) return;
+          btn.click();
+          btn.classList.remove('is-found'); void btn.offsetWidth; btn.classList.add('is-found');
+          notice.textContent = 'Found in the ' + btn.textContent + ' tab.';
+          list.querySelector('button')?.classList.add('is-hit');
+        }, 650);
+        return;
+      }
     }
     list.replaceChildren();
     if (!found.length) {

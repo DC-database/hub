@@ -1026,3 +1026,14 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 .iba-off-invno span{font:600 12px Consolas,monospace}
 #iba-office .iba-off-invno button{padding:3px 9px;border-radius:7px;font-size:11px}
 #iba-office .iba-off-openinv{margin-top:4px}
+/* p311: smart search across tabs (orb scan, found tab pulse, hit row glow) */
+.iba-invtask-hunt{display:flex;align-items:center;gap:10px;padding:14px 8px;color:#a5deec}
+.iba-invtask-hunt i{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#e6fbff,#5fd3ee 45%,#0b5b74 75%);box-shadow:0 0 14px #4fd0ee99;animation:ibaInvHunt .9s ease-in-out infinite}
+@keyframes ibaInvHunt{0%,100%{transform:scale(.8);box-shadow:0 0 6px #4fd0ee66}50%{transform:scale(1.15);box-shadow:0 0 22px #4fd0eecc}}
+#iba-office-invoice-tasks.is-hunting nav button{animation:ibaInvTabScan .65s linear}
+@keyframes ibaInvTabScan{0%{filter:brightness(1)}50%{filter:brightness(1.6)}100%{filter:brightness(1)}}
+#iba-office-invoice-tasks nav button.is-found{animation:ibaInvFound 1.2s ease-out 2}
+@keyframes ibaInvFound{0%{box-shadow:0 0 0 0 #e3c98acc}100%{box-shadow:0 0 0 12px #e3c98a00}}
+.iba-invtask-results button.is-hit{outline:2px solid #e3c98a;box-shadow:0 0 14px #e3c98a88;animation:ibaInvHit 1.4s ease-out}
+@keyframes ibaInvHit{0%{background:#e3c98a44}100%{background:transparent}}
+@media (prefers-reduced-motion:reduce){.iba-invtask-hunt i,#iba-office-invoice-tasks nav button,.iba-invtask-results button.is-hit{animation:none!important}}
