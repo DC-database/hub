@@ -1923,7 +1923,8 @@ function furnishLoft() {
   if (loftBasementAllowed()) {
     const { x, z } = privateLift;
     privateLift.platform = intoGroup(() => {
-      lbox(1.15, .075, 1.15, M.oakFloor, x, .045, z);
+      lbox(1.21, .065, 1.21, M.oakFloor, x, -.053, z);
+      lbox(1.21, .006, 1.21, M.loftCarpet, x, .012, z);
       for (const side of [-1, 1]) {
         lbox(1.12, .085, .055, M.loftSteel, x, -.04, z + side * .54);
         lbox(.055, .085, 1.12, M.loftSteel, x + side * .54, -.04, z);
@@ -1931,8 +1932,8 @@ function furnishLoft() {
       }
     });
     for (const side of [-1, 1]) {
-      lbox(1.32, .028, .056, M.loftBlack, x, .025, z + side * .62);
-      lbox(.056, .028, 1.32, M.loftBlack, x + side * .62, .025, z);
+      lbox(1.32, .028, .056, M.loftBlack, x, -.02, z + side * .62);
+      lbox(.056, .028, 1.32, M.loftBlack, x + side * .62, -.02, z);
     }
     loftTravelHit('private lift', x, .15, z, 1.23, .32, 1.23);
   }

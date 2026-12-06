@@ -286,7 +286,10 @@
         if (d.copyinv) return copyText(d.copyinv, b);
         if (d.d === 'close') return close();
         if (d.d === 'refresh') { S.done = {}; return load(true); }
-        if (d.d === 'iris') return openIris();
+        if (d.d === 'iris') {
+            if (S.inOffice && window.ibaOfficeOpenIris) { close(); return window.ibaOfficeOpenIris(); }
+            return openIris();
+        }
         if (d.d === 'office') { close(); if (window.ibaOfficeOpen) window.ibaOfficeOpen({ full: true }); return; }
         if (d.cab) { close(); if (window.ibaOfficeDesk) window.ibaOfficeDesk.openCab(d.cab); return; }
         if (d.tool) { if (!window.ibaOfficeDesk) return; if (d.tool !== 'csv') close(); return window.ibaOfficeDesk.tool(d.tool); }

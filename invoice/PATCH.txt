@@ -1,3 +1,7 @@
+18.0.0 patch 342 - 06-Dec-2026
+1. The private Loft lift platform is covered in the same carpet as Irwin's office, flush with the surrounding floor.
+2. My Desk opens the AI Office IRIS workspace directly when launched from the office.
+
 18.0.0 patch 341 - 06-Dec-2026
 1. Request an original PO from Hafiz via AI Office Other actions, My commands or IRIS. The action opens a WhatsApp draft after confirming the PO number.
 
