@@ -1,3 +1,7 @@
+18.0.0 patch 343 - 06-Dec-2026
+1. The private lift lowers smoothly into a walkable basement landing under the IRIS corner and remains visible after arrival.
+2. The basement main lift has a visible entrance and doors even when the cabin is on another floor.
+
 18.0.0 patch 342 - 06-Dec-2026
 1. The private Loft lift platform is covered in the same carpet as Irwin's office, flush with the surrounding floor.
 2. My Desk opens the AI Office IRIS workspace directly when launched from the office.
