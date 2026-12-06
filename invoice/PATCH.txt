@@ -1,3 +1,6 @@
+18.0.0 patch 302 - 06-Dec-2026
+1. Receipt confirmation can save from a cold Firebase cache while still rejecting concurrent status or assignee changes.
+
 18.0.0 patch 301 - 06-Dec-2026
 1. Ask IRIS to open My invoice tasks, SRV Done receipts, or In Process returns.
 2. My commands runs actions from buttons and asks for any required PO, vendor, or other detail.

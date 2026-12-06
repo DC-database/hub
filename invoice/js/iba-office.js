@@ -1728,10 +1728,12 @@ async function saveReceivedInvoice(row, from, target) {
   if (guard?.ok === false) throw new Error(guard.message);
   const fingerprint = r => [r.status, r.attention, r.statusChangedAt].join('|');
   const result = await ref.transaction(current => {
-    if (current && fingerprint(current) === fingerprint(original)) return { ...current, ...upd };
-  });
-  if (!result.committed) throw new Error('This invoice changed while you were confirming it.');
+    // Firebase can start an uncached transaction at null and retry with the server value.
+    if (current === null) return null;
+    if (fingerprint(current) === fingerprint(original)) return { ...current, ...upd };
+  }, undefined, false);
   const saved = result.snapshot.val();
+  if (!result.committed || !saved) throw new Error('This invoice changed while you were confirming it.');
   Object.assign(row, saved);
   byStatus[original.status] = (byStatus[original.status] || []).filter(item => item !== row);
   (byStatus[target] ||= []).unshift(row);
