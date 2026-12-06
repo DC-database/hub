@@ -71,3 +71,8 @@ body.iba-office-on #iba-ai-fab,body.iba-desk-on #iba-ai-fab{display:none!importa
 body.iba-ai-front #iba-ai-panel{z-index:2147480060!important}
 /* page windows opened from a desk button (Active Task modals) come on top */
 body.iba-ai-acting #iba-desk{z-index:60!important}
+/* p306: Copy inv no. + SRV for any PO */
+#iba-desk .ibd-copy{border-color:rgba(227,201,138,.55)!important;color:#E3C98A!important}
+#iba-desk .ibd-srvform{display:flex;gap:8px;margin-bottom:8px}
+#iba-desk .ibd-srvform input{flex:0 1 220px;font:600 14px Consolas,monospace;color:#EEF2F7;background:#0B0F15;border:1px solid #2A3646;border-radius:8px;padding:6px 10px}
+#iba-desk .ibd-srvres>.ibd-c-main{margin-bottom:6px}

@@ -1,3 +1,10 @@
+18.0.0 patch 306 - 06-Dec-2026
+1. My Desk: every invoice card has a "Copy inv no." button (for making the SRV yourself).
+2. My Desk (Irwin): "SRV for any PO" box on top. Type a PO, press Find, and copy any of its invoice nos., also for POs that are not in your tasks.
+3. "copy 67619", "srv 67619" and "inv no 67619" copy the PO's invoice no. in the office command box and in the IRIS ask box.
+4. IRIS invoice preview: "Copy inv no." button next to the PO / invoice no. title (no more selecting the number by hand).
+  IRIS note: "Rina collection".
+
 18.0.0 patch 305 - 06-Dec-2026
 1. After Start, Rina's card still shows each invoice no. with a Copy button: in "working on your set" while she waits for the PDF, and for every PO under History · finished sets.
   IRIS note: "Rina collection".

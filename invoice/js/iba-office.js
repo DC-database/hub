@@ -2368,6 +2368,12 @@ async function showIrisInvoiceSearch(phrase, workspace, dialog) {
     viewer.replaceChildren();
     const title = document.createElement('h3');
     title.textContent = ['PO ' + row.po, irisInvoiceSerial(row), row.invNumber].filter(Boolean).join(' · ');
+    if (String(row.invNumber || '').trim()) { // p306 (martin): one click copies the invoice no. (for the SRV)
+      const cp = document.createElement('button'); cp.type = 'button'; cp.className = 'iba-iris-fit iba-iris-copyinv'; cp.textContent = 'Copy inv no.'; cp.title = 'Copy ' + row.invNumber;
+      cp.style.marginLeft = '10px'; cp.style.verticalAlign = 'middle';
+      cp.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); copyText(String(row.invNumber).trim(), cp); });
+      title.append(cp);
+    }
     const back = document.createElement('button');
     back.type = 'button'; back.className = 'iba-iris-back-results'; back.textContent = 'Back to matches';
     back.addEventListener('click', () => { dialog.dataset.irisStage = 'matches'; button.focus(); });
@@ -2481,6 +2487,12 @@ async function showIrisInvoiceSearch(phrase, workspace, dialog) {
 }
 function answerOfficeQuestion(question, answer, dialog) {
   answer.replaceChildren();
+  { const cm = String(question || '').trim().match(COPY_INV) || String(question || '').trim().match(COPY_INV_ANY); // p306: copy the invoice no. here too
+    if (cm && !GUEST && isSuperNow()) return (async () => { answer.textContent = 'Looking up PO ' + cm[1] + '…'; const r = await invNosFor(cm[1]);
+      if (!r.list.length) { answer.textContent = 'No invoice no. found for PO ' + cm[1] + ' (Reception or invoices).'; return; }
+      copyText(r.list[0].no); answer.innerHTML = invNosHtml(r) + ` <button type="button" class="iba-off-sm" data-copytext="${esc(r.list[0].no)}">Copy again</button>`;
+      answer.querySelectorAll('[data-copytext]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); copyText(b.getAttribute('data-copytext'), b); }));
+      try { log(invNosHtml(r)); } catch (_) {} })(); }
   const words = norm(question);
   const workspace = dialog.querySelector('.iba-iris-invoice-search');
   const receiptTab = invoiceReceiptCommand(words);
@@ -3448,21 +3460,33 @@ const COPY_INV = /^(?:please\s+)?(?:copy|cp)\s+(?:the\s+)?(?:inv(?:oice)?s?\.?\s
 // p305: invoice no. of a running / finished set item (saved items have no number: look it up by PO + key)
 function invNoOf(x) { if (!x) return ''; if (x.inv) return String(x.inv); if (x.invNumber) return String(x.invNumber); const r = rows.find((q) => q.po === x.po && (!x.key || q.key === x.key)); return r ? String(r.invNumber || '') : ''; }
 const copyBtn = (v) => v ? `<button type="button" class="iba-off-sm" data-copytext="${esc(v)}" title="Copy the invoice no. (for the SRV)">Copy</button>` : '';
-async function copyInvNo(po) {
-  if (!rows.length) await loadData(true);
-  const inv = rows.filter((r) => String(r.po).replace(/\D/g, '') === po && String(r.invNumber || '').trim())
-    .map((r) => ({ no: String(r.invNumber).trim(), what: (r.invEntryID || '') + ' · ' + (r.status || '?'), open: !CLOSED.test(String(r.status || '').trim()), t: dateOf(r) }));
+// p306: also "copy 67619", "srv 67619", "inv no 67619" (command bar AND IRIS ask box). Rows = saved copy; none -> that one PO fresh.
+const COPY_INV_ANY = /^(?:please\s+)?(?:(?:copy|cp)\s+(?:the\s+)?(?:inv(?:oice)?s?\.?\s*(?:no\.?|nos?\b|number|num|#|ref)?)?|(?:make\s+(?:the\s+)?)?srv\s*(?:for)?|inv(?:oice)?\s*(?:no\.?|number|#))\s*(?:for|of|on)?\s*(?:po|lpo|p\.o\.?)?\s*(?:no\.?|#)?\s*(\d{4,7})\s*[.!?]*$/i;
+async function invNosFor(po) {
+  if (!rows.length) { try { await loadData(true); } catch (_) {} }
+  const pi = poInfo(po, {}) || {};
+  let inv = rows.filter((r) => String(r.po).replace(/\D/g, '') === po);
+  if (!inv.length) { const f = G('imReadPOInvoicesFresh'); try { const fr = typeof f === 'function' ? await f(po) : null; inv = Object.keys(fr || {}).map((k) => Object.assign({ po, key: k }, fr[k])); } catch (_) {} }
+  const list1 = inv.filter((r) => String(r.invNumber || '').trim()).map((r) => ({ no: String(r.invNumber).trim(), what: [r.invEntryID, r.status || '?', r.attention ? 'att ' + r.attention : ''].filter(Boolean).join(' · '), open: !CLOSED.test(String(r.status || '').trim()), t: dateOf(r) }));
   const rec = jobRows.filter((r) => String(r.po).replace(/\D/g, '') === po && String(r.invNumber || '').trim())
     .map((r) => ({ no: String(r.invNumber).trim(), what: 'Reception · New Entry', open: true, t: dateOf(r) + 1 }));
-  const seen = new Set(); const list = rec.concat(inv).filter((x) => !seen.has(x.no) && seen.add(x.no)).sort((a, b) => (b.open - a.open) || (b.t - a.t));
-  if (!list.length) { log(`No invoice no. found for <b>PO ${esc(po)}</b> (Reception or invoices).`); return; }
-  copyText(list[0].no);
+  const seen = new Set(); const list = rec.concat(list1).filter((x) => !seen.has(x.no) && seen.add(x.no)).sort((a, b) => (b.open - a.open) || (b.t - a.t));
+  const r0 = inv[0] || {};
+  return { po, vendor: pi.vendor || r0.vendor_name || '', site: pi.site || r0.site_name || '', list };
+}
+function invNosHtml(r) {
   const btn = (x) => `<button type="button" class="iba-off-sm" data-copytext="${esc(x.no)}">Copy</button>`;
-  log(`Copied <b>${esc(list[0].no)}</b> (PO ${esc(po)}, ${esc(list[0].what)}).` + (list.length > 1 ? ` Other invoice nos. on this PO: ${list.slice(1, 8).map((x) => `${esc(x.no)} <small>${esc(x.what)}</small> ${btn(x)}`).join(' · ')}` : ''));
+  return `Copied <b>${esc(r.list[0].no)}</b> · PO ${esc(r.po)}${r.vendor ? ' · ' + esc(r.vendor) : ''}${r.site ? ' · site ' + esc(r.site) : ''} (${esc(r.list[0].what)}).`
+    + (r.list.length > 1 ? ` Other invoice nos. on this PO: ${r.list.slice(1, 8).map((x) => `${esc(x.no)} <small>${esc(x.what)}</small> ${btn(x)}`).join(' · ')}` : '');
+}
+async function copyInvNo(po) {
+  const r = await invNosFor(po);
+  if (!r.list.length) { log(`No invoice no. found for <b>PO ${esc(po)}</b> (Reception or invoices).`); return; }
+  copyText(r.list[0].no); log(invNosHtml(r));
 }
 async function command(txt) {
   const s = String(txt || '').trim(); if (!s) return;
-  { const cm = s.match(COPY_INV); if (cm) { await copyInvNo(cm[1]); return; } }
+  { const cm = s.match(COPY_INV) || s.match(COPY_INV_ANY); if (cm) { await copyInvNo(cm[1]); return; } }
   const receiptTab = invoiceReceiptCommand(s);
   if (invoiceTaskCommand.test(s) || receiptTab) { openMyInvoiceTasks(receiptTab || 'srv done'); return; }
   if (/^(?:open )?iris[.!?]*$/i.test(s)) { window.ibaOfficeOpenIris(); return; }

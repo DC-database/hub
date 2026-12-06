@@ -65,6 +65,7 @@
             else onClick(event);
         });
         root.addEventListener('change', onChange);
+        root.addEventListener('submit', (e) => { const f = e.target.closest('.ibd-srvform'); if (!f) return; e.preventDefault(); const po = f.querySelector('.ibd-srvpo').value.replace(/\D/g, ''); if (po) srvFind(po); });
         document.addEventListener('keydown', (e) => { if (!root.hidden && e.key === 'Escape' && !document.body.classList.contains('iba-ai-acting')) close(); });
         return root;
     }
@@ -86,6 +87,47 @@
         finally { S.loading = false; }
     }
 
+    // ---------- p306 (martin): invoice no. for the SRV ----------
+    // Copy inv no. on every invoice card, and (Super Admin) "SRV for any PO" box on top: one PO's invoice nos.
+    // with Copy buttons, read from that one PO only (invoice_entries/PO + its Reception jobs), no big read.
+    function invNoOf(t) { const f = fullOf(t) || {}; return String(t.invNumber || f.invNumber || t.ref || '').trim(); }
+    function copyInvBtn(t) { const v = t.kind === 'invoice' ? invNoOf(t) : ''; return v ? '<button type="button" class="ibd-copy" data-copyinv="' + esc(v) + '" title="Copy the invoice no. (for the SRV)">Copy inv no.</button>' : ''; }
+    function copyText(v, btn) {
+        const done = () => { if (btn) { const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = o; }, 1200); } toast('Copied <b>' + esc(v) + '</b>'); };
+        const old = () => { const a = document.createElement('textarea'); a.value = v; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (_) {} a.remove(); done(); };
+        try { navigator.clipboard.writeText(v).then(done, old); } catch (_) { old(); }
+    }
+    const gv = (n) => { try { return (0, eval)('typeof ' + n + ' !== "undefined" ? ' + n + ' : undefined'); } catch (_) { return undefined; } };
+    async function invNosForPO(po) {
+        po = String(po || '').replace(/\D/g, ''); const out = { po, vendor: '', site: '', list: [] }; if (!po) return out;
+        const pd = (gv('allPOData') || {})[po] || {}; out.vendor = String(pd['Supplier Name'] || pd['Supplier Name:'] || ''); out.site = String(pd['Project ID'] || pd['Project ID:'] || '');
+        let inv = null; const rf = gv('imReadPOInvoicesFresh'); try { if (typeof rf === 'function') inv = await rf(po); } catch (_) {}
+        if (!inv) { const all = gv('allInvoiceData'); inv = (all && all[po]) || {}; }
+        const closed = /^(with accounts|cancelled|paid|closed|original po|report approved)$/i;
+        Object.keys(inv || {}).forEach((k) => { const v = inv[k] || {}; const no = String(v.invNumber || '').trim(); if (!no) return;
+            if (!out.vendor) out.vendor = String(v.vendor_name || ''); if (!out.site) out.site = String(v.site_name || '');
+            out.list.push({ no, what: [v.invEntryID, v.status, v.attention ? 'att ' + v.attention : ''].filter(Boolean).join(' · '), open: !closed.test(String(v.status || '').trim()), t: Number(v.lastUpdated) || Date.parse(v.invoiceDate || '') || 0 }); });
+        try { const d = gv('db'); if (d && d.ref) { const sn = await d.ref('job_entries').orderByChild('po').equalTo(po).once('value'); const j = (sn && sn.val()) || {};
+            Object.keys(j).forEach((k) => { const v = j[k] || {}; const no = String(v.ref || '').trim(); if (!no || v.convertedToInvoice || v.archived || !/^\s*invoice\s*$/i.test(String(v.for || ''))) return;
+                out.list.push({ no, what: 'Reception · ' + (v.remarks || v.status || 'New Entry') + (v.attention ? ' · att ' + v.attention : ''), open: true, t: (Number(v.timestamp) || 0) + 1 }); }); } } catch (_) {}
+        const seen = new Set(); out.list = out.list.filter((x) => !seen.has(x.no) && seen.add(x.no)).sort((a, b) => (b.open - a.open) || (b.t - a.t));
+        return out;
+    }
+    window.ibaInvNosForPO = invNosForPO;
+    function srvBoxHtml() {
+        if (!isSuper()) return '';
+        return '<section class="ibd-grp ibd-srvfind"><header><h3>SRV for any PO</h3><span class="ibd-n">copy the invoice no.</span></header>' +
+            '<form class="ibd-srvform"><input type="text" inputmode="numeric" class="ibd-srvpo" placeholder="PO number, e.g. 67619" aria-label="PO number"><button type="submit">Find</button></form><div class="ibd-srvres"></div></section>';
+    }
+    async function srvFind(po) {
+        const box = root.querySelector('.ibd-srvres'); if (!box) return;
+        box.innerHTML = '<p class="ibd-empty"><i class="fa-solid fa-spinner fa-spin"></i> Reading PO ' + esc(po) + '…</p>';
+        const r = await invNosForPO(po);
+        if (!r.list.length) { box.innerHTML = '<p class="ibd-empty">No invoice no. found for PO ' + esc(r.po || po) + '.</p>'; return; }
+        box.innerHTML = '<div class="ibd-c-main"><b>PO ' + esc(r.po) + (r.vendor ? ' · ' + esc(r.vendor) : '') + '</b><small>' + (r.site ? 'Site ' + esc(r.site) : '') + '</small></div><ul>' +
+            r.list.map((x) => '<li class="ibd-card"><div class="ibd-c-main"><b>' + esc(x.no) + '</b><small>' + esc(x.what) + '</small></div><div class="ibd-acts"><button type="button" class="ibd-copy" data-copyinv="' + esc(x.no) + '">Copy</button></div></li>').join('') + '</ul>';
+    }
+
     // ---------- cards ----------
     function pdfBtns(t, i) {
         if (!window.ibaPdfPanel || t.kind !== 'invoice') return '';
@@ -100,7 +142,7 @@
     }
     function apvCard(t, i, g) {
         return '<li class="ibd-card" data-i="' + i + '"><label class="ibd-tick"><input type="checkbox" class="ibd-apv" data-g="' + g + '" data-i="' + i + '" checked aria-label="Tick PO ' + esc(t.po) + '"></label>' + head(t) +
-            '<div class="ibd-acts">' + pdfBtns(t, i) + '<button type="button" class="ibd-ok" data-apv1="' + i + '">Approve</button><button type="button" class="ibd-no" data-rej="' + i + '">Reject</button><button type="button" data-open="' + i + '">Open</button></div><div class="ibd-note"></div></li>';
+            '<div class="ibd-acts">' + pdfBtns(t, i) + copyInvBtn(t) + '<button type="button" class="ibd-ok" data-apv1="' + i + '">Approve</button><button type="button" class="ibd-no" data-rej="' + i + '">Reject</button><button type="button" data-open="' + i + '">Open</button></div><div class="ibd-note"></div></li>';
     }
     function taskCard(t, i) {
         let acts = '';
@@ -110,7 +152,7 @@
             const q = esc(JSON.stringify({ key: t.key || '', po: t.po || '', ref: t.ref || '', kind: t.kind || '', status: t.status || '', vendor: t.vendor || '', at: t.at || 0 }));
             acts = '<button type="button" class="iba-ai-mini iba-ai-act is-srv" data-task-act="srv" data-task="' + q + '">SRV Done</button>' + acts;
         }
-        return '<li class="ibd-card" data-i="' + i + '">' + head(t) + '<div class="ibd-acts">' + pdfBtns(t, i) + acts + '<button type="button" data-open="' + i + '">Open</button></div><div class="ibd-note"></div></li>';
+        return '<li class="ibd-card" data-i="' + i + '">' + head(t) + '<div class="ibd-acts">' + pdfBtns(t, i) + copyInvBtn(t) + acts + '<button type="button" data-open="' + i + '">Open</button></div><div class="ibd-note"></div></li>';
     }
     function section(id, title, n, inner, foot, cls) {
         return '<section class="ibd-grp' + (cls ? ' ' + cls : '') + '" data-grp="' + id + '"><header><h3>' + title + '</h3><span class="ibd-n">' + n + '</span></header><ul>' + inner + '</ul>' + (foot || '') + '</section>';
@@ -171,7 +213,9 @@
         });
         const total = t.length + S.jobs.length;
         if (!total) h = '<p class="ibd-empty">Nothing is waiting for you. ☕</p>';
-        root.querySelector('.ibd-body').innerHTML = h;
+        const keepSrv = root.querySelector('.ibd-srvfind');
+        root.querySelector('.ibd-body').innerHTML = (keepSrv ? '<div class="ibd-srvslot"></div>' : srvBoxHtml()) + h;
+        if (keepSrv) root.querySelector('.ibd-srvslot').replaceWith(keepSrv);
         const first = myName().replace(/^(?:engr?\.?|eng\.)\s*/i, '').split(/\s+/)[0] || '';
         const hr = new Date().getHours();
         root.querySelector('.ibd-hello').textContent = (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening') + (first ? ', ' + first : '') + ' · ' + total + ' thing' + (total === 1 ? '' : 's') + ' under your name';
@@ -239,6 +283,7 @@
     async function onClick(e) {
         const b = e.target.closest('button'); if (!b || b.disabled) return;
         const d = b.dataset;
+        if (d.copyinv) return copyText(d.copyinv, b);
         if (d.d === 'close') return close();
         if (d.d === 'refresh') { S.done = {}; return load(true); }
         if (d.d === 'iris') return openIris();
@@ -298,7 +343,7 @@
         root.querySelector('.ibd-office').hidden = S.inOffice || (isPhone() && !isSuper()); // the guest office is PC only (p172)
         root.hidden = false; document.body.classList.add('iba-desk-on');
         if (S.at) paint();
-        load(false);
+        load(false).then(() => { if (opts.srvPo && root.querySelector('.ibd-srvpo')) { root.querySelector('.ibd-srvpo').value = opts.srvPo; srvFind(opts.srvPo); } });
     }
     function close() { if (!root) return; root.hidden = true; document.body.classList.remove('iba-desk-on'); }
     window.ibaDesk = { open, close, refresh: () => load(true), isOpen: () => !!root && !root.hidden };
