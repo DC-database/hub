@@ -1,3 +1,7 @@
+18.0.0 patch 300 - 06-Dec-2026
+1. The invoice task PDF preview fills the right pane and has Fit page and Fit width controls.
+2. My invoice tasks now has a full-width launcher at the top of the AI Office Tasks panel.
+
 18.0.0 patch 299 - 06-Dec-2026
 1. SRV Done and In Process searches focus the first invoice with Enter. Pick any row with the arrow keys and press Space to save that invoice directly. Saved rows leave the list and focus stays on the remaining matches.
 

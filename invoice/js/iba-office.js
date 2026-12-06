@@ -4461,9 +4461,13 @@ function botReviewHtml() {
   if (other.length) asks.push({ b: 'Rina', t: `<b>${other.length} new entr${other.length > 1 ? 'ies' : 'y'}</b> I could not take: ` + other.slice(0, 5).map((r) => `PO ${esc(r.po || '—')} (${esc(jobUnsure[r.key])})`).join(', ') + (other.length > 5 ? '…' : '') + '. Fix the entry in WorkDesk Job Records, then press Check again.', room: 'Reception',
     btns: `<div class="iba-off-btns"><button type="button" class="is-go" data-bt-recheck="all">Check again</button></div>` });
   const cards = asks.map(q => `<article class="iba-off-ask" style="--c:${BOTC[q.b]}"><div class="iba-off-who2">${av(q.b, BOTC[q.b])}${esc(q.b)}</div><p>${q.t}</p><div class="iba-off-room">${esc(q.room)}</div>${q.btns}</article>`).join('');
-  return `<section class="iba-off-attention"><h3>Needs your attention <span>${asks.length}</span></h3>
+  return `<button type="button" class="iba-off-invoice-launch" data-bt="invoice-tasks">
+      <i class="fa-solid fa-file-invoice" aria-hidden="true"></i>
+      <span><b>My invoice tasks</b><small>Confirm receipts and send to Accounts</small></span>
+      <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+    </button><section class="iba-off-attention"><h3>Needs your attention <span>${asks.length}</span></h3>
     ${cards || '<p class="iba-off-empty">You’re caught up. No reviews are waiting.</p>'}</section>
-    <section class="iba-off-panel-tools"><h3>Other actions</h3><button type="button" data-bt="invoice-tasks">My invoice tasks</button><button type="button" data-bt="wa-review">Review WhatsApp reminder</button></section>`;
+    <section class="iba-off-panel-tools"><h3>Other actions</h3><button type="button" data-bt="wa-review">Review WhatsApp reminder</button></section>`;
 }
 function botsHtml() {
   const list = setRows();

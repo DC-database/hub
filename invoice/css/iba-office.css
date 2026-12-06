@@ -984,3 +984,30 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
   .iba-invtask-layout { grid-template-columns: 1fr; grid-template-rows: minmax(210px,1fr) minmax(170px,1fr); overflow: auto; }
   #iba-office-invoice-tasks button { min-height: 38px; }
 }
+
+#iba-office-invoice-tasks .iba-invtask-paper:has(#iba-pdfp:not([hidden])) { overflow: hidden; }
+#iba-office-invoice-tasks .iba-invtask-paper #iba-pdfp.is-embedded { height: 100%; }
+#iba-office-invoice-tasks #iba-pdfp .iba-iris-pagebar { flex-wrap: wrap; }
+#iba-office-invoice-tasks #iba-pdfp .iba-iris-pdf-pages { flex: 0 0 auto; }
+#iba-office-invoice-tasks #iba-pdfp .iba-iris-pdf-pages[data-fit="page"] > div {
+  width: min(100%, calc(var(--iba-task-fit-height) * var(--iris-page-ratio, .707)));
+}
+#iba-office-invoice-tasks #iba-pdfp .iba-iris-pdf-pages[data-fit="width"] > div { width: 100%; }
+#iba-office-invoice-tasks #iba-pdfp .iba-iris-pdf-pages canvas { display: block; width: 100%; height: auto; zoom: var(--pdf-preview-zoom, 1); }
+
+#iba-office .iba-off-invoice-launch {
+  display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center;
+  width: 100%; text-align: left; padding: 11px; margin: 0 0 10px;
+  color: #edfbff; background: #122b38; border: 1px solid #498b9b; border-radius: 11px; cursor: pointer;
+}
+#iba-office .iba-off-invoice-launch:hover, #iba-office .iba-off-invoice-launch:focus-visible {
+  background: #1c4050; border-color: #83cddc;
+}
+#iba-office .iba-off-invoice-launch > i:first-child {
+  display: grid; place-items: center; width: 34px; height: 34px;
+  border-radius: 8px; color: #9ce4ef; background: #214654;
+}
+#iba-office .iba-off-invoice-launch > i:last-child { color: #84c9d7; }
+#iba-office .iba-off-invoice-launch span { display: grid; gap: 3px; }
+#iba-office .iba-off-invoice-launch b { font-size: 14px; }
+#iba-office .iba-off-invoice-launch small { font-size: 11px; color: #b9d9e2; }

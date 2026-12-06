@@ -237,7 +237,7 @@ function pdfWorker() { try { if (!sharedWorker || sharedWorker.destroyed) shared
 async function drawPdf(me, bytes, where) {
   if (cur !== me) return;
   if (!window.pdfjsLib) throw new Error('PDF preview could not load. Reload the page and try again.');
-  if (me.host?.closest('#iba-office-iris-workspace')) return drawIrisPages(me, bytes, where);
+  if (me.host?.closest('#iba-office-iris-workspace, #iba-office-invoice-tasks')) return drawIrisPages(me, bytes, where);
   const task = window.pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false, worker: pdfWorker() });
   try {
     const doc = await task.promise;
@@ -268,8 +268,9 @@ async function drawPdf(me, bytes, where) {
 }
 async function drawIrisPages(me, bytes, where) {
   const task = window.pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false, worker: pdfWorker() });
-  let observer, generation = 0, page = 1, live = true;
-  let mode = 'book', touchStart;
+  let observer, resizeObserver, generation = 0, page = 1, live = true;
+  let mode = 'book', touchStart, fit = 'page';
+  const taskPane = !!me.host?.closest('#iba-office-invoice-tasks');
   const renders = new Set();
   try { if (localStorage.getItem('iba-iris-pdf-mode') === 'scroll') mode = 'scroll'; } catch (_) {}
   const stop = () => {
@@ -278,7 +279,7 @@ async function drawIrisPages(me, bytes, where) {
     renders.forEach(render => render.cancel());
     renders.clear();
   };
-  me.disposePages = () => { live = false; stop(); void task.destroy().catch(() => {}); };
+  me.disposePages = () => { live = false; stop(); resizeObserver?.disconnect(); void task.destroy().catch(() => {}); };
   try {
     const doc = await task.promise;
     const first = await doc.getPage(1);
@@ -303,6 +304,8 @@ async function drawIrisPages(me, bytes, where) {
     toolbar.append(count);
     const next = button('›', () => turn(1));
     next.setAttribute('aria-label', 'Next page');
+    const fitPage = taskPane ? button('Fit page', () => changeFit('page')) : null;
+    const fitWidth = taskPane ? button('Fit width', () => changeFit('width')) : null;
     el.querySelector('.h').after(toolbar);
     const paper = document.createElement('div');
     paper.className = 'iba-iris-pdf-pages';
@@ -321,6 +324,8 @@ async function drawIrisPages(me, bytes, where) {
       previous.disabled = page <= 1;
       next.disabled = page >= doc.numPages;
       count.value = page + ' / ' + doc.numPages;
+      fitPage?.setAttribute('aria-pressed', String(fit === 'page'));
+      fitWidth?.setAttribute('aria-pressed', String(fit === 'width'));
     }
     async function render(slot, number, version) {
       try {
@@ -357,13 +362,19 @@ async function drawIrisPages(me, bytes, where) {
     const syncPage = () => { if (mode === 'scroll' && live) { page = visiblePage(); update(); } };
     box.addEventListener('scroll', syncPage, { passive: true });
     me.disposePages = () => {
-      live = false; stop(); toolbar.remove(); box.removeEventListener('scroll', syncPage);
+      live = false; stop(); resizeObserver?.disconnect(); toolbar.remove(); box.removeEventListener('scroll', syncPage);
       void task.destroy().catch(() => {});
     };
     function show() {
       stop();
       const version = generation;
       paper.dataset.mode = mode;
+      if (taskPane) {
+        paper.dataset.fit = fit;
+        const style = getComputedStyle(box);
+        const height = box.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+        paper.style.setProperty('--iba-task-fit-height', Math.max(80,height - 14) + 'px');
+      }
       paper.replaceChildren();
       const desiredPage = page;
       const fragment = document.createDocumentFragment();
@@ -388,6 +399,24 @@ async function drawIrisPages(me, bytes, where) {
         for (const slot of paper.children) observer.observe(slot);
       }
       update();
+    }
+    function changeFit(value) {
+      if (fit === value) return;
+      if (mode === 'scroll') page = visiblePage();
+      fit = value;
+      setPreviewZoom(0);
+      show();
+    }
+    if (taskPane && typeof ResizeObserver === 'function') {
+      let lastSize = box.clientWidth + ':' + box.clientHeight;
+      resizeObserver = new ResizeObserver(() => {
+        const size = box.clientWidth + ':' + box.clientHeight;
+        if (!live || cur !== me || size === lastSize) return;
+        lastSize = size;
+        if (mode === 'scroll') page = visiblePage();
+        show();
+      });
+      resizeObserver.observe(box);
     }
     function changeMode(value) {
       if (mode === value) return;
