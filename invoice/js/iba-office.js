@@ -2923,9 +2923,11 @@ function openIrisWorkspace(initialQuestion = '') {
     }, 8000);
   });
   dialog.addEventListener('close', () => clearTimeout(helpTimer), { once: true });
+  cmdHistKeys(ask.querySelector('input')); // p309
   ask.addEventListener('submit', event => {
     event.preventDefault();
     if (ask.ariaBusy === 'true') return;
+    cmdHistAdd(ask.querySelector('input').value);
     if (helpPanel.matches(':popover-open')) helpPanel.hidePopover();
     ask.ariaBusy = 'true';
     dialog.dataset.irisBusy = 'true';
@@ -3508,6 +3510,31 @@ async function openInvoiceInApp(po, key) {
     setTimeout(() => { try { const f = G('populateInvoiceFormForEditing'); if (typeof f === 'function') f(key); } catch (e) { console.warn('Office: open invoice', e); } }, 600);
   } catch (e) { log('Could not open PO ' + esc(po) + ': ' + esc((e && e.message) || e)); }
 }
+// p309 (martin): like cmd: Arrow Up / Down in the command box (and the IRIS ask box) brings back what you typed
+// today; Enter runs it again. Saved in this browser (localStorage iba-office-cmdhist-v1), starts empty each day (Qatar).
+const CMD_HIST = 'iba-office-cmdhist-v1';
+function cmdHistDay() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Qatar' }).format(new Date()); }
+function cmdHistList() { try { const v = JSON.parse(localStorage.getItem(CMD_HIST) || 'null'); return v && v.day === cmdHistDay() && Array.isArray(v.list) ? v.list : []; } catch (_) { return []; } }
+function cmdHistAdd(t) {
+  t = String(t || '').trim(); if (!t) return;
+  const list = cmdHistList().filter((x) => x !== t); list.push(t);
+  try { localStorage.setItem(CMD_HIST, JSON.stringify({ day: cmdHistDay(), list: list.slice(-100) })); } catch (_) {}
+}
+function cmdHistKeys(input, on) {
+  if (!input || input.dataset.hist) return; input.dataset.hist = '1';
+  let pos = -1, draft = '';
+  input.addEventListener('input', () => { pos = -1; });
+  input.addEventListener('keydown', (e) => {
+    if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || e.altKey || e.ctrlKey || e.metaKey || (on && !on())) return;
+    const list = cmdHistList(); if (!list.length) return;
+    e.preventDefault(); e.stopPropagation();
+    if (pos === -1) { if (e.key === 'ArrowDown') return; draft = input.value; pos = list.length; }
+    pos = e.key === 'ArrowUp' ? Math.max(0, pos - 1) : pos + 1;
+    if (pos >= list.length) { pos = -1; input.value = draft; } else input.value = list[pos];
+    const n = input.value.length; try { input.setSelectionRange(n, n); } catch (_) {}
+  });
+  input.addEventListener('focus', () => { pos = -1; });
+}
 async function command(txt) {
   const s = String(txt || '').trim(); if (!s) return;
   { const cm = s.match(COPY_INV) || s.match(COPY_INV_ANY); if (cm) { await copyInvNo(cm[1]); return; } }
@@ -3600,7 +3627,8 @@ async function command(txt) {
   log('Try: "call Bot 1", "find PO 12345", "Rina find PO for Multilink", "find site 175", "Sami take a break".');
 }
 Q('.iba-off-cmd').addEventListener('submit', async (e) => { e.preventDefault(); const i = Q('#iba-off-in'); const v = i.value; i.value = '';
-  if (OC.mode !== 'cmd') { if (!(await ocSend(v))) i.value = v; return; } command(v); }); // p162: the pills pick Command / Private / Public
+  if (OC.mode !== 'cmd') { if (!(await ocSend(v))) i.value = v; return; } cmdHistAdd(v); command(v); });
+cmdHistKeys(Q('#iba-off-in'), () => OC.mode === 'cmd'); // p162: the pills pick Command / Private / Public
 Q('#iba-off-in').addEventListener('input', () => { const a = ocApi(); if (a && OC.mode === 'dm' && OC.with) a.typing(ocTid()); });
 // ---------- setup (people in rooms) ----------
 const CFG_PATH = 'system_settings/office_v1';

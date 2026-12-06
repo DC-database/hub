@@ -1,3 +1,7 @@
+18.0.0 patch 309 - 06-Dec-2026
+1. Command history like cmd: Arrow Up / Arrow Down in the AI Office command box and the IRIS ask box bring back what you typed today; Enter runs it again. Kept in this browser, starts empty each new day.
+  IRIS note: "IBA Office commands".
+
 18.0.0 patch 308 - 06-Dec-2026
 1. My invoice tasks has a Report tab (type "open reports"). Pick a received Report invoice and press Space: it saves as In Process, attention the COO (E.Ali), with history "Report received in AI Office".
 2. Invoice batch list: Prepare In Process now accepts Report invoices (before: "None of these invoices are eligible").
