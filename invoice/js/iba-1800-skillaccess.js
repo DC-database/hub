@@ -46,6 +46,7 @@
             }, (e) => { console.warn('[skill access] not read', e); live = false; });
         } catch (e) { live = false; setTimeout(listen, 5000); }
     }
+    function officeDefaultView() { return rules?.office_default_view === 'loft' ? 'loft' : 'realistic'; }
     function rule(id) {
         const r = rules && rules[id];
         return r && (r.who === 'all' || r.who === 'only') ? r : null;
@@ -140,6 +141,9 @@
         let cur = (firstId && list.some((s) => s.id === firstId)) ? firstId : (list.find((s) => !s.lock) || list[0]).id;
         let q = '';
         const W = f.openWin('Skill access', 'fa-user-lock',
+            '<label class="iba-sa-office-view"><input type="checkbox" data-sa-loft' +
+            (officeDefaultView() === 'loft' ? ' checked' : '') +
+            '> Use Loft as the default for users with AI Office access</label>' +
             '<div class="iba-sa"><div class="iba-sa-list" data-sa-list></div><div class="iba-sa-ed" data-sa-ed></div></div>' +
             '<datalist id="iba-sa-names">' + ppl.map((p) => '<option value="' + esc(p.name + ' - ' + (p.position || '') + (p.site ? ' - ' + p.site : '')) + '"></option>').join('') + '</datalist>',
             '<span class="iba-esn-err" style="flex:1"></span><button type="button" class="secondary-btn" data-esn-x>Cancel</button>' +
@@ -233,12 +237,19 @@
                 const r = draft[s.id];
                 up[s.id] = r ? { who: r.who, pos: r.who === 'only' ? (r.pos || []) : [], ppl: r.who === 'only' ? (r.ppl || []) : [], by: (user() || {}).Name || '', at: firebase.database.ServerValue.TIMESTAMP } : null;
             });
+            const view = W.w.querySelector('[data-sa-loft]').checked ? 'loft' : 'realistic';
+            if (view !== officeDefaultView()) up.office_default_view = view;
             if (!Object.keys(up).length) { W.close(); return; }
             const btn = e.target.closest('[data-sa-save]');
             btn.disabled = true;
             try {
                 await d.ref(PATH).update(up);
-                Object.keys(up).forEach((k) => { if (up[k]) { rules = rules || {}; rules[k] = Object.assign({}, up[k], { at: Date.now() }); } else if (rules) delete rules[k]; });
+                rules ||= {};
+                Object.entries(up).forEach(([key, value]) => {
+                    if (key === 'office_default_view') rules[key] = value;
+                    else if (value) rules[key] = { ...value, at: Date.now() };
+                    else delete rules[key];
+                });
                 try { localStorage.setItem(CACHE, JSON.stringify(rules || {})); } catch (_) {}
                 try { window.dispatchEvent(new CustomEvent('iba:skill-access')); } catch (_) {}
                 W.close();
@@ -290,6 +301,6 @@
     })();
     window.addEventListener('iba:skill-access', () => { if ($('iba-sa-settings-card')) paintCard(); });
 
-    window.ibaSkillAccess = { open, decide, rule, summary, paintCard, listen, rules: () => rules || {} };
+    window.ibaSkillAccess = { open, decide, rule, summary, paintCard, listen, officeDefaultView, rules: () => rules || {} };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', listen); else listen();
 })();

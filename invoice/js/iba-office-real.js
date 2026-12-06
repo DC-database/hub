@@ -1083,7 +1083,7 @@ function furnish() {
 }
 
 /* ====================================================================== 18.0.0 patch 276 (martin): the new two-floor LOFT office
-   Only when Office settings > View = "Loft (new)" (Super Admin). The old office stays the default for everyone.
+   Selected in Office settings or set as the shared AI Office default in Skill access.
    Same furniture, people, bots and materials as the realistic office; only the building and the room plan are new.
    Ground floor: open area with cubicle blocks A (Site, Draftsman) and B (Warehouse, Logistics, DC, Print & Paper),
    rooms on the left (Accounts, Designer, HR, IT, Game room) and at the back (Procurement, Meeting room, Pantry, Toilets,
@@ -1116,16 +1116,16 @@ const loftStops = {
 };
 function loftLevelOfY(y) { return y < -.25 ? -1 : y >= LHT - .1 ? 2 : y >= LMZ - .1 ? 1 : 0; }
 function loftBasementAllowed() {
-  const mine = (G.people || []).find(p => p.me);
-  return isSuper() && !window.ibaTestAs && rbIsIrwin(mine);
+  // The authenticated owner can enter even while the avatar roster is still loading.
+  return isSuper() && !window.ibaTestAs;
 }
-function loftCanAccess(floor) { return !!loftStops[floor] && (floor !== -1 || loftBasementAllowed()); }
+function loftCanAccess(floor) { return !!loftStops[floor] && (floor !== -1 || (!!basementRoom && loftBasementAllowed())); }
 function loftLiftLanding(floor) {
   return [loftLiftX, loftLiftZ + loftStops[floor].entrance * (floor === 1 ? 1.68 : 1.62)];
 }
 let loftFloorDialog;
 const basementBounds = { left: -13, right: 14, back: -8, front: 7 };
-const privateLift = { x: 13.15, z: -5.95, platform: null };
+const privateLift = { x: 13.15, z: -5.95, half: .62, platform: null };
 let basementRoom = null, viewingBasementLastFrame = false;
 function loftBasementInView() {
   const position = currentLoftPosition();
@@ -1144,11 +1144,22 @@ function loftTravelHit(kind, x, y, z, w, h, d) {
 }
 function recordLoftWall(a, b, y) { loftWalls.push({ a, b, level: y >= LMZ - .05 ? 1 : 0 }); }
 // a box from its centre-bottom on any floor (y = bottom)
+function privateLiftFloorRects(x0, z0, x1, z1) {
+  const { x, z, half } = privateLift;
+  if (!loftBasementAllowed() || x - half <= x0 || x + half >= x1 || z - half <= z0 || z + half >= z1) {
+    return [[x0, x1, z0, z1]];
+  }
+  return [[x0, x - half, z0, z1], [x + half, x1, z0, z1],
+    [x - half, x + half, z0, z - half], [x - half, x + half, z + half, z1]];
+}
 function loftSlabWithLiftOpening(y, depth, mat, rim = 0) {
   const x0 = LX0 - rim, x1 = LX1 + rim, z0 = LZ0 - rim, z1 = LZ1 + rim;
   const left = loftLiftX - 1.09, right = loftLiftX + 1.09, near = loftLiftZ - 1.09, far = loftLiftZ + 1.09;
   for (const [xa,xb,za,zb] of [[x0,left,z0,z1],[right,x1,z0,z1],[left,right,z0,near],[left,right,far,z1]]) {
-    lbox(xb-xa, depth, zb-za, mat, (xa+xb)/2, y, (za+zb)/2);
+    const rects = y <= 0 ? privateLiftFloorRects(xa, za, xb, zb) : [[xa, xb, za, zb]];
+    for (const [x0, x1, z0, z1] of rects) {
+      lbox(x1 - x0, depth, z1 - z0, mat, (x0 + x1) / 2, y, (z0 + z1) / 2);
+    }
   }
 }
 function lbox(w, h, d, mat, x, y, z, ry = 0, r = 0) { XY(x, y, z, ry).box(w, h, d, mat, 0, 0, 0, r); }
@@ -1869,15 +1880,18 @@ function furnishLoft() {
   if (loftBasementAllowed()) {
     const { x, z } = privateLift;
     privateLift.platform = intoGroup(() => {
-      lbox(1.05, .037, 1.05, M.loftBlack, x, .024, z);
-      lbox(.26, .009, .035, M.led, x, .063, z + .37);
-      lbox(.26, .009, .035, M.led, x, .063, z - .37);
+      lbox(1.15, .075, 1.15, M.oakFloor, x, .045, z);
       for (const side of [-1, 1]) {
-        lbox(1.1, .015, .022, M.loftSteel, x, .052, z + side * .54);
-        lbox(.022, .015, 1.1, M.loftSteel, x + side * .54, .052, z);
+        lbox(1.12, .085, .055, M.loftSteel, x, -.04, z + side * .54);
+        lbox(.055, .085, 1.12, M.loftSteel, x + side * .54, -.04, z);
+        for (const zSide of [-1, 1]) lbox(.06, .62, .06, M.loftSteel, x + side * .51, -.66, z + zSide * .51);
       }
     });
-    loftTravelHit('private lift', x, .16, z, 1.05, .3, 1.05);
+    for (const side of [-1, 1]) {
+      lbox(1.32, .028, .056, M.loftBlack, x, .025, z + side * .62);
+      lbox(.056, .028, 1.32, M.loftBlack, x + side * .62, .025, z);
+    }
+    loftTravelHit('private lift', x, .15, z, 1.23, .32, 1.23);
   }
   const irwinDesk = X(11.9, -8.0, PI) /* p289 (martin): .4 m forward, chair clear of the drawer */;
   workstation(irwinDesk, 'IRWIN', { exec: true, two: true, lamp: true, w: 2.1, k: 1, customComputer: true, tuckBin: true });
@@ -1952,7 +1966,9 @@ function loftCarpets() {
     const r = ROOMS.find((q) => q.id === id); if (!r) continue;
     const y = r.lv ? LMZ : 0, i = .04, x0 = r.x0 + i, z0 = r.z0 + i, x1 = r.x1 - i, z1 = r.z1 - i;
     if (id === 'md') { lay(x0, -3.4 + i, x1, z1, y); lay(-13.4 + i, z0, x1, -3.4 + i, y); } // the private WC keeps its tiles
-    else lay(x0, z0, x1, z1, y);
+    else if (id === 'irwin') {
+      for (const [xa, xb, za, zb] of privateLiftFloorRects(x0, z0, x1, z1)) lay(xa, za, xb, zb, y);
+    } else lay(x0, z0, x1, z1, y);
   }
 }
 // p276: which loft room an app person belongs to (the old Site room is split by job: DC, Draftsman / QS, Site)
@@ -3803,14 +3819,14 @@ function buildIrwinComputer(xf, fallback) {
     for (const name of ['Object_5', 'Object_7', 'Object_9', 'Object_25', 'Object_27']) model.getObjectByName(name)?.removeFromParent();
     const bounds = new THREE.Box3().setFromObject(model), size = bounds.getSize(new THREE.Vector3());
     if (size.x <= 0 || size.y <= 0 || !Number.isFinite(size.x)) return;
-    const center = bounds.getCenter(new THREE.Vector3()), scale = 1.20 / size.x;
+    const center = bounds.getCenter(new THREE.Vector3()), scale = 1.56 / size.x;
     const group = new THREE.Group();
     group.matrixAutoUpdate = false; group.matrix.copy(xf.m);
     model.scale.multiplyScalar(scale);
     model.position.multiplyScalar(scale).addScaledVector(new THREE.Vector3(center.x, bounds.min.y, center.z), -scale);
     model.position.y += .766;
     model.traverse(object => { if (object.isMesh) object.castShadow = true; });
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(1.22, size.y * scale, size.z * scale + .04), new THREE.MeshBasicMaterial({ visible: false }));
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(size.x * scale + .02, size.y * scale, size.z * scale + .04), new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.set(0, .766 + size.y * scale / 2, 0);
     hit.userData.monitorOwner = 'IRWIN';
     hit.userData.monitorPosition = xf.world(0, 0, 0);
@@ -4654,7 +4670,15 @@ const CSS = `
 
 // ---------------------------------------------------------------- p276: Office settings > View (Realistic = old office, Loft = new)
 const VIEW_KEY = 'iba-office-view-v1';
-function loftWanted() { try { return localStorage.getItem(VIEW_KEY) === 'loft' && isSuper(); } catch (_) { return false; } }
+function loftWanted() {
+  if (isSuper() && !window.ibaTestAs) {
+    try {
+      const view = localStorage.getItem(VIEW_KEY);
+      if (view === 'loft' || view === 'realistic') return view === 'loft';
+    } catch (_) {}
+  }
+  return window.ibaSkillAccess?.officeDefaultView?.() === 'loft';
+}
 // the loft's rooms (world metres, x -15..15, z -10..10; lv 1 = upstairs). ids match the app rooms through LOFT_ROOMMAP.
 function loftRooms() {
   const R = (id, name, x0, z0, x1, z1, lv = 0, extra = {}) => Object.assign({ id, name, x0, z0, x1, z1, lv, type: 'loft', wall: 'glass' }, extra);
@@ -4739,7 +4763,8 @@ const oldInit = window.ibaOffice3DInit, oldFrame = window.ibaOffice3DFrame;
 window.ibaOffice3DInit = function (state) {
   if (off()) { oldInit?.(state); return; }
   window.ibaOffice3DActive = true;
-  begin(state);
+  if (api && api.loft !== loftWanted()) restart();
+  else begin(state);
 };
 window.ibaOffice3DFrame = function (t, state) {
   if (off() || building()) {
@@ -4759,5 +4784,5 @@ try { localStorage.removeItem('iba-office-real-v1'); } catch (_) {}
 function restart() { try { api?.dispose?.(); } catch (_) {} host?.remove(); host = null; msg = null; shown = false; api = null; loading = null; ready = false; failed = false; const r = rootEl(); r?.classList.remove('iba-real'); r?.querySelectorAll('.iba-real-panel-tab').forEach((t) => t.remove()); const s = window.ibaOffice3DState && window.ibaOffice3DState(); if (s) begin(s); }
 let ready = false; function loading_pending() { return !ready; }
 const _begin = begin; begin = function (s) { _begin(s); if (loading && !loading.__r) { loading.__r = 1; loading.then(() => { ready = true; }); } };
-window.ibaOfficeReal = { on() { try { localStorage.removeItem('iba-office-real-v1'); } catch (_) {} if (failed) { host?.remove(); host = null; msg = null; shown = false; api = null; loading = null; ready = false; failed = false; } const s = window.ibaOffice3DState && window.ibaOffice3DState(); if (s && !api) begin(s); }, off() { try { localStorage.setItem('iba-office-real-v1', 'off'); } catch (_) {} setShown(false); }, api: () => api, profilePortrait: () => api?.profilePortrait(), editProfile: (who) => { if (shown) api?.editProfile(who); }, view: () => (loftWanted() ? 'loft' : 'realistic'), setView(v) { if (!isSuper()) return; try { localStorage.removeItem('iba-office-real-v1'); if (v === 'loft') localStorage.setItem(VIEW_KEY, 'loft'); else localStorage.removeItem(VIEW_KEY); } catch (_) {} restart(); }, quality: () => api?.quality(), setQuality(mode) { if (isSuper()) api?.setQuality(mode); } };
+window.ibaOfficeReal = { on() { try { localStorage.removeItem('iba-office-real-v1'); } catch (_) {} if (failed) { host?.remove(); host = null; msg = null; shown = false; api = null; loading = null; ready = false; failed = false; } const s = window.ibaOffice3DState && window.ibaOffice3DState(); if (s && !api) begin(s); }, off() { try { localStorage.setItem('iba-office-real-v1', 'off'); } catch (_) {} setShown(false); }, api: () => api, profilePortrait: () => api?.profilePortrait(), editProfile: (who) => { if (shown) api?.editProfile(who); }, view: () => (loftWanted() ? 'loft' : 'realistic'), setView(v) { if (!isSuper()) return; try { localStorage.removeItem('iba-office-real-v1'); localStorage.setItem(VIEW_KEY, v === 'loft' ? 'loft' : 'realistic'); } catch (_) {} restart(); }, quality: () => api?.quality(), setQuality(mode) { if (isSuper()) api?.setQuality(mode); } };
 })();

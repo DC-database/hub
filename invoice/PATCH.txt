@@ -1,3 +1,9 @@
+18.0.0 patch 338 - 06-Dec-2026
+1. Irwin's basement and hatch are built from the signed-in identity even when the avatar list arrives late. The game room renders as a separate floor.
+2. The private lift has a wooden platform, steel frame and an opening in the office floor beside Iron Man.
+3. Irwin's Loft monitor and its click target are 30% larger.
+4. Skill access can set Loft as the default for people who already have AI Office access.
+
 18.0.0 patch 337 - 06-Dec-2026
 1. The Loft switches to the separate basement scene and labels as the lift descends below ground.
 2. Close Loft views hide walls and mezzanine slabs obstructing the camera sightline to your avatar.
