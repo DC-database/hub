@@ -1,3 +1,6 @@
+18.0.0 patch 299 - 06-Dec-2026
+1. SRV Done and In Process searches focus the first invoice with Enter. Pick any row with the arrow keys and press Space to save that invoice directly. Saved rows leave the list and focus stays on the remaining matches.
+
 18.0.0 patch 298 - 06-Dec-2026
 1. In SRV Done and In Process, Enter on one search match focuses Confirm physical receipt. Space saves, then focus returns to search. Multiple matches still require selecting the correct invoice.
 
