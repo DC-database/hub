@@ -1025,3 +1025,4 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 .iba-off-invno{display:flex;align-items:center;gap:6px}
 .iba-off-invno span{font:600 12px Consolas,monospace}
 #iba-office .iba-off-invno button{padding:3px 9px;border-radius:7px;font-size:11px}
+#iba-office .iba-off-openinv{margin-top:4px}

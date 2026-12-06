@@ -1,3 +1,9 @@
+18.0.0 patch 307 - 06-Dec-2026
+1. "under review" (command box or IRIS ask box) opens your Under Review invoices (Rina's set). Also in My commands.
+2. Each Under Review row has Open: the invoice opens in Invoice Entry so you can fill in details; Back to Office returns.
+3. My commands lists "Under Review" and "Copy invoice no." buttons.
+  IRIS note: "Rina collection".
+
 18.0.0 patch 306 - 06-Dec-2026
 1. My Desk: every invoice card has a "Copy inv no." button (for making the SRV yourself).
 2. My Desk (Irwin): "SRV for any PO" box on top. Type a PO, press Find, and copy any of its invoice nos., also for POs that are not in your tasks.

@@ -2053,6 +2053,8 @@ function officeCommandEntries() {
     ['In Process returns', 'Confirm COO-signed returns and move them to CEO Approval.', 'open in process returns'],
     ['Admin tasks', 'Show open invoice tasks across assignees.', 'admin tasks'],
     ['Tasks for a person', 'Show one assignee’s active tasks.', value => 'show ' + value + ' tasks', 'Person’s name'],
+    ['Under Review', 'Open your Under Review invoices (Rina’s set) to check, fill in or open each one.', 'under review'],
+    ['Copy invoice no.', 'Copy a PO’s invoice no. for the SRV.', value => 'copy ' + value, 'PO number'],
     ['Collect Reception entries', 'Run Rina’s collection.', 'rina collect'],
     ['Collect matching entries', 'Run Rina’s collection for a specific PO, vendor, or site.', value => 'rina collect ' + value, 'PO, vendor, or site'],
     ['Return today’s entries to Hafiz', 'Review and confirm before returning them.', 'rina return today’s to hafiz'],
@@ -2487,6 +2489,7 @@ async function showIrisInvoiceSearch(phrase, workspace, dialog) {
 }
 function answerOfficeQuestion(question, answer, dialog) {
   answer.replaceChildren();
+  if (UNDER_REVIEW_CMD.test(String(question || '').trim()) && !GUEST && isSuperNow()) { dialog.close(); openUnderReview(); return; } // p307
   { const cm = String(question || '').trim().match(COPY_INV) || String(question || '').trim().match(COPY_INV_ANY); // p306: copy the invoice no. here too
     if (cm && !GUEST && isSuperNow()) return (async () => { answer.textContent = 'Looking up PO ' + cm[1] + '…'; const r = await invNosFor(cm[1]);
       if (!r.list.length) { answer.textContent = 'No invoice no. found for PO ' + cm[1] + ' (Reception or invoices).'; return; }
@@ -3484,9 +3487,28 @@ async function copyInvNo(po) {
   if (!r.list.length) { log(`No invoice no. found for <b>PO ${esc(po)}</b> (Reception or invoices).`); return; }
   copyText(r.list[0].no); log(invNosHtml(r));
 }
+// p307 (martin): "under review" opens the Under Review invoices (Rina's set); each row has Open = the invoice in
+// Invoice Entry (fill in details, Update), "Back to Office" returns
+const UNDER_REVIEW_CMD = /^(?:(?:open|show(?:\s+me)?|my|review)\s+)*(?:the\s+)?(?:under\s*review|ur)(?:\s+(?:set|invoices?|tray))?[.!?]*$/i;
+async function openUnderReview() {
+  if (!isSuperNow() || GUEST) { log('Under Review is Irwin’s desk.'); return; }
+  if (!rows.length) await loadData(true);
+  if (!setRows().length) { log(runWaiting().length ? `Nothing new in Under Review. ${runWaiting().length} already started (see Rina’s card).` : 'Nothing in Under Review right now.'); return; }
+  await openTray();
+}
+async function openInvoiceInApp(po, key) {
+  hidePop(); tray = null;
+  openInvoiceMonitor();
+  try {
+    if (typeof window.ibaOpenShellPage === 'function') await window.ibaOpenShellPage('im-invoice-entry');
+    const ps = G('handlePOSearch'); if (typeof ps === 'function') await ps(po);
+    setTimeout(() => { try { const f = G('populateInvoiceFormForEditing'); if (typeof f === 'function') f(key); } catch (e) { console.warn('Office: open invoice', e); } }, 600);
+  } catch (e) { log('Could not open PO ' + esc(po) + ': ' + esc((e && e.message) || e)); }
+}
 async function command(txt) {
   const s = String(txt || '').trim(); if (!s) return;
   { const cm = s.match(COPY_INV) || s.match(COPY_INV_ANY); if (cm) { await copyInvNo(cm[1]); return; } }
+  if (UNDER_REVIEW_CMD.test(s)) { await openUnderReview(); return; } // p307
   const receiptTab = invoiceReceiptCommand(s);
   if (invoiceTaskCommand.test(s) || receiptTab) { openMyInvoiceTasks(receiptTab || 'srv done'); return; }
   if (/^(?:open )?iris[.!?]*$/i.test(s)) { window.ibaOfficeOpenIris(); return; }
@@ -4246,7 +4268,7 @@ function paintTray() {
   const box = Q('.iba-off-rows'); if (!box || !tray) return;
   if (!tray.rows.length) { box.innerHTML = '<div class="iba-off-empty">Nothing in Under Review. Rina brings the next set from Reception.</div>'; Q('.iba-off-done').disabled = true; return; }
   box.innerHTML = `<table class="iba-off-tray iba-off-set"><thead><tr><th>Site</th><th>PO</th><th>Inv no.</th><th>Invoice name</th><th>Vendor</th><th class="n">Amount</th><th>PDF</th><th>Task</th><th>Send to</th><th>Skip</th></tr></thead><tbody>${tray.rows.map((r) => { const pi = poInfo(r.po, r), k = uid(r), c = tray.choice[k];
-    return `<tr data-k="${esc(k)}" class="${c.skip ? 'is-later' : ''}"><td>${esc(pi.site || '')}</td><td><b>${esc(r.po)}</b><br><small>${esc(r.invEntryID || '')}</small></td><td>${r.invNumber ? `<div class="iba-off-invno"><span>${esc(r.invNumber)}</span><button type="button" data-copytext="${esc(r.invNumber)}" title="Copy the invoice no. (for the SRV)">Copy</button></div>` : ''}</td>
+    return `<tr data-k="${esc(k)}" class="${c.skip ? 'is-later' : ''}"><td>${esc(pi.site || '')}</td><td><b>${esc(r.po)}</b><br><small>${esc(r.invEntryID || '')}</small></td><td>${r.invNumber ? `<div class="iba-off-invno"><span>${esc(r.invNumber)}</span><button type="button" data-copytext="${esc(r.invNumber)}" title="Copy the invoice no. (for the SRV)">Copy</button></div>` : ''}<button type="button" class="iba-off-sm iba-off-openinv" data-openinv="${esc(r.po)}|${esc(r.key)}" title="Open in Invoice Entry to fill in details">Open</button></td>
       <td><div class="iba-off-name"><input type="text" value="${esc(c.name)}" data-f="name" aria-label="Invoice name"><button type="button" data-copy title="Copy the name">Copy</button></div></td>
       <td>${esc(pi.vendor || '')}</td><td class="n">${esc(money(r.invValue))}</td><td data-pdf>${pdfCell(k)}</td>
       <td><select data-f="task" aria-label="Task"><option ${c.task === 'For SRV' ? 'selected' : ''}>For SRV</option><option ${c.task === 'Report' ? 'selected' : ''}>Report</option></select><small class="iba-off-why">${esc(c.why)}</small></td>
@@ -4265,6 +4287,7 @@ Q('.iba-off-pop').addEventListener('change', async (e) => {
 Q('.iba-off-pop').addEventListener('input', (e) => { const t = e.target; if (t.dataset.f !== 'name' || !tray) return; const tr = t.closest('tr[data-k]'); if (tr && tray.choice[tr.dataset.k]) { tray.choice[tr.dataset.k].name = t.value; tray.pdf[tr.dataset.k] = ''; } });
 Q('.iba-off-pop').addEventListener('focusout', (e) => { const t = e.target; if (t.dataset && t.dataset.f === 'name' && tray) checkSetPdfs(); });
 Q('.iba-off-pop').addEventListener('click', (e) => {
+  const oi = e.target.closest('[data-openinv]'); if (oi) { const [po, key] = oi.getAttribute('data-openinv').split('|'); openInvoiceInApp(po, key); return; } // p307
   const cp = e.target.closest('[data-copy]'); if (cp) { const i = cp.parentElement.querySelector('input'); try { navigator.clipboard.writeText(i.value); } catch (_) { i.select(); document.execCommand('copy'); } cp.textContent = 'Copied'; setTimeout(() => { cp.textContent = 'Copy'; }, 1200); return; }
   if (e.target.closest('.iba-off-copyall')) { const b = e.target.closest('.iba-off-copyall'); const t = trayTsv(); const ok = () => { b.textContent = `Copied ${t.n} rows`; setTimeout(() => { b.textContent = 'Copy all for Excel'; }, 1800); };
     try { navigator.clipboard.writeText(t.tsv).then(ok, () => { const a = document.createElement('textarea'); a.value = t.tsv; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); ok(); }); } catch (_) {} log(`Copied ${t.n} Under Review rows for Excel.`); return; }
