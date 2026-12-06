@@ -1106,3 +1106,4 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-office-invoice-tasks nav button .iba-invtask-hits{position:absolute;top:-7px;right:-7px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--fold);color:#10161d;font:700 11px/18px system-ui;font-style:normal;text-align:center}
 #iba-office-invoice-tasks nav button[aria-pressed="true"]{outline:2px solid #fff;outline-offset:2px}
 #iba-office-invoice-tasks nav button[aria-pressed="true"]::after{content:"";position:absolute;left:50%;bottom:-9px;margin-left:-6px;border:6px solid transparent;border-top-color:#fff}
+#iba-office-invoice-tasks .iba-invtask-deeper{margin:10px 2px;color:#bcd6ff;font-weight:600;animation:ibaInvNote 1s ease-out infinite alternate}

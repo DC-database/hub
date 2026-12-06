@@ -1902,16 +1902,24 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       }
     });
   }
-  let scanTimer = 0, scannedTerm = '';
-  function buildList(focus = -1) {
+  let scanTimer = 0, scannedTerm = ''; let deepT = 0;
+  function buildList(focus = -1, typed = false) {
     const term = norm(search.value);
     markTabs(term);
     clearTimeout(scanTimer);
     const found = groupsFor(tab, term);
     list.replaceChildren();
     if (!found.length) {
-      list.textContent = 'No matching records.';
-      if (focus >= 0) { search.focus(); search.select(); }
+      // p323 (martin): not in this tab -> IRIS searches deeper: back to the orb, the scan runs again over every folder
+      if (term && typed && dialog.dataset.stage === 'full') {
+        list.innerHTML = '<p class="iba-invtask-deeper">Not in ' + esc(TAB_NAME[tab] || tab) + '. IRIS is searching deeper…</p>';
+        clearTimeout(deepT);
+        const raw = search.value.trim();
+        deepT = setTimeout(() => { if (norm(search.value) !== term || dialog.dataset.stage !== 'full' || busy) return; goIris(); irisIn.value = raw; irisLook(raw); }, 1100);
+        return;
+      }
+      list.textContent = term ? 'Nothing left here for "' + search.value.trim() + '". Type the next PO: IRIS looks in every tab.' : 'No matching records.';
+      if (focus >= 0 || term) { search.focus(); search.select(); }
       return;
     }
     const controls = found.slice(0,150).map((group,index) => {
@@ -2134,7 +2142,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   cmdHistKeys(irisIn);
   q('.iba-invtask-alltabs').addEventListener('click', () => goFull(tab, ''));
   q('.iba-invtask-toiris').addEventListener('click', goIris);
-  search.oninput = () => buildList();
+  search.oninput = () => buildList(-1, true);
   search.onkeydown = event => {
     // p317: 67428 stayed In Process because Space was pressed in this box (it typed a space). With a PO typed and
     // exactly one invoice found, Space confirms it and A sends it for approval, straight from here.

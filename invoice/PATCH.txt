@@ -1,6 +1,7 @@
 18.0.0 patch 322 - 06-Dec-2026
 1. My invoice tasks tabs: the tab name (where the invoice is now) is big, the next step is small underneath ("Space → In Process"). Rows no longer show "→ next step".
 2. Search: tabs that hold matches light up in their own colour with a count badge; the open tab has a white frame and pointer.
+3. Typing a PO that is not in the open tab: "Not in <tab>. IRIS is searching deeper…", then IRIS goes back to the orb and the folder scan runs again over every tab. After a confirm empties the list, the search text is selected so you just type the next PO.
   IRIS note: "Manual Batch Entry and saved summary notes".
 
 18.0.0 patch 321 - 06-Dec-2026
