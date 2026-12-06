@@ -2791,27 +2791,30 @@ function answerOfficeQuestion(question, answer, dialog) {
 // Command: "send PO 12456 to Ahmed", "share invoice GH-2026-0184 with Ahmed", "whatsapp PO 12456".
 // No staff names on the card (Paid = Accounts rule): only departments.
 // ==========================================================================
-const SHARE_STEPS = ['Received', 'Review', 'SRV', 'Approved', 'Accounts', 'Paid'];
-function shareStep(st) {
-  const s = norm(st);
-  if (/paid/.test(s) && !/unpaid/.test(s)) return 5; if (/with accounts|accounts/.test(s)) return 4;
-  if (/srv done|approval|approved|in process|ceo/.test(s)) return 3; if (/for srv|report|on hold|hold/.test(s)) return 2;
-  if (/under review|review/.test(s)) return 1; return 0;
-}
+const SHARE_STEPS = ['Received', 'Review', 'SRV / IPC', 'COO review', 'Approval', 'Accounts', 'Paid'];
+const SHARE_STATUS = {
+  'new entry': [0, 'New entry at Reception.'],
+  'under review': [1, 'Under review at Head Office.'],
+  'for srv': [2, 'Waiting for the site to complete the SRV.'],
+  'srv done': [2, 'SRV completed.'],
+  'for ipc': [2, 'Waiting for IPC preparation.'],
+  'ipc application': [2, 'IPC application in progress.'],
+  'in process': [3, 'COO reviewing and preparing for CEO approval.'],
+  'for approval': [4, 'Waiting for approval.'],
+  'ceo approval': [4, 'Waiting for CEO approval.'],
+  'approved': [4, 'Approved.'],
+  'with accounts': [5, 'With Accounts.'],
+  'paid': [6, 'Paid.'],
+  'for summary': [null, 'For summary preparation.'],
+  'report': [null, 'Report in progress.'],
+  'report approval': [null, 'Waiting for report approval.'],
+  'report approved': [null, 'Report approved.'],
+  'pending signature': [null, 'Waiting for signature.'],
+};
+function shareStep(st) { return Object.hasOwn(SHARE_STATUS, norm(st)) ? SHARE_STATUS[norm(st)][0] : null; }
 function shareNow(st) {
-  const s = norm(st);
-  if (/paid/.test(s) && !/unpaid/.test(s)) return 'Paid.';
-  if (/with accounts/.test(s)) return 'With Accounts. Waiting for the next payment day.';
-  if (/in process/.test(s)) return 'Approved. Being prepared for Accounts.';
-  if (/ceo approval/.test(s)) return 'Waiting for CEO approval.';
-  if (/for approval/.test(s)) return 'Waiting for approval.';
-  if (/ipc/.test(s)) return String(st) + '.';
-  if (/srv done/.test(s)) return 'Delivery confirmed by site (SRV done). Next: approval.';
-  if (/for srv/.test(s)) return 'Waiting for the site to confirm delivery (SRV).';
-  if (/report/.test(s)) return 'With QS for the report.';
-  if (/hold/.test(s)) return 'On hold.';
-  if (/under review/.test(s)) return 'Received at Head Office and being checked.';
-  return st ? String(st) + '.' : 'Received.';
+  const status = norm(st);
+  return Object.hasOwn(SHARE_STATUS, status) ? SHARE_STATUS[status][1] : st ? String(st) + '.' : 'Status unavailable.';
 }
 function shareDate(v) { const t = typeof v === 'number' ? v : Date.parse(v); return Number.isFinite(t) && t > 0 ? new Date(t).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Qatar' }).replace(/ /g, '-') : ''; }
 // p326 (martin): the picture says WHO has it for the steps where that matters (For SRV, Report, IPC, In Process,
@@ -2844,8 +2847,8 @@ function shareCanvas(d, hideAmount) {
   g.fillStyle = '#7ff0b8'; g.font = `700 ${10.5 * S}px ${F}`; g.fillText('WHERE IT IS NOW', P + 32, y + 50);
   g.fillStyle = '#eafff4'; g.font = `500 ${14 * S}px ${F}`; g.fillText(shareNow(d.status), P + 32, y + 100);
   if (d.holder) { g.fillStyle = '#ffe3a1'; g.font = `700 ${13 * S}px ${F}`; let h = 'With ' + d.holder; while (g.measureText(h).width > W - 2 * P - 64 && h.length > 6) h = h.slice(0, -2); g.fillText(h, P + 32, y + 146); }
-  y += 170 + extra; const cur = shareStep(d.status), segW = (W - 2 * P - 5 * 10) / 6;
-  SHARE_STEPS.forEach((n, i) => { const x = P + i * (segW + 10); rr(x, y, segW, 14, 7); g.fillStyle = i < cur ? '#3fb8c8' : i === cur ? '#f2c14e' : '#24384c'; g.fill();
+  y += 170 + extra; const cur = shareStep(d.status), segW = (W - 2 * P - (SHARE_STEPS.length - 1) * 10) / SHARE_STEPS.length;
+  SHARE_STEPS.forEach((n, i) => { const x = P + i * (segW + 10); rr(x, y, segW, 14, 7); g.fillStyle = cur === null ? '#24384c' : i === cur ? '#f2c14e' : '#24384c'; g.fill();
     g.fillStyle = i === cur ? '#ffe3a1' : i < cur ? '#bfe9ef' : '#7d90a3'; g.font = `${i === cur ? 700 : 500} ${9.5 * S}px ${F}`; g.textAlign = 'center'; g.fillText(n, x + segW / 2, y + 56); g.textAlign = 'left'; });
   y += 110;
   rows2.forEach(([k, val], i) => { const x = P + (i % 2) * ((W - 2 * P) / 2), yy = y + Math.floor(i / 2) * 92; g.fillStyle = '#8ea3b7'; g.font = `500 ${10.5 * S}px ${F}`; g.fillText(k, x, yy);

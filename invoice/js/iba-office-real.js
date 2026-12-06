@@ -1092,7 +1092,7 @@ function furnish() {
 const LX0 = -15, LX1 = 15, LZ0 = -10, LZ1 = 10, LHT = 7.4, LMZ = 3.7, LME = -3.5, LLW = -8;
 const XU = (x, z, ry = 0) => new Xf().at(x, LMZ, z, ry);
 const XY = (x, y, z, ry = 0) => new Xf().at(x, y, z, ry);
-const LOFT_PIECES = { roof: null, info: null, screen: null, orb: null };
+const LOFT_PIECES = { groundSlab: null, roof: null, info: null, screen: null, orb: null };
 let loftLiftCab = null, loftLiftDoors = [], loftDoorOpen = 0, loftLiftButton;
 const loftFacades = [], loftTravelHits = [];
 let loftPantryDoor, loftPrivateDoor, loftReceptionDoor, loftEntryDoors = [];
@@ -1196,7 +1196,10 @@ function buildLoftShell() {
   { const t = tex(cnv(8, 64, (g, w, h) => { g.clearRect(0, 0, w, h); const gr = g.createLinearGradient(0, 0, 0, 44); gr.addColorStop(0, '#2c2f33'); gr.addColorStop(.5, '#121416'); gr.addColorStop(1, '#060708'); g.fillStyle = gr; g.fillRect(0, 0, w, 44); }));
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 57);
     M.loftSlats = std({ map: t, alphaTest: .5, transparent: false, roughness: .55, metalness: .2, side: THREE.DoubleSide }); }
-  loftSlabWithLiftOpening(-.2, .2, M.loftWall, .2); loftSlabWithLiftOpening(0, .012, M.loftTile);
+  LOFT_PIECES.groundSlab = intoGroup(() => {
+    loftSlabWithLiftOpening(-.2, .2, M.loftWall, .2);
+    loftSlabWithLiftOpening(0, .012, M.loftTile);
+  });
   // Each facade is culled independently when it crosses a close camera sightline.
   for (const [start, end, normal] of [
     [[LX0, LZ0], [LX1, LZ0], [0, -1]], [[LX0, LZ1], [LX1, LZ1], [0, 1]],
@@ -4250,7 +4253,10 @@ function frame(t, state) {
   irisOrb.position.y = IRIS_POSITION.y + Math.sin(tAcc * 1.2) * .035;
   if (LOFT) {
     const floor = currentLoftPosition()?.floor;
-    renderer.clippingPlanes = floor === -1 && loftBasementAllowed() && loftPosition?.y < -.15 ? loftBasementPlanes : loftNoClip;
+    const viewingBasement = floor === -1 && loftBasementAllowed() && loftPosition?.y < -.15;
+    // The ground slab extends below the clipping plane and otherwise covers the basement.
+    LOFT_PIECES.groundSlab.visible = !viewingBasement;
+    renderer.clippingPlanes = viewingBasement ? loftBasementPlanes : loftNoClip;
     loftScreenTick(tAcc);
     if (loftPantryDoor) {
       const avatar = currentLoftPosition(), [x, z] = loftPantryDoor.userData.entry;
