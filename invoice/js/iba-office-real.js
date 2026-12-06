@@ -1124,7 +1124,9 @@ function loftLiftLanding(floor) {
   return [loftLiftX, loftLiftZ + loftStops[floor].entrance * (floor === 1 ? 1.68 : 1.62)];
 }
 let loftFloorDialog;
-const basementBounds = { left: -13, right: 14.9, back: -9.75, front: 7 };
+const basementBounds = { left: -13, right: 14.9, back: -1.13, front: 7 };
+const secretPassage = { left: 11.95, back: -9.75, doorZ: -7.55, open: 0, panel: null };
+const mainLiftPocket = { left: loftLiftX - 1.24, right: loftLiftX + 1.24, back: loftLiftZ - 1.18 };
 const privateLift = { x: 13.82, z: -8.64, half: .62, platform: null };
 let basementRoom = null, basementLiftDoors = null, viewingBasementLastFrame = false;
 function loftBasementInView() {
@@ -1834,22 +1836,28 @@ function furnishLoft() {
     const room = new THREE.Group();
     const y = loftStops[-1].y;
     const { left, right, back, front } = basementBounds;
-    const cx = (left + right) / 2, cz = (back + front) / 2;
-    const floor = std({ color: 0x434d60, map: tex(tileCanvas('#667485', '#354052', 2), 1 / 2.4), roughness: .75 });
-    worldUV.add(floor);
+    const { left: passage, back: rear, doorZ } = secretPassage;
     const wall = std({ color: 0x30394a, roughness: .82 });
     intoGroup(() => {
-      lbox(right - left, .18, front - back, floor, cx, y - .18, cz);
+      for (const [x0, x1, z0, z1] of [[left,right,back,front], [passage,right,rear,back],
+        [mainLiftPocket.left,mainLiftPocket.right,mainLiftPocket.back,back]]) {
+        lbox(x1 - x0, .18, z1 - z0, M.loftTile, (x0 + x1) / 2, y - .18, (z0 + z1) / 2);
+        lbox(x1 - x0, .006, z1 - z0, M.loftCarpet, (x0 + x1) / 2, y + .005, (z0 + z1) / 2);
+      }
       for (const [w, d, x, z, facesCamera] of [
-        [right-left, .17, cx, back, camera => camera.z <= back],
-        [right-left, .17, cx, front, camera => camera.z >= front],
-        [.17, front-back, left, cz, camera => camera.x <= left],
-        [.17, front-back, right, cz, camera => camera.x >= right]
+        [mainLiftPocket.left-left,.17,(left+mainLiftPocket.left)/2,back,camera => camera.z <= back],
+        [passage-mainLiftPocket.right,.17,(mainLiftPocket.right+passage)/2,back,camera => camera.z <= back],
+        [mainLiftPocket.right-mainLiftPocket.left,.17,loftLiftX,mainLiftPocket.back,camera => camera.z <= mainLiftPocket.back],
+        [right-left,.17,(left+right)/2,front,camera => camera.z >= front],
+        [.17,front-back,left,(front+back)/2,camera => camera.x <= left],
+        [.17,front-rear,right,(front+rear)/2,camera => camera.x >= right],
+        [.17,back-rear,passage,(back+rear)/2,camera => camera.x <= passage],
+        [right-passage,.17,(right+passage)/2,rear,camera => camera.z <= rear]
       ]) {
         const group = intoGroup(() => lbox(w, 2.75, d, wall, x, y, z));
         basementWalls.push({ group, facesCamera });
       }
-      for (const x of [-9, -3, 3, 9]) for (const z of [-5, 0, 4]) {
+      for (const x of [-9, -3, 3, 9]) for (const z of [0, 4]) {
         const light = new THREE.PointLight(0xc5e5ff, 22, 7, 1.6);
         light.position.set(x, y + 2.65, z);
         scene.add(light);
@@ -1885,6 +1893,28 @@ function furnishLoft() {
       });
       lplate('MAIN LIFT', loftLiftX, y + 2.38, frontOfLift + .13, 0, 1.5);
       const { x, z, half } = privateLift;
+      const passageLight = new THREE.PointLight(0xd8e9ff, 17, 5, 1.6);
+      passageLight.position.set(x, y + 2.62, (doorZ + back) / 2);
+      scene.add(passageLight);
+      const halfDoor = .60;
+      lbox(x - halfDoor - passage, 2.75, .13, wall, (passage + x - halfDoor) / 2, y, doorZ);
+      lbox(right - x - halfDoor, 2.75, .13, wall, (right + x + halfDoor) / 2, y, doorZ);
+      lbox(1.20, .44, .13, wall, x, y + 2.31, doorZ);
+      let deadEndSign;
+      secretPassage.panel = intoGroup(() => {
+        lbox(1.18, 2.27, .10, wall, x, y + .02, doorZ);
+        const art = cnv(384, 220, (ctx, width, height) => {
+          ctx.fillStyle = '#202b3c'; ctx.fillRect(0, 0, width, height);
+          ctx.strokeStyle = '#bb9770'; ctx.lineWidth = 10; ctx.strokeRect(8, 8, width - 16, height - 16);
+          ctx.fillStyle = '#f0e7d6'; ctx.font = 'bold 43px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('DEAD END', width / 2, 105);
+          ctx.font = '23px sans-serif'; ctx.fillText('Main lift upstairs', width / 2, 151);
+        });
+        deadEndSign = new THREE.Mesh(new THREE.PlaneGeometry(.82, .47),
+          new THREE.MeshBasicMaterial({ map: tex(art), toneMapped: false }));
+        deadEndSign.position.set(x, y + 1.55, doorZ + .059);
+      });
+      secretPassage.panel.add(deadEndSign);
       for (const side of [-1, 1]) {
         lbox(1.29, .025, .055, M.loftSteel, x, y + .012, z + side * half);
         lbox(.055, .025, 1.29, M.loftSteel, x + side * half, y + .012, z);
@@ -3039,7 +3069,7 @@ function goView(key) {
   const floor = LOFT ? currentLoftPosition()?.floor : 0;
   if (floor === -1 || loftBasementInView()) key = 'basement';
   else if (floor === 2) key = 'rooftop';
-  let v; if (key === 'basement' && loftBasementAllowed() && (floor === -1 || loftBasementInView())) v = { t: [innerWidth > 1000 ? 5 : 1,-2.6,-.5], c: [13,25,29] };
+  let v; if (key === 'basement' && loftBasementAllowed() && (floor === -1 || loftBasementInView())) v = { t: [innerWidth > 1000 ? 6 : 1,-2.6,-1.5], c: [innerWidth > 1000 ? 6 : 1,34,25] };
   else if (key === 'rooftop') v = { t: [0,loftStops[2].y,0], c: [10,loftStops[2].y+25,28] };
   else if (key === 'all') v = defaultView(); else if (key === 'info') v = LOFT ? { t: [loftInfoX, 1.4, loftInfoZ], c: [loftInfoX + 4.6, 3.8, loftInfoZ + 1.8] } : { t: [0, .6, HZ], c: [0, 8, HZ + 9] }; else v = roomView(roomById(key));
   fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: V(...v.t), c1: V(...v.c), k: 0 };
@@ -3074,8 +3104,13 @@ function canUseWalkingKeys(target) {
 function loftCanWalk(x, z, floor) {
   if (x < LX0 + .2 || x > LX1 - .2 || z < LZ0 + .2 || z > LZ1 - .2) return false;
   if (!loftCanAccess(floor) || (floor === 1 && x > LLW - .2 && z > LME - .2)) return false;
-  if (floor === -1 && (x < basementBounds.left + .25 || x > basementBounds.right - .25 ||
-      z < basementBounds.back + .25 || z > basementBounds.front - .25)) return false;
+  if (floor === -1) {
+    const { left, right, back, front } = basementBounds;
+    const inGameRoom = x >= left + .25 && x <= right - .25 && z >= back + .25 && z <= front - .25;
+    const inPassage = x >= secretPassage.left + .25 && x <= right - .25 &&
+      z >= secretPassage.doorZ + .25 && z <= back + .25;
+    if (!inGameRoom && !inPassage) return false;
+  }
   if (Math.abs(x - loftLiftX) < 1.18 && Math.abs(z - loftLiftZ) < 1.18) return false;
   for (const { inverse, w, d, y } of loftFurniture[floor]) {
     loftProbe.set(x, y, z).applyMatrix4(inverse);
@@ -3143,7 +3178,9 @@ function startLoftTrip(kind, destination) {
     loftTrip = { floor: -1, kind, steps: [
       ...path.map(([x, z]) => ({ x, y: 0, z })),
       { x, y, z, privateRide: true },
-      { x: x - 1.35, y, z }
+      { x, y, z: secretPassage.doorZ - .44 },
+      { x, y, z: secretPassage.doorZ + .75, privateExit: true },
+      { x, y, z: basementBounds.back + .7 }
     ] };
     return;
   }
@@ -3186,6 +3223,11 @@ function stepLoftTrip(dt) {
     const change = opening - loftDoorOpen;
     loftDoorOpen += Math.sign(change) * Math.min(Math.abs(change), dt * 1.45);
     if (loftDoorOpen !== opening) return false;
+  }
+  if (to.privateExit && secretPassage.open < 1) {
+    secretPassage.open = Math.min(1, secretPassage.open + dt * 1.7);
+    loftWalking = false;
+    return false;
   }
   const distance = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
   let t;
@@ -4528,6 +4570,10 @@ function frame(t, state) {
     const floor = currentLoftPosition()?.floor;
     if (privateLift.platform && floor !== -1 && loftTrip?.kind !== 'private lift') privateLift.platform.position.y = 0;
     if (basementLiftDoors) basementLiftDoors.visible = Math.abs(loftLiftY - loftStops[-1].y) > .025;
+    if (secretPassage.panel) {
+      if (loftTrip?.kind !== 'private lift') secretPassage.open = Math.max(0, secretPassage.open - dt * 1.7);
+      secretPassage.panel.position.x = -1.22 * THREE.MathUtils.smoothstep(secretPassage.open, 0, 1);
+    }
     loftScreenTick(tAcc);
     if (loftPantryDoor) {
       const avatar = currentLoftPosition(), [x, z] = loftPantryDoor.userData.entry;

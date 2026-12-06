@@ -1,3 +1,7 @@
+18.0.0 patch 344 - 06-Dec-2026
+1. Basement layout follows the sketch with a recessed main lift, an open carpeted game room, and a separate right-hand private lift corridor.
+2. The one-way corridor door closes behind Irwin and shows a framed Dead End sign from the game room side.
+
 18.0.0 patch 343 - 06-Dec-2026
 1. The private lift lowers smoothly into a walkable basement landing under the IRIS corner and remains visible after arrival.
 2. The basement main lift has a visible entrance and doors even when the cabin is on another floor.
