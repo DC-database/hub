@@ -1,3 +1,9 @@
+18.0.0 patch 315 - 06-Dec-2026
+1. My invoice tasks opens on IRIS first: the orb and an ask box. Type a PO, invoice no., vendor or site: the orb thinks, the tab cabinets light up with the scan line, then the tabs where it is show as coloured folders with the count.
+2. Click a folder: the full view (list + preview) opens on that tab, filtered to what you typed. "Ask IRIS" goes back; "Open all tabs" skips IRIS. "open reports", "open srv done" etc. still open a tab directly.
+3. In the full view the search box searches the open tab.
+  IRIS note: "Manual Batch Entry and saved summary notes".
+
 18.0.0 patch 314 - 06-Dec-2026
 1. My invoice tasks search now looks exactly like the IRIS folder search: coloured cabinet folders (one per tab) shake and light up with the scan line, then the results show in the IRIS folder tree, one folder per tab with "N found".
   IRIS note: "Manual Batch Entry and saved summary notes".

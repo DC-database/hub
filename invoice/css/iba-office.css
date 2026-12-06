@@ -1060,3 +1060,24 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-office-invoice-tasks .iba-iris-ftree details{margin-left:0}
 #iba-office-invoice-tasks .iba-iris-ftree details>button{margin-left:12px;width:calc(100% - 12px);border-left:2px solid var(--fold,#24deff)}
 @media(prefers-reduced-motion:reduce){#iba-office-invoice-tasks .oi-cab.hot,#iba-office-invoice-tasks .iba-invtask-results::after,#iba-office-invoice-tasks .iba-iris-ftree summary{animation:none!important}}
+/* p315: My invoice tasks opens on IRIS (orb + ask), then the full view after a folder is picked */
+#iba-office-invoice-tasks[data-stage="iris"] > nav,#iba-office-invoice-tasks[data-stage="iris"] .iba-invtask-layout{display:none}
+#iba-office-invoice-tasks:not([data-stage="iris"]) .iba-invtask-iris{display:none}
+.iba-invtask-iris{flex:1;display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 20px 20px;overflow:auto}
+.iba-invtask-iris canvas{width:170px;height:170px}
+.iba-invtask-say{margin:0;color:#c9f3ff;font-size:15px;text-align:center;max-width:620px;min-height:22px}
+.iba-invtask-ask{display:flex;gap:8px;width:min(560px,100%)}
+.iba-invtask-ask input{flex:1;font-size:16px;padding:10px 14px;border-radius:12px;border:1px solid #4bd5ff88;background:#06111c;color:#fff;box-shadow:0 0 18px #36dcff22}
+.iba-invtask-ask button{border-radius:12px;padding:0 18px}
+.iba-invtask-scan{width:min(560px,100%)}
+#iba-office-invoice-tasks.is-hunting .iba-invtask-scan{position:relative;overflow:hidden}
+#iba-office-invoice-tasks.is-hunting .iba-invtask-scan::after{content:'';position:absolute;left:0;right:0;top:10px;height:2px;background:#91fbff;pointer-events:none;box-shadow:0 0 8px 2px #0ff,0 0 28px 10px #00bfff7a;animation:iba-invtask-scanline 1.7s ease-in-out both}
+#iba-office-invoice-tasks .iba-invtask-scan .oi-scan{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px 8px;padding:14px 2px 5px}
+.iba-invtask-found{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;width:min(760px,100%);margin-top:6px}
+#iba-office #iba-office-invoice-tasks .iba-invtask-fold{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:14px 14px 12px;border-radius:4px 12px 12px 12px;border:1px solid var(--fold);background:linear-gradient(160deg,color-mix(in srgb,var(--fold) 30%,#0c2233),#0a1b2b);color:#eaf6fb;cursor:pointer;animation:iba-iris-reveal .4s ease-out both}
+#iba-office #iba-office-invoice-tasks .iba-invtask-fold::before{content:'';position:absolute;top:-8px;left:-1px;width:42%;height:8px;border:1px solid var(--fold);border-bottom:0;border-radius:4px 8px 0 0;background:var(--fold)}
+.iba-invtask-fold b{font-size:16px;color:var(--fold)}.iba-invtask-fold small{color:#a5deec}.iba-invtask-fold em{font-style:normal;font-weight:800;color:#fff}
+.iba-invtask-fold span{font-size:12px;color:#cfe;opacity:.85}
+#iba-office #iba-office-invoice-tasks .iba-invtask-fold:is(:hover,:focus-visible,.is-hit){box-shadow:0 0 18px color-mix(in srgb,var(--fold) 60%,transparent);outline:2px solid var(--fold)}
+.iba-invtask-alltabs{margin-top:8px;opacity:.75}
+@media(prefers-reduced-motion:reduce){.iba-invtask-fold,#iba-office-invoice-tasks .iba-invtask-scan::after{animation:none!important}}

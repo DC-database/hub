@@ -1832,17 +1832,20 @@ async function saveOfficeAccounts(group, srvName) {
 let invoiceTaskWindow;
 const RECEIPT_TABS = ['report', 'approved', 'srv done', 'in process'];
 const RECEIPT_NEXT = { report: 'In Process', approved: 'In Process', 'srv done': 'In Process', 'in process': 'CEO Approval' }; // p310: what Space saves in each tab // p308 (martin): Report tab, received Report -> In Process (E.Ali)
-function openMyInvoiceTasks(initial = 'srv done') {
+function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front screen first
   if (!isSuperNow() || GUEST || root.hidden) return;
   if (invoiceTaskWindow?.open) return;
   const dialog = document.createElement('dialog');
   dialog.id = 'iba-office-invoice-tasks';
-  dialog.innerHTML = '<header><h2>My invoice tasks</h2><button type="button" data-close aria-label="Close invoice tasks">×</button></header>' +
+  dialog.innerHTML = '<header><h2>My invoice tasks</h2><button type="button" class="iba-invtask-toiris" hidden>◉ Ask IRIS</button><button type="button" data-close aria-label="Close invoice tasks">×</button></header>' +
+    '<section class="iba-invtask-iris"><canvas width="240" height="240" aria-hidden="true"></canvas><p class="iba-invtask-say" aria-live="polite">Hi, I am IRIS. Type a PO, invoice no., vendor or site and I will find it in your tasks.</p>' +
+    '<form class="iba-invtask-ask"><input type="search" autocomplete="off" placeholder="PO, invoice no., vendor or site" aria-label="Ask IRIS"><button type="submit">Ask</button></form>' +
+    '<div class="iba-invtask-scan"></div><div class="iba-invtask-found"></div><button type="button" class="iba-invtask-alltabs">Open all tabs</button></section>' +
     '<nav aria-label="Invoice task tabs"></nav><div class="iba-invtask-layout"><section class="iba-invtask-work">' +
-    '<input type="search" aria-label="Search invoices" placeholder="Search PO, invoice, vendor or site (finds the tab by itself)"><p class="iba-invtask-help"></p>' +
+    '<input type="search" aria-label="Search invoices" placeholder="Search this tab: PO, invoice, vendor or site"><p class="iba-invtask-help"></p>' +
     '<div class="iba-invtask-results"></div><div class="iba-invtask-action"></div><p class="iba-invtask-status" role="status"></p>' +
     '</section><section class="iba-invtask-preview"><div class="iba-invtask-docs"></div><div class="iba-invtask-paper">Select a record to preview.</div></section></div>';
-  const q = selector => dialog.querySelector(selector), search = q('input'), list = q('.iba-invtask-results');
+  const q = selector => dialog.querySelector(selector), search = q('.iba-invtask-work input'), list = q('.iba-invtask-results');
   const paper = q('.iba-invtask-paper'), tools = q('.iba-invtask-docs'), action = q('.iba-invtask-action');
   const notice = q('[role=status]');
   let tab = initial, selection, busy = false;
@@ -1897,37 +1900,6 @@ function openMyInvoiceTasks(initial = 'srv done') {
   function buildList(focus = -1) {
     const term = norm(search.value);
     clearTimeout(scanTimer);
-    if (term) { // p312 (martin): one search looks in EVERY tab at once (IRIS folder scan), results grouped by tab
-      const hits = TAB_ORDER.map(k => ({ k, found: groupsFor(k, term) })).filter(x => x.found.length);
-      const paint = () => {
-        dialog.classList.remove('is-hunting');
-        list.replaceChildren();
-        if (!hits.length) { list.textContent = 'No matching records in any tab.'; if (focus >= 0) { search.focus(); search.select(); } return; }
-        const all = [], tabs = [], controls = [];
-        const tree = document.createElement('nav'); tree.className = 'iba-iris-ftree iba-invtask-tree'; list.append(tree); // p314: same folder tree as IRIS
-        for (const { k, found } of hits) {
-          const fold = document.createElement('details'); fold.open = true; fold.style.setProperty('--fold', TAB_COLOR[k] || '#3880a4');
-          const head = document.createElement('summary');
-          head.innerHTML = '<b>' + esc(TAB_NAME[k] + (RECEIPT_NEXT[k] ? ' → ' + RECEIPT_NEXT[k] : '')) + '</b><small>' + found.length + ' found</small>';
-          fold.append(head); tree.append(fold);
-          for (const group of found.slice(0, 60)) {
-            const el = button(fold, group.label + (group.note ? ' · ' + group.items.length + ' invoices' : ''), () => { useTab(k); select(group); });
-            el.classList.add('iba-invtask-in'); el.style.animationDelay = Math.min(controls.length, 12) * 60 + 'ms'; // p313: rows slide in one by one
-            if (!controls.length) el.classList.add('is-hit'); all.push(group); tabs.push(k); controls.push(el);
-          }
-        }
-        notice.textContent = hits.length > 1 ? 'Found in ' + hits.length + ' tabs.' : 'Found in ' + TAB_NAME[hits[0].k] + '.';
-        rowsKeys(controls, all, i => tabs[i]);
-        if (focus >= 0) controls[Math.min(controls.length-1,focus)]?.focus();
-      };
-      if (scannedTerm === term || !window.ibaOfficeInfo?.paintCabinetScan || matchMedia('(prefers-reduced-motion: reduce)').matches) { paint(); return; }
-      scannedTerm = term; dialog.classList.add('is-hunting');
-      window.ibaOfficeInfo.paintCabinetScan(list, TAB_ORDER.map(k => TAB_NAME[k]));
-      list.querySelectorAll('.oi-cab').forEach((c, i) => c.style.setProperty('--oi-scan-color', TAB_COLOR[TAB_ORDER[i]] || '#afc3d2'));
-      scanTimer = setTimeout(paint, TAB_ORDER.length * 200 + 500); // p313 (martin): let the scan play through every tab first (~1.7 s)
-      return;
-    }
-    scannedTerm = '';
     const found = groupsFor(tab, term);
     list.replaceChildren();
     if (!found.length) {
@@ -2006,7 +1978,7 @@ function openMyInvoiceTasks(initial = 'srv done') {
   for (const [key,label] of [['report','Report'],['approved','Approved'],['srv done','SRV Done'],['in process','In Process'],['ceo approval','CEO Approval'],['summary','Summary Notes']]) {
     const tabButton = button(q('nav'),label + (RECEIPT_NEXT[key] ? ' → ' + RECEIPT_NEXT[key] : ''),() => {
       if (busy) return;
-      tab = key; selection = null; tools.replaceChildren(); action.replaceChildren(); notice.textContent = ''; search.value = ''; // p312: a tab click shows that tab's list
+      tab = key; selection = null; tools.replaceChildren(); action.replaceChildren(); notice.textContent = ''; if (!keepTerm) search.value = ''; keepTerm = false; // p312/p315: a tab click shows that tab's list (IRIS keeps the searched words)
       window.ibaPdfPanel?.close(); paper.textContent = 'Select a record to preview.';
       for (const el of q('nav').children) el.setAttribute('aria-pressed',String(el === tabButton));
       q('.iba-invtask-help').textContent = RECEIPT_TABS.includes(key) ? label + ' tab: Space saves the chosen invoice as ' + RECEIPT_NEXT[key] + ' (attention set by the Batch Entry rules). Enter focuses the first invoice, ↑/↓ choose. Check the amount before Space.' : '';
@@ -2015,6 +1987,52 @@ function openMyInvoiceTasks(initial = 'srv done') {
     });
     tabButton.dataset.task = key;
   }
+  // ---- p315 (martin): IRIS first. Type a PO -> the orb thinks, the tab cabinets light up, then the tabs where it
+  // is show as folders. Click one -> the full view (list + preview) on that tab, filtered to what you typed.
+  let keepTerm = false, irisT = 0, irisRun = 0;
+  const irisBox = q('.iba-invtask-iris'), say = q('.iba-invtask-say'), irisIn = q('.iba-invtask-ask input'), scanBox = q('.iba-invtask-scan'), foundBox = q('.iba-invtask-found');
+  let orb = null; try { orb = irisOrb(q('.iba-invtask-iris canvas')); } catch (_) {}
+  function goFull(k, term) {
+    dialog.dataset.stage = 'full'; q('.iba-invtask-toiris').hidden = false;
+    keepTerm = !!term; search.value = term || '';
+    q('nav [data-task="' + k + '"]')?.click();
+    if (term) { notice.textContent = 'IRIS found it here.'; list.querySelector('button')?.classList.add('is-hit'); }
+  }
+  function goIris() { dialog.dataset.stage = 'iris'; q('.iba-invtask-toiris').hidden = true; window.ibaPdfPanel?.close(); orb?.set('idle'); irisIn.focus(); irisIn.select(); }
+  function irisLook(raw) {
+    const term = norm(raw); clearTimeout(irisT); const run = ++irisRun;
+    foundBox.replaceChildren(); scanBox.replaceChildren();
+    if (!term) { orb?.set('idle'); say.textContent = 'Type a PO, invoice no., vendor or site and I will find it in your tasks.'; return; }
+    orb?.set('think'); say.textContent = 'Looking for "' + raw.trim() + '" in your tasks…';
+    if (window.ibaOfficeInfo?.paintCabinetScan) {
+      window.ibaOfficeInfo.paintCabinetScan(scanBox, TAB_ORDER.map(k => TAB_NAME[k]));
+      scanBox.querySelectorAll('.oi-cab').forEach((c, i) => c.style.setProperty('--oi-scan-color', TAB_COLOR[TAB_ORDER[i]] || '#afc3d2'));
+    }
+    dialog.classList.add('is-hunting');
+    irisT = setTimeout(() => {
+      if (run !== irisRun) return;
+      dialog.classList.remove('is-hunting'); scanBox.replaceChildren();
+      const hits = TAB_ORDER.map(k => ({ k, found: groupsFor(k, term) })).filter(x => x.found.length);
+      if (!hits.length) { orb?.set('idle'); say.textContent = 'I could not find "' + raw.trim() + '" in any of your tabs. Try the PO number or the vendor.'; return; }
+      orb?.set('speak'); setTimeout(() => { if (run === irisRun) orb?.set('idle'); }, 1600);
+      const n = hits.reduce((t, x) => t + x.found.length, 0);
+      say.textContent = 'Found ' + n + ' match' + (n === 1 ? '' : 'es') + (hits.length > 1 ? ' in ' + hits.length + ' tabs' : ' in ' + TAB_NAME[hits[0].k]) + '. Pick a folder to open it.';
+      hits.forEach(({ k, found }, i) => {
+        const f = document.createElement('button'); f.type = 'button'; f.className = 'iba-invtask-fold'; f.style.setProperty('--fold', TAB_COLOR[k] || '#3880a4'); f.style.animationDelay = i * 120 + 'ms';
+        f.innerHTML = '<b>' + esc(TAB_NAME[k]) + '</b><small>' + (RECEIPT_NEXT[k] ? 'Space → ' + esc(RECEIPT_NEXT[k]) : 'view') + '</small><em>' + found.length + ' found</em><span>' + esc(found[0].label) + (found.length > 1 ? ' …' : '') + '</span>';
+        f.addEventListener('click', () => goFull(k, raw.trim()));
+        f.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); (f.nextElementSibling || f).focus(); } if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); (f.previousElementSibling || irisIn).focus(); } });
+        foundBox.append(f);
+      });
+      if (hits.length === 1) foundBox.firstChild?.classList.add('is-hit');
+    }, TAB_ORDER.length * 200 + 500);
+  }
+  irisIn.addEventListener('input', () => { clearTimeout(irisT); const v = irisIn.value; irisT = setTimeout(() => irisLook(v), 600); });
+  q('.iba-invtask-ask').addEventListener('submit', (e) => { e.preventDefault(); cmdHistAdd(irisIn.value); irisLook(irisIn.value); });
+  irisIn.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' && foundBox.firstChild && !e.altKey) { const hist = cmdHistList(); if (!hist.length || irisIn.value) { e.preventDefault(); e.stopPropagation(); foundBox.firstChild.focus(); } } }, true);
+  cmdHistKeys(irisIn);
+  q('.iba-invtask-alltabs').addEventListener('click', () => goFull(tab, ''));
+  q('.iba-invtask-toiris').addEventListener('click', goIris);
   search.oninput = () => buildList();
   search.onkeydown = event => {
     if (event.isComposing || (event.key !== 'Enter' && event.key !== 'ArrowDown')) return;
@@ -2024,9 +2042,10 @@ function openMyInvoiceTasks(initial = 'srv done') {
   };
   q('[data-close]').onclick = () => { if (!busy) dialog.close(); };
   dialog.oncancel = event => { if (busy) event.preventDefault(); };
-  dialog.onclose = () => { window.ibaPdfPanel?.close(); dialog.remove(); invoiceTaskWindow = null; };
+  dialog.onclose = () => { window.ibaPdfPanel?.close(); try { orb?.stop(); } catch (_) {} clearTimeout(irisT); dialog.remove(); invoiceTaskWindow = null; };
   root.append(dialog); invoiceTaskWindow = dialog; dialog.showModal();
-  q('nav [data-task="' + initial + '"]')?.click();
+  if (initial) { dialog.dataset.stage = 'full'; q('.iba-invtask-toiris').hidden = false; q('nav [data-task="' + initial + '"]')?.click(); }
+  else { tab = 'srv done'; q('nav [data-task="srv done"]')?.click(); goIris(); }
 }
 function openAdminTasks(name) {
   if (!isSuperNow() || GUEST) { log('Admin tasks are available to Super Admins. Type "my tasks" to see your own work.'); return; }
@@ -2558,7 +2577,7 @@ function answerOfficeQuestion(question, answer, dialog) {
   if (invoiceTaskCommand.test(words) || receiptTab) {
     if (!isSuperNow() || GUEST) { answer.textContent = 'My invoice tasks is available to Super Admins.'; return; }
     dialog.close();
-    openMyInvoiceTasks(receiptTab || 'srv done');
+    openMyInvoiceTasks(receiptTab || '');
     return;
   }
   if (myCommandsRequest.test(words)) {
@@ -3593,7 +3612,7 @@ async function command(txt) {
   { const cm = s.match(COPY_INV) || s.match(COPY_INV_ANY); if (cm) { await copyInvNo(cm[1]); return; } }
   if (UNDER_REVIEW_CMD.test(s)) { await openUnderReview(); return; } // p307
   const receiptTab = invoiceReceiptCommand(s);
-  if (invoiceTaskCommand.test(s) || receiptTab) { openMyInvoiceTasks(receiptTab || 'srv done'); return; }
+  if (invoiceTaskCommand.test(s) || receiptTab) { openMyInvoiceTasks(receiptTab || ''); return; }
   if (/^(?:open )?iris[.!?]*$/i.test(s)) { window.ibaOfficeOpenIris(); return; }
   // p176 (martin): "what can I do" lists only the commands this person's position allows
   if (/^(?:my desk|open my desk|desk)[.!]*$/i.test(s)) { if (!openMyDesk()) log('My Desk is not loaded yet. Press Refresh on the page.'); return; }
