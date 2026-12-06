@@ -1125,7 +1125,7 @@ function loftLiftLanding(floor) {
 }
 let loftFloorDialog;
 const basementBounds = { left: -13, right: 14, back: -8, front: 7 };
-const privateLift = { x: 12.05, z: -5.48, platform: null };
+const privateLift = { x: 13.15, z: -5.95, platform: null };
 let basementRoom = null;
 const basementWalls = [];
 const loftInfoX = -7.0, loftInfoZ = 5.4, loftInfoRy = PI / 2; // p328 (martin): by the left-wing column between the stairs and Reception, facing across to the Warehouse / Logistics cubicles
@@ -1841,7 +1841,7 @@ function furnishLoft() {
     loftTravelHit('private lift', x, .16, z, 1.05, .3, 1.05);
   }
   const irwinDesk = X(11.9, -8.0, PI) /* p289 (martin): .4 m forward, chair clear of the drawer */;
-  workstation(irwinDesk, 'IRWIN', { exec: true, two: true, lamp: true, w: 2.1, k: 1, customComputer: true });
+  workstation(irwinDesk, 'IRWIN', { exec: true, two: true, lamp: true, w: 2.1, k: 1, customComputer: true, tuckBin: true });
   loftObstacle(irwinDesk, 2.1, .85);
   for (const gx of [11.3, 12.5]) { guestChair(X(gx, -6.9, PI), M.fabricBlue); loftObstacle(X(gx, -6.9), .55, .55); }
   irwinPrinter = X(10.45, -9.4, PI / 2); printerBox(irwinPrinter); loftObstacle(irwinPrinter, .7, .6);
@@ -4444,8 +4444,7 @@ const CSS = `
 #iba-office.iba-real .iba-off-side{position:absolute;z-index:5;top:68px;right:12px;bottom:12px;width:340px;max-height:none;overflow:auto;padding:10px;gap:8px;background:rgba(12,21,29,.90);border:1px solid rgba(120,202,207,.36);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.35);color:#edf4f5;scrollbar-width:thin}
 #iba-office.iba-real .iba-off-side section,#iba-office.iba-real .iba-off-side details{background:rgba(255,255,255,.05);border:1px solid rgba(226,196,140,.15);color:#efe7da}
 #iba-office.iba-real.iba-real-fold :is(.iba-off-side,.iba-real-labels,.iba-real-tod,.iba-real-zoom,.iba-real-panel-tab,.iba-oc-win,.iba-oc-bar){display:none}
-#iba-office.iba-real .iba-off-side{transition:transform .24s ease}
-#iba-office.iba-real.iba-real-tuck .iba-off-side{transform:translateX(calc(100% + 24px));pointer-events:none}
+#iba-office.iba-real.iba-real-tuck .iba-off-side{display:none}
 #iba-office .iba-real-panel-tab{display:inline-grid;place-items:center;min-width:34px;min-height:34px;padding:0;color:#bceeed;background:rgba(12,21,29,.92);border:1px solid rgba(120,202,207,.4);border-radius:9px;font:700 13px Inter,system-ui,sans-serif;cursor:pointer}
 #iba-office .iba-off-bt-tabs .iba-real-panel-tab{flex:0 0 34px;align-self:flex-start;border-radius:9px;padding:0}
 #iba-office .iba-real-host>.iba-real-panel-tab{position:absolute;z-index:5;top:12px;right:12px;border-color:#76cbca;box-shadow:0 3px 12px rgba(0,0,0,.28)}
@@ -4564,7 +4563,6 @@ const CSS = `
   #iba-office.iba-real .iba-off-top{left:8px;right:8px;top:8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   #iba-office.iba-real .iba-off-ctrl{flex-wrap:nowrap}
   #iba-office.iba-real .iba-off-side{top:auto;left:0;right:0;bottom:0;width:auto;max-height:42%;border-radius:16px 16px 0 0}
-  #iba-office.iba-real.iba-real-tuck .iba-off-side{transform:translateY(calc(100% + 24px))}
   #iba-office .iba-real-host>.iba-real-panel-tab{top:8px;right:8px}
   #iba-office.iba-real .iba-off-cmd{left:8px;right:8px;width:auto;bottom:calc(42% + 8px)}
   .iba-real-tod{left:8px;top:8px}
@@ -4640,7 +4638,7 @@ function addSwitches() {
       const holder = tucked ? host : header;
       if (tab.parentNode !== holder) holder.appendChild(tab);
     };
-    tab.addEventListener('click', () => { office.classList.toggle('iba-real-tuck'); syncTab(); tab.focus(); });
+    tab.addEventListener('click', () => { office.classList.toggle('iba-real-tuck'); syncTab(); tab.focus({ preventScroll: true }); });
     syncTab();
   }
   const exit = document.createElement('button'); exit.type = 'button'; exit.textContent = '×'; exit.title = 'Close office'; exit.setAttribute('aria-label', 'Close office');

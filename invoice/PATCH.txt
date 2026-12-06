@@ -1,3 +1,7 @@
+18.0.0 patch 335 - 06-Dec-2026
+1. Tucking the AI Office side panel hides it from layout and keeps the restore pin from scrolling the office.
+2. Irwin private lift hatch moved beside Iron Man and the desk bin is tucked away from the plant.
+
 18.0.0 patch 334 - 06-Dec-2026
 1. Basement arrival frames the game room in Overview and faces into it in Walking-in. Walls hide only where they obstruct a camera outside the room perimeter.
 2. Both basketball cabinets are against the far west wall, clear of the main lift.
