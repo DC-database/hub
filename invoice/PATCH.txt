@@ -1,3 +1,6 @@
+18.0.0 patch 336 - 06-Dec-2026
+1. IRIS invoice results use the full available height above the search bar with one scroll area.
+
 18.0.0 patch 335 - 06-Dec-2026
 1. Tucking the AI Office side panel hides it from layout and keeps the restore pin from scrolling the office.
 2. Irwin private lift hatch moved beside Iron Man and the desk bin is tucked away from the plant.

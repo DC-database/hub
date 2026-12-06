@@ -586,6 +586,7 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
   #iba-office-iris-workspace[data-iris-stage="preview"] .iba-iris-viewer{grid-area:2 / 1}
 }
 #iba-office-iris-workspace .iba-iris-search-grid>nav{border:0;background:transparent;padding:0}
+#iba-office-iris-workspace.iris-v2 .iba-iris-search-grid>nav{max-height:none;overflow:visible}
 #iba-office-iris-workspace .iba-iris-search-grid>nav summary{
   margin:6px 0;padding:9px 10px;border:1px solid #3880a4;border-radius:8px;background:#0c3451c9;
 }
