@@ -1,6 +1,7 @@
 18.0.0 patch 328 - 06-Dec-2026
 1. Loft office: IBA Information moved next to the black column between the stairs and Reception, facing across to the Warehouse / Logistics cubicles.
 2. Irwin's character walk is upright (hips tucked in, chest up); the old walk leaned forward with the hips pushed back. models/people/Irwin_Custom_clips.json (walk only), loaded as ?v=2.
+  Published 06-Dec-2026 15:06 Doha (GitHub skipped the first website publish).
   IRIS note: "Loft office (new)".
 
 18.0.0 patch 327 - 06-Dec-2026
