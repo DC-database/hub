@@ -1,3 +1,7 @@
+18.0.0 patch 326 - 06-Dec-2026
+1. WhatsApp status picture: "With <name>" under Where it is now for For SRV, Report, IPC, In Process and For Approval (who has it). Not shown for With Accounts / Paid or CEO Approval. For Approval now says "Waiting for approval", CEO Approval "Waiting for CEO approval". The WhatsApp text has the name too.
+  IRIS note: "Office commands".
+
 18.0.0 patch 325 - 06-Dec-2026
 1. AI Office side panel "Other actions" = small icons: WhatsApp + bell (approval reminder review) and new WhatsApp + picture (type a PO, optional name -> Share to WhatsApp status picture the receiver sees).
   IRIS note: "Office commands".
