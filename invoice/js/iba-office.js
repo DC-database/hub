@@ -1874,6 +1874,7 @@ function openMyInvoiceTasks(initial = 'srv done') {
     return found;
   }
   const TAB_ORDER = ['report','approved','srv done','in process','ceo approval','summary'];
+  const TAB_COLOR = { report: '#7FB05A', approved: '#E0B04F', 'srv done': '#5CC6C6', 'in process': '#A88BE0', 'ceo approval': '#D9A441', summary: '#8FB8DE' };
   const TAB_NAME = { report: 'Report', approved: 'Approved', 'srv done': 'SRV Done', 'in process': 'In Process', 'ceo approval': 'CEO Approval', summary: 'Summary Notes' };
   function useTab(k) { // p312: a search hit from another tab: work in that tab without leaving the results
     if (tab === k) return; tab = k;
@@ -1903,11 +1904,14 @@ function openMyInvoiceTasks(initial = 'srv done') {
         list.replaceChildren();
         if (!hits.length) { list.textContent = 'No matching records in any tab.'; if (focus >= 0) { search.focus(); search.select(); } return; }
         const all = [], tabs = [], controls = [];
+        const tree = document.createElement('nav'); tree.className = 'iba-iris-ftree iba-invtask-tree'; list.append(tree); // p314: same folder tree as IRIS
         for (const { k, found } of hits) {
-          const head = document.createElement('div'); head.className = 'iba-invtask-folder';
-          head.textContent = '📁 ' + TAB_NAME[k] + (RECEIPT_NEXT[k] ? ' → ' + RECEIPT_NEXT[k] : '') + ' · ' + found.length; list.append(head);
+          const fold = document.createElement('details'); fold.open = true; fold.style.setProperty('--fold', TAB_COLOR[k] || '#3880a4');
+          const head = document.createElement('summary');
+          head.innerHTML = '<b>' + esc(TAB_NAME[k] + (RECEIPT_NEXT[k] ? ' → ' + RECEIPT_NEXT[k] : '')) + '</b><small>' + found.length + ' found</small>';
+          fold.append(head); tree.append(fold);
           for (const group of found.slice(0, 60)) {
-            const el = button(list, group.label + (group.note ? ' · ' + group.items.length + ' invoices' : ''), () => { useTab(k); select(group); });
+            const el = button(fold, group.label + (group.note ? ' · ' + group.items.length + ' invoices' : ''), () => { useTab(k); select(group); });
             el.classList.add('iba-invtask-in'); el.style.animationDelay = Math.min(controls.length, 12) * 60 + 'ms'; // p313: rows slide in one by one
             if (!controls.length) el.classList.add('is-hit'); all.push(group); tabs.push(k); controls.push(el);
           }
@@ -1919,6 +1923,7 @@ function openMyInvoiceTasks(initial = 'srv done') {
       if (scannedTerm === term || !window.ibaOfficeInfo?.paintCabinetScan || matchMedia('(prefers-reduced-motion: reduce)').matches) { paint(); return; }
       scannedTerm = term; dialog.classList.add('is-hunting');
       window.ibaOfficeInfo.paintCabinetScan(list, TAB_ORDER.map(k => TAB_NAME[k]));
+      list.querySelectorAll('.oi-cab').forEach((c, i) => c.style.setProperty('--oi-scan-color', TAB_COLOR[TAB_ORDER[i]] || '#afc3d2'));
       scanTimer = setTimeout(paint, TAB_ORDER.length * 200 + 500); // p313 (martin): let the scan play through every tab first (~1.7 s)
       return;
     }

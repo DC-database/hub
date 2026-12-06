@@ -1044,3 +1044,19 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 .iba-invtask-results button.iba-invtask-in{animation:iba-iris-reveal .35s ease-out both}
 .iba-invtask-results button.iba-invtask-in.is-hit{animation:iba-iris-reveal .35s ease-out both,ibaInvHit 1.4s ease-out .35s}
 @media(prefers-reduced-motion:reduce){.iba-invtask-results button.iba-invtask-in{animation:none!important}}
+/* p314: invoice tasks use the IRIS cabinet scan + folder tree look (those rules were scoped to the IRIS window only) */
+#iba-office-invoice-tasks .oi-scan{display:grid;grid-template-columns:repeat(auto-fit,minmax(65px,1fr));gap:12px 8px;padding:14px 2px 5px}
+#iba-office-invoice-tasks .oi-cab{min-height:47px;position:relative;display:grid;place-items:end center;padding:5px;border-radius:3px 8px 8px 8px;background:var(--oi-scan-color,#afc3d2);color:#122135;font:800 10px Inter,sans-serif;opacity:.42;transition:opacity .2s}
+#iba-office-invoice-tasks .oi-cab::before{content:"";position:absolute;top:-5px;left:0;width:40%;height:7px;border-radius:3px 4px 0 0;background:inherit;filter:brightness(.89)}
+#iba-office-invoice-tasks .oi-cab.hot{animation:oiShake .35s ease-in-out 2;opacity:1;box-shadow:0 0 13px #93edff6b}
+#iba-office-invoice-tasks.is-hunting .iba-invtask-results{position:relative;overflow:hidden}
+#iba-office-invoice-tasks.is-hunting .iba-invtask-results::after{content:'';position:absolute;left:0;right:0;top:10px;height:2px;background:#91fbff;pointer-events:none;box-shadow:0 0 8px 2px #0ff,0 0 28px 10px #00bfff7a;animation:iba-invtask-scanline 1.7s ease-in-out both}
+@keyframes iba-invtask-scanline{0%{transform:translateY(0)}50%{transform:translateY(60px)}100%{transform:translateY(0)}}
+#iba-office-invoice-tasks .iba-iris-ftree{border:0;background:transparent;padding:0}
+#iba-office-invoice-tasks .iba-iris-ftree summary{position:relative;display:flex;align-items:baseline;gap:8px;cursor:pointer;margin:12px 0 6px;padding:9px 10px;border:1px solid var(--fold,#3880a4);border-radius:8px;background:#0c3451c9;animation:iba-iris-reveal .35s ease-out both}
+#iba-office-invoice-tasks .iba-iris-ftree summary::after{content:'';position:absolute;top:-6px;left:10px;width:28px;height:5px;border:1px solid var(--fold,#3880a4);border-bottom:0;border-radius:4px 7px 0 0;background:var(--fold,#0e324c)}
+#iba-office-invoice-tasks .iba-iris-ftree summary b{flex:1;min-width:0;font-weight:700;color:var(--fold,#e6f2f7)}
+#iba-office-invoice-tasks .iba-iris-ftree summary small{flex:none;color:#9fc6d8;font-size:11.5px}
+#iba-office-invoice-tasks .iba-iris-ftree details{margin-left:0}
+#iba-office-invoice-tasks .iba-iris-ftree details>button{margin-left:12px;width:calc(100% - 12px);border-left:2px solid var(--fold,#24deff)}
+@media(prefers-reduced-motion:reduce){#iba-office-invoice-tasks .oi-cab.hot,#iba-office-invoice-tasks .iba-invtask-results::after,#iba-office-invoice-tasks .iba-iris-ftree summary{animation:none!important}}

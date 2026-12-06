@@ -1,3 +1,7 @@
+18.0.0 patch 314 - 06-Dec-2026
+1. My invoice tasks search now looks exactly like the IRIS folder search: coloured cabinet folders (one per tab) shake and light up with the scan line, then the results show in the IRIS folder tree, one folder per tab with "N found".
+  IRIS note: "Manual Batch Entry and saved summary notes".
+
 18.0.0 patch 313 - 06-Dec-2026
 1. My invoice tasks search: the cabinet scan now plays through every tab (about 1.7 seconds) before the results show, and the results slide in one by one.
   IRIS note: none (look only).
