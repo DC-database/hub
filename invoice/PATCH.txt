@@ -1,3 +1,6 @@
+18.0.0 patch 333 - 06-Dec-2026
+1. Invoice receipt confirmation uses the saved Firebase record keys. If the live record differs from the receipt list, show its current status and update the list in place.
+
 18.0.0 patch 332 - 06-Dec-2026
 1. Loft basement renders independently of the floors above so the enlarged game room remains visible.
 2. Added lounge seating, beanbags, TV, and separate drink and snack machines beside the restored basketball arcades and jukebox.

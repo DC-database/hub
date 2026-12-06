@@ -937,7 +937,7 @@ function officeInvoiceRows(data) {
   for (const [po, invoices] of Object.entries(data || {})) {
     if (!invoices || typeof invoices !== 'object') continue;
     for (const [key, invoice] of Object.entries(invoices)) {
-      if (invoice && typeof invoice === 'object') entries.push(Object.assign({ po, key }, invoice));
+      if (invoice && typeof invoice === 'object') entries.push({ ...invoice, po, key });
     }
   }
   return entries;
@@ -1715,11 +1715,33 @@ function reviewOfficeBatch(matches, title, note, next, summary, requireUnassigne
     finally { choices.disabled = false; button.disabled = !checked.some(input => input.checked); }
   });
 }
+function syncOfficeReceiptRow(row, saved) {
+  const { po, key, status, attention } = row;
+  byStatus[status] = (byStatus[status] || []).filter(item => item !== row);
+  const old = norm(attention);
+  if (old) byAtt[old] = (byAtt[old] || []).filter(item => item !== row);
+  if (!saved) {
+    rows = rows.filter(item => item !== row);
+    return;
+  }
+  Object.assign(row, saved, { po, key });
+  delete row.__t;
+  (byStatus[row.status] ||= []).unshift(row);
+  const next = norm(row.attention);
+  if (next) (byAtt[next] ||= []).unshift(row);
+}
 async function saveReceivedInvoice(row, from, target, opt = {}) { // p317: opt.attention / opt.note = A key For Approval
   if (!isSuperNow() || GUEST) throw new Error('Receipt confirmation requires Super Admin access.');
   const ref = invDb().ref('invoice_entries/' + row.po + '/' + row.key);
   const original = (await ref.once('value')).val();
-  if (!original || norm(original.status) !== from) throw new Error('This invoice changed. Refresh the list before trying again.');
+  if (!original || norm(original.status) !== from) {
+    syncOfficeReceiptRow(row, original);
+    paintSum();
+    const error = new Error(original ? 'The saved status is ' + (original.status || 'blank') + '.' :
+      'This invoice could not be found at its saved record.');
+    error.receiptListChanged = true;
+    throw error;
+  }
   const fixedAttention = G('imBatchFixedAttentionForStatus');
   const attention = opt.attention || (typeof fixedAttention === 'function' && fixedAttention(target));
   if (!attention) throw new Error('The Batch Entry assignee for ' + target + ' could not be resolved.');
@@ -1736,12 +1758,7 @@ async function saveReceivedInvoice(row, from, target, opt = {}) { // p317: opt.a
   }, undefined, false);
   const saved = result.snapshot.val();
   if (!result.committed || !saved) throw new Error('This invoice changed while you were confirming it.');
-  Object.assign(row, saved);
-  byStatus[original.status] = (byStatus[original.status] || []).filter(item => item !== row);
-  (byStatus[target] ||= []).unshift(row);
-  const old = norm(original.attention), next = norm(saved.attention);
-  if (old) byAtt[old] = (byAtt[old] || []).filter(item => item !== row);
-  if (next) (byAtt[next] ||= []).unshift(row);
+  syncOfficeReceiptRow(row, saved);
   const jobs = [
     async () => { await G('updateInvoiceTaskLookup')?.(row.po, row.key, saved, original.attention); },
     async () => { await window.logInvoiceHistory?.(row.po, row.key, target, opt.note || ((from === 'report' ? 'Report received in AI Office by ' : from === 'approved' ? 'Approved invoice moved on in AI Office by ' : 'Physical receipt confirmed in AI Office by ') + meName())); },
@@ -1964,7 +1981,18 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
         paper.textContent = 'Select a record to preview.';
       }
       buildList(index);
-    } catch (e) { setNote('✗ PO ' + group.items[0].po + ' not saved: ' + e.message, 'err'); }
+    } catch (e) {
+      if (e.receiptListChanged) {
+        if (selection === group) {
+          selection = null;
+          window.ibaPdfPanel?.close();
+          undockTools(); tools.replaceChildren();
+          paper.textContent = 'Select a record to preview.';
+        }
+        buildList(index);
+      }
+      setNote('✗ PO ' + group.items[0].po + ' not saved: ' + e.message, 'err');
+    }
     finally { busy = false; }
   }
   function setNote(text, kind) { // p317: the result is big and coloured so it cannot be missed
