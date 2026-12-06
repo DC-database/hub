@@ -728,5 +728,5 @@ window.addEventListener('click', (e) => {
   open({ kind, name, url: a.href, title: kind + (no ? ' · ' + no : '') });
 }, true);
 
-window.ibaPdfPanel = { open, prefetch, previewLocal, close, url: spUrl, inPanel: canPanel, pickFolder: dcPick, forgetFolder: dcForget, folderName: (kind = 'INV') => dcHandles[kind]?.name || '' };
+window.ibaPdfPanel = { open, prefetch, previewLocal, close, print, printableTitle: () => cur?.bytes && el && !el.hidden ? cur.title : '', url: spUrl, inPanel: canPanel, pickFolder: dcPick, forgetFolder: dcForget, folderName: (kind = 'INV') => dcHandles[kind]?.name || '' };
 })();

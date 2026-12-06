@@ -1432,7 +1432,7 @@ function loftCubeBlock(x, z, ry, sections, CW = 1.9, cap = null) {
     if (isP(c)) { // one open print area: closed both ends, 1 printer, 1 long desk, 1 file cabinet, all facing the open front
       // p288 (martin): no full partition at the two ends, only the slim black name wall saying PRINT
       endName(dx, sd, 'PRINT'); loftObstacle(g.at(dx - CW / 2 + .35, 0, sd * CD), .7, .08);
-      if (sd < 0) { const pr = g.at(dx - .6, 0, -1.6, -PI / 2); printerBox(pr); LOFT_PIECES.printer = pr; const d = g.at(dx - .62, 0, 0); d.box(.55, .9, 2.1, M.white); d.box(.6, .04, 2.14, M.lightwood, 0, .9, 0); papers(d.at(0, .14, -.4), 4); }
+      if (sd < 0) { const pr = g.at(dx - .6, 0, -1.6, -PI / 2); printerBox(pr); registerInteraction('print', pr, .8, 1.3, .65); LOFT_PIECES.printer = pr; const d = g.at(dx - .62, 0, 0); d.box(.55, .9, 2.1, M.white); d.box(.6, .04, 2.14, M.lightwood, 0, .9, 0); papers(d.at(0, .14, -.4), 4); }
       else { const cab = g.at(dx - .6, 0, 1.68, -PI / 2); cab.box(.47, 1.36, .62, M.metalDark, 0, 0, 0, .01); for (let i = 0; i < 4; i++) cab.box(.43, .3, .01, M.chrome, 0, .04 + i * .33, .315); LOFT_PIECES.files = cab; }
       continue;
     }
@@ -4050,6 +4050,15 @@ function buildRoomLabels() {
     labelsEl.appendChild(hatch);
     ROOMLAB.push({ d: hatch, pos: V(privateLift.x, .16, privateLift.z), privateHatch: true });
   }
+  if (LOFT && LOFT_PIECES.printer) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'lab iba-real-info';
+    button.textContent = 'Print Area';
+    button.onclick = () => window.ibaOfficeOpenStaffPrint?.();
+    labelsEl.appendChild(button);
+    ROOMLAB.push({ d: button, pos: LOFT_PIECES.printer.world(0, 1.65, 0) });
+  }
   const irisTarget = document.createElement('button');
   irisTarget.type = 'button'; irisTarget.className = 'iba-real-iris-target';
   irisTarget.setAttribute('aria-label', 'Open IRIS');
@@ -4152,6 +4161,7 @@ function onPick(e, wheel = false) {
     const firstHit = !h || (!h.object.userData.monitorOwner && fixture?.distance < h.distance);
     if (fixture && firstHit) {
       const target = fixture.object.userData.interaction;
+      if (target.kind === 'print') { window.ibaOfficeOpenStaffPrint?.(); return true; }
       showFixtureActions(fixtureActions[target.kind], label => {
         startClickWalk(null, { ...target, action: label });
       });

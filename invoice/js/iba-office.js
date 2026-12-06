@@ -2244,6 +2244,7 @@ function officeCommandEntries() {
   const entries = [
     ['My desk', 'Open your desk.', 'my desk'],
     ['My active tasks', 'Show work assigned to you.', 'my tasks'],
+    ['Print Bot', 'Find an invoice document or print a PDF.', 'open print bot'],
     ['Search records', 'Find matching records.', value => value, 'PO, invoice, vendor or site']
   ];
   if (reportAllowed()) entries.push(
@@ -3817,8 +3818,70 @@ function cmdHistKeys(input, on) {
   });
   input.addEventListener('focus', () => { pos = -1; });
 }
+function openStaffPrintDesk(initialSearch = '') {
+  if (root.hidden || !allowed() || Q('#iba-office-print-desk')) return;
+  const panel = window.ibaPdfPanel;
+  if (!panel) { log('Print preview is unavailable. Reload AI Office and try again.'); return; }
+  const dialog = document.createElement('dialog');
+  dialog.id = 'iba-office-print-desk';
+  dialog.setAttribute('aria-label', 'Print Bot');
+  dialog.innerHTML = `<header><h3>Print Bot</h3><button type="button" data-print-close>Close</button></header>
+    <p>What would you like to print?</p>
+    <form><label>Find a PO, invoice, vendor or site<input type="search" required></label>
+    <button type="submit">Find document</button></form>
+    <div class="iba-print-desk-actions"><button type="button" data-print-current>Print open document</button>
+    <button type="button" data-print-attach>Attach PDF</button><input type="file" accept=".pdf,application/pdf" hidden></div>
+    <p data-print-message role="status"></p><div data-print-preview hidden></div>`;
+  const field = dialog.querySelector('input[type="search"]');
+  field.value = initialSearch;
+  const current = dialog.querySelector('[data-print-current]');
+  const preview = dialog.querySelector('[data-print-preview]');
+  const message = dialog.querySelector('[data-print-message]');
+  const pickedFile = dialog.querySelector('input[type="file"]');
+  const openTitle = panel.printableTitle?.();
+  current.disabled = !openTitle;
+  if (openTitle) current.textContent = 'Print ' + openTitle;
+  dialog.querySelector('[data-print-close]').onclick = () => dialog.close();
+  dialog.querySelector('form').onsubmit = event => {
+    event.preventDefault();
+    if (!field.value.trim()) return;
+    if (!window.ibaOfficeInfo) { message.textContent = 'IBA Information is unavailable.'; return; }
+    dialog.close();
+    window.ibaOfficeInfo.open(field.value.trim());
+  };
+  current.onclick = () => {
+    if (!panel.printableTitle?.()) { current.disabled = true; return; }
+    panel.print();
+    dialog.close();
+  };
+  dialog.querySelector('[data-print-attach]').onclick = () => pickedFile.click();
+  pickedFile.onchange = async () => {
+    const file = pickedFile.files[0];
+    if (!file) return;
+    if (!/\.pdf$/i.test(file.name)) { message.textContent = 'Choose a PDF file.'; return; }
+    current.disabled = true;
+    current.textContent = 'Print attachment';
+    preview.hidden = false;
+    message.textContent = 'Opening ' + file.name + '…';
+    await panel.previewLocal({ host: preview, title: file.name, where: 'Attached PDF' }, async () => new Uint8Array(await file.arrayBuffer()));
+    if (!dialog.open) return;
+    current.disabled = panel.printableTitle?.() !== file.name;
+    message.textContent = current.disabled ? 'The PDF could not be opened.' :
+      'Choose your printer and number of copies in the print dialog.';
+  };
+  dialog.addEventListener('close', () => {
+    if (preview.querySelector('#iba-pdfp')) panel.close();
+    dialog.remove();
+  }, { once: true });
+  root.append(dialog);
+  dialog.showModal();
+}
+window.ibaOfficeOpenStaffPrint = openStaffPrintDesk;
 async function command(txt) {
   const s = String(txt || '').trim(); if (!s) return;
+  const staffPrint = s.match(/^(?:(?:print bot|rafi)[,: ]+)?(?:print this|open print bot|print area|print bot)[.!?]*$/i);
+  const printPO = s.match(/^(?:(?:print bot|rafi)[,: ]+)?print (?:po|invoice|inv|srv|lpo)\s+(\S+)[.!?]?$/i);
+  if (staffPrint || printPO) { openStaffPrintDesk(printPO?.[1] || ''); return; }
   { const cm = s.match(COPY_INV) || s.match(COPY_INV_ANY); if (cm) { await copyInvNo(cm[1]); return; } }
   if (UNDER_REVIEW_CMD.test(s)) { await openUnderReview(); return; } // p307
   const receiptTab = invoiceReceiptCommand(s);

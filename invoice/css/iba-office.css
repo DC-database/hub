@@ -1144,3 +1144,13 @@ details[open] > .iba-office-po-card .iba-office-po-head>b::after { content:'  \2
 .iba-office-po-totals b { font-size:.78rem; overflow-wrap:anywhere; }
 #iba-oinfo .oi-g .oi-po>details { width:100%; min-width:0; }
 #iba-oinfo .oi-g .oi-po>details>ul { margin-top:8px; }
+
+#iba-office-print-desk{width:min(720px,calc(100% - 24px));max-height:94dvh;overflow:auto;margin:auto;padding:16px;color:#edf8ff;background:#101d2b;border:1px solid #5a9eaf;border-radius:14px}
+#iba-office-print-desk::backdrop{background:#02081288}
+#iba-office-print-desk header,#iba-office-print-desk form,#iba-office-print-desk .iba-print-desk-actions{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+#iba-office-print-desk header{justify-content:space-between;align-items:center}
+#iba-office-print-desk h3{margin:0}
+#iba-office-print-desk form{margin-bottom:12px}
+#iba-office-print-desk form label{display:grid;gap:4px;flex:1}
+#iba-office-print-desk form input{min-width:0}
+#iba-office-print-desk [data-print-preview]{height:min(60dvh,670px)}

@@ -1,3 +1,7 @@
+18.0.0 patch 339 - 06-Dec-2026
+1. Loft Print Area and Print Bot open the same staff workflow for invoice search, printing an open document, or previewing an attached PDF.
+2. Staff choose the printer and number of copies in the standard print dialog. Existing automatic bot jobs stay separate.
+
 18.0.0 patch 338 - 06-Dec-2026
 1. Irwin's basement and hatch are built from the signed-in identity even when the avatar list arrives late. The game room renders as a separate floor.
 2. The private lift has a wooden platform, steel frame and an opening in the office floor beside Iron Man.
