@@ -1862,7 +1862,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
         if (!note) continue;
       } else if (norm(row.status) !== t || (t === 'ceo approval' && note)) continue;
       const id = t === 'summary' ? norm(note) : uid(row), po = poInfo(row.po,row);
-      const group = grouped.get(id) || { note: t === 'summary' ? note : '', items: [], label: t === 'summary' ? note : 'PO ' + row.po + ' · ' + (row.invNumber || row.invEntryID) + ' · ' + (po.vendor || '') + (money(row.invValue) ? ' · QAR ' + money(row.invValue) : '') + (RECEIPT_NEXT[t] ? '  →  ' + RECEIPT_NEXT[t] : '') };
+      const group = grouped.get(id) || { note: t === 'summary' ? note : '', items: [], label: t === 'summary' ? note : 'PO ' + row.po + ' · ' + (row.invNumber || row.invEntryID) + ' · ' + (po.vendor || '') + (money(row.invValue) ? ' · QAR ' + money(row.invValue) : '') }; // p322: no "→ next" on rows (martin: confusing)
       group.items.push(row); grouped.set(id,group);
     }
     let found = [...grouped.values()].filter(group =>
@@ -1905,6 +1905,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   let scanTimer = 0, scannedTerm = '';
   function buildList(focus = -1) {
     const term = norm(search.value);
+    markTabs(term);
     clearTimeout(scanTimer);
     const found = groupsFor(tab, term);
     list.replaceChildren();
@@ -2049,7 +2050,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     control.disabled = group.items.some(item => norm(item.status) !== 'ceo approval');
   }
   for (const [key,label] of [['report','Report'],['approved','Approved'],['srv done','SRV Done'],['in process','In Process'],['ceo approval','CEO Approval'],['summary','Summary Notes']]) {
-    const tabButton = button(q('nav'),label + (RECEIPT_NEXT[key] ? ' → ' + RECEIPT_NEXT[key] : ''),() => {
+    const tabButton = button(q('nav'),'',() => {
       if (busy) return;
       tab = key; selection = null; tools.replaceChildren(); action.replaceChildren(); notice.textContent = ''; if (!keepTerm) search.value = ''; keepTerm = false; // p312/p315: a tab click shows that tab's list (IRIS keeps the searched words)
       undockTools(); window.ibaPdfPanel?.close(); paper.textContent = 'Select a record to preview.';
@@ -2059,6 +2060,15 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       buildList(); search.focus();
     });
     tabButton.dataset.task = key;
+    // p322 (martin): tab = where the invoice IS now (big); the next step is small underneath; found count badge
+    tabButton.innerHTML = '<b>' + esc(label) + '</b>' + (RECEIPT_NEXT[key] ? '<small>Space → ' + esc(RECEIPT_NEXT[key]) + '</small>' : '<small>view</small>') + '<i class="iba-invtask-hits" hidden></i>';
+    tabButton.style.setProperty('--fold', TAB_COLOR[key] || '#3880a4');
+  }
+  function markTabs(term) { // p322: tabs where the search found invoices light up in their colour with the count
+    for (const el of q('nav').children) {
+      const n = term ? groupsFor(el.dataset.task, term).length : 0, badge = el.querySelector('.iba-invtask-hits');
+      el.classList.toggle('is-found', n > 0); if (badge) { badge.hidden = !n; badge.textContent = n; }
+    }
   }
   // ---- p315 (martin): IRIS first. Type a PO -> the orb thinks, the tab cabinets light up, then the tabs where it
   // is show as folders. Click one -> the full view (list + preview) on that tab, filtered to what you typed.

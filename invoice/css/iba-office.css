@@ -1098,3 +1098,11 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-office-invoice-tasks .iba-invtask-sendto button.is-go{background:#E0B04F;color:#1b1406;font-weight:700}
 #iba-office-invoice-tasks .iba-invtask-sendto small{width:100%;opacity:.8}
 #iba-office-invoice-tasks .iba-invtask-wa{background:#1f8f4e;color:#fff;margin-top:8px}
+/* p322: tab = where it is now; next step small; search hits light the tab in its colour */
+#iba-office-invoice-tasks nav button{position:relative;display:inline-flex;flex-direction:column;align-items:flex-start;line-height:1.15;gap:1px}
+#iba-office-invoice-tasks nav button small{font-size:10px;font-weight:500;opacity:.6}
+#iba-office-invoice-tasks nav button.is-found{border-color:var(--fold);background:color-mix(in srgb,var(--fold) 26%,transparent);box-shadow:0 0 0 1px var(--fold),0 0 14px color-mix(in srgb,var(--fold) 55%,transparent)}
+#iba-office-invoice-tasks nav button.is-found b{color:#fff}
+#iba-office-invoice-tasks nav button .iba-invtask-hits{position:absolute;top:-7px;right:-7px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--fold);color:#10161d;font:700 11px/18px system-ui;font-style:normal;text-align:center}
+#iba-office-invoice-tasks nav button[aria-pressed="true"]{outline:2px solid #fff;outline-offset:2px}
+#iba-office-invoice-tasks nav button[aria-pressed="true"]::after{content:"";position:absolute;left:50%;bottom:-9px;margin-left:-6px;border:6px solid transparent;border-top-color:#fff}

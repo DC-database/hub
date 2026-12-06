@@ -1,3 +1,8 @@
+18.0.0 patch 322 - 06-Dec-2026
+1. My invoice tasks tabs: the tab name (where the invoice is now) is big, the next step is small underneath ("Space → In Process"). Rows no longer show "→ next step".
+2. Search: tabs that hold matches light up in their own colour with a count badge; the open tab has a white frame and pointer.
+  IRIS note: "Manual Batch Entry and saved summary notes".
+
 18.0.0 patch 321 - 06-Dec-2026
 1. My invoice tasks IRIS: a PO or vendor that is in none of your tabs goes straight to "Where is my invoice?" (invoice status tracker): IRIS says where it is, closes the tasks window and shows the tracker card.
   IRIS note: "Manual Batch Entry and saved summary notes".
