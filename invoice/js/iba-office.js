@@ -1882,7 +1882,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   function useTab(k) { // p312: a search hit from another tab: work in that tab without leaving the results
     if (tab === k) return; tab = k;
     for (const el of q('nav').children) el.setAttribute('aria-pressed', String(el.dataset.task === k));
-    q('.iba-invtask-help').textContent = RECEIPT_TABS.includes(k) ? TAB_NAME[k] + ': Space saves the chosen invoice as ' + RECEIPT_NEXT[k] + '. ↑/↓ choose. Check the amount before Space.' : '';
+    q('.iba-invtask-help').textContent = RECEIPT_TABS.includes(k) ? 'Space = confirm to ' + RECEIPT_NEXT[k] + ' · ↑/↓ = move' : '';
   }
   function rowsKeys(controls, found, tabOf) {
     controls.forEach((el,i) => el.onkeydown = event => {
@@ -1917,13 +1917,21 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   }
   function showSummary(group) {
     window.ibaPdfPanel?.close();
+    undockTools();
     paper.innerHTML = '<article><h3>Summary Note</h3><p>' + esc(group.note) + '</p><table><thead><tr><th>PO</th><th>Invoice</th><th>Status</th></tr></thead><tbody>' +
       group.items.map(r => '<tr><td>'+esc(r.po)+'</td><td>'+esc(r.invNumber || r.invEntryID)+'</td><td>'+esc(r.status)+'</td></tr>').join('') + '</tbody></table></article>';
   }
+  // p316 (martin): INV / SRV switch buttons sit on the PDF title line (one line, more room for the paper)
+  const previewSec = q('.iba-invtask-preview');
+  function undockTools() { if (tools.parentElement !== previewSec) { previewSec.prepend(tools); tools.classList.remove('in-head'); } }
+  function dockTools() { const h = paper.querySelector('#iba-pdfp .h'); if (h && tools.children.length && tools.children.length <= 3) { h.prepend(tools); tools.classList.add('in-head'); } }
   function showFile(row,kind) {
+    undockTools();
     paper.replaceChildren();
     window.ibaPdfPanel?.open({ host: paper, kind, name: kind === 'SRV' ? row.srvName : row.invName,
       po: row.po, site: poInfo(row.po,row).site, invEntryID: row.invEntryID, title: kind + ' · PO ' + row.po });
+    dockTools();
+    for (const b of tools.children) b.setAttribute('aria-pressed', String(b.textContent === kind));
   }
   async function confirmReceipt(group,index) {
     if (busy) return;
@@ -1936,7 +1944,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       if (selection === group) {
         selection = null;
         window.ibaPdfPanel?.close();
-        tools.replaceChildren();
+        undockTools(); tools.replaceChildren();
         paper.textContent = 'Select a record to preview.';
       }
       buildList(index);
@@ -1979,9 +1987,9 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     const tabButton = button(q('nav'),label + (RECEIPT_NEXT[key] ? ' → ' + RECEIPT_NEXT[key] : ''),() => {
       if (busy) return;
       tab = key; selection = null; tools.replaceChildren(); action.replaceChildren(); notice.textContent = ''; if (!keepTerm) search.value = ''; keepTerm = false; // p312/p315: a tab click shows that tab's list (IRIS keeps the searched words)
-      window.ibaPdfPanel?.close(); paper.textContent = 'Select a record to preview.';
+      undockTools(); window.ibaPdfPanel?.close(); paper.textContent = 'Select a record to preview.';
       for (const el of q('nav').children) el.setAttribute('aria-pressed',String(el === tabButton));
-      q('.iba-invtask-help').textContent = RECEIPT_TABS.includes(key) ? label + ' tab: Space saves the chosen invoice as ' + RECEIPT_NEXT[key] + ' (attention set by the Batch Entry rules). Enter focuses the first invoice, ↑/↓ choose. Check the amount before Space.' : '';
+      q('.iba-invtask-help').textContent = RECEIPT_TABS.includes(key) ? 'Space = confirm to ' + RECEIPT_NEXT[key] + ' · ↑/↓ = move' : ''; // p316: short (martin)
       tabButton.title = RECEIPT_NEXT[key] ? 'Space here moves to ' + RECEIPT_NEXT[key] : '';
       buildList(); search.focus();
     });
@@ -1998,7 +2006,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     q('nav [data-task="' + k + '"]')?.click();
     if (term) { notice.textContent = 'IRIS found it here.'; list.querySelector('button')?.classList.add('is-hit'); }
   }
-  function goIris() { dialog.dataset.stage = 'iris'; q('.iba-invtask-toiris').hidden = true; window.ibaPdfPanel?.close(); orb?.set('idle'); irisIn.focus(); irisIn.select(); }
+  function goIris() { dialog.dataset.stage = 'iris'; q('.iba-invtask-toiris').hidden = true; undockTools(); window.ibaPdfPanel?.close(); orb?.set('idle'); irisIn.focus(); irisIn.select(); }
   function irisLook(raw) {
     const term = norm(raw); clearTimeout(irisT); const run = ++irisRun;
     foundBox.replaceChildren(); scanBox.replaceChildren();

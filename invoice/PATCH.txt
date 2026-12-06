@@ -1,3 +1,8 @@
+18.0.0 patch 316 - 06-Dec-2026
+1. PDF preview header is one line: INV/SRV switch, PO, Book/Scroll, pages, Fit page/width, zoom, Print, Open full size and close. "INV" is no longer repeated in the title. The paper gets more room (My invoice tasks, IRIS and other embedded previews).
+2. My invoice tasks help line is short: "Space = confirm to <next step> · ↑/↓ = move".
+  IRIS note: "Manual Batch Entry and saved summary notes".
+
 18.0.0 patch 315 - 06-Dec-2026
 1. My invoice tasks opens on IRIS first: the orb and an ask box. Type a PO, invoice no., vendor or site: the orb thinks, the tab cabinets light up with the scan line, then the tabs where it is show as coloured folders with the count.
 2. Click a folder: the full view (list + preview) opens on that tab, filtered to what you typed. "Ask IRIS" goes back; "Open all tabs" skips IRIS. "open reports", "open srv done" etc. still open a tab directly.

@@ -1081,3 +1081,7 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-office #iba-office-invoice-tasks .iba-invtask-fold:is(:hover,:focus-visible,.is-hit){box-shadow:0 0 18px color-mix(in srgb,var(--fold) 60%,transparent);outline:2px solid var(--fold)}
 .iba-invtask-alltabs{margin-top:8px;opacity:.75}
 @media(prefers-reduced-motion:reduce){.iba-invtask-fold,#iba-office-invoice-tasks .iba-invtask-scan::after{animation:none!important}}
+/* p316: INV / SRV buttons docked on the PDF title line */
+#iba-office-invoice-tasks .iba-invtask-docs.in-head{flex:none;display:flex;gap:4px}
+#iba-office-invoice-tasks .iba-invtask-docs.in-head button{padding:4px 10px}
+#iba-office-invoice-tasks .iba-invtask-docs.in-head button[aria-pressed="true"]{border-color:#e3c98a;color:#e3c98a}

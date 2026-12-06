@@ -30,6 +30,15 @@ const CSS = `
 #iba-pdfp[data-kind="LPO"]{z-index:2147482700}
 @keyframes pdfpIn{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
 #iba-pdfp .h{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.12)}
+#iba-pdfp .h{flex-wrap:wrap;row-gap:6px;padding:6px 10px}
+#iba-pdfp .h>b:not(.x){flex:none;max-width:40%}
+#iba-pdfp.is-embedded .h{gap:6px}
+#iba-pdfp.is-embedded .h>button:not(.x){padding:5px 9px}
+#iba-pdfp.is-embedded .h>.x{width:28px;padding:5px 0}
+#iba-pdfp .h .iba-iris-pagebar{flex-wrap:wrap}
+#iba-pdfp .h .iba-iris-pagebar{flex:1 1 auto;padding:0!important;background:transparent!important;justify-content:center}
+#iba-pdfp .h .pdf-zoom{padding:0;border:0}
+#iba-pdfp .h .iba-iris-pagebar button,#iba-pdfp .h .pdf-zoom button{padding:4px 9px}
 #iba-pdfp .h b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:700 14px "Space Grotesk",Inter,sans-serif}
 #iba-pdfp .h button{border:0;border-radius:9px;padding:7px 12px;font:800 12px Inter,sans-serif;cursor:pointer;background:rgba(255,255,255,.1);color:#EEF2FA}
 #iba-pdfp .h button.pr{background:#3FB8C8;color:#05201C}
@@ -164,8 +173,9 @@ function build() {
   if (el && el.isConnected) return el;
   if (!document.getElementById('iba-pdfp-css')) { const s = document.createElement('style'); s.id = 'iba-pdfp-css'; s.textContent = CSS; document.head.appendChild(s); }
   el = document.createElement('aside'); el.id = 'iba-pdfp'; el.hidden = true; el.setAttribute('aria-label', 'PDF preview');
-  el.innerHTML = '<div class="h"><b></b><button type="button" class="pr" disabled>Print</button><button type="button" class="full">Open full size</button><button type="button" class="x" aria-label="Close preview">✕</button></div><div class="pdf-zoom" hidden aria-label="PDF zoom"><button type="button" data-zoom-step="-1" aria-label="Zoom out">−</button><button type="button" data-zoom-step="0" aria-label="Reset PDF zoom">100%</button><button type="button" data-zoom-step="1" aria-label="Zoom in">+</button></div><div class="b" tabindex="0" aria-label="PDF pages"></div><div class="f"></div>';
+  el.innerHTML = '<div class="h"><b></b><button type="button" class="pr" disabled>Print</button><button type="button" class="full" title="Open full size">Full size</button><button type="button" class="x" aria-label="Close preview">✕</button></div><div class="pdf-zoom" hidden aria-label="PDF zoom"><button type="button" data-zoom-step="-1" aria-label="Zoom out">−</button><button type="button" data-zoom-step="0" aria-label="Reset PDF zoom">100%</button><button type="button" data-zoom-step="1" aria-label="Zoom in">+</button></div><div class="b" tabindex="0" aria-label="PDF pages"></div><div class="f"></div>';
   document.body.appendChild(el);
+  el.querySelector('.h .pr').before(el.querySelector('.pdf-zoom')); // p316: zoom on the title line too
   el.querySelector('.x').addEventListener('click', close);
   el.querySelector('.full').addEventListener('click', () => {
     if (!cur) return;
@@ -223,7 +233,7 @@ function startPreview(me, where) {
   if (el.parentElement !== host) host.appendChild(el);
   el.classList.toggle('is-embedded', host !== document.body);
   document.body.classList.toggle('iba-pdfp-on', host === document.body);
-  el.querySelector('.h b').textContent = me.title;
+  el.querySelector('.h b').textContent = host !== document.body ? String(me.title || '').replace(/^(?:INV|SRV|LPO)\s*·\s*/i, '') : me.title; // p316: the INV/SRV tab above already says which
   el.querySelector('.pr').disabled = true;
   el.querySelector('.pdf-zoom').hidden = true;
   setPreviewZoom(0);
@@ -258,7 +268,7 @@ async function drawPdf(me, bytes, where) {
       await pg.render({ canvasContext: c.getContext('2d'), viewport: view }).promise;
     }
     if (cur !== me) return;
-    if (doc.numPages > n) box.insertAdjacentHTML('beforeend', `<p class="m">${doc.numPages - n} more page(s). Print or Open full size for all pages.</p>`);
+    if (doc.numPages > n) box.insertAdjacentHTML('beforeend', `<p class="m">${doc.numPages - n} more page(s). Print or Full size for all pages.</p>`);
     me.bytes = bytes;
     el.querySelector('.pdf-zoom').hidden = false;
     el.querySelector('.f').textContent = where;
@@ -306,7 +316,7 @@ async function drawIrisPages(me, bytes, where) {
     next.setAttribute('aria-label', 'Next page');
     const fitPage = taskPane ? button('Fit page', () => changeFit('page')) : null;
     const fitWidth = taskPane ? button('Fit width', () => changeFit('width')) : null;
-    el.querySelector('.h').after(toolbar);
+    el.querySelector('.h b').after(toolbar); // p316 (martin): page buttons on the title line, more room for the PDF
     const paper = document.createElement('div');
     paper.className = 'iba-iris-pdf-pages';
     paper.tabIndex = 0;
@@ -454,7 +464,7 @@ async function previewLocal(o, read) {
   const me = { kind: 'LPO', host: o.host, url: o.url, title: o.title || 'LPO' };
   startPreview(me, o.where);
   try { await drawPdf(me, await read(), o.where); }
-  catch (error) { if (cur === me) msg(esc(error.message || error) + (me.url ? ' Choose <b>Open full size</b> to open the file link.' : ''), true); }
+  catch (error) { if (cur === me) msg(esc(error.message || error) + (me.url ? ' Choose <b>Full size</b> to open the file link.' : ''), true); }
 }
 async function supportsLegacySrv() {
   const health = await helper('/health');
@@ -561,7 +571,7 @@ async function open(o) {
   if (kind !== 'INV' && kind !== 'SRV') return outside(url);
   const K = KINDS[kind]; const me = { kind, host: o.host, url, name: base(o.name), title: o.title || kind, o };
   startPreview(me, K.dir + ' · ' + me.name + '.pdf');
-  if (!window.pdfjsLib) { msg('PDF preview could not load. Reload the page or choose <b>Open full size</b>.', true); return true; }
+  if (!window.pdfjsLib) { msg('PDF preview could not load. Reload the page or choose <b>Full size</b>.', true); return true; }
   if (!me.name || /^nil$/i.test(me.name)) { msg(kind === 'SRV' ? 'This invoice has no SRV file name yet.' : 'This invoice has no PDF name yet.', true); return true; }
   try {
     // p170 (martin): INVOICE and SRV are named differently in the invoice system, never mix them:
@@ -634,7 +644,7 @@ async function open(o) {
   } catch (e) {
     if (cur !== me) return true;
     if (e.name === 'NotFoundError' && folderOk()) { askFolder(me, 'pick', 'The saved folder or file has moved. Select your current ' + SUB[kind] + ' folder.'); return true; }
-    msg(esc((e && e.message) || e) + (me.url ? '<br><br>Choose <b>Open full size</b> to use the file link.' : ''), true);
+    msg(esc((e && e.message) || e) + (me.url ? '<br><br>Choose <b>Full size</b> to use the file link.' : ''), true);
   }
   return true;
 }
@@ -661,7 +671,7 @@ function askM365(me, why) {
   const ow = box.querySelector('.ow'); if (ow) ow.onclick = () => { if (me.url) outside(me.url); close(); };
 }
 function notFound(me, K, cand) {
-  msg(`No PDF called <b>${esc(me.name)}.pdf</b> in ${esc(K.dir)}${(cand || []).length ? ' (similar: ' + esc(cand.slice(0, 3).join(', ')) + ')' : ''}.` + (me.url ? ' Try <b>Open full size</b>.' : ''), true);
+  msg(`No PDF called <b>${esc(me.name)}.pdf</b> in ${esc(K.dir)}${(cand || []).length ? ' (similar: ' + esc(cand.slice(0, 3).join(', ')) + ')' : ''}.` + (me.url ? ' Try <b>Full size</b>.' : ''), true);
 }
 // p172: first time on this PC (pick) or a new browser session (allow): one click, then the PDF opens
 function askFolder(me, why, helperError) {
