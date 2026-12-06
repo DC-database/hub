@@ -1127,6 +1127,7 @@ let loftFloorDialog;
 const basementBounds = { left: -13, right: 14, back: -8, front: 7 };
 const privateLift = { x: 12.05, z: -5.48, platform: null };
 let basementRoom = null;
+const basementWalls = [];
 const loftInfoX = -7.0, loftInfoZ = 5.4, loftInfoRy = PI / 2; // p328 (martin): by the left-wing column between the stairs and Reception, facing across to the Warehouse / Logistics cubicles
 let loftPosition = null, loftTrip = null, loftWalking = false, loftLiftY = 0;
 function loftTravelHit(kind, x, y, z, w, h, d) {
@@ -1748,16 +1749,22 @@ function furnishLoft() {
     const wall = std({ color: 0x30394a, roughness: .82 });
     intoGroup(() => {
       lbox(right - left, .18, front - back, floor, cx, y - .18, cz);
-      for (const [w,d,x,z] of [[right-left,.17,cx,back],[right-left,.17,cx,front],[.17,front-back,left,cz],[.17,front-back,right,cz]]) {
-        lbox(w,2.75,d,wall,x,y,z);
+      for (const [w, d, x, z, facesCamera] of [
+        [right-left, .17, cx, back, camera => camera.z <= back],
+        [right-left, .17, cx, front, camera => camera.z >= front],
+        [.17, front-back, left, cz, camera => camera.x <= left],
+        [.17, front-back, right, cz, camera => camera.x >= right]
+      ]) {
+        const group = intoGroup(() => lbox(w, 2.75, d, wall, x, y, z));
+        basementWalls.push({ group, facesCamera });
       }
       for (const x of [-9, -3, 3, 9]) for (const z of [-5, 0, 4]) {
         const light = new THREE.PointLight(0xc5e5ff, 22, 7, 1.6);
         light.position.set(x, y + 2.65, z);
         scene.add(light);
       }
-      loftHoops(-9.5, -2.8, 0xc8262c, y, room);
-      loftHoops(-9.5, -1.45, 0x2456b8, y, room);
+      loftHoops(-11.56, 3.55, 0xc8262c, y, room);
+      loftHoops(-11.56, 5.05, 0x2456b8, y, room);
       const lounge = XY(5.1, y, 3.5);
       rug(lounge, 6.1, 4.2);
       sofa(XY(5.1, y, 5.45, PI), 3.2, M.fabricBlue);
@@ -2914,7 +2921,7 @@ function goView(key) {
   const floor = LOFT ? currentLoftPosition()?.floor : 0;
   if (floor === -1) key = 'basement';
   else if (floor === 2) key = 'rooftop';
-  let v; if (key === 'basement' && loftBasementAllowed() && floor === -1) v = { t: [.5,-2.6,-.5], c: [15,15,19] };
+  let v; if (key === 'basement' && loftBasementAllowed() && floor === -1) v = { t: [innerWidth > 1000 ? 5 : 1,-2.6,-.5], c: [13,25,29] };
   else if (key === 'rooftop') v = { t: [0,loftStops[2].y,0], c: [10,loftStops[2].y+25,28] };
   else if (key === 'all') v = defaultView(); else if (key === 'info') v = LOFT ? { t: [loftInfoX, 1.4, loftInfoZ], c: [loftInfoX + 4.6, 3.8, loftInfoZ + 1.8] } : { t: [0, .6, HZ], c: [0, 8, HZ + 9] }; else v = roomView(roomById(key));
   fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: V(...v.t), c1: V(...v.c), k: 0 };
@@ -3070,8 +3077,17 @@ function stepLoftTrip(dt) {
     if (!steps.length) {
       const prior = from.floor;
       from.floor = floor;
-      if (!walkingView && prior !== floor && (prior === -1 || floor === -1 || prior === 2 || floor === 2)) {
-        goView(floor === -1 ? 'basement' : floor === 2 ? 'rooftop' : 'all');
+      if (prior !== floor && floor === -1) {
+        if (walkingView) {
+          resetWalkingCamera();
+          walkingHeading = Math.atan2(.5 - from.x, 1.5 - from.z);
+        } else {
+          controls.autoRotate = false;
+          goView('basement');
+          if (fly) fly.k = 1;
+        }
+      } else if (!walkingView && prior !== floor && (prior === -1 || prior === 2 || floor === 2)) {
+        goView(floor === 2 ? 'rooftop' : 'all');
       }
       const { target } = loftTrip, me = myRealAvatar();
       loftTrip = null;
@@ -4399,10 +4415,12 @@ function frame(t, state) {
     (currentLoftPosition()?.floor === -1 || (loftTrip?.floor === -1 && loftPosition?.y < -.3));
   if (basementRoom) basementRoom.visible = inBasement;
   if (inBasement) {
+    for (const { group, facesCamera } of basementWalls) group.visible = !facesCamera(camera.position);
     const avatar = ACT.get(myRealAvatar())?.p.root;
     const platform = loftTrip?.kind === 'private lift' ? privateLift.platform : null;
     const obscuring = scene.children.filter(object => object.visible && !object.isLight &&
-      object !== avatar && object !== basementRoom && object !== loftLiftCab && object !== platform);
+      object !== avatar && object !== basementRoom && object !== platform &&
+      (object !== loftLiftCab || loftLiftY > -.3));
     obscuring.forEach(object => { object.visible = false; });
     try { composer.render(); } finally { obscuring.forEach(object => { object.visible = true; }); }
   } else composer.render();

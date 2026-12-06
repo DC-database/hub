@@ -1,3 +1,7 @@
+18.0.0 patch 334 - 06-Dec-2026
+1. Basement arrival frames the game room in Overview and faces into it in Walking-in. Walls hide only where they obstruct a camera outside the room perimeter.
+2. Both basketball cabinets are against the far west wall, clear of the main lift.
+
 18.0.0 patch 333 - 06-Dec-2026
 1. Invoice receipt confirmation uses the saved Firebase record keys. If the live record differs from the receipt list, show its current status and update the list in place.
 
