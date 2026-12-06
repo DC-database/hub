@@ -1908,6 +1908,7 @@ function openMyInvoiceTasks(initial = 'srv done') {
           head.textContent = '📁 ' + TAB_NAME[k] + (RECEIPT_NEXT[k] ? ' → ' + RECEIPT_NEXT[k] : '') + ' · ' + found.length; list.append(head);
           for (const group of found.slice(0, 60)) {
             const el = button(list, group.label + (group.note ? ' · ' + group.items.length + ' invoices' : ''), () => { useTab(k); select(group); });
+            el.classList.add('iba-invtask-in'); el.style.animationDelay = Math.min(controls.length, 12) * 60 + 'ms'; // p313: rows slide in one by one
             if (!controls.length) el.classList.add('is-hit'); all.push(group); tabs.push(k); controls.push(el);
           }
         }
@@ -1918,7 +1919,7 @@ function openMyInvoiceTasks(initial = 'srv done') {
       if (scannedTerm === term || !window.ibaOfficeInfo?.paintCabinetScan || matchMedia('(prefers-reduced-motion: reduce)').matches) { paint(); return; }
       scannedTerm = term; dialog.classList.add('is-hunting');
       window.ibaOfficeInfo.paintCabinetScan(list, TAB_ORDER.map(k => TAB_NAME[k]));
-      scanTimer = setTimeout(paint, 700);
+      scanTimer = setTimeout(paint, TAB_ORDER.length * 200 + 500); // p313 (martin): let the scan play through every tab first (~1.7 s)
       return;
     }
     scannedTerm = '';

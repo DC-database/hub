@@ -1,3 +1,7 @@
+18.0.0 patch 313 - 06-Dec-2026
+1. My invoice tasks search: the cabinet scan now plays through every tab (about 1.7 seconds) before the results show, and the results slide in one by one.
+  IRIS note: none (look only).
+
 18.0.0 patch 312 - 06-Dec-2026
 1. My invoice tasks search looks in every tab at once with the IRIS cabinet scan animation, then shows the matches grouped by tab (folder headers with the next step and count). No need to open a tab first.
 2. Space on a match saves it as that tab's next step. Clicking a tab clears the search and shows that tab's list.

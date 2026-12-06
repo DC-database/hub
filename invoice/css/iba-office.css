@@ -1040,3 +1040,7 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 /* p312: invoice tasks search results grouped by tab (folders) */
 .iba-invtask-folder{margin:8px 0 4px;padding:4px 8px;border-left:3px solid #e3c98a;color:#e3c98a;font-weight:700;font-size:13px;background:#e3c98a14;border-radius:4px;animation:iba-iris-reveal .35s ease-out both}
 .iba-invtask-results .oi-scan{margin:6px 0}
+/* p313: search results slide in one by one after the scan */
+.iba-invtask-results button.iba-invtask-in{animation:iba-iris-reveal .35s ease-out both}
+.iba-invtask-results button.iba-invtask-in.is-hit{animation:iba-iris-reveal .35s ease-out both,ibaInvHit 1.4s ease-out .35s}
+@media(prefers-reduced-motion:reduce){.iba-invtask-results button.iba-invtask-in{animation:none!important}}
