@@ -1,3 +1,7 @@
+18.0.0 patch 325 - 06-Dec-2026
+1. AI Office side panel "Other actions" = small icons: WhatsApp + bell (approval reminder review) and new WhatsApp + picture (type a PO, optional name -> Share to WhatsApp status picture the receiver sees).
+  IRIS note: "Office commands".
+
 18.0.0 patch 324 - 06-Dec-2026
 1. AI Office: shortcut for "show my commands": F2 anywhere in the office, the "☰ Commands" button next to Send, or type "?" / "cmd" in the command box.
   IRIS note: "Office commands".

@@ -2851,6 +2851,27 @@ function shareContacts() {
     .filter((a) => a.name).sort((a, b) => a.name.localeCompare(b.name));
 }
 function shareNumber(m) { m = String(m || '').replace(/\D/g, ''); if (m.length === 8) m = '974' + m; return m; }
+// p325 (martin): Other actions icon -> type a PO -> the same Share to WhatsApp status picture as "share PO X to NAME"
+function askShareStatus() {
+  if (!irisMine()) { log('Share to WhatsApp is for Irwin for now.'); return; }
+  document.getElementById('iba-share-ask')?.remove();
+  const d = document.createElement('dialog'); d.id = 'iba-share-ask'; d.setAttribute('aria-label', 'Invoice status on WhatsApp');
+  d.innerHTML = '<form method="dialog"><h3><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Invoice status on WhatsApp</h3>' +
+    '<label>PO or invoice no. <input name="q" autocomplete="off" placeholder="e.g. 12345" required></label>' +
+    '<label>To (optional) <input name="to" autocomplete="off" placeholder="Name of the person"></label>' +
+    '<p class="sw-msg" role="status"></p><div class="sw-btns"><button type="submit" class="go">Next</button><button type="button" data-x>Cancel</button></div></form>';
+  (Q('.iba-off-stage') || document.body).appendChild(d);
+  const f = d.querySelector('form'), msg = d.querySelector('.sw-msg');
+  d.querySelector('[data-x]').onclick = () => d.close();
+  d.addEventListener('close', () => d.remove(), { once: true });
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const list = shareRowsFor(f.elements.q.value);
+    if (!list.length) { msg.textContent = 'Not found in the saved copy. Check the number or press Refresh.'; return; }
+    const to = f.elements.to.value.trim(); d.close(); openShare(list, to);
+  });
+  d.showModal(); f.elements.q.focus();
+}
 function shareRowsFor(q) {
   const t = String(q || '').trim(); let m;
   if ((m = t.match(/\b(?:po|p\.o\.?|lpo)?\s*#?\s*(\d{4,7})\b/i)) && !/\b(?:invoice|inv)\b/i.test(t)) return rows.filter((r) => String(r.po) === m[1]).sort((a, b) => dateOf(b) - dateOf(a));
@@ -4882,7 +4903,10 @@ function botReviewHtml() {
       <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
     </button><section class="iba-off-attention"><h3>Needs your attention <span>${asks.length}</span></h3>
     ${cards || '<p class="iba-off-empty">You’re caught up. No reviews are waiting.</p>'}</section>
-    <section class="iba-off-panel-tools"><h3>Other actions</h3><button type="button" data-bt="wa-review">Review WhatsApp reminder</button></section>`;
+    <section class="iba-off-panel-tools"><h3>Other actions</h3><div class="iba-off-toolicons">` + // p325 (martin): small icons
+    `<button type="button" data-bt="wa-review" title="Approval reminder (WhatsApp): who has invoices waiting for approval" aria-label="Approval reminder on WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i><i class="fa-solid fa-bell" aria-hidden="true"></i></button>` +
+    `<button type="button" data-bt="wa-status" title="Invoice status on WhatsApp: send the current status picture of a PO" aria-label="Invoice status on WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i><i class="fa-solid fa-image" aria-hidden="true"></i></button>` +
+    `</div></section>`;
 }
 function botsHtml() {
   const list = setRows();
@@ -4987,6 +5011,7 @@ async function btAction(act) {
   if (act === 'review-srv-done') return openMyInvoiceTasks('srv done');
   if (act === 'review-in-process') return openMyInvoiceTasks('in process');
   if (act === 'wa-review') return openWhatsAppApprovalReview();
+  if (act === 'wa-status') return askShareStatus(); // p325
   if (act === 'set') { if (setRows().length) openTray(); else log('<b>Rina</b>: nothing in Under Review right now.'); return; }
   if (act === 'start') return setStart();
   if (act === 'later') { btLater = setRows().length; log('<b>Rina</b> keeps the set on your desk for later.'); paintBots(true); return; }

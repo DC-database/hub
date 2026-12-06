@@ -1112,3 +1112,18 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-office .iba-off-cmd .iba-off-cmdlist kbd{font:600 10px system-ui;padding:1px 4px;margin-left:4px;border:1px solid rgba(255,255,255,.35);border-radius:4px;opacity:.75}
 #iba-office .iba-off-cmd button.iba-off-cmdlist{background:transparent;color:#E3C98A;border:1px solid rgba(227,201,138,.55)}
 #iba-office .iba-off-cmd button.iba-off-cmdlist kbd{border-color:rgba(227,201,138,.5)}
+/* p325: Other actions = small icons; PO ask before the WhatsApp status picture */
+#iba-office .iba-off-toolicons{display:flex;gap:8px;flex-wrap:wrap}
+#iba-office .iba-off-toolicons button{display:inline-flex;align-items:center;gap:3px;padding:6px 9px;border-radius:10px;border:1px solid #2fbf71;background:rgba(37,211,102,.1);color:#7ff0b0;font-size:15px;line-height:1}
+#iba-office .iba-off-toolicons button .fa-solid{font-size:10px;color:#e8f1fb;opacity:.85}
+#iba-office .iba-off-toolicons button:hover{background:rgba(37,211,102,.22)}
+#iba-share-ask{box-sizing:border-box;width:min(380px,calc(100% - 24px));padding:16px;border:1px solid #20344d;border-radius:16px;background:#0e1826;color:#e8f1fb;color-scheme:dark}
+#iba-share-ask::backdrop{background:rgba(3,7,12,.55)}
+#iba-share-ask h3{margin:0 0 10px;font:700 16px Inter,sans-serif}
+#iba-share-ask h3 .fa-whatsapp{color:#25d366}
+#iba-share-ask label{display:grid;gap:4px;margin:0 0 8px;font-size:12.5px;color:#9db0c6}
+#iba-share-ask input{box-sizing:border-box;width:100%;padding:8px 10px;border:1px solid #2b4a68;border-radius:10px;background:#132236;color:#e8f1fb;font:500 14px Inter,sans-serif}
+#iba-share-ask .sw-msg{min-height:1.1em;margin:4px 0 8px;color:#f2c14e;font-size:12.5px}
+#iba-share-ask .sw-btns{display:flex;gap:8px}
+#iba-share-ask .sw-btns button{border:1px solid #20344d;background:#132236;color:#e8f1fb;border-radius:10px;padding:8px 12px;font:600 13px Inter,sans-serif;cursor:pointer}
+#iba-share-ask .sw-btns .go{background:#25d366;border-color:#25d366;color:#05210f}
