@@ -1,3 +1,9 @@
+18.0.0 patch 310 - 06-Dec-2026
+1. My invoice tasks: each tab says where Space sends the invoice (Report → In Process, Approved → In Process, SRV Done → In Process, In Process → CEO Approval), in the tab name and the help line.
+2. New Approved tab ("open approved"): For Approval invoices that came back Approved move on to In Process (attention by the Batch Entry rules, the COO).
+3. Each row shows the amount (QAR) so you can check it is the right invoice.
+  IRIS note: "Manual Batch Entry and saved summary notes".
+
 18.0.0 patch 309 - 06-Dec-2026
 1. Command history like cmd: Arrow Up / Arrow Down in the AI Office command box and the IRIS ask box bring back what you typed today; Enter runs it again. Kept in this browser, starts empty each new day.
   IRIS note: "IBA Office commands".

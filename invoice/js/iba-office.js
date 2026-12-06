@@ -1742,7 +1742,7 @@ async function saveReceivedInvoice(row, from, target) {
   if (next) (byAtt[next] ||= []).unshift(row);
   const jobs = [
     async () => { await G('updateInvoiceTaskLookup')?.(row.po, row.key, saved, original.attention); },
-    async () => { await window.logInvoiceHistory?.(row.po, row.key, target, (from === 'report' ? 'Report received in AI Office by ' : 'Physical receipt confirmed in AI Office by ') + meName()); },
+    async () => { await window.logInvoiceHistory?.(row.po, row.key, target, (from === 'report' ? 'Report received in AI Office by ' : from === 'approved' ? 'Approved invoice moved on in AI Office by ' : 'Physical receipt confirmed in AI Office by ') + meName()); },
     async () => { await window.ibaPoFile?.collectDailyPullOut?.(todayQ(), [{ po: row.po, inv: saved }]); }
   ];
   const pending = await Promise.allSettled(jobs.map(run => run()));
@@ -1830,7 +1830,8 @@ async function saveOfficeAccounts(group, srvName) {
 }
 
 let invoiceTaskWindow;
-const RECEIPT_TABS = ['report', 'srv done', 'in process']; // p308 (martin): Report tab, received Report -> In Process (E.Ali)
+const RECEIPT_TABS = ['report', 'approved', 'srv done', 'in process'];
+const RECEIPT_NEXT = { report: 'In Process', approved: 'In Process', 'srv done': 'In Process', 'in process': 'CEO Approval' }; // p310: what Space saves in each tab // p308 (martin): Report tab, received Report -> In Process (E.Ali)
 function openMyInvoiceTasks(initial = 'srv done') {
   if (!isSuperNow() || GUEST || root.hidden) return;
   if (invoiceTaskWindow?.open) return;
@@ -1857,7 +1858,7 @@ function openMyInvoiceTasks(initial = 'srv done') {
         if (!note) continue;
       } else if (norm(row.status) !== tab || (tab === 'ceo approval' && note)) continue;
       const id = tab === 'summary' ? norm(note) : uid(row), po = poInfo(row.po,row);
-      const group = grouped.get(id) || { note: tab === 'summary' ? note : '', items: [], label: tab === 'summary' ? note : 'PO ' + row.po + ' · ' + (row.invNumber || row.invEntryID) + ' · ' + (po.vendor || '') };
+      const group = grouped.get(id) || { note: tab === 'summary' ? note : '', items: [], label: tab === 'summary' ? note : 'PO ' + row.po + ' · ' + (row.invNumber || row.invEntryID) + ' · ' + (po.vendor || '') + (money(row.invValue) ? ' · QAR ' + money(row.invValue) : '') + (RECEIPT_NEXT[tab] ? '  →  ' + RECEIPT_NEXT[tab] : '') };
       group.items.push(row); grouped.set(id,group);
     }
     let found = [...grouped.values()].filter(group =>
@@ -1906,7 +1907,7 @@ function openMyInvoiceTasks(initial = 'srv done') {
   async function confirmReceipt(group,index) {
     if (busy) return;
     busy = true;
-    const target = tab === 'in process' ? 'CEO Approval' : 'In Process'; // p308: Report and SRV Done -> In Process
+    const target = RECEIPT_NEXT[tab] || 'In Process'; // p310
     notice.textContent = 'Saving…';
     try {
       const pending = await saveReceivedInvoice(group.items[0],tab,target);
@@ -1953,13 +1954,14 @@ function openMyInvoiceTasks(initial = 'srv done') {
     });
     control.disabled = group.items.some(item => norm(item.status) !== 'ceo approval');
   }
-  for (const [key,label] of [['report','Report'],['srv done','SRV Done'],['in process','In Process'],['ceo approval','CEO Approval'],['summary','Summary Notes']]) {
-    const tabButton = button(q('nav'),label,() => {
+  for (const [key,label] of [['report','Report'],['approved','Approved'],['srv done','SRV Done'],['in process','In Process'],['ceo approval','CEO Approval'],['summary','Summary Notes']]) {
+    const tabButton = button(q('nav'),label + (RECEIPT_NEXT[key] ? ' → ' + RECEIPT_NEXT[key] : ''),() => {
       if (busy) return;
       tab = key; selection = null; tools.replaceChildren(); action.replaceChildren(); notice.textContent = '';
       window.ibaPdfPanel?.close(); paper.textContent = 'Select a record to preview.';
       for (const el of q('nav').children) el.setAttribute('aria-pressed',String(el === tabButton));
-      q('.iba-invtask-help').textContent = RECEIPT_TABS.includes(key) ? 'Enter focuses the first invoice. Use ↑/↓ to choose and Space to confirm receipt and save.' : '';
+      q('.iba-invtask-help').textContent = RECEIPT_TABS.includes(key) ? label + ' tab: Space saves the chosen invoice as ' + RECEIPT_NEXT[key] + ' (attention set by the Batch Entry rules). Enter focuses the first invoice, ↑/↓ choose. Check the amount before Space.' : '';
+      tabButton.title = RECEIPT_NEXT[key] ? 'Space here moves to ' + RECEIPT_NEXT[key] : '';
       buildList(); search.focus();
     });
     tabButton.dataset.task = key;
@@ -2051,6 +2053,7 @@ function officeCommandEntries() {
     ['Print today’s summary notes', 'Open today’s summary print list.', 'print today’s summary notes'],
     ['Print summary notes', 'Open the CEO Approval summary print list.', 'print summary notes'],
     ['Report received', 'Confirm Report invoices you received and move them to In Process.', 'open reports'],
+    ['Approved invoices', 'Move Approved invoices on to In Process.', 'open approved'],
     ['SRV Done receipts', 'Confirm physical receipts and move them to In Process.', 'open srv done receipts'],
     ['In Process returns', 'Confirm COO-signed returns and move them to CEO Approval.', 'open in process returns'],
     ['Admin tasks', 'Show open invoice tasks across assignees.', 'admin tasks'],
@@ -2070,6 +2073,7 @@ function officeCommandEntries() {
 const invoiceTaskCommand = /^(?:(?:open|show(?: me)?) )?(?:my )?invoice tasks[.!?]*$/i;
 function invoiceReceiptCommand(text) {
   if (/^(?:(?:open|show) )?(?:my )?reports?(?: (?:received|receipts|tab|list))?[.!?]*$/i.test(text)) return 'report'; // p308
+  if (/^(?:(?:open|show) )?(?:my )?approved(?: (?:invoices?|tab|list))?[.!?]*$/i.test(text)) return 'approved'; // p310
   if (/^(?:(?:open|show) )?srv done(?: receipts)?[.!?]*$/i.test(text)) return 'srv done';
   if (/^(?:(?:open|show) )?in process(?: returns)?[.!?]*$/i.test(text)) return 'in process';
   return '';
