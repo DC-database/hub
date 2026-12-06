@@ -1,3 +1,7 @@
+18.0.0 patch 345 - 06-Dec-2026
+1. Basketball uses the on-screen pull gesture without showing power numbers or aim angles.
+2. A made basket triggers confetti by the scoreboard. Misses leave it clear.
+
 18.0.0 patch 344 - 06-Dec-2026
 1. Basement layout follows the sketch with a recessed main lift, an open carpeted game room, and a separate right-hand private lift corridor.
 2. The one-way corridor door closes behind Irwin and shows a framed Dead End sign from the game room side.
