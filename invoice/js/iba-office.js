@@ -2519,6 +2519,37 @@ async function searchReceptionRecords(matches, phrase) {
     return matches;
   }
 }
+function officePoCard(po, vendor, site, count, totals) {
+  const card = document.createElement('summary');
+  card.className = 'iba-office-po-card';
+  const project = G('allPOData')?.[po]?.['Project Name'];
+  card.innerHTML = `<span class="iba-office-po-head"><span><small>PO NO.</small><strong>${esc(po)}</strong></span><b>${count} invoice${count === 1 ? '' : 's'}</b></span>
+    <span class="iba-office-po-vendor"><small>VENDOR</small><strong>${esc(vendor || 'Unavailable')}</strong></span>
+    ${site ? `<span class="iba-office-po-site">Site ${esc(String(site).replace(/^Site\s+/i, ''))}${project ? ' · ' + esc(project) : ''}</span>` : ''}
+    <span class="iba-office-po-totals" hidden><span><small>PO VALUE</small><b></b></span><span><small>INVOICED</small><b></b></span><span><small>BALANCE</small><b></b></span></span>`;
+  const amounts = card.querySelector('.iba-office-po-totals');
+  const paint = data => {
+    const values = [data?.po_value, data?.invoiced, data?.balance];
+    amounts.hidden = values.every(value => value == null);
+    amounts.querySelectorAll('b').forEach((cell, index) => { cell.textContent = values[index] == null ? 'Unavailable' : 'QAR ' + values[index]; });
+  };
+  if (totals) paint(totals);
+  else {
+    let loaded = false;
+    const load = async () => {
+      if (loaded || !window.ibaTrack || !/^\d+$/.test(String(po))) return;
+      loaded = true;
+      try {
+        const result = await window.ibaTrack.search({ po: String(po) });
+        if (result?.mode === 'error') loaded = false;
+        paint(result?.pos?.find(entry => String(entry.po) === String(po)));
+      } catch (_) { loaded = false; }
+    };
+    card.addEventListener('click', load);
+    requestAnimationFrame(() => { if (card.parentElement?.open && card.getClientRects().length) load(); });
+  }
+  return card;
+}
 async function showIrisInvoiceSearch(phrase, workspace, dialog) {
   const request = String((Number(dialog.dataset.irisRequest) || 0) + 1);
   dialog.dataset.irisRequest = request;
@@ -2611,12 +2642,15 @@ async function showIrisInvoiceSearch(phrase, workspace, dialog) {
     for (const [name, children] of map) {
       const details = document.createElement('details');
 
-      const title = document.createElement('summary');
-      title.textContent = (depth === 2 && name !== 'Site unavailable' ? 'Site ' : depth === 3 ? 'PO ' : '') + name;
+      const isPo = !(children instanceof Map);
+      const history = isPo ? children.concat(rows.filter(row => String(row.po) === name &&
+        !children.some(match => match.row.key === row.key)).map(row => ({ row, ...poInfo(row.po, row) }))) : [];
+      const title = isPo ? officePoCard(name, children[0].vendor, children[0].site, history.filter(match => !match.row.job).length) : document.createElement('summary');
+      if (!isPo) title.textContent = (depth === 2 && name !== 'Site unavailable' ? 'Site ' : '') + name;
       details.append(title);
       details.open = map.size === 1;
-      if (children instanceof Map) drawGroups(children, details, depth + 1);
-      else for (const match of children) {
+      if (!isPo) drawGroups(children, details, depth + 1);
+      else for (const match of history) {
         const row = match.row;
         const button = document.createElement('button');
         button.type = 'button';
@@ -5737,7 +5771,7 @@ window.ibaOffice3DSetZoom = (value) => { zoom = Math.max(0, Math.min(1, Number(v
 // 18.0.0 patch 155: a short summary for the phone "My office" card (filled once the office has been opened)
 function summary() { return { at: loadedAt || 0, open: !root.hidden, cabs: CABS.map((c, i) => ({ id: c.id, title: c.title, n: (cabN && cabN[i]) || 0 })), bots: BOTS.map((b) => ({ name: b.name, status: b.status || b.role })) }; }
 // 18.0.0 patch 163: what the info robot search window (js/iba-office-info.js) reads: the same saved copy, no new reads
-window.ibaOfficeData = { guestInformationRows, rows: () => rows, jobs: () => jobRows, searchReceptionRecords, poInfo, dateOf, me: meName, log, money, openRecords: (po) => openRecords(po) };
+window.ibaOfficeData = { officePoCard, guestInformationRows, rows: () => rows, jobs: () => jobRows, searchReceptionRecords, poInfo, dateOf, me: meName, log, money, openRecords: (po) => openRecords(po) };
 let officeBackgroundBusy = false, nextBackgroundRefresh = 0;
 async function backgroundTick() {
   if (!isSuperNow() || officeBackgroundBusy || !mainDb() || !invDb()) return;

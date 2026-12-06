@@ -342,6 +342,21 @@ function paintList(filter) {
   const hadFocus = document.activeElement && document.activeElement.matches && document.activeElement.matches('.oi-lh input');
   box.innerHTML = `<div class="oi-lh"><span>${esc(dep)} · ${pick.length} invoice${pick.length === 1 ? '' : 's'}${pick.length > MAX ? ' · newest ' + MAX : ''}</span><input type="search" placeholder="Narrow: PO, inv no., site…" value="${esc(lastFilter)}" aria-label="Narrow the list"></div>
     ${st.msg ? `<div class="oi-msg${st.msg.bad ? ' bad' : ''}">${st.msg.html}</div>` : ''}<div class="oi-list">${rows.map((r) => rowHtml(r, list.indexOf(r))).join('') || '<div class="oi-none">Nothing matches.</div>'}</div>`;
+  const rendered = box.querySelector('.oi-list');
+  const groups = new Map();
+  rows.forEach((row, index) => {
+    if (!groups.has(row.po)) groups.set(row.po, []);
+    groups.get(row.po).push({ row, element: rendered.children[index] });
+  });
+  for (const [po, entries] of groups) {
+    const first = entries[0].row, meta = info(first);
+    const details = document.createElement('details');
+    details.open = groups.size === 1;
+    const card = D()?.officePoCard(po, meta.vendor, meta.site, entries.filter(({ row }) => !row.job).length);
+    if (!card) break;
+    details.append(card, ...entries.map(({ element }) => element));
+    rendered.append(details);
+  }
   if (hadFocus) { const i = box.querySelector('.oi-lh input'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
 }
 
@@ -437,6 +452,11 @@ function paintGuestFolders(selected) {
       '<div class="oi-fold oi-folder-selected" style="background:' + folder.col + '">' + title(folder) + '</div></aside>' +
       '<div class="oi-lst oi-g"><h4>' + esc(folder.name) + '</h4><ul>' + folder.html + '</ul></div></div>';
   }
+  left.querySelectorAll('[data-office-po]').forEach(group => {
+    const po = gPos[Number(group.dataset.officePo)];
+    const card = po && D()?.officePoCard(po.po, po.vendor, po.site, po.items.filter(item => item.kind === 'invoice').length, po);
+    if (card) group.prepend(card);
+  });
   left.scrollTop = 0;
 }
 function gMatch(x, q) { return [x.po, x.ref, x.vendor, x.site, x.status, x.attention, x.control, x.product, x.from, x.to, x.step, x.type].some((v) => norm(v).includes(q)); }
@@ -470,14 +490,13 @@ async function guestSearch(q) {
       const records = p.items.map((item, index) => ({ item, index })).filter(({ item }) => deptOf(item) === dept.id);
       if (!records.length) return '';
       count += records.length;
-      return '<li class="oi-po"><div><b>PO ' + esc(p.po) + (p.vendor ? ' · ' + esc(p.vendor) : '') +
-        '</b><small>' + esc(p.site ? 'Site ' + p.site : '') + '</small></div></li>' +
+      return '<li class="oi-po"><details data-office-po="' + pi + '"><ul>' +
         records.map(({ item, index }) => {
           const summary = [item.status, item.with ? 'with ' + item.with : '', item.since ? 'since ' + item.since : '', item.value ? 'QAR ' + item.value : ''];
           const label = item.kind === 'invoice' ? 'Invoice ' + (item.invoice_no || '') : (item.label || item.status || 'New entry');
           return '<li><div><b>' + esc(label) + '</b><small>' + summary.filter(Boolean).map(esc).join(' · ') + '</small></div>' +
             (item.kind === 'invoice' ? guestDocumentButtons(item, pi, index) : '') + '</li>';
-        }).join('');
+        }).join('') + '</ul></details></li>';
     }).join('');
     if (count) guestFolders.push({ ...dept, name: dept.id === 'me' ? 'Finance' : dept.name, count, html });
   });

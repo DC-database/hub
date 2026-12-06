@@ -1127,3 +1127,19 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-share-ask .sw-btns{display:flex;gap:8px}
 #iba-share-ask .sw-btns button{border:1px solid #20344d;background:#132236;color:#e8f1fb;border-radius:10px;padding:8px 12px;font:600 13px Inter,sans-serif;cursor:pointer}
 #iba-share-ask .sw-btns .go{background:#25d366;border-color:#25d366;color:#05210f}
+
+.iba-office-po-card { display:grid!important; gap:8px; cursor:pointer; padding:10px 12px!important; color:#f1f8fc; background:rgba(11,25,37,.86); }
+.iba-office-po-card small { display:block; color:#b7cbd8; font-size:.7rem; font-weight:750; }
+.iba-office-po-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.iba-office-po-head strong { font-size:1.5rem; }
+.iba-office-po-head>b { padding:4px 8px; border:1px solid #3a6175; border-radius:12px; font-size:.75rem; }
+.iba-office-po-head>b::after { content:'  +'; }
+details[open] > .iba-office-po-card .iba-office-po-head>b::after { content:'  \2212'; }
+.iba-office-po-vendor,.iba-office-po-site,.iba-office-po-totals { border-top:1px solid #324b5a; padding-top:7px; }
+.iba-office-po-vendor strong,.iba-office-po-totals>span:last-child b { color:#ffcf71; }
+.iba-office-po-totals { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+.iba-office-po-totals[hidden] { display:none; }
+.iba-office-po-totals>span+span { border-left:1px solid #324b5a; padding-left:7px; }
+.iba-office-po-totals b { font-size:.78rem; overflow-wrap:anywhere; }
+#iba-oinfo .oi-g .oi-po>details { width:100%; min-width:0; }
+#iba-oinfo .oi-g .oi-po>details>ul { margin-top:8px; }
