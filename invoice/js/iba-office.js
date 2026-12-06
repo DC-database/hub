@@ -2803,7 +2803,9 @@ function shareNow(st) {
   if (/paid/.test(s) && !/unpaid/.test(s)) return 'Paid.';
   if (/with accounts/.test(s)) return 'With Accounts. Waiting for the next payment day.';
   if (/in process/.test(s)) return 'Approved. Being prepared for Accounts.';
-  if (/ceo approval|for approval/.test(s)) return 'Waiting for management approval.';
+  if (/ceo approval/.test(s)) return 'Waiting for CEO approval.';
+  if (/for approval/.test(s)) return 'Waiting for approval.';
+  if (/ipc/.test(s)) return String(st) + '.';
   if (/srv done/.test(s)) return 'Delivery confirmed by site (SRV done). Next: approval.';
   if (/for srv/.test(s)) return 'Waiting for the site to confirm delivery (SRV).';
   if (/report/.test(s)) return 'With QS for the report.';
@@ -2812,15 +2814,23 @@ function shareNow(st) {
   return st ? String(st) + '.' : 'Received.';
 }
 function shareDate(v) { const t = typeof v === 'number' ? v : Date.parse(v); return Number.isFinite(t) && t > 0 ? new Date(t).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Qatar' }).replace(/ /g, '-') : ''; }
+// p326 (martin): the picture says WHO has it for the steps where that matters (For SRV, Report, IPC, In Process,
+// For Approval). Not for With Accounts / Paid (Accounts, everyone knows) or CEO Approval (the CEO).
+function shareHolder(row) {
+  const s = norm(row.status);
+  if (!/for srv|report|ipc|in process|for approval/.test(s) || /ceo|with accounts|paid/.test(s)) return '';
+  return String(row.attention || '').split(/\s*(?:,|;|\/|\||&|\+|->|➔)\s*/).map(x => x.trim()).filter(Boolean)[0] || '';
+}
 function shareData(row) {
   const pi = poInfo(row.po, row) || {};
   return { vendor: pi.vendor || row.vendor || 'Vendor', site: pi.site || row.site || '', po: row.po, serial: irisInvoiceSerial(row), invNo: row.invNumber || '',
-    status: row.status || '', invDate: shareDate(row.invoiceDate), released: irisReleaseDate(row) || '', amount: money(row.invValue) };
+    status: row.status || '', holder: shareHolder(row), invDate: shareDate(row.invoiceDate), released: irisReleaseDate(row) || '', amount: money(row.invValue) };
 }
 function shareCanvas(d, hideAmount) {
   const W = 1080, S = 2.4, c = document.createElement('canvas'), g = c.getContext('2d'), F = '"Inter","Segoe UI",Arial,sans-serif', H = '"Space Grotesk","Inter","Segoe UI",Arial,sans-serif';
   const rows2 = [['Invoice number', d.invNo || '—'], ['Invoice date', d.invDate || '—'], ['Status', d.status || '—'], ['Released', d.released || '—']];
-  const height = 260 + 150 + 120 + 2 * 92 + (hideAmount ? 0 : 120) + 120; c.width = W; c.height = height;
+  const extra = d.holder ? 46 : 0; // p326: "With <name>" line
+  const height = 260 + 150 + 120 + 2 * 92 + (hideAmount ? 0 : 120) + 120 + extra; c.width = W; c.height = height;
   const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
   g.fillStyle = '#0d2236'; g.fillRect(0, 0, W, height);
   const top = g.createLinearGradient(0, 0, W, 260); top.addColorStop(0, '#123552'); top.addColorStop(1, '#0d2236'); g.fillStyle = top; g.fillRect(0, 0, W, 250);
@@ -2830,10 +2840,11 @@ function shareCanvas(d, hideAmount) {
   g.fillStyle = '#9fb3c6'; g.font = `600 ${10.5 * S}px ${F}`; g.textAlign = 'right'; g.fillText(stamp, W - P, 70); g.textAlign = 'left';
   g.fillStyle = '#ffffff'; g.font = `700 ${21 * S}px ${H}`; let v = d.vendor; while (g.measureText(v).width > W - 2 * P && v.length > 4) v = v.slice(0, -2); if (v !== d.vendor) v += '…'; g.fillText(v, P, 150);
   g.fillStyle = '#9fb3c6'; g.font = `500 ${12.5 * S}px ${F}`; g.fillText(['PO ' + d.po, d.serial, d.site && 'Site ' + d.site].filter(Boolean).join(' · '), P, 205);
-  let y = 290; rr(P, y, W - 2 * P, 130, 26); g.fillStyle = '#163e33'; g.fill(); g.strokeStyle = '#2f8f6e'; g.lineWidth = 3; g.stroke();
+  let y = 290; rr(P, y, W - 2 * P, 130 + extra, 26); g.fillStyle = '#163e33'; g.fill(); g.strokeStyle = '#2f8f6e'; g.lineWidth = 3; g.stroke();
   g.fillStyle = '#7ff0b8'; g.font = `700 ${10.5 * S}px ${F}`; g.fillText('WHERE IT IS NOW', P + 32, y + 50);
   g.fillStyle = '#eafff4'; g.font = `500 ${14 * S}px ${F}`; g.fillText(shareNow(d.status), P + 32, y + 100);
-  y += 170; const cur = shareStep(d.status), segW = (W - 2 * P - 5 * 10) / 6;
+  if (d.holder) { g.fillStyle = '#ffe3a1'; g.font = `700 ${13 * S}px ${F}`; let h = 'With ' + d.holder; while (g.measureText(h).width > W - 2 * P - 64 && h.length > 6) h = h.slice(0, -2); g.fillText(h, P + 32, y + 146); }
+  y += 170 + extra; const cur = shareStep(d.status), segW = (W - 2 * P - 5 * 10) / 6;
   SHARE_STEPS.forEach((n, i) => { const x = P + i * (segW + 10); rr(x, y, segW, 14, 7); g.fillStyle = i < cur ? '#3fb8c8' : i === cur ? '#f2c14e' : '#24384c'; g.fill();
     g.fillStyle = i === cur ? '#ffe3a1' : i < cur ? '#bfe9ef' : '#7d90a3'; g.font = `${i === cur ? 700 : 500} ${9.5 * S}px ${F}`; g.textAlign = 'center'; g.fillText(n, x + segW / 2, y + 56); g.textAlign = 'left'; });
   y += 110;
@@ -2908,7 +2919,7 @@ function openShare(list, toName) {
     if (!/^\d{8,15}$/.test(n)) { msg.textContent = 'Type the mobile number (8 digits for Qatar, or with the country code).'; mob.focus(); return; }
     const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/png'));
     let copied = false; try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); copied = true; } catch (_) {}
-    const text = 'PO ' + d.po + (d.invNo ? ' · invoice ' + d.invNo : '') + ': ' + shareNow(d.status);
+    const text = 'PO ' + d.po + (d.invNo ? ' · invoice ' + d.invNo : '') + ': ' + shareNow(d.status) + (d.holder ? ' With ' + d.holder + '.' : '');
     window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
     msg.textContent = copied ? 'Picture copied. In WhatsApp, paste it (Ctrl+V) and press Send.' : 'Your browser did not allow copying the picture. Use Save picture, then attach it in WhatsApp.';
     try { irisAct('Shared PO ' + d.po + ' to ' + (to.value || n)); } catch (_) {}

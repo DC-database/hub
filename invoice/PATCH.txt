@@ -1,3 +1,7 @@
+18.0.0 patch 327 - 06-Dec-2026
+1. WhatsApp status picture: "With <name>" under Where it is now for For SRV, Report, IPC, In Process and For Approval (who has it). Not shown for With Accounts / Paid or CEO Approval. For Approval now says "Waiting for approval", CEO Approval "Waiting for CEO approval". The WhatsApp text has the name too.
+  IRIS note: "Office commands".
+
 18.0.0 patch 326 - 06-Dec-2026
 1. Loft office: carpet (charcoal 50 cm carpet tiles) in every private office on both floors (Accounts, Designer / Architect, HR, IT room, Procurement, IRWIN, COO, Managing Director except the private WC, Finance Manager, Project Manager, MEP Manager) and inside every cubicle. Meeting rooms, Pantry, Toilets, Lounge, Breakout, Reception, Print & Paper and the open floor keep the tiles. Rugs (Lounge, Breakout, MD sofa area) now show on top of the floor (they were hidden under it).
   IRIS note: "Loft office (new)".
