@@ -1127,7 +1127,7 @@ let loftFloorDialog;
 const loftBasementClip = new THREE.Plane(new THREE.Vector3(0, -1, 0), -.16);
 const loftBasementPlanes = [loftBasementClip];
 const loftNoClip = [];
-const loftInfoX = -3.0, loftInfoZ = 2.55;
+const loftInfoX = -7.0, loftInfoZ = 5.4, loftInfoRy = PI / 2; // pNEXT (martin): by the left-wing column between the stairs and Reception, facing across to the Warehouse / Logistics cubicles
 let loftPosition = null, loftTrip = null, loftWalking = false, loftLiftY = 0;
 function loftTravelHit(kind, x, y, z, w, h, d) {
   const hit = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }));
@@ -1794,7 +1794,7 @@ function furnishLoft() {
   // p283 (martin): Reception is open again (p282's glass box removed); the building has a real front door instead
   // breakout lounge at the front + the jukebox
   rug(X(4.2, 7.3), 4.0, 2.6); sofa(X(4.2, 9.2, PI), 3.0, M.fabricBlue); sofa(X(1.0, 7.3, PI / 2), 2.0, M.fabric); sofa(X(7.4, 7.3, -PI / 2), 2.0, M.fabric); coffeeTable(X(4.2, 7.3), true, .55);
-  loftInfoPod(loftInfoX, loftInfoZ, .46);
+  loftInfoPod(loftInfoX, loftInfoZ, loftInfoRy);
   for (const [x, y, z, h] of [[-9.0, 0, 9.3, 1.4], [.6, 0, -2.9, 1.3], [-14.4, 0, 9.3, 1.4], [-10.2, LMZ, 9.3, 1.4], [-3.9, LMZ, -9.4, 1.3], [-7.6, LMZ, -9.4, 1.4]]) plant(XY(x, y, z), h, M.potWhite);
   // ---- UPSTAIRS (mezzanine): COO, MD suite, lobby, Exclusive meeting, Finance, Project Manager, MEP
   const U = LMZ, UH = LHT - LMZ, CX = -9.5, OF = -5.4;
@@ -2312,7 +2312,7 @@ function rbApplyTint(inner, av, c1, c2) {
 function rbClipKey(av) { return av === RB_IRWIN ? RB_IRWIN : rbG(av); }
 function rbClips(g) {
   if (g === RB_IRWIN) {
-    return RB.wait[g] ||= fetch('models/people/Irwin_Custom_clips.json?v=1')
+    return RB.wait[g] ||= fetch('models/people/Irwin_Custom_clips.json?v=2') // pNEXT: walk re-made upright (hips tucked, chest up)
       .then(r => { if (!r.ok) throw new Error('Irwin animation clips unavailable'); return r.json(); })
       .then(items => (RB.clips[g] = Object.fromEntries(Object.entries(items).map(([name, clip]) => [name, THREE.AnimationClip.parse(clip)]))))
       .catch(error => { delete RB.wait[g]; throw error; });
@@ -2851,7 +2851,7 @@ function goView(key) {
   else if (floor === 2) key = 'rooftop';
   let v; if (key === 'basement' && loftBasementAllowed() && floor === -1) v = { t: [-5,-3.0,0], c: [1.5,7,10] };
   else if (key === 'rooftop') v = { t: [0,loftStops[2].y,0], c: [10,loftStops[2].y+25,28] };
-  else if (key === 'all') v = defaultView(); else if (key === 'info') v = LOFT ? { t: [loftInfoX, 1.4, loftInfoZ], c: [-.4, 4.2, 7.6] } : { t: [0, .6, HZ], c: [0, 8, HZ + 9] }; else v = roomView(roomById(key));
+  else if (key === 'all') v = defaultView(); else if (key === 'info') v = LOFT ? { t: [loftInfoX, 1.4, loftInfoZ], c: [loftInfoX + 4.6, 3.8, loftInfoZ + 1.8] } : { t: [0, .6, HZ], c: [0, 8, HZ + 9] }; else v = roomView(roomById(key));
   fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: V(...v.t), c1: V(...v.c), k: 0 };
 }
 function defaultView() { if (LOFT) { const ox = innerWidth > 1000 ? 4 : 0; return innerHeight > innerWidth * 1.1 ? { t: [0, 1, 0], c: [0, 34, 26] } : { t: [ox, 1, 0], c: [ox + 12, 34, 38] }; } const portrait = innerHeight > innerWidth * 1.1; const ox = innerWidth > 1000 ? 7.5 : 0; /* p180: side panel is on the right */ return portrait ? { t: [0, 0, 2], c: [0, 96, 54] } : { t: [ox, 0, 1.6], c: [ox, 62, 54] }; }
