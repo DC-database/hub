@@ -2253,6 +2253,7 @@ function officeCommandEntries() {
   if (isSuperNow() && !GUEST) entries.push(
     ['My invoice tasks', 'Confirm receipts and send invoices to Accounts.', 'open my invoice tasks'],
     ['Hafiz drawer', 'View Reception invoice entries.', 'hafiz drawer'],
+    ['Request original PO from Hafiz', 'Prepare a WhatsApp message to Reception.', 'request original po from hafiz'],
     ['Open batch', 'Find and pick invoice rows for Batch Entry.', 'open batch'],
     ['Add PO to batch', 'Choose which invoices to add.', value => 'add PO ' + value + ' to batch', 'PO number'],
     ['Batch and summary lists', 'Review your queued invoices and summaries.', 'batch list'],
@@ -2748,6 +2749,8 @@ function answerOfficeQuestion(question, answer, dialog) {
       answer.querySelectorAll('[data-copytext]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); copyText(b.getAttribute('data-copytext'), b); }));
       try { log(invNosHtml(r)); } catch (_) {} })(); }
   const words = norm(question);
+  const originalRequest = words.match(originalPoRequest);
+  if (originalRequest) return askOriginalPo(originalRequest[1] || '');
   const workspace = dialog.querySelector('.iba-iris-invoice-search');
   const receiptTab = invoiceReceiptCommand(words);
   if (invoiceTaskCommand.test(words) || receiptTab) {
@@ -2929,6 +2932,36 @@ function shareContacts() {
 }
 function shareNumber(m) { m = String(m || '').replace(/\D/g, ''); if (m.length === 8) m = '974' + m; return m; }
 // p325 (martin): Other actions icon -> type a PO -> the same Share to WhatsApp status picture as "share PO X to NAME"
+const originalPoRequest = /^(?:request|ask for|ask hafiz for) (?:the )?original po(?:\s+(\d{4,9}))?(?: (?:from|to) hafiz)?[.!?]*$/i;
+function askOriginalPo(initialPo = '') {
+  if (root.hidden || GUEST || !isSuperNow() || Q('#iba-original-po-request')) return;
+  const dialog = document.createElement('dialog');
+  dialog.id = 'iba-original-po-request';
+  dialog.className = 'iba-off-wa-review';
+  dialog.setAttribute('aria-label', 'Request original PO from Hafiz');
+  dialog.innerHTML = `<h3>Request original PO from Hafiz</h3><form>
+    <label>PO number <input type="text" inputmode="numeric" pattern="[0-9]{4,9}" required></label>
+    <p>WhatsApp opens with the request ready for you to review and send.</p>
+    <div><button type="submit">Open WhatsApp draft</button> <button type="button" data-close>Cancel</button></div>
+    <p data-status role="status"></p></form>`;
+  const field = dialog.querySelector('input');
+  field.value = initialPo;
+  dialog.querySelector('[data-close]').onclick = () => dialog.close();
+  dialog.querySelector('form').onsubmit = event => {
+    event.preventDefault();
+    if (GUEST || !isSuperNow()) return;
+    const prepare = window.ibaPoFile?.requestOriginal;
+    if (!prepare) { dialog.querySelector('[data-status]').textContent = 'PO requests are unavailable. Reload and try again.'; return; }
+    const po = field.value.trim();
+    if (!/^\d{4,9}$/.test(po)) return;
+    const row = rows.find(invoice => String(invoice.po) === po);
+    prepare([{ po, ...poInfo(po, row) }]);
+    dialog.close();
+  };
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  root.append(dialog);
+  dialog.showModal();
+}
 function askShareStatus() {
   if (!irisMine()) { log('Share to WhatsApp is for Irwin for now.'); return; }
   document.getElementById('iba-share-ask')?.remove();
@@ -3879,6 +3912,8 @@ function openStaffPrintDesk(initialSearch = '') {
 window.ibaOfficeOpenStaffPrint = openStaffPrintDesk;
 async function command(txt) {
   const s = String(txt || '').trim(); if (!s) return;
+  const originalRequest = s.match(originalPoRequest);
+  if (originalRequest) { askOriginalPo(originalRequest[1] || ''); return; }
   const staffPrint = s.match(/^(?:(?:print bot|rafi)[,: ]+)?(?:print this|open print bot|print area|print bot)[.!?]*$/i);
   const printPO = s.match(/^(?:(?:print bot|rafi)[,: ]+)?print (?:po|invoice|inv|srv|lpo)\s+(\S+)[.!?]?$/i);
   if (staffPrint || printPO) { openStaffPrintDesk(printPO?.[1] || ''); return; }
@@ -5045,6 +5080,7 @@ function botReviewHtml() {
     <section class="iba-off-panel-tools"><h3>Other actions</h3><div class="iba-off-toolicons">` + // p325 (martin): small icons
     `<button type="button" data-bt="wa-review" title="Approval reminder (WhatsApp): who has invoices waiting for approval" aria-label="Approval reminder on WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i><i class="fa-solid fa-bell" aria-hidden="true"></i></button>` +
     `<button type="button" data-bt="wa-status" title="Invoice status on WhatsApp: send the current status picture of a PO" aria-label="Invoice status on WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i><i class="fa-solid fa-image" aria-hidden="true"></i></button>` +
+    `<button type="button" data-bt="wa-original-po" title="Request original PO from Hafiz on WhatsApp" aria-label="Request original PO from Hafiz on WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i><i class="fa-solid fa-folder-open" aria-hidden="true"></i></button>` +
     `</div></section>`;
 }
 function botsHtml() {
@@ -5151,6 +5187,7 @@ async function btAction(act) {
   if (act === 'review-in-process') return openMyInvoiceTasks('in process');
   if (act === 'wa-review') return openWhatsAppApprovalReview();
   if (act === 'wa-status') return askShareStatus(); // p325
+  if (act === 'wa-original-po') return askOriginalPo();
   if (act === 'set') { if (setRows().length) openTray(); else log('<b>Rina</b>: nothing in Under Review right now.'); return; }
   if (act === 'start') return setStart();
   if (act === 'later') { btLater = setRows().length; log('<b>Rina</b> keeps the set on your desk for later.'); paintBots(true); return; }

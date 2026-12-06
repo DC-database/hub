@@ -1,3 +1,6 @@
+18.0.0 patch 341 - 06-Dec-2026
+1. Request an original PO from Hafiz via AI Office Other actions, My commands or IRIS. The action opens a WhatsApp draft after confirming the PO number.
+
 18.0.0 patch 340 - 06-Dec-2026
 1. A made basketball shot updates the score at the rim, flashes the hoop, and drops the ball through the moving net.
 2. The private floor lift moved to the IRIS corner of Irwin's Loft office.
