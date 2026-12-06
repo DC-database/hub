@@ -1144,7 +1144,7 @@ Files to upload:
 - Colleague (PC skill and phone Colleague tab): names are suggested while
   typing (with position and site).
 - A name spelled differently from the record still finds the person
-  ("albaraa" -> E.Bara, "irwen" -> Irwin): the card says "Did you mean...?"
+  ("johnn" -> John, "irwen" -> Irwin): the card says "Did you mean...?"
 
 ==========================================================================
 17.0.5 patch 46  (31-Oct-2026)  Material Stock: More tools menu, Trans no. print, Came from

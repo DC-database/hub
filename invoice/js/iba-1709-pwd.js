@@ -51,7 +51,7 @@
     function pwProblem(pw, u) {
         pw = String(pw || '');
         if (pw.length < 6) return 'Use at least 6 characters.';
-        if (!/[a-z]/i.test(pw) || !/[0-9]/.test(pw)) return 'Use letters and numbers together, in any order (for example: bara26, 26bara, ba26ra).';
+        if (!/[a-z]/i.test(pw) || !/[0-9]/.test(pw)) return 'Use letters and numbers together, in any order (for example: blue26, 26blue, bl26ue).';
         const low = pw.toLowerCase();
         if (EASY.indexOf(low) >= 0) return 'This password is too easy. Make another one.';
         const d = pw.replace(/\D/g, ''), mob = String((u && u.Mobile) || '').replace(/\D/g, '');
@@ -159,7 +159,7 @@ tr:hover td{background:rgba(255,255,255,.04)}
             '<form autocomplete="off">' +
             '<label>New password</label><input type="password" data-n1 autocomplete="new-password" minlength="6">' +
             '<label>Type it again</label><input type="password" data-n2 autocomplete="new-password">' +
-            '<p class="note">At least 6 characters, with letters and numbers in any order. Examples: bara26, 26bara, ba26ra, Bara2026. Only you will know it.</p>' +
+            '<p class="note">At least 6 characters, with letters and numbers in any order. Examples: blue26, 26blue, bl26ue, Blue2026. Only you will know it.</p>' +
             '<p class="err" data-err></p>' +
             '<div class="row"><button type="button" data-out>' + (cleared ? 'Cancel' : 'Sign out') + '</button><span class="grow"></span><button type="submit" class="main" data-save>Save and continue</button></div>' +
             '</form>', { name: 'force', solid: true, locked: true });

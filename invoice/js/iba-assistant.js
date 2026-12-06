@@ -2319,7 +2319,7 @@
             if (hits.length) words.length = 0;
         }
         if (!hits.length) hits = all.filter((a) => words.every((w) => hay(a).indexOf(w) !== -1));
-        // 17.0.5 patch 47: spelled differently from the record ("albaraa" for "E.Bara")
+        // 17.0.5 patch 47: spelled differently from the record (a name typed with other letters than the record)
         let close = false;
         if (!hits.length && q && /[a-z]/.test(q) && !site && !wanted.length) { hits = nameLike(all, q); close = hits.length > 0; }
         // site lists: the site people first (Site DC, Storekeeper, Camp Boss, Logistic), then by name
@@ -2357,7 +2357,7 @@
     }
     // 17.0.5 patch 47: names that sound/spell close. Each name word and the
     // whole name are cut down to letters, "al"/"el" in front and doubled
-    // letters dropped (Albaraa -> bara, E.Bara -> bara), then compared with a
+    // letters dropped (e.g. Johnn -> john, E.John -> john), then compared with a
     // small number of typos allowed.
     function nameKey(w) { return String(w || '').toLowerCase().replace(/[^a-z]/g, '').replace(/^(al|el)(?=[a-z]{3})/, '').replace(/(.)\1+/g, '$1'); }
     function editDist(a, b) {
@@ -3392,7 +3392,7 @@
         // 15.0.0 patch 47: answered without the AI (key or no key): a PO
         // number, a report / skill word; with no key also a name or vendor
         // 18.0.0 patch 62: clear jobs ("register the new entries from yesterday", "what do I have today") go first
-        // 18.0.0 patch 97: "send 12345" / "whatsapp 12345 to E.Bara" = WhatsApp approval reminder (before the PO lookup)
+        // 18.0.0 patch 97: "send 12345" / "whatsapp 12345 to John" = WhatsApp approval reminder (before the PO lookup)
         if (!(opts && opts.silentUser)) {
             const w0 = apvWaAsk(text.replace(/[?!.]+$/, '').trim());
             if (w0) { showView('chat'); addUser(text); state.busy = true; setBusy(true); try { await apvWa(w0.po, w0.to); } finally { state.busy = false; setBusy(false); } return; }
@@ -3836,9 +3836,9 @@
         notes_to_acc: { name: 'Notes to Accounts', icon: 'fa-file-export', superOnly: true, desc: 'Tick the Summary Notes the CEO approved: every invoice under them goes into Batch Entry as With Accounts with the note\'s SRV name (first 23 letters of the vendor + today). Invoices that already have an SRV name or are not CEO Approval are highlighted. Copy or download one row per SRV name to rename the scans. Nothing is saved until you press Save. No AI used.',
             check: () => !!(window.ibaNotesToAcc && window.ibaNotesToAcc.allowed()), ask: () => [], action: () => { if (window.ibaNotesToAcc) window.ibaNotesToAcc.open(); } },
         // 18.0.0 patch 97 (martin): WhatsApp approval reminder by PO (js/iba-approvals.js approvalReminder)
-        apv_wa: { name: 'Approval reminder (WhatsApp)', icon: 'fa-comment-dots', superOnly: true, desc: 'Type a PO: every invoice of that PO waiting For Approval goes into one ready WhatsApp message to the person in Attention (or to the name you type), with the mobile approval link. WhatsApp opens with the text; you press Send. Never to the CEO. Also in the chat: "send 12345" or "whatsapp 12345 to E.Bara". No AI used.',
+        apv_wa: { name: 'Approval reminder (WhatsApp)', icon: 'fa-comment-dots', superOnly: true, desc: 'Type a PO: every invoice of that PO waiting For Approval goes into one ready WhatsApp message to the person in Attention (or to the name you type), with the mobile approval link. WhatsApp opens with the text; you press Send. Never to the CEO. Also in the chat: "send 12345" or "whatsapp 12345 to John". No AI used.',
             ask: () => [{ key: 'po', label: 'PO number', placeholder: 'e.g. 66992' },
-                { key: 'to', label: 'Send to (empty = the person in Attention)', placeholder: 'e.g. E.Bara', optional: true, suggest: () => personOptions().filter((o) => !/\bceo\b/i.test(o[1] || '')) }], // 18.0.0 patch 100: [name, position · site], no CEO
+                { key: 'to', label: 'Send to (empty = the person in Attention)', placeholder: 'e.g. the engineer name', optional: true, suggest: () => personOptions().filter((o) => !/\bceo\b/i.test(o[1] || '')) }], // 18.0.0 patch 100: [name, position · site], no CEO
             run: async (vals) => apvWa(vals.po, vals.to) },
         // 18.0.0 patch 94: invoices that have not moved for too long (js/iba-1800-stuck.js)
         stuck: { name: 'Stuck too long', icon: 'fa-hourglass-half', superOnly: true, desc: 'Every open invoice that has been in the same status longer than its days (7 unless you set another number per status), oldest first, with PO, vendor, site, value, days and who holds it. Open it in Invoice Entry to update or finish it, Remind the person (never the CEO), or Remove it to the Recycle Bin. No AI used.',
@@ -5359,7 +5359,7 @@
         const t = text.replace(/[?!.]+$/, '').trim();
         // 17.0.5 patch 138: "remind me Saturday about PO 66459 ..." -> saved for you, no AI
         if (/^(?:please\s+|pls\s+|can you\s+)?remind\s+me\b/i.test(t)) return remindMeLocal(text);
-        // 18.0.0 patch 97 (martin): "send 12345", "whatsapp po 12345 to E.Bara", "can you send 12345 that approval status"
+        // 18.0.0 patch 97 (martin): "send 12345", "whatsapp po 12345 to John", "can you send 12345 that approval status"
         const words = t.split(/\s+/).filter(Boolean).length;
         // 18.0.0 patch 45 (martin): lists without the AI. "pending for IPC", "show For SRV", "what is On Hold",
         // and the reception job types (IPC Application, IPC Processed, PR, Credit Note, Cancel, Original PO, Other).
