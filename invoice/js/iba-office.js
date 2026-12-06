@@ -2108,18 +2108,13 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
         orb?.set('idle');
         const else_ = rows.filter(r => String(r.po) === raw.trim() || norm(r.invNumber) === term).slice(0, 4);
         const where = else_.length ? 'It is not in your tabs now. ' + else_.map(r => 'PO ' + r.po + ((r.invNumber || r.invEntryID) ? ' · ' + (r.invNumber || r.invEntryID) : '') + ' is ' + (r.status || 'no status') + (r.attention ? ' with ' + r.attention : '')).join('; ') + '. ' : 'It is not in your tabs. ';
-        // p321 (martin): not in a tab -> IRIS hands it to "Where is my invoice?" (the invoice status tracker)
-        if (!window.ibaAssistant?.track) { say.textContent = where + 'Try the PO number or the vendor.'; return; }
-        say.textContent = where + 'Opening the invoice status tracker…'; orb?.set('think');
-        setTimeout(async () => {
+        // p321/p323 (martin): not in a tab -> the AI Office IRIS workspace looks it up (not the Invoice System panel)
+        say.textContent = where + 'Opening it in IRIS…'; orb?.set('think');
+        setTimeout(() => {
           if (run !== irisRun || !dialog.open) return;
           dialog.close();
-          try {
-            const ok = await window.ibaAssistant.track(raw.trim());
-            const panel = document.getElementById('iba-ai-panel');
-            if (panel) panel.style.setProperty('z-index', '2147480060', 'important');
-            if (!ok) log('IRIS could not open the invoice status tracker. Type "where is ' + esc(raw.trim()) + '" in IRIS.');
-          } catch (e) { log('Invoice status tracker: ' + esc(e.message || e)); }
+          try { irisAsk(irisLookup(raw.trim()) || raw.trim()); }
+          catch (e) { log('IRIS: ' + esc(e.message || e)); }
         }, 1400);
         return;
       }

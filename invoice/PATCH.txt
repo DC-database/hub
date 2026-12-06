@@ -1,3 +1,7 @@
+18.0.0 patch 323 - 06-Dec-2026
+1. My invoice tasks: a PO that is in none of your tabs now opens in the AI Office IRIS workspace (PO track card) instead of the Invoice System "Where is my invoice?" panel.
+  IRIS note: "Manual Batch Entry and saved summary notes".
+
 18.0.0 patch 322 - 06-Dec-2026
 1. My invoice tasks tabs: the tab name (where the invoice is now) is big, the next step is small underneath ("Space → In Process"). Rows no longer show "→ next step".
 2. Search: tabs that hold matches light up in their own colour with a count badge; the open tab has a white frame and pointer.
