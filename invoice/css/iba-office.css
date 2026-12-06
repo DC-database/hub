@@ -886,9 +886,9 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 /* Loft basketball arcade */
 #iba-loft-arcade {
   position: fixed;
-  inset: auto max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) auto;
-  margin: 0;
-  width: min(320px, calc(100vw - 32px));
+  inset: auto 0 max(12px, env(safe-area-inset-bottom)) 0;
+  margin: 0 auto;
+  width: min(280px, calc(100vw - 32px));
   padding: 16px;
   border: 1px solid #76cbd9;
   border-radius: 12px;
@@ -898,10 +898,31 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 }
 #iba-loft-arcade::backdrop { background: #0a111623; }
 #iba-loft-arcade header, #iba-loft-arcade .iba-arcade-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-#iba-loft-arcade label { display: grid; grid-template-columns: 1fr auto; margin-top: 12px; color: #d0e6ed; }
-#iba-loft-arcade input { grid-column: 1 / -1; width: 100%; accent-color: #6ce4ef; margin: 8px 0; }
 #iba-loft-arcade button { min-height: 34px; border: 1px solid #456474; border-radius: 7px; color: inherit; background: #1a3040; padding: 4px 12px; }
-#iba-loft-arcade button[data-shoot] { background: #83e7ef; color: #0f252b; font-weight: 700; }
+.iba-arcade-pull { position: relative; height: 120px; touch-action: none; }
+#iba-loft-arcade [data-ball] {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: calc(50% - 22px);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid #ffba69;
+  background: radial-gradient(circle at 35% 28%, #ffc478, #e88428 48%, #9b3c0d 92%);
+  cursor: grab;
+  touch-action: none;
+}
+#iba-loft-arcade [data-ball]:active { cursor: grabbing; }
+#iba-loft-arcade [data-ball]::before, #iba-loft-arcade [data-ball]::after {
+  content: "";
+  position: absolute;
+  inset: 2px 14px;
+  border: 1px solid #783407;
+  border-radius: 50%;
+}
+#iba-loft-arcade [data-ball]::after { transform: rotate(90deg); }
+.iba-arcade-tether { position: absolute; top: 22px; left: 50%; height: 2px; background: #a8ebff; transform-origin: left center; pointer-events: none; }
 #iba-loft-arcade button:disabled { opacity: .55; }
 #iba-loft-arcade output { display: block; color: #8ee6f0; margin-top: 8px; }
 #iba-loft-arcade [data-arcade-result] { margin: 10px 0 0; min-height: 1.4em; color: #d0e6ed; }

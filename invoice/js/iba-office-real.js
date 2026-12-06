@@ -1465,6 +1465,7 @@ function loftHoops(x, z, color, y = 0) {
     display.position.add(V(x,y,z));
     scene.add(display); fallback.removeFromParent();
     if (asset.hoop) cabinet.hoop.copy(asset.hoop).add(V(x,y,z));
+    cabinet.launch.z = cabinet.hoop.z;
     cabinet.material = asset.material;
   });
 }
@@ -1472,7 +1473,7 @@ function arcadeUpdateHud(cabinet, text) {
   if (arcadeDialog?.cabinet !== cabinet) return;
   arcadeDialog.querySelector('output').textContent = cabinet.score + ' points · ' + cabinet.shots + (cabinet.shots === 1 ? ' shot' : ' shots');
   arcadeDialog.querySelector('[data-arcade-result]').textContent = text;
-  arcadeDialog.querySelector('[data-shoot]').disabled = !!arcadeShot;
+  arcadeDialog.querySelector('[data-ball]').disabled = !!arcadeShot;
 }
 function shootArcade(cabinet, aim, power) {
   if (arcadeShot) return;
@@ -1508,7 +1509,7 @@ function arcadeTick(dt) {
   if (p.y > shot.cabinet.y + .22 && t < 2.4) return;
   shot.ball.removeFromParent(); shot.ball.geometry.dispose();
   arcadeShot = null;
-  arcadeUpdateHud(shot.cabinet, shot.made ? 'Basket! +2 points' : 'Missed. Adjust your aim or power.');
+  arcadeUpdateHud(shot.cabinet, shot.made ? 'Basket! +2 points' : 'Missed. Adjust the pull and try again.');
 }
 function openLoftArcade(cabinet) {
   if (!loftBasementAllowed() || currentLoftPosition()?.floor !== -1 || arcadeDialog?.open) return;
@@ -1518,14 +1519,62 @@ function openLoftArcade(cabinet) {
   dialog.id = 'iba-loft-arcade';
   dialog.cabinet = cabinet;
   dialog.setAttribute('aria-label', 'Basketball arcade');
-  dialog.innerHTML = '<header><strong>Basketball arcade</strong><form method="dialog"><button aria-label="Close basketball">×</button></form></header>' +
-    '<output aria-live="polite"></output><label>Aim <span data-aim-value>0°</span><input data-aim type="range" min="-15" max="15" value="0"></label>' +
-    '<label>Power <span data-power-value>65%</span><input data-power type="range" min="40" max="100" value="65"></label>' +
-    '<div class="iba-arcade-actions"><button type="button" data-shoot>Shoot</button><button type="button" data-reset>Reset score</button></div><p data-arcade-result aria-live="polite"></p>';
-  const aim = dialog.querySelector('[data-aim]'), power = dialog.querySelector('[data-power]');
-  aim.oninput = () => { dialog.querySelector('[data-aim-value]').textContent = aim.value + '°'; };
-  power.oninput = () => { dialog.querySelector('[data-power-value]').textContent = power.value + '%'; };
-  dialog.querySelector('[data-shoot]').onclick = () => shootArcade(cabinet, Number(aim.value), Number(power.value));
+  dialog.innerHTML = '<header><output aria-live="polite"></output><form method="dialog"><button aria-label="Close basketball">×</button></form></header>' +
+    '<div class="iba-arcade-pull"><span class="iba-arcade-tether" aria-hidden="true"></span><button type="button" data-ball aria-label="Basketball. Drag back and release to shoot. With a keyboard, use arrows to aim and set power, then press Enter to shoot."></button></div>' +
+    '<div class="iba-arcade-actions"><span data-shot-settings></span><button type="button" data-reset>Reset score</button></div><p data-arcade-result aria-live="polite"></p>';
+  const ball = dialog.querySelector('[data-ball]'), pull = ball.parentElement;
+  const tether = pull.querySelector('.iba-arcade-tether'), settings = dialog.querySelector('[data-shot-settings]');
+  let drag = null, keyboardAim = 0, keyboardPower = 65;
+  const maxPull = 74, minPull = 11;
+  function display(x, y, aim, power) {
+    ball.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+    tether.style.width = Math.hypot(x,y) + 'px';
+    tether.style.transform = 'rotate(' + Math.atan2(y,x) + 'rad)';
+    settings.textContent = Math.round(power) + '% power · ' +
+      (Math.abs(aim) < .5 ? 'Centered' : Math.round(Math.abs(aim)) + '° ' + (aim < 0 ? 'right' : 'left'));
+  }
+  function updatePull(event) {
+    const dx = event.clientX - drag.x, dy = Math.max(0,event.clientY - drag.y);
+    const length = Math.hypot(dx,dy), scale = length > maxPull ? maxPull / length : 1;
+    const x = dx * scale, y = dy * scale;
+    const aim = THREE.MathUtils.clamp(x * .24, -15, 15);
+    const power = THREE.MathUtils.clamp(length,0,maxPull) / maxPull * 100;
+    display(x,y,aim,power);
+    return { length, aim, power };
+  }
+  ball.onpointerdown = event => {
+    if (event.button !== 0 || drag || arcadeShot) return;
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    ball.setPointerCapture(event.pointerId);
+    display(0,0,0,0);
+  };
+  ball.onpointermove = event => { if (drag?.id === event.pointerId) updatePull(event); };
+  ball.onpointerup = event => {
+    if (drag?.id !== event.pointerId) return;
+    const shot = updatePull(event);
+    drag = null;
+    display(0,0,shot.aim,shot.power);
+    if (shot.length >= minPull) shootArcade(cabinet, shot.aim, shot.power);
+  };
+  ball.onpointercancel = ball.onlostpointercapture = () => {
+    if (!drag) return;
+    drag = null;
+    display(0,0,keyboardAim,keyboardPower);
+  };
+  ball.onkeydown = event => {
+    if (arcadeShot || drag) return;
+    if (event.key === 'ArrowLeft') keyboardAim += 1;
+    else if (event.key === 'ArrowRight') keyboardAim -= 1;
+    else if (event.key === 'ArrowUp') keyboardPower += 1;
+    else if (event.key === 'ArrowDown') keyboardPower -= 1;
+    else return;
+    event.preventDefault();
+    keyboardAim = THREE.MathUtils.clamp(keyboardAim,-15,15);
+    keyboardPower = THREE.MathUtils.clamp(keyboardPower,0,100);
+    display(0,0,keyboardAim,keyboardPower);
+  };
+  ball.onclick = event => { if (event.detail === 0) shootArcade(cabinet,keyboardAim,keyboardPower); };
+  display(0,0,keyboardAim,keyboardPower);
   dialog.querySelector('[data-reset]').onclick = () => {
     if (arcadeShot) return;
     cabinet.score = cabinet.shots = 0;
@@ -1534,9 +1583,14 @@ function openLoftArcade(cabinet) {
   dialog.onclose = () => { dialog.remove(); if (arcadeDialog === dialog) arcadeDialog = null; };
   office.append(dialog);
   arcadeDialog = dialog;
-  goView('basement-game');
+  if (walkingView) setWalkingView(false);
+  const rim = cabinet.hoop;
+  fly = { t0: controls.target.clone(), c0: camera.position.clone(),
+    t1: V(rim.x + .4,rim.y - .32,rim.z),
+    c1: V(cabinet.launch.x + 2.70,cabinet.y + 1.95,rim.z), k: 0 };
   dialog.showModal();
-  arcadeUpdateHud(cabinet, 'Adjust your aim and power, then shoot.');
+  ball.focus();
+  arcadeUpdateHud(cabinet, 'Pull the ball back and release.');
 }
 function loftHoopsFallback(x, z, col, y) {
   const g = XY(x, y, z, 0), m = std({ color: col, roughness: .4 }), neon = new THREE.MeshBasicMaterial({ color: 0x40e0ff, toneMapped: false }), score = new THREE.MeshBasicMaterial({ color: 0xff3020, toneMapped: false });
@@ -2748,10 +2802,9 @@ function setWalkingView(on) {
 function goView(key) {
   if (walkingView) setWalkingView(false);
   const floor = LOFT ? currentLoftPosition()?.floor : 0;
-  if (floor === -1 && key !== 'basement-game') key = 'basement';
+  if (floor === -1) key = 'basement';
   else if (floor === 2) key = 'rooftop';
-  let v; if (key === 'basement-game' && loftBasementAllowed() && floor === -1) v = { t: [-7.6,-2.1,2.2], c: [-3.3,.3,5.1] };
-  else if (key === 'basement' && loftBasementAllowed() && floor === -1) v = { t: [-5,-3.0,0], c: [1.5,7,10] };
+  let v; if (key === 'basement' && loftBasementAllowed() && floor === -1) v = { t: [-5,-3.0,0], c: [1.5,7,10] };
   else if (key === 'rooftop') v = { t: [0,loftStops[2].y,0], c: [10,loftStops[2].y+25,28] };
   else if (key === 'all') v = defaultView(); else if (key === 'info') v = LOFT ? { t: [loftInfoX, 1.4, loftInfoZ], c: [-.4, 4.2, 7.6] } : { t: [0, .6, HZ], c: [0, 8, HZ + 9] }; else v = roomView(roomById(key));
   fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: V(...v.t), c1: V(...v.c), k: 0 };
