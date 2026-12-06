@@ -1,3 +1,7 @@
+18.0.0 patch 320 - 06-Dec-2026
+1. My invoice tasks IRIS: when a PO is in none of your tabs (e.g. sent For Approval and waiting for the engineer), IRIS now says where it is: "PO 67428 · 158-26 is For Approval with <name>" instead of only "could not find".
+  IRIS note: "Manual Batch Entry and saved summary notes".
+
 18.0.0 patch 319 - 06-Dec-2026
 1. Sample names: a real person's name is no longer used as an example. Password examples are now blue26, 26blue, bl26ue, Blue2026 (Change password, first sign-in, Settings). Approval reminder examples say "whatsapp 12345 to John" and the name box says "e.g. the engineer name".
   IRIS note: "Passwords and sign-in" (example password) and "Invoice System skills" (Approval reminder example).
