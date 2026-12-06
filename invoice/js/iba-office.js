@@ -1873,7 +1873,7 @@ function openMyInvoiceTasks(initial = 'srv done') {
     controls.forEach((el,i) => el.onkeydown = event => {
       if (event.key === ' ') {
         event.preventDefault();
-        if (!event.repeat) { if (tab === 'srv done' || tab === 'in process') confirmReceipt(found[i],i); else select(found[i]); }
+        if (!event.repeat) { if (tab === 'srv done' || tab === 'in process') confirmReceipt(found[i]); else select(found[i]); }
       }
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
@@ -1892,7 +1892,7 @@ function openMyInvoiceTasks(initial = 'srv done') {
     window.ibaPdfPanel?.open({ host: paper, kind, name: kind === 'SRV' ? row.srvName : row.invName,
       po: row.po, site: poInfo(row.po,row).site, invEntryID: row.invEntryID, title: kind + ' · PO ' + row.po });
   }
-  async function confirmReceipt(group,index) {
+  async function confirmReceipt(group) {
     if (busy) return;
     select(group);
     busy = true;
@@ -1902,7 +1902,9 @@ function openMyInvoiceTasks(initial = 'srv done') {
       const pending = await saveReceivedInvoice(group.items[0],tab,target);
       notice.textContent = 'Saved as ' + target + (pending ? '. Check the office log for a pending follow-up.' : '.');
       action.replaceChildren();
-      buildList(index);
+      buildList();
+      search.focus();
+      search.select();
     } catch (e) { notice.textContent = e.message; }
     finally { busy = false; }
   }
@@ -1924,7 +1926,8 @@ function openMyInvoiceTasks(initial = 'srv done') {
       showFile(row,'INV');
     }
     if (tab === 'srv done' || tab === 'in process') {
-      button(action,'Confirm physical receipt',() => confirmReceipt(group,0));
+      const confirmButton = button(action,'Confirm physical receipt',() => confirmReceipt(group));
+      confirmButton.dataset.confirmReceipt = '';
       return;
     }
     const field = document.createElement('input'), label = document.createElement('label');
@@ -1947,13 +1950,25 @@ function openMyInvoiceTasks(initial = 'srv done') {
       tab = key; selection = null; tools.replaceChildren(); action.replaceChildren(); notice.textContent = '';
       window.ibaPdfPanel?.close(); paper.textContent = 'Select a record to preview.';
       for (const el of q('nav').children) el.setAttribute('aria-pressed',String(el === tabButton));
-      q('.iba-invtask-help').textContent = key === 'srv done' || key === 'in process' ? '↓ to focus, Space to confirm physical receipt.' : '';
+      q('.iba-invtask-help').textContent = key === 'srv done' || key === 'in process' ? 'Search, then Enter to focus confirmation and Space to save. Use ↓ to choose among matches.' : '';
       buildList(); search.focus();
     });
     tabButton.dataset.task = key;
   }
   search.oninput = () => buildList();
-  search.onkeydown = event => { if (event.key === 'ArrowDown') { event.preventDefault(); list.querySelector('button')?.focus(); } };
+  search.onkeydown = event => {
+    if (event.isComposing || (event.key !== 'Enter' && event.key !== 'ArrowDown')) return;
+    event.preventDefault();
+    if (busy) return;
+    const matches = list.querySelectorAll('button');
+    if (event.key === 'Enter' && search.value.trim() && matches.length === 1 &&
+        (tab === 'srv done' || tab === 'in process')) {
+      matches[0].click();
+      action.querySelector('[data-confirm-receipt]')?.focus();
+      return;
+    }
+    matches[0]?.focus();
+  };
   q('[data-close]').onclick = () => { if (!busy) dialog.close(); };
   dialog.oncancel = event => { if (busy) event.preventDefault(); };
   dialog.onclose = () => { window.ibaPdfPanel?.close(); dialog.remove(); invoiceTaskWindow = null; };

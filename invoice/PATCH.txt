@@ -1,3 +1,6 @@
+18.0.0 patch 298 - 06-Dec-2026
+1. In SRV Done and In Process, Enter on one search match focuses Confirm physical receipt. Space saves, then focus returns to search. Multiple matches still require selecting the correct invoice.
+
 18.0.0 patch 297 - 06-Dec-2026
 1. Loft HR is one open room with three staff workstations facing the wall, a relocated door, two drawers, and a Head HR receiving area with chairs, a sofa and a table.
 2. Procurement has two pairs of facing desks with a monitor-height privacy screen between each facing pair.
