@@ -1,3 +1,7 @@
+18.0.0 patch 321 - 06-Dec-2026
+1. My invoice tasks IRIS: a PO or vendor that is in none of your tabs goes straight to "Where is my invoice?" (invoice status tracker): IRIS says where it is, closes the tasks window and shows the tracker card.
+  IRIS note: "Manual Batch Entry and saved summary notes".
+
 18.0.0 patch 320 - 06-Dec-2026
 1. My invoice tasks IRIS: when a PO is in none of your tabs (e.g. sent For Approval and waiting for the engineer), IRIS now says where it is: "PO 67428 · 158-26 is For Approval with <name>" instead of only "could not find".
   IRIS note: "Manual Batch Entry and saved summary notes".

@@ -2089,9 +2089,20 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       if (!hits.length) { // p320 (martin): say where it is now instead of just "not found" (e.g. sent For Approval with A)
         orb?.set('idle');
         const else_ = rows.filter(r => String(r.po) === raw.trim() || norm(r.invNumber) === term).slice(0, 4);
-        say.textContent = else_.length
-          ? 'It is not in your tabs now. ' + else_.map(r => 'PO ' + r.po + ' · ' + (r.invNumber || r.invEntryID || '') + ' is ' + (r.status || 'no status') + (r.attention ? ' with ' + r.attention : '')).join('; ') + '.'
-          : 'I could not find "' + raw.trim() + '" in any of your tabs. Try the PO number or the vendor.';
+        const where = else_.length ? 'It is not in your tabs now. ' + else_.map(r => 'PO ' + r.po + ((r.invNumber || r.invEntryID) ? ' · ' + (r.invNumber || r.invEntryID) : '') + ' is ' + (r.status || 'no status') + (r.attention ? ' with ' + r.attention : '')).join('; ') + '. ' : 'It is not in your tabs. ';
+        // p321 (martin): not in a tab -> IRIS hands it to "Where is my invoice?" (the invoice status tracker)
+        if (!window.ibaAssistant?.track) { say.textContent = where + 'Try the PO number or the vendor.'; return; }
+        say.textContent = where + 'Opening the invoice status tracker…'; orb?.set('think');
+        setTimeout(async () => {
+          if (run !== irisRun || !dialog.open) return;
+          dialog.close();
+          try {
+            const ok = await window.ibaAssistant.track(raw.trim());
+            const panel = document.getElementById('iba-ai-panel');
+            if (panel) panel.style.setProperty('z-index', '2147480060', 'important');
+            if (!ok) log('IRIS could not open the invoice status tracker. Type "where is ' + esc(raw.trim()) + '" in IRIS.');
+          } catch (e) { log('Invoice status tracker: ' + esc(e.message || e)); }
+        }, 1400);
         return;
       }
       orb?.set('speak'); setTimeout(() => { if (run === irisRun) orb?.set('idle'); }, 1600);

@@ -8211,6 +8211,22 @@
         open: () => { if (allowed()) { build(); toggle(true); } },
         ask: (t) => { if (allowed()) { build(); toggle(true); return ask(t); } },
         runSkill: (n) => runSkill(n),
+        // 18.0.0 patch 321: "Where is my invoice?" for one PO / vendor straight away (AI Office invoice tasks IRIS)
+        track: async (q) => {
+            if (!allowed()) return false; build(); toggle(true);
+            if (!tplAllowed('inv_status') || state.busy) return false;
+            const t = SKILL_TPL.inv_status, vals = { q: String(q || '').trim() };
+            bumpSkillUse('inv_status'); showView('chat'); addUser('▶ ' + t.name + ': ' + vals.q);
+            state.busy = true; setBusy(true);
+            try {
+                for (const step of t.build(vals)) {
+                    const out = await runTool(step.tool, step.args);
+                    if (out.card) addCard(out.card); else if (out.result && out.result.error) addError(new Error(out.result.error));
+                }
+                return true;
+            } catch (err) { addError(err); return false; }
+            finally { state.busy = false; setBusy(false); }
+        },
         tools: () => toolDefs().map((t) => t.name),
         _run: runTool,
         openInvoice: (po, key, invNo) => openInvoiceDetail(po, key, invNo),
