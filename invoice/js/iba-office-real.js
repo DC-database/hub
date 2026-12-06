@@ -1127,7 +1127,7 @@ let loftFloorDialog;
 const loftBasementClip = new THREE.Plane(new THREE.Vector3(0, -1, 0), -.16);
 const loftBasementPlanes = [loftBasementClip];
 const loftNoClip = [];
-const loftInfoX = -7.0, loftInfoZ = 5.4, loftInfoRy = PI / 2; // pNEXT (martin): by the left-wing column between the stairs and Reception, facing across to the Warehouse / Logistics cubicles
+const loftInfoX = -7.0, loftInfoZ = 5.4, loftInfoRy = PI / 2; // p328 (martin): by the left-wing column between the stairs and Reception, facing across to the Warehouse / Logistics cubicles
 let loftPosition = null, loftTrip = null, loftWalking = false, loftLiftY = 0;
 function loftTravelHit(kind, x, y, z, w, h, d) {
   const hit = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }));
@@ -2312,7 +2312,7 @@ function rbApplyTint(inner, av, c1, c2) {
 function rbClipKey(av) { return av === RB_IRWIN ? RB_IRWIN : rbG(av); }
 function rbClips(g) {
   if (g === RB_IRWIN) {
-    return RB.wait[g] ||= fetch('models/people/Irwin_Custom_clips.json?v=2') // pNEXT: walk re-made upright (hips tucked, chest up)
+    return RB.wait[g] ||= fetch('models/people/Irwin_Custom_clips.json?v=2') // p328: walk re-made upright (hips tucked, chest up)
       .then(r => { if (!r.ok) throw new Error('Irwin animation clips unavailable'); return r.json(); })
       .then(items => (RB.clips[g] = Object.fromEntries(Object.entries(items).map(([name, clip]) => [name, THREE.AnimationClip.parse(clip)]))))
       .catch(error => { delete RB.wait[g]; throw error; });
