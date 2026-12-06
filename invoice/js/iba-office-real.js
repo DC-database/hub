@@ -1659,8 +1659,8 @@ function furnishLoft() {
   loftExitDoor(X(LX1 - .12, -2.75, -PI / 2)); loftExitDoor(X(-9, LZ0 + .12, 0));
   // ---- left column: Accounts, Designer, HR (manager + 3), IT room, Game room; glass to the corridor at x -10
   const RX = -10; const left = [['Accounts', -10, -6], ['Designer / Architect', -6, -3.5], ['HR', -3.5, 1.5], ['IT room', 1.5, 3.6], ['Lounge', 3.6, 10]];
-  // p283: the HR door moved to the staff side (at .52 the HR manager's glass wall at z -1 ran into the middle of it)
-  for (const [n, za, zb] of left) { const door = loftDoor([RX, za], [RX, zb], 0, GH, n === 'Lounge' ? .18 : n === 'HR' ? .86 : .52); if (za > -10) lwall([LX0, za], [RX, za], 0, GH); doorPlate(n, door, PI / 2, Math.min(1.3, zb - za - .5)); }
+  // HR door opens to the shared aisle between the staff desks and lounge seating.
+  for (const [n, za, zb] of left) { const door = loftDoor([RX, za], [RX, zb], 0, GH, n === 'Lounge' ? .18 : n === 'HR' ? .42 : .52); if (za > -10) lwall([LX0, za], [RX, za], 0, GH); doorPlate(n, door, PI / 2, Math.min(1.3, zb - za - .5)); }
   // Accounts: 4 desks (2 x 2) + filing
   // p289 (martin): 2 side by side, facing the other 2 across the desks (the chairs were back to back, people overlapped)
   workstation(X(-13.3, -8.0, PI), 'Accounts 1', { w: 1.4 }); workstation(X(-11.6, -8.0, PI), 'Accounts 2', { w: 1.4, k: 1 });
@@ -1669,9 +1669,23 @@ function furnishLoft() {
   // Designer / Architect: one person + plan table
   // p289 (martin): 2 desks side by side (Designer + Architect)
   workstation(X(-13.5, -4.7, 0), 'Designer', { w: 1.5, two: true, lamp: true }); workstation(X(-11.8, -4.7, 0), 'Architect', { w: 1.5, k: 1, two: true });
-  // HR: manager glass office (z -3.5..-1) + 3 staff side by side
-  loftDoor([LX0, -1], [RX, -1], 0, GH, .81); workstation(X(-12.6, -2.85, PI), 'HR Manager', { exec: true, lamp: true }); for (const sx of [-.4, .4]) guestChair(X(-12.6 + sx, -1.55, PI), M.fabricBlue);
-  [-13.6, -12.3, -11.0].forEach((x, i) => workstation(X(x, .4, PI), 'HR ' + (i + 1), { w: 1.2, k: i }));
+  // HR: one shared room, with staff against the north wall and a clear corridor entry.
+  [-13.9, -12.43, -10.96].forEach((x, i) => workstation(X(x, -2.91), 'HR ' + (i + 1), { w: 1.22, k: i }));
+  workstation(X(-13.42, .62, -PI / 2), 'HR Manager', { exec: true, lamp: true, w: 1.65 });
+  for (const z of [.15, 1.02]) {
+    const visitor = X(-12.30, z, -PI / 2);
+    guestChair(visitor, M.fabricBlue);
+    loftObstacle(visitor, .52, .53);
+  }
+  for (const z of [-1.08, .68]) {
+    const drawers = X(-14.70, z, PI / 2);
+    credenza(drawers, 1.36);
+    loftObstacle(drawers, 1.36, .45);
+  }
+  sofa(X(-10.48, .77, -PI / 2), 1.27, M.fabricWarm);
+  const hrTable = X(-11.33, .77);
+  coffeeTable(hrTable, true, .24);
+  loftObstacle(hrTable, .48, .48);
   // IT room: 2 racks + IT desk
   serverRack(X(-14.5, 2.0, PI / 2)); serverRack(X(-14.5, 2.75, PI / 2)); workstation(X(-12.2, 2.4, -PI / 2), 'IT', { w: 1.3 });
   // Game room: 2 arcade basketball machines, vending machine facing them, bean bags, sofa, TV
@@ -1702,8 +1716,14 @@ function furnishLoft() {
   // p283 (martin): Procurement door on its side wall, facing the Designer / Architect door (z -4.7), away from the stairs
   doorPlate('Procurement', loftDoor([-8, BZ0], [-8, BZ1], 0, GH, (-4.7 - BZ0) / (BZ1 - BZ0)), -PI / 2, 1.2); lglass([-8, BZ1], [-3, BZ1], 0, GH, 1.25);
   workstation(X(-5.5, -8.8, PI), 'Procurement Lead', { exec: true, lamp: true, two: true });
-  [[-6.2, -6.6, 0], [-4.8, -6.6, 0], [-6.2, -5.3, PI], [-4.8, -5.3, PI]].forEach(([x, z, r], i) => workstation(X(x, z, r), 'Procurement ' + (i + 1), { w: 1.3, k: i }));
-  lbox(2.8, .03, .03, M.frosted, -5.5, 1.1, -5.95); shelf(X(-7.75, -8.6, PI / 2), 1.6, 2.0, .38);
+  [[-6.35, -6.75, PI], [-4.65, -6.75, PI], [-6.35, -5.95, 0], [-4.65, -5.95, 0]].forEach(([x, z, r], i) => workstation(X(x, z, r), 'Procurement ' + (i + 1), { w: 1.3, k: i }));
+  // Each facing pair has one monitor-height screen on the shared desk edge.
+  for (const x of [-6.35, -4.65]) {
+    lbox(.84, .40, .06, M.slat, x, .74, -6.35);
+    lbox(.84, .25, .035, M.loftFrost, x, 1.14, -6.35);
+    for (const y of [.74, 1.13, 1.38]) lbox(.865, .035, .075, M.loftBlack, x, y, -6.35);
+  }
+  shelf(X(-7.75, -8.6, PI / 2), 1.6, 2.0, .38);
   lglass([-3, BZ0], [-3, BZ1], 0, GH, 1.3); doorPlate('Meeting room', loftDoor([-3, BZ1], [4, BZ1], 0, GH, .25), 0, 1.2);
   { const t = X(.5, -6.9); loftObstacle(t, 5.4, 1.4); t.box(5.4, .06, 1.4, M.walnut, 0, .72, 0, .02); t.box(3.6, .72, .5, M.metalDark, 0, 0, 0); for (let i = 0; i < 5; i++) { const dx = -2.1 + i * 1.05; officeChair(t.at(dx, 0, -1.0, 0), true); officeChair(t.at(dx, 0, 1.0, PI), true); } }
   tvUnit(X(.5, -9.6), 2.4);

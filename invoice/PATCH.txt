@@ -1,3 +1,7 @@
+18.0.0 patch 297 - 06-Dec-2026
+1. Loft HR is one open room with three staff workstations facing the wall, a relocated door, two drawers, and a Head HR receiving area with chairs, a sofa and a table.
+2. Procurement has two pairs of facing desks with a monitor-height privacy screen between each facing pair.
+
 18.0.0 patch 296 - 06-Dec-2026
 1. My invoice tasks opens from the AI Office side panel with four tabs, search and a right-hand document preview.
 2. CEO Approval sends a single invoice to With Accounts with its individual SRV filename. Summary Notes verifies the saved membership and moves the group with one shared vendor-and-date SRV filename.
