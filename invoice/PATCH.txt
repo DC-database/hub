@@ -1,3 +1,9 @@
+18.0.0 patch 317 - 06-Dec-2026
+1. My invoice tasks "sorting hat": A = For Approval. A Send to box opens: In Process -> COO (E.Ali); Report / Approved / SRV Done -> the engineer IRIS learned from earlier invoices of the same site (same vendor first), else choose from the approvers. Enter sends, Esc cancels. Then "WhatsApp <name>" shares the invoice card.
+2. Space or A typed in the tab search box with a PO and exactly one invoice found now confirms / sends it (before, Space there only typed a space and nothing was saved - PO 67428).
+3. The result shows as a big green ✓ / red ✗ line under the list. Help: "Space = confirm to X · A = for approval · ↑/↓ = move".
+  IRIS note: "Manual Batch Entry and saved summary notes".
+
 18.0.0 patch 316 - 06-Dec-2026
 1. PDF preview header is one line: INV/SRV switch, PO, Book/Scroll, pages, Fit page/width, zoom, Print, Open full size and close. "INV" is no longer repeated in the title. The paper gets more room (My invoice tasks, IRIS and other embedded previews).
 2. My invoice tasks help line is short: "Space = confirm to <next step> · ↑/↓ = move".

@@ -1085,3 +1085,16 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-office-invoice-tasks .iba-invtask-docs.in-head{flex:none;display:flex;gap:4px}
 #iba-office-invoice-tasks .iba-invtask-docs.in-head button{padding:4px 10px}
 #iba-office-invoice-tasks .iba-invtask-docs.in-head button[aria-pressed="true"]{border-color:#e3c98a;color:#e3c98a}
+/* p317: invoice tasks result line + A key Send to */
+#iba-office-invoice-tasks .iba-invtask-status[data-kind]:not([data-kind=""]){font-size:15px;font-weight:700;padding:8px 12px;border-radius:10px;margin:8px 0 0}
+#iba-office-invoice-tasks .iba-invtask-status[data-kind=ok]{background:rgba(70,190,120,.18);color:#8ff0b4;border:1px solid rgba(110,220,150,.55)}
+#iba-office-invoice-tasks .iba-invtask-status[data-kind=err]{background:rgba(220,80,80,.18);color:#ffb0a8;border:1px solid rgba(240,120,110,.6)}
+#iba-office-invoice-tasks .iba-invtask-status[data-kind=busy]{background:rgba(120,160,220,.15);color:#bcd6ff;border:1px solid rgba(140,180,240,.4)}
+#iba-office-invoice-tasks .iba-invtask-status.is-flash{animation:ibaInvNote .9s ease-out}
+@keyframes ibaInvNote{0%{transform:scale(1.04);box-shadow:0 0 0 4px rgba(255,255,255,.18)}100%{transform:none;box-shadow:none}}
+#iba-office-invoice-tasks .iba-invtask-sendto{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border:1px solid rgba(224,176,79,.6);border-radius:12px;background:rgba(224,176,79,.08);margin-top:8px}
+#iba-office-invoice-tasks .iba-invtask-sendto b{width:100%;font-size:13px}
+#iba-office-invoice-tasks .iba-invtask-sendto select{flex:1 1 220px;min-width:0;padding:6px 8px;border-radius:8px;background:#0d1622;color:#e8f1fb;border:1px solid #3b5670}
+#iba-office-invoice-tasks .iba-invtask-sendto button.is-go{background:#E0B04F;color:#1b1406;font-weight:700}
+#iba-office-invoice-tasks .iba-invtask-sendto small{width:100%;opacity:.8}
+#iba-office-invoice-tasks .iba-invtask-wa{background:#1f8f4e;color:#fff;margin-top:8px}

@@ -1714,16 +1714,17 @@ function reviewOfficeBatch(matches, title, note, next, summary, requireUnassigne
     finally { choices.disabled = false; button.disabled = !checked.some(input => input.checked); }
   });
 }
-async function saveReceivedInvoice(row, from, target) {
+async function saveReceivedInvoice(row, from, target, opt = {}) { // p317: opt.attention / opt.note = A key For Approval
   if (!isSuperNow() || GUEST) throw new Error('Receipt confirmation requires Super Admin access.');
   const ref = invDb().ref('invoice_entries/' + row.po + '/' + row.key);
   const original = (await ref.once('value')).val();
   if (!original || norm(original.status) !== from) throw new Error('This invoice changed. Refresh the list before trying again.');
   const fixedAttention = G('imBatchFixedAttentionForStatus');
-  const attention = typeof fixedAttention === 'function' && fixedAttention(target);
+  const attention = opt.attention || (typeof fixedAttention === 'function' && fixedAttention(target));
   if (!attention) throw new Error('The Batch Entry assignee for ' + target + ' could not be resolved.');
   const upd = { status: target, attention, statusChangedAt: TS(), releaseDate: today(),
     updatedAt: TS(), lastUpdated: TS(), updatedBy: meName() };
+  if (opt.attention) { upd.remarks = target; upd.statusQueueAt = TS(); }
   const guard = await window.ibaApprovals?.prepareStatusSave?.(row.po, row.key, original, upd, target);
   if (guard?.ok === false) throw new Error(guard.message);
   const fingerprint = r => [r.status, r.attention, r.statusChangedAt].join('|');
@@ -1742,7 +1743,7 @@ async function saveReceivedInvoice(row, from, target) {
   if (next) (byAtt[next] ||= []).unshift(row);
   const jobs = [
     async () => { await G('updateInvoiceTaskLookup')?.(row.po, row.key, saved, original.attention); },
-    async () => { await window.logInvoiceHistory?.(row.po, row.key, target, (from === 'report' ? 'Report received in AI Office by ' : from === 'approved' ? 'Approved invoice moved on in AI Office by ' : 'Physical receipt confirmed in AI Office by ') + meName()); },
+    async () => { await window.logInvoiceHistory?.(row.po, row.key, target, opt.note || ((from === 'report' ? 'Report received in AI Office by ' : from === 'approved' ? 'Approved invoice moved on in AI Office by ' : 'Physical receipt confirmed in AI Office by ') + meName())); },
     async () => { await window.ibaPoFile?.collectDailyPullOut?.(todayQ(), [{ po: row.po, inv: saved }]); }
   ];
   const pending = await Promise.allSettled(jobs.map(run => run()));
@@ -1882,13 +1883,18 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   function useTab(k) { // p312: a search hit from another tab: work in that tab without leaving the results
     if (tab === k) return; tab = k;
     for (const el of q('nav').children) el.setAttribute('aria-pressed', String(el.dataset.task === k));
-    q('.iba-invtask-help').textContent = RECEIPT_TABS.includes(k) ? 'Space = confirm to ' + RECEIPT_NEXT[k] + ' · ↑/↓ = move' : '';
+    q('.iba-invtask-help').textContent = helpFor(k);
   }
+  function helpFor(k) { return RECEIPT_TABS.includes(k) ? 'Space = confirm to ' + RECEIPT_NEXT[k] + ' · A = for approval · ↑/↓ = move' : ''; } // p317
   function rowsKeys(controls, found, tabOf) {
     controls.forEach((el,i) => el.onkeydown = event => {
       if (event.key === ' ') {
         event.preventDefault();
         if (!event.repeat) { const k = tabOf(i); useTab(k); if (RECEIPT_TABS.includes(k)) confirmReceipt(found[i],i); else select(found[i]); }
+      }
+      if ((event.key === 'a' || event.key === 'A') && !event.ctrlKey && !event.metaKey && !event.altKey) { // p317 (martin): A = send for approval
+        const k = tabOf(i);
+        if (RECEIPT_TABS.includes(k) && !found[i].note) { event.preventDefault(); useTab(k); openSendTo(found[i],i); }
       }
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
@@ -1937,10 +1943,10 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     if (busy) return;
     busy = true;
     const target = RECEIPT_NEXT[tab] || 'In Process'; // p310
-    notice.textContent = 'Saving…';
+    setNote('Saving PO ' + group.items[0].po + '…', 'busy');
     try {
       const pending = await saveReceivedInvoice(group.items[0],tab,target);
-      notice.textContent = 'Saved as ' + target + (pending ? '. Check the office log for a pending follow-up.' : '.');
+      setNote('✓ PO ' + group.items[0].po + ' saved as ' + target + (pending ? '. Check the office log for a pending follow-up.' : '.'), 'ok');
       if (selection === group) {
         selection = null;
         window.ibaPdfPanel?.close();
@@ -1948,8 +1954,64 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
         paper.textContent = 'Select a record to preview.';
       }
       buildList(index);
-    } catch (e) { notice.textContent = e.message; }
+    } catch (e) { setNote('✗ PO ' + group.items[0].po + ' not saved: ' + e.message, 'err'); }
     finally { busy = false; }
+  }
+  function setNote(text, kind) { // p317: the result is big and coloured so it cannot be missed
+    notice.textContent = text; notice.dataset.kind = kind || '';
+    notice.classList.remove('is-flash'); void notice.offsetWidth; notice.classList.add('is-flash');
+  }
+  // ---- p317 (martin): "sorting hat" A key. In Process -> For Approval to E.Ali (COO); SRV Done / Report / Approved ->
+  // the engineer IRIS learned from your past invoices of the same site (same vendor first), else pick from the approvers.
+  function learnedEngineers(row) {
+    const site = norm(poInfo(row.po,row).site || row.site_name), vendor = norm(poInfo(row.po,row).vendor || row.vendor_name);
+    const score = new Map();
+    for (const r of rows) {
+      if (r === row) continue;
+      const name = String(r.last_approver || r.approvalEngineer || (norm(r.status) === 'for approval' ? r.attention : '') || '').trim();
+      if (!name || norm(poInfo(r.po,r).site || r.site_name) !== site) continue;
+      const pts = (norm(poInfo(r.po,r).vendor || r.vendor_name) === vendor ? 3 : 1) + (dateOf(r) || 0) / 1e15;
+      score.set(name, (score.get(name) || 0) + pts);
+    }
+    return [...score.entries()].sort((a,b) => b[1] - a[1]).map(x => x[0]);
+  }
+  async function openSendTo(group, index) {
+    if (busy) return;
+    const row = group.items[0];
+    selection = group; action.replaceChildren();
+    const box = document.createElement('div'); box.className = 'iba-invtask-sendto';
+    const cooName = G('imBatchFindPersonByNameOrPosition')?.('', 'coo', '') || '';
+    const learned = learnedEngineers(row);
+    let people = [];
+    try { people = (await window.ibaEsnFlow?.approvers?.()) || []; } catch (_) {}
+    const names = [...new Set([...(tab === 'in process' && cooName ? [cooName] : []), ...learned, ...people.map(p => p.name)].filter(Boolean))];
+    const pick = tab === 'in process' ? (cooName || names[0]) : (learned[0] || '');
+    const why = n => n === cooName && tab === 'in process' ? 'COO' : learned.includes(n) ? 'IRIS: sent before for site ' + (poInfo(row.po,row).site || '') : (people.find(p => p.name === n)?.pos || '');
+    box.innerHTML = '<b>Send PO ' + esc(row.po) + ' for approval to</b><select aria-label="Send for approval to"></select>' +
+      '<button type="button" class="is-go">Send (Enter)</button><button type="button">Cancel (Esc)</button><small></small>';
+    const sel = box.querySelector('select'), small = box.querySelector('small');
+    if (!pick) sel.append(new Option('Choose the engineer…', ''));
+    for (const n of names) { const o = new Option(n + (why(n) ? '  ·  ' + why(n) : ''), n); sel.append(o); }
+    sel.value = pick || '';
+    small.textContent = pick ? (learned[0] === pick && tab !== 'in process' ? 'IRIS picked ' + pick + ' (sent invoices for this site before).' : '') : 'IRIS has no engineer for this site yet. Choose one.';
+    const [go, cancel] = box.querySelectorAll('button');
+    const done = () => { action.replaceChildren(); list.querySelectorAll('button')[Math.min(index, list.children.length - 1)]?.focus(); };
+    cancel.onclick = done;
+    go.onclick = async () => {
+      const to = sel.value; if (!to || busy) { if (!to) setNote('Choose who approves it first.', 'err'); return; }
+      busy = true; go.disabled = true; setNote('Sending PO ' + row.po + ' to ' + to + '…', 'busy');
+      try {
+        const pending = await saveReceivedInvoice(row, tab, 'For Approval', { attention: to, note: 'Sent for approval to ' + to + ' in AI Office by ' + meName() });
+        setNote('✓ PO ' + row.po + ' sent to ' + to + ' for approval' + (pending ? '. Check the office log for a pending follow-up.' : '.'), 'ok');
+        action.replaceChildren();
+        if (window.ibaOfficeShare) button(action, 'WhatsApp ' + to, () => window.ibaOfficeShare(row.po, to)).className = 'iba-invtask-wa';
+        if (selection === group) { selection = null; window.ibaPdfPanel?.close(); undockTools(); tools.replaceChildren(); paper.textContent = 'Select a record to preview.'; }
+        buildList(index);
+      } catch (e) { setNote('✗ PO ' + row.po + ' not sent: ' + e.message, 'err'); go.disabled = false; }
+      finally { busy = false; }
+    };
+    box.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go.click(); } if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); } });
+    action.append(box); sel.focus();
   }
   function select(group) {
     if (busy) return;
@@ -1989,7 +2051,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       tab = key; selection = null; tools.replaceChildren(); action.replaceChildren(); notice.textContent = ''; if (!keepTerm) search.value = ''; keepTerm = false; // p312/p315: a tab click shows that tab's list (IRIS keeps the searched words)
       undockTools(); window.ibaPdfPanel?.close(); paper.textContent = 'Select a record to preview.';
       for (const el of q('nav').children) el.setAttribute('aria-pressed',String(el === tabButton));
-      q('.iba-invtask-help').textContent = RECEIPT_TABS.includes(key) ? 'Space = confirm to ' + RECEIPT_NEXT[key] + ' · ↑/↓ = move' : ''; // p316: short (martin)
+      q('.iba-invtask-help').textContent = helpFor(key); // p316/p317: short (martin)
       tabButton.title = RECEIPT_NEXT[key] ? 'Space here moves to ' + RECEIPT_NEXT[key] : '';
       buildList(); search.focus();
     });
@@ -2043,6 +2105,14 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   q('.iba-invtask-toiris').addEventListener('click', goIris);
   search.oninput = () => buildList();
   search.onkeydown = event => {
+    // p317: 67428 stayed In Process because Space was pressed in this box (it typed a space). With a PO typed and
+    // exactly one invoice found, Space confirms it and A sends it for approval, straight from here.
+    if (!event.isComposing && (event.key === ' ' || event.key === 'a' || event.key === 'A') && !event.ctrlKey && !event.metaKey && !event.altKey &&
+        RECEIPT_TABS.includes(tab) && /^\d+$/.test(search.value.trim())) {
+      const one = groupsFor(tab, norm(search.value));
+      if (one.length === 1 && !one[0].note) { event.preventDefault(); if (busy || event.repeat) return; if (event.key === ' ') confirmReceipt(one[0],0); else openSendTo(one[0],0); return; }
+      if (event.key === ' ') { event.preventDefault(); setNote(one.length ? one.length + ' invoices match. Pick one with ↓ first.' : 'No invoice found for ' + search.value.trim() + '.', 'err'); return; }
+    }
     if (event.isComposing || (event.key !== 'Enter' && event.key !== 'ArrowDown')) return;
     event.preventDefault();
     if (busy) return;
