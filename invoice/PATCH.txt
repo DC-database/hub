@@ -1,3 +1,7 @@
+18.0.0 patch 318 - 06-Dec-2026
+1. My invoice tasks: after A (For Approval), the "WhatsApp <name> (approval link)" button sends the same message as the invoice system's approval reminder: pending your approval, PO, invoice, vendor, amount and the approve link.
+  IRIS note: "Manual Batch Entry and saved summary notes".
+
 18.0.0 patch 317 - 06-Dec-2026
 1. My invoice tasks "sorting hat": A = For Approval. A Send to box opens: In Process -> COO (E.Ali); Report / Approved / SRV Done -> the engineer IRIS learned from earlier invoices of the same site (same vendor first), else choose from the approvers. Enter sends, Esc cancels. Then "WhatsApp <name>" shares the invoice card.
 2. Space or A typed in the tab search box with a PO and exactly one invoice found now confirms / sends it (before, Space there only typed a space and nothing was saved - PO 67428).

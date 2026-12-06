@@ -2004,7 +2004,10 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
         const pending = await saveReceivedInvoice(row, tab, 'For Approval', { attention: to, note: 'Sent for approval to ' + to + ' in AI Office by ' + meName() });
         setNote('✓ PO ' + row.po + ' sent to ' + to + ' for approval' + (pending ? '. Check the office log for a pending follow-up.' : '.'), 'ok');
         action.replaceChildren();
-        if (window.ibaOfficeShare) button(action, 'WhatsApp ' + to, () => window.ibaOfficeShare(row.po, to)).className = 'iba-invtask-wa';
+        // p318 (martin): same WhatsApp as the invoice system's approval reminder ("pending your approval" + the approve link)
+        const apv = window.ibaApprovals;
+        if (apv?.whatsAppTo && apv.approvalMessage) button(action, 'WhatsApp ' + to + ' (approval link)', () => apv.whatsAppTo(to, apv.approvalMessage(to, [{ po: row.po, inv: row }]))).className = 'iba-invtask-wa';
+        else if (window.ibaOfficeShare) button(action, 'WhatsApp ' + to, () => window.ibaOfficeShare(row.po, to)).className = 'iba-invtask-wa';
         if (selection === group) { selection = null; window.ibaPdfPanel?.close(); undockTools(); tools.replaceChildren(); paper.textContent = 'Select a record to preview.'; }
         buildList(index);
       } catch (e) { setNote('✗ PO ' + row.po + ' not sent: ' + e.message, 'err'); go.disabled = false; }
