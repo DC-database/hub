@@ -1714,18 +1714,99 @@ function reviewOfficeBatch(matches, title, note, next, summary, requireUnassigne
     finally { choices.disabled = false; button.disabled = !checked.some(input => input.checked); }
   });
 }
+async function saveReceivedInvoice(row, from, target) {
+  if (!isSuperNow() || GUEST) throw new Error('Receipt confirmation requires Super Admin access.');
+  const ref = invDb().ref('invoice_entries/' + row.po + '/' + row.key);
+  const original = (await ref.once('value')).val();
+  if (!original || norm(original.status) !== from) throw new Error('This invoice changed. Refresh the list before trying again.');
+  const fixedAttention = G('imBatchFixedAttentionForStatus');
+  const attention = typeof fixedAttention === 'function' && fixedAttention(target);
+  if (!attention) throw new Error('The Batch Entry assignee for ' + target + ' could not be resolved.');
+  const upd = { status: target, attention, statusChangedAt: TS(), releaseDate: today(),
+    updatedAt: TS(), lastUpdated: TS(), updatedBy: meName() };
+  const guard = await window.ibaApprovals?.prepareStatusSave?.(row.po, row.key, original, upd, target);
+  if (guard?.ok === false) throw new Error(guard.message);
+  const fingerprint = r => [r.status, r.attention, r.statusChangedAt].join('|');
+  const result = await ref.transaction(current => {
+    if (current && fingerprint(current) === fingerprint(original)) return { ...current, ...upd };
+  });
+  if (!result.committed) throw new Error('This invoice changed while you were confirming it.');
+  const saved = result.snapshot.val();
+  Object.assign(row, saved);
+  byStatus[original.status] = (byStatus[original.status] || []).filter(item => item !== row);
+  (byStatus[target] ||= []).unshift(row);
+  const old = norm(original.attention), next = norm(saved.attention);
+  if (old) byAtt[old] = (byAtt[old] || []).filter(item => item !== row);
+  if (next) (byAtt[next] ||= []).unshift(row);
+  const jobs = [
+    async () => { await G('updateInvoiceTaskLookup')?.(row.po, row.key, saved, original.attention); },
+    async () => { await window.logInvoiceHistory?.(row.po, row.key, target, 'Physical receipt confirmed in AI Office by ' + meName()); },
+    async () => { await window.ibaPoFile?.collectDailyPullOut?.(todayQ(), [{ po: row.po, inv: saved }]); }
+  ];
+  const pending = await Promise.allSettled(jobs.map(run => run()));
+  pending.forEach(item => { if (item.status === 'rejected') log('Invoice receipt follow-up: ' + esc(item.reason?.message || item.reason)); });
+  paintSum();
+  return pending.some(item => item.status === 'rejected');
+}
 function openStatusReview(status) {
-  if (!isSuperNow() || GUEST) return;
-  const matches = rows.filter((row) => norm(row.status) === status);
-  if (!matches.length) { log('No matching invoices. Refresh to check again.'); return; }
-  if (status === 'srv done') {
-    reviewOfficeBatch(matches, 'SRV Done · Confirm received',
-      'Tick the invoices whose physical papers you received. Unticked invoices stay in SRV Done.',
-      'Set In Process and Attention to E. Ali, then save in Batch Entry.');
-  } else {
-    reviewOfficeBatch(matches, 'In Process · Prepare for CEO',
-      'Tick the invoices to include in the next summary review.', '', true);
+  if (!isSuperNow() || GUEST || !['srv done', 'in process'].includes(status)) return;
+  const target = status === 'srv done' ? 'In Process' : 'CEO Approval';
+  const title = status === 'srv done' ? 'SRV Done · Confirm physical receipt' : 'In Process · Confirm signed return';
+  showList(title, 'Search the list. Press ↓ to focus a result, then Space to confirm and save as ' + target + '.', [], false);
+  const body = Q('.iba-off-popb');
+  body.innerHTML = '<div class="iba-off-search"><input type="search" aria-label="Find invoice" placeholder="Search PO, invoice number, vendor or site"></div>' +
+    '<p role="status" aria-live="polite"></p><div class="iba-off-receipt-list"></div>';
+  const search = body.querySelector('input'), message = body.querySelector('[role=status]'), list = body.querySelector('.iba-off-receipt-list');
+  let busy = false;
+  function render(focusIndex = -1) {
+    const query = norm(search.value);
+    list.replaceChildren();
+    const found = rows.filter(row => norm(row.status) === status && (() => {
+      const po = poInfo(row.po, row);
+      return !query || [row.po, row.invNumber, row.invEntryID, po.vendor, po.site, row.site_name].some(value => norm(value).includes(query));
+    })());
+    if (!found.length) { list.textContent = 'No matching invoices.'; if (focusIndex >= 0) search.focus(); return; }
+    const buttons = found.slice(0, 150).map(row => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'iba-off-sm';
+      const po = poInfo(row.po, row);
+      button.textContent = ['PO ' + row.po, row.invNumber || row.invEntryID, po.vendor, po.site].filter(Boolean).join(' · ');
+      button.onclick = async () => {
+        if (busy) return;
+        busy = true;
+        message.textContent = 'Saving PO ' + row.po + '…';
+        try {
+          const followUp = await saveReceivedInvoice(row, status, target);
+          message.textContent = 'PO ' + row.po + ' saved as ' + target + (followUp ? '. Check the office log for a pending follow-up.' : '.');
+        } catch (error) { message.textContent = error.message || 'Could not save the invoice.'; }
+        finally { busy = false; render(buttons.indexOf(button)); }
+      };
+      const line = document.createElement('div');
+      line.append(button);
+      list.append(line);
+      return button;
+    });
+    if (focusIndex >= 0) buttons[Math.min(focusIndex, buttons.length - 1)].focus();
+    for (const [index, button] of buttons.entries()) {
+      button.addEventListener('keydown', event => {
+        if (event.key === ' ' && event.repeat) event.preventDefault();
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+        event.preventDefault();
+        const next = index + (event.key === 'ArrowDown' ? 1 : -1);
+        if (next < 0) search.focus();
+        else buttons[Math.min(next, buttons.length - 1)].focus();
+      });
+    }
   }
+  search.addEventListener('input', () => render());
+  search.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    list.querySelector('button')?.focus();
+  });
+  render();
+  search.focus();
 }
 function openAdminTasks(name) {
   if (!isSuperNow() || GUEST) { log('Admin tasks are available to Super Admins. Type "my tasks" to see your own work.'); return; }
