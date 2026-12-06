@@ -1,3 +1,7 @@
+18.0.0 patch 326 - 06-Dec-2026
+1. Loft office: carpet (charcoal 50 cm carpet tiles) in every private office on both floors (Accounts, Designer / Architect, HR, IT room, Procurement, IRWIN, COO, Managing Director except the private WC, Finance Manager, Project Manager, MEP Manager) and inside every cubicle. Meeting rooms, Pantry, Toilets, Lounge, Breakout, Reception, Print & Paper and the open floor keep the tiles. Rugs (Lounge, Breakout, MD sofa area) now show on top of the floor (they were hidden under it).
+  IRIS note: "Loft office (new)".
+
 18.0.0 patch 325 - 06-Dec-2026
 1. AI Office side panel "Other actions" = small icons: WhatsApp + bell (approval reminder review) and new WhatsApp + picture (type a PO, optional name -> Share to WhatsApp status picture the receiver sees).
   IRIS note: "Office commands".

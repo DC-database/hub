@@ -232,6 +232,16 @@ M.outer = std({ color: 0x3a342e, roughness: .85 });
 M.outerIn = std({ map: tex(slatC, .9), roughness: .6, color: 0xb8a89a });
 M.hubFloor = std({ map: tex(hubTileC, .42), bumpMap: tex(bumpOf(hubTileC), .42, false), bumpScale: 1.1, roughnessMap: tex(roughOf(hubTileC, .2, .55), .9, false), roughness: 1, envMapIntensity: .9 });
 M.roomFloor = std({ map: tex(carpetTileC, 1), bumpMap: tex(carpetTileC, 1, false), bumpScale: 2.2, roughness: .97 });
+// p326 (martin): office carpet for the loft's private offices and the cubicles: charcoal loop-pile carpet tiles, 50 cm,
+// laid quarter-turned (each tile's pile runs the other way, like real office carpet tiles)
+const loftCarpetC = cnv(512, 512, (g, w, h) => {
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const x0 = i * w / 2, y0 = j * h / 2, vert = (i + j) % 2;
+    g.fillStyle = (i + j) % 2 ? '#3c3f44' : '#404348'; g.fillRect(x0, y0, w / 2, h / 2);
+    for (let k = 0; k < 128; k++) { g.fillStyle = k % 2 ? 'rgba(0,0,0,.16)' : 'rgba(255,255,255,.045)'; if (vert) g.fillRect(x0 + k * 2, y0, 1, h / 2); else g.fillRect(x0, y0 + k * 2, w / 2, 1); } }
+  noise(g, w, h, 34); for (let n = 0; n < 2600; n++) { g.fillStyle = rnd() < .5 ? 'rgba(0,0,0,.18)' : 'rgba(255,255,255,.06)'; g.fillRect(rnd() * w, rnd() * h, 1.5, 1.5); }
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, h / 2 - 1, w, 1.5); g.fillRect(w / 2 - 1, 0, 1.5, h); g.fillRect(0, 0, w, 1); g.fillRect(0, 0, 1, h);
+});
+M.loftCarpet = std({ map: tex(loftCarpetC, 1), bumpMap: tex(loftCarpetC, 1, false), bumpScale: 1.6, roughness: .98, envMapIntensity: .35 });
 M.oakFloor = std({ map: tex(plankC, .3), bumpMap: tex(plankBumpC, .3, false), bumpScale: 1.6, roughnessMap: tex(roughOf(plankC, .3, .7), .7, false), roughness: 1 });
 M.stone = std({ map: tex(stoneC, .42), roughness: .32 });
 M.marble = std({ map: tex(marbleC, .8), roughness: .18, metalness: 0 });
@@ -276,7 +286,7 @@ M.exitSign = new THREE.MeshBasicMaterial({ color: 0x1fa45a }); M.cubicle = std({
 M.water = std({ color: 0x9fc9e8, roughness: .1, transparent: true, opacity: .6 });
 const screenMats = [0, 1, 2].map(k => { const t = tex(screenCanvas(k), 1); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return std({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .75, roughness: .3 }); });
 // which materials get world-projected UVs
-const worldUV = new Set([M.batten, M.darkFloor, M.walnut, M.lightwood, M.slat, M.outerIn, M.hubFloor, M.roomFloor, M.oakFloor, M.stone, M.marble, M.whiteMarble, M.rug]);
+const worldUV = new Set([M.batten, M.darkFloor, M.walnut, M.lightwood, M.slat, M.outerIn, M.hubFloor, M.roomFloor, M.loftCarpet, M.oakFloor, M.stone, M.marble, M.whiteMarble, M.rug]);
 
 /* ---------- static batching ---------- */
 const STATIC = new Map(); // material -> geometries
@@ -794,7 +804,7 @@ function floorLamp(xf, light = true) {
 function deskLamp(xf, x, z) { const l = xf.at(x, .765, z); l.cyl(.07, .07, .015, M.brass, 0, 0, 0, 16); l.cyl(.008, .008, .34, M.brass, 0, 0, 0, 6); l.cyl(.09, .12, .14, M.shade, 0, .3, 0, 20, true); lampLights.push({ p: l.world(0, .37, 0), big: false }); }
 function wcPan(xf) { registerInteraction('toilet', xf, .43, .65, .65); xf.box(.38, .4, .5, M.ceramicW, 0, 0, .05, .12); xf.box(.4, .05, .48, M.ceramicW, 0, .4, .05, .02); xf.box(.42, .38, .17, M.ceramicW, 0, .4, -.25, .04); }
 function basin(xf) { registerInteraction('wash', xf, .55, 1.04, .45); xf.box(.55, .85, .45, M.walnut, 0, 0, 0, .01); xf.cyl(.18, .14, .1, M.ceramicW, 0, .85, 0, 24); xf.box(.5, .7, .02, M.chrome, 0, 1.15, -.22); }
-function rug(xf, w, d) { xf.box(w, .008, d, M.rug, 0, .002, 0); }
+function rug(xf, w, d) { xf.box(w, .008, d, M.rug, 0, LOFT ? .019 : .002, 0); } // p326: in the loft, on top of the tile/carpet
 function art(xf, w = 1.0, h = .7) { xf.box(w + .06, h + .06, .03, M.walnut, 0, 0, 0); addG(new THREE.PlaneGeometry(w, h), M.art, xf.m.clone().multiply(tmpM.makeTranslation(0, (h + .06) / 2, .016))); }
 function waterCooler(xf) { xf.box(.32, 1.0, .32, M.robotWhite, 0, 0, 0, .02); xf.cyl(.14, .14, .4, M.water, 0, 1.0, 0, 20); }
 
@@ -1334,6 +1344,8 @@ function loftCubeBlock(x, z, ry, sections, CW = 1.9, cap = null) {
   const isP = (c) => dept[c] === 'PRINT & PAPER';
   const panel = (len, px, pz, alongX) => { const p = g.at(px, 0, pz, alongX ? 0 : PI / 2); loftObstacle(p, len, .08); p.box(len, 1.05, .03, M.slat, 0, .1, 0); p.box(len, .33, .02, M.loftFrost, 0, 1.17, 0); for (const yy of [.06, .62, 1.15, 1.48]) p.box(len, .05, .05, M.loftBlack, 0, yy, 0); const n = Math.max(1, Math.round(len / .85)); for (let i = 0; i <= n; i++) p.box(.05, 1.5, .05, M.loftBlack, -len / 2 + i * len / n, .05, 0); };
   for (let c = 0; c < cols; c++) if (!isP(c)) panel(CW, -W2 / 2 + CW / 2 + c * CW, 0, true);
+  // p326 (martin): carpet inside every cubicle (the open Print & Paper area keeps the tile floor)
+  for (let c = 0; c < cols; c++) if (!isP(c)) for (const sd of [-1, 1]) if (has(c, sd)) g.box(CW, .006, CD, M.loftCarpet, -W2 / 2 + CW / 2 + c * CW, .012, sd * CD / 2);
   for (let c = 0; c <= cols; c++) { const dx = -W2 / 2 + c * CW, openEnd = c === cols && isP(c - 1); for (const sd of [-1, 1]) { if (!has(c - 1, sd) && !has(c, sd)) continue; if (!openEnd) { panel(CD, dx, sd * CD / 2, false); g.box(.12, 1.62, .12, M.loftBlack, dx, 0, sd * CD); } } if (!openEnd) g.box(.12, 1.62, .12, M.loftBlack, dx, 0, 0); }
   const seats = [];
   function endName(dx, sd, name) {
@@ -1366,6 +1378,7 @@ function loftCubeBlock(x, z, ry, sections, CW = 1.9, cap = null) {
   // p283 (martin's sketch): a pair of cubicles on the block's end wall (cap): desk along the end wall (his yellow L),
   // dividers coming out from it (his red lines), open to the front, one each side of the spine
   if (cap) { const x0 = -W2 / 2, D = cap.depth || 1.8;
+    g.box(D, .006, CD * 2, M.loftCarpet, x0 - D / 2, .012, 0); // p326: carpet in the end pair too
     // p283 (martin): only the middle divider stays; the outer sides are open (more room to walk), the gold name panel
     // stands at each outer front corner
     panel(D, x0 - D / 2, 0, true); g.box(.12, 1.62, .12, M.loftBlack, x0 - D, 0, 0);
@@ -1819,6 +1832,18 @@ function furnishLoft() {
     doorPlate(n, door, 0, 1.3); });
 }
 
+// p326 (martin): carpet in the private offices, both floors (meeting rooms, pantry, toilets, lounge and the open
+// floor keep the tiles). Rooms are inset a little so the carpet stops under the glass / wall line.
+const LOFT_CARPET_ROOMS = ['acc', 'spare', 'hr', 'it', 'proc', 'irwin', 'coo', 'md', 'fin', 'pd', 'mep'];
+function loftCarpets() {
+  const lay = (x0, z0, x1, z1, y) => lbox(x1 - x0, .006, z1 - z0, M.loftCarpet, (x0 + x1) / 2, y + .012, (z0 + z1) / 2);
+  for (const id of LOFT_CARPET_ROOMS) {
+    const r = ROOMS.find((q) => q.id === id); if (!r) continue;
+    const y = r.lv ? LMZ : 0, i = .04, x0 = r.x0 + i, z0 = r.z0 + i, x1 = r.x1 - i, z1 = r.z1 - i;
+    if (id === 'md') { lay(x0, -3.4 + i, x1, z1, y); lay(-13.4 + i, z0, x1, -3.4 + i, y); } // the private WC keeps its tiles
+    else lay(x0, z0, x1, z1, y);
+  }
+}
 // p276: which loft room an app person belongs to (the old Site room is split by job: DC, Draftsman / QS, Site)
 const LOFT_ROOMMAP = { md: 'md', coo: 'coo', pd: 'pd', meet: 'board', spA: 'mep', fin: 'fin', meet2: 'meet2', bot: 'bots', it: 'it', log: 'log', archive: 'it',
   acc: 'acc', spB: 'spare', hrd: 'hr', site: 'site', wh: 'wh', hr: 'proc', me: 'irwin', break: 'lounge', rec: 'rec', pantry: 'pantry', wc: 'men', wcl: 'men', wca: 'men', wcw: 'men' };
@@ -4199,7 +4224,7 @@ function setQuality(mode) {
 async function start(host, state, onP) {
   G = state;
   host.appendChild(canvas); labelsEl.className = 'iba-real-labels'; host.appendChild(labelsEl);
-  if (LOFT) { buildLoftShell(); furnishLoft(); buildInteractionHits(); buildIrwinIris(); }
+  if (LOFT) { buildLoftShell(); furnishLoft(); loftCarpets(); buildInteractionHits(); buildIrwinIris(); }
   else { buildShell(); furnish(); buildInteractionHits(); makeRobot(); buildIrwinIris(); buildIrwinDisplays(); }
   SEATP = seatList();
   MODELS = await loadModels(onP);
