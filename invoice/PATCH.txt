@@ -1,3 +1,9 @@
+18.0.0 patch 308 - 06-Dec-2026
+1. My invoice tasks has a Report tab (type "open reports"). Pick a received Report invoice and press Space: it saves as In Process, attention the COO (E.Ali), with history "Report received in AI Office".
+2. Invoice batch list: Prepare In Process now accepts Report invoices (before: "None of these invoices are eligible").
+3. "batch", "my batch" and "call batch" open the invoice batch list.
+  IRIS note: "Manual Batch Entry and saved summary notes".
+
 18.0.0 patch 307 - 06-Dec-2026
 1. "under review" (command box or IRIS ask box) opens your Under Review invoices (Rina's set). Also in My commands.
 2. Each Under Review row has Open: the invoice opens in Invoice Entry so you can fill in details; Back to Office returns.
