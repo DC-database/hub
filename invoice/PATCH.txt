@@ -1,3 +1,8 @@
+18.0.0 patch 332 - 06-Dec-2026
+1. Loft basement renders independently of the floors above so the enlarged game room remains visible.
+2. Added lounge seating, beanbags, TV, and separate drink and snack machines beside the restored basketball arcades and jukebox.
+3. Irwin can take a private floor lift from his office to the basement and returns using the main elevator.
+
 18.0.0 patch 331 - 06-Dec-2026
 1. IRIS and IBA Information show a compact PO card with expandable invoice rows and the authorized tracker PO value, invoiced total and balance.
 

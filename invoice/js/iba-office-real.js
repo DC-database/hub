@@ -1124,9 +1124,9 @@ function loftLiftLanding(floor) {
   return [loftLiftX, loftLiftZ + loftStops[floor].entrance * (floor === 1 ? 1.68 : 1.62)];
 }
 let loftFloorDialog;
-const loftBasementClip = new THREE.Plane(new THREE.Vector3(0, -1, 0), -.16);
-const loftBasementPlanes = [loftBasementClip];
-const loftNoClip = [];
+const basementBounds = { left: -13, right: 14, back: -8, front: 7 };
+const privateLift = { x: 12.05, z: -5.48, platform: null };
+let basementRoom = null;
 const loftInfoX = -7.0, loftInfoZ = 5.4, loftInfoRy = PI / 2; // p328 (martin): by the left-wing column between the stairs and Reception, facing across to the Warehouse / Logistics cubicles
 let loftPosition = null, loftTrip = null, loftWalking = false, loftLiftY = 0;
 function loftTravelHit(kind, x, y, z, w, h, d) {
@@ -1474,7 +1474,7 @@ function loftScreenTick(t) {
 // ---------------------------------------------------------------- arcade basketball (game room)
 const loftArcadeHits = [];
 let arcadeModel, arcadeDialog, arcadeShot;
-function loftHoops(x, z, color, y = 0) {
+function loftHoops(x, z, color, y = 0, room = scene) {
   const fallback = intoGroup(() => loftHoopsFallback(x, z, color, y));
   const cabinet = { hoop: V(x - .85, y + 1.75, z), launch: V(x + 1.19, y + 1.28, z), y, score: 0, shots: 0 };
   const hit = new THREE.Mesh(new THREE.BoxGeometry(2.58, 2.62, .90), new THREE.MeshBasicMaterial({ visible: false }));
@@ -1498,7 +1498,7 @@ function loftHoops(x, z, color, y = 0) {
     if (!asset) return;
     const display = asset.model.clone(true);
     display.position.add(V(x,y,z));
-    scene.add(display); fallback.removeFromParent();
+    room.add(display); fallback.removeFromParent();
     if (asset.hoop) cabinet.hoop.copy(asset.hoop).add(V(x,y,z));
     cabinet.launch.z = cabinet.hoop.z;
     cabinet.material = asset.material;
@@ -1520,7 +1520,7 @@ function shootArcade(cabinet, aim, power) {
   const material = cabinet.material || M.rackOrange;
   const ball = new THREE.Mesh(new THREE.SphereGeometry(.105, 20, 14), material);
   ball.position.copy(from);
-  scene.add(ball);
+  (basementRoom || scene).add(ball);
   arcadeShot = { cabinet, ball, from, speed, gravity, time: 0, startY: from.y, crossed: false, made: false };
   cabinet.shots++;
   arcadeUpdateHud(cabinet, 'Ball in the air');
@@ -1634,10 +1634,11 @@ function loftHoopsFallback(x, z, col, y) {
   addG(new THREE.TorusGeometry(.17, .015, 8, 24).rotateX(PI / 2), M.rackOrange, g.at(-.85, 1.75, 0).m);
   for (let i = 0; i < 4; i++) addG(new THREE.SphereGeometry(.12, 16, 12), M.rackOrange, g.at(.3 + i * .25, 1.0, (i % 2 - .5) * .3).m);
 }
-function loftVending(xf) {
+function loftVending(xf, snacks = false) {
   const casing = std({ color: 0x1d2a44, roughness: .4 });
   const shelfLight = std({ color: 0xfff6e0, emissive: 0xffe8b0, emissiveIntensity: .45 });
   loftObstacle(xf, 1, .8);
+  registerInteraction(snacks ? 'snacks' : 'vending', xf, 1, 1.95, .8);
   xf.box(1, 1.95, .45, casing, 0, 0, -.16, .025);
   xf.box(.08, 1.7, .35, casing, -.46, .22, .23);
   xf.box(.28, 1.7, .35, casing, .36, .22, .23);
@@ -1649,8 +1650,14 @@ function loftVending(xf) {
     xf.box(.64, .025, .31, M.loftSteel, -.11, y, .22);
     for (const [col, color] of [0xd62828, 0x2a9d8f, 0xf4a261, 0x457b9d].entries()) {
       const x = -.34 + col * .15;
-      xf.cyl(.046, .048, .16, std({ color, roughness: .38 }), x, y + .025, .27, 12);
-      xf.cyl(.041, .041, .011, M.loftSteel, x, y + .185, .27, 12);
+      const wrapper = std({ color, roughness: .38 });
+      if (snacks) {
+        xf.box(.11, .145, .065, wrapper, x, y + .025, .275, .012);
+        xf.box(.077, .026, .003, M.white, x, y + .09, .313);
+      } else {
+        xf.cyl(.046, .048, .16, wrapper, x, y + .025, .27, 12);
+        xf.cyl(.041, .041, .011, M.loftSteel, x, y + .185, .27, 12);
+      }
     }
   }
   xf.box(.64, 1.58, .018, M.glass, -.11, .27, .41);
@@ -1658,7 +1665,7 @@ function loftVending(xf) {
   xf.box(.11, .028, .035, M.led, .35, 1.3, .44);
   xf.box(.48, .13, .03, M.blackPlastic, -.1, .07, .411);
 }
-function loftBeanbag(x, z, color, yaw) {
+function loftBeanbag(x, z, color, yaw, y = 0) {
   const profile = [[0,0],[.27,0],[.42,.06],[.48,.18],[.44,.30],[.31,.42],[.14,.49],[0,.50]];
   const geometry = new THREE.LatheGeometry(profile.map(p => new THREE.Vector2(...p)), 28);
   const pos = geometry.attributes.position;
@@ -1669,8 +1676,10 @@ function loftBeanbag(x, z, color, yaw) {
     pos.setXYZ(i, px * fold, py - seatDip - pz * py * .45, pz * 1.08 * fold);
   }
   geometry.computeVertexNormals();
-  addG(geometry, std({ color, roughness: .99 }), X(x,z,yaw).m);
-  loftObstacle(X(x,z,yaw), .86, .92);
+  const seat = XY(x, y, z, yaw);
+  addG(geometry, std({ color, roughness: .99 }), seat.m);
+  loftObstacle(seat, .86, .92);
+  registerInteraction('seat', seat, .86, .50, .92);
 }
 // p290 (martin): emergency exit doors in the facade (steel frame, push bar, green EXIT sign over the door both sides)
 function loftExitDoor(door) {
@@ -1729,22 +1738,49 @@ function furnishLoft() {
   for (const [x, z, color, yaw] of [[-13.65, 7.62, 0xf07a1a, .5], [-13.62, 8.65, 0x2a9d8f, 1.05], [-12.65, 9.34, 0x8d939a, 2.2]]) loftBeanbag(x, z, color, yaw);
   coffeeTable(X(-12.3, 8.2), true, .32);
   if (loftBasementAllowed()) {
+    const before = new Set(scene.children);
+    const room = new THREE.Group();
     const y = loftStops[-1].y;
-    lbox(11.0,.18,10.4,M.loftTile,-5.0,y-.18,.2);
-    for (const [w,d,x,z] of [[11,.15,-5,-5],[11,.15,-5,5.4],[.15,10.4,-10.5,.2],[.15,10.4,.5,.2]]) {
-      lbox(w,3.45,d,M.loftWall,x,y,z);
-    }
-    for (const [x,z] of [[-7,-2],[-7,3],[-2,-2],[-2,3]]) {
-      lbox(1.3,.06,.09,M.led,x,-.28,z);
-      const light = new THREE.PointLight(0xe5f1ff,36,12,1.5);
-      light.position.set(x,-.48,z); scene.add(light);
-    }
-    loftHoops(-8.35,1.65,0xc8262c,y);
-    loftHoops(-8.35,2.7,0x2456b8,y);
-    loftVending(XY(-.52,y,2.2,-PI/2));
-    const { x,z,width,depth } = LOUNGE_JUKEBOX;
-    makeJukeboxReal(x,z,-PI/2,y);
-    loftObstacle(XY(x,y,z,-PI/2),width,depth);
+    const { left, right, back, front } = basementBounds;
+    const cx = (left + right) / 2, cz = (back + front) / 2;
+    const floor = std({ color: 0x434d60, map: tex(tileCanvas('#667485', '#354052', 2), 1 / 2.4), roughness: .75 });
+    worldUV.add(floor);
+    const wall = std({ color: 0x30394a, roughness: .82 });
+    intoGroup(() => {
+      lbox(right - left, .18, front - back, floor, cx, y - .18, cz);
+      for (const [w,d,x,z] of [[right-left,.17,cx,back],[right-left,.17,cx,front],[.17,front-back,left,cz],[.17,front-back,right,cz]]) {
+        lbox(w,2.75,d,wall,x,y,z);
+      }
+      for (const x of [-9, -3, 3, 9]) for (const z of [-5, 0, 4]) {
+        const light = new THREE.PointLight(0xc5e5ff, 22, 7, 1.6);
+        light.position.set(x, y + 2.65, z);
+        scene.add(light);
+      }
+      loftHoops(-9.5, -2.8, 0xc8262c, y, room);
+      loftHoops(-9.5, -1.45, 0x2456b8, y, room);
+      const lounge = XY(5.1, y, 3.5);
+      rug(lounge, 6.1, 4.2);
+      sofa(XY(5.1, y, 5.45, PI), 3.2, M.fabricBlue);
+      sofa(XY(2.55, y, 3.5, PI / 2), 2.25, M.fabricWarm);
+      tvUnit(XY(5.1, y, 1.38), 2.45);
+      loftObstacle(XY(5.1, y, 1.38), 2.55, .5);
+      coffeeTable(lounge, true, .62);
+      loftObstacle(lounge, 1.24, 1.24);
+      loftBeanbag(7.4, 3.3, 0xda852e, -.75, y);
+      loftBeanbag(7.5, 4.65, 0x2a9d8f, -1.3, y);
+      loftVending(XY(11.95, y, 2.4, -PI / 2));
+      loftVending(XY(11.95, y, 3.68, -PI / 2), true);
+      lplate('DRINKS', 11.57, y + 2.1, 2.4, -PI / 2, .85);
+      lplate('SNACKS', 11.57, y + 2.1, 3.68, -PI / 2, .85);
+      makeJukeboxReal(LOUNGE_JUKEBOX.x, LOUNGE_JUKEBOX.z, -PI / 2, y);
+      loftObstacle(XY(LOUNGE_JUKEBOX.x, y, LOUNGE_JUKEBOX.z), .58, .40);
+      lplate('GAME ROOM', -9.2, y + 2.15, back + .1, 0, 2.0);
+      lplate('MAIN LIFT', loftLiftX, y + 2.54, loftLiftZ + 1.03, 0, 1.5);
+    });
+    for (const object of [...scene.children]) if (!before.has(object)) room.add(object);
+    basementRoom = room;
+    basementRoom.visible = false;
+    scene.add(room);
   }
   // ---- back strip under the mezzanine: Procurement | Meeting room | Pantry | Toilets | IRWIN
   const BZ0 = LZ0, BZ1 = LME;
@@ -1786,6 +1822,17 @@ function furnishLoft() {
   // p284 (martin's diagram): desk at the back facing the door, Irwin between desk and a long drawer on the back wall,
   // 2 guest chairs in front, plant + printer in the corner by the toilets wall, IRIS in the back window corner,
   // 3-seat sofa along the door wall, the 2 robot displays along the window
+  if (loftBasementAllowed()) {
+    const { x, z } = privateLift;
+    privateLift.platform = intoGroup(() => {
+      lbox(1.05, .037, 1.05, M.oakFloor, x, .021, z);
+      for (const side of [-1, 1]) {
+        lbox(1.1, .015, .022, M.loftSteel, x, .052, z + side * .54);
+        lbox(.022, .015, 1.1, M.loftSteel, x + side * .54, .052, z);
+      }
+    });
+    loftTravelHit('private lift', x, .16, z, 1.05, .3, 1.05);
+  }
   const irwinDesk = X(11.9, -8.0, PI) /* p289 (martin): .4 m forward, chair clear of the drawer */;
   workstation(irwinDesk, 'IRWIN', { exec: true, two: true, lamp: true, w: 2.1, k: 1, customComputer: true });
   loftObstacle(irwinDesk, 2.1, .85);
@@ -2867,7 +2914,7 @@ function goView(key) {
   const floor = LOFT ? currentLoftPosition()?.floor : 0;
   if (floor === -1) key = 'basement';
   else if (floor === 2) key = 'rooftop';
-  let v; if (key === 'basement' && loftBasementAllowed() && floor === -1) v = { t: [-5,-3.0,0], c: [1.5,7,10] };
+  let v; if (key === 'basement' && loftBasementAllowed() && floor === -1) v = { t: [.5,-2.6,-.5], c: [15,15,19] };
   else if (key === 'rooftop') v = { t: [0,loftStops[2].y,0], c: [10,loftStops[2].y+25,28] };
   else if (key === 'all') v = defaultView(); else if (key === 'info') v = LOFT ? { t: [loftInfoX, 1.4, loftInfoZ], c: [loftInfoX + 4.6, 3.8, loftInfoZ + 1.8] } : { t: [0, .6, HZ], c: [0, 8, HZ + 9] }; else v = roomView(roomById(key));
   fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: V(...v.t), c1: V(...v.c), k: 0 };
@@ -2902,7 +2949,8 @@ function canUseWalkingKeys(target) {
 function loftCanWalk(x, z, floor) {
   if (x < LX0 + .2 || x > LX1 - .2 || z < LZ0 + .2 || z > LZ1 - .2) return false;
   if (!loftCanAccess(floor) || (floor === 1 && x > LLW - .2 && z > LME - .2)) return false;
-  if (floor === -1 && (x < -10.25 || x > .25 || z < -4.7 || z > 5.2)) return false;
+  if (floor === -1 && (x < basementBounds.left + .25 || x > basementBounds.right - .25 ||
+      z < basementBounds.back + .25 || z > basementBounds.front - .25)) return false;
   if (Math.abs(x - loftLiftX) < 1.18 && Math.abs(z - loftLiftZ) < 1.18) return false;
   for (const { inverse, w, d, y } of loftFurniture[floor]) {
     loftProbe.set(x, y, z).applyMatrix4(inverse);
@@ -2955,6 +3003,21 @@ function startLoftTrip(kind, destination) {
   const from = currentLoftPosition();
   if (!from || loftTrip) return;
   if (kind === 'lift' && destination == null) return openLoftLift();
+  if (kind === 'private lift') {
+    if (from.floor !== 0 || !loftBasementAllowed() || !privateLift.platform) return;
+    const { x, z } = privateLift;
+    const path = routeLoft(from, x, z, 0);
+    if (!path) { window.ibaOfficeLog?.('No clear route to the private lift.'); return; }
+    const y = loftStops[-1].y;
+    interaction = null;
+    loftPosition = from;
+    loftTrip = { floor: -1, kind, steps: [
+      ...path.map(([x, z]) => ({ x, y: 0, z })),
+      { x, y, z, privateRide: true },
+      { x: x - 1.35, y, z }
+    ] };
+    return;
+  }
   if (kind === 'stairs' && from.floor !== 0 && from.floor !== 1) {
     window.ibaOfficeLog?.('Use the lift from this floor.');
     return;
@@ -2996,11 +3059,12 @@ function stepLoftTrip(dt) {
     if (loftDoorOpen !== opening) return false;
   }
   const distance = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
-  const speed = to.lift === 'ride' ? 1.9 : Math.abs(to.y - from.y) > .01 ? 1.25 : 2.35;
+  const speed = (to.lift === 'ride' || to.privateRide) ? 1.9 : Math.abs(to.y - from.y) > .01 ? 1.25 : 2.35;
   const t = distance > 0 ? Math.min(1, dt * speed / distance) : 1;
   for (const key of ['x', 'y', 'z']) from[key] += (to[key] - from[key]) * t;
   if (to.lift === 'ride') loftLiftY = from.y;
-  loftWalking = to.lift !== 'ride';
+  if (to.privateRide) privateLift.platform.position.y = from.y;
+  loftWalking = to.lift !== 'ride' && !to.privateRide;
   if (t === 1) {
     steps.shift();
     if (!steps.length) {
@@ -3035,7 +3099,7 @@ function canWalkReal(x, z) {
 let clickWalk = null, interaction = null;
 const interactionHits = [];
 const fixtureActions = {
-  seat: ['Sit here'], toilet: ['Use toilet'], wash: ['Wash hands'],
+  seat: ['Sit here'], toilet: ['Use toilet'], wash: ['Wash hands'], vending: ['Get a drink'], snacks: ['Get crackers'],
   fridge: ['Get food', 'Get a drink'], plant: ['Water the plant']
 };
 function showFixtureActions(actions, onSelect) {
@@ -4006,7 +4070,11 @@ function onPick(e, wheel = false) {
   }
   if (!h) return false; const u = h.object.userData;
   if (u.arcade && !wheel) { openLoftArcade(u.arcade); return true; }
-  if (u.loftTravel && !wheel) { startLoftTrip(u.loftTravel); return true; }
+  if (u.loftTravel && !wheel) {
+    if (u.loftTravel === 'private lift') showFixtureActions(['Take private lift to basement'], () => startLoftTrip('private lift'));
+    else startLoftTrip(u.loftTravel);
+    return true;
+  }
   if (u.monitorOwner) {
     if (!wheel && ownsMonitor(u)) {
       clearWalkingKeys();
@@ -4268,10 +4336,7 @@ function frame(t, state) {
   irisOrb.position.y = IRIS_POSITION.y + Math.sin(tAcc * 1.2) * .035;
   if (LOFT) {
     const floor = currentLoftPosition()?.floor;
-    const viewingBasement = floor === -1 && loftBasementAllowed() && loftPosition?.y < -.15;
-    // The ground slab extends below the clipping plane and otherwise covers the basement.
-    LOFT_PIECES.groundSlab.visible = !viewingBasement;
-    renderer.clippingPlanes = viewingBasement ? loftBasementPlanes : loftNoClip;
+    if (privateLift.platform && loftTrip?.kind !== 'private lift') privateLift.platform.position.y = 0;
     loftScreenTick(tAcc);
     if (loftPantryDoor) {
       const avatar = currentLoftPosition(), [x, z] = loftPantryDoor.userData.entry;
@@ -4330,7 +4395,18 @@ function frame(t, state) {
   for (let i = 0; i < people.length; i++) { const p = people[i]; if (p.pose !== 'walk' && p.pose !== 'stand' && p.root.visible && ((Math.floor(tAcc * 10) + i) % 3 === 0)) pose(p, p.pose, tAcc * .6 + i * 1.7); }
   if (robot) stepInformationRobot(tAcc);
   if (walkingView) followMyAvatar(dt); else controls.update();
-  composer.render(); updateLabs();
+  const inBasement = !!basementRoom && loftBasementAllowed() &&
+    (currentLoftPosition()?.floor === -1 || (loftTrip?.floor === -1 && loftPosition?.y < -.3));
+  if (basementRoom) basementRoom.visible = inBasement;
+  if (inBasement) {
+    const avatar = ACT.get(myRealAvatar())?.p.root;
+    const platform = loftTrip?.kind === 'private lift' ? privateLift.platform : null;
+    const obscuring = scene.children.filter(object => object.visible && !object.isLight &&
+      object !== avatar && object !== basementRoom && object !== loftLiftCab && object !== platform);
+    obscuring.forEach(object => { object.visible = false; });
+    try { composer.render(); } finally { obscuring.forEach(object => { object.visible = true; }); }
+  } else composer.render();
+  updateLabs();
 }
 return { loftLive: () => LOFT && loftPosition && loftPosition.floor !== -1 && loftTrip?.floor !== -1 ? { x: loftPosition.x, y: loftPosition.y, z: loftPosition.z, walking: loftWalking } : null, dispose: () => { if (arcadeDialog?.open) arcadeDialog.close(); if (loftFloorDialog?.open) loftFloorDialog.close(); try { RB.mixers.clear(); renderer.dispose(); renderer.forceContextLoss?.(); } catch (_) {} canvas.remove(); labelsEl.remove(); }, loft: LOFT, sitAt: (x, z) => { const me = myRealAvatar(); let best = null, bd = 1e9; for (const t of interactionTargets) { if (t.kind !== 'seat') continue; const w = t.xf.world(0, 0, 0), d = (w.x - x) ** 2 + (w.z - z) ** 2; if (d < bd) { bd = d; best = t; } } if (!me || !best) return null; const w = best.xf.world(0, 0, .6); me.x = w.x - .5 + BX; me.y = w.z - .5 + BZ; me.path = []; interaction = { me, target: best, until: tAcc + 9999 }; return [w.x, w.z]; }, cam: (t, c) => { fly = null; controls.target.set(...t); camera.position.set(...c); controls.update(); }, rbInfo: () => people.filter((p) => p.rb).map((p) => [p.name, p.rb, p.rbCur, +p.root.position.x.toFixed(2), +p.root.position.z.toFixed(2)]), dbg: () => [...ACT.entries()].slice(0, 40).map(([ap, a]) => [ap.name, ap.room, ap.x, ap.y, a.mode, a.seat && a.seat.room, (G.chairs || []).filter((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y)).length, (ap.path || []).length]), start, frame, resize, openRealBuild, closeRealBuild, blocksRealFurniture, profilePortrait, editProfile, canvas, labels: labelsEl, goView: (k, now) => { goView(k); if (now && fly) fly.k = .999; }, exitWalkingView: () => { if (walkingView) setWalkingView(false); }, fps: () => FPS, setQuality, quality: () => quality, rebuildNames: () => { buildRoomLabels(); }, setTod: (k) => { todPick = k; setTod(k === 'now' ? todNowDoha() : k, true); todUI(); } };
 }
