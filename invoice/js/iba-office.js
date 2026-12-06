@@ -3438,8 +3438,28 @@ function irisAsk(q) { // IRIS already open: ask in it; else open it with the que
   if (i) { i.value = q; if (!d.open) d.showModal(); f.requestSubmit(); return; }
   openIrisWorkspace(q);
 }
+// p304 (martin): copy an invoice no. for the SRV: Copy buttons in Rina's set and "copy inv 67619" in the command bar
+function copyText(text, btn) {
+  const v = String(text || ''); const done = () => { if (btn) { const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = o === 'Copied' ? 'Copy' : o; }, 1200); } };
+  const old = () => { const a = document.createElement('textarea'); a.value = v; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (_) {} a.remove(); done(); };
+  try { navigator.clipboard.writeText(v).then(done, old); } catch (_) { old(); }
+}
+const COPY_INV = /^(?:please\s+)?(?:copy|cp)\s+(?:the\s+)?(?:inv(?:oice)?s?\.?\s*(?:no\.?|nos?\b|number|num|#|ref)?)\s*(?:for|of|on)?\s*(?:po|lpo|p\.o\.?)?\s*(?:no\.?|#)?\s*(\d{4,7})\b/i;
+async function copyInvNo(po) {
+  if (!rows.length) await loadData(true);
+  const inv = rows.filter((r) => String(r.po).replace(/\D/g, '') === po && String(r.invNumber || '').trim())
+    .map((r) => ({ no: String(r.invNumber).trim(), what: (r.invEntryID || '') + ' · ' + (r.status || '?'), open: !CLOSED.test(String(r.status || '').trim()), t: dateOf(r) }));
+  const rec = jobRows.filter((r) => String(r.po).replace(/\D/g, '') === po && String(r.invNumber || '').trim())
+    .map((r) => ({ no: String(r.invNumber).trim(), what: 'Reception · New Entry', open: true, t: dateOf(r) + 1 }));
+  const seen = new Set(); const list = rec.concat(inv).filter((x) => !seen.has(x.no) && seen.add(x.no)).sort((a, b) => (b.open - a.open) || (b.t - a.t));
+  if (!list.length) { log(`No invoice no. found for <b>PO ${esc(po)}</b> (Reception or invoices).`); return; }
+  copyText(list[0].no);
+  const btn = (x) => `<button type="button" class="iba-off-sm" data-copytext="${esc(x.no)}">Copy</button>`;
+  log(`Copied <b>${esc(list[0].no)}</b> (PO ${esc(po)}, ${esc(list[0].what)}).` + (list.length > 1 ? ` Other invoice nos. on this PO: ${list.slice(1, 8).map((x) => `${esc(x.no)} <small>${esc(x.what)}</small> ${btn(x)}`).join(' · ')}` : ''));
+}
 async function command(txt) {
   const s = String(txt || '').trim(); if (!s) return;
+  { const cm = s.match(COPY_INV); if (cm) { await copyInvNo(cm[1]); return; } }
   const receiptTab = invoiceReceiptCommand(s);
   if (invoiceTaskCommand.test(s) || receiptTab) { openMyInvoiceTasks(receiptTab || 'srv done'); return; }
   if (/^(?:open )?iris[.!?]*$/i.test(s)) { window.ibaOfficeOpenIris(); return; }
@@ -3576,6 +3596,7 @@ root.addEventListener('change', (e) => {
 });
 root.addEventListener('click', (e) => {
   const t = e.target;
+  const ct = t.closest('[data-copytext]'); if (ct) { copyText(ct.getAttribute('data-copytext'), ct); return; } // p304
   if (t.closest('.iba-off-rm')) { t.closest('.iba-off-p').remove(); return; }
   if (t.closest('.iba-off-save')) { saveSetup(); return; }
   if (t.closest('.iba-off-reset')) { cfg = defaultCfg(); openSetup(); return; }
@@ -4198,7 +4219,7 @@ function paintTray() {
   const box = Q('.iba-off-rows'); if (!box || !tray) return;
   if (!tray.rows.length) { box.innerHTML = '<div class="iba-off-empty">Nothing in Under Review. Rina brings the next set from Reception.</div>'; Q('.iba-off-done').disabled = true; return; }
   box.innerHTML = `<table class="iba-off-tray iba-off-set"><thead><tr><th>Site</th><th>PO</th><th>Inv no.</th><th>Invoice name</th><th>Vendor</th><th class="n">Amount</th><th>PDF</th><th>Task</th><th>Send to</th><th>Skip</th></tr></thead><tbody>${tray.rows.map((r) => { const pi = poInfo(r.po, r), k = uid(r), c = tray.choice[k];
-    return `<tr data-k="${esc(k)}" class="${c.skip ? 'is-later' : ''}"><td>${esc(pi.site || '')}</td><td><b>${esc(r.po)}</b><br><small>${esc(r.invEntryID || '')}</small></td><td>${esc(r.invNumber || '')}</td>
+    return `<tr data-k="${esc(k)}" class="${c.skip ? 'is-later' : ''}"><td>${esc(pi.site || '')}</td><td><b>${esc(r.po)}</b><br><small>${esc(r.invEntryID || '')}</small></td><td>${r.invNumber ? `<div class="iba-off-invno"><span>${esc(r.invNumber)}</span><button type="button" data-copytext="${esc(r.invNumber)}" title="Copy the invoice no. (for the SRV)">Copy</button></div>` : ''}</td>
       <td><div class="iba-off-name"><input type="text" value="${esc(c.name)}" data-f="name" aria-label="Invoice name"><button type="button" data-copy title="Copy the name">Copy</button></div></td>
       <td>${esc(pi.vendor || '')}</td><td class="n">${esc(money(r.invValue))}</td><td data-pdf>${pdfCell(k)}</td>
       <td><select data-f="task" aria-label="Task"><option ${c.task === 'For SRV' ? 'selected' : ''}>For SRV</option><option ${c.task === 'Report' ? 'selected' : ''}>Report</option></select><small class="iba-off-why">${esc(c.why)}</small></td>

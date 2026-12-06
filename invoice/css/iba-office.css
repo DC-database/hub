@@ -1020,3 +1020,8 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-office-my-commands .iba-command-parameters input,
 #iba-office-my-commands .iba-command-parameters select { padding: 8px; color: #edfaff; background: #122b3d; border: 1px solid #4b7c91; border-radius: 7px; }
 #iba-office-my-commands .iba-command-parameters[hidden] { display: none; }
+
+/* p304: invoice no. + Copy in Rina's set */
+.iba-off-invno{display:flex;align-items:center;gap:6px}
+.iba-off-invno span{font:600 12px Consolas,monospace}
+#iba-office .iba-off-invno button{padding:3px 9px;border-radius:7px;font-size:11px}
