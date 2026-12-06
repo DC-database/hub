@@ -1107,3 +1107,8 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-office-invoice-tasks nav button[aria-pressed="true"]{outline:2px solid #fff;outline-offset:2px}
 #iba-office-invoice-tasks nav button[aria-pressed="true"]::after{content:"";position:absolute;left:50%;bottom:-9px;margin-left:-6px;border:6px solid transparent;border-top-color:#fff}
 #iba-office-invoice-tasks .iba-invtask-deeper{margin:10px 2px;color:#bcd6ff;font-weight:600;animation:ibaInvNote 1s ease-out infinite alternate}
+/* p324: My commands shortcut button */
+#iba-office .iba-off-cmd .iba-off-cmdlist{white-space:nowrap}
+#iba-office .iba-off-cmd .iba-off-cmdlist kbd{font:600 10px system-ui;padding:1px 4px;margin-left:4px;border:1px solid rgba(255,255,255,.35);border-radius:4px;opacity:.75}
+#iba-office .iba-off-cmd button.iba-off-cmdlist{background:transparent;color:#E3C98A;border:1px solid rgba(227,201,138,.55)}
+#iba-office .iba-off-cmd button.iba-off-cmdlist kbd{border-color:rgba(227,201,138,.5)}

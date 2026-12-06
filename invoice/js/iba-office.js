@@ -54,6 +54,7 @@ root.innerHTML = `
     <form class="iba-off-cmd" autocomplete="off">
       <label for="iba-off-in">COMMAND</label>
       <input id="iba-off-in" placeholder="call Rina  ·  PO 12345  ·  TRF 458  ·  find site 175  ·  or ask IRIS anything">
+      <button type="button" class="iba-off-cmdlist" title="My commands (F2)">☰ Commands <kbd>F2</kbd></button>
       <button type="submit">Send</button>
     </form>
   </div>
@@ -2258,7 +2259,7 @@ function invoiceReceiptCommand(text) {
   if (/^(?:(?:open|show) )?in process(?: returns)?[.!?]*$/i.test(text)) return 'in process';
   return '';
 }
-const myCommandsRequest = /^(?:show (?:me )?(?:my )?commands|my commands|commands|what can i do)[.!?]*$/i;
+const myCommandsRequest = /^(?:show (?:me )?(?:my )?commands|my commands|commands|cmds?|what can i do|\?)[.!?]*$/i;
 function canIrisUploadStock() {
   return !GUEST && isSuperNow() && typeof msCanUploadStockCSV === 'function' && msCanUploadStockCSV();
 }
@@ -3880,6 +3881,13 @@ root.addEventListener('click', (e) => {
   else if (act === 'refresh') { if (GUEST) loadMyWork(false); else loadData().then(botsReport); }
   else if (act === 'setup') { if (!GUEST) openSetup(); }
   else if (act === 'away') openAway();
+});
+// p324 (martin): shortcut for "show my commands": F2 anywhere in the office, or the ☰ Commands button by Send
+Q('.iba-off-cmdlist')?.addEventListener('click', () => openMyCommands());
+document.addEventListener('keydown', (e) => {
+  if (root.hidden || e.key !== 'F2' || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (document.querySelector('dialog[open]')) return;
+  e.preventDefault(); openMyCommands();
 });
 document.addEventListener('keydown', (e) => {
   if (root.hidden || e.key !== 'Escape' || e.defaultPrevented) return;
