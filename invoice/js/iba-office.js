@@ -3504,8 +3504,8 @@ async function command(txt) {
   // p175: "move ..." only when it talks about returned / back / Hafiz / Reception, so other "move" sentences are not taken as a reassign
   if ((m = low.match(/^(?:(?:bot\s*1|rina)\s*,?\s+)?(?:please\s+)?(reassign|move|take\s+back|bring\s+back)\b(.*)$/)) && (m[1] === 'reassign' ? /\b(returned|hafiz|reception|irwin|me|my|to)\b/ : /\b(returned|back|hafiz|reception)\b/).test(low)) { await reassignAsk(m[2]); return; }
   if ((m = low.match(/^(?:(?:bot\s*1|rina)\s*,?\s+)?(?:please\s+)?(?:return|send\s+back|give\s+back|put\s+back|undo)\b(.*)$/)) && /\b(rina|bot\s*1|today|collect|reception|hafiz|back)\b/.test(low)) { await rinaReturnAsk(m[1]); return; }
-  if (rinaAsk && /^(yes|ok|okay|confirm|go|do it|yes please|sure)\b/.test(low)) { if (rinaAsk.kind === 'reassign') await reassignDo(); else await rinaReturnDo(); return; }
-  if (rinaAsk && /^(no|cancel|stop|leave it)\b/.test(low)) { const k = rinaAsk.kind; rinaAsk = null; log(k === 'reassign' ? '<b>Rina</b>: OK, nothing moved.' : '<b>Rina</b>: OK, nothing returned.'); return; }
+  if (rinaAsk && /^(yes|ok|okay|confirm|go|do it|yes please|sure)\b/.test(low)) { if (rinaAsk.kind === 'reassign') await reassignDo(); else if (rinaAsk.kind === 'collectOther') { const a = rinaAsk; rinaAsk = null; if (Date.now() - a.at > 5 * 60000) log('<b>Rina</b>: that was a while ago. Say the collect again.'); else await rinaCollect(true, { po: a.po, label: 'PO ' + a.po, extra: a.rows }); } else await rinaReturnDo(); return; }
+  if (rinaAsk && /^(no|cancel|stop|leave it)\b/.test(low)) { const k = rinaAsk.kind; rinaAsk = null; log(k === 'collectOther' ? '<b>Rina</b>: OK, I left it at Reception.' : k === 'reassign' ? '<b>Rina</b>: OK, nothing moved.' : '<b>Rina</b>: OK, nothing returned.'); return; }
   if ((m = low.match(/^(?:(?:bot\s*1|rina)\s*,?\s+)?(?:please\s+)?(?:collect|colect|collec|take|get\s+the\s+new)\b(.*)$/))) { await rinaCollect(true, collectFilter(m[1])); return; }
   if ((m = low.match(/^call\s+(.+)/))) { const b = findBot(m[1]); if (!b) { log('No bot with that name. Bots: Rina, Sami, Rafi, Ana (Bot 1 to 4).'); return; }
     b.idleCancel = true; b.hidden = false; b.paper = false;
@@ -3741,6 +3741,42 @@ async function loadReturned() {
         attention: j.enteredBy || '', site_name: j.site || '', vendor_name: j.vendorName || j.vendor || '', timestamp: Number(j.timestamp) || 0, releaseDate: j.date || '', returned: true }; });
   } catch (e) { console.warn('Office: returned list failed', e); return []; }
 }
+// p303: every Reception job of one PO (targeted job_entries query on "po", no big read): mine = New Entry for
+// Invoice with attention me (collect it), other = New Entry with someone else (ask first), why = plain reason
+function fmtAmt(v) { const n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')); return Number.isFinite(n) ? n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'no amount'; }
+async function receptionByPo(po) {
+  const d = mainDb(); const out = { mine: [], other: [], why: '' }; if (!d) return out;
+  const raw = {};
+  const vals = [String(po)]; if (/^\d+$/.test(po)) vals.push(Number(po));
+  const got = await Promise.allSettled(vals.map((v) => d.ref('job_entries').orderByChild('po').equalTo(v).once('value')));
+  got.forEach((g) => { if (g.status === 'fulfilled') Object.assign(raw, (g.value && g.value.val()) || {}); });
+  const jobs = Object.keys(raw).map((k) => Object.assign({ key: k }, raw[k] || {})).filter((j) => /^\s*invoice\s*$/i.test(String(j.for || '')));
+  if (got.every((g) => g.status !== 'fulfilled')) { out.why = 'I could not read Job Records just now. Check the connection and try again.'; return out; }
+  if (!jobs.length) { out.why = 'there is no Reception entry for this PO (WorkDesk Job Records, "for: Invoice"). Ask Reception to enter it first.'; return out; }
+  const mineTest = (j) => { const f = G('imInvoiceJobBelongsToCurrentUser'); try { if (typeof f === 'function') return !!f(j); } catch (_) {} return norm(j.attention) === norm(meName()); };
+  const row = (j) => { const p = String(j.po || '').trim().toUpperCase(); return { po: p, key: j.key, job: Object.assign({}, j, { remarks: String(j.remarks || j.status || 'New Entry').trim() || 'New Entry' }), invNumber: j.ref || '', invValue: j.amount || '', status: 'New Entry',
+    attention: j.enteredBy || '', site_name: j.site || '', vendor_name: j.vendorName || j.vendor || '', timestamp: Number(j.timestamp) || 0, releaseDate: j.date || '' }; };
+  const open = jobs.filter((j) => !j.convertedToInvoice && !j.archived && /^(new entry)?$/i.test(String(j.remarks || j.status || '').trim()));
+  open.forEach((j) => (mineTest(j) ? out.mine : out.other).push(row(j)));
+  if (!open.length) {
+    out.why = 'its Reception entr' + (jobs.length > 1 ? 'ies are' : 'y is') + ' already done: ' + jobs.map((j) => {
+      const st = j.convertedToInvoice || /converted/i.test(String(j.remarks || '')) ? 'converted to invoice' + (j.linkedInvoiceStatus || j.invoiceWorkflowStatus ? ' (now ' + (j.linkedInvoiceStatus || j.invoiceWorkflowStatus) + ')' : '') : j.archived ? 'archived' : (j.remarks || j.status || '?');
+      return esc((j.ref || 'no inv no.') + ' · ' + st);
+    }).join('; ') + '. Search the PO in IRIS or Invoice Records to see the invoice.';
+  }
+  return out;
+}
+// p303: POs on the Reception list one typo away (one digit wrong, one swap of neighbours, one digit missing/extra)
+function nearPos(po, list) {
+  const a = String(po); const one = (b) => {
+    if (b === a) return false;
+    if (b.length === a.length) { const d = []; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d.push(i);
+      return d.length === 1 || (d.length === 2 && d[1] === d[0] + 1 && a[d[0]] === b[d[1]] && a[d[1]] === b[d[0]]); }
+    if (Math.abs(b.length - a.length) !== 1) return false;
+    const [s, l] = a.length < b.length ? [a, b] : [b, a]; for (let i = 0; i < l.length; i++) if (l.slice(0, i) + l.slice(i + 1) === s) return true; return false;
+  };
+  return Array.from(new Set(list.filter((b) => b && one(b)))).slice(0, 3);
+}
 // p157: force = the "Collect now" button (any time, even when paused); by herself only in her window
 async function rinaCollect(force, onePo) {
   if (!isSuperNow() || (force && !running)) return;
@@ -3753,7 +3789,22 @@ async function rinaCollect(force, onePo) {
   else Object.keys(jobUnsure).forEach((k) => { if (/PO not in/.test(jobUnsure[k]) && Date.now() - (jobUnsureAt[k] || 0) > 10 * 60000) delete jobUnsure[k]; }); // p162: a held PO is tried again every 10 min (Progress-PO may have it now)
   const flt = !onePo ? null : typeof onePo === 'object' ? onePo : { po: String(onePo), label: 'PO ' + onePo };
   // p168: with a filter, entries Rina gave back (attention Hafiz etc.) in the last 3 days count too
-  let pool = jobRows; if (flt) { const back = await loadReturned(); const have = new Set(jobRows.map((r) => r.key)); pool = jobRows.concat(back.filter((r) => !have.has(r.key))); }
+  let pool = jobRows; if (flt) { const back = await loadReturned(); const have = new Set(jobRows.map((r) => r.key)); pool = jobRows.concat(back.filter((r) => !have.has(r.key)));
+    if (flt.extra) { const have2 = new Set(pool.map((r) => r.key)); pool = pool.concat(flt.extra.filter((r) => !have2.has(r.key))); } }
+  // p303 (martin, PO 67319): one PO not in the list -> read that PO's Reception entries straight from job_entries
+  // (saved Job Records copy can miss it, or the entry is New Entry but attention someone else) and say exactly why
+  if (flt && flt.po && !flt.extra && !pool.some((r) => jobMatches(r, flt))) {
+    const look = await receptionByPo(flt.po);
+    if (look.mine.length) pool = pool.concat(look.mine);
+    else if (look.other.length) {
+      const who = Array.from(new Set(look.other.map((r) => r.job.attention || 'nobody'))).join(', ');
+      rinaAsk = { kind: 'collectOther', po: flt.po, rows: look.other, at: Date.now() };
+      log(`<b>Rina</b>: PO ${esc(flt.po)} is at Reception as New Entry, but attention <b>${esc(who)}</b>, not you, so it was not on your list: ${look.other.map((r) => esc(`${r.invNumber || 'no inv no.'} · ${fmtAmt(r.invValue)} · by ${r.job.enteredBy || '?'}`)).join('; ')}. Type <b>yes</b> to collect it anyway, or <b>no</b>.`);
+      say(BOTS[0], `PO ${flt.po} is with ${who}. Type yes`, 5000); return;
+    } else if (look.why) {
+      const near = nearPos(flt.po, pool.map((r) => String(r.po).replace(/\D/g, '')));
+      log(`<b>Rina</b>: PO ${esc(flt.po)}: ${look.why}` + (near.length ? ` Did you mean ${near.map((p) => `<b>PO ${esc(p)}</b>`).join(' or ')}? ${near.length === 1 ? `Say <b>rina collect po ${esc(near[0])}</b>.` : ''}` : '')); say(BOTS[0], `PO ${flt.po} is not at Reception`, 3200); return; }
+  }
   if (flt) { const hit = pool.filter((r) => jobMatches(r, flt));
     if (!hit.length) { if (flt.po) log(`<b>Rina</b>: PO ${esc(flt.po)} is not in your Reception list. It is either already converted to an invoice, closed, or the entry was made for someone else (WorkDesk Job Records, "for: Invoice", attention you).`);
       else log(`<b>Rina</b>: nothing at Reception matches ${esc(flt.label)}, so I collected nothing. At Reception now: ${jobRows.length ? esc(Array.from(new Set(jobRows.map(jobVendor).filter(Boolean))).slice(0, 8).join(', ')) : 'nothing'}.`);
