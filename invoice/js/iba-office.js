@@ -2027,12 +2027,45 @@ window.ibaOfficeDesk = {
 };
 // p176: "what can I do" = the commands for this person's position (Super Admin gets the bot commands too)
 function officeCommandEntries() {
-  const L = [['my desk', 'Opens My Desk: everything under your name (approve, SRV Done, transfers)'], ['my tasks / show active jobs', 'Opens the work assigned to you'], ['<word / PO / vendor>', 'Searches your own work']];
-  if (reportAllowed()) L.push(['po report 67486', 'A4 report of one PO (history, totals, bar)'], ['vendor report oscar', 'All POs of a vendor, then the open invoices']);
-  if (isSuperNow() && !GUEST) L.push(['hafiz drawer', 'Shows invoice entries Hafiz recorded at Reception'], ['open batch', 'Searches POs and adds exact invoice rows to your running list'], ['add PO 66447 to batch', 'Adds selected invoices to your running list'], ['batch list', 'Reviews the Batch and Summary lists'], ['start summary printing', 'Prints reviewed and saved summary notes'], ['prepare summary for PO 66447', 'Reviews eligible invoices for SUM'], ['review next summary', 'Review invoices outside saved summary groups'], ['Rafi collect summary notes', 'Open Rafi’s review list for For Summary or CEO Approval groups'], ['print today’s summary notes', 'Reviews notes dated today in For Summary or CEO Approval'], ['print summary notes', 'Opens the CEO Approval summary print list'], ['move PO 66447 from SRV Done to In Process', 'Reviews matching invoice rows for Batch Entry'], ['admin tasks', 'Shows open invoice tasks across assignees'], ["show Awais's tasks", 'Shows open invoice tasks for one assignee'], ['rina collect [vendor | site N | PO | today]', 'Rina collects Reception jobs to your tray'], ['rina return today\'s to hafiz', 'Sends today\'s collected ones back (asks Yes)'],
-    ['reassign returned to <name>', 'Moves returned entries to that person (asks Yes)'], ['find <vendor | site N | person | PO>', 'Searches every cabinet'], ['call rina / sami / rafi / ana', 'Calls a bot to your office'],
-    ['under review csv', 'Downloads the saved Under Review list'], ['which po do i need to pull', 'PO Pull Out check']);
-  return L;
+  const entries = [
+    ['My desk', 'Open your desk.', 'my desk'],
+    ['My active tasks', 'Show work assigned to you.', 'my tasks'],
+    ['Search records', 'Find matching records.', value => value, 'PO, invoice, vendor or site']
+  ];
+  if (reportAllowed()) entries.push(
+    ['PO report', 'Open the A4 report for one PO.', value => 'po report ' + value, 'PO number'],
+    ['Vendor report', 'Open the vendor report.', value => 'vendor report ' + value, 'Vendor name']);
+  if (isSuperNow() && !GUEST) entries.push(
+    ['My invoice tasks', 'Confirm receipts and send invoices to Accounts.', 'open my invoice tasks'],
+    ['Hafiz drawer', 'View Reception invoice entries.', 'hafiz drawer'],
+    ['Open batch', 'Find and pick invoice rows for Batch Entry.', 'open batch'],
+    ['Add PO to batch', 'Choose which invoices to add.', value => 'add PO ' + value + ' to batch', 'PO number'],
+    ['Batch and summary lists', 'Review your queued invoices and summaries.', 'batch list'],
+    ['Start summary printing', 'Print reviewed and saved summary notes.', 'start summary printing'],
+    ['Prepare PO summary', 'Review eligible invoices for a PO.', value => 'prepare summary for PO ' + value, 'PO number'],
+    ['Review next summary', 'Review the next summary group.', 'review next summary'],
+    ['Rafi’s summary queue', 'Review For Summary and CEO Approval groups.', 'Rafi collect summary notes'],
+    ['Print today’s summary notes', 'Open today’s summary print list.', 'print today’s summary notes'],
+    ['Print summary notes', 'Open the CEO Approval summary print list.', 'print summary notes'],
+    ['SRV Done receipts', 'Confirm physical receipts and move them to In Process.', 'open srv done receipts'],
+    ['In Process returns', 'Confirm COO-signed returns and move them to CEO Approval.', 'open in process returns'],
+    ['Admin tasks', 'Show open invoice tasks across assignees.', 'admin tasks'],
+    ['Tasks for a person', 'Show one assignee’s active tasks.', value => 'show ' + value + ' tasks', 'Person’s name'],
+    ['Collect Reception entries', 'Run Rina’s collection.', 'rina collect'],
+    ['Collect matching entries', 'Run Rina’s collection for a specific PO, vendor, or site.', value => 'rina collect ' + value, 'PO, vendor, or site'],
+    ['Return today’s entries to Hafiz', 'Review and confirm before returning them.', 'rina return today’s to hafiz'],
+    ['Reassign returned entries', 'Review and confirm a new recipient.', value => 'reassign returned to ' + value, 'Recipient’s name'],
+    ['Search all cabinets', 'Find a vendor, site, person, or PO.', value => 'find ' + value, 'Vendor, site, person, or PO'],
+    ['Call a bot', 'Choose who to call to your office.', value => 'call ' + value, 'Bot', ['Rina','Sami','Rafi','Ana']],
+    ['Under Review CSV', 'Download the saved Under Review list.', 'under review csv'],
+    ['Check PO pull-outs', 'Find POs waiting to be pulled.', 'which po do i need to pull']);
+  return entries;
+}
+const invoiceTaskCommand = /^(?:(?:open|show(?: me)?) )?(?:my )?invoice tasks[.!?]*$/i;
+function invoiceReceiptCommand(text) {
+  if (/^(?:(?:open|show) )?srv done(?: receipts)?[.!?]*$/i.test(text)) return 'srv done';
+  if (/^(?:(?:open|show) )?in process(?: returns)?[.!?]*$/i.test(text)) return 'in process';
+  return '';
 }
 const myCommandsRequest = /^(?:show (?:me )?(?:my )?commands|my commands|commands|what can i do)[.!?]*$/i;
 function canIrisUploadStock() {
@@ -2053,25 +2086,50 @@ function openMyCommands(runIris = openIrisWorkspace) {
   close.addEventListener('click', () => dialog.close());
   header.append(title, close);
   dialog.append(header);
+  const parameters = document.createElement('form');
+  parameters.className = 'iba-command-parameters';
+  parameters.hidden = true;
+  const menu = document.createElement('div');
+  function run(action, phrase) {
+    dialog.close();
+    Promise.resolve().then(() => action(phrase)).catch(error => log(esc(error.message || error)));
+  }
+  function askForCommand(title, prompt, options, build, action) {
+    menu.hidden = true;
+    parameters.replaceChildren();
+    const heading = document.createElement('h3'); heading.textContent = title;
+    const label = document.createElement('label'); label.textContent = prompt;
+    const field = document.createElement(options ? 'select' : 'input'); field.required = true;
+    if (options) for (const value of options) field.add(new Option(value,value));
+    label.append(field);
+    const submit = document.createElement('button'); submit.type = 'submit'; submit.textContent = 'Run';
+    const back = document.createElement('button'); back.type = 'button'; back.textContent = 'Back to commands';
+    back.onclick = () => { parameters.hidden = true; menu.hidden = false; menu.querySelector('button')?.focus(); };
+    parameters.append(heading,label,submit,back);
+    parameters.onsubmit = event => {
+      event.preventDefault();
+      const value = field.value.trim();
+      if (value) run(action,build(value));
+    };
+    parameters.hidden = false;
+    field.focus();
+  }
   const addSection = (heading, entries, action) => {
     if (!entries.length) return;
-    const label = document.createElement('h3');
-    label.textContent = heading;
+    const label = document.createElement('h3'); label.textContent = heading;
     const list = document.createElement('ul');
-    for (const [phrase, description] of entries) {
+    for (const [name, description, phrase, prompt, options] of entries) {
       const item = document.createElement('li');
-      const command = document.createElement(action ? 'button' : 'code');
-      command.textContent = phrase;
-      if (action) {
-        command.type = 'button';
-        command.addEventListener('click', () => { dialog.close(); action(phrase); });
-      }
-      const info = document.createElement('span');
-      info.textContent = description;
-      item.append(command, info);
-      list.append(item);
+      const control = document.createElement('button');
+      control.type = 'button'; control.textContent = name;
+      control.addEventListener('click', () => {
+        if (prompt) askForCommand(name,prompt,options,phrase,action);
+        else run(action,phrase || name);
+      });
+      const info = document.createElement('span'); info.textContent = description;
+      item.append(control,info); list.append(item);
     }
-    dialog.append(label, list);
+    menu.append(label,list);
   };
   const iris = [];
   if (!GUEST && isSuperNow()) {
@@ -2080,7 +2138,8 @@ function openMyCommands(runIris = openIrisWorkspace) {
     if (canIrisUploadStock()) iris.push(['Upload Material Stock CSV', 'Choose and review a stock file before importing.']);
   }
   addSection('IRIS', iris, runIris);
-  addSection('AI Office', officeCommandEntries());
+  addSection('AI Office', officeCommandEntries(), command);
+  dialog.append(menu,parameters);
   root.append(dialog);
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
   dialog.showModal();
@@ -2422,6 +2481,13 @@ function answerOfficeQuestion(question, answer, dialog) {
   answer.replaceChildren();
   const words = norm(question);
   const workspace = dialog.querySelector('.iba-iris-invoice-search');
+  const receiptTab = invoiceReceiptCommand(words);
+  if (invoiceTaskCommand.test(words) || receiptTab) {
+    if (!isSuperNow() || GUEST) { answer.textContent = 'My invoice tasks is available to Super Admins.'; return; }
+    dialog.close();
+    openMyInvoiceTasks(receiptTab || 'srv done');
+    return;
+  }
   if (myCommandsRequest.test(words)) {
     openMyCommands(phrase => answerOfficeQuestion(phrase, answer, dialog));
     return;
@@ -3372,6 +3438,8 @@ function irisAsk(q) { // IRIS already open: ask in it; else open it with the que
 }
 async function command(txt) {
   const s = String(txt || '').trim(); if (!s) return;
+  const receiptTab = invoiceReceiptCommand(s);
+  if (invoiceTaskCommand.test(s) || receiptTab) { openMyInvoiceTasks(receiptTab || 'srv done'); return; }
   if (/^(?:open )?iris[.!?]*$/i.test(s)) { window.ibaOfficeOpenIris(); return; }
   // p176 (martin): "what can I do" lists only the commands this person's position allows
   if (/^(?:my desk|open my desk|desk)[.!]*$/i.test(s)) { if (!openMyDesk()) log('My Desk is not loaded yet. Press Refresh on the page.'); return; }

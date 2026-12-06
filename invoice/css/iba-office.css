@@ -1011,3 +1011,12 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 #iba-office .iba-off-invoice-launch span { display: grid; gap: 3px; }
 #iba-office .iba-off-invoice-launch b { font-size: 14px; }
 #iba-office .iba-off-invoice-launch small { font-size: 11px; color: #b9d9e2; }
+
+#iba-office-my-commands h2, #iba-office-my-commands h3 { color: #edfaff; }
+#iba-office-my-commands ul { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(210px,100%),1fr)); gap: 8px; }
+#iba-office-my-commands li { border: 1px solid #2d546c; border-radius: 8px; padding: 9px; }
+#iba-office-my-commands li button { width: 100%; min-height: 38px; text-align: left; }
+#iba-office-my-commands .iba-command-parameters label { display: grid; gap: 6px; margin-bottom: 12px; }
+#iba-office-my-commands .iba-command-parameters input,
+#iba-office-my-commands .iba-command-parameters select { padding: 8px; color: #edfaff; background: #122b3d; border: 1px solid #4b7c91; border-radius: 7px; }
+#iba-office-my-commands .iba-command-parameters[hidden] { display: none; }

@@ -1,3 +1,7 @@
+18.0.0 patch 301 - 06-Dec-2026
+1. Ask IRIS to open My invoice tasks, SRV Done receipts, or In Process returns.
+2. My commands runs actions from buttons and asks for any required PO, vendor, or other detail.
+
 18.0.0 patch 300 - 06-Dec-2026
 1. The invoice task PDF preview fills the right pane and has Fit page and Fit width controls.
 2. My invoice tasks now has a full-width launcher at the top of the AI Office Tasks panel.
