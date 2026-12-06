@@ -1094,7 +1094,7 @@ const XU = (x, z, ry = 0) => new Xf().at(x, LMZ, z, ry);
 const XY = (x, y, z, ry = 0) => new Xf().at(x, y, z, ry);
 const LOFT_PIECES = { groundSlab: null, roof: null, info: null, screen: null, orb: null };
 let loftLiftCab = null, loftLiftDoors = [], loftDoorOpen = 0, loftLiftButton;
-const loftFacades = [], loftTravelHits = [];
+const loftFacades = [], loftTravelHits = [], loftViewWalls = [], loftViewSlabs = [];
 let loftPantryDoor, loftPrivateDoor, loftReceptionDoor, loftEntryDoors = [];
 const LOFT_ENTRY_X = -2.5; // p283 (martin): real sliding glass front doors in the facade, in front of Reception
 const loftFurniture = { '-1': [], 0: [], 1: [], 2: [] };
@@ -1126,7 +1126,12 @@ function loftLiftLanding(floor) {
 let loftFloorDialog;
 const basementBounds = { left: -13, right: 14, back: -8, front: 7 };
 const privateLift = { x: 13.15, z: -5.95, platform: null };
-let basementRoom = null;
+let basementRoom = null, viewingBasementLastFrame = false;
+function loftBasementInView() {
+  const position = currentLoftPosition();
+  return !!basementRoom && loftBasementAllowed() && !!position && position.y < -.3 &&
+    (position.floor === -1 || loftTrip?.floor === -1);
+}
 const basementWalls = [];
 const loftInfoX = -7.0, loftInfoZ = 5.4, loftInfoRy = PI / 2; // p328 (martin): by the left-wing column between the stairs and Reception, facing across to the Warehouse / Logistics cubicles
 let loftPosition = null, loftTrip = null, loftWalking = false, loftLiftY = 0;
@@ -1148,8 +1153,30 @@ function loftSlabWithLiftOpening(y, depth, mat, rim = 0) {
 }
 function lbox(w, h, d, mat, x, y, z, ry = 0, r = 0) { XY(x, y, z, ry).box(w, h, d, mat, 0, 0, 0, r); }
 // glass partition with black frames, along x (z fixed) or along z (x fixed)
-function lglass(a, b, y0, y1, step = 1.25, material = M.glass) { if (y0 === 0 || y0 === LMZ) recordLoftWall(a, b, y0); glassSeg(a, b, material, y0, y1, step, .1); }
-function lwall(a, b, y0, h, mat = M.white, th = .14) { if (y0 === 0 || y0 === LMZ) recordLoftWall(a, b, y0); const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); XY((a[0] + b[0]) / 2, y0, (a[1] + b[1]) / 2, -Math.atan2(dz, dx)).box(L, h, th, mat); }
+function loftViewWall(a, b, bottom, top, draw) {
+  if (geometryBatches !== STATIC) return draw();
+  loftViewWalls.push({ a, b, bottom, top, group: intoGroup(draw) });
+}
+function lglass(a, b, y0, y1, step = 1.25, material = M.glass) {
+  if (y0 === 0 || y0 === LMZ) recordLoftWall(a, b, y0);
+  loftViewWall(a, b, y0, y1, () => glassSeg(a, b, material, y0, y1, step, .1));
+}
+function lwall(a, b, y0, h, mat = M.white, th = .14) {
+  if (y0 === 0 || y0 === LMZ) recordLoftWall(a, b, y0);
+  const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
+  loftViewWall(a, b, y0, y0 + h, () =>
+    XY((a[0] + b[0]) / 2, y0, (a[1] + b[1]) / 2, -Math.atan2(dz, dx)).box(length, h, th, mat));
+}
+function loftWallBlocksView(a, b, bottom, top, eye, target) {
+  const dx = target.x - eye.x, dz = target.z - eye.z;
+  const wx = b[0] - a[0], wz = b[1] - a[1];
+  const cross = dx * wz - dz * wx;
+  if (Math.abs(cross) < .0001) return false;
+  const ax = a[0] - eye.x, az = a[1] - eye.z;
+  const t = (ax * wz - az * wx) / cross, u = (ax * dz - az * dx) / cross;
+  const y = THREE.MathUtils.lerp(eye.y, target.y, t);
+  return t >= 0 && t < .99 && u >= 0 && u <= 1 && y >= bottom && y <= top;
+}
 function loftDoor(a, b, y0, y1, at = .5, solid = false, glass = M.glass) {
   const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const half = Math.min(.58, length * .3) / length;
@@ -1262,7 +1289,17 @@ function buildLoftShell() {
     }
   }
   // mezzanine slab (L): back strip z -10..-3.5 full width, left wing x -15..-8 z -3.5..10
-  const slab = (x0, z0, x1, z1) => { const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; lbox(w, .3, d, M.loftWall, cx, LMZ - .3, cz); lbox(w, .012, d, M.loftTile, cx, LMZ, cz); lbox(w, .012, d, M.oakFloor, cx, LMZ - .312, cz); };
+  const slab = (x0, z0, x1, z1) => {
+    const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    const group = intoGroup(() => {
+      lbox(w, .3, d, M.loftWall, cx, LMZ - .3, cz);
+      lbox(w, .012, d, M.loftTile, cx, LMZ, cz);
+      lbox(w, .012, d, M.oakFloor, cx, LMZ - .312, cz);
+    });
+    loftViewSlabs.push({
+      group, bounds: new THREE.Box3(V(x0, LMZ - .312, z0), V(x1, LMZ + .012, z1))
+    });
+  };
   slab(LX0, LZ0, LX1, LME); slab(LX0, LME, LLW, LZ1);
   lbox(23, .3, .05, M.loftBlack, (LLW + LX1) / 2, LMZ - .3, LME); lbox(.05, .3, 13.5, M.loftBlack, LLW, LMZ - .3, (LME + LZ1) / 2);
   // dark tinted glass balustrade with a black cap
@@ -1832,7 +1869,9 @@ function furnishLoft() {
   if (loftBasementAllowed()) {
     const { x, z } = privateLift;
     privateLift.platform = intoGroup(() => {
-      lbox(1.05, .037, 1.05, M.oakFloor, x, .021, z);
+      lbox(1.05, .037, 1.05, M.loftBlack, x, .024, z);
+      lbox(.26, .009, .035, M.led, x, .063, z + .37);
+      lbox(.26, .009, .035, M.led, x, .063, z - .37);
       for (const side of [-1, 1]) {
         lbox(1.1, .015, .022, M.loftSteel, x, .052, z + side * .54);
         lbox(.022, .015, 1.1, M.loftSteel, x + side * .54, .052, z);
@@ -2919,9 +2958,9 @@ function setWalkingView(on) {
 function goView(key) {
   if (walkingView) setWalkingView(false);
   const floor = LOFT ? currentLoftPosition()?.floor : 0;
-  if (floor === -1) key = 'basement';
+  if (floor === -1 || loftBasementInView()) key = 'basement';
   else if (floor === 2) key = 'rooftop';
-  let v; if (key === 'basement' && loftBasementAllowed() && floor === -1) v = { t: [innerWidth > 1000 ? 5 : 1,-2.6,-.5], c: [13,25,29] };
+  let v; if (key === 'basement' && loftBasementAllowed() && (floor === -1 || loftBasementInView())) v = { t: [innerWidth > 1000 ? 5 : 1,-2.6,-.5], c: [13,25,29] };
   else if (key === 'rooftop') v = { t: [0,loftStops[2].y,0], c: [10,loftStops[2].y+25,28] };
   else if (key === 'all') v = defaultView(); else if (key === 'info') v = LOFT ? { t: [loftInfoX, 1.4, loftInfoZ], c: [loftInfoX + 4.6, 3.8, loftInfoZ + 1.8] } : { t: [0, .6, HZ], c: [0, 8, HZ + 9] }; else v = roomView(roomById(key));
   fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: V(...v.t), c1: V(...v.c), k: 0 };
@@ -2982,6 +3021,10 @@ function currentLoftPosition() {
 function routeLoft(from, x, z, floor) {
   if (!loftCanWalk(x, z, floor)) return null;
   return walkRoute(from.x, from.z, [[x, z]], (wx, wz) => loftCanWalk(wx, wz, floor));
+}
+function openPrivateLift() {
+  if (currentLoftPosition()?.floor !== 0 || !loftBasementAllowed() || loftTrip) return;
+  showFixtureActions(['Take private lift to basement'], () => startLoftTrip('private lift'));
 }
 function openLoftLift() {
   const from = currentLoftPosition(), office = document.getElementById('iba-office');
@@ -3982,6 +4025,15 @@ function buildRoomLabels() {
   ROOMLAB.forEach((l) => l.d.remove()); ROOMLAB.length = 0;
   const back = {}; Object.keys(ROOMMAP).forEach((k) => (back[ROOMMAP[k]] = k));
   for (const r of ROOMS) { if (r.hide) continue; const ar = (G.rooms || []).find((q) => q.id === back[r.id]); const d = document.createElement('div'); d.className = 'lab'; d.textContent = LOFT || r.id === 'spare' ? r.name : ar?.name || r.chip || r.name; labelsEl.appendChild(d); ROOMLAB.push({ d, pos: V(r.cx, (r.lv ? LMZ : 0) + 3.1, r.cz), id: back[r.id] }); }
+  if (LOFT && privateLift.platform && loftBasementAllowed()) {
+    const hatch = document.createElement('button');
+    hatch.type = 'button';
+    hatch.className = 'lab iba-real-info';
+    hatch.textContent = 'Private lift';
+    hatch.addEventListener('click', openPrivateLift);
+    labelsEl.appendChild(hatch);
+    ROOMLAB.push({ d: hatch, pos: V(privateLift.x, .16, privateLift.z), privateHatch: true });
+  }
   const irisTarget = document.createElement('button');
   irisTarget.type = 'button'; irisTarget.className = 'iba-real-iris-target';
   irisTarget.setAttribute('aria-label', 'Open IRIS');
@@ -4001,10 +4053,16 @@ function buildRoomLabels() {
 }
 function updateLabs() {
   const w = canvas.clientWidth, h = canvas.clientHeight, dist = camera.position.distanceTo(controls.target);
-  const viewingFloor = LOFT ? currentLoftPosition()?.floor : 0;
+  const viewingFloor = LOFT ? (loftBasementInView() ? -1 : currentLoftPosition()?.floor) : 0;
   const upOnly = LOFT && controls.target.y > 2; // p276: looking at the upper floor: hide ground floor names (they show through the floor)
   const put = (d, v) => { if ((LOFT && (viewingFloor === -1 ? v.y >= -.15 : v.y < -.15)) || (viewingFloor === 2 && v.y < LHT) || (upOnly && v.y < LMZ - .4)) { d.hidden = true; return false; } v.project(camera); if (v.z > 1 || v.x < -1.2 || v.x > 1.2 || v.y < -1.2 || v.y > 1.2) { d.hidden = true; return false; } d.hidden = false; d.style.left = ((v.x + 1) / 2 * w) + 'px'; d.style.top = ((1 - v.y) / 2 * h) + 'px'; return true; };
-  for (const l of ROOMLAB) put(l.d, _w.copy(l.pos));
+  for (const l of ROOMLAB) {
+    const avatar = l.privateHatch && currentLoftPosition();
+    if (l.privateHatch && (!loftBasementAllowed() || avatar?.floor !== 0 ||
+        Math.hypot(avatar.x - privateLift.x, avatar.z - privateLift.z) > 4 || loftTrip)) {
+      l.d.hidden = true;
+    } else put(l.d, _w.copy(l.pos));
+  }
   CABS3.forEach((c) => { if (c.always || c.n > 0) put(c.lab, _w.copy(c.pos)); else c.lab.hidden = true; });
   ACT.forEach((a, ap) => { const p = a.p; if (ap.hidden) { a.lab.hidden = true; if (a.bub) a.bub.hidden = true; return; }
     p.root.getWorldPosition(_w); const sitting = a.mode === 'seat'; _w.y += p.cute ? (sitting ? 1.5 : 1.45) : sitting ? 1.55 : 1.95; const y0 = _w.y;
@@ -4087,7 +4145,7 @@ function onPick(e, wheel = false) {
   if (!h) return false; const u = h.object.userData;
   if (u.arcade && !wheel) { openLoftArcade(u.arcade); return true; }
   if (u.loftTravel && !wheel) {
-    if (u.loftTravel === 'private lift') showFixtureActions(['Take private lift to basement'], () => startLoftTrip('private lift'));
+    if (u.loftTravel === 'private lift') openPrivateLift();
     else startLoftTrip(u.loftTravel);
     return true;
   }
@@ -4339,6 +4397,26 @@ async function start(host, state, onP) {
   const v = defaultView(); camera.position.set(...v.c); controls.target.set(...v.t); controls.update();
   new ResizeObserver(resize).observe(canvas); resize();
 }
+const loftSightRay = new THREE.Ray(), loftSightPoint = new THREE.Vector3(), loftSightTarget = new THREE.Vector3();
+function updateLoftCutaway(floor) {
+  const position = currentLoftPosition();
+  const focus = position ? loftSightTarget.set(position.x, position.y + 1.25, position.z) : controls.target;
+  const eye = camera.position, distance = eye.distanceTo(focus);
+  const close = distance < 10 && (floor === 0 || floor === 1);
+  loftSightRay.origin.copy(eye);
+  loftSightRay.direction.subVectors(focus, eye).normalize();
+  for (const { group, bounds } of loftViewSlabs) {
+    const hit = close && floor === 0 && loftSightRay.intersectBox(bounds, loftSightPoint);
+    group.visible = !hit || eye.distanceTo(hit) >= distance;
+  }
+  for (const { group, a, b, bottom, top } of loftViewWalls) {
+    group.visible = !close || !loftWallBlocksView(a, b, bottom, top, eye, focus);
+  }
+  for (const { glass, blinds, a, b } of loftFacades) {
+    glass.visible = !close || !loftWallBlocksView(a, b, 0, LHT, eye, focus);
+    for (const blind of blinds) blind.visible = glass.visible;
+  }
+}
 function frame(t, state) {
   if (quality === 'performance' && last && t - last < 30) return;
   FPS = FPS * .9 + (last && t > last ? 1000 / (t - last) : 0) * .1; G = state; const dt = last ? Math.min(Math.max(0, (t - last) / 1000), .05) : .016; last = t; tAcc += dt;
@@ -4375,19 +4453,8 @@ function frame(t, state) {
     }
     const distance = camera.position.distanceTo(controls.target);
     LOFT_PIECES.roof.visible = floor === 2 || (!walkingView && distance > 62);
-    for (const { glass, blinds, a, b, normal } of loftFacades) {
-      const outside = (camera.position.x - a[0]) * normal[0] + (camera.position.z - a[1]) * normal[1];
-      const targetOutside = (controls.target.x - a[0]) * normal[0] + (controls.target.z - a[1]) * normal[1];
-      const crosses = outside > 0 && targetOutside < 0;
-      const fraction = crosses ? outside / (outside - targetOutside) : 0;
-      const hitY = THREE.MathUtils.lerp(camera.position.y, controls.target.y, fraction);
-      const axis = normal[0] ? 'z' : 'x', index = normal[0] ? 1 : 0;
-      const hit = THREE.MathUtils.lerp(camera.position[axis], controls.target[axis], fraction);
-      glass.visible = !(distance < 9 && crosses && hitY >= 0 && hitY < LHT && hit >= a[index] && hit <= b[index]);
-      for (const blind of blinds) {
-        blind.scale.y = THREE.MathUtils.damp(blind.scale.y, loftBlindsDown ? .62 : .02, 8, dt); // p283: lowered part-way, like martin's photo
-        blind.visible = glass.visible;
-      }
+    for (const { blinds } of loftFacades) {
+      for (const blind of blinds) blind.scale.y = THREE.MathUtils.damp(blind.scale.y, loftBlindsDown ? .62 : .02, 8, dt);
     }
     if (M.loftSlats && loftFacades[0]) M.loftSlats.map.repeat.y = 57 * loftFacades[0].blinds[0].scale.y; // slats keep their 6 cm size
     if (loftLiftCab) {
@@ -4411,8 +4478,18 @@ function frame(t, state) {
   for (let i = 0; i < people.length; i++) { const p = people[i]; if (p.pose !== 'walk' && p.pose !== 'stand' && p.root.visible && ((Math.floor(tAcc * 10) + i) % 3 === 0)) pose(p, p.pose, tAcc * .6 + i * 1.7); }
   if (robot) stepInformationRobot(tAcc);
   if (walkingView) followMyAvatar(dt); else controls.update();
-  const inBasement = !!basementRoom && loftBasementAllowed() &&
-    (currentLoftPosition()?.floor === -1 || (loftTrip?.floor === -1 && loftPosition?.y < -.3));
+  if (LOFT) updateLoftCutaway(currentLoftPosition()?.floor);
+  const inBasement = LOFT && loftBasementInView();
+  if (inBasement && !viewingBasementLastFrame && !walkingView) {
+    goView('basement');
+    if (fly) {
+      camera.position.copy(fly.c1);
+      controls.target.copy(fly.t1);
+      fly = null;
+      controls.update();
+    }
+  }
+  viewingBasementLastFrame = inBasement;
   if (basementRoom) basementRoom.visible = inBasement;
   if (inBasement) {
     for (const { group, facesCamera } of basementWalls) group.visible = !facesCamera(camera.position);

@@ -1,3 +1,8 @@
+18.0.0 patch 337 - 06-Dec-2026
+1. The Loft switches to the separate basement scene and labels as the lift descends below ground.
+2. Close Loft views hide walls and mezzanine slabs obstructing the camera sightline to your avatar.
+3. Irwin can identify the private lift beside Iron Man by its dark hatch, lit strips and nearby Private lift label.
+
 18.0.0 patch 336 - 06-Dec-2026
 1. IRIS invoice results use the full available height above the search bar with one scroll area.
 
