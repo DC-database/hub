@@ -93,6 +93,9 @@ const CSS = `
 #iba-oinfo .oi-detail-header{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
 #iba-oinfo .oi-po-sum{display:flex;gap:0;margin-left:auto;align-self:center;border:1px solid #324b5a;border-radius:8px;background:#101a26} /* p364: PO totals beside the close button */
 #iba-oinfo .oi-po-sum[hidden]{display:none}
+#iba-oinfo .oi-po-site{margin-left:auto;align-self:center;color:#cfe3ee;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34ch}
+#iba-oinfo .oi-po-site[hidden]{display:none}
+#iba-oinfo .oi-po-site:not([hidden])+.oi-po-sum{margin-left:0}
 #iba-oinfo .oi-po-sum>span{display:flex;flex-direction:column;padding:3px 12px;line-height:1.25;white-space:nowrap}
 #iba-oinfo .oi-po-sum>span+span{border-left:1px solid #324b5a}
 #iba-oinfo .oi-po-sum small{font-size:9.5px;letter-spacing:.05em;color:#9fb8c8}
@@ -407,10 +410,18 @@ function paint() {
   left.scrollTop = 0;
 }
 // p364 (martin): PO VALUE / INVOICED / BALANCE on the header line, next to the close button
-const PO_SUM = '<span class="oi-po-sum" hidden><span><small>PO VALUE</small><b></b></span><span><small>INVOICED</small><b></b></span><span><small>BALANCE</small><b></b></span></span>';
+const PO_SUM = '<span class="oi-po-site" hidden></span><span class="oi-po-sum" hidden><span><small>PO VALUE</small><b></b></span><span><small>INVOICED</small><b></b></span><span><small>BALANCE</small><b></b></span></span>';
 const poSums = new Map();
+function poSite(po) { // p368 (martin): "Site 175 · Project name" as plain text before the totals
+  let p = null; try { p = (0, eval)('typeof allPOData !== "undefined" && allPOData ? allPOData : null')?.[po] || null; } catch (_) {}
+  const row = (typeof curList === 'function' ? curList() : []).find((r) => String(r.po) === po) || { po };
+  const id = String((p && p['Project ID']) || info(row).site || '').trim(), name = String((p && p['Project Name']) || '').trim();
+  return [id ? 'Site ' + id.replace(/^Site\s+/i, '') : '', name && name !== id ? name : ''].filter(Boolean).join(' · ');
+}
 async function poSum(po) {
   po = String(po || '').trim();
+  const site = el && el.querySelector('.oi-header-detail .oi-po-site');
+  if (site) { try { site.textContent = poSite(po); } catch (_) { site.textContent = ''; } site.hidden = !site.textContent; }
   const box = () => el && el.querySelector('.oi-header-detail .oi-po-sum');
   if (!/^\d+$/.test(po) || !window.ibaTrack || !box()) return;
   let data = poSums.get(po);
