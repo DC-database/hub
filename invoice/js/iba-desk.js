@@ -97,14 +97,6 @@
         const name = t.kind === 'invoice' && String(t.srvName || fullOf(t)?.srvName || '').trim();
         return name ? '<button type="button" class="ibd-copy" data-copysrv="' + esc(name) + '">Copy SRV name</button>' : '';
     }
-    function accountsBtns(t, i) {
-        if (!isSuper() || t.kind !== 'invoice' || !window.ibaAccountsFlow) return '';
-        const status = norm(t.status);
-        const button = (action, label) => `<button type="button" data-accounts="${action}" data-i="${i}">${label}</button>`;
-        let html = status === 'in process' ? button('ceo', 'CEO Approval') : '';
-        if (window.ibaAccountsFlow.canSend(status)) html += button('choose', 'For Accounts');
-        return html;
-    }
     function copyText(v, btn) {
         const done = () => { if (btn) { const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = o; }, 1200); } toast('Copied <b>' + esc(v) + '</b>'); };
         const old = () => { const a = document.createElement('textarea'); a.value = v; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (_) {} a.remove(); done(); };
@@ -165,7 +157,7 @@
             const q = esc(JSON.stringify({ key: t.key || '', po: t.po || '', ref: t.ref || '', kind: t.kind || '', status: t.status || '', vendor: t.vendor || '', at: t.at || 0 }));
             acts = '<button type="button" class="iba-ai-mini iba-ai-act is-srv" data-task-act="srv" data-task="' + q + '">SRV Done</button>' + acts;
         }
-        return '<li class="ibd-card" data-i="' + i + '">' + head(t) + '<div class="ibd-acts">' + pdfBtns(t, i) + copyInvBtn(t) + copySrvBtn(t) + acts + accountsBtns(t, i) + '<button type="button" data-open="' + i + '">Open</button></div><div class="ibd-note"></div></li>';
+        return '<li class="ibd-card" data-i="' + i + '">' + head(t) + '<div class="ibd-acts">' + pdfBtns(t, i) + copyInvBtn(t) + copySrvBtn(t) + acts + '<button type="button" data-open="' + i + '">Open</button></div><div class="ibd-note"></div></li>';
     }
     function section(id, title, n, inner, foot, cls) {
         return '<section class="ibd-grp' + (cls ? ' ' + cls : '') + '" data-grp="' + id + '"><header><h3>' + title + '</h3><span class="ibd-n">' + n + '</span></header><ul>' + inner + '</ul>' + (foot || '') + '</section>';
@@ -298,25 +290,6 @@
         const d = b.dataset;
         if (d.copyinv) return copyText(d.copyinv, b);
         if (d.copysrv) return copyText(d.copysrv, b);
-        if (d.accounts) {
-            const task = S.tasks[Number(d.i)], card = b.closest('.ibd-card');
-            if (!task || !card || !isSuper()) return;
-            if (d.accounts === 'choose') {
-                cardNote(card, `<button type="button" data-accounts="wait" data-i="${Number(d.i)}">Wait for SRV PDF</button> <button type="button" data-accounts="nil" data-i="${Number(d.i)}">NIL — no scan</button>`, 'ask');
-                return;
-            }
-            if (d.accounts === 'nil' && !confirm('No SRV scan is required. Move this invoice straight to With Accounts?')) return;
-            if (d.accounts === 'ceo' && !confirm('Send this invoice for CEO Approval?')) return;
-            b.disabled = true;
-            try {
-                const status = await window.ibaAccountsFlow.action({ ...task, ...(fullOf(task) || {}) }, d.accounts);
-                if (status === 'For Accounts') { task.status = status; paint(); }
-                else { S.tasks.splice(Number(d.i), 1); paint(); }
-                toast('Saved · ' + esc(status));
-                setTimeout(() => load(true), 1200);
-            } catch (error) { b.disabled = false; cardNote(card, esc(error.message), 'error'); }
-            return;
-        }
         if (d.d === 'close') return close();
         if (d.d === 'refresh') { S.done = {}; return load(true); }
         if (d.d === 'iris') {

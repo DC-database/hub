@@ -1,3 +1,8 @@
+18.0.0 patch 348 - 07-Dec-2026
+1. My Invoice Tasks has a For Accounts tab and uses F for the Accounts choices. A and Space retain their approval and status shortcuts.
+2. For Accounts waits for the generated SRV PDF. NIL sends the invoice or Summary Note directly to With Accounts. Review and start the same SRV scan batch from My Invoice Tasks, Other Actions or Sami's bot card.
+Files: index.html, js/iba-office-boot.js, js/iba-office.js, js/iba-desk.js, js/iba-accounts-flow.js, PATCH.txt.
+
 18.0.0 patch 347 - 07-Dec-2026
 1. My Desk adds CEO Approval and For Accounts. For Accounts waits for the exact SRV PDF; NIL moves the same invoice straight to With Accounts.
 2. My Desk copies SRV names and copies the eight Under Review and With Accounts columns directly into Excel.

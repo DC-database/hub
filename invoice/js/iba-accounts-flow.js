@@ -62,7 +62,7 @@
     if (target === CEO && !assignee) throw new Error('The CEO Approval assignee could not be found.');
     const srv = options.nil ? 'NIL' : target === WAITING ? makeSrv(po, old) : clean(old.srvName);
     if (target === WAITING && !srv) throw new Error('The generated SRV name is missing a site, invoice ID, or Summary Note vendor.');
-    if (target === WAITING && oldStatus === norm(WAITING)) return true;
+    if (target === WAITING && oldStatus === norm(WAITING)) return old;
     const at = Date.now(), date = qatarDate(at), by = user().Name;
     const historyKey = ref.child('history').push().key;
     const updates = { status: target, remarks: target, attention: assignee, approvalReturnOpen: false,
@@ -84,7 +84,7 @@
     } catch (_) {}
     try { updateLocalInvoiceCache(po, key, updates); } catch (error) { console.warn('[Accounts] saved copy', error); }
     try { await syncLookup(job, saved); } catch (error) { console.warn('[Accounts] saved; task index will retry', error); }
-    return true;
+    return saved;
   }
 
   let scanning = false;
@@ -120,9 +120,9 @@
     const po = clean(task.originalPO || task.po);
     const key = clean(task.originalKey || task.invoiceKey || task.key);
     const target = mode === 'ceo' ? CEO : mode === 'nil' ? ACCOUNTS : WAITING;
-    await apply(po, key, target, { nil: mode === 'nil' });
+    const saved = await apply(po, key, target, { nil: mode === 'nil' });
     refresh();
-    return target;
+    return saved;
   }
   window.ibaAccountsFlow = { action, canSend };
 })();
