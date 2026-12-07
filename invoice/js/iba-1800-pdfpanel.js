@@ -280,7 +280,7 @@ async function drawIrisPages(me, bytes, where) {
   const task = window.pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false, worker: pdfWorker() });
   let observer, resizeObserver, generation = 0, page = 1, live = true;
   let mode = 'book', touchStart, fit = 'page';
-  const taskPane = !!me.host?.closest('#iba-office-invoice-tasks');
+  const taskPane = !!me.host?.closest('#iba-office-invoice-tasks, #iba-oinfo .oi-preview');
   const renders = new Set();
   try { if (localStorage.getItem('iba-iris-pdf-mode') === 'scroll') mode = 'scroll'; } catch (_) {}
   const stop = () => {

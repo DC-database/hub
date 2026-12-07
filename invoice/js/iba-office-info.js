@@ -36,9 +36,9 @@ const APPROVAL_ST = /^(for approval|ceo approval|approved|rejected)$/i;
 const ME_ST = /^(under review|for accounts)$/i;
 
 const CSS = `
-#iba-oinfo{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(5,8,14,.28)}
+#iba-oinfo{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:13px;box-sizing:border-box;background:rgba(5,8,14,.28)}
 #iba-oinfo[hidden]{display:none}
-#iba-oinfo .oi-win{width:min(1060px,100%);max-height:min(720px,100%);display:flex;flex-direction:column;background:rgba(22,28,44,.93);color:#EEF2FA;border:1px solid rgba(255,255,255,.14);border-radius:18px;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.55);font:14px/1.45 Inter,"Segoe UI",Arial,sans-serif;animation:oiIn .22s ease-out both}
+#iba-oinfo .oi-win{width:100%;height:100%;min-height:0;display:flex;flex-direction:column;box-sizing:border-box;background:rgba(8,23,35,.94);color:#EDFaff;border:1px solid #4b9cab;border-radius:16px;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.55);font:14px/1.45 Inter,"Segoe UI",Arial,sans-serif;animation:oiIn .22s ease-out both}
 @keyframes oiIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
 #iba-oinfo .oi-head{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.12);background:linear-gradient(180deg,rgba(224,176,79,.14),transparent)}
 #iba-oinfo .oi-bot{width:46px;height:46px;border-radius:50%;background:#F5F5F7;display:grid;place-items:center;flex:none;box-shadow:0 0 0 3px rgba(224,176,79,.55)}
@@ -59,13 +59,14 @@ const CSS = `
 #iba-oinfo .oi-win > .oi-scope{margin:10px 14px 0}
 #iba-oinfo .oi-scope button[aria-pressed=true]{background:#E0B04F;color:#1B2030;border-color:#E0B04F}
 #iba-oinfo form[hidden]{display:none}
-#iba-oinfo .oi-po-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
-#iba-oinfo .oi-preview{min-width:0;display:grid;gap:8px}
+#iba-oinfo .oi-po-layout{min-width:0;align-items:stretch}
+#iba-oinfo .oi-lst,#iba-oinfo .oi-preview{min-width:0}
+#iba-oinfo .oi-lst > .oi-list,#iba-oinfo .oi-g > ul{overflow:auto;min-height:0}
 #iba-oinfo .oi-preview .oi-acts{justify-content:flex-start}
 #iba-oinfo .oi-acts [aria-pressed=true]{background:#E0B04F;color:#1B2030}
-#iba-oinfo .oi-paper{min-width:0;min-height:200px}
+#iba-oinfo .oi-paper{min-width:0}
 #iba-oinfo[data-stage=iris]{background:rgba(7,10,14,.86);backdrop-filter:blur(5px);align-items:center}
-#iba-oinfo[data-stage=iris] .oi-win{background:transparent;border:0;box-shadow:none;max-height:100%}
+#iba-oinfo[data-stage=iris] .oi-win{background:transparent;border:0;box-shadow:none;justify-content:center}
 #iba-oinfo[data-stage=iris] .oi-head{background:none;border:0;justify-content:center;position:relative}
 #iba-oinfo[data-stage=iris] .oi-head .oi-t{position:absolute;left:0;top:10px}
 #iba-oinfo[data-stage=iris] .oi-t span,#iba-oinfo[data-stage=iris] .oi-bot{display:none}
@@ -75,12 +76,17 @@ const CSS = `
 #iba-oinfo[data-stage=iris] .oi-status{text-align:center;color:#bee8f5}
 #iba-oinfo[data-stage=iris] form,#iba-oinfo[data-stage=iris] .oi-scope,#iba-oinfo[data-stage=iris] .oi-vend{width:min(580px,100%);align-self:center;box-sizing:border-box;justify-content:center}
 #iba-oinfo[data-stage=iris] form input{border-color:#3bafbf}
-#iba-oinfo[data-stage=iris] .oi-body{border:0}
+#iba-oinfo[data-stage=iris] .oi-body{border:0;flex:0 1 auto}
 #iba-oinfo[data-stage=iris] .oi-folders{width:min(760px,100%);margin:0 auto;grid-template-columns:repeat(auto-fit,minmax(150px,230px))}
 #iba-oinfo[data-stage=iris] .oi-fold{height:105px;box-sizing:border-box;background:#203043;color:var(--oi-folder-color,#d2edf5);border:1px solid var(--oi-folder-color,#527889)}
 #iba-oinfo[data-stage=iris] .oi-fold::before{background:var(--oi-folder-color,#527889)}
 #iba-oinfo[data-stage=iris] .oi-go{background:#101820;color:#eff8ff;border:1px solid #3f697a}
 #iba-oinfo[data-stage=detail] .oi-orb,#iba-oinfo[data-stage=detail] .oi-win > .oi-scope,#iba-oinfo[data-stage=detail] .oi-win > form,#iba-oinfo[data-stage=detail] .oi-win > .oi-vend{display:none}
+#iba-oinfo[data-stage=detail] .oi-head{background:none;padding:8px 14px}
+#iba-oinfo[data-stage=detail] .oi-head .oi-bot,#iba-oinfo[data-stage=detail] .oi-status,#iba-oinfo .oi-docs:empty{display:none}
+#iba-oinfo[data-stage=detail] .oi-left{overflow:hidden;gap:10px}
+#iba-oinfo .oi-detail-header{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
+#iba-oinfo .oi-detail-header h3{margin:0;font-size:14px}
 #iba-oinfo .oi-result-tabs{display:flex;flex-wrap:wrap;gap:6px}
 #iba-oinfo .oi-result-tabs button{color:#dcf5ff;background:#141d2a;border:1px solid #3f697a;border-radius:8px;padding:6px 10px;cursor:pointer}
 #iba-oinfo .oi-result-tabs button[aria-pressed=true]{border:2px solid var(--oi-folder-color,#9ce6f3);background:#29394f}
@@ -89,7 +95,7 @@ const CSS = `
 @media(max-width:520px){#iba-oinfo[data-stage=iris] .oi-head .oi-t{display:none}#iba-oinfo[data-stage=iris] .oi-orb{width:132px;height:132px}}
 #iba-oinfo .oi-entry[aria-pressed=true]{background:rgba(224,176,79,.18);border-color:#E0B04F}
 #iba-oinfo .oi-entry{border:0;background:none;color:inherit;padding:3px 5px;border-radius:5px;text-align:left;cursor:pointer;font:inherit}
-@media(max-width:760px){#iba-oinfo .oi-po-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){#iba-oinfo .oi-po-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(125px,.7fr) minmax(190px,1fr);overflow:auto}}
 #iba-oinfo .oi-material{list-style:none;padding:0;margin:10px 0}
 #iba-oinfo .oi-material li{padding:8px 0;border-bottom:1px solid rgba(255,255,255,.15)}
 #iba-oinfo .oi-go{border:0;border-radius:11px;background:#E0B04F;color:#1B2030;font:800 13px Inter,sans-serif;padding:0 18px;cursor:pointer}
@@ -352,13 +358,11 @@ function paint() {
   if (selected) {
     const title = selected.name;
     if (st.po) {
-      left.innerHTML = `<button type="button" class="oi-folder-back oi-result-back" data-po-back aria-label="${exactPoSearch() ? 'Back to status folders' : 'Back to PO folders'}">‹ Back</button>
-        <nav class="oi-result-tabs" aria-label="${exactPoSearch() ? 'Statuses for this PO' : 'POs in this status'}">${resultTabs(selected, groups)}</nav>
-        <h3>PO ${esc(st.po)} · ${esc(info(curList()[0] || { po: st.po }).vendor || title)}</h3>
-        <div class="oi-po-layout"><div class="oi-lst"></div><section class="oi-preview" aria-label="PDF preview"><div class="oi-acts oi-docs"></div><div class="oi-paper"><p class="oi-none">Select an invoice to preview its PDFs.</p></div></section></div>`;
+      left.innerHTML = `<nav class="oi-result-tabs" aria-label="${exactPoSearch() ? 'Statuses for this PO' : 'POs in this status'}">${resultTabs(selected, groups)}</nav>
+        <div class="oi-detail-header"><button type="button" class="oi-folder-back oi-result-back" data-po-back aria-label="${exactPoSearch() ? 'Back to status folders' : 'Back to PO folders'}">‹ Back</button>
+        <h3>PO ${esc(st.po)} · ${esc(info(curList()[0] || { po: st.po }).vendor || title)}</h3></div>
+        <div class="oi-po-layout iba-invtask-layout"><section class="oi-lst iba-invtask-work" aria-label="Invoice entries"></section><section class="oi-preview iba-invtask-preview" aria-label="PDF preview"><div class="oi-acts oi-docs"></div><div class="oi-paper iba-invtask-paper">Select an invoice to preview.</div></section></div>`;
       paintList('');
-      const first = curList().findIndex(row => !row.job);
-      if (first >= 0) selectEntry(first);
     } else {
       const pos = groupPos(selected.rows);
       setStatus(`<b>${esc(title)}</b> · ${selected.rows.length} invoices in ${pos.length} PO${pos.length === 1 ? '' : 's'}.`);
@@ -440,16 +444,14 @@ function paintList(filter) {
 function selectEntry(index) {
   const row = curList()[index], controls = el.querySelector('.oi-docs');
   if (!row || !controls) return;
-  const changed = st.entry !== row;
-  if (st.entry !== row) {
-    window.ibaPdfPanel?.close();
-    st.entry = row;
-    el.querySelector('.oi-paper').innerHTML = '<p class="oi-none">Choose INV PDF or SRV PDF.</p>';
-  }
+  if (st.entry === row && el.querySelector('.oi-paper #iba-pdfp:not([hidden])')) return;
+  window.ibaPdfPanel?.close();
+  st.entry = row;
+  el.querySelector('.oi-paper').innerHTML = '<p class="oi-none">Choose INV PDF or SRV PDF.</p>';
   for (const button of el.querySelectorAll('[data-select]')) button.setAttribute('aria-pressed', String(+button.dataset.select === index));
-  controls.innerHTML = [['INV', hasName(row.invName)], ['SRV', hasName(row.srvName)], ['LPO', !!row.po]]
+  controls.innerHTML = [['INV', hasName(row.invName)], ['SRV', hasName(row.srvName)]]
     .map(([kind, available]) => `<button type="button" class="pdf" data-pv="${kind}" data-i="${index}" aria-pressed="false"${available ? '' : ' disabled'}>${kind} PDF</button>`).join('');
-  if (changed && hasName(row.invName)) controls.querySelector('[data-pv="INV"]')?.click();
+  if (hasName(row.invName)) controls.querySelector('[data-pv="INV"]')?.click();
 }
 
 // ---------------------------------------------------------------- requests (js/iba-asks.js)
@@ -577,8 +579,8 @@ function paintGuestFolders(selected, poIndex = null) {
   } else if (poIndex !== null && folder.pos?.includes(poIndex)) {
     const po = gPos[poIndex];
     left.innerHTML = `<button type="button" class="oi-folder-back" data-g-folder="${esc(folder.id)}">‹ Back to PO folders</button><h3>PO ${esc(po.po)} · ${esc(po.vendor || '')}</h3>
-      <div class="oi-po-layout"><div class="oi-g"><ul>${po.items.map((item, i) => `<li><div><button type="button" data-g-select="${poIndex}:${i}"${item.kind === 'invoice' ? '' : ' disabled'}>${esc(item.invoice_no || item.label || item.status || 'New entry')}</button><small>${esc([item.status, item.with ? 'with ' + item.with : '', item.value ? 'QAR ' + item.value : ''].filter(Boolean).join(' · '))}</small></div></li>`).join('')}</ul></div>
-      <section class="oi-preview" aria-label="PDF preview"><div class="oi-acts oi-docs"></div><div class="oi-paper"><p class="oi-none">Select an invoice to preview its PDFs.</p></div></section></div>`;
+      <div class="oi-po-layout iba-invtask-layout"><div class="oi-g iba-invtask-work"><ul>${po.items.map((item, i) => `<li><div><button type="button" data-g-select="${poIndex}:${i}"${item.kind === 'invoice' ? '' : ' disabled'}>${esc(item.invoice_no || item.label || item.status || 'New entry')}</button><small>${esc([item.status, item.with ? 'with ' + item.with : '', item.value ? 'QAR ' + item.value : ''].filter(Boolean).join(' · '))}</small></div></li>`).join('')}</ul></div>
+      <section class="oi-preview iba-invtask-preview" aria-label="PDF preview"><div class="oi-acts oi-docs"></div><div class="oi-paper iba-invtask-paper">Select an invoice to preview.</div></section></div>`;
   } else if (folder.pos) {
     left.innerHTML = `<button type="button" class="oi-folder-back" data-g-folder="">‹ Back to departments</button><h3>${esc(folder.name)}</h3><div class="oi-folders">${folder.pos.map((i) => `<button type="button" class="oi-fold" data-g-po="${i}" data-g-dept="${esc(folder.id)}" style="background:${folder.col}"><b>PO ${esc(gPos[i].po)}</b><small>${esc(gPos[i].vendor || '')}</small></button>`).join('')}</div>`;
   } else {
@@ -640,7 +642,7 @@ async function guestSearch(q) {
 }
 function guestDocumentButtons(item, poIndex, itemIndex) {
   const key = poIndex + ':' + itemIndex;
-  return [['INV', hasName(item.invName)], ['SRV', hasName(item.srvName)], ['LPO', true]].map(([kind, available]) =>
+  return [['INV', hasName(item.invName)], ['SRV', hasName(item.srvName)]].map(([kind, available]) =>
     '<button type="button" data-g-pdf="' + key + '" data-g-kind="' + kind + '"' +
     (available ? '' : ' disabled title="No scan available"') + '>' + kind + '</button>'
   ).join('');

@@ -987,15 +987,15 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
   #iba-office-invoice-tasks button { min-height: 38px; }
 }
 
-#iba-office-invoice-tasks .iba-invtask-paper:has(#iba-pdfp:not([hidden])) { overflow: hidden; }
-#iba-office-invoice-tasks .iba-invtask-paper #iba-pdfp.is-embedded { height: 100%; }
-#iba-office-invoice-tasks #iba-pdfp .iba-iris-pagebar { flex-wrap: wrap; }
-#iba-office-invoice-tasks #iba-pdfp .iba-iris-pdf-pages { flex: 0 0 auto; }
-#iba-office-invoice-tasks #iba-pdfp .iba-iris-pdf-pages[data-fit="page"] > div {
+:is(#iba-office-invoice-tasks, #iba-oinfo) .iba-invtask-paper:has(#iba-pdfp:not([hidden])) { overflow: hidden; }
+:is(#iba-office-invoice-tasks, #iba-oinfo) .iba-invtask-paper #iba-pdfp.is-embedded { height: 100%; }
+:is(#iba-office-invoice-tasks, #iba-oinfo) #iba-pdfp .iba-iris-pagebar { flex-wrap: wrap; }
+:is(#iba-office-invoice-tasks, #iba-oinfo) #iba-pdfp .iba-iris-pdf-pages { flex: 0 0 auto; }
+:is(#iba-office-invoice-tasks, #iba-oinfo) #iba-pdfp .iba-iris-pdf-pages[data-fit="page"] > div {
   width: min(100%, calc(var(--iba-task-fit-height) * var(--iris-page-ratio, .707)));
 }
-#iba-office-invoice-tasks #iba-pdfp .iba-iris-pdf-pages[data-fit="width"] > div { width: 100%; }
-#iba-office-invoice-tasks #iba-pdfp .iba-iris-pdf-pages canvas { display: block; width: 100%; height: auto; zoom: var(--pdf-preview-zoom, 1); }
+:is(#iba-office-invoice-tasks, #iba-oinfo) #iba-pdfp .iba-iris-pdf-pages[data-fit="width"] > div { width: 100%; }
+:is(#iba-office-invoice-tasks, #iba-oinfo) #iba-pdfp .iba-iris-pdf-pages canvas { display: block; width: 100%; height: auto; zoom: var(--pdf-preview-zoom, 1); }
 
 #iba-office .iba-off-invoice-launch {
   display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center;
