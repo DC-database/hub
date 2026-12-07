@@ -1214,13 +1214,13 @@ function retroCabinet(xf, k) {
 function airHockeyTable(xf, y, group) {
   const L = 2.2, Wd = 1.2, H = .8;
   loftObstacle(xf, L + .2, Wd + .2);
-  const top = cnv(1024, 560, (c, w, h) => { c.fillStyle = '#e9f3fb'; c.fillRect(0, 0, w, h);
-    c.fillStyle = '#c9dbe8'; for (let x = 12; x < w; x += 22) for (let z = 12; z < h; z += 22) c.fillRect(x, z, 2.5, 2.5); // air holes
+  const drawTop = (bg = '#e9f3fb', holes = '#c9dbe8') => cnv(1024, 560, (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h);
+    c.fillStyle = holes; for (let x = 12; x < w; x += 22) for (let z = 12; z < h; z += 22) c.fillRect(x, z, 2.5, 2.5); // air holes
     c.strokeStyle = '#d6264a'; c.lineWidth = 8; c.beginPath(); c.moveTo(w / 2, 0); c.lineTo(w / 2, h); c.stroke();
     c.beginPath(); c.arc(w / 2, h / 2, 90, 0, 7); c.stroke();
     c.strokeStyle = '#1f5fd6'; for (const x of [w * .28, w * .72]) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }
     for (const [x, d] of [[0, 1], [w, -1]]) { c.beginPath(); c.arc(x, h / 2, 130, d > 0 ? -PI / 2 : PI / 2, d > 0 ? PI / 2 : PI * 1.5); c.stroke(); } });
-  const surf = std({ map: tex(top), roughness: .25, metalness: .05 });
+  const surf = std({ map: tex(drawTop()), roughness: .25, metalness: .05 });
   const rail = std({ color: 0x15161c, roughness: .4 });
   const neonA = new THREE.MeshBasicMaterial({ color: 0x3ff0ff, toneMapped: false }), neonB = new THREE.MeshBasicMaterial({ color: 0xff3fd8, toneMapped: false });
   xf.box(L + .1, .55, Wd + .1, std({ color: 0x1b1d2a, roughness: .5 }), 0, .2, 0, .02);
@@ -1233,7 +1233,8 @@ function airHockeyTable(xf, y, group) {
   xf.box(L, .03, .05, neonA, 0, .2, Wd / 2 + .055); xf.box(L, .03, .05, neonB, 0, .2, -Wd / 2 - .055); // under-glow
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) xf.box(.1, .22, .1, rail, sx * (L / 2 - .1), 0, sz * (Wd / 2 - .1));
   // score display on a post at the side
-  const hockey = { kind: 'hockey', room: group, origin: V(0, y, 0), L, W: Wd, H };
+  const hockey = { kind: 'hockey', room: group, origin: V(0, y, 0), L, W: Wd, H,
+    setTop(bg, holes) { const old = surf.map; surf.map = tex(drawTop(bg, holes)); surf.needsUpdate = true; old?.dispose?.(); } }; // p366: table colour (Air hockey setup)
   const hit = new THREE.Mesh(new THREE.BoxGeometry(L + .3, 1.1, Wd + .3), new THREE.MeshBasicMaterial({ visible: false }));
   hit.position.set(0, y + .55, 0); hit.userData.arcade = hockey; loftArcadeHits.push(hit); scene.add(hit);
   window.ibaOfficeArcade?.attachHockey?.(hockey, arcadeCtx());
@@ -1859,6 +1860,7 @@ function arcadeCtx() {
     office: () => document.getElementById('iba-office'),
     canvasRect: () => canvas.getBoundingClientRect(),
     hideMe(on) { arcadeHideMe = !!on; },
+    characterView() { if (!LOFT || !currentLoftPosition()) return; clearWalkingKeys(); setWalkingView(true); }, // p366: closing a game (Close or Esc) goes back to your character
     hideOpponent(key) { arcadeHiddenOpponent = key; },
     pose(key, v) { if (v) arcadePoses.set(key, v); else arcadePoses.delete(key); },
     standAt(x, z) { if (loftPosition && loftPosition.floor === -1 && !loftTrip) { interaction = null; loftPosition = { ...loftPosition, x, z }; } },
@@ -4513,6 +4515,14 @@ function updateLabs() {
 }
 // camera follows the app's "My office" / "Whole office" (and the room you click)
 let lastView = '';
+// p366 (martin): the My office button (next to Character actions) is a toggle: in = behind your desk, out = back to the view you had (your character)
+let myRoomBack = null;
+window.addEventListener('iba-office-focus-me', () => {
+  if (loftRoomFocus && myRoomBack) { const back = myRoomBack; myRoomBack = null; loftRoomFocus = false; controls.minDistance = 6;
+    if (back.walking) setWalkingView(true); else fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: back.t, c1: back.c, k: 0 };
+  } else { myRoomBack = { walking: walkingView, c: camera.position.clone(), t: controls.target.clone() }; lastView = ''; }
+});
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && loftRoomFocus && myRoomBack && !document.querySelector('dialog[open]') && !document.getElementById('iba-oinfo')?.checkVisibility?.()) window.dispatchEvent(new Event('iba-office-focus-me')); }); // Esc leaves My office too
 function followApp() {
   const k = (G.zoom || 0) > .5 ? 'room:' + G.currentRoom : 'all'; if (k === lastView) return; lastView = k;
   if (k === 'all') goView('all'); else { const r = roomById(ROOMMAP[G.currentRoom]); if (r) goView(r.id); }

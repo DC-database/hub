@@ -389,6 +389,7 @@ const CSS = `
 #iba-arcade2 .hk-setup{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);width:min(420px,calc(100% - 32px));padding:20px;box-sizing:border-box;text-align:center;background:#0d1620f5;border:1px solid #49768a;border-radius:14px;box-shadow:0 16px 60px #0009}
 #iba-arcade2 .hk-setup h2{margin:0;font-size:23px}
 #iba-arcade2 .hk-target{display:flex;justify-content:center;align-items:center;gap:10px;margin:14px 0}
+#iba-arcade2 .hk-look{display:flex;justify-content:center;gap:14px;margin:-4px 0 14px}#iba-arcade2 .hk-look label{display:flex;align-items:center;gap:6px}
 #iba-arcade2 .hk-demo{position:relative;width:108px;height:126px;margin:12px auto;background:linear-gradient(transparent 49%,#526f82 49% 51%,transparent 51%),#152c3a;border:2px solid #526f82;border-radius:9px}
 #iba-arcade2 .hk-demo::before,#iba-arcade2 .hk-demo::after{content:'';position:absolute;left:35%;width:30%;height:3px;background:#ff83e8;box-shadow:0 0 7px #ff83e8}
 #iba-arcade2 .hk-demo::before{top:-2px}
@@ -548,6 +549,7 @@ function open(cab, c) {
     dialog.remove(); dialog = null; active = null; ctx.hideMe?.(false);
     ctx.camera.fov = cab.savedFov || ctx.camera.fov; ctx.camera.updateProjectionMatrix();
     if (cab.savedMin != null) ctx.controls.minDistance = cab.savedMin;
+    ctx.characterView?.();
   };
   // camera: standing at the machine, looking down the ramp at the hoop
   cab.savedFov = ctx.camera.fov;
@@ -569,6 +571,17 @@ function open(cab, c) {
 const hockeys = [];
 const PUCK_R = .04, PAD_R = .065, GOAL_HALF = .2;
 const HOCKEY_TARGETS = [3, 5, 7, 10, 15];
+// p366 (martin): pick the table and puck colours; kept on this PC (default: white table, black puck)
+const HK_TABLES = { White: ['#e9f3fb', '#c9dbe8'], Black: ['#15171d', '#2b2f3a'], Blue: ['#1d4fa8', '#2f66c6'], Red: ['#a3202e', '#c03444'], Green: ['#1e7448', '#2b8f5d'], Purple: ['#4a2a8a', '#5f3ca8'] };
+const HK_PUCKS = { Black: [0x121316, 0x000000, 0x3c4048], Red: [0xff2a2a, 0x550000, 0x801e24], Yellow: [0xffd21f, 0x4a3a00, 0x9a7a10], Green: [0x2ee86e, 0x0a4a20, 0x1a7a40], Blue: [0x2a7dff, 0x0a2a66, 0x1a4a9a], White: [0xf4f6fa, 0x202020, 0x9aa0aa] };
+const HK_LOOK_KEY = 'iba-hockey-look-v1';
+function hkLook() { let v = {}; try { v = JSON.parse(localStorage.getItem(HK_LOOK_KEY) || '{}') || {}; } catch (_) {} return { table: HK_TABLES[v.table] ? v.table : 'White', puck: HK_PUCKS[v.puck] ? v.puck : 'Black' }; }
+function hkApplyLook(h, look = hkLook()) {
+  if (h.setTop) h.setTop(...HK_TABLES[look.table]);
+  const [c, e, ring] = HK_PUCKS[look.puck], m = h.puck?.material;
+  if (m) { m.color.setHex(c); m.emissive.setHex(e); m.emissiveIntensity = e ? .6 : 0; m.roughness = look.puck === 'Black' ? .55 : .35; }
+  h.puck?.children[0]?.material?.color.setHex(ring);
+}
 const DEFAULT_HOCKEY_TARGET = 10;
 let hk = null; // the open game
 function attachHockey(h, c) {
@@ -586,6 +599,7 @@ function attachHockey(h, c) {
   const puckRing = new T.Mesh(new T.TorusGeometry(PUCK_R - .007, .001, 6, 28), new T.MeshStandardMaterial({ color: 0x801e24, roughness: .76 }));
   puckRing.rotation.x = Math.PI / 2; puckRing.position.y = .006; h.puck.add(puckRing);
   h.me = mallet(0x1fb8ff); h.cpu = mallet(0xff3fd8);
+  hkApplyLook(h);
   h.y = y;
   h.s = { px: 0, pz: 0, vx: 0, vz: 0, mx: h.L / 2 - .2, mz: 0, mvx: 0, mvz: 0, cx: -h.L / 2 + .2, cz: 0, cvx: 0, cvz: 0, tx: h.L / 2 - .2, tz: 0, me: 0, iris: 0, state: 'idle', serveAt: 0, wait: 0 };
   // LED score board on a post at the IRIS end
@@ -789,7 +803,9 @@ function openHockey(h) {
     '<div class="hk-demo" role="img" aria-label="Move the blue mallet with your pointer or finger to hit the puck into the far goal."><span class="hk-demo-pad opponent"></span><span class="hk-demo-pad"></span><span class="hk-demo-puck"></span><span class="hk-demo-cursor" aria-hidden="true">↖</span></div>' +
     '<label class="hk-target">Points to win <select>' +
     HOCKEY_TARGETS.map((points) => `<option value="${points}"${points === h.winAt ? ' selected' : ''}>${points}</option>`).join('') +
-    '</select></label><button type="button" data-iris>Play Iris</button> <button type="button" data-challenge>Challenge a user</button><form hidden><label for="hk-opponent">People online</label><select id="hk-opponent" required></select><button type="submit">Send challenge</button></form><p class="hk-notice" role="status"></p></section>' +
+    '</select></label>' +
+    (() => { const look = hkLook(), opts = (list, on) => Object.keys(list).map((k) => `<option${k === on ? ' selected' : ''}>${k}</option>`).join(''); return `<div class="hk-look"><label>Table <select data-hk-table>${opts(HK_TABLES, look.table)}</select></label><label>Puck <select data-hk-puck>${opts(HK_PUCKS, look.puck)}</select></label></div>`; })() +
+    '<button type="button" data-iris>Play Iris</button> <button type="button" data-challenge>Challenge a user</button><form hidden><label for="hk-opponent">People online</label><select id="hk-opponent" required></select><button type="submit">Send challenge</button></form><p class="hk-notice" role="status"></p></section>' +
     '<div class="a2-bar"><button type="button" data-new hidden>Rematch</button><button type="button" data-close>Close</button></div>';
   office.append(dialog);
   const play = dialog.querySelector('.a2-play');
@@ -809,6 +825,8 @@ function openHockey(h) {
   };
   const setup = dialog.querySelector('.hk-setup'), form = setup.querySelector('form'), select = form.querySelector('select'), notice = setup.querySelector('.hk-notice');
   setup.querySelector('.hk-target select').onchange = (event) => { h.winAt = Number(event.target.value); hockeyHud(); };
+  const lookChange = () => { const look = { table: setup.querySelector('[data-hk-table]').value, puck: setup.querySelector('[data-hk-puck]').value }; try { localStorage.setItem(HK_LOOK_KEY, JSON.stringify(look)); } catch (_) {} hkApplyLook(h, look); };
+  setup.querySelectorAll('[data-hk-table],[data-hk-puck]').forEach((sel) => { sel.onchange = lookChange; });
   setup.querySelector('[data-iris]').onclick = () => { setup.hidden = true; ac()?.resume?.(); startHockey(h); };
   setup.querySelector('[data-challenge]').onclick = () => {
     const net = window.ibaOfficeNet;
@@ -830,7 +848,7 @@ function openHockey(h) {
   };
   dialog.querySelector('[data-close]').onclick = () => dialog.close();
   const resize = () => hockeyCam(h);
-  dialog.onclose = () => { document.getElementById('iba-office')?.classList.remove('iba-hockey-on'); window.removeEventListener('resize', resize); clearTimeout(h.standT); netLeave(h); dialog.remove(); dialog = null; hk = null; ctx.hideMe?.(false); ctx.camera.clearViewOffset(); ctx.camera.fov = h.savedFov || ctx.camera.fov; ctx.camera.updateProjectionMatrix(); if (h.savedMin != null) ctx.controls.minDistance = h.savedMin; };
+  dialog.onclose = () => { document.getElementById('iba-office')?.classList.remove('iba-hockey-on'); window.removeEventListener('resize', resize); clearTimeout(h.standT); netLeave(h); dialog.remove(); dialog = null; hk = null; ctx.hideMe?.(false); ctx.camera.clearViewOffset(); ctx.camera.fov = h.savedFov || ctx.camera.fov; ctx.camera.updateProjectionMatrix(); if (h.savedMin != null) ctx.controls.minDistance = h.savedMin; ctx.characterView?.(); };
   h.savedFov = ctx.camera.fov; h.savedMin = ctx.controls.minDistance; ctx.controls.minDistance = .3;
   ctx.camera.fov = 60; ctx.camera.updateProjectionMatrix();
   h.flip = false; placeHockey(h); hockeyCam(h); ctx.hideMe?.(true); window.addEventListener('resize', resize);

@@ -64,6 +64,7 @@ root.innerHTML = `
       <div class="iba-off-profile-slot"></div>
       <div class="iba-off-profile-actions">
         <button type="button" class="iba-off-sm" data-act="mydesk">My Desk</button>
+        <button type="button" class="iba-off-icon iba-off-myroom" data-act="myroom" aria-label="Go to my office" title="My office: view from behind your desk"><i class="fa-solid fa-door-open" aria-hidden="true"></i></button>
         <button type="button" class="iba-off-icon iba-off-away" data-act="away" aria-label="Character actions" title="Character actions"><i class="fa-solid fa-person-running" aria-hidden="true"></i></button>
         <button type="button" class="iba-off-icon iba-off-settings-toggle" aria-label="Office settings" title="Office settings" aria-expanded="false" aria-controls="iba-off-profile-settings"><i class="fa-solid fa-gear" aria-hidden="true"></i></button>
         <button type="button" class="iba-off-icon iba-off-panel-close" data-act="close" aria-label="Close Office" title="Close Office"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
@@ -4245,6 +4246,7 @@ root.addEventListener('click', (e) => {
   else if (act === 'zin') zoom = Math.min(1, zoom + .25);
   else if (act === 'zout') zoom = Math.max(0, zoom - .25);
   else if (act === 'me' || act === 'all') { zoom = act === 'me' ? 1 : 0; try { localStorage.setItem(START_KEY, act); } catch (_) {} log(act === 'me' ? 'Opens on your office from now on.' : 'Opens on the whole office from now on.'); }
+  else if (act === 'myroom') { zoom = 1; window.dispatchEvent(new Event('iba-office-focus-me')); } // p366: camera to your own office, every press
   else if (act === 'mydesk') openMyDesk();
   else if (act === 'iris') window.ibaOfficeOpenIris();
   else if (act === 'refresh') { if (GUEST) loadMyWork(false); else loadData().then(botsReport); }

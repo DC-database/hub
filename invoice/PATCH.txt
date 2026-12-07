@@ -1,3 +1,10 @@
+18.0.0 patch 366 - 07-Dec-2026
+1. My office button (door icon) next to Character actions: press it to see your office from behind your desk, facing the door. Press it again, or Esc, to go back to the view you had.
+2. Closing a game (Close or Esc), basketball or air hockey, goes back to your character view (Walking-in).
+3. Air hockey setup: choose the Table colour (White, Black, Blue, Red, Green, Purple) and the Puck colour (Black, Red, Yellow, Green, Blue, White). The puck is black by default. Your choice is kept on this PC.
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office.js, js/iba-office-real.js, js/iba-office-arcade.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 365 - 07-Dec-2026
 1. IBA Information: a PO's invoices are listed by invoice serial, the last invoice on top and INV-01 at the bottom. New entries that have no serial yet stay at the top.
 IRIS note: Loft office (new).
