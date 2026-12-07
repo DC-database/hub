@@ -1124,12 +1124,13 @@ function showList(title, note, list, recent, side) {
 }
 function renderRows(q) {
   const { list, recent } = popState || { list: [] }; const t = norm(q); let pick;
-  if (t) pick = list.filter((r) => { const pi = poInfo(r.po, r); return [r.po, r.invNumber, r.key, pi.vendor, pi.site, r.site_name, r.attention, r.status, r.invValue].some((v) => norm(v).includes(t)); });
+  if (t) pick = list.filter((r) => { const pi = poInfo(r.po, r); return [r.po, r.invNumber, r.key, pi.vendor, pi.site, r.site_name, r.attention, r.enteredBy, r.status, r.invValue].some((v) => norm(v).includes(t)); });
   else pick = recent ? list.filter(isNew) : list;
+  const byCol = list.some((r) => r.enteredBy != null); // p370: Reception lists show who entered the entry
   const MAX = 150; const shown = pick.slice(0, MAX); popShown = shown;
   Q('.iba-off-cnt').textContent = (t ? `${pick.length} found in ${list.length}` : recent ? `${pick.length} changed today or yesterday · ${list.length} in this cabinet · type to search them all` : `${list.length} in total`) + (pick.length > MAX ? ` · showing the newest ${MAX}` : '');
-  Q('.iba-off-rows').innerHTML = shown.length ? `<table><thead><tr><th>PO</th><th>Invoice</th><th>Vendor</th><th>Site</th><th>Value</th><th>Status</th><th>Attention</th><th></th></tr></thead><tbody>${shown.map((r) => { const pi = poInfo(r.po, r);
-    return `<tr><td><b>${esc(r.po)}</b></td><td>${esc(r.invNumber || r.key)}</td><td>${esc(pi.vendor || '')}</td><td>${esc(pi.site)}</td><td class="n">${esc(money(r.invValue))}</td><td><span class="iba-off-st">${esc(r.status || '')}</span></td><td>${esc(r.attention || '')}</td><td class="iba-off-acts">${r.receptionHistory ? esc(r.releaseDate || (r.timestamp ? new Date(r.timestamp).toLocaleDateString("en-GB", { timeZone: "Asia/Qatar" }) : "")) : `${pdfBtns(r, shown.indexOf(r))}<button type="button" class="iba-off-open" data-po="${esc(r.po)}">Open</button>`}</td></tr>`; }).join('')}</tbody></table>`
+  Q('.iba-off-rows').innerHTML = shown.length ? `<table><thead><tr><th>PO</th><th>Invoice</th><th>Vendor</th><th>Site</th><th>Value</th><th>Status</th>${byCol ? '<th>Entered by</th>' : ''}<th>Attention</th><th></th></tr></thead><tbody>${shown.map((r) => { const pi = poInfo(r.po, r);
+    return `<tr><td><b>${esc(r.po)}</b></td><td>${esc(r.invNumber || r.key)}</td><td>${esc(pi.vendor || '')}</td><td>${esc(pi.site)}</td><td class="n">${esc(money(r.invValue))}</td><td><span class="iba-off-st">${esc(r.status || '')}</span></td>${byCol ? `<td><b>${esc(r.enteredBy || '—')}</b></td>` : ''}<td>${esc(r.job ? (r.job.attention || '') : r.attention || '')}</td><td class="iba-off-acts">${r.receptionHistory ? esc(r.releaseDate || (r.timestamp ? new Date(r.timestamp).toLocaleDateString("en-GB", { timeZone: "Asia/Qatar" }) : "")) : `${pdfBtns(r, shown.indexOf(r))}<button type="button" class="iba-off-open" data-po="${esc(r.po)}">Open</button>`}</td></tr>`; }).join('')}</tbody></table>`
     : `<div class="iba-off-empty">${t ? 'Nothing found.' : recent ? 'Nothing changed today or yesterday. Type above to search the whole cabinet.' : 'Nothing here right now.'}</div>`;
 }
 // p165 (martin): INV / SRV / LPO in every cabinet list, same PDF panel as the info robot (js/iba-1800-pdfpanel.js)
@@ -1255,8 +1256,8 @@ function openRecords(po) {
 async function openHafizDrawer(button) {
   if (GUEST || !isSuperNow() || button?.disabled) return;
   if (button) button.disabled = true;
-  const isHafizInvoice = job => job && job.for === 'Invoice' && !job.archived &&
-    /(?:^|[^a-z])hafiz(?:$|[^a-z])/i.test(String(job.enteredBy || ''));
+  // p370 (martin): not only Hafiz enters at Reception now - the drawer lists every WorkDesk invoice entry, with who entered it
+  const isHafizInvoice = job => job && job.for === 'Invoice' && !job.archived;
   try {
     let jobs = await window.ibaJobsFromPocketWhere?.(isHafizInvoice);
     if (!jobs) {
@@ -1268,11 +1269,11 @@ async function openHafizDrawer(button) {
     const received = Object.entries(jobs).filter(([, job]) => isHafizInvoice(job)).map(([key, job]) => ({
       po: String(job.po || '').trim(), key, invNumber: job.ref || '', invValue: job.amount || '',
       status: job.convertedToInvoice ? 'Converted to Invoice' : job.remarks || job.status || 'New Entry',
-      attention: job.attention || '', site_name: job.site || '', vendor_name: job.vendorName || job.vendor || '',
+      attention: job.attention || '', enteredBy: job.enteredBy || '', site_name: job.site || '', vendor_name: job.vendorName || job.vendor || '',
       timestamp: Number(job.timestamp) || 0, releaseDate: job.jobRecordDateEntered || job.dateEntered || job.date || '', receptionHistory: true
     })).sort((a, b) => dateOf(b) - dateOf(a));
-    showList('Reception · Hafiz drawer',
-      received.length ? 'Invoice entries recorded by Hafiz, newest first. Search by PO, invoice, vendor or status.' : 'No invoice entries recorded by Hafiz were found.',
+    showList('Reception · Drawer',
+      received.length ? 'Invoice entries recorded at Reception (WorkDesk New Entry), newest first, with who entered each one. Search by PO, invoice, vendor, status or name.' : 'No Reception invoice entries were found.',
       received, false);
     const back = document.createElement('button');
     back.type = 'button'; back.className = 'iba-off-sm'; back.textContent = 'Back to Reception';
@@ -1293,10 +1294,10 @@ function openCab(c) {
   }
   if (c.tray) return openTray();
   if (c.jobs) {
-    showList(c.title, 'Reception entries waiting to become invoices. Open the Hafiz drawer to see invoice entries he recorded.', cabRows(c), false);
+    showList(c.title, 'Reception entries waiting to become invoices, with who entered each one. Open the Drawer to see all Reception invoice entries.', cabRows(c), false);
     if (isSuperNow()) {
       const drawer = document.createElement('button');
-      drawer.type = 'button'; drawer.className = 'iba-off-sm'; drawer.textContent = 'Hafiz drawer';
+      drawer.type = 'button'; drawer.className = 'iba-off-sm'; drawer.textContent = 'Drawer';
       drawer.addEventListener('click', () => openHafizDrawer(drawer));
       Q('.iba-off-popb').prepend(drawer);
     }
@@ -2703,7 +2704,7 @@ async function searchReceptionRecords(matches, phrase) {
 
   const inbound = job => !job.archived && !job.convertedToInvoice &&
     /^(?:invoice|ipc)(?:\b|$)/i.test(String(job.for || '')) &&
-    /(?:hafiz|reception)/i.test([job.enteredBy, job.attention].filter(Boolean).join(' '));
+    !!String(job.enteredBy || '').trim(); // p370: anyone who enters at Reception (was Hafiz only)
   try {
     let saved = await window.ibaJobsFromPocketWhere(job => !!job && inbound(job) && (!exact || String(job.po) === exact));
     if (!saved && exact && mainDb()) {
@@ -4306,7 +4307,7 @@ async function loadJobs() {
     jobRows = list.filter((j) => j && j.key && j.source === 'job_entry').map((j) => {
       const po = String(j.po || '').trim().toUpperCase();
       return { po, key: j.key, job: j, invNumber: j.ref || '', invValue: j.amount || '', status: jobUnsure[j.key] ? 'Needs you: ' + jobUnsure[j.key] : 'New Entry',
-        attention: j.enteredBy || '', site_name: j.site || '', vendor_name: j.vendorName || j.vendor || '', timestamp: Number(j.timestamp) || 0, releaseDate: j.date || '' };
+        attention: j.enteredBy || '', enteredBy: j.enteredBy || '', site_name: j.site || '', vendor_name: j.vendorName || j.vendor || '', timestamp: Number(j.timestamp) || 0, releaseDate: j.date || '' };
     }).sort((a, b) => dateOf(b) - dateOf(a));
   } catch (e) { console.warn('Office: reception list failed', e); }
 }

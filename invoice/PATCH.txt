@@ -1,3 +1,10 @@
+18.0.0 patch 370 - 07-Dec-2026
+1. Reception (not only Hafiz enters now): the Reception cabinet list shows an "Entered by" column with who made each WorkDesk New Entry; Attention shows the real attention. Search also finds the name.
+2. The Hafiz drawer is now the Reception Drawer: every WorkDesk invoice entry, whoever entered it, with an Entered by column.
+3. IRIS search and IBA Information include Reception entries made by anyone (was Hafiz / Reception only); IBA Information rows say "entered by <name>".
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office.js, js/iba-office-info.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 369 - 07-Dec-2026
 1. IBA Information: the site and project name on the top line are bold golden yellow.
 IRIS note: none (look only).
