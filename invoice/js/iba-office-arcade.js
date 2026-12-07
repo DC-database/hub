@@ -562,8 +562,14 @@ function attachHockey(h, c) {
   const y = h.origin.y + h.H;
   const mk = (geo, color, emissive) => { const m = new T.Mesh(geo, new T.MeshStandardMaterial({ color, roughness: .35, metalness: .1, emissive: emissive || 0, emissiveIntensity: emissive ? .6 : 0 })); m.castShadow = true; h.room.add(m); return m; };
   const mallet = (color) => { const g = new T.Group(); const base = new T.Mesh(new T.CylinderGeometry(PAD_R, PAD_R, .022, 28), new T.MeshStandardMaterial({ color, roughness: .3, emissive: color, emissiveIntensity: .25 }));
-    const knob = new T.Mesh(new T.CylinderGeometry(.02, .024, .055, 16), new T.MeshStandardMaterial({ color, roughness: .3 })); base.position.y = .011; knob.position.y = .05; g.add(base, knob); h.room.add(g); return g; };
+    const knob = new T.Mesh(new T.CylinderGeometry(.02, .024, .055, 16), new T.MeshStandardMaterial({ color, roughness: .3 }));
+    const felt = new T.Mesh(new T.CylinderGeometry(PAD_R, PAD_R, .004, 28), new T.MeshStandardMaterial({ color: 0x23374b, roughness: .95 }));
+    const rim = new T.Mesh(new T.TorusGeometry(PAD_R - .004, .002, 8, 28), base.material);
+    rim.rotation.x = Math.PI / 2; rim.position.y = .022;
+    felt.position.y = .002; base.position.y = .013; knob.position.y = .05; g.add(felt, base, rim, knob); h.room.add(g); return g; };
   h.puck = mk(new T.CylinderGeometry(PUCK_R, PUCK_R, .012, 28), 0xff2a2a, 0x550000);
+  const puckRing = new T.Mesh(new T.TorusGeometry(PUCK_R - .007, .001, 6, 28), new T.MeshStandardMaterial({ color: 0x801e24, roughness: .76 }));
+  puckRing.rotation.x = Math.PI / 2; puckRing.position.y = .006; h.puck.add(puckRing);
   h.me = mallet(0x1fb8ff); h.cpu = mallet(0xff3fd8);
   // martin: while playing, only a hand on each paddle (no bodies in the way)
   h.myHand = makeHand(0x1fb8ff, 0xe0ac8a); h.cpuHand = makeHand(0xff3fd8, 0xbfc7d2); h.me.add(h.myHand); h.cpu.add(h.cpuHand); h.cpuHand.rotation.y = Math.PI;
@@ -631,6 +637,7 @@ function hockeyCam(h) {
 }
 function hockeyServe(h, toward) {
   const s = h.s; s.px = toward > 0 ? .25 : -.25; s.pz = 0; s.vx = 0; s.vz = 0; s.state = 'play';
+  h.irisSwing = false;
 }
 function paddleHit(s, px, pz, pvx, pvz) {
   const dx = s.px - px, dz = s.pz - pz, d = Math.hypot(dx, dz), min = PUCK_R + PAD_R;
@@ -664,7 +671,15 @@ function tickHockey(h, dt) {
     else {
       const defend = s.px > 0 || s.vx > .3;
       let tx = defend ? -L2 + .18 : Math.min(-PAD_R - .02, s.px - .06), tz = defend ? Math.max(-.22, Math.min(.22, s.pz * .6)) : s.pz;
-      if (!defend && s.px < -.05 && Math.hypot(s.vx, s.vz) < 1.2) { tx = s.px - .12; tz = s.pz; } // strike a slow puck
+      if (s.state === 'play' && !defend && s.px < -.05 && Math.hypot(s.vx, s.vz) < 1.2) {
+        // Get behind the puck, then follow through. Near the back rail, play it off the rail.
+        const direction = s.px - .12 < -L2 + PAD_R ? -1 : 1;
+        const setupX = s.px - direction * .12;
+        const setupZ = Math.max(-W2 + PAD_R, Math.min(W2 - PAD_R, s.pz));
+        if (Math.hypot(s.cx - setupX, s.cz - setupZ) < .018) h.irisSwing = true;
+        tx = h.irisSwing ? s.px + direction * .12 : setupX;
+        tz = setupZ;
+      } else h.irisSwing = false;
       movePaddle(s, 'c', tx, tz, 2.6, k, -L2 + PAD_R, -PAD_R - .02, h);
     }
     if (s.state !== 'play') continue;
@@ -680,7 +695,7 @@ function tickHockey(h, dt) {
     }
     if (s.state !== 'play') continue;
     if (paddleHit(s, s.mx, s.mz, s.mvx, s.mvz)) tock(.8);
-    if (paddleHit(s, s.cx, s.cz, s.cvx, s.cvz)) tock(.8);
+    if (paddleHit(s, s.cx, s.cz, s.cvx, s.cvz)) { h.irisSwing = false; tock(.8); }
   }
   placeHockey(h);
 }

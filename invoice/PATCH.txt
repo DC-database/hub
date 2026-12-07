@@ -1,3 +1,6 @@
+18.0.0 patch 358 - 07-Dec-2026
+1. Iris now follows through with the paddle and returns the puck after you score in air hockey.
+
 18.0.0 patch 357 - 07-Dec-2026
 1. Air hockey starts with Play Iris or Challenge a user. First to 10 wins and the final score stays visible until a rematch.
 2. The selected active user receives an invitation. Accepting takes them down the main lift to the challenged table. The challenge grants basement access on the invitation day until 6:00 PM Qatar time and can be sent starting at 8:00 AM.
