@@ -140,9 +140,22 @@ function start(name) {
 }
 function line(a) { return `PO ${esc(a.po)}${a.inv ? ' · ' + esc(a.inv) : ''}${a.status ? ' · ' + esc(a.status) : ''}`; }
 function sub(a) { return [a.vendor, a.site ? 'site ' + a.site : '', a.value ? 'QAR ' + a.value : ''].filter(Boolean).map(esc).join(' · '); }
+// p361 (martin): an air hockey challenge reaches people online in chat even when their office is closed.
+// Play opens the office; the invitation there then takes them down to the table. Older than 20 min = skipped.
+const GAME = 'Air hockey challenge';
 function showCard(a) {
   css(); let c = document.getElementById('iba-ask-card');
   if (!c) { c = document.createElement('div'); c.id = 'iba-ask-card'; c.setAttribute('role', 'alertdialog'); document.body.appendChild(c); c.addEventListener('click', cardClick); }
+  if (a.status === GAME) {
+    if (Date.now() - Number(a.at || 0) > 20 * 60000) { markSeen(a.id); answer(a.id, 'done'); return; }
+    shownCard = a.id;
+    c.innerHTML = `<div class="w" aria-live="assertive"><div class="t"><i>🕹️</i><div><b>${esc(a.from)} challenges you to air hockey</b><small>${esc(ampm(a.at))}</small></div></div>
+    <div class="d">The office opens and the main lift takes you down to the basement game room. Access ends at 6:00 PM.</div>
+    <div class="a"><button type="button" data-game-no="${esc(a.id)}">No thanks</button><button type="button" class="y" data-game-yes="${esc(a.id)}">Play</button></div></div>`;
+    c.hidden = false; startRing(false);
+    setTimeout(() => { const y = c.querySelector('.y'); if (y) try { y.focus(); } catch (_) {} }, 50);
+    return;
+  }
   shownCard = a.id; const now = a.kind === 'now';
   c.innerHTML = `<div class="w${now ? ' now' : ''}" aria-live="assertive"><div class="t"><i>🔔</i><div><b>${esc(a.from)} asks: ${now ? 'Do this now' : 'Reminder'}</b><small>${esc(ampm(a.at))}</small></div></div>
     <div class="d"><b>${line(a)}</b><br><small>${sub(a)}</small></div>${a.note ? `<div class="n">${esc(a.note)}</div>` : ''}
@@ -153,6 +166,12 @@ function showCard(a) {
 function hideCard() { const c = document.getElementById('iba-ask-card'); if (c) c.hidden = true; shownCard = ''; stopRing(); }
 function cardClick(e) {
   const b = e.target.closest('button'); if (!b) return;
+  const gid = b.getAttribute('data-game-yes') || b.getAttribute('data-game-no');
+  if (gid) {
+    markSeen(gid); hideCard(); answer(gid, 'done');
+    if (b.hasAttribute('data-game-yes')) { window.ibaBasementAutoJoin = Date.now(); try { window.ibaOfficeOpen && window.ibaOfficeOpen(); } catch (_) {} }
+    return;
+  }
   const id = b.getAttribute('data-yes') || b.getAttribute('data-later'); if (!id) return;
   markSeen(id); hideCard();
   if (b.hasAttribute('data-yes')) answer(id, 'yes');
@@ -178,7 +197,7 @@ function toast(b) {
   try { window.dispatchEvent(new CustomEvent('iba-asks-back', { detail: b })); } catch (_) {}
 }
 function paintPill() {
-  const open = list.filter((a) => a.state === 'new' || a.state === 'yes');
+  const open = list.filter((a) => (a.state === 'new' || a.state === 'yes') && a.status !== GAME);
   let p = document.getElementById('iba-ask-pill');
   if (!open.length) { if (p) p.hidden = true; panelOpen = false; return; }
   css();

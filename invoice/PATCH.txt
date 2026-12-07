@@ -1,3 +1,10 @@
+18.0.0 patch 361 - 07-Dec-2026
+1. Air hockey: the camera is straight above the table (no slant) and the table fills the free space. While you play, the command bar and the view buttons are hidden; they come back when you close the game or press Esc.
+2. Challenge a user lists everyone online in chat, not only people with the office open. A person whose office is closed gets a "challenges you to air hockey" card with Play / No thanks; Play opens the office and takes them down to the table.
+3. IBA Information: no title and no vendor filter buttons (cleaner window).
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office.js, js/iba-office-arcade.js, js/iba-office-basement.js, js/iba-office-info.js, js/iba-asks.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 360 - 07-Dec-2026
 1. The "Your invoice was approved" alert (Urgent / Notify me when approved) clears itself as soon as the invoice moves to another status or is deleted, even if Got it was never pressed. An invoice approved and already moved on before the app opened no longer shows the alert. Got it hides the alert at once, even on a slow connection.
 2. Air hockey fits the whole table, both goals included, between the score board and the Close bar, beside the side panel. The office command bar is hidden while you play.

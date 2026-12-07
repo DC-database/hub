@@ -345,7 +345,7 @@ function thud(level) {
 
 /* ---------------------------------------------------------------- the game window (full screen, see-through) */
 const CSS = `
-#iba-office.iba-hockey-on .iba-off-cmd{visibility:hidden}
+#iba-office.iba-hockey-on :is(.iba-off-cmd,.iba-real-zoom,#iba-bb-open,#iba-bv-open,#iba-bv-leave){visibility:hidden}
 #iba-arcade2{position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:#e8eef3;overflow:hidden;font:600 14px system-ui,sans-serif}
 #iba-arcade2::backdrop{background:transparent}
 #iba-arcade2 .a2-board{position:absolute;top:14px;left:76px;display:flex;gap:4px;padding:8px;background:#07090cee;border:3px solid #2b3440;border-radius:12px;box-shadow:0 8px 30px #0008;pointer-events:none}
@@ -789,7 +789,7 @@ function openHockey(h) {
     '<div class="hk-demo" role="img" aria-label="Move the blue mallet with your pointer or finger to hit the puck into the far goal."><span class="hk-demo-pad opponent"></span><span class="hk-demo-pad"></span><span class="hk-demo-puck"></span><span class="hk-demo-cursor" aria-hidden="true">↖</span></div>' +
     '<label class="hk-target">Points to win <select>' +
     HOCKEY_TARGETS.map((points) => `<option value="${points}"${points === h.winAt ? ' selected' : ''}>${points}</option>`).join('') +
-    '</select></label><button type="button" data-iris>Play Iris</button> <button type="button" data-challenge>Challenge a user</button><form hidden><label for="hk-opponent">Active office users</label><select id="hk-opponent" required></select><button type="submit">Send challenge</button></form><p class="hk-notice" role="status"></p></section>' +
+    '</select></label><button type="button" data-iris>Play Iris</button> <button type="button" data-challenge>Challenge a user</button><form hidden><label for="hk-opponent">People online</label><select id="hk-opponent" required></select><button type="submit">Send challenge</button></form><p class="hk-notice" role="status"></p></section>' +
     '<div class="a2-bar"><button type="button" data-new hidden>Rematch</button><button type="button" data-close>Close</button></div>';
   office.append(dialog);
   const play = dialog.querySelector('.a2-play');
@@ -813,17 +813,20 @@ function openHockey(h) {
   setup.querySelector('[data-challenge]').onclick = () => {
     const net = window.ibaOfficeNet;
     if (!window.ibaBasementVisit?.canChallenge()) { notice.textContent = 'The basement host can send challenges between 8:00 AM and 6:00 PM Qatar time.'; return; }
-    const users = Object.entries(net.recs()).filter(([key, r]) => key !== net.key() && typeof r.x === 'number' && !r.h);
-    select.replaceChildren(...users.map(([key, r]) => new Option(r.n || key, key)));
+    // p361 (martin): everyone online in chat, office open or not (people with the office open first)
+    const seen = new Set(), users = [];
+    for (const [key, r] of Object.entries(net.recs())) if (key !== net.key() && typeof r.x === 'number' && !r.h) { seen.add(key); users.push([key, (r.n || key) + ' · in the office']); }
+    for (const p of net.online?.() || []) if (p.key !== net.key() && !seen.has(p.key)) { seen.add(p.key); users.push([p.key, p.name + ' · online']); }
+    select.replaceChildren(...users.map(([key, label]) => new Option(label, key)));
     form.hidden = !users.length;
-    notice.textContent = users.length ? 'Invited players get basement access until 6:00 PM Qatar time.' : 'Nobody else is active in the office right now.';
+    notice.textContent = users.length ? 'Invited players get basement access until 6:00 PM Qatar time.' : 'Nobody else is online right now.';
     if (users.length) select.focus();
   };
   form.onsubmit = (event) => {
     event.preventDefault();
     const key = select.value, grant = window.ibaBasementVisit?.challenge(key, hockeyTableKey(h));
     if (!grant) { notice.textContent = 'This player is unavailable. Refresh the list with Challenge a user.'; return; }
-    ac()?.resume?.(); pickHockeyOpponent(h, key, grant, 'host', select.selectedOptions[0].textContent);
+    ac()?.resume?.(); pickHockeyOpponent(h, key, grant, 'host', select.selectedOptions[0].textContent.replace(/ · .*$/, ''));
   };
   dialog.querySelector('[data-close]').onclick = () => dialog.close();
   const resize = () => hockeyCam(h);

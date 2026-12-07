@@ -720,6 +720,7 @@ window.ibaOfficeNet = {
   key: () => liveMyKey(),
   name: () => meName(),
   recs: () => liveRecs,
+  online: () => onlineList.slice(),
   set(field, val) {
     if (val == null) delete liveExtra[field]; else liveExtra[field] = val;
     if (field === 'g') { try { if (liveMine) liveMine.child('g').set(val == null ? null : val).catch(() => {}); } catch (_) {} }
@@ -825,11 +826,13 @@ function applyPresence(quiet) {
 }
 // patch 162: presence lives in the chat database (window.ibaChatDb) and is LIVE: a log-in or log-out shows at once.
 // The 60 s tick only re-checks the 10-min heartbeat age and reads the away signs (main database).
+let onlineList = []; // p361: people online in chat (for air hockey challenges)
 let presRaw = null, presRef = null, presCb = null, presOld = null, presOldRef = null, presOldCb = null;
 function presDb() { return window.ibaChatDb || mainDb(); }
 function presApply(quiet) {
   const v = Object.assign({}, presOld || {}); Object.keys(presRaw || {}).forEach((k) => { const n = presRaw[k] || {}, o = v[k]; if (!o || (Number(n.lastSeen) || 0) >= (Number(o.lastSeen) || 0)) v[k] = n; }); const now = Date.now(); /* p162: during the switch both lists count, newest wins */ const o = { keys: new Set(), names: new Set() };
   Object.keys(v).forEach((k) => { const x = v[k] || {}; const seen = Number(x.lastSeen) || 0; if (x.status === 'online' && (!seen || now - seen < 10 * 60000)) { o.keys.add(String(k)); if (x.name) o.names.add(norm(x.name)); } });
+  onlineList = Object.keys(v).filter((k) => o.keys.has(String(k))).map((k) => ({ key: liveKeyOf(k), name: String((v[k] || {}).name || '') })).filter((x) => x.name);
   online = o; applyPresence(quiet);
   staff.forEach((p) => { if (p.inside === false && p.walking !== 'out' && !p.live) p.hidden = true; });
 }

@@ -234,12 +234,16 @@ window.ibaBasementVisit = {
   canChallenge: () => !!(workEnd() && window.ibaOfficeBasementApi?.()?.owner()),
   challenge(key, table) {
     const record = net()?.recs()[key], until = workEnd();
-    if (!this.canChallenge() || key === net()?.key() || !fresh(record) || record.h) return null;
+    // p361 (martin): anyone online in chat can be challenged, not only people with the office open
+    const chat = (net()?.online?.() || []).find((x) => x.key === key);
+    if (!this.canChallenge() || key === net()?.key() || (!(fresh(record) && !record.h) && !chat)) return null;
     const existing = visit.invited[key];
     if (existing?.table === table && validGrant(existing)) return existing;
-    const grant = { match: crypto.randomUUID(), until, table };
+    const grant = { match: (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)), until, table };
     visit.invited[key] = grant;
     sendInvites(); drawPanel();
+    // office closed on their side: a challenge card through the request system (js/iba-asks.js) opens it
+    if (!fresh(record) && chat?.name && window.ibaAsks?.send) window.ibaAsks.send({ to: chat.name, kind: 'now', status: 'Air hockey challenge', note: 'Air hockey in the basement game room' }).catch((e) => console.warn('[basement] challenge card', e));
     return grant;
   }
 };
@@ -293,6 +297,8 @@ function ask(hostKey, rec, grant) {
   d.querySelector('.no').onclick = () => { d.remove(); visit.asking = null; visit.declined[hostKey] = grant.match || 1; };
   d.oncancel = (event) => { event.preventDefault(); d.querySelector('.no').click(); };
   document.body.append(d); visit.asking = d; d.showModal();
+  // they pressed Play on the challenge card a moment ago: no second question
+  if (grant.match && window.ibaBasementAutoJoin && Date.now() - window.ibaBasementAutoJoin < 5 * 60000) { window.ibaBasementAutoJoin = 0; d.querySelector('.yes').click(); }
 }
 function join(hostKey, name, grant) {
   visit.guestOf = hostKey;
