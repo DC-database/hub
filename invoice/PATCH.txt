@@ -1,3 +1,9 @@
+18.0.0 patch 364 - 07-Dec-2026
+1. IBA Information: when a PO is open, PO VALUE / INVOICED / BALANCE sit on the top line, next to the close button.
+2. IBA Information: the search animation uses the same tall folders as the results (they were short and wide, then jumped in size).
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office-info.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 363 - 07-Dec-2026
 1. IBA Information and My invoice tasks: the PDF preview zoom (+ / − / Ctrl+wheel) works again. The page grows and is redrawn sharp at the new size; scroll to move around the zoomed page. 100% goes back to fit.
 IRIS note: Loft office (new).

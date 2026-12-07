@@ -91,6 +91,13 @@ const CSS = `
 #iba-oinfo[data-stage=detail] .oi-x{flex:none;margin-left:auto}
 #iba-oinfo[data-stage=detail] .oi-left{overflow:hidden;gap:10px}
 #iba-oinfo .oi-detail-header{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
+#iba-oinfo .oi-po-sum{display:flex;gap:0;margin-left:auto;align-self:center;border:1px solid #324b5a;border-radius:8px;background:#101a26} /* p364: PO totals beside the close button */
+#iba-oinfo .oi-po-sum[hidden]{display:none}
+#iba-oinfo .oi-po-sum>span{display:flex;flex-direction:column;padding:3px 12px;line-height:1.25;white-space:nowrap}
+#iba-oinfo .oi-po-sum>span+span{border-left:1px solid #324b5a}
+#iba-oinfo .oi-po-sum small{font-size:9.5px;letter-spacing:.05em;color:#9fb8c8}
+#iba-oinfo .oi-po-sum b{font-size:12.5px;color:#eef8ff}
+#iba-oinfo .oi-po-sum>span:last-child b{color:#ffcf71}
 #iba-oinfo .oi-detail-header h3{margin:0;font-size:14px}
 #iba-oinfo .oi-detail-header .oi-result-back{margin:0}
 #iba-oinfo .oi-result-tabs{display:flex;flex-wrap:wrap;gap:6px}
@@ -158,6 +165,10 @@ const CSS = `
 :is(#iba-oinfo,#iba-office-iris-workspace) .oi-cab::before{content:"";position:absolute;top:-5px;left:0;width:40%;height:7px;border-radius:3px 4px 0 0;background:inherit;filter:brightness(.89)}
 :is(#iba-oinfo,#iba-office-iris-workspace) .oi-cab.hot{animation:oiShake .35s ease-in-out 2;opacity:1;box-shadow:0 0 13px #93edff6b}
 @keyframes oiShake{25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+/* p364 (martin): the search scan used short, wide folders that then jumped to the tall result folders; now the same folder size and look as the results */
+#iba-oinfo .oi-scan{width:min(760px,100%);margin:0 auto;box-sizing:border-box;grid-template-columns:repeat(auto-fit,minmax(150px,230px));justify-content:center;gap:12px;padding:12px 0 5px}
+#iba-oinfo .oi-cab{height:105px;box-sizing:border-box;place-items:end start;padding:11px;border-radius:4px 12px 12px 12px;background:#203043;color:var(--oi-scan-color,#d2edf5);border:1px solid var(--oi-scan-color,#527889);font:800 14px Inter,sans-serif;box-shadow:0 6px 16px rgba(0,0,0,.3)}
+#iba-oinfo .oi-cab::before{top:-8px;width:46%;height:12px;border-radius:6px 6px 0 0;background:var(--oi-scan-color,#527889)}
 #iba-oinfo .oi-form{display:flex;flex-direction:column;gap:8px;background:rgba(224,176,79,.08);border:1px solid rgba(224,176,79,.4);border-radius:10px;padding:10px;margin:2px 0 4px}
 #iba-oinfo .oi-form textarea{background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.14);color:#EEF2FA;border-radius:8px;padding:7px 9px;font:13px Inter,sans-serif;min-height:52px;resize:vertical}
 #iba-oinfo .oi-form .r{display:flex;gap:6px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
@@ -374,7 +385,8 @@ function paint() {
     if (st.po) {
       el.querySelector('.oi-header-detail').innerHTML = `<div class="oi-detail-header"><button type="button" class="oi-folder-back oi-result-back" data-po-back aria-label="${exactPoSearch() ? 'Back to status folders' : 'Back to PO folders'}">‹ Back</button>
         <h3>PO ${esc(st.po)} · ${esc(info(curList()[0] || { po: st.po }).vendor || title)}</h3></div>
-        <nav class="oi-result-tabs" aria-label="${exactPoSearch() ? 'Statuses for this PO' : 'POs in this status'}">${resultTabs(selected, groups)}</nav>`;
+        <nav class="oi-result-tabs" aria-label="${exactPoSearch() ? 'Statuses for this PO' : 'POs in this status'}">${resultTabs(selected, groups)}</nav>${PO_SUM}`;
+      poSum(st.po);
       left.innerHTML = '<div class="oi-po-layout iba-invtask-layout"><section class="oi-lst iba-invtask-work" aria-label="Invoice entries"></section><section class="oi-preview iba-invtask-preview" aria-label="PDF preview"><div class="oi-acts oi-docs"></div><div class="oi-paper iba-invtask-paper">Select an invoice to preview.</div></section></div>';
       paintList('');
     } else {
@@ -393,6 +405,23 @@ function paint() {
   };
   left.innerHTML = `<div class="oi-folders">${groups.map(folder).join('')}</div>`;
   left.scrollTop = 0;
+}
+// p364 (martin): PO VALUE / INVOICED / BALANCE on the header line, next to the close button
+const PO_SUM = '<span class="oi-po-sum" hidden><span><small>PO VALUE</small><b></b></span><span><small>INVOICED</small><b></b></span><span><small>BALANCE</small><b></b></span></span>';
+const poSums = new Map();
+async function poSum(po) {
+  po = String(po || '').trim();
+  const box = () => el && el.querySelector('.oi-header-detail .oi-po-sum');
+  if (!/^\d+$/.test(po) || !window.ibaTrack || !box()) return;
+  let data = poSums.get(po);
+  if (!data) {
+    try { const result = await window.ibaTrack.search({ po }); data = result?.pos?.find((entry) => String(entry.po) === po); if (data) poSums.set(po, data); } catch (_) { data = null; }
+  }
+  const sum = box(); if (!sum || !data || !el.querySelector('.oi-detail-header h3')?.textContent.includes('PO ' + po)) return; // another PO opened meanwhile
+  const values = [data.po_value, data.invoiced, data.balance];
+  if (values.every((value) => value == null)) return;
+  sum.querySelectorAll('b').forEach((cell, i) => { cell.textContent = values[i] == null ? '-' : 'QAR ' + values[i]; });
+  sum.hidden = false;
 }
 function groupPos(rows) {
   const groups = new Map();
@@ -598,7 +627,8 @@ function paintGuestFolders(selected, poIndex = null) {
     ).join('') + '</div>';
   } else if (poIndex !== null && folder.pos?.includes(poIndex)) {
     const po = gPos[poIndex];
-    el.querySelector('.oi-header-detail').innerHTML = `<div class="oi-detail-header"><button type="button" class="oi-folder-back oi-result-back" data-g-folder="${esc(folder.id)}" aria-label="Back to PO folders">‹ Back</button><h3>PO ${esc(po.po)} · ${esc(po.vendor || '')}</h3></div>`;
+    el.querySelector('.oi-header-detail').innerHTML = `<div class="oi-detail-header"><button type="button" class="oi-folder-back oi-result-back" data-g-folder="${esc(folder.id)}" aria-label="Back to PO folders">‹ Back</button><h3>PO ${esc(po.po)} · ${esc(po.vendor || '')}</h3></div>${PO_SUM}`;
+    poSum(po.po);
     left.innerHTML = `
       <div class="oi-po-layout iba-invtask-layout"><div class="oi-g iba-invtask-work"><ul>${po.items.map((item, i) => `<li${item.kind === 'invoice' ? ` data-g-entry-row="${poIndex}:${i}"` : ''}><div><button type="button" data-g-select="${poIndex}:${i}"${item.kind === 'invoice' ? '' : ' disabled'}>${esc(item.invoice_no || item.label || item.status || 'New entry')}</button><small>${esc([item.status, item.with ? 'with ' + item.with : '', item.value ? 'QAR ' + item.value : ''].filter(Boolean).join(' · '))}</small></div></li>`).join('')}</ul></div>
       <section class="oi-preview iba-invtask-preview" aria-label="PDF preview"><div class="oi-acts oi-docs"></div><div class="oi-paper iba-invtask-paper">Select an invoice to preview.</div></section></div>`;
