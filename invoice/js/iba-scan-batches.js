@@ -1,13 +1,18 @@
 (function () {
   'use strict';
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const notices = new Map(), polling = new Set();
+  const notices = new Map(), polling = new Set(), progress = new Map();
   const key = (kind) => `iba-scan-batch:${window.ibaSessionLock.id()}:${kind}`;
   function get(kind) { try { return JSON.parse(localStorage.getItem(key(kind)) || 'null'); } catch (_) { return null; } }
   function save(kind, state) { if (state) localStorage.setItem(key(kind), JSON.stringify(state)); else localStorage.removeItem(key(kind)); }
   const primary = () => !!window.ibaSessionLock?.isPrimary();
   const request = (kind, action, fields = {}) => window.ibaOfficePrint.scanBatch({ kind, action, ...fields });
   let current = null;
+  function publishStatus(kind, state) {
+    if (JSON.stringify(progress.get(kind)) === JSON.stringify(state)) return;
+    if (state) progress.set(kind, state); else progress.delete(kind);
+    window.dispatchEvent(new CustomEvent('iba:scan-batch-status', { detail: { kind } }));
+  }
 
   function notify(kind, message) {
     const id = `iba-scan-alert-${kind}`;
@@ -31,6 +36,7 @@
     try {
       const result = await request(kind, 'status', { id: state.id });
       if (get(kind)?.id !== state.id) return;
+      publishStatus(kind, result);
       if (result.error && notices.get(kind) !== result.error) notify(kind, result.error);
       if (!result.error && notices.has(kind)) notify(kind, '');
       if (result.state === 'complete') {
@@ -45,6 +51,7 @@
       if (current?.kind === kind) current.status.textContent = error.message;
       if (error.message.includes('no longer active')) {
         save(kind, null);
+        publishStatus(kind, null);
         if (current?.kind === kind) current.actions.replaceChildren();
         if (notices.get(kind) !== error.message) notify(kind, error.message);
       }
@@ -84,7 +91,7 @@
       dialog.querySelector('ol').innerHTML = list.map((row) => `<li>${esc(row.name)} · PO ${esc(row.po)} · ${esc(row.ref)}</li>`).join('');
       ui.actions.replaceChildren();
       if (state?.id) {
-        action('Cancel batch', async () => { await request(kind, 'cancel', { id: state.id }); save(kind, null); notify(kind, ''); dialog.close(); });
+        action('Cancel batch', async () => { await request(kind, 'cancel', { id: state.id }); save(kind, null); publishStatus(kind, null); notify(kind, ''); dialog.close(); });
       } else if (state) {
         action('Start', async () => {
           if (!primary() || JSON.stringify(collect()) !== JSON.stringify(state.rows)) throw new Error('The queue changed. Discard the saved list and review it again.');
@@ -94,6 +101,7 @@
             try { await workflow.started(); }
             catch (error) { await request(kind, 'cancel', { id: state.id }); delete state.id; save(kind, state); throw error; }
           }
+          publishStatus(kind, { state: 'waiting', count: 0, expected: state.rows.length });
           render(); ui.status.textContent = `Ready to scan ${state.rows.length} PDFs in order.`;
         });
         action('Discard list', () => { save(kind, null); state = null; plan = collect(); render(); });
@@ -106,5 +114,5 @@
     if (state?.id) void poll(kind);
   }
   setInterval(() => { if (primary()) { void poll('inv'); void poll('srv'); } }, 5000);
-  window.ibaScanBatches = { open };
+  window.ibaScanBatches = { open, status: (kind) => progress.get(kind) || (get(kind)?.id ? { state: 'waiting', expected: get(kind).rows.length } : null) };
 })();

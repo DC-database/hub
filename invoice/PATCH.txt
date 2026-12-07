@@ -1,3 +1,9 @@
+18.0.0 patch 350 - 07-Dec-2026
+1. IBA Information asks for Invoice or Material Stock first. Invoice results open department folders, then PO folders, with one PO and embedded INV / SRV previews at a time.
+2. My Invoice Tasks includes Urgent and Notify me when approved. Urgent also enables the sender's approval-return alert. No reminder is sent to the approver.
+3. Sami's bot card lists SRV Releases ready for review and shows scan progress or a mismatch. Other Actions links to the same list; the duplicate SRV scan buttons were removed.
+Files: index.html, js/iba-office.js, js/iba-office-boot.js, js/iba-office-info.js, js/iba-1705-watch.js, js/iba-scan-batches.js, js/iba-desk.js, PATCH.txt.
+
 18.0.0 patch 349 - 07-Dec-2026
 1. For Accounts is shown as SRV Releases. F opens a focused popup for Wait or NIL, with Tab, Enter and Escape support.
 2. My Invoice Tasks waits for Enter or Ask before starting the animated folder search.

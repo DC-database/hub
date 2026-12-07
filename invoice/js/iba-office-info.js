@@ -25,14 +25,15 @@ const DAY = 864e5, ACC_DAYS = 92;
 const DEPTS = [
   { id: 'rec', name: 'Reception', sub: 'New entries', col: '#9FD7E0', grp: 'open' },
   { id: 'qs', name: 'QS / Site', sub: 'For SRV · Report · On hold', col: '#F3D48F', grp: 'open' },
-  { id: 'mgmt', name: 'Management', sub: 'CEO Approval · In Process', col: '#F2B8A0', grp: 'open' },
-  { id: 'me', name: 'IRWIN', sub: 'Your desk · For Approval', col: '#C9B6FF', grp: 'open' },
+  { id: 'mgmt', name: 'In Process', sub: 'COO review', col: '#F2B8A0', grp: 'open' },
+  { id: 'approval', name: 'Approval', sub: 'For Approval · CEO Approval · Approved', col: '#C9B6FF', grp: 'open' },
+  { id: 'me', name: 'IRWIN', sub: 'Under Review · SRV Releases', col: '#CFD3F3', grp: 'open' },
   { id: 'acc', name: 'Accounts', sub: 'With Accounts · Paid', col: '#A8E6C4', grp: 'done' },
 ];
 const ACC_ST = /^(with accounts|paid|epicore close|epicor closed)$/i;
 const SKIP_ST = /^(cancelled|canceled|closed|original po|retention)$/i;
-const MGMT_ST = /^(ceo approval|in process)$/i;
-const ME_ST = /^(under review|for approval)$/i;
+const APPROVAL_ST = /^(for approval|ceo approval|approved|rejected)$/i;
+const ME_ST = /^(under review|for accounts)$/i;
 
 const CSS = `
 #iba-oinfo{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(5,8,14,.28)}
@@ -55,6 +56,17 @@ const CSS = `
 #iba-oinfo .oi-clear{border:1px solid rgba(255,255,255,.18);border-radius:11px;background:rgba(255,255,255,.06);color:#EEF2FA;font:800 13px Inter,sans-serif;padding:0 14px;cursor:pointer}
 #iba-oinfo .oi-scope{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 #iba-oinfo .oi-scope button{padding:8px 12px;border:1px solid rgba(120,202,207,.5);border-radius:9px;background:#20343d;color:#eff8fa;cursor:pointer}
+#iba-oinfo .oi-win > .oi-scope{margin:10px 14px 0}
+#iba-oinfo .oi-scope button[aria-pressed=true]{background:#E0B04F;color:#1B2030;border-color:#E0B04F}
+#iba-oinfo form[hidden]{display:none}
+#iba-oinfo .oi-po-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+#iba-oinfo .oi-preview{min-width:0;display:grid;gap:8px}
+#iba-oinfo .oi-preview .oi-acts{justify-content:flex-start}
+#iba-oinfo .oi-acts [aria-pressed=true]{background:#E0B04F;color:#1B2030}
+#iba-oinfo .oi-paper{min-width:0;min-height:200px}
+#iba-oinfo .oi-entry[aria-pressed=true]{background:rgba(224,176,79,.18);border-color:#E0B04F}
+#iba-oinfo .oi-entry{border:0;background:none;color:inherit;padding:3px 5px;border-radius:5px;text-align:left;cursor:pointer;font:inherit}
+@media(max-width:760px){#iba-oinfo .oi-po-layout{grid-template-columns:minmax(0,1fr)}}
 #iba-oinfo .oi-material{list-style:none;padding:0;margin:10px 0}
 #iba-oinfo .oi-material li{padding:8px 0;border-bottom:1px solid rgba(255,255,255,.15)}
 #iba-oinfo .oi-go{border:0;border-radius:11px;background:#E0B04F;color:#1B2030;font:800 13px Inter,sans-serif;padding:0 18px;cursor:pointer}
@@ -120,7 +132,7 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){#iba-oinfo *,#iba-office-iris-workspace .oi-cab.hot,#iba-office-iris-workspace .oi-fold{animation:none!important}}
 `;
 
-let el = null, st = { q: '', hits: [], vendors: [], vendor: '', dept: '', older: false, ask: null, msg: '', sent: {} };
+let el = null, st = { scope: '', q: '', hits: [], source: [], vendors: [], vendor: '', dept: '', po: '', entry: null, older: false, ask: null, msg: '', sent: {} };
 function ensureStyles() {
   if (!document.getElementById('iba-oinfo-css')) { const s = document.createElement('style'); s.id = 'iba-oinfo-css'; s.textContent = CSS; document.head.appendChild(s); }
 }
@@ -131,9 +143,10 @@ function build() {
   el = document.createElement('div'); el.id = 'iba-oinfo'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'IBA Information');
   el.innerHTML = `<div class="oi-win">
     <div class="oi-head"><div class="oi-bot"><i><b></b><b></b></i></div><div class="oi-t"><b>IBA Information</b><span>Search invoices or material jobs by reference.</span></div><button type="button" class="oi-x" aria-label="Close">✕</button></div>
-    <form autocomplete="off"><input type="search" aria-label="Search invoice or material references" placeholder="e.g. Khalifa · 67486 · vehicle 36588 · TRF-1295"><button type="button" class="oi-clear" title="Clear the search and the folders">Clear</button><button type="submit" class="oi-go">Search</button></form>
+    <nav class="oi-scope" aria-label="Search area"><button type="button" data-scope="invoice" aria-pressed="false">Invoice</button><button type="button" data-scope="material" aria-pressed="false">Material Stock</button></nav>
+    <form autocomplete="off" hidden><input type="search" aria-label="Search invoices"><button type="button" class="oi-clear" title="Clear the search and the folders">Clear</button><button type="submit" class="oi-go">Search</button></form>
     <div class="oi-status"></div><div class="oi-vend"></div>
-    <div class="oi-body"><div class="oi-left"><p class="oi-empty">Type a vendor and press Search. I look in every cabinet and put a folder on the desk for each department that has it.</p></div></div></div>`;
+    <div class="oi-body"><div class="oi-left"><p class="oi-empty">Choose Invoice or Material Stock to start.</p></div></div></div>`;
   host.appendChild(el);
   el.addEventListener('click', onClick);
   el.addEventListener('pointerover', (e) => { // p257: start reading the INV / SRV PDF when the mouse reaches its button
@@ -158,7 +171,8 @@ function deptOf(r) {
   if (SKIP_ST.test(s)) return '';
   if (ACC_ST.test(s)) return 'acc';
   if (/^new entry$/i.test(s)) return 'rec';
-  if (MGMT_ST.test(s)) return 'mgmt';
+  if (/^in process$/i.test(s)) return 'mgmt';
+  if (APPROVAL_ST.test(s)) return 'approval';
   if (ME_ST.test(s) || (me() && norm(r.attention) === norm(me()))) return 'me';
   return 'qs';
 }
@@ -180,7 +194,7 @@ function match(term, guestRows) {
 let searching = false;
 const TRF_RE = /^(TRF|STK|USE|RET)[-\s]?(X?\d+)$/i;
 function trfId(q) { const m = String(q || '').trim().match(TRF_RE); if (!m) return ''; const n = m[2].toUpperCase(); return m[1].toUpperCase() + '-' + (/^\d+$/.test(n) ? n.padStart(4, '0') : n); }
-let reference = '', referenceRequest = 0;
+let referenceRequest = 0;
 function referenceTerm(query) {
   return query.replace(/^(?:find\s+)?(?:po|purchase order|transfer|vehicle|plate|material(?: stock)?|item|stock)(?:\s+(?:number|no\.?|code))?\s*[:#-]?\s+/i, '').trim();
 }
@@ -195,42 +209,44 @@ function openTrFix(cid) {
   const d = D(); if (d && d.log) d.log(cid ? `Info robot opened <b>Fix transfer</b> for ${esc(cid)}.` : 'Info robot opened <b>Fix transfer</b>.');
   window.ibaTrFix.open(cid || '');
 }
-async function search(q, scope) {
+async function search(q, scope = st.scope) {
   if (searching) return;
-  if (isGuest() && !await window.ibaInformationAccess?.canSearchAll()) return guestSearch(q);
+  if (!scope) { setStatus('Choose Invoice or Material Stock first.'); return; }
+  if (scope === 'invoice' && isGuest()) {
+    const request = referenceRequest;
+    const all = await window.ibaInformationAccess?.canSearchAll();
+    if (request !== referenceRequest || el.hidden) return;
+    if (!all) return guestSearch(referenceTerm(q));
+  }
   if (searching) return;
   searching = true;
   const req = ++referenceRequest;
   q = q.trim().replace(/[?!.]+$/, '');
-  const fix = !scope && q.match(/^fix\s+transfer(?:\s+(.+))?$/i);
+  const fix = scope === 'material' && q.match(/^fix\s+transfer(?:\s+(.+))?$/i);
   if (fix) {
     searching = false;
     if (isGuest()) { setStatus('No matching records found.'); return; }
     if (fix[1] && !trfId(fix[1])) { setStatus('Enter an exact transfer ID, such as TRF-1295.'); return; }
     openTrFix(trfId(fix[1])); return;
   }
-  if (!scope && isReference(q)) {
-    reference = referenceTerm(q);
-    setStatus('Where should I search for <b>' + esc(reference) + '</b>?');
-    el.querySelector('.oi-vend').innerHTML = '';
-    el.querySelector('.oi-left').innerHTML = '<div class="oi-scope"><button type="button" data-scope="invoice">Invoice Management</button><button type="button" data-scope="material">Material Stock</button></div>';
-    searching = false; return;
-  }
   if (scope === 'material') {
     searching = false;
-    await searchMaterial(q, req);
+    await searchMaterial(referenceTerm(q), req);
     return;
   }
-  st = Object.assign(st, { q, hits: [], vendors: [], vendor: '', dept: '', older: false, ask: null, msg: '' });
+  q = referenceTerm(q);
+  st = Object.assign(st, { q, hits: [], source: [], vendors: [], vendor: '', dept: '', po: '', entry: null, older: false, ask: null, msg: '' });
+  window.ibaPdfPanel?.close();
   const bot = el.querySelector('.oi-bot'), left = el.querySelector('.oi-left');
   bot.classList.add('look'); setStatus('Looking through the cabinets…'); el.querySelector('.oi-vend').innerHTML = '';
   paintCabinetScan(left);
   try { window.ibaOfficeKioskBusy = true; } catch (_) {}
   const d = D(); if (d && d.log) d.log(`You asked the info robot: "${esc(q)}"`);
   const t0 = Date.now();
-  let hits = [];
+  let hits = [], source = [];
   try {
-    hits = match(q, isGuest() ? await d.guestInformationRows() : undefined);
+    source = isGuest() ? await d.guestInformationRows() : d.rows().concat(d.jobs());
+    hits = match(q, source);
     if (d?.searchReceptionRecords) {
       const initial = hits.map(row => ({ row }));
       hits = (await d.searchReceptionRecords(initial, q)).map(result => result.row);
@@ -238,9 +254,9 @@ async function search(q, scope) {
   } catch (e) { console.warn('[info robot] search', e); }
   if (!isGuest()) loadSent(); // your sent requests (small, chat database)
   await new Promise((ok) => setTimeout(ok, Math.max(0, 1150 - (Date.now() - t0))));
+  if (req !== referenceRequest || el.hidden) return;
   bot.classList.remove('look'); try { window.ibaOfficeKioskBusy = false; } catch (_) {}
-  if (req !== referenceRequest || el.hidden) { searching = false; return; }
-  st.hits = hits;
+  st.hits = hits; st.source = source;
   const cnt = {}; hits.forEach((r) => { const v = info(r).vendor || '(no vendor)'; cnt[v] = (cnt[v] || 0) + 1; });
   st.vendors = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).map((v) => [v, cnt[v]]);
   searching = false; paint();
@@ -284,11 +300,16 @@ function paint() {
   const selected = st.older ? DEPTS.find(x => x.id === 'acc') : found.find(x => x.id === st.dept);
   if (selected) {
     const title = st.older ? 'Older Accounts records' : selected.name;
-    left.innerHTML = `<div class="oi-open-folder">
-      <aside><button type="button" class="oi-folder-back">‹ Back to folders</button>
-      <div class="oi-fold oi-folder-selected" style="background:${selected.col}"><span class="n">${curList().length}</span><b>${esc(title)}</b></div></aside>
-      <div class="oi-lst"></div></div>`;
-    paintList('');
+    if (st.po) {
+      left.innerHTML = `<button type="button" class="oi-folder-back" data-po-back>‹ Back to PO folders</button>
+        <h3>PO ${esc(st.po)} · ${esc(info(curList()[0] || { po: st.po }).vendor || title)}</h3>
+        <div class="oi-po-layout"><div class="oi-lst"></div><section class="oi-preview" aria-label="PDF preview"><div class="oi-acts oi-docs"></div><div class="oi-paper"><p class="oi-none">Select an invoice to preview its PDFs.</p></div></section></div>`;
+      paintList('');
+    } else {
+      const pos = groupPos(curList());
+      left.innerHTML = `<button type="button" class="oi-folder-back">‹ Back to departments</button><h3>${esc(title)} · ${pos.length} PO${pos.length === 1 ? '' : 's'}</h3>
+        <div class="oi-folders">${pos.map(({ po, rows }) => `<button type="button" class="oi-fold" data-po-folder="${esc(po)}" style="background:${selected.col}"><span class="n">${rows.length}</span><b>PO ${esc(po)}</b><small>${esc(info(rows[0]).vendor || '')}</small></button>`).join('')}</div>`;
+    }
     left.scrollTop = 0;
     left.querySelector('.oi-folder-back').focus({ preventScroll: true });
     return;
@@ -301,7 +322,27 @@ function paint() {
   left.innerHTML = `<div class="oi-folders">${found.map(x => folder(x)).join('')}${oldAcc.length ? folder(accounts, true) : ''}</div>`;
   left.scrollTop = 0;
 }
-function curList() { return st.older ? inDept('acc', true) : st.dept ? inDept(st.dept) : []; }
+function groupPos(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    const po = String(row.po || '').trim();
+    if (!po) continue;
+    if (!groups.has(po)) groups.set(po, []);
+    groups.get(po).push(row);
+  }
+  return [...groups].map(([po, rows]) => ({ po, rows }));
+}
+function curList() {
+  const department = st.older ? inDept('acc', true) : st.dept ? inDept(st.dept) : [];
+  if (!st.po) return department;
+  const po = String(st.po), records = new Map();
+  for (const row of [...st.source, ...department]) {
+    if (String(row.po) !== po || !deptOf(row)) continue;
+    const id = `${row.job ? 'job' : 'invoice'}:${row.key || row.invEntryID || row.invNumber || ''}`;
+    records.set(id, row);
+  }
+  return [...records.values()].sort((a, b) => when(b) - when(a));
+}
 function money(v) { const d = D(); return d && d.money ? d.money(v) : String(v || ''); }
 function fmt(t) { if (!t) return ''; const d = new Date(t); return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }).replace(/ /g, '-'); }
 function hasName(n) { const s = String(n || '').trim(); return !!s && !/^nil$/i.test(s); }
@@ -324,10 +365,9 @@ function rowHtml(r, i) {
   const form = st.ask && st.ask.i === i ? `<div class="oi-form" style="grid-column:1/-1"><div class="r"><span><b>${st.ask.kind === 'now' ? 'Do this now' : 'Remind'}</b> → ${esc(who)}'s screen, with a sound. They answer Yes, it stays in their tasks until they press Complete.</span></div>
       <textarea maxlength="300" placeholder="Note (optional), e.g. please send the SRV today">${esc(st.ask.note || '')}</textarea>
       <div class="r"><button type="button" data-cancel>Cancel</button><button type="button" class="send${st.ask.kind === 'now' ? ' now' : ''}" data-send="${i}">Send to ${esc(who)}</button></div></div>` : '';
-  return `<div class="oi-row"><div class="l"><b>${esc(['PO ' + r.po, invoiceSerial(r), r.invNumber || (r.job ? 'new entry' : '')].filter(Boolean).join(' · '))}</b><span class="oi-pill">${esc(r.job ? 'Reception' : r.status || '')}</span>${askPill(r)}
+  return `<div class="oi-row"><div class="l"><button type="button" class="oi-entry" data-select="${i}" aria-pressed="${st.entry === r}"><b>${esc([invoiceSerial(r), r.invNumber || (r.job ? 'new entry' : '')].filter(Boolean).join(' · ') || 'Invoice record')}</b></button><span class="oi-pill">${esc(r.job ? 'Reception' : norm(r.status) === 'for accounts' ? 'SRV Releases' : r.status || '')}</span>${askPill(r)}
       <small>QAR ${esc(money(r.invValue))} · ${esc(pi.vendor || '')}${pi.site ? ' · site ' + esc(pi.site) : ''} · with ${esc(who || 'nobody')} · ${esc(fmt(when(r)))}</small></div>
-    <div class="oi-acts">${[['INV', r.invName], ['SRV', r.srvName]].filter(([kind, name]) => kind === "INV" || hasName(name)).map(([kind, name]) => `<button type="button" class="pdf" data-pv="${kind}" data-i="${i}"${hasName(name) ? '' : ' disabled title="No invoice scan"'}>${kind}</button>`).join('')}
-<button type="button" class="pdf" data-pv="LPO" data-i="${i}" title="The LPO of PO ${esc(r.po)}">LPO</button>
+    <div class="oi-acts">
       ${isGuest() ? '' : `      <button type="button" class="ask" data-ask="remind" data-i="${i}"${canAsk ? '' : ` disabled title="${esc(noAsk)}"`}>Remind</button><button type="button" class="now" data-ask="now" data-i="${i}"${canAsk ? '' : ` disabled title="${esc(noAsk)}"`}>Do this now</button>
       ${r.job ? '' : `<button type="button" data-open="${i}" title="Invoice Records with this PO">Open</button>`}`}</div>${form}</div>`;
 }
@@ -337,27 +377,22 @@ function paintList(filter) {
   const box = el.querySelector('.oi-lst'); if (!box) return;
   const list = curList(); const t = norm(lastFilter);
   const pick = t ? list.filter((r) => { const pi = info(r); return [r.po, invoiceSerial(r), r.invNumber, pi.vendor, pi.site, r.attention, r.status, r.invValue].some((v) => norm(v).includes(t)); }) : list;
-  const dep = st.older ? 'Accounts · older than 3 months' : (DEPTS.find((x) => x.id === st.dept) || {}).name || '';
-  const MAX = 120, rows = pick.slice(0, MAX);
   const hadFocus = document.activeElement && document.activeElement.matches && document.activeElement.matches('.oi-lh input');
-  box.innerHTML = `<div class="oi-lh"><span>${esc(dep)} · ${pick.length} invoice${pick.length === 1 ? '' : 's'}${pick.length > MAX ? ' · newest ' + MAX : ''}</span><input type="search" placeholder="Narrow: PO, inv no., site…" value="${esc(lastFilter)}" aria-label="Narrow the list"></div>
-    ${st.msg ? `<div class="oi-msg${st.msg.bad ? ' bad' : ''}">${st.msg.html}</div>` : ''}<div class="oi-list">${rows.map((r) => rowHtml(r, list.indexOf(r))).join('') || '<div class="oi-none">Nothing matches.</div>'}</div>`;
-  const rendered = box.querySelector('.oi-list');
-  const groups = new Map();
-  rows.forEach((row, index) => {
-    if (!groups.has(row.po)) groups.set(row.po, []);
-    groups.get(row.po).push({ row, element: rendered.children[index] });
-  });
-  for (const [po, entries] of groups) {
-    const first = entries[0].row, meta = info(first);
-    const details = document.createElement('details');
-    details.open = groups.size === 1;
-    const card = D()?.officePoCard(po, meta.vendor, meta.site, entries.filter(({ row }) => !row.job).length);
-    if (!card) break;
-    details.append(card, ...entries.map(({ element }) => element));
-    rendered.append(details);
-  }
+  box.innerHTML = `<div class="oi-lh"><span>${pick.length} record${pick.length === 1 ? '' : 's'}</span><input type="search" placeholder="Narrow this PO…" value="${esc(lastFilter)}" aria-label="Narrow the list"></div>
+    ${st.msg ? `<div class="oi-msg${st.msg.bad ? ' bad' : ''}">${st.msg.html}</div>` : ''}<div class="oi-list">${pick.map((r) => rowHtml(r, list.indexOf(r))).join('') || '<div class="oi-none">Nothing matches.</div>'}</div>`;
   if (hadFocus) { const i = box.querySelector('.oi-lh input'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+}
+function selectEntry(index) {
+  const row = curList()[index], controls = el.querySelector('.oi-docs');
+  if (!row || !controls) return;
+  if (st.entry !== row) {
+    window.ibaPdfPanel?.close();
+    st.entry = row;
+    el.querySelector('.oi-paper').innerHTML = '<p class="oi-none">Choose INV PDF or SRV PDF.</p>';
+  }
+  for (const button of el.querySelectorAll('[data-select]')) button.setAttribute('aria-pressed', String(+button.dataset.select === index));
+  controls.innerHTML = [['INV', hasName(row.invName)], ['SRV', hasName(row.srvName)], ['LPO', !!row.po]]
+    .map(([kind, available]) => `<button type="button" class="pdf" data-pv="${kind}" data-i="${index}" aria-pressed="false"${available ? '' : ' disabled'}>${kind} PDF</button>`).join('');
 }
 
 // ---------------------------------------------------------------- requests (js/iba-asks.js)
@@ -383,9 +418,20 @@ function onClick(e) {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.classList.contains('oi-x')) return close();
   if (b.classList.contains('oi-clear')) return clear();
-  if (b.dataset.scope && reference) return search(reference, b.dataset.scope);
-  if (b.hasAttribute('data-v')) { st.vendor = b.getAttribute('data-v'); st.dept = ''; st.older = false; st.ask = null; st.msg = ''; return paint(); }
+  if (b.dataset.scope) { if (st.scope !== b.dataset.scope) setScope(b.dataset.scope); el.querySelector('form input').focus(); return; }
+  if (b.hasAttribute('data-v')) { st.vendor = b.getAttribute('data-v'); st.dept = ''; st.po = ''; st.entry = null; st.older = false; st.ask = null; st.msg = ''; window.ibaPdfPanel?.close(); return paint(); }
+  if (b.hasAttribute('data-po-folder')) {
+    st.po = b.dataset.poFolder; st.entry = null; st.ask = null; st.msg = '';
+    window.ibaPdfPanel?.close(); return paint();
+  }
   if (b.classList.contains('oi-folder-back')) {
+    if (b.hasAttribute('data-po-back')) {
+      const previousPo = st.po;
+      st.po = ''; st.entry = null; st.ask = null; st.msg = '';
+      window.ibaPdfPanel?.close(); paint();
+      [...el.querySelectorAll('[data-po-folder]')].find(folder => folder.dataset.poFolder === previousPo)?.focus({ preventScroll: true });
+      return;
+    }
     const previous = st.older ? 'acc' : st.dept;
     const older = String(st.older);
     st.dept = ''; st.older = false; st.ask = null; st.msg = '';
@@ -394,10 +440,11 @@ function onClick(e) {
     [...el.querySelectorAll('.oi-fold')].find(folder => folder.dataset.d === previous && folder.dataset.older === older)?.focus({ preventScroll: true });
     return;
   }
-  if (b.classList.contains('oi-fold')) {
-    st.older = b.dataset.older === 'true'; st.dept = b.dataset.d; st.ask = null; st.msg = '';
+  if (b.hasAttribute('data-d')) {
+    st.older = b.dataset.older === 'true'; st.dept = b.dataset.d; st.po = ''; st.entry = null; st.ask = null; st.msg = '';
     return paint();
   }
+  if (b.hasAttribute('data-select')) return selectEntry(+b.dataset.select);
   if (b.hasAttribute('data-cancel')) { st.ask = null; return paintList(lastFilter); }
   if (!isGuest() && b.hasAttribute('data-send')) return send(+b.getAttribute('data-send'));
   const i = b.hasAttribute('data-i') ? +b.getAttribute('data-i') : b.hasAttribute('data-open') ? +b.getAttribute('data-open') : -1;
@@ -407,19 +454,35 @@ function onClick(e) {
     const P = window.ibaPdfPanel; const pi = info(r);
     const name = b.dataset.pv === 'INV' ? r.invName : b.dataset.pv === 'SRV' ? r.srvName : '';
 
-    if (P) P.open({ kind: b.dataset.pv, name, po: r.po, site: pi.site, invEntryID: r.invEntryID || '', title: `${b.dataset.pv} · PO ${r.po}${r.invNumber ? ' · ' + r.invNumber : ''}` });
+    if (P) {
+      const host = el.querySelector('.oi-paper');
+      if (host) { P.close(); host.replaceChildren(); }
+      for (const tab of el.querySelectorAll('.oi-docs [data-pv]')) tab.setAttribute('aria-pressed', String(tab === b));
+      P.open({ host, kind: b.dataset.pv, name, po: r.po, site: pi.site, invEntryID: r.invEntryID || '', title: `${b.dataset.pv} · PO ${r.po}${r.invNumber ? ' · ' + r.invNumber : ''}` });
+    }
     return;
   }
   if (!isGuest() && b.dataset.ask) { st.ask = st.ask && st.ask.i === i && st.ask.kind === b.dataset.ask ? null : { i, kind: b.dataset.ask }; st.msg = ''; paintList(lastFilter); const t = el.querySelector('.oi-form textarea'); if (t) t.focus(); }
 }
 
-const EMPTY = '<p class="oi-empty">Type a vendor and press Search. I look in every cabinet and put a folder on the desk for each department that has it.</p>';
+function setScope(scope, value = el.querySelector('form input').value) {
+  referenceRequest++; searching = false;
+  st = Object.assign(st, { scope, q: '', hits: [], source: [], vendors: [], vendor: '', dept: '', po: '', entry: null, older: false, ask: null, msg: '' });
+  const form = el.querySelector('form'), input = form.querySelector('input');
+  form.hidden = !scope;
+  input.value = value;
+  input.placeholder = scope === 'material' ? 'Item, code, vehicle or transfer' : 'Vendor, PO, invoice no. or site';
+  input.setAttribute('aria-label', scope === 'material' ? 'Search Material Stock' : 'Search invoices');
+  for (const button of el.querySelectorAll('[data-scope]')) button.setAttribute('aria-pressed', String(button.dataset.scope === scope));
+  el.querySelector('.oi-bot').classList.remove('look');
+  window.ibaOfficeKioskBusy = false;
+  window.ibaPdfPanel?.close();
+  setStatus(''); el.querySelector('.oi-vend').replaceChildren();
+  el.querySelector('.oi-left').innerHTML = `<p class="oi-empty">${scope === 'invoice' ? 'Search by vendor, PO, invoice number or site.' : scope === 'material' ? 'Search by item, code, vehicle or transfer.' : 'Choose Invoice or Material Stock to start.'}</p>`;
+}
 function clear() {
-  if (searching) return;
-  reference = ''; referenceRequest++;
-  st = Object.assign(st, { q: '', hits: [], vendors: [], vendor: '', dept: '', older: false, ask: null, msg: '' });
-  const inp = el.querySelector('form input'); inp.value = ''; setStatus(''); el.querySelector('.oi-vend').innerHTML = '';
-  el.querySelector('.oi-left').innerHTML = EMPTY; if (window.ibaPdfPanel) window.ibaPdfPanel.close(); try { inp.focus(); } catch (_) {}
+  setScope(st.scope, '');
+  if (st.scope) el.querySelector('form input').focus();
 }
 // ---------------------------------------------------------------- p250 guest version (martin picked "My work and my sites")
 // A guest (Skill access 'IBA Office (guest)') searches only: their own tasks (Active Task / Active Job already in
@@ -439,7 +502,7 @@ const G_CSS = `
 #iba-oinfo .oi-g .oi-sugg{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
 #iba-oinfo .oi-g p{color:#B6C0D3;font-size:13px;margin:0 0 14px}`;
 let gTasks = [], gPos = [], guestFolders = [];
-function paintGuestFolders(selected) {
+function paintGuestFolders(selected, poIndex = null) {
   const left = el.querySelector('.oi-left');
   const folder = guestFolders.find((item) => item.id === selected);
   const title = (item) => '<span class="n">' + item.count + '</span><b>' + esc(item.name) + '</b>';
@@ -447,16 +510,18 @@ function paintGuestFolders(selected) {
     left.innerHTML = '<div class="oi-folders">' + guestFolders.map((item) =>
       '<button type="button" class="oi-fold" data-g-folder="' + item.id + '" style="background:' + item.col + '">' + title(item) + '</button>'
     ).join('') + '</div>';
+  } else if (poIndex !== null && folder.pos?.includes(poIndex)) {
+    const po = gPos[poIndex];
+    left.innerHTML = `<button type="button" class="oi-folder-back" data-g-folder="${esc(folder.id)}">‹ Back to PO folders</button><h3>PO ${esc(po.po)} · ${esc(po.vendor || '')}</h3>
+      <div class="oi-po-layout"><div class="oi-g"><ul>${po.items.map((item, i) => `<li><div><button type="button" data-g-select="${poIndex}:${i}"${item.kind === 'invoice' ? '' : ' disabled'}>${esc(item.invoice_no || item.label || item.status || 'New entry')}</button><small>${esc([item.status, item.with ? 'with ' + item.with : '', item.value ? 'QAR ' + item.value : ''].filter(Boolean).join(' · '))}</small></div></li>`).join('')}</ul></div>
+      <section class="oi-preview" aria-label="PDF preview"><div class="oi-acts oi-docs"></div><div class="oi-paper"><p class="oi-none">Select an invoice to preview its PDFs.</p></div></section></div>`;
+  } else if (folder.pos) {
+    left.innerHTML = `<button type="button" class="oi-folder-back" data-g-folder="">‹ Back to departments</button><h3>${esc(folder.name)}</h3><div class="oi-folders">${folder.pos.map((i) => `<button type="button" class="oi-fold" data-g-po="${i}" data-g-dept="${esc(folder.id)}" style="background:${folder.col}"><b>PO ${esc(gPos[i].po)}</b><small>${esc(gPos[i].vendor || '')}</small></button>`).join('')}</div>`;
   } else {
     left.innerHTML = '<div class="oi-open-folder"><aside><button type="button" class="oi-folder-back" data-g-folder="">‹ Back to folders</button>' +
       '<div class="oi-fold oi-folder-selected" style="background:' + folder.col + '">' + title(folder) + '</div></aside>' +
       '<div class="oi-lst oi-g"><h4>' + esc(folder.name) + '</h4><ul>' + folder.html + '</ul></div></div>';
   }
-  left.querySelectorAll('[data-office-po]').forEach(group => {
-    const po = gPos[Number(group.dataset.officePo)];
-    const card = po && D()?.officePoCard(po.po, po.vendor, po.site, po.items.filter(item => item.kind === 'invoice').length, po);
-    if (card) group.prepend(card);
-  });
   left.scrollTop = 0;
 }
 function gMatch(x, q) { return [x.po, x.ref, x.vendor, x.site, x.status, x.attention, x.control, x.product, x.from, x.to, x.step, x.type].some((v) => norm(v).includes(q)); }
@@ -466,47 +531,34 @@ async function guestSearch(q) {
   window.ibaPdfPanel?.close();
   const bot = el.querySelector('.oi-bot'), left = el.querySelector('.oi-left');
   bot.classList.add('look'); setStatus('Searching records…'); el.querySelector('.oi-vend').innerHTML = '';
-  paintCabinetScan(left, ['Reception', 'QS / Site', 'Management', 'Finance', 'Accounts', 'My tasks', 'Material']);
-  const t0 = Date.now(), nq = norm(q), digits = /^\d{4,}$/.test(q), trf = trfId(q);
-  let work = null, track = null, mat = null;
+  paintCabinetScan(left, [...DEPTS.map((dept) => dept.name), 'My tasks']);
+  const t0 = Date.now(), nq = norm(q), digits = /^\d{4,}$/.test(q);
+  let work = null, track = null;
   await Promise.all([
     (async () => { try { work = window.ibaMyWork ? await window.ibaMyWork(4000) : null; } catch (e) { console.warn('[info guest] my work', e); } })(),
-    (async () => { if (trf || !window.ibaTrack) return; try { track = await window.ibaTrack.search({ ...(digits ? { po: q } : { vendor: q }), documentPreview: true }); } catch (e) { track = { mode: 'error', message: 'The site search failed. Try again.' }; console.warn('[info guest] track', e); } })(),
-    (async () => { if (!trf && !/^(vehicle|plate|material|item|stock)\b/i.test(q)) return; try { mat = await window.ibaOfficeMaterialSearch(referenceTerm(q), trf); } catch (e) { mat = { error: 'Material Stock search failed.' }; } })(),
+    (async () => { if (!window.ibaTrack) return; try { track = await window.ibaTrack.search({ ...(digits ? { po: q } : { vendor: q }), documentPreview: true }); } catch (e) { track = { mode: 'error', message: 'The site search failed. Try again.' }; console.warn('[info guest] track', e); } })(),
   ]);
   await new Promise((ok) => setTimeout(ok, Math.max(0, 900 - (Date.now() - t0))));
-  bot.classList.remove('look'); searching = false; if (req !== referenceRequest || el.hidden) return;
-  gTasks = ((work && work.tasks) || []).filter((x) => gMatch(x, nq)).slice(0, 60);
-  const jobs = ((work && work.jobs) || []).filter((x) => gMatch(x, nq)).slice(0, 40);
+  if (req !== referenceRequest || el.hidden) return;
+  bot.classList.remove('look'); searching = false;
+  gTasks = ((work && work.tasks) || []).filter((x) => x.kind === 'invoice' && gMatch(x, nq)).slice(0, 60);
   gPos = track && track.mode === 'pos' ? track.pos || [] : [];
   guestFolders = [];
-  if (gTasks.length || jobs.length) {
-    const html = gTasks.map((x, i) => `<li><div><b>PO ${esc(x.po)}${x.ref ? ' · ' + esc(x.ref) : ''}</b><small>${[x.vendor, x.status, x.site ? 'Site ' + x.site : ''].filter(Boolean).map(esc).join(' · ')}</small></div><button type="button" data-g-task="${i}">Open</button></li>`).join('') + jobs.map((x) => `<li><div><b>${esc(x.type || 'Transfer')} ${esc(x.control)}</b><small>${[x.product, x.step, (x.from || x.to) ? (x.from || '?') + ' → ' + (x.to || '?') : ''].filter(Boolean).map(esc).join(' · ')}</small></div><button type="button" data-g-job="${esc(x.control)}">Open</button></li>`).join('');
-    guestFolders.push({ id: 'tasks', name: 'My tasks', col: '#C9B6FF', count: gTasks.length + jobs.length, html });
+  if (gTasks.length) {
+    const html = gTasks.map((x, i) => `<li><div><b>PO ${esc(x.po)}${x.ref ? ' · ' + esc(x.ref) : ''}</b><small>${[x.vendor, x.status, x.site ? 'Site ' + x.site : ''].filter(Boolean).map(esc).join(' · ')}</small></div><button type="button" data-g-task="${i}">Open</button></li>`).join('');
+    guestFolders.push({ id: 'tasks', name: 'My tasks', col: '#C9B6FF', count: gTasks.length, html });
   }
   DEPTS.forEach((dept) => {
     let count = 0;
-    const html = gPos.map((p, pi) => {
-      const records = p.items.map((item, index) => ({ item, index })).filter(({ item }) => deptOf(item) === dept.id);
-      if (!records.length) return '';
+    const pos = [];
+    gPos.forEach((p, pi) => {
+      const records = p.items.filter((item) => deptOf(item) === dept.id);
+      if (!records.length) return;
       count += records.length;
-      return '<li class="oi-po"><details data-office-po="' + pi + '"><ul>' +
-        records.map(({ item, index }) => {
-          const summary = [item.status, item.with ? 'with ' + item.with : '', item.since ? 'since ' + item.since : '', item.value ? 'QAR ' + item.value : ''];
-          const label = item.kind === 'invoice' ? 'Invoice ' + (item.invoice_no || '') : (item.label || item.status || 'New entry');
-          return '<li><div><b>' + esc(label) + '</b><small>' + summary.filter(Boolean).map(esc).join(' · ') + '</small></div>' +
-            (item.kind === 'invoice' ? guestDocumentButtons(item, pi, index) : '') + '</li>';
-        }).join('') + '</ul></details></li>';
-    }).join('');
-    if (count) guestFolders.push({ ...dept, name: dept.id === 'me' ? 'Finance' : dept.name, count, html });
+      pos.push(pi);
+    });
+    if (count) guestFolders.push({ ...dept, name: dept.id === 'me' ? 'Finance' : dept.name, count, pos });
   });
-  if (mat && !mat.error) {
-    const rows = mat.transfers ? mat.transfers.filter((t) => t.found && !t.hidden).flatMap((t) => t.items.map((it) => [t.control, it.product || it.product_id, t.from, t.to, it.step, it.waiting_for])) : (mat.items || []).map((it) => [it.control, it.products, it.from, it.to, it.status, it.waiting_for]);
-    if (rows.length) {
-      const html = rows.slice(0, 40).map((r) => '<li><div><b>' + esc(r[0] || '') + '</b><small>' + r.slice(1).filter(Boolean).map(esc).join(' · ') + '</small></div></li>').join('');
-      guestFolders.push({ id: 'material', name: 'Material Stock', col: '#9FD7E0', count: Math.min(rows.length, 40), html });
-    }
-  }
   const suggestions = track?.mode === 'suggest' ? track.suggestions || [] : [];
   if (guestFolders.length) paintGuestFolders();
   else left.replaceChildren();
@@ -518,7 +570,7 @@ async function guestSearch(q) {
     const count = guestFolders.reduce((total, folder) => total + folder.count, 0);
     setStatus(count + ' matching records.' + (track?.more ? ' Search by PO number to narrow the results.' : ''));
   } else {
-    setStatus(suggestions.length ? '' : (track?.mode === 'error' || mat?.error ? 'Search unavailable. Try again.' : 'No matching records found.'));
+    setStatus(suggestions.length ? '' : (track?.mode === 'error' ? 'Search unavailable. Try again.' : 'No matching records found.'));
   }
 }
 function guestDocumentButtons(item, poIndex, itemIndex) {
@@ -529,7 +581,17 @@ function guestDocumentButtons(item, poIndex, itemIndex) {
   ).join('');
 }
 function guestClick(e) {
-  const b = e.target.closest('[data-g-folder],[data-g-task],[data-g-job],[data-g-vendor],[data-g-pdf]'); if (!b) return false;
+  const b = e.target.closest('[data-g-folder],[data-g-task],[data-g-vendor],[data-g-pdf],[data-g-po],[data-g-select]'); if (!b) return false;
+  if (b.hasAttribute('data-g-po')) { window.ibaPdfPanel?.close(); paintGuestFolders(b.dataset.gDept, Number(b.dataset.gPo)); el.querySelector('.oi-folder-back')?.focus(); return true; }
+  if (b.hasAttribute('data-g-select')) {
+    if (b.disabled) return true;
+    const [poIndex, itemIndex] = b.dataset.gSelect.split(':').map(Number), item = gPos[poIndex]?.items[itemIndex];
+    if (!item) return true;
+    window.ibaPdfPanel?.close();
+    el.querySelector('.oi-paper').innerHTML = '<p class="oi-none">Choose INV or SRV to preview the selected invoice.</p>';
+    el.querySelector('.oi-docs').innerHTML = guestDocumentButtons(item, poIndex, itemIndex);
+    return true;
+  }
   if (b.hasAttribute('data-g-folder')) {
     window.ibaPdfPanel?.close();
     const selected = b.dataset.gFolder;
@@ -542,7 +604,6 @@ function guestClick(e) {
   }
   if (b.dataset.gVendor) { el.querySelector('form input').value = b.dataset.gVendor; guestSearch(b.dataset.gVendor); return true; }
   if (b.dataset.gTask) { const x = gTasks[+b.dataset.gTask]; if (x && window.ibaTaskActions) { close(); try { window.ibaOffice && window.ibaOffice.close && window.ibaOffice.close(); } catch (_) {} window.ibaTaskActions.open({ key: x.key, po: x.po, ref: x.ref, kind: x.kind, status: x.status }); } return true; }
-  if (b.dataset.gJob) { close(); try { window.ibaOffice && window.ibaOffice.close && window.ibaOffice.close(); } catch (_) {} if (window.ibaTaskActions && window.ibaTaskActions.openJob) window.ibaTaskActions.openJob(b.dataset.gJob); return true; }
   if (b.dataset.gPdf) {
     const [poIndex, itemIndex] = b.dataset.gPdf.split(':').map(Number);
     const po = gPos[poIndex], item = po?.items[itemIndex], kind = b.dataset.gKind;
@@ -550,7 +611,9 @@ function guestClick(e) {
     const name = kind === 'INV' ? item.invName : kind === 'SRV' ? item.srvName : '';
     if (kind !== 'LPO' && !hasName(name)) return true;
     if (!window.ibaPdfPanel) { setStatus('PDF preview is unavailable. Reload and try again.'); return true; }
-    window.ibaPdfPanel.open({
+    const host = el.querySelector('.oi-paper');
+    if (host) { window.ibaPdfPanel.close(); host.replaceChildren(); }
+    window.ibaPdfPanel.open({ host,
       kind, name, po: po.po, site: po.site, invEntryID: item.invEntryID || '',
       url: kind === 'INV' ? item.pdf : kind === 'SRV' ? item.srv : '',
       title: kind + ' · PO ' + po.po + (item.invoice_no ? ' · ' + item.invoice_no : '')
@@ -573,7 +636,7 @@ function guestBuild() {
       try {
         await window.ibaInformationAccess?.signIn();
         const q = el.querySelector('form input').value.trim();
-        if (q) search(q);
+        if (q && st.scope) search(q);
       } catch (error) { setStatus(esc(window.ibaInformationAccess?.signInError(error) || 'Could not sign in. Try again.')); }
     });
     el.querySelector('form').append(sign);
@@ -584,14 +647,12 @@ function guestBuild() {
   return true;
 }
 function open(q) {
-  if (isGuest()) { if (!guestBuild()) return; el.hidden = false; const inp = el.querySelector('form input'); if (q) { inp.value = q; search(q); } setTimeout(() => { try { inp.focus(); inp.select(); } catch (_) {} }, 60); return; }
-  if (!build()) return; el.hidden = false;
-  const inp = el.querySelector('form input');
-  if (q) { inp.value = q; search(q); }
-  setTimeout(() => { try { inp.focus(); inp.select(); } catch (_) {} }, 60);
-  loadSent();
+  if (!(isGuest() ? guestBuild() : build())) return;
+  el.hidden = false; setScope('', q || '');
+  el.querySelector('[data-scope="invoice"]').focus();
+  if (!isGuest()) loadSent();
 }
-function close() { if (!el) return; referenceRequest++; el.hidden = true; try { window.ibaOfficeKioskBusy = false; } catch (_) {} if (window.ibaPdfPanel) window.ibaPdfPanel.close(); }
+function close() { if (!el) return; referenceRequest++; searching = false; el.hidden = true; try { window.ibaOfficeKioskBusy = false; } catch (_) {} if (window.ibaPdfPanel) window.ibaPdfPanel.close(); }
 window.addEventListener('iba-asks-back', () => { if (el && !el.hidden) loadSent(); });
 function paintCabinetScan(host, labels = DEPTS.map(department => department.name)) {
   ensureStyles();

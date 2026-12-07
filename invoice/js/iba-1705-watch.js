@@ -26,6 +26,7 @@
     var MAX_WATCH = 40;
 
     var st = { user: '', list: {}, status: {}, loaded: false, checking: false, timer: 0, checkedAt: 0 };
+    var approvalRefs = new Map();
 
     function $(id) { return document.getElementById(id); }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -46,6 +47,39 @@
     function isAcc(s) { return norm(s) === 'with accounts'; }
     function isPaid(s) { return norm(s) === 'paid'; }
     function onPhone() { var b = document.body; return !!(b && (b.classList.contains('iba-phone') || b.classList.contains('iba-mobile-ui'))); }
+    function stopApproval(id) {
+        var sub = approvalRefs.get(id);
+        if (sub) { sub.ref.off('value', sub.change); approvalRefs.delete(id); }
+    }
+    function watchDecision(id) {
+        var w = st.list[id], d = invDb();
+        if (!w || !d || approvalRefs.has(id)) return;
+        var ref = d.ref('invoice_entries/' + w.po + '/' + w.key + '/approvalDecision');
+        var change = function (snapshot) {
+            var latest = st.list[id], decision = snapshot.val();
+            if (!latest || norm(decision?.status || decision?.action) !== 'approved' || !(Number(decision.timestamp) >= Number(latest.at))) return;
+            st.status[id] = 'Approved';
+            stopApproval(id);
+            paint();
+            window.ibaToast?.('PO ' + latest.po + ' was approved.', 'success');
+        };
+        approvalRefs.set(id, { ref: ref, change: change });
+        ref.on('value', change);
+    }
+    async function watchApproval(info) {
+        var d = mainDb();
+        if (!d || !myKey() || myKey() !== st.user) throw new Error('Sign in before setting an approval alert.');
+        var id = idOf(info.po, info.key) + '~approval';
+        if (!st.list[id] && Object.keys(st.list).length >= MAX_WATCH) throw new Error('Stop an existing watch before adding another.');
+        var w = { po: String(info.po), key: String(info.key), inv: String(info.inv || ''), vendor: String(info.vendor || ''),
+            site: String(info.site || ''), value: String(info.value || ''), at: Number(info.at) || Date.now(), approval: true };
+        await d.ref(path() + '/' + id).set(w);
+        stopApproval(id);
+        st.list[id] = w;
+        st.status[id] = 'Waiting for Approval';
+        watchDecision(id);
+        paint();
+    }
 
     // ---- loading and checking --------------------------------------------
     async function load() {
@@ -68,6 +102,7 @@
             await Promise.all(ids.map(function (id) {
                 var w = st.list[id];
                 if (!w || !w.po || !w.key) return null;
+                if (w.approval) { if (st.status[id] !== 'Approved') watchDecision(id); return null; }
                 // 17.0.5 patch 55: a WorkDesk record (reception / IPC) is followed
                 // until it becomes an invoice, then that invoice is followed
                 if (w.job && !w.ikey) return checkJob(id, w);
@@ -118,6 +153,7 @@
         return Object.keys(st.list).map(function (id) {
             var w = st.list[id] || {};
             var s = st.status[id];
+            if (w.approval) return s === 'Approved' ? { id: id, w: w, kind: 'approval' } : null;
             if (isPaid(s) && !w.paidSeen) return { id: id, w: w, kind: 'paid' };
             if (isAcc(s) && !w.accSeen) return { id: id, w: w, kind: 'acc' };
             return null;
@@ -159,11 +195,18 @@
         var d = mainDb();
         var w = st.list[id];
         if (!w || !d) return;
+        if (w.approval) { await removeApproval(id); return; }
         var now = Date.now();
         var upd = { accSeen: w.accSeen || now };
         if (isPaid(st.status[id])) upd.paidSeen = now;
         Object.assign(w, upd);
         try { await d.ref(path() + '/' + id).update(upd); } catch (_) {}
+        paint();
+    }
+    async function removeApproval(id) {
+        await mainDb().ref(path() + '/' + id).remove();
+        stopApproval(id);
+        delete st.list[id]; delete st.status[id];
         paint();
     }
 
@@ -212,19 +255,20 @@
         wrap.id = 'iba-watch-pop';
         wrap.className = 'iba-pb-layer';
         wrap.innerHTML = '<div class="iba-pb-box iba-watch-box" role="dialog" aria-modal="true" aria-labelledby="iba-watch-t">' +
-            '<div class="iba-pb-head"><b id="iba-watch-t"><i class="fa-solid fa-bell"></i> ' + (list.length === 1 ? (list[0].kind === 'paid' ? 'Your invoice is paid' : 'Your invoice reached Accounts') : list.length + ' invoices you are watching moved') + '</b>' +
+            '<div class="iba-pb-head"><b id="iba-watch-t"><i class="fa-solid fa-bell"></i> ' + (list.length === 1 ? (list[0].kind === 'approval' ? 'Your invoice was approved' : list[0].kind === 'paid' ? 'Your invoice is paid' : 'Your invoice reached Accounts') : list.length + ' invoice notifications') + '</b>' +
             '<button type="button" class="iba-watch-x" data-watch-close aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>' +
             list.map(function (x) {
                 var w = x.w;
                 var paid = x.kind === 'paid';
+                var approval = x.kind === 'approval';
                 return '<div class="iba-watch-item' + (paid ? ' is-paid' : '') + '" data-watch-id="' + esc(x.id) + '">' +
                     '<div class="iba-watch-po"><span class="is-no">PO ' + esc(w.po) + '</span>' + (w.vendor ? '<span class="is-vend">' + esc(w.vendor) + '</span>' : '') + (w.site ? '<span class="is-site">Site ' + esc(w.site) + '</span>' : '') + '</div>' +
-                    '<div class="iba-watch-line">' + esc([w.inv, w.value ? 'QAR ' + money(w.value) : '', paid ? 'Paid' : 'With Accounts'].filter(Boolean).join(' · ')) + '</div>' +
-                    (paid ? '' :
+                    '<div class="iba-watch-line">' + esc([w.inv, w.value ? 'QAR ' + money(w.value) : '', approval ? 'Approved' : paid ? 'Paid' : 'With Accounts'].filter(Boolean).join(' · ')) + '</div>' +
+                    (paid || approval ? '' :
                     '<div class="iba-watch-msg"><span>Message (ready, you press Send)</span>' + esc(message(w)).replace(/\n/g, '<br>') + '</div>' +
                     '<div class="iba-watch-acts"><button type="button" class="iba-trk-btn is-main" data-watch-mail="' + esc(x.id) + '"><i class="fa-regular fa-envelope"></i> Email</button>' +
                     '<button type="button" class="iba-trk-btn is-wa" data-watch-wa="' + esc(x.id) + '"><i class="fa-brands fa-whatsapp"></i> WhatsApp</button>') +
-                    (paid ? '<div class="iba-watch-acts">' : '') +
+                    (paid || approval ? '<div class="iba-watch-acts">' : '') +
                     '<button type="button" class="iba-trk-btn" data-watch-seen="' + esc(x.id) + '"><i class="fa-solid fa-check"></i> Got it</button></div></div>';
             }).join('') + '</div>';
         document.body.appendChild(wrap);
@@ -242,7 +286,7 @@
         document.querySelectorAll('[data-watch-btn]').forEach(function (b) { setBtn(b); });
     }
     function badges() {
-        var n = myKey() ? alerts().length : 0;
+        var items = myKey() ? alerts() : [], n = items.length;
         var host = $('iba-live-counts');
         var pill = $('iba-watch-pill');
         if (!pill && host && myKey()) {
@@ -259,7 +303,8 @@
         if (pill) {
             pill.hidden = !(n > 0) || !myKey();
             pill.querySelector('.iba-live-num').textContent = String(n);
-            pill.title = n + ' watched invoice' + (n === 1 ? '' : 's') + ' reached Accounts or got paid';
+            pill.querySelector('.iba-live-label').textContent = items.some(item => item.kind === 'approval') ? 'Invoices' : 'Accounts';
+            pill.title = n + ' invoice notification' + (n === 1 ? '' : 's');
             pill.setAttribute('aria-label', pill.title);
         }
         var phb = $('iba-ph-ai');
@@ -376,7 +421,7 @@
         var id = t.getAttribute('data-watch-stop') || t.getAttribute('data-watch-ask') || t.getAttribute('data-watch-mail') || t.getAttribute('data-watch-wa') || t.getAttribute('data-watch-seen');
         var w = st.list[id];
         if (!w) return;
-        if (t.hasAttribute('data-watch-stop')) return toggle({ po: w.po, key: w.key });
+        if (t.hasAttribute('data-watch-stop')) return w.approval ? removeApproval(id).catch(() => window.ibaToast?.('Could not stop the approval watch.')) : toggle({ po: w.po, key: w.key });
         if (t.hasAttribute('data-watch-ask')) return openBox(id);
         if (t.hasAttribute('data-watch-mail')) return sendEmail(w);
         if (t.hasAttribute('data-watch-wa')) return sendWhatsApp(w);
@@ -386,7 +431,7 @@
                 if (item) item.remove();
                 var box = $('iba-watch-pop');
                 if (box && !box.querySelector('.iba-watch-item')) closeBox();
-            });
+            }).catch(() => window.ibaToast?.('Could not clear the invoice notification.'));
         }
     }, true);
 
@@ -394,6 +439,7 @@
     function tick() {
         var k = myKey();
         if (k !== st.user) {
+            for (var id of approvalRefs.keys()) stopApproval(id);
             st.user = k;
             st.list = {}; st.status = {}; st.loaded = false; st.checkedAt = 0;
             closeBox();
@@ -408,6 +454,7 @@
 
     window.ibaWatch = {
         btnHtml: btnHtml,
+        watchApproval: watchApproval,
         briefHtml: briefHtml,
         isOn: function (po, key) { return !!st.list[idOf(po, key)]; },
         refresh: function () { return check(true); },

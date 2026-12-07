@@ -1748,6 +1748,11 @@ async function saveReceivedInvoice(row, from, target, opt = {}) { // p317: opt.a
   const upd = { status: target, attention, statusChangedAt: TS(), releaseDate: today(),
     updatedAt: TS(), lastUpdated: TS(), updatedBy: meName() };
   if (opt.attention) { upd.remarks = target; upd.statusQueueAt = TS(); }
+  if (target === 'For Approval' && typeof opt.urgent === 'boolean') {
+    upd.urgent = opt.urgent;
+    upd.urgentBy = opt.urgent ? meName() : null;
+    upd.urgentAt = opt.urgent ? TS() : null;
+  }
   const guard = await window.ibaApprovals?.prepareStatusSave?.(row.po, row.key, original, upd, target);
   if (guard?.ok === false) throw new Error(guard.message);
   const fingerprint = r => [r.status, r.attention, r.statusChangedAt].join('|');
@@ -2039,22 +2044,49 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     const pick = tab === 'in process' ? (cooName || names[0]) : (learned[0] || '');
     const why = n => n === cooName && tab === 'in process' ? 'COO' : learned.includes(n) ? 'IRIS: sent before for site ' + (poInfo(row.po,row).site || '') : (people.find(p => p.name === n)?.pos || '');
     box.innerHTML = '<b>Send PO ' + esc(row.po) + ' for approval to</b><select aria-label="Send for approval to"></select>' +
+      '<label><input type="checkbox" class="iba-invtask-urgent"> Urgent</label>' +
+      '<label><input type="checkbox" class="iba-invtask-notify"> Notify me when approved</label>' +
       '<button type="button" class="is-go">Send (Enter)</button><button type="button">Cancel (Esc)</button><small></small>';
     const sel = box.querySelector('select'), small = box.querySelector('small');
     if (!pick) sel.append(new Option('Choose the engineer…', ''));
     for (const n of names) { const o = new Option(n + (why(n) ? '  ·  ' + why(n) : ''), n); sel.append(o); }
     sel.value = pick || '';
+    const urgentBox = box.querySelector('.iba-invtask-urgent');
+    const notifyBox = box.querySelector('.iba-invtask-notify');
+    urgentBox.checked = row.urgent === true;
+    function urgencyChanged() {
+      if (urgentBox.checked) notifyBox.checked = true;
+      notifyBox.disabled = urgentBox.checked;
+    }
+    urgentBox.addEventListener('change', urgencyChanged); urgencyChanged();
     small.textContent = pick ? (learned[0] === pick && tab !== 'in process' ? 'IRIS picked ' + pick + ' (sent invoices for this site before).' : '') : 'IRIS has no engineer for this site yet. Choose one.';
     const [go, cancel] = box.querySelectorAll('button');
     const done = () => { action.replaceChildren(); list.querySelectorAll('button')[Math.min(index, list.children.length - 1)]?.focus(); };
     cancel.onclick = done;
     go.onclick = async () => {
       const to = sel.value; if (!to || busy) { if (!to) setNote('Choose who approves it first.', 'err'); return; }
+      const urgent = urgentBox.checked;
+      const watchApproval = urgent || notifyBox.checked;
+      if (watchApproval && !window.ibaWatch?.watchApproval) { setNote('Approval notifications are unavailable. Reload and try again.', 'err'); return; }
       busy = true; go.disabled = true; setNote('Sending PO ' + row.po + ' to ' + to + '…', 'busy');
       try {
-        const pending = await saveReceivedInvoice(row, tab, 'For Approval', { attention: to, note: 'Sent for approval to ' + to + ' in AI Office by ' + meName() });
-        setNote('✓ PO ' + row.po + ' sent to ' + to + ' for approval' + (pending ? '. Check the office log for a pending follow-up.' : '.'), 'ok');
+        const pending = await saveReceivedInvoice(row, tab, 'For Approval', { attention: to, urgent, note: 'Sent for ' + (urgent ? 'urgent ' : '') + 'approval to ' + to + ' in AI Office by ' + meName() });
+        const sentAt = Number(row.statusChangedAt) || Date.now();
+        const notify = () => window.ibaWatch.watchApproval({ po: row.po, key: row.key, inv: row.invNumber,
+          vendor: poInfo(row.po, row).vendor, site: poInfo(row.po, row).site, value: row.invValue, at: sentAt });
+        let notificationFailed = false;
+        if (watchApproval) try { await notify(); } catch (error) { notificationFailed = true; console.warn('[ad hoc approval] notification', error); }
+        setNote('✓ PO ' + row.po + ' sent to ' + to + ' for ' + (urgent ? 'urgent ' : '') + 'approval.' +
+          (notificationFailed ? ' Could not set your return alert. Use Retry alert.' : watchApproval ? ' You’ll be notified when it’s approved.' : '') +
+          (pending ? ' Check the office log for a pending follow-up.' : ''), notificationFailed ? 'err' : 'ok');
         action.replaceChildren();
+        if (notificationFailed) {
+          const retry = button(action, 'Retry alert', async () => {
+            retry.disabled = true;
+            try { await notify(); retry.remove(); setNote('You’ll be notified when it’s approved.', 'ok'); }
+            catch (error) { retry.disabled = false; setNote('Could not set your return alert: ' + error.message, 'err'); }
+          });
+        }
         // p318 (martin): same WhatsApp as the invoice system's approval reminder ("pending your approval" + the approve link)
         const apv = window.ibaApprovals;
         if (apv?.whatsAppTo && apv.approvalMessage) button(action, 'WhatsApp ' + to + ' (approval link)', () => apv.whatsAppTo(to, apv.approvalMessage(to, [{ po: row.po, inv: row }]))).className = 'iba-invtask-wa';
@@ -2064,7 +2096,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       } catch (e) { setNote('✗ PO ' + row.po + ' not sent: ' + e.message, 'err'); go.disabled = false; }
       finally { busy = false; }
     };
-    box.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go.click(); } if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); } });
+    box.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === sel) { e.preventDefault(); go.click(); } if (e.key === 'Escape' && !busy) { e.preventDefault(); e.stopPropagation(); done(); } });
     action.append(box); sel.focus();
   }
   function showAccountsOptions(group, index, k) {
@@ -2146,8 +2178,6 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       catch (_) { setNote('Clipboard access was blocked.', 'err'); }
     });
   }
-  const scanButton = button(q('header'), 'SRV scan batch', () => { dialog.close(); openScanBatch('srv'); });
-  scanButton.className = 'iba-invtask-scan-accounts';
   button(q('header'), 'Copy With Accounts CSV', copyAccountsCsv);
   for (const key of TAB_ORDER) {
     const label = TAB_NAME[key];
@@ -2308,7 +2338,7 @@ window.ibaOfficeDesk = {
   tool: async (k) => { if (!isSuperNow() || GUEST) return;
     if (k === 'csv') return exportRinaCsv();
     if (k === 'accounts-csv') return copyAccountsCsv();
-    if (k === 'scan-inv' || k === 'scan-srv') return openScanBatch(k.slice(5));
+    if (k === 'scan-inv') return openScanBatch('inv');
     if (k === 'queue') return checkWaitingPullOut();
     if (k === 'pull') { const file = window.ibaPoFile; if (file && file.openList) return file.openList({ host: root }); log('The PO Pull Out list is not loaded on this page.'); } }
 };
@@ -5088,7 +5118,13 @@ function prints() { try { return window.ibaOfficePrint && window.ibaOfficePrint.
 function btStatus(name) {
   const ur = setRows().length, w = runWaiting().length, b = BOTS.find((q) => q.name === name) || {};
   if (name === 'Rina') return collecting ? 'Collecting from Reception' : w ? `Watching for ${w} PDF${w > 1 ? 's' : ''}` : ur ? 'Waiting for your go' : 'All clear';
-  if (name === 'Sami') return b.busy ? (b.status || 'Delivering') : w ? `${w} waiting for the PDF` : 'Idle · ready to sort';
+  if (name === 'Sami') {
+    const srv = window.ibaScanBatches?.status('srv');
+    if (srv?.error) return 'SRV Releases needs your attention';
+    if (srv?.state === 'waiting') return `SRV Releases · ${srv.count || 0} of ${srv.expected} scanned`;
+    if (b.busy || w) return b.busy ? (b.status || 'Delivering') : `${w} waiting for the invoice PDF`;
+    return accountsWaitingRows().length ? 'SRV Releases ready for review' : 'Idle · ready to sort';
+  }
   if (name === 'Rafi') { const p = prints().filter((x) => x.state === 'printing' || x.state === 'staged' || x.state === 'error'); return p.some((x) => x.state === 'printing') ? 'Printing now' : p.length ? `${p.length} in Ready to Print` : 'Idle'; }
   return b.busy ? (b.status || 'Searching') : 'Ready';
 }
@@ -5198,7 +5234,7 @@ function botsHtml() {
   if (B.name === 'Rina') acts.push(`<button type="button" class="iba-off-sm" data-bt="collect" ${collecting ? 'disabled' : ''}>${collecting ? 'Collecting…' : 'Collect now'}</button>`, list.length ? `<button type="button" class="iba-off-sm" data-bt="set">Review the set</button>` : '');
   if (B.name === 'Sami' && runWaiting().length) acts.push(`<button type="button" class="iba-off-sm" data-bt="check">Check PDFs now</button>`);
   if (B.name === 'Sami') acts.push('<button type="button" class="iba-off-sm" data-bt="sami-pull">PO Pull Out</button>');
-  if (B.name === 'Sami' && accountsWaitingRows().length) acts.push(`<button type="button" class="iba-off-sm" data-bt="review-accounts-scans">Review SRV Releases (${accountsWaitingRows().length})</button>`);
+  if (B.name === 'Sami' && (accountsWaitingRows().length || window.ibaScanBatches?.status('srv')?.state === 'waiting')) acts.push(`<button type="button" class="iba-off-sm" data-bt="review-accounts-scans">${window.ibaScanBatches?.status('srv')?.state === 'waiting' ? 'Open SRV scan batch' : `Review SRV Releases (${accountsWaitingRows().length})`}</button>`);
   if (B.name === 'Rafi') acts.push(
     `<button type="button" class="iba-off-sm" data-bt="rafi-summary">Summary notes (${waitingSummaryCount()})</button>`,
     `<button type="button" class="iba-off-sm" data-bt="rafi-cycle">${summaryReviewDate().due ? 'Summary review due today' : 'Review next summary'}</button>`,
@@ -5220,6 +5256,11 @@ function botsHtml() {
       ${h.length ? `<details class="iba-off-hist"><summary>History · finished sets (${h.length})</summary>${h.slice(0, 10).map((s) => `<div class="iba-off-btrow"><div class="l"><b>${s.done} of ${s.n} sorted</b><small>Finished ${esc(new Date(s.at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }))} ${esc(ampm(s.at))}</small></div></div>${(s.items || []).map((i) => `<div class="iba-off-btrow"><div class="l"><b>PO ${esc(i.po)}</b> · ${esc(i.task)} → ${esc(i.to)}<small>${invNoOf(i) ? 'Inv no. ' + esc(invNoOf(i)) : ''}</small></div>${copyBtn(invNoOf(i))}</div>`).join('')}`).join('')}</details>` : ''}</div>`; }
   if (B.name === 'Sami') { const w = runWaiting();
     work = `<div class="iba-off-card"><h4>Sami is doing</h4>${w.length ? `<div class="iba-off-btrows">${w.map((x) => `<div class="iba-off-btrow"><div class="l"><b>PO ${esc(x.po)}</b> · ${esc(x.task)} → ${esc(x.to)}<small>Sends it by himself when ${esc(x.name)}.pdf is in DC Files\\INVOICE</small></div></div>`).join('')}</div>` : '<div class="iba-off-empty">Nothing waiting. He sends Rina\'s set after you press Start.</div>'}</div>`; }
+  if (B.name === 'Sami') {
+    const waiting = accountsWaitingRows().length, srv = window.ibaScanBatches?.status('srv');
+    const status = srv?.error || (srv?.state === 'waiting' ? `${srv.count || 0} of ${srv.expected} PDFs detected.` : waiting ? `${waiting} invoice${waiting === 1 ? '' : 's'} ready for review.` : srv?.state === 'complete' ? `${srv.count} PDFs moved to OneDrive.` : 'Nothing waiting.');
+    work += `<div class="iba-off-card"><h4>SRV Releases</h4><p class="iba-off-empty">${esc(status)}</p></div>`;
+  }
   if (B.name === 'Rafi') { const p = prints().filter((x) => x.state === 'staged' || x.state === 'printing' || x.state === 'error');
     work = `<div class="iba-off-card"><h4>Rafi is doing</h4>${p.length ? `<div class="iba-off-btrows">${p.map((x) => { const g = x.prog || {}; const st = x.state === 'error' ? `<span class="is-bad">${esc(x.error || 'Did not print')}</span>` : esc(g.txt || (x.state === 'printing' ? 'Printing…' : 'Waiting its turn'));
       return `<div class="iba-off-btrow"><div class="l"><b>PO ${esc(x.po)}</b> · ${esc(x.esn || '')}<small>${esc(x.vendor || '')}</small></div><button type="button" class="iba-off-sm" data-bt-print="${esc(x.id)}" ${x.state === 'printing' ? 'disabled' : ''}>Print by hand</button><div class="st">${st}</div><div class="iba-off-bar"><i style="width:${Math.max(4, g.pct || 0)}%"></i></div></div>`; }).join('')}</div>` : '<div class="iba-off-empty">Nothing waiting. New approved ESNs print by themselves, 8:30 AM to 6:00 PM.</div>'}<div class="iba-off-btsub"><span>Use Prints for history and resets.</span><button type="button" class="iba-off-sm" data-bt-tab="me">Print history</button></div></div>`; }
@@ -5228,6 +5269,7 @@ function botsHtml() {
 }
 Q('.iba-off-side').addEventListener('submit', (e) => { const f = e.target.closest('.iba-off-ana'); if (!f) return; e.preventDefault(); const q = f.querySelector('input').value.trim(); if (!q) return;
   const b = BOTS[3]; log(`You asked <b>Ana</b>: "${esc(q)}"`); if (!b.busy) busy(b, async () => { b.hidden = false; status(b, 'Searching the cabinets'); await go(b, b.cab); await wait(600); findAny(/^\d{4,}$/.test(q) ? q : q, b); await wait(1500); status(b, b.role); await go(b, b.home); }); else findAny(q, b); });
+window.addEventListener('iba:scan-batch-status', (event) => { if (event.detail?.kind === 'srv' && !root.hidden && !GUEST) paintBots(true); });
 Q('.iba-off-side').addEventListener('click', async (e) => {
   const t = e.target.closest('button'); if (!t || !Q('.iba-off-side').contains(t)) return;
   if (GUEST) { if (t.dataset.btTab) { paintMyWork(true); return; } if (await guestClick(t)) return; return; } // p172
