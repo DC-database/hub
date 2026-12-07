@@ -345,6 +345,7 @@ function thud(level) {
 
 /* ---------------------------------------------------------------- the game window (full screen, see-through) */
 const CSS = `
+#iba-office.iba-hockey-on .iba-off-cmd{visibility:hidden}
 #iba-arcade2{position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:#e8eef3;overflow:hidden;font:600 14px system-ui,sans-serif}
 #iba-arcade2::backdrop{background:transparent}
 #iba-arcade2 .a2-board{position:absolute;top:14px;left:76px;display:flex;gap:4px;padding:8px;background:#07090cee;border:3px solid #2b3440;border-radius:12px;box-shadow:0 8px 30px #0008;pointer-events:none}
@@ -620,11 +621,31 @@ function placeHockey(h) {
 // camera at my end of the table, and my avatar stands there facing the table (so the other player sees my face)
 function hockeyCam(h) {
   const f = h.flip ? -1 : 1;
-  const rect = ctx.canvasRect?.() || { width: innerWidth, height: innerHeight };
-  const aspect = rect.width / (rect.height || 1);
-  // Fit the whole playing surface even on tall phones while keeping it close on wider displays.
-  const height = Math.max(2.03, 1.28 / Math.max(.3, aspect));
-  const eye = new T.Vector3(f * .7, h.y + height, 0), look = new T.Vector3(f * .12, h.y, 0);
+  const rect = ctx.canvasRect?.() || { top: 0, bottom: innerHeight, width: innerWidth, height: innerHeight };
+  // martin: the whole table (both goals) must sit between the score board on top and the Close bar at the bottom,
+  // never under them. Search the lowest camera that fits the table into that free band.
+  // free band: below the score board, above the Close bar / view buttons, left of the side panel when it covers the view
+  const vis = (el) => { const r = el && el.getBoundingClientRect(); return r && r.width && r.height && getComputedStyle(el).visibility !== 'hidden' ? r : null; };
+  let botEdge = rect.bottom - 84, rightEdge = rect.right ?? rect.width;
+  for (const el of [dialog?.querySelector('.a2-bar'), document.querySelector('#iba-office .iba-real-zoom')]) { const r = vis(el); if (r && r.top > rect.top + rect.height / 2) botEdge = Math.min(botEdge, r.top - 10); }
+  const side = vis(document.querySelector('#iba-office .iba-off-side'));
+  if (side && side.left > (rect.left ?? 0) + rect.width * .4 && side.left < rightEdge && side.top < rect.top + rect.height / 2) rightEdge = side.left - 10;
+  const left = rect.left ?? 0, x2n = (x) => (x - left) / rect.width * 2 - 1, y2n = (y) => 1 - (y - rect.top) / rect.height * 2;
+  const ndcTop = y2n(rect.top + 92), ndcBot = y2n(botEdge), ndcL = x2n(left + 10), ndcR = x2n(rightEdge);
+  const cam = new T.PerspectiveCamera(ctx.camera.fov, rect.width / (rect.height || 1), .05, 50);
+  const ends = [[h.L / 2 + .07, h.W / 2 + .06], [h.L / 2 + .07, -h.W / 2 - .06], [-h.L / 2 - .07, h.W / 2 + .06], [-h.L / 2 - .07, -h.W / 2 - .06]];
+  const q = new T.Vector3(), mid = (ndcL + ndcR) / 2;
+  let height = 6, lookX = .12, lookZ = 0, best = Infinity;
+  // lowest camera whose view holds the whole table in the band; the table sideways in the middle of the band
+  for (let ht = 1.4; ht <= 6.01 && best === Infinity; ht += .1) for (let lx = -.5; lx <= .5; lx += .05) for (let lz = -1.2; lz <= 1.2; lz += .05) {
+    cam.position.set(f * (lx + .58), h.y + ht, f * lz); cam.up.set(0, 1, 0); cam.lookAt(f * lx, h.y, f * lz); cam.updateMatrixWorld(true);
+    let lo = 9, hi = -9, ok = true;
+    for (const [x, z] of ends) { q.set(f * x, h.y, f * z).project(cam); if (q.y > ndcTop || q.y < ndcBot) { ok = false; break; } lo = Math.min(lo, q.x); hi = Math.max(hi, q.x); }
+    if (!ok || lo < ndcL || hi > ndcR) continue;
+    const off = Math.abs((lo + hi) / 2 - mid) + Math.abs(lx - .12) * .01;
+    if (off < best) { best = off; height = ht; lookX = lx; lookZ = lz; }
+  }
+  const eye = new T.Vector3(f * (lookX + .58), h.y + height, f * lookZ), look = new T.Vector3(f * lookX, h.y, f * lookZ);
   h.room.updateWorldMatrix(true, false); h.room.localToWorld(eye); h.room.localToWorld(look);
   ctx.flyTo(look, eye);
   if (ctx.standAt) {
@@ -752,6 +773,7 @@ function openHockey(h) {
   if (dialog) { const d = dialog; const f = d.onclose; d.onclose = null; d.close(); f?.(); }
   css(); hk = h; ctx.leaveWalking();
   h.winAt = DEFAULT_HOCKEY_TARGET;
+  document.getElementById('iba-office')?.classList.add('iba-hockey-on'); // the office command bar must not cover my goal
   const office = ctx.office() || document.body;
   dialog = document.createElement('dialog'); dialog.id = 'iba-arcade2'; dialog.className = 'hockey'; dialog.setAttribute('aria-label', 'Air hockey');
   dialog.innerHTML = '<div class="a2-play" aria-hidden="true" style="cursor:none"></div>' +
@@ -799,11 +821,12 @@ function openHockey(h) {
   };
   dialog.querySelector('[data-close]').onclick = () => dialog.close();
   const resize = () => hockeyCam(h);
-  dialog.onclose = () => { window.removeEventListener('resize', resize); clearTimeout(h.standT); netLeave(h); dialog.remove(); dialog = null; hk = null; ctx.hideMe?.(false); ctx.camera.fov = h.savedFov || ctx.camera.fov; ctx.camera.updateProjectionMatrix(); if (h.savedMin != null) ctx.controls.minDistance = h.savedMin; };
+  dialog.onclose = () => { document.getElementById('iba-office')?.classList.remove('iba-hockey-on'); window.removeEventListener('resize', resize); clearTimeout(h.standT); netLeave(h); dialog.remove(); dialog = null; hk = null; ctx.hideMe?.(false); ctx.camera.fov = h.savedFov || ctx.camera.fov; ctx.camera.updateProjectionMatrix(); if (h.savedMin != null) ctx.controls.minDistance = h.savedMin; };
   h.savedFov = ctx.camera.fov; h.savedMin = ctx.controls.minDistance; ctx.controls.minDistance = .3;
   ctx.camera.fov = 60; ctx.camera.updateProjectionMatrix();
   h.flip = false; placeHockey(h); hockeyCam(h); ctx.hideMe?.(true); window.addEventListener('resize', resize);
   resetHockey(h); dialog.showModal();
+  requestAnimationFrame(() => { if (hk === h) hockeyCam(h); }); // again once the Close bar has its real size
   const guest = window.ibaBasementVisit?.activeGuest();
   if (guest?.match && guest.table === hockeyTableKey(h)) pickHockeyOpponent(h, guest.host, guest, 'guest', guest.name);
 }

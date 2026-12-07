@@ -50,6 +50,23 @@
     function stopApproval(id) {
         var sub = approvalRefs.get(id);
         if (sub) { sub.ref.off('value', sub.change); approvalRefs.delete(id); }
+        var ss = statusRefs.get(id);
+        if (ss) { ss.ref.off('value', ss.change); statusRefs.delete(id); }
+    }
+    // p360 (martin): the "approved" return alert stops by itself once the invoice has moved on (any status other
+    // than Approved, or the invoice was deleted), even if Got it was never pressed. Still waiting = keep it.
+    var statusRefs = new Map();
+    function movedOn(status) { var s = norm(status); return !s || (s !== 'approved' && s !== 'for approval' && s !== 'ceo approval'); }
+    function watchStatus(id) {
+        var w = st.list[id], d = invDb();
+        if (!w || !d || statusRefs.has(id)) return;
+        var ref = d.ref('invoice_entries/' + w.po + '/' + w.key + '/status');
+        var change = function (snapshot) {
+            if (!st.list[id] || !movedOn(snapshot.val())) return;
+            removeApproval(id).catch(function () {});
+        };
+        statusRefs.set(id, { ref: ref, change: change });
+        ref.on('value', change);
     }
     function watchDecision(id) {
         var w = st.list[id], d = invDb();
@@ -58,10 +75,15 @@
         var change = function (snapshot) {
             var latest = st.list[id], decision = snapshot.val();
             if (!latest || norm(decision?.status || decision?.action) !== 'approved' || !(Number(decision.timestamp) >= Number(latest.at))) return;
-            st.status[id] = 'Approved';
             stopApproval(id);
-            paint();
-            window.ibaToast?.('PO ' + latest.po + ' was approved.', 'success');
+            d.ref('invoice_entries/' + latest.po + '/' + latest.key + '/status').once('value').then(function (s) {
+                if (!st.list[id]) return;
+                if (movedOn(s.val())) { removeApproval(id).catch(function () {}); return; } // approved long ago and already moved on: no alert
+                st.status[id] = 'Approved';
+                paint();
+                window.ibaToast?.('PO ' + latest.po + ' was approved.', 'success');
+                watchStatus(id);
+            }).catch(function () { st.status[id] = 'Approved'; paint(); watchStatus(id); });
         };
         approvalRefs.set(id, { ref: ref, change: change });
         ref.on('value', change);
@@ -204,10 +226,12 @@
         paint();
     }
     async function removeApproval(id) {
-        await mainDb().ref(path() + '/' + id).remove();
+        // hide it here first, so a slow or refused database write never keeps the alert on screen
         stopApproval(id);
         delete st.list[id]; delete st.status[id];
         paint();
+        var d = mainDb();
+        if (d) { try { await d.ref(path() + '/' + id).remove(); } catch (e) { console.warn('[watch] could not clear the approval alert online', e); } }
     }
 
     // ---- Email / WhatsApp ----------------------------------------------------
@@ -439,7 +463,7 @@
     function tick() {
         var k = myKey();
         if (k !== st.user) {
-            for (var id of approvalRefs.keys()) stopApproval(id);
+            for (var id of [...approvalRefs.keys(), ...statusRefs.keys()]) stopApproval(id);
             st.user = k;
             st.list = {}; st.status = {}; st.loaded = false; st.checkedAt = 0;
             closeBox();

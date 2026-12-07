@@ -228,7 +228,7 @@
    "Invoice flow"
   ],
   "words": "urgent rush priority fast approval tick",
-  "text": "Urgent is only about getting an invoice **approved faster**.\n\n- Tick ⚡ Urgent on the invoice, or ask IRIS to mark it urgent. The note text is not changed.\n- Urgent counts only while the invoice is **For Approval**. It clears by itself once the approver acts (any other status).\n- The person who marked it, or the Super Admin, can untick it.\n- CEO Approval is not offered for urgent, because the CEO signs on paper. See [[CEO Approval]].\n\nRelated: [[Invoice flow]]"
+  "text": "Urgent is only about getting an invoice **approved faster**.\n\n- Tick ⚡ Urgent on the invoice, or ask IRIS to mark it urgent. The note text is not changed.\n- Urgent counts only while the invoice is **For Approval**. It clears by itself once the approver acts (any other status).\n- The person who marked it, or the Super Admin, can untick it.\n- CEO Approval is not offered for urgent, because the CEO signs on paper. See [[CEO Approval]].\n- **Approved alert** (Urgent or Notify me when approved in My Invoice Tasks): when the invoice is approved the bell shows \"Your invoice was approved\". It goes away when you press Got it, or by itself as soon as the invoice moves to any other status (or is deleted), so a forgotten alert never keeps coming back (patch 360).\n\nRelated: [[Invoice flow]]"
  },
  {
   "id": "material-transfers",
