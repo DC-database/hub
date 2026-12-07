@@ -1945,6 +1945,18 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     if (k === 'summary' || k === 'ceo approval') return group.items.every((item) => norm(item.status) === 'ceo approval');
     return !group.note && !!window.ibaAccountsFlow?.canRelease(group.items[0]);
   }
+  function openAccountsShortcut(group, index, k) {
+    if (busy) return;
+    if (!canOpenAccounts(group, k)) {
+      const row = group.items[0];
+      const assignee = row?.attention ? ' · assigned to ' + row.attention : '';
+      setNote('SRV Releases is unavailable: ' + (row?.status || 'no invoice status') + assignee + '.', 'err');
+      return;
+    }
+    useTab(k);
+    if (selection !== group) select(group);
+    showAccountsOptions(group, index, k);
+  }
   function rowsKeys(controls, found, tabOf) {
     controls.forEach((el,i) => el.onkeydown = event => {
       if (event.key === ' ') {
@@ -1956,8 +1968,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
         if (RECEIPT_TABS.includes(k) && !found[i].note) { event.preventDefault(); useTab(k); openSendTo(found[i],i); }
       }
       if (event.key.toLowerCase() === 'f' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat) {
-        const k = tabOf(i);
-        if (canOpenAccounts(found[i], k)) { event.preventDefault(); useTab(k); select(found[i]); showAccountsOptions(found[i], i, k); }
+        event.preventDefault(); openAccountsShortcut(found[i], i, tabOf(i));
       }
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
@@ -1965,24 +1976,14 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       }
     });
   }
-  let scanTimer = 0, scannedTerm = ''; let deepT = 0;
-  function buildList(focus = -1, typed = false) {
+  function buildList(focus = -1) {
     const term = norm(search.value);
     markTabs(term);
-    clearTimeout(scanTimer);
     const found = groupsFor(tab, term);
     list.replaceChildren();
     if (!found.length) {
-      // p323 (martin): not in this tab -> IRIS searches deeper: back to the orb, the scan runs again over every folder
-      if (term && typed && dialog.dataset.stage === 'full') {
-        list.innerHTML = '<p class="iba-invtask-deeper">Not in ' + esc(TAB_NAME[tab] || tab) + '. IRIS is searching deeper…</p>';
-        clearTimeout(deepT);
-        const raw = search.value.trim();
-        deepT = setTimeout(() => { if (norm(search.value) !== term || dialog.dataset.stage !== 'full' || busy) return; goIris(); irisIn.value = raw; irisLook(raw); }, 1100);
-        return;
-      }
-      list.textContent = term ? 'Nothing left here for "' + search.value.trim() + '". Type the next PO: IRIS looks in every tab.' : 'No matching records.';
-      if (focus >= 0 || term) { search.focus(); search.select(); }
+      list.textContent = term ? 'No match in this tab for "' + search.value.trim() + '". Press Enter to search all tabs.' : 'No matching records.';
+      if (focus >= 0 && document.activeElement !== search) search.focus();
       return;
     }
     const controls = found.slice(0,150).map((group,index) => {
@@ -2312,6 +2313,18 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   q('.iba-invtask-toiris').addEventListener('click', goIris);
   search.oninput = () => buildList();
   search.onkeydown = event => {
+    const query = search.value.trim();
+    if (!event.isComposing && event.key.toLowerCase() === 'f' && !event.ctrlKey && !event.metaKey && !event.altKey && /^\d+$/.test(query)) {
+      const found = groupsFor(tab, norm(query));
+      const matches = found.filter(group => group.items.some(row => String(row.po) === query));
+      if (matches.length) {
+        event.preventDefault();
+        if (busy || event.repeat) return;
+        if (matches.length > 1) { setNote('More than one invoice matches. Press ↓ to pick the invoice first.', 'err'); return; }
+        const group = matches[0];
+        openAccountsShortcut(group, found.indexOf(group), tab); return;
+      }
+    }
     // p317: 67428 stayed In Process because Space was pressed in this box (it typed a space). With a PO typed and
     // exactly one invoice found, Space confirms it and A sends it for approval, straight from here.
     if (!event.isComposing && (event.key === ' ' || event.key === 'a' || event.key === 'A') && !event.ctrlKey && !event.metaKey && !event.altKey &&
@@ -2327,6 +2340,11 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     if (firstMatch) firstMatch.focus();
     else if (event.key === 'Enter' && search.value.trim()) { goIris(); irisIn.value = search.value.trim(); irisLook(irisIn.value); }
   };
+  dialog.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.isComposing || event.repeat || event.key.toLowerCase() !== 'f' || event.ctrlKey || event.metaKey || event.altKey || !selection ||
+        event.target.closest('input, textarea, select, [contenteditable], .iba-srv-release-choice, .iba-invtask-sendto')) return;
+    event.preventDefault(); openAccountsShortcut(selection, 0, tab);
+  });
   q('[data-close]').onclick = () => { if (!busy) dialog.close(); };
   dialog.oncancel = event => { if (busy) event.preventDefault(); };
   dialog.onclose = () => { window.ibaPdfPanel?.close(); try { orb?.stop(); } catch (_) {} clearTimeout(irisT); irisRun++; dialog.remove(); invoiceTaskWindow = null; };

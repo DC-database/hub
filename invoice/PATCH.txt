@@ -1,3 +1,8 @@
+18.0.0 patch 355 - 07-Dec-2026
+1. Typing a new PO in My Invoice Tasks no longer selects or replaces the text on partial searches. Enter still starts the wider Iris search when needed.
+2. F opens SRV Releases on a focused row, a selected record or a unique exact PO match. If the record is ineligible, the app explains why.
+Files: index.html, js/iba-office.js, js/iba-office-boot.js, PATCH.txt.
+
 18.0.0 patch 354 - 07-Dec-2026
 1. IBA Information uses a near-full browser-window layout at every stage. The selected PO uses the same two-pane proportions and full-height preview as My Invoice Tasks.
 2. A PO opens with an empty preview. Selecting an invoice opens INV first, with the SRV toggle and the existing Fit page / Fit width controls available in the preview.
