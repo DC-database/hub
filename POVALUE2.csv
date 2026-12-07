@@ -40402,7 +40402,7 @@ ReqNum,PO,Supplier ID,Supplier Name,Project ID,     Amount     ,Order Date,Buyer
 ,66436,19999,Cash,100,50,26-Sep-26,IBA Head Office,i.reza,FALSE
 ,66437,19999,Cash,100,40,26-Sep-26,IBA Head Office,i.reza,FALSE
 ,66438,19999,Cash,100,40,26-Sep-26,IBA Head Office,i.reza,FALSE
-,66439,31003,Teyseer Motors W.L.L,100,860,26-Sep-26,IBA Head Office,i.reza,TRUE
+,66439,31003,Teyseer Motors W.L.L,100,860,26-Sep-26,IBA Head Office,i.reza,FALSE
 22941,66440,11541,Al Kuwaiti Stores W.L.L.,184,5809.95,29-Sep-26,Saeb N Z Abuwatfa,Cyril,FALSE
 22941,66442,11353,Castle for Building Material Co. W.L.L,184,180,29-Sep-26,Saeb N Z Abuwatfa,Cyril,FALSE
 22941,66443,10209,Madar Building Materials,184,11550,29-Sep-26,Saeb N Z Abuwatfa,Cyril,FALSE
@@ -40892,7 +40892,7 @@ ReqNum,PO,Supplier ID,Supplier Name,Project ID,     Amount     ,Order Date,Buyer
 ,66937,39123,United Cooperation General Trading WLL,100,1880,20-Oct-26,IBA Head Office,i.reza,FALSE
 ,66938,11777,Computer Mart Trading,100,130,20-Oct-26,IBA Head Office,H.Abbas,FALSE
 23131,66939,19999,Cash,184,728.75,21-Oct-26,Saeb N Z Abuwatfa,H.Abbas,FALSE
-23065,66940,11525,WELL TECH VISION TRADING AND SERVICES W.L.L.,177,12000,21-Oct-26,Muhammed Siddique,Cyril,TRUE
+23065,66940,11525,WELL TECH VISION TRADING AND SERVICES W.L.L.,177,12000,21-Oct-26,Muhammed Siddique,Cyril,FALSE
 ,66941,19999,Cash,100,685,21-Oct-26,IBA Head Office,i.reza,FALSE
 ,66942,19999,Cash,100,760,21-Oct-26,IBA Head Office,i.reza,FALSE
 ,66943,19999,Cash,123,3134.47,21-Oct-26,IBA Head Office,Cyril,FALSE
@@ -41216,7 +41216,7 @@ ReqNum,PO,Supplier ID,Supplier Name,Project ID,     Amount     ,Order Date,Buyer
 ,67264,19999,Cash,100,263.48,10-Nov-26,IBA Head Office,H.Abbas,FALSE
 ,67265,19999,Cash,100,130.94,10-Nov-26,IBA Head Office,H.Abbas,FALSE
 23262,67266,11351,Jotun Paints Qatar,173,0,10-Nov-26,Eng. Khamis Farhan,Cyril,FALSE
-,67267,31003,Teyseer Motors W.L.L,100,1000,10-Nov-26,IBA Head Office,i.reza,TRUE
+,67267,31003,Teyseer Motors W.L.L,100,1000,10-Nov-26,IBA Head Office,i.reza,FALSE
 23240,67268,11304,SunTech Trading Co. W.L.L,173,1272,11-Nov-26,Eng. Khamis Farhan,H.Abbas,TRUE
 ,67269,11528,Aamal Readymix W.L.L.,178,106500,12-Nov-26,Eng. Seif Awwad,Awais,TRUE
 ,67270,11318,Aamal Cement Industries W.L.L,M15,4800,11-Nov-26,Abdul Muqeed Mohamed,Cyril,TRUE
@@ -41361,7 +41361,7 @@ ReqNum,PO,Supplier ID,Supplier Name,Project ID,     Amount     ,Order Date,Buyer
 23215,67409,30172,Ismail Bin Ali Furniture Industry WLL,173,45140,21-Nov-26,Eng. Khamis Farhan,Awais,TRUE
 23330,67410,11681,MAG General Trading LLC,177,2090,21-Nov-26,Muhammed Siddique,Cyril,FALSE
 ,67411,30395,Specialists Trading & Contracting Co. (W.L.L.),178,1798364,24-Nov-26,Eng. Seif Awwad,Awais,TRUE
-23329,67412,11525,WELL TECH VISION TRADING AND SERVICES W.L.L.,177,790,21-Nov-26,Muhammed Siddique,Cyril,TRUE
+23329,67412,11525,WELL TECH VISION TRADING AND SERVICES W.L.L.,177,790,21-Nov-26,Muhammed Siddique,Cyril,FALSE
 ,67413,19999,Cash,100,253,21-Nov-26,IBA Head Office,i.reza,FALSE
 23318,67414,10102,Teyseer Bldg. Materials and Transport Co.,177,12400,21-Nov-26,Ali Mohamed Saad Zaghloul,Awais,TRUE
 ,67415,31003,Teyseer Motors W.L.L,100,1100,21-Nov-26,IBA Head Office,i.reza,TRUE
@@ -41406,8 +41406,8 @@ ReqNum,PO,Supplier ID,Supplier Name,Project ID,     Amount     ,Order Date,Buyer
 23347,67454,10245,Don Construction Products - Qatar W.L.L,173,880,23-Nov-26,Eng. Khamis Farhan,H.Abbas,TRUE
 23351,67455,11353,Castle for Building Material Co. W.L.L,178,2800,23-Nov-26,Eng. Seif Awwad,H.Abbas,TRUE
 23350,67456,10245,Don Construction Products - Qatar W.L.L,178,7750,23-Nov-26,Eng. Seif Awwad,H.Abbas,TRUE
-23324,67457,11404,Qatar Primary Materials Company,170,4048,23-Nov-26,Syed Jebran Pasha,i.reza,TRUE
-23326,67458,11404,Qatar Primary Materials Company,178,5060,23-Nov-26,Eng. Seif Awwad,i.reza,TRUE
+23324,67457,11404,Qatar Primary Materials Company,170,4048,23-Nov-26,Syed Jebran Pasha,i.reza,FALSE
+23326,67458,11404,Qatar Primary Materials Company,178,5060,23-Nov-26,Eng. Seif Awwad,i.reza,FALSE
 23294,67459,11351,Jotun Paints Qatar,173,100525,24-Nov-26,Eng. Khamis Farhan,Cyril,TRUE
 23338,67460,11238,Al Nemir Trading and Contracting,177,2055,24-Nov-26,Ali Mohamed Saad Zaghloul,H.Abbas,TRUE
 23354,67461,10243,Al Obaidly Trading & Services W.L.L.,176,124,24-Nov-26,IBA Head Office,H.Abbas,FALSE
@@ -41513,11 +41513,11 @@ ReqNum,PO,Supplier ID,Supplier Name,Project ID,     Amount     ,Order Date,Buyer
 ,67563,19999,Cash,100,705,30-Nov-26,IBA Head Office,i.reza,FALSE
 ,67564,19999,Cash,178,50,30-Nov-26,IBA Head Office,i.reza,FALSE
 ,67565,30172,Ismail Bin Ali Furniture Industry WLL,168,12815,30-Nov-26,Eng. Khamis Farhan,Awais,TRUE
-,67566,30141,Qatar Gas Group,177,650000,30-Nov-26,Muhammed Siddique,Awais,TRUE
+,67566,30141,Qatar Gas Group,177,650000,06-Dec-26,Muhammed Siddique,Awais,TRUE
 ,67567,19999,Cash,177,150,30-Nov-26,IBA Head Office,i.reza,FALSE
 23391,67568,10245,Don Construction Products - Qatar W.L.L,170,800,30-Nov-26,Syed Jebran Pasha,H.Abbas,TRUE
 23383,67569,11847,United Gulf Cement Company,170,6750,30-Nov-26,Syed Jebran Pasha,H.Abbas,TRUE
-23384,67570,11777,Computer Mart Trading,100,100,30-Nov-26,IBA Head Office,H.Abbas,TRUE
+23384,67570,11777,Computer Mart Trading,100,150,30-Nov-26,IBA Head Office,H.Abbas,FALSE
 23389,67571,19999,Cash,178,400,30-Nov-26,Eng. Seif Awwad,i.reza,FALSE
 23385,67572,10239,Abdel Latif,177,1200,30-Nov-26,Ali Mohamed Saad Zaghloul,i.reza,TRUE
 23387,67573,10239,Abdel Latif,177,600,30-Nov-26,Ali Mohamed Saad Zaghloul,i.reza,TRUE
@@ -41526,10 +41526,10 @@ ReqNum,PO,Supplier ID,Supplier Name,Project ID,     Amount     ,Order Date,Buyer
 ,67576,19999,Cash,100,175,01-Dec-26,IBA Head Office,i.reza,FALSE
 ,67579,19999,Cash,178,100,01-Dec-26,IBA Head Office,i.reza,FALSE
 ,67580,19999,Cash,2222,180,01-Dec-26,IBA Head Office,i.reza,FALSE
-23392,67581,19999,Cash,173,703.5,01-Dec-26,Eng. Khamis Farhan,H.Abbas,TRUE
+23392,67581,19999,Cash,173,688.5,01-Dec-26,Eng. Khamis Farhan,H.Abbas,FALSE
 23390,67582,30504,Electra,177,890,01-Dec-26,Eng. Ahmed Aboushanab,H.Abbas,TRUE
 23388,67583,11890,Trust for Steel Trading & Contracting,170,11515,02-Dec-26,Syed Jebran Pasha,H.Abbas,TRUE
-23388,67584,10151,Hilti Qatar W.L.L,170,0,01-Dec-26,IBA Head Office,H.Abbas,TRUE
+23388,67584,30355,Qatar Trading Company,170,350,01-Dec-26,Syed Jebran Pasha,H.Abbas,TRUE
 23388,67585,11238,Al Nemir Trading and Contracting,170,892.5,02-Dec-26,Syed Jebran Pasha,H.Abbas,TRUE
 ,67586,10196,Capital Trading Est.,1061,1656,01-Dec-26,Eng. Al Bara Gharaibeh,Awais,TRUE
 23373,67587,19999,Cash,170,269,02-Dec-26,Syed Jebran Pasha,H.Abbas,FALSE
@@ -41592,3 +41592,7 @@ ReqNum,PO,Supplier ID,Supplier Name,Project ID,     Amount     ,Order Date,Buyer
 ,67645,19999,Cash,M11,6.3,06-Dec-26,Abdul Muqeed Mohamed,i.reza,TRUE
 ,67646,19999,Cash,M11,200,06-Dec-26,Abdul Muqeed Mohamed,i.reza,FALSE
 23426,67647,11414,Doha Technical Laboratories,177,11100,06-Dec-26,Eng. Khamis Farhan,Cyril,TRUE
+23429,67648,11237,Aslak Trading & General Contracting,176,540,06-Dec-26,Eng. Ahmed Aboushanab,Cyril,TRUE
+,67649,19999,Cash,100,287.5,06-Dec-26,IBA Head Office,H.Abbas,FALSE
+23410,67650,19999,Cash,177,381,07-Dec-26,Ali Mohamed Saad Zaghloul,H.Abbas,FALSE
+23438,67651,19999,Cash,170,154,07-Dec-26,Syed Jebran Pasha,H.Abbas,TRUE
