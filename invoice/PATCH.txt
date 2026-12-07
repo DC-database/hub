@@ -1,3 +1,8 @@
+18.0.0 patch 371 - 07-Dec-2026
+1. Basement game room: after 5:30 PM (office closed) a guest Irwin invited or challenged was hidden and stopped sending their position, so neither side saw the other. Now anyone in a basement visit with Irwin keeps showing live and keeps sending after hours.
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 370 - 07-Dec-2026
 1. Reception (not only Hafiz enters now): the Reception cabinet list shows an "Entered by" column with who made each WorkDesk New Entry; Attention shows the real attention. Search also finds the name.
 2. The Hafiz drawer is now the Reception Drawer: every WorkDesk invoice entry, whoever entered it, with an Entered by column.

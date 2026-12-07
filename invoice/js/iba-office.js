@@ -733,7 +733,7 @@ let liveClosedOff = false;
 function liveSend(t) {
   if (!liveMine || document.hidden) return;
   // p287: after 5:30 PM everyone except Irwin (Super Admin) is signed off from the office: my live record goes away
-  if (officeClosed() && !isSuperNow() && !window.ibaBasementVisit?.activeGuest()?.match) { if (!liveClosedOff) { liveClosedOff = true; try { liveMine.remove(); } catch (_) {} log(qatarDay() === 5 ? 'Friday is the day off: the office is closed. You are still signed in to the app.' : 'The office closed at 5:30 PM. You are still signed in to the app, but not shown in the office (Irwin only after hours).'); } return; }
+  if (officeClosed() && !isSuperNow() && !window.ibaBasementVisit?.activeGuest()) { if (!liveClosedOff) { liveClosedOff = true; try { liveMine.remove(); } catch (_) {} log(qatarDay() === 5 ? 'Friday is the day off: the office is closed. You are still signed in to the app.' : 'The office closed at 5:30 PM. You are still signed in to the app, but not shown in the office (Irwin only after hours).'); } return; }
   liveClosedOff = false; const me = staff.find((p) => p.me); if (!me) return;
   const hid = me.hidden || me.inside === false ? 1 : 0, dist = Math.hypot(me.x - liveLast.x, me.y - liveLast.y), walk = dist > .02 ? 1 : 0;
   const look = (window.ibaOfficeMyLook && window.ibaOfficeMyLook()) || '', seatId = (window.ibaOfficeMySeat && window.ibaOfficeMySeat()) || '';
@@ -766,7 +766,7 @@ function liveSend(t) {
 function liveFind(k, r) { const n = norm(r && r.n); return staff.find((p) => !p.me && liveKeyOf(p.key) === k) || (n ? staff.find((p) => !p.me && norm(p.full || p.name) === n) : null); }
 function liveApply(k) {
   let r = liveRecs[k]; let p = staff.find((q) => q.liveK === k) || liveFind(k, r);
-  if (r && officeClosed() && !isIrwinP(p)) r = null; // p287: after 5:30 PM only Irwin is shown live
+  if (r && officeClosed() && !isIrwinP(p) && !basementLive(r)) r = null; // p287: after 5:30 PM only Irwin is shown live (p371: and his basement guests)
   if (!r) { // they closed the office: visitors leave through the door, staff go back to their desk (or out if signed off)
     if (!p) return; p.live = null; p.liveK = null;
     if (p.visitor) { p.inside = false; walkOut(p).then(() => { if (p.live) return; const i = staff.indexOf(p); if (i >= 0) staff.splice(i, 1); const j = people.indexOf(p); if (j >= 0) people.splice(j, 1); }); }
@@ -795,6 +795,8 @@ function qatarMin() { try { const p = new Intl.DateTimeFormat('en-GB', { timeZon
 // p287 (martin): the office closes at 5:30 PM (was 6:00 PM). After that everyone except Irwin is signed off from the
 // office automatically (also people who still have it open); Irwin stays in on overtime.
 // Friday is the day off: closed all day. Signing in to the app still works (mobile / desktop); only the office is closed.
+// p371 (martin): someone playing in the basement with Irwin stays visible after 5:30 PM (the office closing hid them)
+function basementLive(r) { return !!r && r.v === 'loft' && Number(r.ly) < -.3 && (isSuperNow() || !!window.ibaBasementVisit?.activeGuest()); }
 function officeClosed() { const m = qatarMin(); return qatarDay() === 5 || m >= 17 * 60 + 30 || m < 6 * 60; }
 const isIrwinP = (p) => !!p && p.room === 'me' && !p.visitor;
 function awayHides(p) { return !!(p.away && AWAY[p.away.what] && AWAY[p.away.what].hide); }
@@ -814,7 +816,7 @@ function applyPresence(quiet) {
   }
   if (!closed) closedLogged = false;
   staff.forEach((p) => {
-    const on = closed && !p.me && !isIrwinP(p) ? false : !!p.live || (isOnline(p) && (!closed || p.me)); // p287: after 5:30 PM only Irwin stays in // p250: live = in the office now; your own avatar is in while your office is open
+    const on = closed && !p.me && !isIrwinP(p) && !basementLive(p.live) ? false : !!p.live || (isOnline(p) && (!closed || p.me)); // p287: after 5:30 PM only Irwin stays in // p250: live = in the office now; your own avatar is in while your office is open
     if (p.inside === undefined) {   // first look: people already in stay at their desk; you walk in once a day
       p.inside = on; p.hidden = !on || awayHides(p);
       if (on && p.me && !awayHides(p)) { let seen = ''; try { seen = localStorage.getItem('iba-office-in-v1') || ''; } catch (_) {} if (seen !== todayQ()) { markWalkInToday(); walkIn(p); } }
