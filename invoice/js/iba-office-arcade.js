@@ -175,6 +175,12 @@ function stepBall(b, dt) {
   }
   // top net
   if (p.x < NET_FRONT_U && p.y > TOP_V - R) hit = Math.max(hit, collidePlane(b, 0, -1, 0, p.y - (TOP_V - R), .2, .15));
+  // the scoreboard hanging under the front edge of the top net is solid too
+  {
+    const bx = Math.max(NET_FRONT_U - .05, Math.min(NET_FRONT_U + .01, p.x)), by = Math.max(2.10, Math.min(2.44, p.y)), bz = Math.max(-.42, Math.min(.42, p.z));
+    const ex = p.x - bx, ey = p.y - by, ez = p.z - bz, el = Math.hypot(ex, ey, ez);
+    if (el < R && el > 1e-6) hit = Math.max(hit, collidePlane(b, ex / el, ey / el, ez / el, R - el, .45, .1));
+  }
   // rim (a torus): nearest point on the ring
   const qu = p.x - RIM.u, qv = p.y - RIM.v, qw = p.z;
   const d = Math.hypot(qu, qw) || 1e-6;
