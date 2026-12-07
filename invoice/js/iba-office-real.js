@@ -1135,6 +1135,131 @@ function loftBasementInView() {
     (position.floor === -1 || loftTrip?.floor === -1);
 }
 const basementWalls = [];
+// ---------------------------------------------------------------- basement furniture = movable pieces (martin 2026-12-07)
+// Every piece is built once at the origin into its own group, then moved by the group. Its walk-blockers (loftObstacle)
+// and click / sit targets follow it. Layout: system_settings/office_basement_v1 (online) + localStorage (this PC).
+const BASEMENT_KEY = 'iba-basement-layout-v1', BASEMENT_PATH = 'system_settings/office_basement_v1';
+const BASEMENT_DEFAULT = [
+  { id: 'hoops1', type: 'hoops-red', x: -11.56, z: 3.55, r: 0 }, { id: 'hoops2', type: 'hoops-blue', x: -11.56, z: 5.05, r: 0 },
+  { id: 'rug1', type: 'rug', x: 5.1, z: 3.5, r: 0 }, { id: 'sofa1', type: 'sofa-blue', x: 5.1, z: 5.45, r: PI },
+  { id: 'sofa2', type: 'sofa-warm', x: 2.55, z: 3.5, r: PI / 2 }, { id: 'tv1', type: 'tv', x: 5.1, z: 1.38, r: 0 },
+  { id: 'table1', type: 'coffee-table', x: 5.1, z: 3.5, r: 0 },
+  { id: 'bean1', type: 'beanbag-orange', x: 7.4, z: 3.3, r: -.75 }, { id: 'bean2', type: 'beanbag-teal', x: 7.5, z: 4.65, r: -1.3 },
+  { id: 'vend1', type: 'vending-drinks', x: 11.95, z: 2.4, r: -PI / 2 }, { id: 'vend2', type: 'vending-snacks', x: 11.95, z: 3.68, r: -PI / 2 },
+  { id: 'juke', type: 'jukebox', x: -.46, z: 3.85, r: -PI / 2 }
+];
+function basementPoolTable(xf) {
+  const felt = std({ color: 0x16683f, roughness: .95 });
+  loftObstacle(xf, 2.4, 1.4);
+  xf.box(2.36, .16, 1.36, M.walnut, 0, .66, 0, .03); xf.box(2.1, .02, 1.1, felt, 0, .815, 0);
+  for (const sx of [-1, 1]) { xf.box(2.2, .06, .12, felt, 0, .8, sx * .6); xf.box(.12, .06, .98, felt, sx * 1.08, .8, 0); }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) xf.box(.14, .66, .14, M.walnut, sx * 1.02, 0, sz * .54, .02);
+  for (const [x, z] of [[-1.07,-.57],[0,-.6],[1.07,-.57],[-1.07,.57],[0,.6],[1.07,.57]]) xf.cyl(.05, .05, .012, M.blackPlastic, x, .823, z, 14);
+  const colors = [0xffffff, 0xf2c200, 0x1d4fbf, 0xd62828, 0x5b2a86, 0xf07a1a, 0x1f8a4c, 0x7a1f1f, 0x111111];
+  colors.forEach((c, i) => addG(new THREE.SphereGeometry(.028, 14, 10), std({ color: c, roughness: .25 }), xf.at(i ? .45 + (i % 4) * .05 : -.55, .853, i ? ((i % 3) - 1) * .055 + (i > 4 ? .03 : 0) : 0).m));
+  xf.box(1.3, .025, .025, M.walnut, -.2, .84, .3);
+}
+function basementPingPong(xf) {
+  const top = std({ color: 0x1f4f8a, roughness: .6 }), white = std({ color: 0xffffff, roughness: .5 });
+  loftObstacle(xf, 2.8, 1.6);
+  xf.box(2.74, .04, 1.525, top, 0, .72, 0); xf.box(2.74, .006, .02, white, 0, .762, 0); xf.box(.02, .006, 1.525, white, -1.36, .762, 0); xf.box(.02, .006, 1.525, white, 1.36, .762, 0);
+  xf.box(.012, .15, 1.68, std({ color: 0x111111, roughness: .8, transparent: true, opacity: .7 }), 0, .76, 0);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) xf.box(.05, .72, .05, M.metalDark, sx * 1.2, 0, sz * .65);
+  xf.box(.16, .015, .15, std({ color: 0xc8262c }), -.9, .765, .3); xf.box(.16, .015, .15, std({ color: 0x111111 }), .9, .765, -.3);
+}
+const BASEMENT_CATALOG = {
+  'hoops-red': { label: 'Basketball machine (red)', build: (xf, y, g) => loftHoops(0, 0, 0xc8262c, y, g) },
+  'hoops-blue': { label: 'Basketball machine (blue)', build: (xf, y, g) => loftHoops(0, 0, 0x2456b8, y, g) },
+  'sofa-blue': { label: 'Sofa, blue (3 seats)', build: (xf) => sofa(xf, 3.2, M.fabricBlue) },
+  'sofa-warm': { label: 'Sofa, beige (2 seats)', build: (xf) => sofa(xf, 2.25, M.fabricWarm) },
+  'armchair': { label: 'Armchair', build: (xf) => { armchair(xf); loftObstacle(xf, .82, .78); } },
+  'beanbag-orange': { label: 'Bean bag, orange', build: (xf, y) => loftBeanbag(0, 0, 0xda852e, 0, y) },
+  'beanbag-teal': { label: 'Bean bag, teal', build: (xf, y) => loftBeanbag(0, 0, 0x2a9d8f, 0, y) },
+  'beanbag-grey': { label: 'Bean bag, grey', build: (xf, y) => loftBeanbag(0, 0, 0x8d939a, 0, y) },
+  'coffee-table': { label: 'Coffee table, round', build: (xf) => { coffeeTable(xf, true, .62); loftObstacle(xf, 1.24, 1.24); } },
+  'rug': { label: 'Rug, big', build: (xf) => rug(xf, 6.1, 4.2), flat: true },
+  'rug-small': { label: 'Rug, small', build: (xf) => rug(xf, 3.0, 2.0), flat: true },
+  'tv': { label: 'TV on a cabinet', build: (xf) => { tvUnit(xf, 2.45); loftObstacle(xf, 2.55, .5); } },
+  'vending-drinks': { label: 'Vending machine, drinks', build: (xf, y) => { loftVending(xf); lplate('DRINKS', 0, y + 2.1, .38, 0, .85); } },
+  'vending-snacks': { label: 'Vending machine, snacks', build: (xf, y) => { loftVending(xf, true); lplate('SNACKS', 0, y + 2.1, .38, 0, .85); } },
+  'jukebox': { label: 'Jukebox', build: (xf, y) => { makeJukeboxReal(0, 0, 0, y); loftObstacle(xf, .58, .40); }, one: true },
+  'pool-table': { label: 'Pool table', build: (xf) => basementPoolTable(xf) },
+  'ping-pong': { label: 'Table tennis', build: (xf) => basementPingPong(xf) },
+  'plant': { label: 'Plant', build: (xf) => { plant(xf, 1.4); loftObstacle(xf, .5, .5); } },
+  'shelf': { label: 'Shelf', build: (xf) => { shelf(xf, 1.2, 2.0, .38); loftObstacle(xf, 1.2, .38); } }
+};
+const basementPieces = new Map();
+function basementBuild(item) {
+  const def = BASEMENT_CATALOG[item.type];
+  if (!def || !basementRoom || basementPieces.has(item.id)) return null;
+  const y = loftStops[-1].y, before = new Set(scene.children);
+  const obs0 = loftFurniture[-1].length, int0 = interactionTargets.length, arc0 = loftArcadeHits.length;
+  const group = new THREE.Group(); group.userData.basementPiece = item.id; group.matrixAutoUpdate = true;
+  intoGroup(() => def.build(XY(0, y, 0), y, group));
+  for (const o of [...scene.children]) if (!before.has(o)) group.add(o);
+  const piece = { item: { ...item }, group, def,
+    obstacles: loftFurniture[-1].slice(obs0).map((e) => ({ e, local: e.inverse.clone().invert() })),
+    targets: interactionTargets.slice(int0).map((t) => ({ t, local: t.xf.m.clone() })), arcade: loftArcadeHits.slice(arc0) };
+  if (interactionHits.length) for (const { t } of piece.targets) { // built after start: give the new seats their own click box
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(t.width, t.height, t.depth), new THREE.MeshBasicMaterial({ visible: false }));
+    hit.matrixAutoUpdate = false; hit.userData.interaction = t; scene.add(hit); interactionHits.push(hit);
+  }
+  basementRoom.add(group); basementPieces.set(item.id, piece); basementPlace(piece);
+  return piece;
+}
+function basementPlace(piece) {
+  const { group, item } = piece;
+  group.position.set(item.x, 0, item.z); group.rotation.set(0, item.r || 0, 0); group.updateMatrix(); group.updateMatrixWorld(true);
+  const m = group.matrix; // the basement room itself never moves
+  for (const o of piece.obstacles) o.e.inverse.multiplyMatrices(m, o.local).invert();
+  for (const o of piece.targets) { o.t.xf.m.multiplyMatrices(m, o.local); delete o.t._sid; }
+  for (const hit of interactionHits) if (piece.targets.some((o) => o.t === hit.userData.interaction)) {
+    const t = hit.userData.interaction; hit.matrix.copy(t.xf.m).multiply(new THREE.Matrix4().makeTranslation(0, t.height / 2, 0)); hit.updateMatrixWorld(true);
+  }
+  if (item.type === 'jukebox') { LOUNGE_JUKEBOX.x = item.x; LOUNGE_JUKEBOX.z = item.z; }
+}
+function basementRemove(id) {
+  const piece = basementPieces.get(id); if (!piece) return;
+  piece.group.removeFromParent();
+  const drop = (list, value) => { const i = list.indexOf(value); if (i >= 0) list.splice(i, 1); };
+  for (const o of piece.obstacles) drop(loftFurniture[-1], o.e);
+  for (const o of piece.targets) { drop(interactionTargets, o.t); for (const hit of interactionHits.filter((h) => h.userData.interaction === o.t)) { hit.removeFromParent(); drop(interactionHits, hit); } }
+  for (const hit of piece.arcade) { drop(loftArcadeHits, hit); window.ibaOfficeArcade?.detach?.(hit.userData.arcade); }
+  basementPieces.delete(id);
+}
+function basementApply(list) {
+  if (!Array.isArray(list)) return;
+  const want = new Map(list.filter((i) => i && BASEMENT_CATALOG[i.type]).map((i) => [String(i.id), i]));
+  for (const [id, piece] of [...basementPieces]) { const w = want.get(id); if (!w || w.type !== piece.item.type) basementRemove(id); }
+  for (const [id, item] of want) {
+    const clean = { id, type: item.type, x: +item.x || 0, z: +item.z || 0, r: +item.r || 0 };
+    const piece = basementPieces.get(id);
+    if (piece) { Object.assign(piece.item, clean); basementPlace(piece); } else basementBuild(clean);
+  }
+}
+function basementLayout() { return [...basementPieces.values()].map(({ item }) => ({ id: item.id, type: item.type, x: +item.x.toFixed(3), z: +item.z.toFixed(3), r: +(item.r || 0).toFixed(4) })); }
+function basementSavedLocal() { try { const v = JSON.parse(localStorage.getItem(BASEMENT_KEY) || 'null'); return Array.isArray(v?.items) ? v.items : null; } catch (_) { return null; } }
+function basementDb() { try { return (typeof db !== 'undefined' && db && db.ref) ? db : (window.db?.ref ? window.db : null); } catch (_) { return window.db?.ref ? window.db : null; } }
+function basementLoadOnline() {
+  const d = basementDb(); if (!d) return;
+  d.ref(BASEMENT_PATH).once('value').then((snap) => {
+    const v = snap.val(); if (!Array.isArray(v?.items)) return;
+    const local = (() => { try { return JSON.parse(localStorage.getItem(BASEMENT_KEY) || 'null'); } catch (_) { return null; } })();
+    if (local?.at && v.at && local.at > v.at) return; // this PC saved something newer
+    try { localStorage.setItem(BASEMENT_KEY, JSON.stringify(v)); } catch (_) {}
+    if (!window.ibaBasementBuild?.active) basementApply(v.items);
+  }).catch((e) => console.warn('Basement layout: could not read the online copy', e));
+}
+async function basementSave() {
+  const v = { items: basementLayout(), at: Date.now() };
+  try { localStorage.setItem(BASEMENT_KEY, JSON.stringify(v)); } catch (_) {}
+  const d = basementDb(); if (!d) return 'local';
+  try { await d.ref(BASEMENT_PATH).set(v); return 'online'; } catch (e) { console.warn('Basement layout: not saved online', e); return 'local'; }
+}
+function basementCanStand(x, z) {
+  const { left, right, back, front } = basementBounds;
+  return x > left + .2 && x < right - .2 && z > back + .2 && z < front - .2;
+}
 const loftInfoX = -7.0, loftInfoZ = 5.4, loftInfoRy = PI / 2; // p328 (martin): by the left-wing column between the stairs and Reception, facing across to the Warehouse / Logistics cubicles
 let loftPosition = null, loftTrip = null, loftWalking = false, loftLiftY = 0;
 function loftTravelHit(kind, x, y, z, w, h, d) {
@@ -1625,6 +1750,18 @@ function arcadeCtx() {
     office: () => document.getElementById('iba-office'),
     inBasement: () => loftBasementAllowed() && currentLoftPosition()?.floor === -1 };
 }
+// basement build mode (js/iba-office-basement.js)
+function basementApi() {
+  return { THREE, camera, controls, canvas, room: basementRoom, y: loftStops[-1].y, bounds: basementBounds,
+    catalog: Object.entries(BASEMENT_CATALOG).map(([type, d]) => ({ type, label: d.label, one: !!d.one })),
+    pieces: () => [...basementPieces.values()], layout: basementLayout, apply: basementApply, place: basementPlace,
+    add(type, x, z, r = 0) { const id = type.replace(/[^a-z]/g, '').slice(0, 6) + Date.now().toString(36); return basementBuild({ id, type, x, z, r }); },
+    remove: basementRemove, save: basementSave, canStand: basementCanStand,
+    defaults: () => BASEMENT_DEFAULT.map((i) => ({ ...i })),
+    inBasement: () => loftBasementAllowed() && currentLoftPosition()?.floor === -1 && !loftTrip,
+    overview: () => { if (walkingView) setWalkingView(false); goView('basement'); },
+    busy: () => !!(arcadeDialog?.open || document.getElementById('iba-arcade2')?.open) };
+}
 function arcadeTick(dt) {
   if (window.ibaOfficeArcade?.tick) window.ibaOfficeArcade.tick(dt);
   if (!arcadeShot) return;
@@ -1895,24 +2032,7 @@ function furnishLoft() {
         light.position.set(x, y + 2.65, z);
         scene.add(light);
       }
-      loftHoops(-11.56, 3.55, 0xc8262c, y, room);
-      loftHoops(-11.56, 5.05, 0x2456b8, y, room);
-      const lounge = XY(5.1, y, 3.5);
-      rug(lounge, 6.1, 4.2);
-      sofa(XY(5.1, y, 5.45, PI), 3.2, M.fabricBlue);
-      sofa(XY(2.55, y, 3.5, PI / 2), 2.25, M.fabricWarm);
-      tvUnit(XY(5.1, y, 1.38), 2.45);
-      loftObstacle(XY(5.1, y, 1.38), 2.55, .5);
-      coffeeTable(lounge, true, .62);
-      loftObstacle(lounge, 1.24, 1.24);
-      loftBeanbag(7.4, 3.3, 0xda852e, -.75, y);
-      loftBeanbag(7.5, 4.65, 0x2a9d8f, -1.3, y);
-      loftVending(XY(11.95, y, 2.4, -PI / 2));
-      loftVending(XY(11.95, y, 3.68, -PI / 2), true);
-      lplate('DRINKS', 11.57, y + 2.1, 2.4, -PI / 2, .85);
-      lplate('SNACKS', 11.57, y + 2.1, 3.68, -PI / 2, .85);
-      makeJukeboxReal(LOUNGE_JUKEBOX.x, LOUNGE_JUKEBOX.z, -PI / 2, y);
-      loftObstacle(XY(LOUNGE_JUKEBOX.x, y, LOUNGE_JUKEBOX.z), .58, .40);
+      // the game-room furniture is built below as movable pieces (basementApply), so Irwin can rearrange it
       lplate('GAME ROOM', -9.2, y + 2.15, back + .1, 0, 2.0);
       const frontOfLift = loftLiftZ + 1.12;
       for (const side of [-1, 1]) {
@@ -1961,6 +2081,9 @@ function furnishLoft() {
     basementRoom = room;
     basementRoom.visible = false;
     scene.add(room);
+    basementApply(basementSavedLocal() || BASEMENT_DEFAULT);
+    basementLoadOnline();
+    window.ibaOfficeBasementApi = basementApi;
   }
   // ---- back strip under the mezzanine: Procurement | Meeting room | Pantry | Toilets | IRWIN
   const BZ0 = LZ0, BZ1 = LME;
@@ -4391,6 +4514,7 @@ canvas.addEventListener('pointerup', (e) => {
   const press = pdown; pdown = null;
   canvas.classList.remove('iba-real-walking-look', 'iba-real-walking-pan');
   if (press.moved || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) return;
+  if (window.ibaBasementBuild?.active) return; // basement build mode: clicks pick furniture, they do not walk
   if (press.button === 2) { onPick(e, true); return; }
   if (onPick(e)) return;
   // A short tap sets a destination. Room labels and Overview still control the camera.

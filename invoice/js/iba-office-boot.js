@@ -8,7 +8,7 @@
    the buttons they already have, search and chat. No bots, no setup, no extra Firebase reads. */
 (function () {
     'use strict';
-    var V = '18.0.0-p350', loading = null;
+    var V = '18.0.0-p351', loading = null;
     window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'iba_office', name: 'IBA Office (guest)', group: 'Office',
         desc: 'Who sees the Office menu. They get their own desk only: their tasks and transfers, the buttons they already have, INV / SRV in the side panel. No bots.', built: 'Only the Super Admin' },
         // p176: who may type "PO report N" / "Vendor report X" in the office (no rule = CEO, COO, Managing Director, Finance by Position)
@@ -60,6 +60,7 @@
               .then(function () { return script('js/iba-office-3d.js?v=' + V); })
               .then(function () { return script('js/iba-office-real.js?v=' + V).catch(function (e) { console.warn('IBA Office: realistic office not loaded, classic office only', e); }); }) // p180
               .then(function () { return script('js/iba-office-arcade.js?v=' + V).catch(function () {}); }) // basement basketball physics + scoreboard
+              .then(function () { return script('js/iba-office-basement.js?v=' + V).catch(function () {}); }) // Build basement (move / add furniture)
               .then(function () { return script('js/iba-office-info.js?v=' + V + '-p181'); }) // p163: info robot search window (p181: transfers)
               .then(function () { visualsLoaded = true; res(); }).catch(function (e) { loading = null; rej(e); });
         });

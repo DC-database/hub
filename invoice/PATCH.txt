@@ -1,3 +1,10 @@
+18.0.0 patch 351 - 07-Dec-2026
+1. Basement basketball plays like a real arcade: the ball bounces off the rim, backboard and nets, drops through the net and rolls back to the tray. 4 balls per machine; when all are out you wait for one to return.
+2. Push to shoot: press and push toward the basket, then let go. Left / right aims, a longer push throws higher, a faster push throws harder. The view is from your own eyes at the machine.
+3. Digital scoreboard on each machine and in the game window: 60 second game, 2 points a basket, 3 in the last 10 seconds. 1 Player shows your BEST; 2 Players takes turns.
+4. Build basement: move, turn, delete and add basement furniture (pool table, table tennis, sofas, bean bags, plants and more). Saved online.
+Files: index.html, js/iba-office-arcade.js (new), js/iba-office-basement.js (new), js/iba-office-real.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 350 - 07-Dec-2026
 1. IBA Information asks for Invoice or Material Stock first. Invoice results open department folders, then PO folders, with one PO and embedded INV / SRV previews at a time.
 2. My Invoice Tasks includes Urgent and Notify me when approved. Urgent also enables the sender's approval-return alert. No reminder is sent to the approver.

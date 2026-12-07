@@ -465,7 +465,6 @@ function open(cab, c) {
     const sh = shape(e), power = Math.min(1.4, speedOf(d));
     drag = null; play.classList.remove('dragging'); svg.innerHTML = '';
     meterArc.classList.remove('on'); meterPow.classList.remove('on');
-    if (window.__arcDebug) console.log('arcade push', JSON.stringify({ sh, power, trail: d.trail }));
     if (sh.dy < 25 || power < .08) { drop(d.b); say('Push the ball toward the basket and let go.', ''); return; }
     throwBall(cab, d.b, sh.aim, sh.arc, power);
     say('', '');
@@ -508,6 +507,7 @@ function open(cab, c) {
   ctx.camera.fov = innerWidth < innerHeight ? 72 : 58; ctx.camera.updateProjectionMatrix();
   // eye just in front of your own character's face, so you look over the ball down the ramp at the hoop
   const eye = toWorld(cab, 1.62, 1.80, 0, new T.Vector3()), look = toWorld(cab, -.98, 1.12, 0, new T.Vector3());
+  cab.room.updateWorldMatrix(true, false); cab.room.localToWorld(eye); cab.room.localToWorld(look); // the machine can be moved in Build basement
   ctx.flyTo(look, eye);
   dialog.showModal();
   play.focus?.();
@@ -530,6 +530,7 @@ window.ibaOfficeArcade = {
     cabinets.push(cab);
   },
   ready(cab) { return !!cab?.arcade2 && !!T; },
+  detach(cab) { const i = cabinets.indexOf(cab); if (i >= 0) cabinets.splice(i, 1); if (active === cab && dialog) dialog.close(); },
   open,
   tick(dt) {
     if (!T) return;
