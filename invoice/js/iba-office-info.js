@@ -93,7 +93,7 @@ const CSS = `
 #iba-oinfo .oi-detail-header{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
 #iba-oinfo .oi-po-sum{display:flex;gap:0;margin-left:auto;align-self:center;border:1px solid #324b5a;border-radius:8px;background:#101a26} /* p364: PO totals beside the close button */
 #iba-oinfo .oi-po-sum[hidden]{display:none}
-#iba-oinfo .oi-po-site{margin-left:auto;align-self:center;color:#cfe3ee;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34ch}
+#iba-oinfo .oi-po-site{margin-left:auto;align-self:center;color:#ffcf71;font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34ch}
 #iba-oinfo .oi-po-site[hidden]{display:none}
 #iba-oinfo .oi-po-site:not([hidden])+.oi-po-sum{margin-left:0}
 #iba-oinfo .oi-po-sum>span{display:flex;flex-direction:column;padding:3px 12px;line-height:1.25;white-space:nowrap}
