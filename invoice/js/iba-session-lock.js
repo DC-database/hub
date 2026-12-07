@@ -18,7 +18,7 @@
    ========================================================================== */
 (function () {
     'use strict';
-    const VERSION = '15.0.0-p25';
+    const VERSION = '18.0.0-primary-secondary';
     const ID_KEY = 'IBA_DESKTOP_SESSION_ID_V1';
     const SEEN_KEY = 'IBA_BROWSER_USED_V1';
 
@@ -29,6 +29,7 @@
     function onPhone() { const b = document.body; return !!(b && (b.classList.contains('iba-phone') || b.classList.contains('iba-mobile-ui'))); }
     function signedIn() { const b = document.body; return !!(b && b.classList.contains('iba-shell-on') && me() && me().key && !me().__testPreview); }
     function tabActive() { try { return !window.IBA_TAB_GUARD || window.IBA_TAB_GUARD.isActive(); } catch (_) { return true; } }
+    function isSuper() { return !window.ibaTestAs && typeof imIsCurrentUserSuperAdmin === 'function' && imIsCurrentUserSuperAdmin(); }
 
     function sessionId() {
         let id = lsGet(ID_KEY);
@@ -54,7 +55,7 @@
     }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
 
-    let ref = null, myKey = '', stopped = false, claimed = false;
+    let ref = null, primaryRef = null, myKey = '', stopped = false, claimed = false, primary = false, claiming = false, connection = 0;
 
     function stopFirebase() {
         try { (firebase.apps || []).forEach((a) => { try { a.database().goOffline(); } catch (_) {} }); } catch (_) {}
@@ -73,11 +74,11 @@
             '<div style="font-size:2.3rem;margin-bottom:6px;">🔒</div>' +
             '<h2 style="margin:0 0 10px;font-size:1.4rem;color:#0f5132;">IBA was opened somewhere else</h2>' +
             '<p style="margin:0;line-height:1.5;color:#334155;">Your account was opened in <b>' + esc(other.browser || 'another browser') + '</b>' + (other.at ? ' at ' + esc(fmtTime(other.at)) : '') + '. ' +
-            'To keep the data downloads low, IBA runs on one computer or browser at a time, so this window has stopped.</p>' +
+            (isSuper() ? 'This session has been replaced and its data connection has stopped.</p>' : 'To keep the data downloads low, IBA runs on one computer or browser at a time, so this window has stopped.</p>') +
             '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:22px;">' +
             '<button type="button" data-lock="here" style="border:0;border-radius:999px;padding:11px 18px;font-weight:900;cursor:pointer;background:#116045;color:#fff;">Continue here</button>' +
             '<button type="button" data-lock="out" style="border:0;border-radius:999px;padding:11px 18px;font-weight:900;cursor:pointer;background:#e2e8f0;color:#0f172a;">Log out</button></div>' +
-            '<p style="margin:16px 0 0;font-size:.8rem;color:#64748b;font-weight:700;">"Continue here" moves IBA back to this window and stops the other one. The phone is not affected.</p></div>';
+            '<p style="margin:16px 0 0;font-size:.8rem;color:#64748b;font-weight:700;">' + (isSuper() ? '"Continue here" reconnects this browser. Only the designated primary runs automation.' : '"Continue here" moves IBA back to this window and stops the other one. The phone is not affected.') + '</p></div>';
         el.onclick = (e) => {
             const b = e.target.closest('[data-lock]');
             if (!b) return;
@@ -89,6 +90,7 @@
         if (stopped) return;
         stopped = true;
         try { if (ref) ref.off(); } catch (_) {}
+        try { if (primaryRef) primaryRef.off(); } catch (_) {}
         stopFirebase();
         overlay(other || {});
         try { window.dispatchEvent(new CustomEvent('iba:session-moved', { detail: other || {} })); } catch (_) {}
@@ -114,37 +116,64 @@
         if (!d || !a || !a.key) return;
         myKey = a.key;
         const id = sessionId();
-        ref = d.ref('approvers/' + a.key + '/DesktopSession');
-        let prev = null;
-        try { prev = (await ref.once('value')).val(); } catch (_) {}
-        browserNote(prev);
+        const epoch = ++connection;
+        const path = 'approvers/' + a.key;
+        const superAdmin = isSuper();
+        claiming = true;
         try {
-            await ref.set({ id: id, browser: browserLabel(), at: firebase.database.ServerValue.TIMESTAMP, v: VERSION });
+            if (superAdmin) {
+                primaryRef = d.ref(path + '/PrimarySession');
+                const selected = (await primaryRef.once('value')).val();
+                if (epoch !== connection) return;
+                primary = !!selected && selected.id === id;
+                primaryRef.on('value', (snap) => {
+                    if (epoch !== connection) return;
+                    const current = snap.val();
+                    if (primary && current?.id !== id) kicked(current);
+                });
+            }
+            if (!primary) {
+                ref = d.ref(path + '/DesktopSession');
+                const prev = (await ref.once('value')).val();
+                if (epoch !== connection) return;
+                browserNote(prev);
+                await ref.set(marker());
+                if (epoch !== connection) return;
+                ref.on('value', (snap) => {
+                    const v = snap.val();
+                    if (epoch === connection && v && v.id && v.id !== id) kicked(v);
+                });
+            }
+            claimed = true;
         } catch (e) {
             console.warn('[IBA session] could not save the session marker (rules?) - the one-session rule is off for now.', e);
-            ref = null;
-            return;
+            if (epoch === connection) release();
+        } finally {
+            if (epoch === connection) claiming = false;
         }
-        claimed = true;
-        ref.on('value', (snap) => {
-            const v = snap && snap.val();
-            if (v && v.id && v.id !== id) kicked(v);
-        });
+    }
+    function marker() { return { id: sessionId(), browser: browserLabel(), at: firebase.database.ServerValue.TIMESTAMP, v: VERSION }; }
+    function isPrimary() { return signedIn() && isSuper() && claimed && primary && !stopped && !onPhone() && tabActive(); }
+    async function setPrimary() {
+        if (!signedIn() || !isSuper() || stopped || onPhone() || !tabActive()) throw new Error('Use the Super Admin account on the office PC.');
+        await mainDb().ref('approvers/' + me().key + '/PrimarySession').set(marker());
+        location.reload();
     }
     function release() {
         try { if (ref) ref.off(); } catch (_) {}
-        ref = null; claimed = false; myKey = '';
+        try { if (primaryRef) primaryRef.off(); } catch (_) {}
+        connection++; ref = null; primaryRef = null; claimed = false; claiming = false; primary = false; myKey = '';
     }
 
     function tick() {
         if (stopped) return;
-        const ok = signedIn() && !onPhone() && tabActive() && !window.IBA_IRIS_APP; // patch 48: the IRIS app window does not count
-        if (ok && !claimed && !ref) { claim(); return; }
-        if (claimed && (!signedIn() || (me() && me().key !== myKey))) release();
+        const ok = signedIn() && (!onPhone() || isSuper()) && tabActive() && !window.IBA_IRIS_APP;
+        if ((claimed || claiming) && (!signedIn() || me().key !== myKey)) release();
+        if (ok && !claimed && !claiming) claim();
     }
     function boot() { tick(); setInterval(tick, 2000); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
     else boot();
 
-    window.ibaSessionLock = { VERSION: VERSION, id: sessionId, label: browserLabel, _state: () => ({ claimed, stopped, myKey }) };
+    window.ibaSessionLock = { VERSION, id: sessionId, label: browserLabel, isPrimary, setPrimary, _state: () => ({ claimed, stopped, myKey, primary }) };
 })();

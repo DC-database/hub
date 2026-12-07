@@ -1,3 +1,9 @@
+18.0.0 patch 346 - 07-Dec-2026
+1. Super Admin can designate the office browser as primary in Ready to Print. A phone or home browser takes the secondary slot without displacing the primary.
+2. The primary main app runs Rafi's ESN queue with AI Office closed. After a successful ESN print it moves the eligible approved invoice to In Process with E. Ali (COO) in Attention. A failed handover retries without reprinting.
+3. Ready to Print shows successful ESN prints from today and yesterday in Qatar time.
+Files: index.html, js/iba-session-lock.js, js/iba-office-boot.js, js/iba-office-print.js, PATCH.txt.
+
 18.0.0 patch 345 - 06-Dec-2026
 1. Basketball uses the on-screen pull gesture without showing power numbers or aim angles.
 2. A made basket triggers confetti by the scoreboard. Misses leave it clear.

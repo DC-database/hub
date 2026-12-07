@@ -82,22 +82,63 @@ function wants(r) {
 }
 
 // ---------------------------------------------------------------- queue
-let Qd = {}, meta = {}, ctx = null, busyIds = {};
+let Qd = {}, meta = {}, ctx = { log: () => {} }, busyIds = {};
+const isPrimary = () => !!window.ibaSessionLock?.isPrimary();
 // 18.0.0 patch 161 (martin): a page that went to the printer must never stay in Ready to Print. If the "printed" mark
 // could not be saved (connection dropped right after printing), it is kept here and saved on the next read.
 const PENDING_KEY = 'iba-rtp-printed-pending-v1';
 function pendingGet() { try { return JSON.parse(localStorage.getItem(PENDING_KEY) || '{}') || {}; } catch (_) { return {}; } }
 function pendingSet(o) { try { if (Object.keys(o).length) localStorage.setItem(PENDING_KEY, JSON.stringify(o)); else localStorage.removeItem(PENDING_KEY); } catch (_) {} }
-async function markPrinted(ref, id, upd) { let err = null; for (let i = 0; i < 3; i++) { try { await ref.update(upd); const p = pendingGet(); delete p[id]; pendingSet(p); return true; } catch (e) { err = e; await new Promise((ok) => setTimeout(ok, 1200 * (i + 1))); } }
+function writePrintReceipt(ref, receipt) {
+  return ref.transaction((row) => {
+    if (!row) return row;
+    if (receipt.esn && row.esn !== receipt.esn) return;
+    return { ...row, ...receipt };
+  }, undefined, false);
+}
+async function markPrinted(ref, id, upd) { let err = null; for (let i = 0; i < 3; i++) { try { const result = await writePrintReceipt(ref, upd); const p = pendingGet(); delete p[id]; pendingSet(p); return result.committed && !!result.snapshot.val(); } catch (e) { err = e; await new Promise((ok) => setTimeout(ok, 1200 * (i + 1))); } }
   const p = pendingGet(); p[id] = upd; pendingSet(p); console.warn('[ready to print] printed mark not saved yet', id, err); return false; }
 async function loadQueue() {
   const d = mainDb(); if (!d) return Qd;
-  const pend = pendingGet(); for (const id of Object.keys(pend)) { try { await d.ref(`${ROOT}/${id}`).update(pend[id]); delete pend[id]; } catch (_) {} } pendingSet(pend);
+  const pend = pendingGet(); if (isPrimary()) for (const id of Object.keys(pend)) { try { await writePrintReceipt(d.ref(`${ROOT}/${id}`), pend[id]); delete pend[id]; } catch (_) {} } pendingSet(pend);
   const v = (await d.ref(ROOT).once('value')).val() || {};
   meta = v._meta || {}; delete v._meta; Object.keys(pend).forEach((id) => { if (v[id]) Object.assign(v[id], pend[id]); }); Qd = v; return Qd;
 }
 function rowsOf(state) { return Object.keys(Qd).map((k) => Object.assign({ id: k }, Qd[k])).filter((x) => !state || x.state === state || (state === 'staged' && (x.state === 'error' || x.state === 'printing'))); }
 function count() { return rowsOf('staged').length; }
+
+async function handoffPrinted(row) {
+  if (!isPrimary() || !row.handoffPending || row.state !== 'printed') return;
+  const lookup = G('updateInvoiceTaskLookup');
+  const coo = Object.values(G('allApproverData') || {}).find((person) =>
+    /^e\s*\.?\s*ali$/i.test(String(person?.Name || '').trim()) && /\bcoo\b|chief operating officer/i.test(person.Position || ''));
+  if (!coo || !lookup) throw new Error('The E. Ali COO account or active task lookup is unavailable.');
+  const invoiceRef = invDb().ref(`invoice_entries/${row.po}/${row.key}`);
+  const at = Date.now();
+  const historyKey = invoiceRef.child('history').push().key;
+  const result = await invoiceRef.transaction((current) => {
+    if (!current) return current;
+    if (current.officeEsnHandoff?.esn === row.esn) return current;
+    if (!wants(current) || String(current.esn).trim() !== row.esn) return;
+    return { ...current, status: 'In Process', remarks: 'In Process', attention: coo.Name.trim(),
+      statusChangedAt: at, statusQueueAt: at, updatedAt: at, lastUpdated: at, updatedBy: me(), approvalReturnOpen: false,
+      officeEsnHandoff: { esn: row.esn, previousAttention: current.attention || '', at },
+      history: { ...current.history, [historyKey]: { action: 'In Process', by: me(), timestamp: at,
+        note: `Rafi printed ESN ${row.esn}. Handed over to ${coo.Name.trim()} (COO).` } } };
+  }, undefined, false);
+  const current = result.snapshot.val();
+  if (current?.officeEsnHandoff?.esn === row.esn && norm(current.status) === 'in process' && current.attention === coo.Name.trim()) {
+    await lookup(row.po, row.key, current, current.officeEsnHandoff.previousAttention);
+    G('updateLocalInvoiceCache')?.(row.po, row.key, current);
+  }
+  await mainDb().ref(`${ROOT}/${row.id}`).transaction((entry) => entry?.esn === row.esn ? { ...entry, handoffPending: null } : undefined, undefined, false);
+}
+
+async function retryHandoffs() {
+  for (const row of rowsOf('printed').filter((entry) => entry.handoffPending)) {
+    try { await handoffPrinted(row); } catch (error) { console.warn('[ESN handoff]', row.po, error); }
+  }
+}
 
 async function stage(r, why, autoPrint) {
   const id = idOf(r.po, r.key), esn = String(r.esn).trim();
@@ -119,9 +160,10 @@ async function stage(r, why, autoPrint) {
 // rows = every invoice in the office's saved copy (no extra download)
 let scanning = false, olderN = 0, olderList = [];
 async function scan(rows, c, force) {
-  if (c) ctx = c; if (scanning) return 0; scanning = true; let n = 0;
+  if (c) ctx = c; if (scanning || !isPrimary()) return 0; scanning = true; let n = 0;
   try {
     await loadQueue();
+    await retryHandoffs();
     if (!meta.startedAt) { meta.startedAt = Date.now(); try { await mainDb().ref(ROOT + '/_meta').update({ startedAt: meta.startedAt, by: me() }); } catch (_) {} }
     const cand = (rows || []).filter((r) => wants(r) && !((Qd[idOf(r.po, r.key)] || {}).esn === String(r.esn).trim()));
     olderList = cand.filter((r) => approvedAt(r) && approvedAt(r) < meta.startedAt); olderN = olderList.length;
@@ -273,6 +315,7 @@ async function claim(x, again) {
   return r.committed;
 }
 async function printOne(x, place, again) {
+  if (!isPrimary()) { ctx.log('Print ESNs from the primary office PC.'); return; }
   if (busyIds[x.id]) return; busyIds[x.id] = true;
   const ref = mainDb().ref(`${ROOT}/${x.id}`); let sent = false, inv = {};
   try {
@@ -280,17 +323,19 @@ async function printOne(x, place, again) {
     setRow(x.id, 'Step 1 of 4 · Getting the PDF…', 15);
     // the invoice must still be approved with this ESN
     inv = (await invDb().ref(`invoice_entries/${x.po}/${x.key}`).once('value')).val() || {};
-    if (!wants(inv) || String(inv.esn || '').trim() !== x.esn) throw new Error('This invoice is no longer approved with this ESN and assigned to you. Refresh the office.');
+    if (String(inv.esn || '').trim() !== x.esn || (!wants(inv) && !(again && inv.officeEsnHandoff?.esn === x.esn))) throw new Error('This invoice is no longer eligible for this ESN print. Refresh the office.');
     setRow(x.id, 'Step 2 of 4 · Putting the ESN on page 1…', 40);
     const p = await prepare(x, place);
+    if (!isPrimary()) throw new Error('This browser is no longer the primary office session.');
     setRow(x.id, 'Step 3 of 4 · Sending page 1 to ' + PRINTER + '…', 65);
     const res = await helper('/print?job=' + encodeURIComponent(x.id + '_' + x.esn.replace(/[^A-Za-z0-9]/g, '')) + (again ? '&again=1' : ''), { method: 'POST', body: p.bytes, headers: { 'Content-Type': 'application/pdf' }, timeout: 90000 });
     sent = true; x.queue = (res && res.queue) || '';
     // p161: the page is on its way: mark it printed FIRST (with retries), before anything else can go wrong
-    const upd = { state: 'printed', queue: x.queue || '', place, file: p.file, printedAt: Date.now(), printedBy: me(), printer: PRINTER, error: null, claimAt: null, claimBy: null, again: again ? (Number(x.again || 0) + 1) : (x.again || 0) };
-    Object.assign(Qd[x.id] = Qd[x.id] || {}, x, upd); await markPrinted(ref, x.id, upd);
+    const upd = { esn: x.esn, state: 'printed', queue: x.queue || '', place, file: p.file, printedAt: Date.now(), printedBy: me(), printer: PRINTER, error: null, claimAt: null, claimBy: null, again: again ? (Number(x.again || 0) + 1) : (x.again || 0), handoffPending: !again || !!x.handoffPending };
+    Object.assign(Qd[x.id] = Qd[x.id] || {}, x, upd); const savedPrint = await markPrinted(ref, x.id, upd);
     setRow(x.id, 'Step 4 of 4 · In the Windows print queue' + (x.queue ? ': ' + x.queue : '') + '…', 90);
     try { if (window.logInvoiceHistory) await window.logInvoiceHistory(x.po, x.key, inv.status || 'Approved', `${again ? 'Printed again' : 'Printed'}: ESN ${x.esn} on page 1 (${placeName(place)}) to ${PRINTER} by ${me()} · IBA Office`); } catch (_) {}
+    if (savedPrint) await handoffPrinted({ ...x, ...upd });
     ctx.log(`<b>Rafi</b> printed PO ${esc(x.po)} ${esc(x.invNumber || '')} page 1 with the ESN (${esc(placeName(place))}) on ${PRINTER}${x.queue ? ' · Windows: ' + esc(x.queue) : ''}.`);
     if (ctx.botWalk) ctx.botWalk('Rafi', 'Printed PO ' + x.po);
     setRow(x.id, 'Done · moved to History', 100); showDone = true; await new Promise((ok) => setTimeout(ok, 1500));
@@ -312,7 +357,7 @@ function noteAutoPrint(message) {
 // Auto-print bot-staged approvals. Older approvals the user explicitly added
 // remain manual, as do rows with an uncertain PDF match.
 async function autoPrintPending() {
-  if (!inHours() || !mainDb()) return 0;
+  if (!isPrimary() || !inHours() || !mainDb()) return 0;
   const h = await checkHelper();
   if (!h || !h.ok) { noteAutoPrint(h && h.error ? h.error : 'The print helper is not ready. Check its key and connection in Ready to Print.'); return 0; }
   if (h.printerFound === false || h.folderFound === false || h.sumatraFound === false) { noteAutoPrint('The helper cannot find the configured printer, invoice folder, or PDF tool.'); return 0; }
@@ -352,6 +397,24 @@ async function open(c) {
   paint();
 }
 function oldHelper() { return health && health.ok && String(health.version || '') < HELPER_MIN; }
+function sessionBar() {
+  if (!isSessionAdmin()) return '';
+  if (isPrimary()) return '<div class="iba-rtp-head">Primary office session · ESN automation enabled</div>';
+  return '<div class="iba-rtp-head">Secondary session <button type="button" data-rtp="primary">Make this the primary office PC</button></div>';
+}
+function recentPrints() {
+  const day = 86400000, offset = 3 * 3600000, now = Date.now();
+  const since = Math.floor((now + offset) / day) * day - day - offset;
+  const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Qatar', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const recent = rowsOf('printed').filter((row) => Number(row.printedAt) >= since && Number(row.printedAt) <= now).sort((a, b) => b.printedAt - a.printedAt);
+  return '<div class="iba-rtp-head"><b>Recently Printed ESNs</b><span>Today and yesterday · Qatar time</span></div>' +
+    (recent.length ? '<table class="iba-off-tray"><thead><tr><th>Printed</th><th>PO</th><th>Invoice</th><th>ESN</th></tr></thead><tbody>' + recent.map((row) =>
+      `<tr><td>${esc(clock.format(Number(row.printedAt)))}</td><td>${esc(row.po)}</td><td>${esc(row.invNumber)}</td><td>${esc(row.esn)}</td></tr>`).join('') + '</tbody></table>' :
+      '<div class="iba-off-empty">No successful ESN prints in this period.</div>');
+}
+function isSessionAdmin() {
+  return !window.ibaTestAs && typeof imIsCurrentUserSuperAdmin === 'function' && imIsCurrentUserSuperAdmin();
+}
 function helperBar() {
   if (health && health.ok) {
     const bad = health.printerFound === false || health.printerBad || health.folderFound === false || health.sumatraFound === false || oldHelper();
@@ -392,7 +455,7 @@ function paint() {
       <td><select data-f="place">${place === '' ? '<option value="" selected disabled>Choose a position</option>' : ''}${PLACES.map(([k, l]) => `<option value="${k}" ${k === place ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
       <td class="iba-rtp-act"><button type="button" data-rtp="preview" ${ready && place ? '' : 'disabled'}>Preview</button><button type="button" data-rtp="print" class="is-go" ${ready && x.state !== 'printing' && place ? '' : 'disabled'}>Print</button><button type="button" data-rtp="skip">Skip</button>${x.state === 'printing' || x.state === 'error' ? '<button type="button" data-rtp="done" title="The page came out of the printer: move this row to History">It printed</button><button type="button" data-rtp="reset" title="Forget this row, so Rafi picks the invoice up again by himself">Reset</button>' : ''}</td></tr>`; };
   const doneRow = (x) => `<tr data-id="${esc(x.id)}"><td><b>${esc(x.po)}</b><br><small>${esc(x.invNumber || '')}</small></td><td>${esc(x.vendor || '')}</td><td>${esc(x.esn)}</td><td>${x.state === 'printed' ? `Printed ${esc(clock(x.printedAt))} · ${esc(placeName(x.place))}${x.again ? ' · again ×' + x.again : ''}${x.queue ? `<br><small>${esc(x.queue)}</small>` : ''}` : 'Skipped ' + esc(clock(x.skippedAt))}</td><td class="iba-rtp-act">${x.state === 'printed' ? `<button type="button" data-rtp="again" ${ready ? '' : 'disabled'}>Print again</button>` : '<button type="button" data-rtp="unskip">Back to the list</button>'}<button type="button" data-rtp="reset" title="For a test: forget this print, so Rafi picks the invoice up again and prints it by himself">Reset</button></td></tr>`;
-  body.innerHTML = helperBar()
+  body.innerHTML = sessionBar() + helperBar() + recentPrints()
     + `<div class="iba-rtp-head"><span>${open.length} ready to print${inHours() ? '' : ' · the bot looks for new ones 8:30 AM – 6:00 PM'}</span>${olderN ? `<button type="button" data-rtp="older" title="Approved before Ready to Print started; they may already be on paper">Add older approved (${olderN})</button>` : ''}<button type="button" data-rtp="basket">Print basket</button></div>`
     + (open.length ? `<div class="iba-off-rows"><table class="iba-off-tray iba-rtp"><thead><tr><th>PO</th><th>Vendor · Site</th><th>Value</th><th>ESN</th><th>PDF (DC Files\\INVOICE)</th><th>ESN place</th><th></th></tr></thead><tbody>${open.map(row).join('')}</tbody></table></div>` : '<div class="iba-off-empty">Nothing waiting. New approvals land here by themselves.</div>')
     + `<div class="iba-rtp-prev" hidden><div class="iba-rtp-prevh"><b></b><button type="button" data-rtp="closeprev">Close preview</button></div><canvas></canvas></div>`
@@ -402,6 +465,12 @@ function rowOf(el) { const tr = el.closest('tr[data-id]'); return tr ? Object.as
 async function onClick(e) {
   if (!body || !body.contains(e.target)) return;
   const b = e.target.closest('[data-rtp]'); if (!b) return; const act = b.dataset.rtp, x = rowOf(b);
+  if (act === 'primary') {
+    if (!isSessionAdmin() || !confirm('Make this browser the primary office PC for ESN printing?')) return;
+    try { await window.ibaSessionLock.setPrimary(); } catch (error) { ctx.log(esc(error.message)); }
+    return;
+  }
+  if (!isPrimary() && ['older', 'print', 'again', 'done', 'skip', 'reset', 'unskip'].includes(act)) { ctx.log('Use the primary office PC to change the ESN print queue.'); return; }
   if (act === 'check') { const t = body.querySelector('.iba-rtp-token'); if (t) { try { localStorage.setItem(TOKEN_KEY, t.value.trim()); } catch (_) {} } b.textContent = 'Checking…'; await checkHelper(); paint(); return; }
   if (act === 'basket') { if (ctx.basket) ctx.basket(); return; }
   if (act === 'test') return testPrint(b);
@@ -418,7 +487,8 @@ async function onClick(e) {
   }
   if (act === 'print') { if (!x.file && tmp[x.id] && tmp[x.id].candidates && tmp[x.id].candidates.length) { ctx.log(`PO ${esc(x.po)}: pick the PDF first.`); return; } return printOne(x, place, false); }
   if (act === 'again') { if (!confirm(`PO ${x.po} was printed ${clock(x.printedAt)}. Print page 1 again on ${PRINTER}?`)) return; return printOne(x, x.place || 'M', true); }
-  if (act === 'done') { const upd = { state: 'printed', printedAt: Date.now(), printedBy: me(), printer: PRINTER, error: null, claimAt: null, claimBy: null, byHand: true }; Object.assign(Qd[x.id] = Qd[x.id] || {}, upd); await markPrinted(mainDb().ref(`${ROOT}/${x.id}`), x.id, upd);
+  if (act === 'done') { const upd = { esn: x.esn, handoffPending: true, state: 'printed', printedAt: Date.now(), printedBy: me(), printer: PRINTER, error: null, claimAt: null, claimBy: null, byHand: true }; Object.assign(Qd[x.id] = Qd[x.id] || {}, upd); const saved = await markPrinted(mainDb().ref(`${ROOT}/${x.id}`), x.id, upd);
+    if (saved) try { await handoffPrinted({ ...x, ...upd }); } catch (error) { console.warn('[ESN handoff]', x.po, error); }
     ctx.log(`PO ${esc(x.po)}: marked as printed (moved to History).`); showDone = true; paint(); if (ctx.refreshSum) ctx.refreshSum(); return; }
   if (act === 'skip') { await mainDb().ref(`${ROOT}/${x.id}`).update({ state: 'skipped', skippedAt: Date.now(), skippedBy: me() }); Object.assign(Qd[x.id], { state: 'skipped', skippedAt: Date.now() }); ctx.log(`PO ${esc(x.po)}: skipped (not printed).`); paint(); if (ctx.refreshSum) ctx.refreshSum(); return; }
   // 18.0.0 patch 156: Reset = forget this row in Ready to Print. Rafi checks again right away and, if the invoice is
@@ -434,7 +504,7 @@ async function onClick(e) {
   if (act === 'unskip') { await mainDb().ref(`${ROOT}/${x.id}`).update({ state: 'staged', skippedAt: null, skippedBy: null }); Object.assign(Qd[x.id], { state: 'staged' }); showDone = true; paint(); if (ctx.refreshSum) ctx.refreshSum(); }
 }
 async function onChange(e) {
-  if (!body || !body.contains(e.target)) return; const t = e.target; const x = rowOf(t); if (!x) return;
+  if (!isPrimary() || !body || !body.contains(e.target)) return; const t = e.target; const x = rowOf(t); if (!x) return;
   if (t.dataset.f === 'place') { tmp[x.id] = Object.assign(tmp[x.id] || {}, { place: t.value }); try { await mainDb().ref(`${ROOT}/${x.id}/place`).set(t.value); Qd[x.id].place = t.value; } catch (_) {} }
   if (t.dataset.f === 'file' && t.value) { try { await mainDb().ref(`${ROOT}/${x.id}/file`).set(t.value); Qd[x.id].file = t.value; } catch (_) {} ctx.log(`PO ${esc(x.po)}: PDF picked: ${esc(t.value)}.`); paint(); }
 }
@@ -445,12 +515,40 @@ document.addEventListener('toggle', (e) => { if (e.target && e.target.classList 
 // 18.0.0 patch 157: for the office Bot tasks panel (Rafi's card, IRWIN print history, Rina's PDF watch).
 function list() { return rowsOf().map((x) => Object.assign(x, { prog: prog[x.id] || null, candidates: (tmp[x.id] && tmp[x.id].candidates) || [] })); }
 async function resetRow(id) {
+  if (!isPrimary()) throw new Error('Use the primary office PC to reset ESN printing.');
   const x = Qd[id]; await mainDb().ref(`${ROOT}/${id}`).remove(); delete Qd[id]; delete tmp[id]; delete prog[id];
   if (ctx && ctx.log && x) ctx.log(`PO ${esc(x.po)}: reset. <b>Rafi</b> checks again now and prints it by himself if it is still Approved with an ESN for you${inHours() ? '' : ' (he only does this 8:30 AM - 6:00 PM)'}.`);
   try { if (window.ibaOffice && window.ibaOffice.refresh) window.ibaOffice.refresh(); } catch (_) {}
 }
-async function skipRow(id) { await mainDb().ref(`${ROOT}/${id}`).update({ state: 'skipped', skippedAt: Date.now(), skippedBy: me() }); if (Qd[id]) Object.assign(Qd[id], { state: 'skipped', skippedAt: Date.now() }); }
+async function skipRow(id) { if (!isPrimary()) throw new Error('Use the primary office PC to skip ESN printing.'); await mainDb().ref(`${ROOT}/${id}`).update({ state: 'skipped', skippedAt: Date.now(), skippedBy: me() }); if (Qd[id]) Object.assign(Qd[id], { state: 'skipped', skippedAt: Date.now() }); }
 function helperState() { return health; }
+let backgroundBusy = false;
+async function backgroundScan() {
+  if (!isPrimary() || !mainDb() || backgroundBusy || typeof window.ibaInvoiceEntriesLoad !== 'function') return;
+  backgroundBusy = true;
+  try {
+    const saved = inHours() ? await window.ibaInvoiceEntriesLoad({ background: true }) : null;
+    const rows = [];
+    for (const [po, invoices] of Object.entries(saved?.data || {})) {
+      for (const [key, record] of Object.entries(invoices || {})) {
+        if (record && typeof record === 'object' && wants(record)) rows.push({ ...record, po, key });
+      }
+    }
+    if (inHours() && (!saved?.data || saved.info?.mode === 'cached')) {
+      const userKey = safe(me()).replace(/\s+/g, '_');
+      const tasks = (await invDb().ref(`invoice_tasks_by_user/${userKey}`).once('value')).val() || {};
+      const seen = new Set(rows.map((row) => idOf(row.po, row.key)));
+      for (const [key, task] of Object.entries(tasks)) {
+        if (task?.po && wants(task) && !seen.has(idOf(task.po, key))) rows.push({ ...task, key });
+      }
+    }
+    await scan(rows);
+    paint();
+  } catch (error) { console.warn('[ESN background scan]', error); }
+  finally { backgroundBusy = false; }
+}
+setTimeout(backgroundScan, 15000);
+setInterval(backgroundScan, 180000);
 async function printDailyPullOut(day, rows) {
   const h = await checkHelper();
   if (!h.ok || h.dailyPullOutPrinter !== 'THE NEW BLACK') {
