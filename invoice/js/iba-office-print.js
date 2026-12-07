@@ -57,22 +57,24 @@ function forMe(att) { const A = window.ibaApprovals; try { if (A && A.namedForMe
 function approvedAt(r) { const d = r.approvalDecision || {}; return Number(d.timestamp) || Number(r.statusChangedAt) || 0; }
 function slots(r) { const n = Number(r.approvalCount); return n > 0 ? n : 1; }
 const RIGHT_SLOTS = ['RB', 'RM', 'RT'];
-function isEaliApproval(invoice) {
-  const decision = invoice.approvalDecision || {};
-  const names = [decision.name, decision.nameShort].filter(Boolean);
-  if (!names.length) names.push(invoice.last_approver);
-  return names.some(name => /^(?:(?:engr?|mr))?eali$/.test(norm(name).replace(/[^a-z0-9]/g, '')));
+const nameKey = value => norm(value).replace(/[^a-z0-9]/g, '');
+function isCooName(value) {
+  const key = nameKey(value);
+  if (!key) return false;
+  if (/^(?:engr?|mr)?eali$/.test(key)) return true;
+  let directory = typeof window.getApproversDataSafe === 'function' ? window.getApproversDataSafe() : null;
+  if (!directory || !Object.keys(directory).length) directory = G('allApproverData') || {};
+  return Object.values(directory).some(person => person && nameKey(person.Name || person.name) === key &&
+    /\b(coo|chief operating officer|chief operations officer)\b/.test(norm(person.Position || person.position)));
 }
 function isCooApproval(invoice) {
   const decision = invoice.approvalDecision || {};
-  const nameKey = value => norm(value).replace(/[^a-z0-9]/g, '');
-  const names = [invoice.last_approver, decision.name, decision.nameShort].map(nameKey).filter(Boolean);
-  if (names.includes('eali')) return true;
-  let directory = typeof window.getApproversDataSafe === 'function' ? window.getApproversDataSafe() : null;
-  if (!directory || !Object.keys(directory).length) directory = G('allApproverData') || {};
-  return Object.values(directory).some(person => person &&
-    names.includes(nameKey(person.Name || person.name)) &&
-    /\b(coo|chief operating officer|chief operations officer)\b/.test(norm(person.Position || person.position)));
+  const names = [decision.name, decision.nameShort].filter(Boolean);
+  if (!names.length) names.push(invoice.last_approver);
+  return names.some(isCooName);
+}
+function retainedCooApproval(invoice) {
+  return !!invoice && norm(invoice.status) === 'approved' && isCooName(invoice.attention) && isCooApproval(invoice);
 }
 function occupiedPlaces(previous) {
   if (!previous) return [];
@@ -84,7 +86,7 @@ function defaultPlace(coo, occupied) {
   return choices.find(place => !occupied.includes(place)) || '';
 }
 function wants(r) {
-  return r && norm(r.status) === 'approved' && String(r.esn || '').trim() && r.approvalFlow !== 'site' && !r.esnState && forMe(r.attention);
+  return r && norm(r.status) === 'approved' && String(r.esn || '').trim() && r.approvalFlow !== 'site' && !r.esnState && (forMe(r.attention) || retainedCooApproval(r));
 }
 
 // ---------------------------------------------------------------- queue
@@ -126,7 +128,7 @@ async function handoffPrinted(row) {
     if (!current) return current;
     if (current.officeEsnHandoff?.esn === row.esn) return current;
     if (!wants(current) || String(current.esn).trim() !== row.esn) return;
-    if (isEaliApproval(current)) return current;
+    if (isCooApproval(current)) return current;
     return { ...current, status: 'In Process', remarks: 'In Process', attention: coo.Name.trim(),
       statusChangedAt: at, statusQueueAt: at, updatedAt: at, lastUpdated: at, updatedBy: me(), approvalReturnOpen: false,
       officeEsnHandoff: { esn: row.esn, previousAttention: current.attention || '', at },
@@ -605,6 +607,6 @@ async function printDailyPullOut(day, rows) {
   }
 }
 
-window.ibaOfficePrint = { VERSION, printDailyPullOut, scan, count, open, loadQueue, stampPage1, pdfLib, checkHelper, inHours, PRINTER, findPdf, findSrvPdf, scanBatch, list, resetRow, skipRow, helperState, printOne: (id) => { const x = Object.assign({ id }, Qd[id] || {}); return x.place === '' ? Promise.resolve(false) : printOne(x, x.place || 'M', false); } };
+window.ibaOfficePrint = { VERSION, printDailyPullOut, scan, count, open, loadQueue, stampPage1, pdfLib, checkHelper, inHours, PRINTER, findPdf, findSrvPdf, scanBatch, list, resetRow, skipRow, helperState, retainedCooApproval, printOne: (id) => { const x = Object.assign({ id }, Qd[id] || {}); return x.place === '' ? Promise.resolve(false) : printOne(x, x.place || 'M', false); } };
 console.info('%cIBA Office Ready to Print ' + VERSION + ' loaded', 'color:#138A97;font-weight:700');
 })();

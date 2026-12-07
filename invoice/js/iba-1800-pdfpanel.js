@@ -244,10 +244,11 @@ function startPreview(me, where) {
 // p257: one PDF worker kept for all previews (pdf.js 2.x started a new worker, and parsed its 1 MB script, for every PDF)
 let sharedWorker = null;
 function pdfWorker() { try { if (!sharedWorker || sharedWorker.destroyed) sharedWorker = window.pdfjsLib && window.pdfjsLib.PDFWorker ? new window.pdfjsLib.PDFWorker({ name: 'iba-pdfp' }) : null; } catch (_) { sharedWorker = null; } return sharedWorker || undefined; }
+const TASK_PDF_PANES = '#iba-office-invoice-tasks, #iba-oinfo .oi-preview';
 async function drawPdf(me, bytes, where) {
   if (cur !== me) return;
   if (!window.pdfjsLib) throw new Error('PDF preview could not load. Reload the page and try again.');
-  if (me.host?.closest('#iba-office-iris-workspace, #iba-office-invoice-tasks')) return drawIrisPages(me, bytes, where);
+  if (me.host?.closest('#iba-office-iris-workspace, ' + TASK_PDF_PANES)) return drawIrisPages(me, bytes, where);
   const task = window.pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false, worker: pdfWorker() });
   try {
     const doc = await task.promise;
@@ -280,7 +281,7 @@ async function drawIrisPages(me, bytes, where) {
   const task = window.pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false, worker: pdfWorker() });
   let observer, resizeObserver, generation = 0, page = 1, live = true;
   let mode = 'book', touchStart, fit = 'page';
-  const taskPane = !!me.host?.closest('#iba-office-invoice-tasks, #iba-oinfo .oi-preview');
+  const taskPane = !!me.host?.closest(TASK_PDF_PANES);
   const renders = new Set();
   try { if (localStorage.getItem('iba-iris-pdf-mode') === 'scroll') mode = 'scroll'; } catch (_) {}
   const stop = () => {

@@ -84,9 +84,15 @@ const CSS = `
 #iba-oinfo[data-stage=detail] .oi-orb,#iba-oinfo[data-stage=detail] .oi-win > .oi-scope,#iba-oinfo[data-stage=detail] .oi-win > form,#iba-oinfo[data-stage=detail] .oi-win > .oi-vend{display:none}
 #iba-oinfo[data-stage=detail] .oi-head{background:none;padding:8px 14px}
 #iba-oinfo[data-stage=detail] .oi-head .oi-bot,#iba-oinfo[data-stage=detail] .oi-status,#iba-oinfo .oi-docs:empty{display:none}
+#iba-oinfo .oi-header-detail[hidden]{display:none}
+#iba-oinfo .oi-header-detail{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;flex:1;min-width:0}
+#iba-oinfo[data-stage=detail] .oi-t{flex:0 0 auto}
+#iba-oinfo[data-stage=detail] .oi-t span{display:none}
+#iba-oinfo[data-stage=detail] .oi-x{flex:none;margin-left:auto}
 #iba-oinfo[data-stage=detail] .oi-left{overflow:hidden;gap:10px}
 #iba-oinfo .oi-detail-header{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
 #iba-oinfo .oi-detail-header h3{margin:0;font-size:14px}
+#iba-oinfo .oi-detail-header .oi-result-back{margin:0}
 #iba-oinfo .oi-result-tabs{display:flex;flex-wrap:wrap;gap:6px}
 #iba-oinfo .oi-result-tabs button{color:#dcf5ff;background:#141d2a;border:1px solid #3f697a;border-radius:8px;padding:6px 10px;cursor:pointer}
 #iba-oinfo .oi-result-tabs button[aria-pressed=true]{border:2px solid var(--oi-folder-color,#9ce6f3);background:#29394f}
@@ -133,6 +139,8 @@ const CSS = `
 #iba-oinfo .oi-row .l{min-width:0}
 #iba-oinfo .oi-row .l b{font-size:13px}
 #iba-oinfo .oi-row .l small{display:block;color:#9DA8BD;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#iba-oinfo [data-entry-row],#iba-oinfo [data-g-entry-row]{cursor:pointer}
+#iba-oinfo .oi-row:has(.oi-entry[aria-pressed=true]){background:rgba(224,176,79,.12);border-color:#E0B04F}
 #iba-oinfo .oi-pill{display:inline-block;font:700 10.5px Inter,sans-serif;padding:1px 7px;border-radius:9px;background:rgba(255,255,255,.1);margin-left:6px}
 #iba-oinfo .oi-ask{display:inline-block;font:700 10.5px Inter,sans-serif;padding:1px 7px;border-radius:9px;margin-left:6px;background:rgba(224,176,79,.2);color:#F3D48F}
 #iba-oinfo .oi-ask.yes{background:rgba(63,184,200,.2);color:#9FE8F0}
@@ -171,7 +179,7 @@ function build() {
   ensureStyles();
   el = document.createElement('div'); el.id = 'iba-oinfo'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'IBA Information');
   el.innerHTML = `<div class="oi-win">
-    <div class="oi-head"><div class="oi-bot"><i><b></b><b></b></i></div><div class="oi-t"><b>IBA Information</b><span>Search invoices or material jobs by reference.</span></div><canvas class="oi-orb" width="240" height="240" aria-hidden="true"></canvas><button type="button" class="oi-x" aria-label="Close">✕</button></div>
+    <div class="oi-head"><div class="oi-bot"><i><b></b><b></b></i></div><div class="oi-t"><b>IBA Information</b><span>Search invoices or material jobs by reference.</span></div><canvas class="oi-orb" width="240" height="240" aria-hidden="true"></canvas><div class="oi-header-detail" hidden></div><button type="button" class="oi-x" aria-label="Close">✕</button></div>
     <nav class="oi-scope" aria-label="Search area"><button type="button" data-scope="invoice" aria-pressed="false">Invoice</button><button type="button" data-scope="material" aria-pressed="false">Material Stock</button></nav><div class="oi-status" aria-live="polite"></div>
     <form autocomplete="off" hidden><input type="search" aria-label="Search invoices"><button type="button" class="oi-clear" title="Clear the search and the folders">Clear</button><button type="submit" class="oi-go">Ask</button></form>
     <div class="oi-vend"></div>
@@ -194,6 +202,9 @@ function build() {
 function me() { const d = D(); return d ? d.me() : ''; }
 function setStage(stage, state = 'idle') {
   el.dataset.stage = stage;
+  const detail = el.querySelector('.oi-header-detail');
+  detail.hidden = stage !== 'detail';
+  if (detail.hidden) detail.replaceChildren();
   if (stage === 'iris') {
     if (!orb) orb = D()?.irisOrb?.(el.querySelector('.oi-orb')) || null;
     orb?.set(state);
@@ -358,10 +369,10 @@ function paint() {
   if (selected) {
     const title = selected.name;
     if (st.po) {
-      left.innerHTML = `<nav class="oi-result-tabs" aria-label="${exactPoSearch() ? 'Statuses for this PO' : 'POs in this status'}">${resultTabs(selected, groups)}</nav>
-        <div class="oi-detail-header"><button type="button" class="oi-folder-back oi-result-back" data-po-back aria-label="${exactPoSearch() ? 'Back to status folders' : 'Back to PO folders'}">‹ Back</button>
+      el.querySelector('.oi-header-detail').innerHTML = `<div class="oi-detail-header"><button type="button" class="oi-folder-back oi-result-back" data-po-back aria-label="${exactPoSearch() ? 'Back to status folders' : 'Back to PO folders'}">‹ Back</button>
         <h3>PO ${esc(st.po)} · ${esc(info(curList()[0] || { po: st.po }).vendor || title)}</h3></div>
-        <div class="oi-po-layout iba-invtask-layout"><section class="oi-lst iba-invtask-work" aria-label="Invoice entries"></section><section class="oi-preview iba-invtask-preview" aria-label="PDF preview"><div class="oi-acts oi-docs"></div><div class="oi-paper iba-invtask-paper">Select an invoice to preview.</div></section></div>`;
+        <nav class="oi-result-tabs" aria-label="${exactPoSearch() ? 'Statuses for this PO' : 'POs in this status'}">${resultTabs(selected, groups)}</nav>`;
+      left.innerHTML = '<div class="oi-po-layout iba-invtask-layout"><section class="oi-lst iba-invtask-work" aria-label="Invoice entries"></section><section class="oi-preview iba-invtask-preview" aria-label="PDF preview"><div class="oi-acts oi-docs"></div><div class="oi-paper iba-invtask-paper">Select an invoice to preview.</div></section></div>';
       paintList('');
     } else {
       const pos = groupPos(selected.rows);
@@ -370,7 +381,7 @@ function paint() {
         <div class="oi-folders">${pos.map(({ po, rows }) => `<button type="button" class="oi-fold" data-po-folder="${esc(po)}" style="--oi-folder-color:${selected.col}"><span class="n">${rows.length}</span><b>PO ${esc(po)}</b><small>${esc(info(rows[0]).vendor || '')}</small></button>`).join('')}</div>`;
     }
     left.scrollTop = 0;
-    left.querySelector('.oi-folder-back').focus({ preventScroll: true });
+    el.querySelector('.oi-folder-back')?.focus({ preventScroll: true });
     return;
   }
   const folder = (x) => {
@@ -424,7 +435,7 @@ function rowHtml(r, i) {
   const form = st.ask && st.ask.i === i ? `<div class="oi-form" style="grid-column:1/-1"><div class="r"><span><b>${st.ask.kind === 'now' ? 'Do this now' : 'Remind'}</b> → ${esc(who)}'s screen, with a sound. They answer Yes, it stays in their tasks until they press Complete.</span></div>
       <textarea maxlength="300" placeholder="Note (optional), e.g. please send the SRV today">${esc(st.ask.note || '')}</textarea>
       <div class="r"><button type="button" data-cancel>Cancel</button><button type="button" class="send${st.ask.kind === 'now' ? ' now' : ''}" data-send="${i}">Send to ${esc(who)}</button></div></div>` : '';
-  return `<div class="oi-row"><div class="l"><button type="button" class="oi-entry" data-select="${i}" aria-pressed="${st.entry === r}"><b>${esc([invoiceSerial(r), r.invNumber || (r.job ? 'new entry' : '')].filter(Boolean).join(' · ') || 'Invoice record')}</b></button><span class="oi-pill">${esc(r.job ? 'Reception' : norm(r.status) === 'for accounts' ? 'SRV Releases' : r.status || '')}</span>${askPill(r)}
+  return `<div class="oi-row" data-entry-row="${i}"><div class="l"><button type="button" class="oi-entry" data-select="${i}" aria-pressed="${st.entry === r}"><b>${esc([invoiceSerial(r), r.invNumber || (r.job ? 'new entry' : '')].filter(Boolean).join(' · ') || 'Invoice record')}</b></button><span class="oi-pill">${esc(r.job ? 'Reception' : norm(r.status) === 'for accounts' ? 'SRV Releases' : r.status || '')}</span>${askPill(r)}
       <small>QAR ${esc(money(r.invValue))} · ${esc(pi.vendor || '')}${pi.site ? ' · site ' + esc(pi.site) : ''} · with ${esc(who || 'nobody')} · ${esc(fmt(when(r)))}</small></div>
     <div class="oi-acts">
       ${isGuest() ? '' : `      <button type="button" class="ask" data-ask="remind" data-i="${i}"${canAsk ? '' : ` disabled title="${esc(noAsk)}"`}>Remind</button><button type="button" class="now" data-ask="now" data-i="${i}"${canAsk ? '' : ` disabled title="${esc(noAsk)}"`}>Do this now</button>
@@ -474,7 +485,13 @@ async function send(i) {
 // ---------------------------------------------------------------- clicks
 function onClick(e) {
   if (e.target === el) { close(); return; }
-  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const b = e.target.closest('button');
+  if (!b) {
+    const row = e.target.closest('[data-entry-row]');
+    if (row && !e.target.closest('a, input, textarea, select, label, .oi-form, [contenteditable]')) selectEntry(Number(row.dataset.entryRow));
+    return;
+  }
+  if (b.disabled) return;
   if (b.classList.contains('oi-x')) return close();
   if (b.classList.contains('oi-clear')) return clear();
   if (b.dataset.scope) { if (st.scope !== b.dataset.scope) setScope(b.dataset.scope); el.querySelector('form input').focus(); return; }
@@ -578,8 +595,9 @@ function paintGuestFolders(selected, poIndex = null) {
     ).join('') + '</div>';
   } else if (poIndex !== null && folder.pos?.includes(poIndex)) {
     const po = gPos[poIndex];
-    left.innerHTML = `<button type="button" class="oi-folder-back" data-g-folder="${esc(folder.id)}">‹ Back to PO folders</button><h3>PO ${esc(po.po)} · ${esc(po.vendor || '')}</h3>
-      <div class="oi-po-layout iba-invtask-layout"><div class="oi-g iba-invtask-work"><ul>${po.items.map((item, i) => `<li><div><button type="button" data-g-select="${poIndex}:${i}"${item.kind === 'invoice' ? '' : ' disabled'}>${esc(item.invoice_no || item.label || item.status || 'New entry')}</button><small>${esc([item.status, item.with ? 'with ' + item.with : '', item.value ? 'QAR ' + item.value : ''].filter(Boolean).join(' · '))}</small></div></li>`).join('')}</ul></div>
+    el.querySelector('.oi-header-detail').innerHTML = `<div class="oi-detail-header"><button type="button" class="oi-folder-back oi-result-back" data-g-folder="${esc(folder.id)}" aria-label="Back to PO folders">‹ Back</button><h3>PO ${esc(po.po)} · ${esc(po.vendor || '')}</h3></div>`;
+    left.innerHTML = `
+      <div class="oi-po-layout iba-invtask-layout"><div class="oi-g iba-invtask-work"><ul>${po.items.map((item, i) => `<li${item.kind === 'invoice' ? ` data-g-entry-row="${poIndex}:${i}"` : ''}><div><button type="button" data-g-select="${poIndex}:${i}"${item.kind === 'invoice' ? '' : ' disabled'}>${esc(item.invoice_no || item.label || item.status || 'New entry')}</button><small>${esc([item.status, item.with ? 'with ' + item.with : '', item.value ? 'QAR ' + item.value : ''].filter(Boolean).join(' · '))}</small></div></li>`).join('')}</ul></div>
       <section class="oi-preview iba-invtask-preview" aria-label="PDF preview"><div class="oi-acts oi-docs"></div><div class="oi-paper iba-invtask-paper">Select an invoice to preview.</div></section></div>`;
   } else if (folder.pos) {
     left.innerHTML = `<button type="button" class="oi-folder-back" data-g-folder="">‹ Back to departments</button><h3>${esc(folder.name)}</h3><div class="oi-folders">${folder.pos.map((i) => `<button type="button" class="oi-fold" data-g-po="${i}" data-g-dept="${esc(folder.id)}" style="background:${folder.col}"><b>PO ${esc(gPos[i].po)}</b><small>${esc(gPos[i].vendor || '')}</small></button>`).join('')}</div>`;
@@ -648,11 +666,12 @@ function guestDocumentButtons(item, poIndex, itemIndex) {
   ).join('');
 }
 function guestClick(e) {
-  const b = e.target.closest('[data-g-folder],[data-g-task],[data-g-vendor],[data-g-pdf],[data-g-po],[data-g-select]'); if (!b) return false;
+  const b = e.target.closest('[data-g-folder],[data-g-task],[data-g-vendor],[data-g-pdf],[data-g-po],[data-g-select],[data-g-entry-row]'); if (!b) return false;
   if (b.hasAttribute('data-g-po')) { window.ibaPdfPanel?.close(); paintGuestFolders(b.dataset.gDept, Number(b.dataset.gPo)); el.querySelector('.oi-folder-back')?.focus(); return true; }
-  if (b.hasAttribute('data-g-select')) {
+  if (b.hasAttribute('data-g-select') || b.hasAttribute('data-g-entry-row')) {
     if (b.disabled) return true;
-    const [poIndex, itemIndex] = b.dataset.gSelect.split(':').map(Number), item = gPos[poIndex]?.items[itemIndex];
+    if (b.dataset.gEntryRow && e.target.closest('button, a, input, textarea, select, label')) return false;
+    const [poIndex, itemIndex] = (b.dataset.gSelect || b.dataset.gEntryRow).split(':').map(Number), item = gPos[poIndex]?.items[itemIndex];
     if (!item) return true;
     window.ibaPdfPanel?.close();
     el.querySelector('.oi-paper').innerHTML = '<p class="oi-none">Choose INV or SRV to preview the selected invoice.</p>';

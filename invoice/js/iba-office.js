@@ -1901,6 +1901,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   const paper = q('.iba-invtask-paper'), tools = q('.iba-invtask-docs'), action = q('.iba-invtask-action');
   const notice = q('[role=status]');
   let tab = initial, selection, busy = false;
+  const statusTabs = ['report', 'approved', 'srv done', 'in process', 'ceo approval', 'for accounts'];
   function button(host, label, run) {
     const el = document.createElement('button'); el.type = 'button'; el.textContent = label;
     el.addEventListener('click',run); host.append(el); return el;
@@ -1911,6 +1912,8 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       const note = window.ibaSumNoteOf?.(row) || '';
       if (t === 'summary') {
         if (!note) continue;
+      } else if (t === 'other') {
+        if (statusTabs.includes(norm(row.status)) || !window.ibaAccountsFlow?.canRelease(row)) continue;
       } else if (norm(row.status) !== t || (t === 'ceo approval' && note)) continue;
       const id = t === 'summary' ? norm(note) : uid(row), po = poInfo(row.po,row);
       const group = grouped.get(id) || { note: t === 'summary' ? note : '', items: [], label: t === 'summary' ? note : 'PO ' + row.po + ' · ' + (row.invNumber || row.invEntryID) + ' · ' + (po.vendor || '') + (money(row.invValue) ? ' · QAR ' + money(row.invValue) : '') }; // p322: no "→ next" on rows (martin: confusing)
@@ -1928,9 +1931,9 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     }
     return found;
   }
-  const TAB_ORDER = ['report','approved','srv done','in process','ceo approval','summary','for accounts'];
+  const TAB_ORDER = [...statusTabs.slice(0, -1), 'summary', 'for accounts', 'other'];
   const TAB_COLOR = { report: '#7FB05A', approved: '#E0B04F', 'srv done': '#5CC6C6', 'in process': '#A88BE0', 'ceo approval': '#D9A441', summary: '#8FB8DE' };
-  const TAB_NAME = { report: 'Report', approved: 'Approved', 'srv done': 'SRV Done', 'in process': 'In Process', 'ceo approval': 'CEO Approval', summary: 'Summary Notes', 'for accounts': 'SRV Releases' };
+  const TAB_NAME = { report: 'Report', approved: 'Approved', 'srv done': 'SRV Done', 'in process': 'In Process', 'ceo approval': 'CEO Approval', summary: 'Summary Notes', 'for accounts': 'SRV Releases', other: 'Other Open Invoices' };
   function useTab(k) { // p312: a search hit from another tab: work in that tab without leaving the results
     if (tab === k) return; tab = k;
     for (const el of q('nav').children) el.setAttribute('aria-pressed', String(el.dataset.task === k));
@@ -1938,7 +1941,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   }
   function helpFor(k) {
     const keys = RECEIPT_TABS.includes(k) ? ['Space = confirm to ' + RECEIPT_NEXT[k], 'A = for approval'] : [];
-    if (['approved', 'in process', 'ceo approval', 'summary', 'for accounts'].includes(k)) keys.push('F = SRV Releases options');
+    if (TAB_ORDER.includes(k)) keys.push('F = SRV Releases options');
     return [...keys, '↑/↓ = move'].join(' · ');
   }
   function canOpenAccounts(group, k) {

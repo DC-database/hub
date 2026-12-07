@@ -1,3 +1,10 @@
+18.0.0 patch 356 - 07-Dec-2026
+1. Click anywhere on an IBA Information invoice row to open its preview. Row actions still work independently.
+2. IBA Information uses the Book / Scroll and Fit page / Fit width viewer. Back, the PO details and tabs sit in the window header to make more room for the PDF.
+3. Invoices approved by the COO or E. Ali remain Approved after Rafi prints. Super Admin can use F to send any open invoice directly to SRV Releases or choose NIL; completed records are protected. Other Open Invoices shows eligible records outside the named tabs.
+4. Iris's ESN printing note explains the COO exception and the F / SRV Releases flow.
+Files: index.html, js/iba-office.js, js/iba-office-info.js, js/iba-office-boot.js, js/iba-1800-pdfpanel.js, js/iba-office-print.js, js/iba-accounts-flow.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 355 - 07-Dec-2026
 1. Typing a new PO in My Invoice Tasks no longer selects or replaces the text on partial searches. Enter still starts the wider Iris search when needed.
 2. F opens SRV Releases on a focused row, a selected record or a unique exact PO match. If the record is ineligible, the app explains why.

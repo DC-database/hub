@@ -10,8 +10,9 @@
   const allowed = () => !!user()?.key && !window.ibaTestAs && typeof imIsCurrentUserSuperAdmin === 'function' && imIsCurrentUserSuperAdmin();
   const primary = () => allowed() && window.ibaSessionLock?.isPrimary();
   const mine = (record) => window.ibaApprovals?.namedForMe ? window.ibaApprovals.namedForMe(record.attention) : norm(record.attention) === norm(user()?.Name);
-  const canSend = (status) => ['approved', 'in process', 'for accounts'].includes(norm(status));
-  const canRelease = (record) => allowed() && canSend(record?.status) && (norm(record.status) === 'in process' || mine(record));
+  const closed = /\b(?:cancelled|canceled|closed|voided|archived)\b|^(?:with accounts|paid|complete paid|fully paid|partially paid|completed|done|original po|epicore? close)\b/;
+  const canSend = (status) => !!norm(status) && !closed.test(norm(status).replace(/[_-]+/g, ' '));
+  const canRelease = (record) => allowed() && canSend(record?.status);
   const fileName = (name) => clean(name).replace(/\.pdf$/i, '') + '.pdf';
   const exactMatch = (expected, found) => !!found && norm(fileName(expected)) === norm(found);
   function changed(record, message) {
@@ -76,7 +77,8 @@
     const updates = { status: target, remarks: target, attention: assignee, approvalReturnOpen: false,
       releaseDate: `${date.year}-${date.month}-${date.day}`, statusChangedAt: at, statusQueueAt: at, updatedAt: at, lastUpdated: at, updatedBy: by };
     if (target !== CEO) updates.srvName = srv;
-    const note = options.scan ? `Matching SRV found: ${fileName(srv)}` : options.nil ? 'No scan required (NIL)' : target === WAITING ? `Waiting for ${fileName(srv)}` : 'Sent to CEO Approval from My Desk';
+    const from = `From ${old.status}${old.attention ? ' · assigned to ' + old.attention : ''}`;
+    const note = options.scan ? `Matching SRV found: ${fileName(srv)}` : options.nil ? `No scan required (NIL). ${from}` : target === WAITING ? `Waiting for ${fileName(srv)}. ${from}` : 'Sent to CEO Approval from My Invoice Tasks';
     const result = await ref.transaction((current) => {
       if (!current) return current;
       if (norm(current.status) !== oldStatus || current.attention !== old.attention || clean(current.srvName) !== clean(old.srvName)) return;
