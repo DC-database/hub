@@ -108,6 +108,8 @@ const CSS = `
 #iba-oinfo .oi-status{padding:2px 14px 10px;color:#9DA8BD;font-size:12.5px;min-height:20px}
 #iba-oinfo .oi-vend{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px}
 #iba-oinfo .oi-vend:empty{display:none}
+/* p361 (martin): no title and no vendor chips - cleaner window */
+#iba-oinfo .oi-t b,#iba-oinfo .oi-vend{display:none!important}
 #iba-oinfo .oi-vend button{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#EEF2FA;border-radius:999px;padding:4px 11px;font:700 12px Inter,sans-serif;cursor:pointer}
 #iba-oinfo .oi-vend button.on{background:#E0B04F;color:#1B2030;border-color:#E0B04F}
 #iba-oinfo .oi-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);border-top:1px solid rgba(255,255,255,.12)}
@@ -360,6 +362,7 @@ function paint() {
   const left = el.querySelector('.oi-left');
   const vend = el.querySelector('.oi-vend');
   if (!st.hits.length) { setStatus('No matching records found.'); vend.innerHTML = ''; left.replaceChildren(); return; }
+  st.vendor = ''; // p361: vendor chips removed, always all vendors
   vend.innerHTML = st.vendors.length > 1 ? `<button type="button" data-v=""${st.vendor ? '' : ' class="on"'}>All (${st.hits.length})</button>` + st.vendors.slice(0, 8).map(([v, n]) => `<button type="button" data-v="${esc(v)}"${st.vendor === v ? ' class="on"' : ''}>${esc(v)} (${n})</button>`).join('') : '';
   const groups = resultGroups();
   const name = st.vendor || (st.vendors.length === 1 ? st.vendors[0][0] : `"${st.q}"`);
