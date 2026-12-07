@@ -1779,8 +1779,8 @@ function loftHoops(x, z, color, y = 0, room = scene) {
   const fallback = intoGroup(() => loftHoopsFallback(x, z, color, y));
   const cabinet = { hoop: V(x - .85, y + 1.75, z), launch: V(x + 1.19, y + 1.28, z), y, score: 0, shots: 0, origin: V(x, y, z), room }; // origin/room: js/iba-office-arcade.js
   cabinet.feedback = arcadeNet(room, cabinet.hoop);
-  const hit = new THREE.Mesh(new THREE.BoxGeometry(2.58, 2.62, .90), new THREE.MeshBasicMaterial({ visible: false }));
-  hit.position.set(x, y + 1.31, z);
+  const hit = new THREE.Mesh(new THREE.BoxGeometry(2.58, 3.22, .90), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.position.set(x, y + 1.61, z);
   hit.userData.arcade = cabinet;
   loftArcadeHits.push(hit); scene.add(hit);
   loftObstacle(XY(x,y,z), 2.55, .94);
@@ -1849,6 +1849,7 @@ function shootArcade(cabinet, aim, power) {
 }
 // js/iba-office-arcade.js: real ball physics, 4 balls in the tray, push to shoot, digital scoreboard (old code = fallback)
 let arcadeHideMe = false;
+const arcadePoses = new Map();
 function arcadeCtx() {
   return { THREE, camera, controls, cnv, tex,
     flyTo(t, c) { fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: t.clone(), c1: c.clone(), k: 0 }; },
@@ -1856,6 +1857,8 @@ function arcadeCtx() {
     office: () => document.getElementById('iba-office'),
     canvasRect: () => canvas.getBoundingClientRect(),
     hideMe(on) { arcadeHideMe = !!on; },
+    pose(key, v) { if (v) arcadePoses.set(key, v); else arcadePoses.delete(key); },
+    standAt(x, z) { if (loftPosition && loftPosition.floor === -1 && !loftTrip) { interaction = null; loftPosition = { ...loftPosition, x, z }; } },
     inBasement: () => loftBasementAllowed() && currentLoftPosition()?.floor === -1 };
 }
 // basement build mode (js/iba-office-basement.js)
@@ -4074,6 +4077,9 @@ function stepPeople(dt, movingByKeyboard) {
       if (a.mode === 'seat') continue;
     } else if (a.mode === 'seat') { a.interactionSeat = null; freeSeat(a); p.inner.position.set(0, p.foot, 0); if (!p.cute) p.inner.position.x = p.inner.position.z = 0; }
     const LS = LOFT ? ap.me && loftPosition ? [loftPosition.x, loftPosition.y, loftPosition.z] : remoteLoft ? [remoteLoft.lx, remoteLoft.ly, remoteLoft.lz] : loftStand(ap) : null;
+    // p351: the other air hockey player follows their paddle along their end of the table, facing it
+    const arcadePose = LOFT && !ap.me && remoteLoft && ap.liveK ? arcadePoses.get(ap.liveK) : null;
+    if (arcadePose) { LS[0] = arcadePose.x; LS[1] = arcadePose.y; LS[2] = arcadePose.z; }
     if (remoteLoft && a.loftRemote && p.root.position.distanceTo(loftProbe.set(...LS)) < 3) {
       const blend = Math.min(1, dt * 7);
       LS[0] = THREE.MathUtils.lerp(p.root.position.x, LS[0], blend);
@@ -4084,7 +4090,7 @@ function stepPeople(dt, movingByKeyboard) {
     const [x, z] = LS ? [LS[0], LS[2]] : TW(ap.x, ap.y), dx = x - p.root.position.x, dz = z - p.root.position.z, moved = Math.hypot(dx, dz);
     if (p.cute) p.inner.position.set(0, .16, 0); else { p.inner.position.x = 0; p.inner.position.z = 0; }
     p.root.position.set(x, LS ? LS[1] : 0, z); p.root.quaternion.identity();
-    if (moved > 1e-3 && moved < 2) a.ry = Math.atan2(dx, dz);
+    if (arcadePose) a.ry = arcadePose.ry; else if (moved > 1e-3 && moved < 2) a.ry = Math.atan2(dx, dz);
     if (a.ry != null) { const cur = a.rcur ?? a.ry; const dd = ((a.ry - cur + PI) % TAU + TAU) % TAU - PI; a.rcur = cur + dd * Math.min(1, dt * 10); p.root.rotation.y = a.rcur; }
     a.mode = walking ? 'walk' : 'stand'; p.pose = walking ? 'walk' : 'stand';
     if (walking) { if (p.rb && dt > 0 && moved < 2) { a.spd = a.spd == null ? moved / dt : a.spd + (moved / dt - a.spd) * Math.min(1, dt * 8); rbWalkRate(p, a.spd); } a.ph += moved / .72 * PI; if (!p.cute) p.inner.position.y = p.foot + (p.rb ? 0 : Math.abs(Math.cos(a.ph)) * .025); }

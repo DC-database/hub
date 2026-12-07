@@ -19,7 +19,7 @@ const GAME_SECONDS = 60, BONUS_SECONDS = 10;
 const RIM = { u: -.98, v: 1.757, r: .165, tube: .013 };
 const NET_DEPTH = .30, NET_BOTTOM = .094;
 const BACK_U = -1.165, FRONT_LIP_U = 1.12, LIP_V = .93;
-const SIDE_LOW = .36, SIDE_HIGH = .41, SIDE_LOW_TOP = 1.25, NET_FRONT_U = .42, TOP_V = 2.46;
+const SIDE_LOW = .36, SIDE_HIGH = .41, SIDE_LOW_TOP = 1.25, NET_FRONT_U = .42, ROOF_RAISE = .6, TOP_V = 2.46 + ROOF_RAISE; // martin: roof raised so a high arc does not bounce off the top front
 const HOLD = { u: .92, v: 1.46 };
 const TRAY_U = .96, TRAY_W = [-.09, .09, -.27, .27];
 // ramp height (metres above the floor) along the machine, measured from the 3D model every 10 cm
@@ -78,6 +78,20 @@ function drawBoard(cab) {
   g.fillStyle = '#2b3440'; g.fillRect(254, 30, 4, 196); g.fillRect(510, 30, 4, 196);
   cab.board.texture.needsUpdate = true;
 }
+const BOARD_U = -1.12, BOARD_V = 2.62;
+// lift the model's roof (net, frame and top rails above 2.3 m) by ROOF_RAISE; the posts stretch. Geometry is shared by all machines: once.
+function raiseRoof(cab, display) {
+  if (!display) return;
+  display.updateWorldMatrix(true, true);
+  const inv = new T.Matrix4().copy(cab.room.matrixWorld).invert(), v = new T.Vector3(), top = cab.origin.y + 2.3;
+  display.traverse((o) => {
+    if (!o.isMesh || o.geometry.userData.roofRaised || !/Netting|MetalFrame|WoodPaint/.test(o.material?.name || '')) return;
+    o.geometry.userData.roofRaised = true;
+    const m = new T.Matrix4().multiplyMatrices(inv, o.matrixWorld), mi = m.clone().invert(), pos = o.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(m); if (v.y > top) { v.y += ROOF_RAISE; v.applyMatrix4(mi); pos.setXYZ(i, v.x, v.y, v.z); } }
+    pos.needsUpdate = true; o.geometry.computeBoundingBox(); o.geometry.computeBoundingSphere();
+  });
+}
 function makeBoard(cab) {
   const canvas = document.createElement('canvas'); canvas.width = 768; canvas.height = 256;
   const texture = new T.CanvasTexture(canvas); texture.colorSpace = T.SRGBColorSpace; texture.anisotropy = 4;
@@ -86,8 +100,8 @@ function makeBoard(cab) {
   const face = new T.Mesh(new T.PlaneGeometry(.80, .2667), new T.MeshBasicMaterial({ map: texture, toneMapped: false }));
   face.rotation.y = Math.PI / 2; face.position.x = .032;
   group.add(frame, face);
-  // hangs under the top net at the front of the cage, facing the player, above the line of sight to the hoop
-  group.position.copy(toWorld(cab, NET_FRONT_U - .02, 2.27, 0, new T.Vector3()));
+  // at the back above the backboard, facing the player (martin: not at the front, where high throws hit it)
+  group.position.copy(toWorld(cab, BOARD_U, BOARD_V, 0, new T.Vector3()));
   group.rotation.y = cab.yaw;
   cab.room.add(group);
   cab.board = { canvas, ctx: canvas.getContext('2d'), texture, group };
@@ -175,9 +189,9 @@ function stepBall(b, dt) {
   }
   // top net
   if (p.x < NET_FRONT_U && p.y > TOP_V - R) hit = Math.max(hit, collidePlane(b, 0, -1, 0, p.y - (TOP_V - R), .2, .15));
-  // the scoreboard hanging under the front edge of the top net is solid too
+  // the scoreboard (at the back, above the backboard) is solid too
   {
-    const bx = Math.max(NET_FRONT_U - .05, Math.min(NET_FRONT_U + .01, p.x)), by = Math.max(2.10, Math.min(2.44, p.y)), bz = Math.max(-.42, Math.min(.42, p.z));
+    const bx = Math.max(BOARD_U - .03, Math.min(BOARD_U + .03, p.x)), by = Math.max(BOARD_V - .17, Math.min(BOARD_V + .17, p.y)), bz = Math.max(-.42, Math.min(.42, p.z));
     const ex = p.x - bx, ey = p.y - by, ez = p.z - bz, el = Math.hypot(ex, ey, ez);
     if (el < R && el > 1e-6) hit = Math.max(hit, collidePlane(b, ex / el, ey / el, ez / el, R - el, .45, .1));
   }
@@ -537,6 +551,9 @@ function attachHockey(h, c) {
     const knob = new T.Mesh(new T.CylinderGeometry(.02, .024, .055, 16), new T.MeshStandardMaterial({ color, roughness: .3 })); base.position.y = .011; knob.position.y = .05; g.add(base, knob); h.room.add(g); return g; };
   h.puck = mk(new T.CylinderGeometry(PUCK_R, PUCK_R, .012, 28), 0xff2a2a, 0x550000);
   h.me = mallet(0x1fb8ff); h.cpu = mallet(0xff3fd8);
+  // martin: while playing, only a hand on each paddle (no bodies in the way)
+  h.myHand = makeHand(0x1fb8ff, 0xe0ac8a); h.cpuHand = makeHand(0xff3fd8, 0xbfc7d2); h.me.add(h.myHand); h.cpu.add(h.cpuHand); h.cpuHand.rotation.y = Math.PI;
+  h.myHand.visible = h.cpuHand.visible = false;
   h.y = y;
   h.s = { px: 0, pz: 0, vx: 0, vz: 0, mx: h.L / 2 - .2, mz: 0, mvx: 0, mvz: 0, cx: -h.L / 2 + .2, cz: 0, cvx: 0, cvz: 0, tx: h.L / 2 - .2, tz: 0, me: 0, iris: 0, state: 'idle', serveAt: 0, wait: 0 };
   // LED score board on a post at the IRIS end
@@ -545,12 +562,30 @@ function attachHockey(h, c) {
   const board = new T.Group();
   const face = new T.Mesh(new T.PlaneGeometry(.75, .234), new T.MeshBasicMaterial({ map: texture, toneMapped: false })); face.rotation.y = Math.PI / 2; face.position.x = .021;
   board.add(new T.Mesh(new T.BoxGeometry(.04, .27, .8), new T.MeshStandardMaterial({ color: 0x15181d, roughness: .5 })), face);
-  board.position.set(-h.L / 2 - .12, h.origin.y + 1.55, 0); h.room.add(board);
-  const post = new T.Mesh(new T.CylinderGeometry(.02, .02, .75, 10), new T.MeshStandardMaterial({ color: 0x15181d })); post.position.set(-h.L / 2 - .12, h.origin.y + 1.05, 0); h.room.add(post);
+  // martin: on the long side, so two players at the ends see each other's face (not the board)
+  board.rotation.y = -Math.PI / 2; board.position.set(0, h.origin.y + 1.45, -h.W / 2 - .3); h.room.add(board);
+  const post = new T.Mesh(new T.CylinderGeometry(.02, .02, 1.3, 10), new T.MeshStandardMaterial({ color: 0x15181d })); post.position.set(0, h.origin.y + .65, -h.W / 2 - .3); h.room.add(post);
   h.board = { canvas, ctx: canvas.getContext('2d'), texture };
   drawHockeyBoard(h); placeHockey(h);
   hockeys.push(h);
 }
+// a hand gripping the paddle knob, its sleeve going back toward the player's end (+x)
+function makeHand(sleeve, skin) {
+  const g = new T.Group(), skinM = new T.MeshStandardMaterial({ color: skin, roughness: .55, metalness: skin === 0xbfc7d2 ? .6 : 0 });
+  const sleeveM = new T.MeshStandardMaterial({ color: sleeve, roughness: .6, emissive: sleeve, emissiveIntensity: .15 });
+  const palm = new T.Mesh(new T.BoxGeometry(.075, .026, .08), skinM); palm.position.set(.01, .092, 0); palm.rotation.z = .12; g.add(palm);
+  for (let i = 0; i < 4; i++) {
+    const f = new T.Mesh(new T.CapsuleGeometry(.0085, .035, 3, 8), skinM);
+    f.position.set(-.036, .074, -.03 + i * .02); f.rotation.z = -1.0 + i * .04; g.add(f);
+  }
+  const thumb = new T.Mesh(new T.CapsuleGeometry(.009, .03, 3, 8), skinM); thumb.position.set(.0, .075, .047); thumb.rotation.x = .9; g.add(thumb);
+  const wrist = new T.Mesh(new T.CylinderGeometry(.026, .03, .05, 12), skinM); wrist.rotation.z = Math.PI / 2 - .2; wrist.position.set(.07, .104, 0); g.add(wrist);
+  const arm = new T.Mesh(new T.CylinderGeometry(.04, .045, .34, 14), sleeveM); arm.rotation.z = Math.PI / 2 - .2; arm.position.set(.26, .142, 0); g.add(arm);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  g.userData.skin = skinM;
+  return g;
+}
+function handHuman(hand, human) { const m = hand.userData.skin; m.color.setHex(human ? 0xc98f6b : 0xbfc7d2); m.metalness = human ? 0 : .6; }
 function drawHockeyBoard(h) {
   const g = h.board.ctx, s = h.s;
   g.fillStyle = '#07090c'; g.fillRect(0, 0, 512, 160); g.strokeStyle = '#2b3440'; g.lineWidth = 8; g.strokeRect(4, 4, 504, 152);
@@ -563,9 +598,22 @@ function drawHockeyBoard(h) {
   h.board.texture.needsUpdate = true;
 }
 function placeHockey(h) {
-  const s = h.s, y = h.y;
-  h.puck.position.set(s.px, y + .007, s.pz);
-  h.me.position.set(s.mx, y, s.mz); h.cpu.position.set(s.cx, y, s.cz);
+  const s = h.s, y = h.y, f = h.flip ? -1 : 1; // the 2-player guest plays from the far end: its game is turned round
+  h.puck.position.set(f * s.px, y + .007, f * s.pz);
+  h.me.position.set(f * s.mx, y, f * s.mz); h.cpu.position.set(f * s.cx, y, f * s.cz);
+  h.me.rotation.y = h.cpu.rotation.y = h.flip ? Math.PI : 0;
+}
+// camera at my end of the table, and my avatar stands there facing the table (so the other player sees my face)
+function hockeyCam(h) {
+  const f = h.flip ? -1 : 1;
+  const tall = innerWidth < innerHeight; // the whole table from above, my end at the bottom of the screen
+  const eye = new T.Vector3(f * (tall ? .45 : 1.05), h.origin.y + h.H + (tall ? 3.2 : 2.45), 0), look = new T.Vector3(f * .16, h.origin.y + h.H, 0);
+  h.room.updateWorldMatrix(true, false); h.room.localToWorld(eye); h.room.localToWorld(look);
+  ctx.flyTo(look, eye);
+  if (ctx.standAt) {
+    const back = h.room.localToWorld(new T.Vector3(f * (h.L / 2 + 1.1), h.origin.y, 0)), spot = h.room.localToWorld(new T.Vector3(f * (h.L / 2 + .7), h.origin.y, 0));
+    ctx.standAt(back.x, back.z); clearTimeout(h.standT); h.standT = setTimeout(() => { if (hk === h) ctx.standAt(spot.x, spot.z); }, 700);
+  }
 }
 function hockeyServe(h, toward) {
   const s = h.s; s.px = toward > 0 ? .25 : -.25; s.pz = 0; s.vx = 0; s.vz = 0; s.state = 'play';
@@ -596,7 +644,7 @@ function tickHockey(h, dt) {
   for (let i = 0; i < steps; i++) {
     // your paddle follows the pointer (fast), IRIS's paddle plays (slower, beatable)
     if (!h.remote) movePaddle(s, 'm', s.tx, s.tz, 9, k, PAD_R + .02, L2 - PAD_R, h);
-    if (h.net) movePaddle(s, 'c', h.net.tx, h.net.tz, 9, k, -L2 + PAD_R, -PAD_R - .02, h); // the other person's paddle
+    if (h.net) movePaddle(s, 'c', h.net.tx, h.net.tz, 5, k, -L2 + PAD_R, -PAD_R - .02, h); // the other person's paddle
     else {
       const defend = s.px > 0 || s.vx > .3;
       let tx = defend ? -L2 + .18 : Math.min(-PAD_R - .02, s.px - .06), tz = defend ? Math.max(-.22, Math.min(.22, s.pz * .6)) : s.pz;
@@ -654,7 +702,7 @@ function openHockey(h) {
     h.room.updateWorldMatrix(true, false);
     const plane = new T.Plane(new T.Vector3(0, 1, 0), 0).applyMatrix4(h.room.matrixWorld.clone().multiply(new T.Matrix4().makeTranslation(0, h.y, 0)));
     const pt = new T.Vector3(); if (!rc.ray.intersectPlane(plane, pt)) return; h.room.worldToLocal(pt);
-    h.s.tx = pt.x; h.s.tz = pt.z;
+    const f = h.flip ? -1 : 1; h.s.tx = f * pt.x; h.s.tz = f * pt.z;
     if (h.s.state === 'idle' || h.s.state === 'over') {
       if (h.net?.role === 'guest') { if (performance.now() - (h.net.goAt || 0) > 800) { h.net.goAt = performance.now(); h.net.go++; } return; }
       if (h.s.state === 'over') { h.s.me = h.s.iris = 0; drawHockeyBoard(h); hockeyHud(); } hockeyServe(h, 1); say('', '');
@@ -663,12 +711,10 @@ function openHockey(h) {
   play.onpointermove = toTable; play.onpointerdown = (e) => { ac()?.resume?.(); play.setPointerCapture?.(e.pointerId); toTable(e); };
   dialog.querySelector('[data-new]').onclick = () => { if (h.net?.role === 'guest') { h.net.ng++; say('Asked ' + h.p2 + ' for a new game.', ''); return; } const s = h.s; s.me = s.iris = 0; s.state = 'idle'; s.px = s.pz = s.vx = s.vz = 0; drawHockeyBoard(h); hockeyHud(); placeHockey(h); say('Move your paddle to start.', ''); };
   dialog.querySelector('[data-close]').onclick = () => dialog.close();
-  dialog.onclose = () => { netLeave(h); dialog.remove(); dialog = null; hk = null; ctx.hideMe?.(false); ctx.camera.fov = h.savedFov || ctx.camera.fov; ctx.camera.updateProjectionMatrix(); if (h.savedMin != null) ctx.controls.minDistance = h.savedMin; };
+  dialog.onclose = () => { netLeave(h); h.myHand.visible = h.cpuHand.visible = false; dialog.remove(); dialog = null; hk = null; ctx.hideMe?.(false); ctx.camera.fov = h.savedFov || ctx.camera.fov; ctx.camera.updateProjectionMatrix(); if (h.savedMin != null) ctx.controls.minDistance = h.savedMin; };
   h.savedFov = ctx.camera.fov; h.savedMin = ctx.controls.minDistance; ctx.controls.minDistance = .3;
   ctx.camera.fov = innerWidth < innerHeight ? 75 : 55; ctx.camera.updateProjectionMatrix();
-  const eye = new T.Vector3(h.L / 2 + .95, h.origin.y + 1.85, 0), look = new T.Vector3(-.25, h.origin.y + h.H, 0);
-  h.room.updateWorldMatrix(true, false); h.room.localToWorld(eye); h.room.localToWorld(look);
-  ctx.flyTo(look, eye); ctx.hideMe?.(true);
+  h.flip = false; placeHockey(h); hockeyCam(h); ctx.hideMe?.(true); h.myHand.visible = h.cpuHand.visible = true;
   dialog.showModal(); hockeyHud();
   say(h.s.state === 'play' ? 'Game on!' : 'Move your paddle to start.', '');
 }
@@ -699,7 +745,11 @@ function netIn(h, g) {
     return;
   }
   // guest: the host's puck, scores and state (mirrored)
-  if (Array.isArray(g.p)) { s.px = -g.p[0]; s.pz = -g.p[1]; s.vx = -g.p[2]; s.vz = -g.p[3]; }
+  if (Array.isArray(g.p)) {
+    const ax = -g.p[0] - g.p[2] * .08, az = -g.p[1] - g.p[3] * .08; // where the host's puck is now (about 80 ms later)
+    if (Math.hypot(ax - s.px, az - s.pz) > .3) { s.px = ax; s.pz = az; } else { s.px += (ax - s.px) * .5; s.pz += (az - s.pz) * .5; }
+    s.vx = -g.p[2]; s.vz = -g.p[3];
+  }
   if (Array.isArray(g.sc)) {
     const me = g.sc[1], iris = g.sc[0], scored = me > s.me ? 'me' : iris > s.iris ? 'iris' : '';
     s.me = me; s.iris = iris; s.state = g.st || s.state;
@@ -719,15 +769,24 @@ function netTick(h) {
   const s = h.s;
   if (h.net && (!partner || partner !== h.net.key)) {
     say(h.p2 + ' left the table. You play IRIS again.', '');
-    h.net = null; h.p2 = null; s.me = s.iris = 0; s.state = 'idle'; s.px = s.pz = s.vx = s.vz = 0; drawHockeyBoard(h); hockeyHud(); placeHockey(h);
+    const was = h.flip; ctx.pose?.(h.net.key, null); handHuman(h.cpuHand, false); h.net = null; h.p2 = null; h.flip = false; s.me = s.iris = 0; s.state = 'idle'; s.px = s.pz = s.vx = s.vz = 0; drawHockeyBoard(h); hockeyHud(); placeHockey(h);
+    if (was) hockeyCam(h);
   }
   if (!h.net && partner) {
     const p = peers[partner];
     h.net = { key: partner, role: mine < partner ? 'host' : 'guest', tx: -h.L / 2 + .2, tz: 0, go: 0, ng: 0 };
     h.p2 = p.n.split(/\s+/)[0] || 'Player 2';
+    handHuman(h.cpuHand, true);
+    if (h.net.role === 'guest') { h.flip = true; hockeyCam(h); } // the guest walks round to the far end
     s.me = s.iris = 0; s.state = 'idle'; s.px = s.pz = s.vx = s.vz = 0; drawHockeyBoard(h); hockeyHud(); placeHockey(h);
     say('2-player game with ' + h.p2 + '! Move your paddle to start. First to ' + WIN_AT + '.', 'good');
     netIn(h, p.g);
+  }
+  if (h.net && ctx.pose) { // their character stands at the far end and follows their paddle
+    const f = h.flip ? -1 : 1, bz = Math.max(-h.W / 2, Math.min(h.W / 2, s.cz * 1.1));
+    const body = h.room.localToWorld(new T.Vector3(-f * (h.L / 2 + .42 + Math.max(0, s.cx + h.L / 2 - .25) * .3), h.origin.y, f * bz));
+    const mid = h.room.localToWorld(new T.Vector3(0, h.origin.y, f * bz));
+    ctx.pose(h.net.key, { x: body.x, y: body.y, z: body.z, ry: Math.atan2(mid.x - body.x, mid.z - body.z) });
   }
   if (now - netSent < 100) return;
   netSent = now;
@@ -736,7 +795,7 @@ function netTick(h) {
   if (h.net?.role === 'guest') { g.go = h.net.go; g.ng = h.net.ng; }
   net.set('g', g);
 }
-function netLeave(h) { if (h) { if (h.net) { h.net = null; h.p2 = null; h.s.me = h.s.iris = 0; h.s.state = 'idle'; drawHockeyBoard(h); } } try { window.ibaOfficeNet?.set('g', null); } catch (_) {} }
+function netLeave(h) { if (h) { h.flip = false; if (h.net) { ctx.pose?.(h.net.key, null); handHuman(h.cpuHand, false); h.net = null; h.p2 = null; h.s.me = h.s.iris = 0; h.s.state = 'idle'; drawHockeyBoard(h); } } try { window.ibaOfficeNet?.set('g', null); } catch (_) {} }
 
 /* ---------------------------------------------------------------- public */
 window.ibaOfficeArcade = {
@@ -744,6 +803,8 @@ window.ibaOfficeArcade = {
     ctx = c; T = c.THREE;
     if (cab.arcade2) return;
     cab.arcade2 = true;
+    cab.display = display;
+    raiseRoof(cab, display);
     cab.yaw = 0;
     // the model's own 4 balls are replaced by real ones
     display?.traverse?.((o) => { if (o.isMesh && o.material?.name === 'BasketBall') o.visible = false; });
