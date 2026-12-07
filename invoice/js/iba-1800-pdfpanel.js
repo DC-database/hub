@@ -224,6 +224,7 @@ function setPreviewZoom(step) {
   el.querySelector('[data-zoom-step="0"]').textContent = Math.round(next * 100) + '%';
   viewport.scrollLeft = centerX * ratio - viewport.clientWidth / 2;
   viewport.scrollTop = centerY * ratio - viewport.clientHeight / 2;
+  cur.onZoom?.(); // p363: task panes redraw their pages at the new size
 }
 function msg(html, bad) { el.querySelector('.b').innerHTML = `<p class="m${bad ? ' bad' : ''}">${html}</p>`; }
 function startPreview(me, where) {
@@ -369,6 +370,10 @@ async function drawIrisPages(me, bytes, where) {
         else end = middle;
       }
       return start + 1;
+    }
+    if (taskPane) {
+      let redraw = 0;
+      me.onZoom = () => { clearTimeout(redraw); redraw = setTimeout(() => { if (!live || cur !== me) return; for (const slot of paper.children) if (slot.querySelector('canvas')) void render(slot, Number(slot.dataset.page), generation); }, 180); };
     }
     const syncPage = () => { if (mode === 'scroll' && live) { page = visiblePage(); update(); } };
     box.addEventListener('scroll', syncPage, { passive: true });

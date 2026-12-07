@@ -1000,10 +1000,12 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 :is(#iba-office-invoice-tasks, #iba-oinfo) #iba-pdfp .iba-iris-pagebar { flex-wrap: wrap; }
 :is(#iba-office-invoice-tasks, #iba-oinfo) #iba-pdfp .iba-iris-pdf-pages { flex: 0 0 auto; }
 :is(#iba-office-invoice-tasks, #iba-oinfo) #iba-pdfp .iba-iris-pdf-pages[data-fit="page"] > div {
-  width: min(100%, calc(var(--iba-task-fit-height) * var(--iris-page-ratio, .707)));
+  width: calc(min(100%, calc(var(--iba-task-fit-height) * var(--iris-page-ratio, .707))) * var(--pdf-preview-zoom, 1));
 }
-:is(#iba-office-invoice-tasks, #iba-oinfo) #iba-pdfp .iba-iris-pdf-pages[data-fit="width"] > div { width: 100%; }
-:is(#iba-office-invoice-tasks, #iba-oinfo) #iba-pdfp .iba-iris-pdf-pages canvas { display: block; width: 100%; height: auto; zoom: var(--pdf-preview-zoom, 1); }
+:is(#iba-office-invoice-tasks, #iba-oinfo) #iba-pdfp .iba-iris-pdf-pages[data-fit="width"] > div { width: calc(100% * var(--pdf-preview-zoom, 1)); }
+/* p363: zoom grows the page box itself (CSS zoom on a 100%-wide canvas did nothing); the page is redrawn sharp at the new size */
+:is(#iba-office-invoice-tasks, #iba-oinfo) #iba-pdfp .iba-iris-pdf-pages canvas { display: block; width: 100%; height: auto; }
+:is(#iba-office-invoice-tasks, #iba-oinfo) #iba-pdfp .b[data-zoomed="true"] .iba-iris-pdf-pages > div { margin-left: 0; }
 
 #iba-office .iba-off-invoice-launch {
   display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center;
