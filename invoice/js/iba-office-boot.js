@@ -59,6 +59,7 @@
             loadCore().then(three)
               .then(function () { return script('js/iba-office-3d.js?v=' + V); })
               .then(function () { return script('js/iba-office-real.js?v=' + V).catch(function (e) { console.warn('IBA Office: realistic office not loaded, classic office only', e); }); }) // p180
+              .then(function () { return script('js/iba-office-arcade.js?v=' + V).catch(function () {}); }) // basement basketball physics + scoreboard
               .then(function () { return script('js/iba-office-info.js?v=' + V + '-p181'); }) // p163: info robot search window (p181: transfers)
               .then(function () { visualsLoaded = true; res(); }).catch(function (e) { loading = null; rej(e); });
         });

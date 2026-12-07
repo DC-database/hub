@@ -1547,7 +1547,7 @@ function arcadeNet(room, center) {
 }
 function loftHoops(x, z, color, y = 0, room = scene) {
   const fallback = intoGroup(() => loftHoopsFallback(x, z, color, y));
-  const cabinet = { hoop: V(x - .85, y + 1.75, z), launch: V(x + 1.19, y + 1.28, z), y, score: 0, shots: 0 };
+  const cabinet = { hoop: V(x - .85, y + 1.75, z), launch: V(x + 1.19, y + 1.28, z), y, score: 0, shots: 0, origin: V(x, y, z), room }; // origin/room: js/iba-office-arcade.js
   cabinet.feedback = arcadeNet(room, cabinet.hoop);
   const hit = new THREE.Mesh(new THREE.BoxGeometry(2.58, 2.62, .90), new THREE.MeshBasicMaterial({ visible: false }));
   hit.position.set(x, y + 1.31, z);
@@ -1576,6 +1576,7 @@ function loftHoops(x, z, color, y = 0, room = scene) {
     cabinet.feedback.group.position.copy(cabinet.hoop);
     cabinet.launch.z = cabinet.hoop.z;
     cabinet.material = asset.material;
+    window.ibaOfficeArcade?.attach?.(cabinet, display, arcadeCtx()); // real physics, 4 balls, scoreboard
   });
 }
 function arcadeUpdateHud(cabinet, text) {
@@ -1616,7 +1617,16 @@ function shootArcade(cabinet, aim, power) {
   cabinet.shots++;
   arcadeUpdateHud(cabinet, 'Ball in the air');
 }
+// js/iba-office-arcade.js: real ball physics, 4 balls in the tray, push to shoot, digital scoreboard (old code = fallback)
+function arcadeCtx() {
+  return { THREE, camera, controls, cnv, tex,
+    flyTo(t, c) { fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: t.clone(), c1: c.clone(), k: 0 }; },
+    leaveWalking() { clearWalkingKeys(); if (walkingView) setWalkingView(false); },
+    office: () => document.getElementById('iba-office'),
+    inBasement: () => loftBasementAllowed() && currentLoftPosition()?.floor === -1 };
+}
 function arcadeTick(dt) {
+  if (window.ibaOfficeArcade?.tick) window.ibaOfficeArcade.tick(dt);
   if (!arcadeShot) return;
   const shot = arcadeShot, rim = shot.cabinet.hoop;
   const t0 = shot.time;
@@ -1658,6 +1668,7 @@ function arcadeTick(dt) {
 }
 function openLoftArcade(cabinet) {
   if (!loftBasementAllowed() || currentLoftPosition()?.floor !== -1 || arcadeDialog?.open) return;
+  if (window.ibaOfficeArcade?.ready?.(cabinet)) return window.ibaOfficeArcade.open(cabinet, arcadeCtx());
   clearWalkingKeys();
   const office = document.getElementById('iba-office');
   const dialog = document.createElement('dialog');

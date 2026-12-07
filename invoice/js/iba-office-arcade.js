@@ -1,0 +1,545 @@
+/* ==========================================================================
+   js/iba-office-arcade.js — basement basketball like a real arcade machine (martin 2026-12-07)
+   - Real ball physics: the ball bounces off the rim, backboard, side nets, top net and the cage walls,
+     drops through the net and rolls down the ramp back to the tray.
+   - 4 balls in the tray. You pick one and throw it. When all 4 are still bouncing or rolling back, you wait.
+   - Push to shoot: press, push toward the basket and let go. Left / right = aim, how far you push = arc
+     (higher shot), how fast you push at the release = power. Mouse and finger work the same.
+   - Big digital scoreboard on every machine + in the game window: 60 second game, 2 points a basket,
+     3 points in the last 10 seconds. 1 Player = beat your BEST (saved on this PC); 2 Players = take turns.
+   Driven by js/iba-office-real.js (arcadeCtx / attach / open / tick). No Firebase reads or writes.
+   ========================================================================== */
+(function () {
+'use strict';
+if (window.ibaOfficeArcade) return;
+
+const R = .085;                       // ball radius
+const G = 9.8;
+const GAME_SECONDS = 60, BONUS_SECONDS = 10;
+const RIM = { u: -.98, v: 1.757, r: .165, tube: .013 };
+const NET_DEPTH = .30, NET_BOTTOM = .094;
+const BACK_U = -1.165, FRONT_LIP_U = 1.12, LIP_V = .93;
+const SIDE_LOW = .36, SIDE_HIGH = .41, SIDE_LOW_TOP = 1.25, NET_FRONT_U = .42, TOP_V = 2.46;
+const HOLD = { u: .92, v: 1.46 };
+const TRAY_U = .96, TRAY_W = [-.09, .09, -.27, .27];
+// ramp height (metres above the floor) along the machine, measured from the 3D model every 10 cm
+const RAMP = [[-1.165,1.33],[-1.10,1.20],[-1.04,1.18],[-.94,1.14],[-.84,1.12],[-.74,1.09],[-.64,1.05],[-.54,1.03],[-.44,1.01],
+  [-.34,.99],[-.24,.98],[-.14,.96],[-.04,.94],[.06,.93],[.16,.91],[.26,.89],[.36,.88],[.46,.85],[.56,.81],[.66,.76],
+  [.76,.75],[.86,.74],[.96,.73],[1.06,.72],[1.12,.72]];
+function rampAt(u) {
+  if (u <= RAMP[0][0]) return RAMP[0][1];
+  for (let i = 1; i < RAMP.length; i++) if (u <= RAMP[i][0]) {
+    const [u0, h0] = RAMP[i - 1], [u1, h1] = RAMP[i];
+    return { h: h0 + (h1 - h0) * (u - u0) / (u1 - u0), s: (h1 - h0) / (u1 - u0) };
+  }
+  return { h: RAMP[RAMP.length - 1][1], s: 0 };
+}
+const ramp = (u) => { const r = rampAt(u); return typeof r === 'number' ? { h: r, s: 0 } : r; };
+
+const BEST_KEY = 'iba-arcade-best-v1';
+let best = 0;
+try { best = +localStorage.getItem(BEST_KEY) || 0; } catch (_) {}
+
+let ctx = null, T = null;
+const cabinets = [];
+let active = null, dialog = null;
+
+/* ---------------------------------------------------------------- local <-> world (machine frame: u toward the player, v up, w across) */
+function toWorld(cab, u, v, w, out) {
+  const c = Math.cos(cab.yaw), s = Math.sin(cab.yaw);
+  return out.set(cab.origin.x + u * c + w * s, cab.origin.y + v, cab.origin.z - u * s + w * c);
+}
+function dirToWorld(cab, u, v, w, out) {
+  const c = Math.cos(cab.yaw), s = Math.sin(cab.yaw);
+  return out.set(u * c + w * s, v, -u * s + w * c);
+}
+
+/* ---------------------------------------------------------------- scoreboard (canvas, red / amber LED look) */
+function drawBoard(cab) {
+  const g = cab.board.ctx, W = 768, H = 256, s = cab.game;
+  g.fillStyle = '#07090c'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = '#2b3440'; g.lineWidth = 10; g.strokeRect(5, 5, W - 10, H - 10);
+  const two = s.mode === 2;
+  const cells = [
+    { x: 128, label: two ? 'PLAYER 1' : 'SCORE', val: String(two ? s.scores[0] : s.score).padStart(3, '0'), color: '#ff3b2f', on: !two || s.turn === 0 },
+    { x: 384, label: s.state === 'over' ? 'GAME OVER' : s.time <= BONUS_SECONDS && s.state === 'play' ? 'BONUS x3' : 'TIME', val: String(Math.ceil(s.time)).padStart(2, '0'), color: '#ffc23a', on: true },
+    { x: 640, label: two ? 'PLAYER 2' : 'BEST', val: String(two ? s.scores[1] : best).padStart(3, '0'), color: two ? '#3fb8ff' : '#36e07a', on: !two || s.turn === 1 }
+  ];
+  g.textAlign = 'center';
+  for (const c of cells) {
+    g.font = '700 30px system-ui, sans-serif'; g.fillStyle = c.on ? '#d9e2ea' : '#5d6874'; g.shadowBlur = 0;
+    g.fillText(c.label, c.x, 52);
+    g.font = '700 128px "Courier New", ui-monospace, monospace';
+    g.fillStyle = '#1a1414'; g.fillText(c.val.replace(/./g, '8'), c.x, 196); // dark unlit segments behind
+    g.shadowColor = c.color; g.shadowBlur = c.on ? 22 : 6; g.fillStyle = c.on ? c.color : '#5a2a26';
+    g.fillText(c.val, c.x, 196);
+  }
+  g.shadowBlur = 0;
+  g.fillStyle = '#2b3440'; g.fillRect(254, 30, 4, 196); g.fillRect(510, 30, 4, 196);
+  cab.board.texture.needsUpdate = true;
+}
+function makeBoard(cab) {
+  const canvas = document.createElement('canvas'); canvas.width = 768; canvas.height = 256;
+  const texture = new T.CanvasTexture(canvas); texture.colorSpace = T.SRGBColorSpace; texture.anisotropy = 4;
+  const group = new T.Group();
+  const frame = new T.Mesh(new T.BoxGeometry(.06, .34, .84), new T.MeshStandardMaterial({ color: 0x15181d, roughness: .5, metalness: .4 }));
+  const face = new T.Mesh(new T.PlaneGeometry(.80, .2667), new T.MeshBasicMaterial({ map: texture, toneMapped: false }));
+  face.rotation.y = Math.PI / 2; face.position.x = .032;
+  group.add(frame, face);
+  // hangs under the top net at the front of the cage, facing the player, above the line of sight to the hoop
+  group.position.copy(toWorld(cab, NET_FRONT_U - .02, 2.27, 0, new T.Vector3()));
+  group.rotation.y = cab.yaw;
+  cab.room.add(group);
+  cab.board = { canvas, ctx: canvas.getContext('2d'), texture, group };
+  drawBoard(cab);
+}
+
+/* ---------------------------------------------------------------- balls */
+let ballMat = null;
+function basketballMaterial() {
+  if (ballMat) return ballMat;
+  // orange leather with pebbles and the black seams of a real basketball (drawn once, shared by all balls)
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 256); grad.addColorStop(0, '#a8420e'); grad.addColorStop(.5, '#c9561a'); grad.addColorStop(1, '#a8420e');
+  g.fillStyle = grad; g.fillRect(0, 0, 512, 256);
+  for (let k = 0; k < 2600; k++) { g.fillStyle = Math.random() < .5 ? '#0000001a' : '#ffffff12'; g.fillRect(Math.random() * 512, Math.random() * 256, 2, 2); }
+  g.strokeStyle = '#1b1210'; g.lineWidth = 5;
+  g.beginPath(); g.moveTo(0, 128); g.lineTo(512, 128); g.stroke();                       // equator
+  for (const x of [128, 384]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 256); g.stroke(); } // meridian
+  g.lineWidth = 5;
+  for (const cx of [0, 256]) { g.beginPath(); g.ellipse(cx + 128, 128, 70, 128, 0, 0, Math.PI * 2); g.stroke(); }
+  const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4;
+  ballMat = new T.MeshStandardMaterial({ map, roughness: .78, metalness: 0 });
+  return ballMat;
+}
+function makeBall(cab, i) {
+  const mesh = new T.Mesh(new T.SphereGeometry(R, 32, 20), basketballMaterial());
+  mesh.castShadow = true;
+  cab.room.add(mesh);
+  const b = { cab, mesh, i, state: 'tray', slot: i, p: new T.Vector3(TRAY_U, ramp(TRAY_U).h + R, TRAY_W[i]), vel: new T.Vector3(), spin: new T.Vector3(),
+    age: 0, above: false, scored: false, still: 0 };
+  placeBall(b);
+  return b;
+}
+const tmpW = new (function () { return function () {}; })();
+function placeBall(b) {
+  toWorld(b.cab, b.p.x, b.p.y, b.p.z, b.mesh.position);
+}
+function freeSlot(cab) {
+  const used = new Set(cab.balls.filter((b) => b.state === 'tray' || b.state === 'settle').map((b) => b.slot));
+  for (let i = 0; i < TRAY_W.length; i++) if (!used.has(i)) return i;
+  return 0;
+}
+
+/* ---------------------------------------------------------------- physics (machine frame) */
+function collidePlane(b, nx, ny, nz, depth, bounce, friction) {
+  // push the ball out along n by depth, reflect the normal speed, damp the sliding speed
+  b.p.x += nx * depth; b.p.y += ny * depth; b.p.z += nz * depth;
+  const vn = b.vel.x * nx + b.vel.y * ny + b.vel.z * nz;
+  if (vn < 0) {
+    if (-vn < .35) { bounce = 0; friction = b.h * .35; } // resting / rolling contact: no bounce, light rolling drag (per second)
+    b.vel.x -= (1 + bounce) * vn * nx; b.vel.y -= (1 + bounce) * vn * ny; b.vel.z -= (1 + bounce) * vn * nz;
+    const tx = b.vel.x - (b.vel.x * nx + b.vel.y * ny + b.vel.z * nz) * nx;
+    const ty = b.vel.y - (b.vel.x * nx + b.vel.y * ny + b.vel.z * nz) * ny;
+    const tz = b.vel.z - (b.vel.x * nx + b.vel.y * ny + b.vel.z * nz) * nz;
+    b.vel.x -= tx * friction; b.vel.y -= ty * friction; b.vel.z -= tz * friction;
+    return -vn;
+  }
+  return 0;
+}
+function stepBall(b, dt) {
+  const p = b.p, v = b.vel, cab = b.cab;
+  b.h = dt;
+  const prevV = p.y;
+  v.y -= G * dt;
+  v.multiplyScalar(1 - .08 * dt); // air
+  p.addScaledVector(v, dt);
+  let hit = 0;
+  // ramp / floor of the machine
+  const { h, s } = ramp(p.x);
+  if (p.x < FRONT_LIP_U + .2 && Math.abs(p.z) < SIDE_HIGH + .2) {
+    const n = 1 / Math.hypot(1, s);
+    const gap = (p.y - R - h) * n;
+    if (gap < 0) hit = Math.max(hit, collidePlane(b, -s * n, n, 0, -gap, .42, .025));
+  }
+  // front lip of the tray (keeps returned balls in)
+  if (p.y < LIP_V && p.x > FRONT_LIP_U - R && p.x < FRONT_LIP_U + .08) hit = Math.max(hit, collidePlane(b, -1, 0, 0, p.x - (FRONT_LIP_U - R), .3, .1));
+  // backboard / back wall
+  if (p.x < BACK_U + R) hit = Math.max(hit, collidePlane(b, 1, 0, 0, BACK_U + R - p.x, p.y > 1.7 ? .62 : .45, .08));
+  // side walls (wood low, nets higher up at the back)
+  const side = p.y < SIDE_LOW_TOP ? SIDE_LOW : p.x < NET_FRONT_U ? SIDE_HIGH : Infinity;
+  if (side !== Infinity) {
+    const soft = p.y >= SIDE_LOW_TOP;
+    if (p.z > side - R) hit = Math.max(hit, collidePlane(b, 0, 0, -1, p.z - (side - R), soft ? .22 : .48, .1));
+    if (p.z < -side + R) hit = Math.max(hit, collidePlane(b, 0, 0, 1, -side + R - p.z, soft ? .22 : .48, .1));
+  }
+  // top net
+  if (p.x < NET_FRONT_U && p.y > TOP_V - R) hit = Math.max(hit, collidePlane(b, 0, -1, 0, p.y - (TOP_V - R), .2, .15));
+  // rim (a torus): nearest point on the ring
+  const qu = p.x - RIM.u, qv = p.y - RIM.v, qw = p.z;
+  const d = Math.hypot(qu, qw) || 1e-6;
+  const ku = qu / d * RIM.r, kw = qw / d * RIM.r;
+  const ru = qu - ku, rv = qv, rw = qw - kw, rl = Math.hypot(ru, rv, rw);
+  if (rl < R + RIM.tube) hit = Math.max(hit, collidePlane(b, ru / rl, rv / rl, rw / rl, R + RIM.tube - rl, .55, .12));
+  // bracket between rim and board
+  if (p.y > RIM.v - .04 - R && p.y < RIM.v + .04 + R && p.x < RIM.u - RIM.r + .02 && Math.abs(p.z) < .06 + R) {
+    if (p.y > RIM.v) hit = Math.max(hit, collidePlane(b, 0, 1, 0, RIM.v + .04 + R - p.y, .45, .1));
+  }
+  // net: a soft cone under the rim that slows the ball and keeps it inside
+  const depth = RIM.v - p.y;
+  if (depth > 0 && depth < NET_DEPTH && d < RIM.r + .02) {
+    const coneR = RIM.r - (RIM.r - NET_BOTTOM) * depth / NET_DEPTH;
+    const room = Math.max(.004, coneR - R * .9);
+    if (d > room) { const k = (d - room) / d; p.x -= qu * k; p.z -= qw * k; v.x *= .55; v.z *= .55; }
+    v.y *= 1 - 4.5 * dt; // the net drags the ball
+    if (!b.netAt || b.netAt < performance.now() - 400) { b.netAt = performance.now(); swish(cab, .6); }
+  }
+  // basket: the centre passes down through the rim circle
+  if (!b.scored && prevV >= RIM.v && p.y < RIM.v && v.y < 0 && d < RIM.r - R * .35) { b.scored = true; scoreBasket(b); }
+  // out of the cage (thrown over the side at the front): the machine gives the ball back
+  if (Math.abs(p.z) > .8 || p.x > 1.9 || p.y < -.3) { b.lost = true; }
+  if (hit > .6) b.bounceSound = Math.max(b.bounceSound || 0, Math.min(1, hit / 4));
+  return hit;
+}
+function collideBalls(a, b) {
+  const dx = b.p.x - a.p.x, dy = b.p.y - a.p.y, dz = b.p.z - a.p.z, dist = Math.hypot(dx, dy, dz);
+  if (dist >= 2 * R || dist < 1e-6) return;
+  const nx = dx / dist, ny = dy / dist, nz = dz / dist, push = (2 * R - dist) / 2;
+  const aMov = a.state === 'live', bMov = b.state === 'live';
+  if (aMov) { a.p.x -= nx * push * (bMov ? 1 : 2); a.p.y -= ny * push * (bMov ? 1 : 2); a.p.z -= nz * push * (bMov ? 1 : 2); }
+  if (bMov) { b.p.x += nx * push * (aMov ? 1 : 2); b.p.y += ny * push * (aMov ? 1 : 2); b.p.z += nz * push * (aMov ? 1 : 2); }
+  const rv = (b.vel.x - a.vel.x) * nx + (b.vel.y - a.vel.y) * ny + (b.vel.z - a.vel.z) * nz;
+  if (rv >= 0) return;
+  const j = -(1 + .6) * rv / ((aMov ? 1 : 0) + (bMov ? 1 : 0) || 1);
+  if (aMov) { a.vel.x -= j * nx; a.vel.y -= j * ny; a.vel.z -= j * nz; }
+  if (bMov) { b.vel.x += j * nx; b.vel.y += j * ny; b.vel.z += j * nz; }
+}
+function tickCabinet(cab, dt) {
+  const live = cab.balls.filter((b) => b.state === 'live');
+  if (live.length) {
+    const steps = Math.min(16, Math.ceil(dt / (1 / 300)));
+    const h = dt / steps;
+    for (let k = 0; k < steps; k++) {
+      for (const b of live) stepBall(b, h);
+      for (let i = 0; i < cab.balls.length; i++) for (let j = i + 1; j < cab.balls.length; j++) {
+        const a = cab.balls[i], c = cab.balls[j];
+        if ((a.state === 'live' || c.state === 'live') && a.state !== 'held' && c.state !== 'held') collideBalls(a, c);
+      }
+    }
+  }
+  for (const b of cab.balls) {
+    if (b.state === 'live') {
+      b.age += dt;
+      const speed = b.vel.length();
+      // rolling: spin the ball by its travel
+      if (speed > .01) { const ax = new T.Vector3(b.vel.z, 0, -b.vel.x).normalize(); dirToWorld(cab, ax.x, 0, ax.z, ax); b.mesh.rotateOnWorldAxis(ax, -speed * dt / R); }
+      b.still = speed < .25 ? b.still + dt : 0;
+      if ((b.p.x > TRAY_U - .2 && b.p.y < 1.0 && (b.still > .15 || b.p.x > TRAY_U - .05)) || b.age > 9 || (b.lost && (b.lostAt = (b.lostAt || 0) + dt) > .9)) {
+        b.state = 'settle'; b.slot = freeSlot(cab); b.from = b.p.clone(); b.k = 0; b.lost = false; b.lostAt = 0;
+      }
+      if (b.bounceSound) { thud(b.bounceSound); b.bounceSound = 0; }
+    } else if (b.state === 'settle') {
+      b.k = Math.min(1, b.k + dt * 3.2);
+      const to = new T.Vector3(TRAY_U, ramp(TRAY_U).h + R, TRAY_W[b.slot]);
+      b.p.lerpVectors(b.from, to, 1 - (1 - b.k) ** 2);
+      if (b.k >= 1) { b.state = 'tray'; b.vel.set(0, 0, 0); }
+    } else if (b.state === 'held') {
+      b.p.lerp(b.holdAt, 1 - Math.exp(-18 * dt));
+    }
+    placeBall(b);
+  }
+  // net swish animation
+  const f = cab.feedback;
+  if (f && cab.swishT > 0) {
+    cab.swishT = Math.max(0, cab.swishT - dt);
+    const age = .5 - cab.swishT, amp = cab.swishAmp * Math.max(0, 1 - age / .5);
+    const w = Math.sin(24 * age) * amp;
+    f.net.scale.set(1 + .16 * w, 1 + .28 * Math.abs(w), 1 + .16 * w);
+    f.flash.visible = cab.flashT > 0;
+  } else if (f) { f.net.scale.setScalar(1); f.flash.visible = cab.flashT > 0; }
+  if (cab.flashT > 0) cab.flashT = Math.max(0, cab.flashT - dt);
+  // the game clock
+  const s = cab.game;
+  if (s.state === 'play') {
+    const before = Math.ceil(s.time);
+    s.time = Math.max(0, s.time - dt);
+    if (Math.ceil(s.time) !== before) { drawBoard(cab); if (s.time <= BONUS_SECONDS && s.time > 0) beep(880, .05); hud(); }
+    if (s.time <= 0) endGame(cab);
+  }
+}
+function swish(cab, amp) { cab.swishT = .5; cab.swishAmp = amp; }
+
+/* ---------------------------------------------------------------- game */
+function newGame(mode) { return { mode: mode || 1, state: 'ready', time: GAME_SECONDS, score: 0, scores: [0, 0], turn: 0, shots: 0, made: 0 }; }
+function scoreBasket(b) {
+  const cab = b.cab, s = cab.game;
+  swish(cab, 1); cab.flashT = .45;
+  if (s.state !== 'play') { if (active === cab) say('Nice shot! Throw to start the game.', 'good'); return; }
+  const pts = s.time <= BONUS_SECONDS ? 3 : 2;
+  s.made++;
+  if (s.mode === 2) s.scores[s.turn] += pts; else s.score += pts;
+  drawBoard(cab); hud();
+  if (active === cab) { say('Basket! +' + pts, 'good'); pop('+' + pts); }
+  beep(1320, .09); setTimeout(() => beep(1760, .12), 90);
+}
+function startGame(cab) {
+  const s = cab.game;
+  s.state = 'play'; s.time = GAME_SECONDS;
+  if (s.mode === 2) s.scores[s.turn] = 0; else s.score = 0;
+  s.shots = s.made = 0;
+  drawBoard(cab); hud();
+  beep(660, .12);
+}
+function endGame(cab) {
+  const s = cab.game;
+  s.state = 'over'; s.time = 0;
+  let msg;
+  if (s.mode === 2) {
+    if (s.turn === 0) { s.turn = 1; s.state = 'ready'; s.time = GAME_SECONDS; msg = 'Player 1 scored ' + s.scores[0] + '. Player 2, throw to start.'; }
+    else { const [a, c] = s.scores; msg = a === c ? 'Draw! ' + a + ' each.' : (a > c ? 'Player 1' : 'Player 2') + ' wins ' + Math.max(a, c) + ' to ' + Math.min(a, c) + '!'; s.turn = 0; }
+  } else if (s.score > best) {
+    best = s.score; try { localStorage.setItem(BEST_KEY, String(best)); } catch (_) {}
+    msg = 'NEW BEST: ' + best + ' points!';
+    for (const c of cabinets) if (c.game.mode === 1) drawBoard(c);
+  } else msg = 'Game over: ' + s.score + ' points. Your best is ' + best + '.';
+  drawBoard(cab); hud();
+  if (active === cab) say(msg, s.state === 'over' ? 'over' : 'good');
+  beep(392, .25);
+}
+
+/* ---------------------------------------------------------------- sound (tiny WebAudio blips, off when the office is muted) */
+let audio = null;
+function ac() { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); return audio; } catch (_) { return null; } }
+function beep(freq, len) {
+  if (!dialog) return; const a = ac(); if (!a) return;
+  const o = a.createOscillator(), g = a.createGain(); o.type = 'square'; o.frequency.value = freq;
+  g.gain.setValueAtTime(.035, a.currentTime); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + len);
+  o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + len);
+}
+function thud(level) {
+  if (!dialog) return; const a = ac(); if (!a) return;
+  const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(150, a.currentTime); o.frequency.exponentialRampToValueAtTime(60, a.currentTime + .12);
+  g.gain.setValueAtTime(.06 * level, a.currentTime); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + .14);
+  o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + .15);
+}
+
+/* ---------------------------------------------------------------- the game window (full screen, see-through) */
+const CSS = `
+#iba-arcade2{position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:#e8eef3;overflow:hidden;font:600 14px system-ui,sans-serif}
+#iba-arcade2::backdrop{background:transparent}
+#iba-arcade2 .a2-board{position:absolute;top:14px;left:76px;display:flex;gap:4px;padding:8px;background:#07090cee;border:3px solid #2b3440;border-radius:12px;box-shadow:0 8px 30px #0008;pointer-events:none}
+#iba-arcade2 .a2-cell{min-width:118px;text-align:center;padding:2px 12px}
+#iba-arcade2 .a2-cell+.a2-cell{border-left:2px solid #2b3440}
+#iba-arcade2 .a2-cell small{display:block;font:700 11px system-ui;letter-spacing:.12em;color:#c9d3dc}
+#iba-arcade2 .a2-cell b{display:block;font:700 46px/1.05 "Courier New",ui-monospace,monospace;letter-spacing:.04em}
+#iba-arcade2 .a2-cell.off small{color:#5d6874}
+#iba-arcade2 .a2-p1 b{color:#ff3b2f;text-shadow:0 0 12px #ff3b2fbb}
+#iba-arcade2 .a2-time b{color:#ffc23a;text-shadow:0 0 12px #ffc23abb}
+#iba-arcade2 .a2-p2 b{color:#36e07a;text-shadow:0 0 12px #36e07abb}
+#iba-arcade2.two .a2-p2 b{color:#3fb8ff;text-shadow:0 0 12px #3fb8ffbb}
+#iba-arcade2 .a2-cell.off b{opacity:.35;text-shadow:none}
+#iba-arcade2 .a2-play{position:absolute;inset:0;touch-action:none;cursor:grab}
+#iba-arcade2 .a2-play.dragging{cursor:grabbing}
+#iba-arcade2 .a2-bar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;padding:8px 10px;background:#0d1620dd;border:1px solid #39586a;border-radius:12px}
+#iba-arcade2 .a2-bar button{min-height:36px;border:1px solid #456474;border-radius:8px;color:inherit;background:#1a3040;padding:4px 14px;font:inherit;cursor:pointer}
+#iba-arcade2 .a2-bar button[aria-pressed=true]{background:#2c6b56;border-color:#5ec79f}
+#iba-arcade2 .a2-balls{display:flex;gap:5px;padding:0 6px}
+#iba-arcade2 .a2-balls i{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffb067,#d4591a 60%,#8a3510);box-shadow:inset 0 0 0 1px #0005}
+#iba-arcade2 .a2-balls i.out{background:#26323d;box-shadow:inset 0 0 0 1px #4a5a68}
+#iba-arcade2 .a2-msg{position:absolute;left:50%;top:22px;transform:translateX(-50%);padding:6px 16px;border-radius:999px;background:#0d1620cc;font-weight:700;white-space:nowrap;pointer-events:none}
+#iba-arcade2 .a2-msg.good{color:#73f5ab}#iba-arcade2 .a2-msg.over{color:#ffc23a}
+#iba-arcade2 .a2-pop{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font:900 64px system-ui;color:#73f5ab;text-shadow:0 4px 18px #000a;pointer-events:none;animation:a2pop .9s ease-out forwards}
+@keyframes a2pop{from{opacity:0;transform:translate(-50%,-30%) scale(.6)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}to{opacity:0;transform:translate(-50%,-110%) scale(1)}}
+#iba-arcade2 .a2-aim{position:absolute;pointer-events:none;left:0;top:0;width:100%;height:100%}
+#iba-arcade2 .a2-meter{position:absolute;left:44px;bottom:150px;width:14px;height:180px;border-radius:8px;background:#0d1620cc;border:1px solid #39586a;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .2s}
+#iba-arcade2 .a2-meter i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(#ff3b2f,#ffc23a,#36e07a)}
+#iba-arcade2 .a2-meter.on{opacity:1}
+#iba-arcade2 .a2-meter.arc{left:22px}
+#iba-arcade2 .a2-meter.arc i{background:linear-gradient(#7fd3ff,#3fb8ff)}
+#iba-arcade2 .a2-meter span{position:absolute;bottom:-18px;left:50%;transform:translateX(-50%);font:700 9px system-ui;color:#9fb0bf}
+#iba-arcade2 .a2-help{position:absolute;left:18px;bottom:22px;max-width:270px;font:500 12px/1.45 system-ui;color:#c5d1db;background:#0d1620bb;padding:8px 10px;border-radius:10px;pointer-events:none}
+@media (max-width:700px){#iba-arcade2 .a2-cell{min-width:78px;padding:2px 6px}#iba-arcade2 .a2-cell b{font-size:32px}#iba-arcade2 .a2-help{display:none}#iba-arcade2 .a2-msg{top:100px}#iba-arcade2 .a2-board{left:50%;transform:translateX(-50%)}}
+`;
+function css() { if (document.getElementById('iba-arcade2-css')) return; const st = document.createElement('style'); st.id = 'iba-arcade2-css'; st.textContent = CSS; document.head.append(st); }
+function say(text, kind) { if (!dialog) return; const m = dialog.querySelector('.a2-msg'); m.textContent = text; m.className = 'a2-msg ' + (kind || ''); }
+function pop(text) { if (!dialog) return; const e = document.createElement('div'); e.className = 'a2-pop'; e.textContent = text; e.addEventListener('animationend', () => e.remove()); dialog.append(e); }
+function hud() {
+  if (!dialog || !active) return;
+  const s = active.game, two = s.mode === 2;
+  dialog.classList.toggle('two', two);
+  const set = (sel, label, val, on) => { const c = dialog.querySelector(sel); c.querySelector('small').textContent = label; c.querySelector('b').textContent = val; c.classList.toggle('off', !on); };
+  set('.a2-p1', two ? 'PLAYER 1' : 'SCORE', String(two ? s.scores[0] : s.score).padStart(3, '0'), !two || s.turn === 0);
+  set('.a2-time', s.state === 'over' ? 'GAME OVER' : s.state === 'play' && s.time <= BONUS_SECONDS ? 'BONUS x3' : 'TIME', String(Math.ceil(s.time)).padStart(2, '0'), true);
+  set('.a2-p2', two ? 'PLAYER 2' : 'BEST', String(two ? s.scores[1] : best).padStart(3, '0'), !two || s.turn === 1);
+  const balls = dialog.querySelectorAll('.a2-balls i');
+  const ready = active.balls.filter((b) => b.state === 'tray').length;
+  balls.forEach((e, i) => e.classList.toggle('out', i >= ready));
+  dialog.querySelector('[data-mode="1"]').setAttribute('aria-pressed', String(!two));
+  dialog.querySelector('[data-mode="2"]').setAttribute('aria-pressed', String(two));
+}
+let hudBalls = -1;
+
+function throwBall(cab, b, aim, arc, power) {
+  // aim: -1..1 (left..right on screen), arc: 0..1 (flat..high), power: 0..1.4
+  const theta = (32 + 24 * arc) * Math.PI / 180;
+  const phi = aim * 11 * Math.PI / 180;
+  const speed = 2.9 + 3.3 * power;
+  if (b.holdAt) b.p.copy(b.holdAt);
+  b.state = 'live'; b.age = 0; b.scored = false; b.still = 0; b.lost = false;
+  b.vel.set(-Math.cos(theta) * Math.cos(phi) * speed, Math.sin(theta) * speed, -Math.sin(phi) * Math.cos(theta) * speed);
+  const s = cab.game;
+  if (s.state === 'ready' || s.state === 'over') { if (s.state === 'over' && s.mode === 2) s.turn = 0; startGame(cab); }
+  s.shots++;
+  hud();
+}
+
+function open(cab, c) {
+  ctx = c || ctx;
+  if (dialog) dialog.close();
+  css();
+  active = cab;
+  ctx.leaveWalking();
+  const office = ctx.office() || document.body;
+  dialog = document.createElement('dialog');
+  dialog.id = 'iba-arcade2';
+  dialog.setAttribute('aria-label', 'Basketball arcade');
+  dialog.innerHTML = '<div class="a2-play" aria-hidden="true"></div><svg class="a2-aim" aria-hidden="true"></svg>' +
+    '<div class="a2-board" role="status" aria-live="polite"><div class="a2-cell a2-p1"><small></small><b></b></div><div class="a2-cell a2-time"><small></small><b></b></div><div class="a2-cell a2-p2"><small></small><b></b></div></div>' +
+    '<p class="a2-msg"></p><div class="a2-meter arc"><i></i><span>ARC</span></div><div class="a2-meter pow"><i></i><span>POWER</span></div>' +
+    '<p class="a2-help">Press on the screen and <b>push toward the basket</b>, then let go. Push left or right to aim. A longer push throws higher, a faster push throws harder. Keyboard: ←/→ aim, ↑/↓ arc, hold Space for power.</p>' +
+    '<div class="a2-bar"><span class="a2-balls" title="Balls in the tray"><i></i><i></i><i></i><i></i></span>' +
+    '<button type="button" data-mode="1">1 Player</button><button type="button" data-mode="2">2 Players</button><button type="button" data-new>New game</button><button type="button" data-close>Close</button></div>';
+  office.append(dialog);
+  const play = dialog.querySelector('.a2-play'), svg = dialog.querySelector('.a2-aim');
+  const meterArc = dialog.querySelector('.a2-meter.arc'), meterPow = dialog.querySelector('.a2-meter.pow');
+  let drag = null, kAim = 0, kArc = .55, kPow = 0, kHold = null;
+  const takeBall = () => {
+    const ready = cab.balls.filter((b) => b.state === 'tray').sort((a, b) => Math.abs(TRAY_W[a.slot]) - Math.abs(TRAY_W[b.slot]));
+    if (!ready.length) { say('Wait for a ball to roll back.', ''); return null; }
+    const b = ready[0]; b.state = 'held'; b.holdAt = new T.Vector3(HOLD.u, HOLD.v, 0); b.mesh.rotation.set(0, 0, 0); hud();
+    return b;
+  };
+  const drop = (b) => { if (b && b.state === 'held') { b.state = 'settle'; b.from = b.p.clone(); b.k = 0; b.slot = freeSlot(cab); } hud(); };
+  function shape(e) {
+    const dx = e.clientX - drag.x0, dy = drag.y0 - e.clientY, H = innerHeight;
+    const aim = Math.max(-1, Math.min(1, dx / (H * .22)));
+    const arc = Math.max(0, Math.min(1, dy / (H * .38)));
+    return { dx, dy, aim, arc };
+  }
+  function drawAim(e) {
+    svg.innerHTML = drag ? `<line x1="${drag.x0}" y1="${drag.y0}" x2="${e.clientX}" y2="${e.clientY}" stroke="#a8ebff" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 8"/><circle cx="${drag.x0}" cy="${drag.y0}" r="16" fill="none" stroke="#ffb067" stroke-width="3"/><circle cx="${e.clientX}" cy="${e.clientY}" r="9" fill="#ffb067"/>` : '';
+  }
+  play.onpointerdown = (e) => {
+    if (drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const b = takeBall(); if (!b) return;
+    ac()?.resume?.();
+    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, b, trail: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }] };
+    play.setPointerCapture(e.pointerId); play.classList.add('dragging');
+    meterArc.classList.add('on'); meterPow.classList.add('on'); drawAim(e);
+  };
+  play.onpointermove = (e) => {
+    if (drag?.id !== e.pointerId) return;
+    const now = e.timeStamp;
+    drag.trail.push({ x: e.clientX, y: e.clientY, t: now });
+    while (drag.trail.length > 2 && now - drag.trail[0].t > 400) drag.trail.shift();
+    const sh = shape(e);
+    // the ball follows the hand a little: left/right and up while pushing
+    drag.b.holdAt.set(HOLD.u - sh.arc * .12, HOLD.v + sh.arc * .14, -sh.aim * .12);
+    meterArc.querySelector('i').style.height = (sh.arc * 100) + '%';
+    meterPow.querySelector('i').style.height = (Math.min(1, speedOf(drag) / 1.4) * 100) + '%';
+    drawAim(e);
+  };
+  function speedOf(d) {
+    const a = d.trail[0], z = d.trail[d.trail.length - 1], dt = Math.max(16, z.t - a.t) / 1000;
+    const up = (a.y - z.y) / dt; // px / s toward the top of the screen
+    return Math.max(0, up / (innerHeight * 2.6));
+  }
+  play.onpointerup = (e) => {
+    if (drag?.id !== e.pointerId) return;
+    const d = drag;
+    // power = how fast the hand was moving just before letting go (the last 110 ms of the push)
+    const last = d.trail[d.trail.length - 1];
+    if (Math.hypot(e.clientX - last.x, e.clientY - last.y) > 2) d.trail.push({ x: e.clientX, y: e.clientY, t: e.timeStamp });
+    const end = d.trail[d.trail.length - 1].t;
+    while (d.trail.length > 2 && end - d.trail[0].t > 110) d.trail.shift();
+    const sh = shape(e), power = Math.min(1.4, speedOf(d));
+    drag = null; play.classList.remove('dragging'); svg.innerHTML = '';
+    meterArc.classList.remove('on'); meterPow.classList.remove('on');
+    if (window.__arcDebug) console.log('arcade push', JSON.stringify({ sh, power, trail: d.trail }));
+    if (sh.dy < 25 || power < .08) { drop(d.b); say('Push the ball toward the basket and let go.', ''); return; }
+    throwBall(cab, d.b, sh.aim, sh.arc, power);
+    say('', '');
+  };
+  play.onpointercancel = () => { if (drag) { drop(drag.b); drag = null; play.classList.remove('dragging'); svg.innerHTML = ''; meterArc.classList.remove('on'); meterPow.classList.remove('on'); } };
+  dialog.addEventListener('keydown', (e) => {
+    if (e.target.closest('button') && (e.key === 'Enter' || e.key === ' ')) return;
+    if (e.key === 'ArrowLeft') kAim = Math.max(-1, kAim - .1);
+    else if (e.key === 'ArrowRight') kAim = Math.min(1, kAim + .1);
+    else if (e.key === 'ArrowUp') kArc = Math.min(1, kArc + .05);
+    else if (e.key === 'ArrowDown') kArc = Math.max(0, kArc - .05);
+    else if (e.key === ' ' && !kHold && !e.repeat) { const b = takeBall(); if (b) { kHold = { b, t: performance.now() }; meterPow.classList.add('on'); meterArc.classList.add('on'); } }
+    else return;
+    e.preventDefault();
+    meterArc.querySelector('i').style.height = (kArc * 100) + '%';
+    if (kHold) kHold.b.holdAt.set(HOLD.u, HOLD.v, -kAim * .12);
+    say('Aim ' + (kAim === 0 ? 'centre' : (kAim < 0 ? 'left ' : 'right ') + Math.round(Math.abs(kAim) * 10)) + ' · arc ' + Math.round(kArc * 10), '');
+  });
+  dialog.addEventListener('keyup', (e) => {
+    if (e.key !== ' ' || !kHold) return;
+    e.preventDefault();
+    const held = (performance.now() - kHold.t) / 1000; kPow = Math.min(1.4, held / .9);
+    throwBall(cab, kHold.b, kAim, kArc, kPow); kHold = null; meterPow.classList.remove('on'); meterArc.classList.remove('on');
+  });
+  const powTick = () => { if (!dialog) return; if (kHold) meterPow.querySelector('i').style.height = Math.min(100, (performance.now() - kHold.t) / 9 / 1.4) + '%'; requestAnimationFrame(powTick); };
+  requestAnimationFrame(powTick);
+  dialog.querySelectorAll('[data-mode]').forEach((btn) => btn.onclick = () => { cab.game = newGame(+btn.dataset.mode); drawBoard(cab); hud(); say(btn.dataset.mode === '2' ? 'Player 1 first. Throw to start.' : 'Beat your best. Throw to start.', ''); });
+  dialog.querySelector('[data-new]').onclick = () => { cab.game = newGame(cab.game.mode); drawBoard(cab); hud(); say('Throw to start.', ''); };
+  dialog.querySelector('[data-close]').onclick = () => dialog.close();
+  dialog.onclose = () => {
+    if (drag) drop(drag.b);
+    if (kHold) drop(kHold.b);
+    dialog.remove(); dialog = null; active = null;
+    ctx.camera.fov = cab.savedFov || ctx.camera.fov; ctx.camera.updateProjectionMatrix();
+    if (cab.savedMin != null) ctx.controls.minDistance = cab.savedMin;
+  };
+  // camera: standing at the machine, looking down the ramp at the hoop
+  cab.savedFov = ctx.camera.fov;
+  cab.savedMin = ctx.controls.minDistance; ctx.controls.minDistance = .3; // the office camera normally stays a few metres away
+  ctx.camera.fov = innerWidth < innerHeight ? 72 : 58; ctx.camera.updateProjectionMatrix();
+  // eye just in front of your own character's face, so you look over the ball down the ramp at the hoop
+  const eye = toWorld(cab, 1.62, 1.80, 0, new T.Vector3()), look = toWorld(cab, -.98, 1.12, 0, new T.Vector3());
+  ctx.flyTo(look, eye);
+  dialog.showModal();
+  play.focus?.();
+  hud();
+  say(cab.game.state === 'play' ? 'Game on!' : cab.game.mode === 2 ? 'Player ' + (cab.game.turn + 1) + ', throw to start.' : 'Throw to start a 60 second game.', '');
+}
+
+/* ---------------------------------------------------------------- public */
+window.ibaOfficeArcade = {
+  attach(cab, display, c) {
+    ctx = c; T = c.THREE;
+    if (cab.arcade2) return;
+    cab.arcade2 = true;
+    cab.yaw = 0;
+    // the model's own 4 balls are replaced by real ones
+    display?.traverse?.((o) => { if (o.isMesh && o.material?.name === 'BasketBall') o.visible = false; });
+    cab.game = newGame(1);
+    cab.balls = [0, 1, 2, 3].map((i) => makeBall(cab, i));
+    makeBoard(cab);
+    cabinets.push(cab);
+  },
+  ready(cab) { return !!cab?.arcade2 && !!T; },
+  open,
+  tick(dt) {
+    if (!T) return;
+    dt = Math.min(dt, 1 / 20);
+    for (const cab of cabinets) tickCabinet(cab, dt);
+    if (dialog && active) { const r = active.balls.filter((b) => b.state === 'tray').length; if (r !== hudBalls) { hudBalls = r; hud(); } }
+  },
+  // test hooks
+  _throw(i, aim, arc, power) { const cab = cabinets[i || 0]; const b = cab.balls.find((x) => x.state === 'tray'); if (b) { b.state = 'held'; b.p.set(HOLD.u, HOLD.v, 0); throwBall(cab, b, aim, arc, power); } return !!b; },
+  _state(i) { const cab = cabinets[i || 0]; return { game: { ...cab.game }, balls: cab.balls.map((b) => ({ s: b.state, p: b.p.toArray().map((v) => +v.toFixed(3)) })) }; },
+  _cabinets: cabinets
+};
+})();
