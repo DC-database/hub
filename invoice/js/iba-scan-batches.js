@@ -2,6 +2,7 @@
   'use strict';
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const notices = new Map(), polling = new Set(), progress = new Map();
+  const starting = new Set();
   const key = (kind) => `iba-scan-batch:${window.ibaSessionLock.id()}:${kind}`;
   function get(kind) { try { return JSON.parse(localStorage.getItem(key(kind)) || 'null'); } catch (_) { return null; } }
   function save(kind, state) { if (state) localStorage.setItem(key(kind), JSON.stringify(state)); else localStorage.removeItem(key(kind)); }
@@ -12,6 +13,30 @@
     if (JSON.stringify(progress.get(kind)) === JSON.stringify(state)) return;
     if (state) progress.set(kind, state); else progress.delete(kind);
     window.dispatchEvent(new CustomEvent('iba:scan-batch-status', { detail: { kind } }));
+  }
+  function collect(workflow) {
+    const rows = workflow.collect().map((row) => ({ ...row, name: String(row.name || '').trim().replace(/\.pdf$/i, '') + '.pdf' }));
+    if (!rows.length || rows.some((row) => row.name === '.pdf')) throw new Error('The list has no usable PDF names.');
+    if (new Set(rows.map((row) => row.name.toLowerCase())).size !== rows.length) throw new Error('The list has duplicate PDF names. Review it before scanning.');
+    return rows;
+  }
+  async function start(kind, workflow) {
+    if (!primary()) throw new Error('Start scan batches on the primary office PC.');
+    if (starting.has(kind)) throw new Error('This scan batch is already starting.');
+    const state = get(kind);
+    if (!state || state.id) throw new Error(state?.id ? 'A scan batch is already running.' : 'Review and save the scan list first.');
+    if (JSON.stringify(collect(workflow)) !== JSON.stringify(state.rows)) throw new Error('The queue changed. Discard the saved list and review it again.');
+    starting.add(kind);
+    try {
+      const reply = await request(kind, 'start', { names: state.rows.map((row) => row.name) });
+      state.id = reply.id; save(kind, state);
+      if (workflow.started) {
+        try { await workflow.started(); }
+        catch (error) { await request(kind, 'cancel', { id: state.id }); delete state.id; save(kind, state); throw error; }
+      }
+      publishStatus(kind, { state: 'waiting', count: 0, expected: state.rows.length });
+      return state;
+    } finally { starting.delete(kind); }
   }
 
   function notify(kind, message) {
@@ -63,7 +88,7 @@
     if (current) { current.dialog.close(); current.dialog.remove(); }
     const dialog = document.createElement('dialog');
     dialog.style.cssText = 'max-width:min(760px,92vw);max-height:80vh;padding:24px;border:0;border-radius:12px';
-    dialog.innerHTML = `<h2>${kind.toUpperCase()} scan batch</h2><p>Confirm the file order, then press Start before scanning. The batch moves automatically when the count is correct and stable.</p><ol></ol><p role="status"></p><div class="iba-scan-actions"></div><button type="button" data-close>Close</button>`;
+    dialog.innerHTML = `<h2>${kind === 'srv' ? 'Sami · SRV Releases' : 'INV scan batch'}</h2><p>Confirm the file order, then press Start before scanning. The batch moves automatically when the count is correct and stable.</p><ol></ol><p role="status"></p><div class="iba-scan-actions"></div><button type="button" data-close>Close</button>`;
     document.body.appendChild(dialog);
     const ui = { kind, dialog, status: dialog.querySelector('[role="status"]'), actions: dialog.querySelector('.iba-scan-actions') };
     current = ui;
@@ -80,12 +105,6 @@
       };
       ui.actions.append(button, ' ');
     }
-    function collect() {
-      const rows = workflow.collect().map((row) => ({ ...row, name: String(row.name || '').trim().replace(/\.pdf$/i, '') + '.pdf' }));
-      if (!rows.length || rows.some((row) => row.name === '.pdf')) throw new Error('The list has no usable PDF names.');
-      if (new Set(rows.map((row) => row.name.toLowerCase())).size !== rows.length) throw new Error('The list has duplicate PDF names. Review it before scanning.');
-      return rows;
-    }
     function render() {
       const list = state?.rows || plan;
       dialog.querySelector('ol').innerHTML = list.map((row) => `<li>${esc(row.name)} · PO ${esc(row.po)} · ${esc(row.ref)}</li>`).join('');
@@ -94,25 +113,21 @@
         action('Cancel batch', async () => { await request(kind, 'cancel', { id: state.id }); save(kind, null); publishStatus(kind, null); notify(kind, ''); dialog.close(); });
       } else if (state) {
         action('Start', async () => {
-          if (!primary() || JSON.stringify(collect()) !== JSON.stringify(state.rows)) throw new Error('The queue changed. Discard the saved list and review it again.');
-          const reply = await request(kind, 'start', { names: state.rows.map((row) => row.name) });
-          state.id = reply.id; save(kind, state);
-          if (workflow.started) {
-            try { await workflow.started(); }
-            catch (error) { await request(kind, 'cancel', { id: state.id }); delete state.id; save(kind, state); throw error; }
-          }
-          publishStatus(kind, { state: 'waiting', count: 0, expected: state.rows.length });
+          state = await start(kind, workflow);
           render(); ui.status.textContent = `Ready to scan ${state.rows.length} PDFs in order.`;
         });
-        action('Discard list', () => { save(kind, null); state = null; plan = collect(); render(); });
+        action('Discard list', () => { save(kind, null); publishStatus(kind, null); state = null; plan = []; render(); plan = collect(workflow); render(); });
       } else if (plan.length) {
-        action('Confirm and save list', () => { state = { rows: plan }; save(kind, state); render(); ui.status.textContent = `${plan.length} PDFs expected. Press Start before scanning.`; });
+        action('Confirm and save list', () => { state = { rows: plan }; save(kind, state); publishStatus(kind, { state: 'saved', expected: plan.length }); render(); ui.status.textContent = `${plan.length} PDFs expected. Press Start before scanning.`; });
       }
     }
-    try { if (!state) plan = collect(); render(); } catch (error) { ui.status.textContent = error.message; }
+    try { if (!state) plan = collect(workflow); render(); } catch (error) { ui.status.textContent = error.message; }
     dialog.showModal();
     if (state?.id) void poll(kind);
   }
   setInterval(() => { if (primary()) { void poll('inv'); void poll('srv'); } }, 5000);
-  window.ibaScanBatches = { open, status: (kind) => progress.get(kind) || (get(kind)?.id ? { state: 'waiting', expected: get(kind).rows.length } : null) };
+  window.ibaScanBatches = { open, start, status(kind) {
+    const saved = get(kind);
+    return progress.get(kind) || (saved ? { state: saved.id ? 'waiting' : 'saved', count: 0, expected: saved.rows.length } : null);
+  } };
 })();

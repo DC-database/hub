@@ -7,7 +7,7 @@
      (higher shot), how fast you push at the release = power. Mouse and finger work the same.
    - Big digital scoreboard on every machine + in the game window: 60 second game, 2 points a basket,
      3 points in the last 10 seconds. 1 Player = beat your BEST (saved on this PC); 2 Players = take turns.
-   Driven by js/iba-office-real.js (arcadeCtx / attach / open / tick). No Firebase reads or writes.
+   Driven by js/iba-office-real.js. Air hockey challenges use Office presence for multiplayer.
    ========================================================================== */
 (function () {
 'use strict';
@@ -378,6 +378,20 @@ const CSS = `
 #iba-arcade2 .a2-meter.arc i{background:linear-gradient(#7fd3ff,#3fb8ff)}
 #iba-arcade2 .a2-meter span{position:absolute;bottom:-18px;left:50%;transform:translateX(-50%);font:700 9px system-ui;color:#9fb0bf}
 #iba-arcade2 .a2-help{position:absolute;left:18px;bottom:22px;max-width:270px;font:500 12px/1.45 system-ui;color:#c5d1db;background:#0d1620bb;padding:8px 10px;border-radius:10px;pointer-events:none}
+#iba-arcade2.hockey .a2-msg:empty{display:none}
+#iba-arcade2.hockey .a2-msg{max-width:calc(100% - 32px);white-space:normal;text-align:center}
+#iba-arcade2.hockey [hidden]{display:none!important}
+#iba-arcade2.hockey .a2-cell b{display:block}
+#iba-arcade2.hockey .a2-p1 b{color:#46c8ff;text-shadow:0 0 12px #1fb8ff99}
+#iba-arcade2.hockey .a2-p2 b{color:#ff83e8;text-shadow:0 0 12px #ff3fd899}
+#iba-arcade2.hockey .a2-pop{font-size:clamp(28px,7vw,64px);width:100%;text-align:center}
+#iba-arcade2 .hk-setup{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);width:min(420px,calc(100% - 32px));padding:20px;box-sizing:border-box;text-align:center;background:#0d1620f5;border:1px solid #49768a;border-radius:14px;box-shadow:0 16px 60px #0009}
+#iba-arcade2 .hk-setup h2{margin:0;font-size:23px}
+#iba-arcade2 .hk-setup button,#iba-arcade2 .hk-setup select{min-height:42px;padding:6px 12px;border-radius:8px;border:1px solid #49768a;background:#183548;color:#fff;font:inherit}
+#iba-arcade2 .hk-setup button{cursor:pointer}
+#iba-arcade2 .hk-setup form{display:grid;gap:7px;margin-top:14px;text-align:left}
+#iba-arcade2 .hk-notice{margin:12px 0 0;color:#c5d1db}
+#iba-arcade2 .hk-notice:empty{display:none}
 @media (max-width:700px){#iba-arcade2 .a2-cell{min-width:78px;padding:2px 6px}#iba-arcade2 .a2-cell b{font-size:32px}#iba-arcade2 .a2-help{display:none}#iba-arcade2 .a2-msg{top:100px}#iba-arcade2 .a2-board{left:50%;transform:translateX(-50%)}}
 `;
 function css() { if (document.getElementById('iba-arcade2-css')) return; const st = document.createElement('style'); st.id = 'iba-arcade2-css'; st.textContent = CSS; document.head.append(st); }
@@ -540,7 +554,7 @@ function open(cab, c) {
 /* ================================================================ AIR HOCKEY (martin 2026-12-07)
    Table-local: x along the table (you at +x, IRIS at -x), z across. Mouse / finger moves your paddle on your half. */
 const hockeys = [];
-const PUCK_R = .04, PAD_R = .05, GOAL_HALF = .2, WIN_AT = 7;
+const PUCK_R = .04, PAD_R = .05, GOAL_HALF = .2, WIN_AT = 10;
 let hk = null; // the open game
 function attachHockey(h, c) {
   ctx = c || ctx; T = ctx.THREE;
@@ -573,14 +587,14 @@ function attachHockey(h, c) {
 function makeHand(sleeve, skin) {
   const g = new T.Group(), skinM = new T.MeshStandardMaterial({ color: skin, roughness: .55, metalness: skin === 0xbfc7d2 ? .6 : 0 });
   const sleeveM = new T.MeshStandardMaterial({ color: sleeve, roughness: .6, emissive: sleeve, emissiveIntensity: .15 });
-  const palm = new T.Mesh(new T.BoxGeometry(.075, .026, .08), skinM); palm.position.set(.01, .092, 0); palm.rotation.z = .12; g.add(palm);
+  const palm = new T.Mesh(new T.SphereGeometry(1, 16, 12), skinM); palm.scale.set(.049, .018, .04); palm.position.set(.02, .081, 0); palm.rotation.z = .12; g.add(palm);
   for (let i = 0; i < 4; i++) {
     const f = new T.Mesh(new T.CapsuleGeometry(.0085, .035, 3, 8), skinM);
-    f.position.set(-.036, .074, -.03 + i * .02); f.rotation.z = -1.0 + i * .04; g.add(f);
+    f.position.set(-.018, .064, -.027 + i * .017); f.rotation.z = -.42 + i * .04; g.add(f);
   }
   const thumb = new T.Mesh(new T.CapsuleGeometry(.009, .03, 3, 8), skinM); thumb.position.set(.0, .075, .047); thumb.rotation.x = .9; g.add(thumb);
   const wrist = new T.Mesh(new T.CylinderGeometry(.026, .03, .05, 12), skinM); wrist.rotation.z = Math.PI / 2 - .2; wrist.position.set(.07, .104, 0); g.add(wrist);
-  const arm = new T.Mesh(new T.CylinderGeometry(.04, .045, .34, 14), sleeveM); arm.rotation.z = Math.PI / 2 - .2; arm.position.set(.26, .142, 0); g.add(arm);
+  const arm = new T.Mesh(new T.CapsuleGeometry(.035, .20, 5, 12), sleeveM); arm.rotation.z = Math.PI / 2 - .16; arm.position.set(.195, .125, 0); g.add(arm);
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   g.userData.skin = skinM;
   return g;
@@ -607,7 +621,7 @@ function placeHockey(h) {
 function hockeyCam(h) {
   const f = h.flip ? -1 : 1;
   const tall = innerWidth < innerHeight; // the whole table from above, my end at the bottom of the screen
-  const eye = new T.Vector3(f * (tall ? .45 : 1.05), h.origin.y + h.H + (tall ? 3.2 : 2.45), 0), look = new T.Vector3(f * .16, h.origin.y + h.H, 0);
+  const eye = new T.Vector3(f * (tall ? .7 : 1.18), h.y + (tall ? 2.95 : 2.65), 0), look = new T.Vector3(f * .09, h.y, 0);
   h.room.updateWorldMatrix(true, false); h.room.localToWorld(eye); h.room.localToWorld(look);
   ctx.flyTo(look, eye);
   if (ctx.standAt) {
@@ -620,12 +634,14 @@ function hockeyServe(h, toward) {
 }
 function paddleHit(s, px, pz, pvx, pvz) {
   const dx = s.px - px, dz = s.pz - pz, d = Math.hypot(dx, dz), min = PUCK_R + PAD_R;
-  if (d >= min || d < 1e-6) return false;
-  const nx = dx / d, nz = dz / d;
+  if (d >= min) return false;
+  const nx = d > 1e-6 ? dx / d : px > 0 ? -1 : 1, nz = d > 1e-6 ? dz / d : 0;
   s.px = px + nx * min; s.pz = pz + nz * min;
   const rvx = s.vx - pvx, rvz = s.vz - pvz, vn = rvx * nx + rvz * nz;
-  if (vn < 0) { s.vx -= 1.9 * vn * nx; s.vz -= 1.9 * vn * nz; }
-  s.vx += pvx * .35; s.vz += pvz * .35;
+  if (vn >= 0) return false;
+  const tangent = (-pvx * nz + pvz * nx) * .12;
+  s.vx -= 1.86 * vn * nx + tangent * nz;
+  s.vz -= 1.86 * vn * nz - tangent * nx;
   const sp = Math.hypot(s.vx, s.vz); if (sp > 7) { s.vx *= 7 / sp; s.vz *= 7 / sp; }
   return true;
 }
@@ -658,7 +674,7 @@ function tickHockey(h, dt) {
     if (s.pz < -W2 + PUCK_R) { s.pz = -W2 + PUCK_R; s.vz = Math.abs(s.vz) * .9; tock(.4); }
     for (const side of [1, -1]) {
       if (s.px * side > L2 - PUCK_R) {
-        if (Math.abs(s.pz) < GOAL_HALF) { if (s.px * side > L2 + .05) { if (guest) { s.vx = s.vz = 0; s.px = side * (L2 + .05); } else hockeyGoal(h, side > 0 ? 'iris' : 'me'); break; } }
+        if (Math.abs(s.pz) < GOAL_HALF - PUCK_R) { if (s.px * side > L2 + PUCK_R) { if (guest) { s.vx = s.vz = 0; s.px = side * (L2 + PUCK_R); } else hockeyGoal(h, side > 0 ? 'iris' : 'me'); break; } }
         else { s.px = side * (L2 - PUCK_R); s.vx = -side * Math.abs(s.vx) * .9; tock(.4); }
       }
     }
@@ -669,13 +685,21 @@ function tickHockey(h, dt) {
   placeHockey(h);
 }
 function hockeyGoal(h, who) {
-  const s = h.s; s[who]++; s.state = 'goal'; s.wait = 1.1; s.serveTo = who === 'me' ? -1 : 1; s.vx = s.vz = 0;
+  const s = h.s; if (s.state !== 'play') return;
+  s[who]++; s.state = s[who] === WIN_AT ? 'over' : 'goal'; s.wait = 1.2; s.serveTo = who === 'me' ? -1 : 1; s.vx = s.vz = 0;
   drawHockeyBoard(h);
-  if (hk === h) {
-    hockeyHud();
-    if (s.me >= WIN_AT || s.iris >= WIN_AT) { s.state = 'over'; say(s.me > s.iris ? 'You win ' + s.me + ' to ' + s.iris + '!' : (h.p2 || 'IRIS') + ' wins ' + s.iris + ' to ' + s.me + '. Rematch?', 'over'); }
-    else { say(who === 'me' ? 'GOAL! ' : (h.p2 || 'IRIS') + ' scores.', who === 'me' ? 'good' : ''); if (who === 'me') pop('GOAL!'); }
+  if (hk === h) hockeyScore(h, who);
+}
+function hockeyScore(h, who) {
+  const s = h.s, player = h.p2 || 'Iris', won = s.state === 'over';
+  hockeyHud();
+  const score = dialog.querySelector(who === 'me' ? '.a2-p1 b' : '.a2-p2 b');
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    score.getAnimations?.().forEach((animation) => animation.cancel());
+    score.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.35)', filter: 'brightness(1.8)' }, { transform: 'scale(1)' }], 650);
   }
+  say(won ? (s.me > s.iris ? `You win ${s.me}–${s.iris}!` : `${player} wins ${s.iris}–${s.me}.`) : (who === 'me' ? 'You scored!' : `${player} scored!`), won ? 'over' : 'good');
+  if (!won && !matchMedia('(prefers-reduced-motion: reduce)').matches) pop(who === 'me' ? 'GOAL!' : 'OPPONENT GOAL');
   beep(who === 'me' ? 1320 : 330, .18);
 }
 function tock(level) { if (hk) thud(level); }
@@ -684,6 +708,22 @@ function hockeyHud() {
   dialog.querySelector('.a2-p1 b').textContent = String(s.me).padStart(2, '0');
   dialog.querySelector('.a2-p2 b').textContent = String(s.iris).padStart(2, '0');
   dialog.querySelector('.a2-p2 small').textContent = (hk.p2 || 'IRIS').toUpperCase();
+  const next = dialog.querySelector('[data-new]');
+  next.hidden = hk.s.state !== 'over';
+  next.textContent = hk.net?.role === 'guest' ? 'Request rematch' : 'Rematch';
+}
+function resetHockey(h) {
+  const s = h.s;
+  Object.assign(s, { me: 0, iris: 0, state: 'idle', px: 0, pz: 0, vx: 0, vz: 0, mx: h.L / 2 - .2, mz: 0, cx: -h.L / 2 + .2, cz: 0, tx: h.L / 2 - .2, tz: 0 });
+  drawHockeyBoard(h); placeHockey(h); hockeyHud();
+}
+function startHockey(h) { resetHockey(h); hockeyServe(h, 1); say('Hit the puck into the far goal.', ''); }
+function pickHockeyOpponent(h, key, grant, role, name) {
+  h.net = { key, grant, role, tx: -h.L / 2 + .2, tz: 0, ready: false, rematch: 0 };
+  h.p2 = name || 'Player 2'; h.flip = role === 'guest';
+  handHuman(h.cpuHand, true); ctx.hideOpponent?.(key); resetHockey(h); if (h.flip) hockeyCam(h);
+  dialog.querySelector('.hk-setup').hidden = true;
+  say(`Waiting for ${h.p2} to open this table.`, '');
 }
 function openHockey(h) {
   if (dialog) { const d = dialog; const f = d.onclose; d.onclose = null; d.close(); f?.(); }
@@ -692,8 +732,9 @@ function openHockey(h) {
   dialog = document.createElement('dialog'); dialog.id = 'iba-arcade2'; dialog.className = 'hockey'; dialog.setAttribute('aria-label', 'Air hockey');
   dialog.innerHTML = '<div class="a2-play" aria-hidden="true" style="cursor:none"></div>' +
     '<div class="a2-board" role="status" aria-live="polite"><div class="a2-cell a2-p1"><small>YOU</small><b>00</b></div><div class="a2-cell a2-time"><small>FIRST TO</small><b>' + WIN_AT + '</b></div><div class="a2-cell a2-p2"><small>IRIS</small><b>00</b></div></div>' +
-    '<p class="a2-msg"></p><p class="a2-help">Move the mouse (or your finger) over the table to move your blue paddle on your half. Hit the puck into the far goal. First to ' + WIN_AT + ' wins.</p>' +
-    '<div class="a2-bar"><button type="button" data-new>New game</button><button type="button" data-close>Close</button></div>';
+    '<p class="a2-msg" role="status"></p><p class="a2-help">Move your blue paddle with the mouse or your finger. Hit the puck into the far goal.</p>' +
+    '<section class="hk-setup" aria-label="Choose your opponent"><h2>Air hockey</h2><p>First to 10 wins.</p><button type="button" data-iris>Play Iris</button> <button type="button" data-challenge>Challenge a user</button><form hidden><label for="hk-opponent">Active office users</label><select id="hk-opponent" required></select><button type="submit">Send challenge</button></form><p class="hk-notice" role="status"></p></section>' +
+    '<div class="a2-bar"><button type="button" data-new hidden>Rematch</button><button type="button" data-close>Close</button></div>';
   office.append(dialog);
   const play = dialog.querySelector('.a2-play');
   const toTable = (e) => {
@@ -703,99 +744,120 @@ function openHockey(h) {
     const plane = new T.Plane(new T.Vector3(0, 1, 0), 0).applyMatrix4(h.room.matrixWorld.clone().multiply(new T.Matrix4().makeTranslation(0, h.y, 0)));
     const pt = new T.Vector3(); if (!rc.ray.intersectPlane(plane, pt)) return; h.room.worldToLocal(pt);
     const f = h.flip ? -1 : 1; h.s.tx = f * pt.x; h.s.tz = f * pt.z;
-    if (h.s.state === 'idle' || h.s.state === 'over') {
-      if (h.net?.role === 'guest') { if (performance.now() - (h.net.goAt || 0) > 800) { h.net.goAt = performance.now(); h.net.go++; } return; }
-      if (h.s.state === 'over') { h.s.me = h.s.iris = 0; drawHockeyBoard(h); hockeyHud(); } hockeyServe(h, 1); say('', '');
-    }
   };
   play.onpointermove = toTable; play.onpointerdown = (e) => { ac()?.resume?.(); play.setPointerCapture?.(e.pointerId); toTable(e); };
-  dialog.querySelector('[data-new]').onclick = () => { if (h.net?.role === 'guest') { h.net.ng++; say('Asked ' + h.p2 + ' for a new game.', ''); return; } const s = h.s; s.me = s.iris = 0; s.state = 'idle'; s.px = s.pz = s.vx = s.vz = 0; drawHockeyBoard(h); hockeyHud(); placeHockey(h); say('Move your paddle to start.', ''); };
+  dialog.querySelector('[data-new]').onclick = (event) => {
+    if (h.s.state !== 'over') return;
+    if (h.net?.role === 'guest') { h.net.rematch++; event.currentTarget.hidden = true; say(`Rematch requested from ${h.p2}.`, ''); return; }
+    if (!h.net || h.net.ready) startHockey(h);
+  };
+  const setup = dialog.querySelector('.hk-setup'), form = setup.querySelector('form'), select = form.querySelector('select'), notice = setup.querySelector('.hk-notice');
+  setup.querySelector('[data-iris]').onclick = () => { setup.hidden = true; ac()?.resume?.(); startHockey(h); };
+  setup.querySelector('[data-challenge]').onclick = () => {
+    const net = window.ibaOfficeNet;
+    if (!window.ibaBasementVisit?.canChallenge()) { notice.textContent = 'The basement host can send challenges between 8:00 AM and 6:00 PM Qatar time.'; return; }
+    const users = Object.entries(net.recs()).filter(([key, r]) => key !== net.key() && typeof r.x === 'number' && !r.h);
+    select.replaceChildren(...users.map(([key, r]) => new Option(r.n || key, key)));
+    form.hidden = !users.length;
+    notice.textContent = users.length ? 'Invited players get basement access until 6:00 PM Qatar time.' : 'Nobody else is active in the office right now.';
+    if (users.length) select.focus();
+  };
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    const key = select.value, grant = window.ibaBasementVisit?.challenge(key, hockeyTableKey(h));
+    if (!grant) { notice.textContent = 'This player is unavailable. Refresh the list with Challenge a user.'; return; }
+    ac()?.resume?.(); pickHockeyOpponent(h, key, grant, 'host', select.selectedOptions[0].textContent);
+  };
   dialog.querySelector('[data-close]').onclick = () => dialog.close();
   dialog.onclose = () => { netLeave(h); h.myHand.visible = h.cpuHand.visible = false; dialog.remove(); dialog = null; hk = null; ctx.hideMe?.(false); ctx.camera.fov = h.savedFov || ctx.camera.fov; ctx.camera.updateProjectionMatrix(); if (h.savedMin != null) ctx.controls.minDistance = h.savedMin; };
   h.savedFov = ctx.camera.fov; h.savedMin = ctx.controls.minDistance; ctx.controls.minDistance = .3;
   ctx.camera.fov = innerWidth < innerHeight ? 75 : 55; ctx.camera.updateProjectionMatrix();
   h.flip = false; placeHockey(h); hockeyCam(h); ctx.hideMe?.(true); h.myHand.visible = h.cpuHand.visible = true;
-  dialog.showModal(); hockeyHud();
-  say(h.s.state === 'play' ? 'Game on!' : 'Move your paddle to start.', '');
+  resetHockey(h); dialog.showModal();
+  const guest = window.ibaBasementVisit?.activeGuest();
+  if (guest?.match && guest.table === hockeyTableKey(h)) pickHockeyOpponent(h, guest.host, guest, 'guest', guest.name);
 }
 
-/* ---------------------------------------------------------------- 2-player air hockey (martin: "air hockey with other user")
-   Two people at the table (Irwin + the person he invited to the basement) play each other. Each sends a small game
-   record (office_live/{me}/g, 10 a second) through window.ibaOfficeNet (js/iba-office.js). The host (lower key) runs
-   the puck; the other side sees the table turned round (x and z mirrored) so everyone plays from the near end. */
-const peers = {};
+/* Matches are addressed to the two invited players. The challenger simulates the puck. */
+const peers = Object.create(null);
 let netSq = 0, netSent = 0;
 const r3 = (v) => Math.round(v * 1000) / 1000;
+function hockeyTableKey(h) { return String(h.room.userData.basementPiece); }
 window.addEventListener('iba-office-live', (e) => {
   const { key, rec } = e.detail || {};
   if (!key) return;
-  const g = rec && rec.g;
-  if (!g || g.t !== 'hk') { delete peers[key]; return; }
+  const g = rec?.g;
+  if (g?.t !== 'hk') { delete peers[key]; return; }
   const old = peers[key];
-  if (old && old.g.sq === g.sq) { old.n = rec.n; return; }
-  peers[key] = { g, n: String(rec.n || 'Guest'), at: performance.now() };
-  if (hk && hk.net && hk.net.key === key) netIn(hk, g);
+  if (old?.g.sq === g.sq && old.g.match === g.match) return;
+  peers[key] = { g, bg: rec.bg, at: performance.now() };
 });
 function netIn(h, g) {
   const s = h.s, n = h.net;
-  if (Array.isArray(g.m)) { n.tx = -g.m[0]; n.tz = -g.m[1]; }
+  if (Array.isArray(g.m) && g.m.length === 2 && g.m.every(Number.isFinite)) {
+    n.tx = -g.m[0]; n.tz = -g.m[1];
+  }
   if (n.role === 'host') {
-    if (g.go != null && g.go !== n.lastGo) { const first = n.lastGo == null; n.lastGo = g.go; if (!first && (s.state === 'idle' || s.state === 'over')) { if (s.state === 'over') { s.me = s.iris = 0; drawHockeyBoard(h); hockeyHud(); } hockeyServe(h, -1); say('', ''); } }
-    if (g.ng != null && g.ng !== n.lastNg) { const first = n.lastNg == null; n.lastNg = g.ng; if (!first) { s.me = s.iris = 0; s.state = 'idle'; s.px = s.pz = s.vx = s.vz = 0; drawHockeyBoard(h); hockeyHud(); placeHockey(h); say(h.p2 + ' started a new game. Move your paddle to start.', ''); } }
+    if (n.seenRematch != null && g.rematch !== n.seenRematch && s.state === 'over') say(h.p2 + ' requested a rematch.', 'good');
+    n.seenRematch = g.rematch;
     return;
   }
-  // guest: the host's puck, scores and state (mirrored)
-  if (Array.isArray(g.p)) {
-    const ax = -g.p[0] - g.p[2] * .08, az = -g.p[1] - g.p[3] * .08; // where the host's puck is now (about 80 ms later)
-    if (Math.hypot(ax - s.px, az - s.pz) > .3) { s.px = ax; s.pz = az; } else { s.px += (ax - s.px) * .5; s.pz += (az - s.pz) * .5; }
+  if (Array.isArray(g.p) && g.p.length === 4 && g.p.every(Number.isFinite)) {
+    const ax = -g.p[0] - g.p[2] * .06, az = -g.p[1] - g.p[3] * .06;
+    const blend = g.st === 'play' && s.state === 'play' && Math.hypot(ax - s.px, az - s.pz) < .3 ? .5 : 1;
+    s.px += (ax - s.px) * blend; s.pz += (az - s.pz) * blend;
     s.vx = -g.p[2]; s.vz = -g.p[3];
   }
-  if (Array.isArray(g.sc)) {
-    const me = g.sc[1], iris = g.sc[0], scored = me > s.me ? 'me' : iris > s.iris ? 'iris' : '';
-    s.me = me; s.iris = iris; s.state = g.st || s.state;
-    if (scored || me + iris === 0) { drawHockeyBoard(h); hockeyHud(); }
-    if (scored) {
-      beep(scored === 'me' ? 1320 : 330, .18);
-      if (s.state === 'over') say(s.me > s.iris ? 'You win ' + s.me + ' to ' + s.iris + '!' : h.p2 + ' wins ' + s.iris + ' to ' + s.me + '. Rematch?', 'over');
-      else { say(scored === 'me' ? 'GOAL! ' : h.p2 + ' scores.', scored === 'me' ? 'good' : ''); if (scored === 'me') pop('GOAL!'); }
-    }
+  if (Array.isArray(g.sc) && g.sc.length === 2 && g.sc.every((score) => Number.isInteger(score) && score >= 0 && score <= WIN_AT)) {
+    const [iris, me] = g.sc;
+    const scored = me > s.me ? 'me' : iris > s.iris ? 'iris' : '';
+    const changed = me !== s.me || iris !== s.iris || g.st !== s.state;
+    const started = g.st === 'play' && s.state !== 'play';
+    s.me = me; s.iris = iris; s.state = g.st;
+    if (changed) { drawHockeyBoard(h); hockeyHud(); }
+    if (scored) hockeyScore(h, scored);
+    else if (started) say('Hit the puck into the far goal.', '');
   }
 }
 function netTick(h) {
-  const net = window.ibaOfficeNet; if (!net) return;
-  const now = performance.now(), mine = net.key();
-  let partner = null;
-  for (const [k, p] of Object.entries(peers)) if (k !== mine && now - p.at < 2500) { partner = k; break; }
-  const s = h.s;
-  if (h.net && (!partner || partner !== h.net.key)) {
-    say(h.p2 + ' left the table. You play IRIS again.', '');
-    const was = h.flip; ctx.pose?.(h.net.key, null); handHuman(h.cpuHand, false); h.net = null; h.p2 = null; h.flip = false; s.me = s.iris = 0; s.state = 'idle'; s.px = s.pz = s.vx = s.vz = 0; drawHockeyBoard(h); hockeyHud(); placeHockey(h);
-    if (was) hockeyCam(h);
+  const net = window.ibaOfficeNet, n = h.net;
+  if (!net || !n) return;
+  const now = performance.now(), mine = net.key(), peer = peers[n.key];
+  const relationship = n.role === 'host' ? window.ibaBasementVisit?.state.invited[n.key] : window.ibaBasementVisit?.activeGuest();
+  if (Date.now() >= n.grant.until || relationship?.match !== n.grant.match) {
+    netLeave(h); resetHockey(h); hockeyCam(h);
+    dialog.querySelector('.hk-setup').hidden = false;
+    dialog.querySelector('.hk-notice').textContent = 'The air hockey challenge has ended.';
+    say('', ''); return;
   }
-  if (!h.net && partner) {
-    const p = peers[partner];
-    h.net = { key: partner, role: mine < partner ? 'host' : 'guest', tx: -h.L / 2 + .2, tz: 0, go: 0, ng: 0 };
-    h.p2 = p.n.split(/\s+/)[0] || 'Player 2';
-    handHuman(h.cpuHand, true);
-    if (h.net.role === 'guest') { h.flip = true; hockeyCam(h); } // the guest walks round to the far end
-    s.me = s.iris = 0; s.state = 'idle'; s.px = s.pz = s.vx = s.vz = 0; drawHockeyBoard(h); hockeyHud(); placeHockey(h);
-    say('2-player game with ' + h.p2 + '! Move your paddle to start. First to ' + WIN_AT + '.', 'good');
-    netIn(h, p.g);
+  const connected = !!(peer && now - peer.at < 4500 && peer.g.to === mine && peer.g.match === n.grant.match &&
+    peer.g.role === (n.role === 'host' ? 'guest' : 'host') && (n.role !== 'host' || peer.bg === mine));
+  if (connected && !n.ready) {
+    n.ready = true; n.received = null;
+    if (n.role === 'host' && h.s.state === 'idle') startHockey(h);
+    else if (h.s.state === 'over') say('Opponent reconnected. A rematch is available.', '');
+  } else if (!connected && n.ready) {
+    n.ready = false;
+    if (h.s.state !== 'over') resetHockey(h);
+    say(h.p2 + ' disconnected. Waiting for them to reopen this table.', '');
   }
-  if (h.net && ctx.pose) { // their character stands at the far end and follows their paddle
-    const f = h.flip ? -1 : 1, bz = Math.max(-h.W / 2, Math.min(h.W / 2, s.cz * 1.1));
-    const body = h.room.localToWorld(new T.Vector3(-f * (h.L / 2 + .42 + Math.max(0, s.cx + h.L / 2 - .25) * .3), h.origin.y, f * bz));
-    const mid = h.room.localToWorld(new T.Vector3(0, h.origin.y, f * bz));
-    ctx.pose(h.net.key, { x: body.x, y: body.y, z: body.z, ry: Math.atan2(mid.x - body.x, mid.z - body.z) });
+  if (connected && peer.g.sq !== n.received) {
+    n.received = peer.g.sq; netIn(h, peer.g);
   }
   if (now - netSent < 100) return;
   netSent = now;
-  const g = { t: 'hk', sq: ++netSq, m: [r3(s.mx), r3(s.mz)] };
-  if (h.net?.role === 'host') { g.p = [r3(s.px), r3(s.pz), r3(s.vx), r3(s.vz)]; g.sc = [s.me, s.iris]; g.st = s.state; }
-  if (h.net?.role === 'guest') { g.go = h.net.go; g.ng = h.net.ng; }
+  const s = h.s;
+  const g = { t: 'hk', sq: ++netSq, to: n.key, match: n.grant.match, role: n.role, m: [r3(s.mx), r3(s.mz)] };
+  if (n.role === 'host') { g.p = [r3(s.px), r3(s.pz), r3(s.vx), r3(s.vz)]; g.sc = [s.me, s.iris]; g.st = s.state; }
+  else g.rematch = n.rematch;
   net.set('g', g);
 }
-function netLeave(h) { if (h) { h.flip = false; if (h.net) { ctx.pose?.(h.net.key, null); handHuman(h.cpuHand, false); h.net = null; h.p2 = null; h.s.me = h.s.iris = 0; h.s.state = 'idle'; drawHockeyBoard(h); } } try { window.ibaOfficeNet?.set('g', null); } catch (_) {} }
+function netLeave(h) {
+  if (h.net) window.ibaOfficeNet?.set('g', null);
+  ctx.hideOpponent?.(null);
+  h.net = null; h.p2 = null; h.flip = false;
+  handHuman(h.cpuHand, false);
+}
 
 /* ---------------------------------------------------------------- public */
 window.ibaOfficeArcade = {
@@ -815,6 +877,11 @@ window.ibaOfficeArcade = {
   },
   ready(cab) { return (!!cab?.arcade2 || cab?.kind === 'hockey' && cab.ready) && !!T; },
   attachHockey,
+  openChallenge(table) {
+    const h = hockeys.find((item) => hockeyTableKey(item) === table && item.room.parent);
+    if (!h || dialog || !ctx.inBasement()) return false;
+    openHockey(h); return true;
+  },
   detach(cab) { for (const list of [cabinets, hockeys]) { const i = list.indexOf(cab); if (i >= 0) list.splice(i, 1); } if ((active === cab || hk === cab) && dialog) dialog.close(); },
   open,
   tick(dt) {

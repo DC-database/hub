@@ -1,3 +1,10 @@
+18.0.0 patch 357 - 07-Dec-2026
+1. Air hockey starts with Play Iris or Challenge a user. First to 10 wins and the final score stays visible until a rematch.
+2. The selected active user receives an invitation. Accepting takes them down the main lift to the challenged table. The challenge grants basement access on the invitation day until 6:00 PM Qatar time and can be sent starting at 8:00 AM.
+3. Reworked the paddle grip, player view, puck collisions and goal feedback for both sides.
+4. After a successful A, Space or F action, My Invoice Tasks clears the selected preview and focuses the empty search box for the next PO.
+5. Sami’s SRV Releases appears in Tasks. Review and save the scan list, then Start from the card. The card shows the detected scan count while the batch waits.
+
 18.0.0 patch 356 - 07-Dec-2026
 1. Click anywhere on an IBA Information invoice row to open its preview. Row actions still work independently.
 2. IBA Information uses the Book / Scroll and Fit page / Fit width viewer. Back, the PO details and tabs sit in the window header to make more room for the PDF.

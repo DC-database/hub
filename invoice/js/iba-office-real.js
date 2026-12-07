@@ -1119,7 +1119,7 @@ function loftOwner() { return isSuper() && !window.ibaTestAs; }
 function loftBasementAllowed() {
   // The authenticated owner can enter even while the avatar roster is still loading.
   // p351: a person Irwin invited may visit the game room (main lift only; the private lift + passage stay his).
-  return loftOwner() || !!window.ibaBasementGuest;
+  return loftOwner() || !!window.ibaBasementVisit?.activeGuest();
 }
 function loftCanAccess(floor) { return !!loftStops[floor] && (floor !== -1 || (!!basementRoom && loftBasementAllowed())); }
 function loftLiftLanding(floor) {
@@ -1849,6 +1849,7 @@ function shootArcade(cabinet, aim, power) {
 }
 // js/iba-office-arcade.js: real ball physics, 4 balls in the tray, push to shoot, digital scoreboard (old code = fallback)
 let arcadeHideMe = false;
+let arcadeHiddenOpponent = null;
 const arcadePoses = new Map();
 function arcadeCtx() {
   return { THREE, camera, controls, cnv, tex,
@@ -1857,6 +1858,7 @@ function arcadeCtx() {
     office: () => document.getElementById('iba-office'),
     canvasRect: () => canvas.getBoundingClientRect(),
     hideMe(on) { arcadeHideMe = !!on; },
+    hideOpponent(key) { arcadeHiddenOpponent = key; },
     pose(key, v) { if (v) arcadePoses.set(key, v); else arcadePoses.delete(key); },
     standAt(x, z) { if (loftPosition && loftPosition.floor === -1 && !loftTrip) { interaction = null; loftPosition = { ...loftPosition, x, z }; } },
     inBasement: () => loftBasementAllowed() && currentLoftPosition()?.floor === -1 };
@@ -4845,6 +4847,9 @@ function frame(t, state) {
   if (LOFT && !manual) stepLoftTrip(dt);
   stepPeople(dt, manual || (!LOFT && stepClickWalk(dt))); stepCabs(); liveNumbers(tAcc);
   if (arcadeHideMe) { const a = ACT.get(myRealAvatar()); if (a) { a.p.root.visible = false; a.lab.hidden = true; } } // p351: your own body would block the game view
+  if (arcadeHiddenOpponent) for (const [avatar, actor] of ACT) {
+    if (avatar.liveK === arcadeHiddenOpponent) { actor.p.root.visible = false; actor.lab.hidden = true; break; }
+  }
   if (todPick === 'now' && tAcc > nowCheck) { nowCheck = tAcc + 60; const k = todNowDoha(); if (k !== todKey) setTod(k); }
   cuteTick(tAcc); wowTick(dt, tAcc); todTick(dt); rbTick(dt); jukeTick(dt, tAcc); arcadeTick(dt);
   irisOrb.position.y = IRIS_POSITION.y + Math.sin(tAcc * 1.2) * .035;
@@ -4928,7 +4933,7 @@ function frame(t, state) {
   } else composer.render();
   updateLabs();
 }
-return { loftLive: () => LOFT && loftPosition && (loftPosition.floor !== -1 && loftTrip?.floor !== -1 || !!window.ibaBasementVisit?.sharing?.()) ? { x: loftPosition.x, y: loftPosition.y, z: loftPosition.z, walking: loftWalking } : null, dispose: () => { if (arcadeDialog?.open) arcadeDialog.close(); if (loftFloorDialog?.open) loftFloorDialog.close(); try { RB.mixers.clear(); renderer.dispose(); renderer.forceContextLoss?.(); } catch (_) {} canvas.remove(); labelsEl.remove(); }, loft: LOFT, sitAt: (x, z) => { const me = myRealAvatar(); let best = null, bd = 1e9; for (const t of interactionTargets) { if (t.kind !== 'seat') continue; const w = t.xf.world(0, 0, 0), d = (w.x - x) ** 2 + (w.z - z) ** 2; if (d < bd) { bd = d; best = t; } } if (!me || !best) return null; const w = best.xf.world(0, 0, .6); me.x = w.x - .5 + BX; me.y = w.z - .5 + BZ; me.path = []; interaction = { me, target: best, until: tAcc + 9999 }; return [w.x, w.z]; }, cam: (t, c) => { fly = null; controls.target.set(...t); camera.position.set(...c); controls.update(); }, rbInfo: () => people.filter((p) => p.rb).map((p) => [p.name, p.rb, p.rbCur, +p.root.position.x.toFixed(2), +p.root.position.z.toFixed(2)]), dbg: () => [...ACT.entries()].slice(0, 40).map(([ap, a]) => [ap.name, ap.room, ap.x, ap.y, a.mode, a.seat && a.seat.room, (G.chairs || []).filter((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y)).length, (ap.path || []).length]), start, frame, resize, openRealBuild, closeRealBuild, blocksRealFurniture, profilePortrait, editProfile, canvas, labels: labelsEl, goView: (k, now) => { goView(k); if (now && fly) fly.k = .999; }, exitWalkingView: () => { if (walkingView) setWalkingView(false); }, fps: () => FPS, setQuality, quality: () => quality, rebuildNames: () => { buildRoomLabels(); }, setTod: (k) => { todPick = k; setTod(k === 'now' ? todNowDoha() : k, true); todUI(); } };
+return { loftLive: () => LOFT && loftPosition && (loftPosition.floor !== -1 && loftTrip?.floor !== -1 || !!window.ibaBasementVisit?.sharing?.()) ? { x: loftPosition.x, y: loftPosition.y, z: loftPosition.z, walking: loftWalking } : null, dispose: () => { if (arcadeDialog?.open) arcadeDialog.close(); if (loftFloorDialog?.open) loftFloorDialog.close(); for (const hit of loftArcadeHits) window.ibaOfficeArcade?.detach?.(hit.userData.arcade); try { RB.mixers.clear(); renderer.dispose(); renderer.forceContextLoss?.(); } catch (_) {} canvas.remove(); labelsEl.remove(); }, loft: LOFT, sitAt: (x, z) => { const me = myRealAvatar(); let best = null, bd = 1e9; for (const t of interactionTargets) { if (t.kind !== 'seat') continue; const w = t.xf.world(0, 0, 0), d = (w.x - x) ** 2 + (w.z - z) ** 2; if (d < bd) { bd = d; best = t; } } if (!me || !best) return null; const w = best.xf.world(0, 0, .6); me.x = w.x - .5 + BX; me.y = w.z - .5 + BZ; me.path = []; interaction = { me, target: best, until: tAcc + 9999 }; return [w.x, w.z]; }, cam: (t, c) => { fly = null; controls.target.set(...t); camera.position.set(...c); controls.update(); }, rbInfo: () => people.filter((p) => p.rb).map((p) => [p.name, p.rb, p.rbCur, +p.root.position.x.toFixed(2), +p.root.position.z.toFixed(2)]), dbg: () => [...ACT.entries()].slice(0, 40).map(([ap, a]) => [ap.name, ap.room, ap.x, ap.y, a.mode, a.seat && a.seat.room, (G.chairs || []).filter((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y)).length, (ap.path || []).length]), start, frame, resize, openRealBuild, closeRealBuild, blocksRealFurniture, profilePortrait, editProfile, canvas, labels: labelsEl, goView: (k, now) => { goView(k); if (now && fly) fly.k = .999; }, exitWalkingView: () => { if (walkingView) setWalkingView(false); }, fps: () => FPS, setQuality, quality: () => quality, rebuildNames: () => { buildRoomLabels(); }, setTod: (k) => { todPick = k; setTod(k === 'now' ? todNowDoha() : k, true); todUI(); } };
 }
 
 // ---------------------------------------------------------------- switch between the realistic office and the classic drawing
@@ -5080,7 +5085,7 @@ const CSS = `
 // ---------------------------------------------------------------- p276: Office settings > View (Realistic = old office, Loft = new)
 const VIEW_KEY = 'iba-office-view-v1';
 function loftWanted() {
-  if (window.ibaBasementGuest) return true; // p351: invited to the basement game room = loft view for the visit
+  if (window.ibaBasementVisit?.activeGuest()) return true;
   if (isSuper() && !window.ibaTestAs) {
     try {
       const view = localStorage.getItem(VIEW_KEY);

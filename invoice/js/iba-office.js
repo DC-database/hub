@@ -731,7 +731,7 @@ let liveClosedOff = false;
 function liveSend(t) {
   if (!liveMine || document.hidden) return;
   // p287: after 5:30 PM everyone except Irwin (Super Admin) is signed off from the office: my live record goes away
-  if (officeClosed() && !isSuperNow()) { if (!liveClosedOff) { liveClosedOff = true; try { liveMine.remove(); } catch (_) {} log(qatarDay() === 5 ? 'Friday is the day off: the office is closed. You are still signed in to the app.' : 'The office closed at 5:30 PM. You are still signed in to the app, but not shown in the office (Irwin only after hours).'); } return; }
+  if (officeClosed() && !isSuperNow() && !window.ibaBasementVisit?.activeGuest()?.match) { if (!liveClosedOff) { liveClosedOff = true; try { liveMine.remove(); } catch (_) {} log(qatarDay() === 5 ? 'Friday is the day off: the office is closed. You are still signed in to the app.' : 'The office closed at 5:30 PM. You are still signed in to the app, but not shown in the office (Irwin only after hours).'); } return; }
   liveClosedOff = false; const me = staff.find((p) => p.me); if (!me) return;
   const hid = me.hidden || me.inside === false ? 1 : 0, dist = Math.hypot(me.x - liveLast.x, me.y - liveLast.y), walk = dist > .02 ? 1 : 0;
   const look = (window.ibaOfficeMyLook && window.ibaOfficeMyLook()) || '', seatId = (window.ibaOfficeMySeat && window.ibaOfficeMySeat()) || '';
@@ -2015,6 +2015,17 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     dockTools();
     for (const b of tools.children) b.setAttribute('aria-pressed', String(b.textContent === kind));
   }
+  function readyForNextInvoice() {
+    if (!dialog.open) return;
+    selection = null;
+    action.replaceChildren();
+    window.ibaPdfPanel?.close();
+    undockTools(); tools.replaceChildren();
+    paper.textContent = 'Select a record to preview.';
+    search.value = '';
+    buildList();
+    search.focus();
+  }
   async function confirmReceipt(group,index) {
     if (busy) return;
     busy = true;
@@ -2023,13 +2034,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     try {
       const pending = await saveReceivedInvoice(group.items[0],tab,target);
       setNote('✓ PO ' + group.items[0].po + ' saved as ' + target + (pending ? '. Check the office log for a pending follow-up.' : '.'), 'ok');
-      if (selection === group) {
-        selection = null;
-        window.ibaPdfPanel?.close();
-        undockTools(); tools.replaceChildren();
-        paper.textContent = 'Select a record to preview.';
-      }
-      buildList(index);
+      readyForNextInvoice();
     } catch (e) {
       if (e.receiptListChanged) {
         if (selection === group) {
@@ -2111,7 +2116,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
         setNote('✓ PO ' + row.po + ' sent to ' + to + ' for ' + (urgent ? 'urgent ' : '') + 'approval.' +
           (notificationFailed ? ' Could not set your return alert. Use Retry alert.' : watchApproval ? ' You’ll be notified when it’s approved.' : '') +
           (pending ? ' Check the office log for a pending follow-up.' : ''), notificationFailed ? 'err' : 'ok');
-        action.replaceChildren();
+        readyForNextInvoice();
         if (notificationFailed) {
           const retry = button(action, 'Retry alert', async () => {
             retry.disabled = true;
@@ -2123,8 +2128,6 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
         const apv = window.ibaApprovals;
         if (apv?.whatsAppTo && apv.approvalMessage) button(action, 'WhatsApp ' + to + ' (approval link)', () => apv.whatsAppTo(to, apv.approvalMessage(to, [{ po: row.po, inv: row }]))).className = 'iba-invtask-wa';
         else if (window.ibaOfficeShare) button(action, 'WhatsApp ' + to, () => window.ibaOfficeShare(row.po, to)).className = 'iba-invtask-wa';
-        if (selection === group) { selection = null; window.ibaPdfPanel?.close(); undockTools(); tools.replaceChildren(); paper.textContent = 'Select a record to preview.'; }
-        buildList(index);
       } catch (e) {
         if (e.receiptListChanged) {
           selection = null; action.replaceChildren(); window.ibaPdfPanel?.close(); undockTools(); tools.replaceChildren();
@@ -2168,14 +2171,13 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
           paintSum();
         }
         setNote('✓ Saved as ' + (nil ? target : 'SRV Releases'), 'ok');
-        savedChoice = true; popup.close();
-        selection = null; action.replaceChildren(); window.ibaPdfPanel?.close(); undockTools(); tools.replaceChildren(); paper.textContent = 'Select a record to preview.';
-        buildList(index);
+        savedChoice = true; popup.close(); popup.remove();
+        readyForNextInvoice();
       } catch (error) {
         setNote(error.message, 'err');
         if (error.accountsRecordChanged) {
           syncOfficeReceiptRow(row, error.accountsRecord); paintSum();
-          savedChoice = true; popup.close(); selection = null; action.replaceChildren();
+          savedChoice = true; popup.close(); popup.remove(); selection = null; action.replaceChildren();
           window.ibaPdfPanel?.close(); undockTools(); tools.replaceChildren(); paper.textContent = 'Select a record to preview.';
           buildList(index); return;
         }
@@ -4920,9 +4922,8 @@ function copyAccountsCsv() {
 function accountsWaitingRows() {
   return rows.filter((row) => norm(row.status) === 'for accounts' && norm(row.srvName) !== 'nil');
 }
-function openScanBatch(kind) {
-  if (!window.ibaSessionLock?.isPrimary()) { log('Start scan batches on the primary office PC.'); return; }
-  window.ibaScanBatches?.open(kind, {
+function scanBatchWorkflow(kind) {
+  return {
     collect: () => {
       if (kind === 'inv') {
         const snapshot = JSON.parse(localStorage.getItem(rinaCsvKey()) || 'null');
@@ -4946,7 +4947,17 @@ function openScanBatch(kind) {
       }).map((row) => ({ name: row.file, po: row.po, ref: row.no }));
     },
     started: kind === 'inv' ? setStart : null
-  });
+  };
+}
+function openScanBatch(kind) {
+  if (!window.ibaSessionLock?.isPrimary()) { log('Review and start scan batches on the primary office PC.'); return; }
+  window.ibaScanBatches?.open(kind, scanBatchWorkflow(kind));
+}
+async function startSamiScanBatch(control) {
+  control.disabled = true;
+  try { await window.ibaScanBatches.start('srv', scanBatchWorkflow('srv')); }
+  catch (error) { log(esc(error.message)); }
+  finally { paintBots(true); }
 }
 function exportRinaCsv() {
   if (!isSuperNow()) return; // p175: Rina's sets are Irwin's only (guests have no Rina)
@@ -5256,6 +5267,16 @@ function botReviewHtml() {
     btns: `<button type="button" data-bt="sami-pull">Review the set</button><div class="iba-off-btns"><button type="button" class="is-go" data-bt="sami-pull-start" ${savedPull ? '' : 'disabled'}>Start</button><button type="button" class="is-cancel" data-bt="sami-pull-later">Later</button></div>`
   });
   if (isSuperNow()) {
+    const waiting = accountsWaitingRows().length, scan = window.ibaScanBatches?.status('srv');
+    const scanning = scan?.state === 'waiting', savedScan = scan?.state === 'saved';
+    if (waiting || scanning || savedScan) asks.push({
+      b: 'Sami', room: 'SRV Releases',
+      t: scanning ? (scan.error ? esc(scan.error) : `<b>${scan.count || 0} of ${scan.expected} PDFs</b> detected. Scan the documents in the saved order.`) :
+        savedScan ? `<b>${scan.expected} PDFs</b> in the saved scan order. Press Start, then scan the documents.` :
+        `<b>${waiting} invoice${waiting === 1 ? '' : 's'}</b> ready for SRV scan review. Confirm and save the order before starting.`,
+      btns: `<button type="button" data-bt="review-accounts-scans">${scanning ? 'View scan batch' : savedScan ? 'Review saved list' : 'Review scan list'}</button>` +
+        (scanning ? '' : `<button type="button" class="is-go" data-bt="start-accounts-scans" ${savedScan ? '' : 'disabled title="Confirm and save the scan list first"'}>Start</button>`)
+    });
     const received = rows.filter((row) => norm(row.status) === 'srv done').length;
     const inProcess = rows.filter((row) => norm(row.status) === 'in process').length;
     if (received) asks.push({ b: 'Sami', t: `<b>${received} SRV Done</b> · Confirm which papers you received.`, room: 'Your desk', btns: '<button type="button" data-bt="review-srv-done">Review received invoices</button>' });
@@ -5348,6 +5369,7 @@ Q('.iba-off-side').addEventListener('click', async (e) => {
   if (t.dataset.btRecheck) { const po = t.dataset.btRecheck; rinaCollect(true, po === 'all' ? '' : String(po).replace(/\D/g, '')); return; }
   if (t.dataset.btSkip) { try { await window.ibaOfficePrint.skipRow(t.dataset.btSkip); log('Rafi will not print that one (skipped).'); } catch (_) {} paintBots(true); return; }
   if (t.dataset.btPrint) { t.disabled = true; t.textContent = 'Printing…'; rtpCtx(); try { await window.ibaOfficePrint.printOne(t.dataset.btPrint); } catch (err) { log('Not printed: ' + esc(err.message || err)); } paintBots(true); return; }
+  if (t.dataset.bt === 'start-accounts-scans') return startSamiScanBatch(t);
   if (t.dataset.bt) return btAction(t.dataset.bt);
 });
 function openWhatsAppApprovalReview() {
