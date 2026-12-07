@@ -84,6 +84,14 @@ body.iba-office-on{overflow:hidden}
 .iba-off-add select{font:600 12.5px Inter,system-ui,sans-serif;color:#EEF2F7;background:#0B0F15;border:1px solid #2A3646;border-radius:8px;padding:5px 8px;max-width:100%}
 .iba-off-actions{display:flex;gap:8px;margin-top:10px}
 #iba-office .iba-off-save{background:#3DDC97;color:#06140D;border-color:#3DDC97}
+dialog.iba-scan-review{box-sizing:border-box;width:min(820px,calc(100% - 24px));max-height:85dvh;color:#eef2f7;color-scheme:dark;padding:16px;font-family:Inter,system-ui,sans-serif}
+.iba-scan-review::backdrop{background:rgba(5,8,12,.55)}
+.iba-scan-review>header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.iba-scan-review .iba-scan-table{max-height:52dvh;overflow:auto;border:1px solid #2a3646;border-radius:9px}
+.iba-scan-review th{top:0;white-space:nowrap}
+.iba-scan-review td:last-child{overflow-wrap:anywhere}
+.iba-scan-review .iba-scan-status:not(:empty){margin:10px 0 0;color:#eef2f7}
+.iba-scan-review .iba-scan-status:empty,.iba-scan-review .iba-scan-actions:empty{display:none}
 /* patch 133: search inside a cabinet, "+N new" in the summary; the office covers the side menu */
 .iba-off-search{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
 .iba-off-search input{flex:1 1 280px;min-width:0;font:600 13.5px Inter,system-ui,sans-serif;color:#EEF2F7;background:#0B0F15;border:1px solid #2A3646;border-radius:9px;padding:8px 11px}

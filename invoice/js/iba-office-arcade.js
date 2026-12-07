@@ -387,6 +387,18 @@ const CSS = `
 #iba-arcade2.hockey .a2-pop{font-size:clamp(28px,7vw,64px);width:100%;text-align:center}
 #iba-arcade2 .hk-setup{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);width:min(420px,calc(100% - 32px));padding:20px;box-sizing:border-box;text-align:center;background:#0d1620f5;border:1px solid #49768a;border-radius:14px;box-shadow:0 16px 60px #0009}
 #iba-arcade2 .hk-setup h2{margin:0;font-size:23px}
+#iba-arcade2 .hk-target{display:flex;justify-content:center;align-items:center;gap:10px;margin:14px 0}
+#iba-arcade2 .hk-demo{position:relative;width:108px;height:126px;margin:12px auto;background:linear-gradient(transparent 49%,#526f82 49% 51%,transparent 51%),#152c3a;border:2px solid #526f82;border-radius:9px}
+#iba-arcade2 .hk-demo::before,#iba-arcade2 .hk-demo::after{content:'';position:absolute;left:35%;width:30%;height:3px;background:#ff83e8;box-shadow:0 0 7px #ff83e8}
+#iba-arcade2 .hk-demo::before{top:-2px}
+#iba-arcade2 .hk-demo::after{bottom:-2px;background:#46c8ff;box-shadow:0 0 7px #46c8ff}
+#iba-arcade2 .hk-demo-pad{position:absolute;left:44px;top:90px;width:20px;height:20px;border-radius:50%;background:#46c8ff;box-shadow:inset 0 0 0 5px #1978a3;animation:hk-demo-pad 3.2s ease-in-out infinite}
+#iba-arcade2 .hk-demo-pad.opponent{left:66px;top:21px;background:#ff83e8;box-shadow:inset 0 0 0 5px #a4418e;animation:none}
+#iba-arcade2 .hk-demo-puck{position:absolute;left:49px;top:74px;width:10px;height:10px;border-radius:50%;background:#ff575a;animation:hk-demo-puck 3.2s linear infinite}
+#iba-arcade2 .hk-demo-cursor{position:absolute;left:61px;top:97px;color:#fff;font-size:19px;line-height:1;animation:hk-demo-pad 3.2s ease-in-out infinite}
+@keyframes hk-demo-pad{0%,10%,100%{transform:translate(-23px,14px)}30%{transform:translate(0,8px)}42%,70%{transform:translate(0,-7px)}}
+@keyframes hk-demo-puck{0%,40%{transform:translateY(0);opacity:1}67%{transform:translateY(-80px);opacity:1}68%,94%{transform:translateY(-80px);opacity:0}95%,100%{transform:translateY(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){#iba-arcade2 .hk-demo *{animation:none}}
 #iba-arcade2 .hk-setup button,#iba-arcade2 .hk-setup select{min-height:42px;padding:6px 12px;border-radius:8px;border:1px solid #49768a;background:#183548;color:#fff;font:inherit}
 #iba-arcade2 .hk-setup button{cursor:pointer}
 #iba-arcade2 .hk-setup form{display:grid;gap:7px;margin-top:14px;text-align:left}
@@ -554,7 +566,9 @@ function open(cab, c) {
 /* ================================================================ AIR HOCKEY (martin 2026-12-07)
    Table-local: x along the table (you at +x, IRIS at -x), z across. Mouse / finger moves your paddle on your half. */
 const hockeys = [];
-const PUCK_R = .04, PAD_R = .05, GOAL_HALF = .2, WIN_AT = 10;
+const PUCK_R = .04, PAD_R = .065, GOAL_HALF = .2;
+const HOCKEY_TARGETS = [3, 5, 7, 10, 15];
+const DEFAULT_HOCKEY_TARGET = 10;
 let hk = null; // the open game
 function attachHockey(h, c) {
   ctx = c || ctx; T = ctx.THREE;
@@ -562,7 +576,7 @@ function attachHockey(h, c) {
   const y = h.origin.y + h.H;
   const mk = (geo, color, emissive) => { const m = new T.Mesh(geo, new T.MeshStandardMaterial({ color, roughness: .35, metalness: .1, emissive: emissive || 0, emissiveIntensity: emissive ? .6 : 0 })); m.castShadow = true; h.room.add(m); return m; };
   const mallet = (color) => { const g = new T.Group(); const base = new T.Mesh(new T.CylinderGeometry(PAD_R, PAD_R, .022, 28), new T.MeshStandardMaterial({ color, roughness: .3, emissive: color, emissiveIntensity: .25 }));
-    const knob = new T.Mesh(new T.CylinderGeometry(.02, .024, .055, 16), new T.MeshStandardMaterial({ color, roughness: .3 }));
+    const knob = new T.Mesh(new T.CylinderGeometry(.025, .031, .061, 20), new T.MeshStandardMaterial({ color, roughness: .3 }));
     const felt = new T.Mesh(new T.CylinderGeometry(PAD_R, PAD_R, .004, 28), new T.MeshStandardMaterial({ color: 0x23374b, roughness: .95 }));
     const rim = new T.Mesh(new T.TorusGeometry(PAD_R - .004, .002, 8, 28), base.material);
     rim.rotation.x = Math.PI / 2; rim.position.y = .022;
@@ -571,9 +585,6 @@ function attachHockey(h, c) {
   const puckRing = new T.Mesh(new T.TorusGeometry(PUCK_R - .007, .001, 6, 28), new T.MeshStandardMaterial({ color: 0x801e24, roughness: .76 }));
   puckRing.rotation.x = Math.PI / 2; puckRing.position.y = .006; h.puck.add(puckRing);
   h.me = mallet(0x1fb8ff); h.cpu = mallet(0xff3fd8);
-  // martin: while playing, only a hand on each paddle (no bodies in the way)
-  h.myHand = makeHand(0x1fb8ff, 0xe0ac8a); h.cpuHand = makeHand(0xff3fd8, 0xbfc7d2); h.me.add(h.myHand); h.cpu.add(h.cpuHand); h.cpuHand.rotation.y = Math.PI;
-  h.myHand.visible = h.cpuHand.visible = false;
   h.y = y;
   h.s = { px: 0, pz: 0, vx: 0, vz: 0, mx: h.L / 2 - .2, mz: 0, mvx: 0, mvz: 0, cx: -h.L / 2 + .2, cz: 0, cvx: 0, cvz: 0, tx: h.L / 2 - .2, tz: 0, me: 0, iris: 0, state: 'idle', serveAt: 0, wait: 0 };
   // LED score board on a post at the IRIS end
@@ -589,23 +600,6 @@ function attachHockey(h, c) {
   drawHockeyBoard(h); placeHockey(h);
   hockeys.push(h);
 }
-// a hand gripping the paddle knob, its sleeve going back toward the player's end (+x)
-function makeHand(sleeve, skin) {
-  const g = new T.Group(), skinM = new T.MeshStandardMaterial({ color: skin, roughness: .55, metalness: skin === 0xbfc7d2 ? .6 : 0 });
-  const sleeveM = new T.MeshStandardMaterial({ color: sleeve, roughness: .6, emissive: sleeve, emissiveIntensity: .15 });
-  const palm = new T.Mesh(new T.SphereGeometry(1, 16, 12), skinM); palm.scale.set(.049, .018, .04); palm.position.set(.02, .081, 0); palm.rotation.z = .12; g.add(palm);
-  for (let i = 0; i < 4; i++) {
-    const f = new T.Mesh(new T.CapsuleGeometry(.0085, .035, 3, 8), skinM);
-    f.position.set(-.018, .064, -.027 + i * .017); f.rotation.z = -.42 + i * .04; g.add(f);
-  }
-  const thumb = new T.Mesh(new T.CapsuleGeometry(.009, .03, 3, 8), skinM); thumb.position.set(.0, .075, .047); thumb.rotation.x = .9; g.add(thumb);
-  const wrist = new T.Mesh(new T.CylinderGeometry(.026, .03, .05, 12), skinM); wrist.rotation.z = Math.PI / 2 - .2; wrist.position.set(.07, .104, 0); g.add(wrist);
-  const arm = new T.Mesh(new T.CapsuleGeometry(.035, .20, 5, 12), sleeveM); arm.rotation.z = Math.PI / 2 - .16; arm.position.set(.195, .125, 0); g.add(arm);
-  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  g.userData.skin = skinM;
-  return g;
-}
-function handHuman(hand, human) { const m = hand.userData.skin; m.color.setHex(human ? 0xc98f6b : 0xbfc7d2); m.metalness = human ? 0 : .6; }
 function drawHockeyBoard(h) {
   const g = h.board.ctx, s = h.s;
   g.fillStyle = '#07090c'; g.fillRect(0, 0, 512, 160); g.strokeStyle = '#2b3440'; g.lineWidth = 8; g.strokeRect(4, 4, 504, 152);
@@ -626,8 +620,11 @@ function placeHockey(h) {
 // camera at my end of the table, and my avatar stands there facing the table (so the other player sees my face)
 function hockeyCam(h) {
   const f = h.flip ? -1 : 1;
-  const tall = innerWidth < innerHeight; // the whole table from above, my end at the bottom of the screen
-  const eye = new T.Vector3(f * (tall ? .7 : 1.18), h.y + (tall ? 2.95 : 2.65), 0), look = new T.Vector3(f * .09, h.y, 0);
+  const rect = ctx.canvasRect?.() || { width: innerWidth, height: innerHeight };
+  const aspect = rect.width / (rect.height || 1);
+  // Fit the whole playing surface even on tall phones while keeping it close on wider displays.
+  const height = Math.max(2.03, 1.28 / Math.max(.3, aspect));
+  const eye = new T.Vector3(f * .7, h.y + height, 0), look = new T.Vector3(f * .12, h.y, 0);
   h.room.updateWorldMatrix(true, false); h.room.localToWorld(eye); h.room.localToWorld(look);
   ctx.flyTo(look, eye);
   if (ctx.standAt) {
@@ -637,7 +634,8 @@ function hockeyCam(h) {
 }
 function hockeyServe(h, toward) {
   const s = h.s; s.px = toward > 0 ? .25 : -.25; s.pz = 0; s.vx = 0; s.vz = 0; s.state = 'play';
-  h.irisSwing = false;
+  h.irisSwing = false; h.deadPuckTime = 0;
+  if (hk === h) say(toward > 0 ? 'Your serve.' : `${h.p2 || 'Iris'} serves.`, '');
 }
 function paddleHit(s, px, pz, pvx, pvz) {
   const dx = s.px - px, dz = s.pz - pz, d = Math.hypot(dx, dz), min = PUCK_R + PAD_R;
@@ -663,6 +661,15 @@ function tickHockey(h, dt) {
   const s = h.s, L2 = h.L / 2, W2 = h.W / 2;
   const guest = h.net?.role === 'guest';
   if (s.state === 'goal' && !guest) { s.wait -= dt; if (s.wait <= 0) hockeyServe(h, s.serveTo); }
+  if (!h.net && s.state === 'play') {
+    h.deadPuckTime = Math.hypot(s.vx, s.vz) < .12 ? (h.deadPuckTime || 0) + dt : 0;
+    if (h.deadPuckTime >= 5) {
+      // Restart a stalled solo rally from the center toward the player.
+      s.px = 0; s.pz = 0; s.vx = 1.45; s.vz = .32;
+      h.deadPuckTime = 0; h.irisSwing = false;
+      if (hk === h) say('Puck back in play.', '');
+    }
+  }
   const steps = Math.max(1, Math.ceil(dt / (1 / 240))), k = dt / steps;
   for (let i = 0; i < steps; i++) {
     // your paddle follows the pointer (fast), IRIS's paddle plays (slower, beatable)
@@ -671,7 +678,7 @@ function tickHockey(h, dt) {
     else {
       const defend = s.px > 0 || s.vx > .3;
       let tx = defend ? -L2 + .18 : Math.min(-PAD_R - .02, s.px - .06), tz = defend ? Math.max(-.22, Math.min(.22, s.pz * .6)) : s.pz;
-      if (s.state === 'play' && !defend && s.px < -.05 && Math.hypot(s.vx, s.vz) < 1.2) {
+      if (s.state === 'play' && !defend && s.px < 0 && Math.hypot(s.vx, s.vz) < 1.2) {
         // Get behind the puck, then follow through. Near the back rail, play it off the rail.
         const direction = s.px - .12 < -L2 + PAD_R ? -1 : 1;
         const setupX = s.px - direction * .12;
@@ -701,7 +708,7 @@ function tickHockey(h, dt) {
 }
 function hockeyGoal(h, who) {
   const s = h.s; if (s.state !== 'play') return;
-  s[who]++; s.state = s[who] === WIN_AT ? 'over' : 'goal'; s.wait = 1.2; s.serveTo = who === 'me' ? -1 : 1; s.vx = s.vz = 0;
+  s[who]++; s.state = s[who] >= h.winAt ? 'over' : 'goal'; s.wait = 1.2; s.serveTo = who === 'me' ? -1 : 1; s.vx = s.vz = 0;
   drawHockeyBoard(h);
   if (hk === h) hockeyScore(h, who);
 }
@@ -723,6 +730,7 @@ function hockeyHud() {
   dialog.querySelector('.a2-p1 b').textContent = String(s.me).padStart(2, '0');
   dialog.querySelector('.a2-p2 b').textContent = String(s.iris).padStart(2, '0');
   dialog.querySelector('.a2-p2 small').textContent = (hk.p2 || 'IRIS').toUpperCase();
+  dialog.querySelector('.a2-time b').textContent = hk.net?.role === 'guest' && !hk.net.ready ? '–' : hk.winAt;
   const next = dialog.querySelector('[data-new]');
   next.hidden = hk.s.state !== 'over';
   next.textContent = hk.net?.role === 'guest' ? 'Request rematch' : 'Rematch';
@@ -732,23 +740,28 @@ function resetHockey(h) {
   Object.assign(s, { me: 0, iris: 0, state: 'idle', px: 0, pz: 0, vx: 0, vz: 0, mx: h.L / 2 - .2, mz: 0, cx: -h.L / 2 + .2, cz: 0, tx: h.L / 2 - .2, tz: 0 });
   drawHockeyBoard(h); placeHockey(h); hockeyHud();
 }
-function startHockey(h) { resetHockey(h); hockeyServe(h, 1); say('Hit the puck into the far goal.', ''); }
+function startHockey(h) { resetHockey(h); hockeyServe(h, 1); }
 function pickHockeyOpponent(h, key, grant, role, name) {
   h.net = { key, grant, role, tx: -h.L / 2 + .2, tz: 0, ready: false, rematch: 0 };
   h.p2 = name || 'Player 2'; h.flip = role === 'guest';
-  handHuman(h.cpuHand, true); ctx.hideOpponent?.(key); resetHockey(h); if (h.flip) hockeyCam(h);
+  ctx.hideOpponent?.(key); resetHockey(h); if (h.flip) hockeyCam(h);
   dialog.querySelector('.hk-setup').hidden = true;
   say(`Waiting for ${h.p2} to open this table.`, '');
 }
 function openHockey(h) {
   if (dialog) { const d = dialog; const f = d.onclose; d.onclose = null; d.close(); f?.(); }
   css(); hk = h; ctx.leaveWalking();
+  h.winAt = DEFAULT_HOCKEY_TARGET;
   const office = ctx.office() || document.body;
   dialog = document.createElement('dialog'); dialog.id = 'iba-arcade2'; dialog.className = 'hockey'; dialog.setAttribute('aria-label', 'Air hockey');
   dialog.innerHTML = '<div class="a2-play" aria-hidden="true" style="cursor:none"></div>' +
-    '<div class="a2-board" role="status" aria-live="polite"><div class="a2-cell a2-p1"><small>YOU</small><b>00</b></div><div class="a2-cell a2-time"><small>FIRST TO</small><b>' + WIN_AT + '</b></div><div class="a2-cell a2-p2"><small>IRIS</small><b>00</b></div></div>' +
-    '<p class="a2-msg" role="status"></p><p class="a2-help">Move your blue paddle with the mouse or your finger. Hit the puck into the far goal.</p>' +
-    '<section class="hk-setup" aria-label="Choose your opponent"><h2>Air hockey</h2><p>First to 10 wins.</p><button type="button" data-iris>Play Iris</button> <button type="button" data-challenge>Challenge a user</button><form hidden><label for="hk-opponent">Active office users</label><select id="hk-opponent" required></select><button type="submit">Send challenge</button></form><p class="hk-notice" role="status"></p></section>' +
+    '<div class="a2-board" role="status" aria-live="polite"><div class="a2-cell a2-p1"><small>YOU</small><b>00</b></div><div class="a2-cell a2-time"><small>FIRST TO</small><b></b></div><div class="a2-cell a2-p2"><small>IRIS</small><b>00</b></div></div>' +
+    '<p class="a2-msg" role="status"></p>' +
+    '<section class="hk-setup" aria-label="Air hockey setup"><h2>Air hockey</h2>' +
+    '<div class="hk-demo" role="img" aria-label="Move the blue mallet with your pointer or finger to hit the puck into the far goal."><span class="hk-demo-pad opponent"></span><span class="hk-demo-pad"></span><span class="hk-demo-puck"></span><span class="hk-demo-cursor" aria-hidden="true">↖</span></div>' +
+    '<label class="hk-target">Points to win <select>' +
+    HOCKEY_TARGETS.map((points) => `<option value="${points}"${points === h.winAt ? ' selected' : ''}>${points}</option>`).join('') +
+    '</select></label><button type="button" data-iris>Play Iris</button> <button type="button" data-challenge>Challenge a user</button><form hidden><label for="hk-opponent">Active office users</label><select id="hk-opponent" required></select><button type="submit">Send challenge</button></form><p class="hk-notice" role="status"></p></section>' +
     '<div class="a2-bar"><button type="button" data-new hidden>Rematch</button><button type="button" data-close>Close</button></div>';
   office.append(dialog);
   const play = dialog.querySelector('.a2-play');
@@ -767,6 +780,7 @@ function openHockey(h) {
     if (!h.net || h.net.ready) startHockey(h);
   };
   const setup = dialog.querySelector('.hk-setup'), form = setup.querySelector('form'), select = form.querySelector('select'), notice = setup.querySelector('.hk-notice');
+  setup.querySelector('.hk-target select').onchange = (event) => { h.winAt = Number(event.target.value); hockeyHud(); };
   setup.querySelector('[data-iris]').onclick = () => { setup.hidden = true; ac()?.resume?.(); startHockey(h); };
   setup.querySelector('[data-challenge]').onclick = () => {
     const net = window.ibaOfficeNet;
@@ -784,10 +798,11 @@ function openHockey(h) {
     ac()?.resume?.(); pickHockeyOpponent(h, key, grant, 'host', select.selectedOptions[0].textContent);
   };
   dialog.querySelector('[data-close]').onclick = () => dialog.close();
-  dialog.onclose = () => { netLeave(h); h.myHand.visible = h.cpuHand.visible = false; dialog.remove(); dialog = null; hk = null; ctx.hideMe?.(false); ctx.camera.fov = h.savedFov || ctx.camera.fov; ctx.camera.updateProjectionMatrix(); if (h.savedMin != null) ctx.controls.minDistance = h.savedMin; };
+  const resize = () => hockeyCam(h);
+  dialog.onclose = () => { window.removeEventListener('resize', resize); clearTimeout(h.standT); netLeave(h); dialog.remove(); dialog = null; hk = null; ctx.hideMe?.(false); ctx.camera.fov = h.savedFov || ctx.camera.fov; ctx.camera.updateProjectionMatrix(); if (h.savedMin != null) ctx.controls.minDistance = h.savedMin; };
   h.savedFov = ctx.camera.fov; h.savedMin = ctx.controls.minDistance; ctx.controls.minDistance = .3;
-  ctx.camera.fov = innerWidth < innerHeight ? 75 : 55; ctx.camera.updateProjectionMatrix();
-  h.flip = false; placeHockey(h); hockeyCam(h); ctx.hideMe?.(true); h.myHand.visible = h.cpuHand.visible = true;
+  ctx.camera.fov = 60; ctx.camera.updateProjectionMatrix();
+  h.flip = false; placeHockey(h); hockeyCam(h); ctx.hideMe?.(true); window.addEventListener('resize', resize);
   resetHockey(h); dialog.showModal();
   const guest = window.ibaBasementVisit?.activeGuest();
   if (guest?.match && guest.table === hockeyTableKey(h)) pickHockeyOpponent(h, guest.host, guest, 'guest', guest.name);
@@ -823,15 +838,16 @@ function netIn(h, g) {
     s.px += (ax - s.px) * blend; s.pz += (az - s.pz) * blend;
     s.vx = -g.p[2]; s.vz = -g.p[3];
   }
-  if (Array.isArray(g.sc) && g.sc.length === 2 && g.sc.every((score) => Number.isInteger(score) && score >= 0 && score <= WIN_AT)) {
+  const target = HOCKEY_TARGETS.includes(g.win) ? g.win : DEFAULT_HOCKEY_TARGET;
+  if (Array.isArray(g.sc) && g.sc.length === 2 && g.sc.every((score) => Number.isInteger(score) && score >= 0 && score <= target)) {
     const [iris, me] = g.sc;
     const scored = me > s.me ? 'me' : iris > s.iris ? 'iris' : '';
-    const changed = me !== s.me || iris !== s.iris || g.st !== s.state;
+    const changed = me !== s.me || iris !== s.iris || g.st !== s.state || target !== h.winAt;
     const started = g.st === 'play' && s.state !== 'play';
-    s.me = me; s.iris = iris; s.state = g.st;
+    h.winAt = target; s.me = me; s.iris = iris; s.state = g.st;
     if (changed) { drawHockeyBoard(h); hockeyHud(); }
     if (scored) hockeyScore(h, scored);
-    else if (started) say('Hit the puck into the far goal.', '');
+    else if (started) say('Puck in play.', '');
   }
 }
 function netTick(h) {
@@ -863,7 +879,7 @@ function netTick(h) {
   netSent = now;
   const s = h.s;
   const g = { t: 'hk', sq: ++netSq, to: n.key, match: n.grant.match, role: n.role, m: [r3(s.mx), r3(s.mz)] };
-  if (n.role === 'host') { g.p = [r3(s.px), r3(s.pz), r3(s.vx), r3(s.vz)]; g.sc = [s.me, s.iris]; g.st = s.state; }
+  if (n.role === 'host') { g.p = [r3(s.px), r3(s.pz), r3(s.vx), r3(s.vz)]; g.sc = [s.me, s.iris]; g.st = s.state; g.win = h.winAt; }
   else g.rematch = n.rematch;
   net.set('g', g);
 }
@@ -871,7 +887,6 @@ function netLeave(h) {
   if (h.net) window.ibaOfficeNet?.set('g', null);
   ctx.hideOpponent?.(null);
   h.net = null; h.p2 = null; h.flip = false;
-  handHuman(h.cpuHand, false);
 }
 
 /* ---------------------------------------------------------------- public */

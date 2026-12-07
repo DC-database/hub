@@ -4946,7 +4946,11 @@ function scanBatchWorkflow(kind) {
         seen.add(key); return true;
       }).map((row) => ({ name: row.file, po: row.po, ref: row.no }));
     },
-    started: kind === 'inv' ? setStart : null
+    started: kind === 'inv' ? setStart : null,
+    saved: kind === 'srv' ? () => {
+      btTab = 'tasks'; paintBots(true);
+      Q('[data-bt="start-accounts-scans"]')?.focus();
+    } : null
   };
 }
 function openScanBatch(kind) {

@@ -283,7 +283,7 @@ function ask(hostKey, rec, grant) {
   const d = document.createElement('dialog'); d.id = 'iba-bv-ask'; d.setAttribute('aria-label', 'Basement invitation');
   d.innerHTML = '<div style="font-size:30px;margin:0">🕹️</div><p><b></b> invites you to the basement game room.</p><div><button type="button" class="yes">Join</button><button type="button" class="no">No thanks</button></div>';
   d.querySelector('b').textContent = first(rec.n);
-  if (grant.match) d.querySelector('p').lastChild.textContent = ' challenges you to air hockey. First to 10 wins. The main lift takes you down to the table. Basement access ends at 6:00 PM Qatar time.';
+  if (grant.match) d.querySelector('p').lastChild.textContent = ' challenges you to air hockey. The main lift takes you down to the table. Basement access ends at 6:00 PM Qatar time.';
   d.dataset.match = grant.match || '';
   d.querySelector('.yes').onclick = () => {
     d.remove(); visit.asking = null;

@@ -1,3 +1,9 @@
+18.0.0 patch 359 - 07-Dec-2026
+1. The private lift camera follows the platform down and through the passage before easing into the basement view. Click-to-walk cannot interrupt the ride.
+2. Scan reviews use the Office table styling. Confirming an SRV list closes the review and focuses Start on Sami’s Tasks card.
+3. Air hockey uses bigger mallets and a closer view, with both goals visible. Choose 3, 5, 7, 10, or 15 points to win. Solo play puts a stalled puck back in play after five seconds.
+4. The hockey setup shows a short paddle-and-puck demo that disappears when play begins.
+
 18.0.0 patch 358 - 07-Dec-2026
 1. Iris now follows through with the paddle and returns the puck after you score in air hockey.
 

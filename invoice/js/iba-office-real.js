@@ -3461,6 +3461,8 @@ function startLoftTrip(kind, destination) {
       { x, y, z: secretPassage.doorZ + .75, privateExit: true },
       { x, y, z: basementBounds.back + .7 }
     ] };
+    clearWalkingKeys();
+    controls.autoRotate = false;
     return;
   }
   if (kind === 'stairs' && from.floor !== 0 && from.floor !== 1) {
@@ -3511,6 +3513,10 @@ function stepLoftTrip(dt) {
   const distance = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
   let t;
   if (to.privateRide) {
+    if (!loftTrip.privateCamera && !walkingView) {
+      fly = null;
+      loftTrip.privateCamera = { eye: V(0, 0, 0), target: V(0, 0, 0) };
+    }
     to.elapsed = (to.elapsed || 0) + dt;
     t = Math.min(1, to.elapsed / 2.5);
     from.y = THREE.MathUtils.lerp(0, to.y, THREE.MathUtils.smoothstep(t, 0, 1));
@@ -3534,7 +3540,7 @@ function stepLoftTrip(dt) {
         } else {
           controls.autoRotate = false;
           goView('basement');
-          if (fly) fly.k = 1;
+          if (fly && loftTrip.kind !== 'private lift') fly.k = 1;
         }
       } else if (!walkingView && prior !== floor && (prior === -1 || prior === 2 || floor === 2)) {
         goView(floor === 2 ? 'rooftop' : 'all');
@@ -3663,7 +3669,7 @@ function walkRoute(x, z, goals, walkable = canWalkReal) {
 function startClickWalk(point, target) {
   if (LOFT) {
     const from = currentLoftPosition();
-    if (!from || loftTrip?.kind === 'lift' || loftTrip?.kind === 'stairs' || (!point && !target)) return false;
+    if (!from || (loftTrip && loftTrip.kind !== 'walk') || (!point && !target)) return false;
     const me = myRealAvatar();
     if (target && (target.kind === 'seat' || target.kind === 'toilet')) {
       const occupied = SEATP.find(s => s.s.xf === target.xf)?.by;
@@ -4907,10 +4913,17 @@ function frame(t, state) {
   if (!LOFT) stepIrwinDisplays(tAcc);
   for (let i = 0; i < people.length; i++) { const p = people[i]; if (p.pose !== 'walk' && p.pose !== 'stand' && p.root.visible && ((Math.floor(tAcc * 10) + i) % 3 === 0)) pose(p, p.pose, tAcc * .6 + i * 1.7); }
   if (robot) stepInformationRobot(tAcc);
-  if (walkingView) followMyAvatar(dt); else controls.update();
+  if (walkingView) followMyAvatar(dt);
+  else if (loftTrip?.privateCamera) {
+    const { x, y, z } = loftPosition, { eye, target } = loftTrip.privateCamera;
+    const blend = 1 - Math.exp(-5 * dt);
+    camera.position.lerp(eye.set(x - 1.4, y + 2.5, z + 2.9), blend);
+    controls.target.lerp(target.set(x, y + .8, z + .35), blend);
+    camera.lookAt(controls.target);
+  } else controls.update();
   if (LOFT) updateLoftCutaway(currentLoftPosition()?.floor);
   const inBasement = LOFT && loftBasementInView();
-  if (inBasement && !viewingBasementLastFrame && !walkingView) {
+  if (inBasement && !viewingBasementLastFrame && !walkingView && loftTrip?.kind !== 'private lift') {
     goView('basement');
     if (fly) {
       camera.position.copy(fly.c1);

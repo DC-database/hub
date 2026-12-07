@@ -87,9 +87,13 @@
     if (!primary()) return;
     if (current) { current.dialog.close(); current.dialog.remove(); }
     const dialog = document.createElement('dialog');
-    dialog.style.cssText = 'max-width:min(760px,92vw);max-height:80vh;padding:24px;border:0;border-radius:12px';
-    dialog.innerHTML = `<h2>${kind === 'srv' ? 'Sami · SRV Releases' : 'INV scan batch'}</h2><p>Confirm the file order, then press Start before scanning. The batch moves automatically when the count is correct and stable.</p><ol></ol><p role="status"></p><div class="iba-scan-actions"></div><button type="button" data-close>Close</button>`;
-    document.body.appendChild(dialog);
+    dialog.className = 'iba-off-box iba-scan-review';
+    dialog.setAttribute('aria-labelledby', 'iba-scan-review-title');
+    dialog.innerHTML = `<header><h3 id="iba-scan-review-title">${kind === 'srv' ? 'Sami · SRV Releases' : 'INV scan batch'}</h3><button type="button" data-close>Close</button></header>
+      <p>${kind === 'srv' ? 'Confirm this scan order, then press Start on Sami’s task card.' : 'Confirm the file order, then press Start before scanning.'}</p>
+      <div class="iba-scan-table"><table><thead><tr><th scope="col">Order</th><th scope="col">PO</th><th scope="col">Invoice</th><th scope="col">PDF filename</th></tr></thead><tbody></tbody></table></div>
+      <p role="status" class="iba-scan-status"></p><div class="iba-off-actions iba-scan-actions"></div>`;
+    (document.getElementById('iba-office') || document.body).appendChild(dialog);
     const ui = { kind, dialog, status: dialog.querySelector('[role="status"]'), actions: dialog.querySelector('.iba-scan-actions') };
     current = ui;
     dialog.querySelector('[data-close]').onclick = () => dialog.close();
@@ -107,18 +111,25 @@
     }
     function render() {
       const list = state?.rows || plan;
-      dialog.querySelector('ol').innerHTML = list.map((row) => `<li>${esc(row.name)} · PO ${esc(row.po)} · ${esc(row.ref)}</li>`).join('');
+      dialog.querySelector('tbody').innerHTML = list.map((row, index) => `<tr><td>${index + 1}</td><td><b>${esc(row.po)}</b></td><td>${esc(row.ref)}</td><td>${esc(row.name)}</td></tr>`).join('');
       ui.actions.replaceChildren();
       if (state?.id) {
         action('Cancel batch', async () => { await request(kind, 'cancel', { id: state.id }); save(kind, null); publishStatus(kind, null); notify(kind, ''); dialog.close(); });
       } else if (state) {
-        action('Start', async () => {
+        if (kind === 'inv') action('Start', async () => {
           state = await start(kind, workflow);
           render(); ui.status.textContent = `Ready to scan ${state.rows.length} PDFs in order.`;
         });
         action('Discard list', () => { save(kind, null); publishStatus(kind, null); state = null; plan = []; render(); plan = collect(workflow); render(); });
       } else if (plan.length) {
-        action('Confirm and save list', () => { state = { rows: plan }; save(kind, state); publishStatus(kind, { state: 'saved', expected: plan.length }); render(); ui.status.textContent = `${plan.length} PDFs expected. Press Start before scanning.`; });
+        action('Confirm and save list', () => {
+          const saved = { rows: plan };
+          save(kind, saved); state = saved;
+          publishStatus(kind, { state: 'saved', expected: plan.length });
+          if (kind === 'srv') { dialog.close(); workflow.saved?.(); return; }
+          render(); ui.status.textContent = `${plan.length} PDFs expected. Press Start before scanning.`;
+        });
+        ui.actions.lastElementChild.classList.add('iba-off-save');
       }
     }
     try { if (!state) plan = collect(workflow); render(); } catch (error) { ui.status.textContent = error.message; }
