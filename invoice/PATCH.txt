@@ -1,3 +1,8 @@
+18.0.0 patch 362 - 07-Dec-2026
+1. Clicking an office shows it from behind the desk, looking across the room to its own front door (every office with a door, both floors). Walls and glass between the camera and that office hide themselves, and you can zoom closer than before in this view. Overview / Home goes back to the whole floor.
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 361 - 07-Dec-2026
 1. Air hockey: the camera is straight above the table (no slant) and the table fills the free space. While you play, the command bar and the view buttons are hidden; they come back when you close the game or press Esc.
 2. Challenge a user lists everyone online in chat, not only people with the office open. A person whose office is closed gets a "challenges you to air hockey" card with Play / No thanks; Play opens the office and takes them down to the table.

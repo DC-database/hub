@@ -1436,7 +1436,8 @@ function loftDoor(a, b, y0, y1, at = .5, solid = false, glass = M.glass) {
 }
 function lplate(text, x, y, z, ry, w = 1.3) { return plaque(text, x, y, z, ry, w); }
 // p283 (martin): every room name sits centred over its own door, like the Toilets sign (out = which side faces the walkway)
-function doorPlate(text, door, ry, w = 1.1) { const o = .08, dx = Math.sin(ry) * o, dz = Math.cos(ry) * o; return plaque(text, door.mid[0] + dx, door.top + .38, door.mid[1] + dz, ry, w); }
+const loftDoorAt = new Map(); // p362: room name -> its door (camera faces it when the room is clicked)
+function doorPlate(text, door, ry, w = 1.1) { loftDoorAt.set(String(text).trim().toLowerCase(), { x: door.mid[0], z: door.mid[1], y: door.top }); const o = .08, dx = Math.sin(ry) * o, dz = Math.cos(ry) * o; return plaque(text, door.mid[0] + dx, door.top + .38, door.mid[1] + dz, ry, w); }
 // draw into a separate batch (roof / front facade groups that hide when zoomed in)
 function intoGroup(fn) { const prev = geometryBatches, mine = new Map(); geometryBatches = mine; try { fn(); } finally { geometryBatches = prev; } const g = new THREE.Group(); flushStatic(mine, g); scene.add(g); return g; }
 // p283 (martin): blinds only where a window belongs to a closed room (offices, meeting rooms, pantry...), never on the
@@ -3293,9 +3294,22 @@ function buildHallInlay() {
 
 /* ---------- camera views ---------- */
 const VIEWS = { all: { t: [0, 0, 1.5], c: null } };
-function roomView(r) { const k = r.cz > 8 ? -1 : 1, D = Math.max(6.5, Math.max(r.w, r.d) * .8); const ox = innerWidth > 1000 ? D * .5 : 0; /* p180: room shows left of the side panel */ const y = r.lv ? LMZ : 0; if (LOFT) { const kx = r.cx > 6 ? -1 : r.cx < -6 ? 1 : 0, kz = r.cz > 4 ? -1 : 1;
+function roomView(r) { const k = r.cz > 8 ? -1 : 1, D = Math.max(6.5, Math.max(r.w, r.d) * .8); const ox = innerWidth > 1000 ? D * .5 : 0; /* p180: room shows left of the side panel */ const y = r.lv ? LMZ : 0; if (LOFT) { const inside = loftRoomInside(r, y); if (inside) return inside; const kx = r.cx > 6 ? -1 : r.cx < -6 ? 1 : 0, kz = r.cz > 4 ? -1 : 1;
     if (!r.lv && (r.cz < LME || r.cx < LLW)) { const left = r.cx < LLW; return { t: [r.cx, 1.0, r.cz], c: left ? [-8.4, 2.9, r.cz + Math.min(3, r.d / 2 + 1)] : [r.cx + kx * 1.5, 3.0, r.cz + D * 1.5] }; } /* under the mezzanine: look in through the glass */ return { t: [r.cx, y + .6, r.cz], c: [r.cx + kx * D * .6, y + D * 1.25, r.cz + kz * D * .9] }; } return { t: [r.cx + ox, y + .6, r.cz], c: [r.cx + ox, y + D * 1.45, r.cz + k * D] }; }
+// p362 (martin): clicking an office shows it from the back, behind the desk, looking at its own front door
+function loftRoomInside(r, y) {
+  const door = loftDoorAt.get(String(r.name || '').trim().toLowerCase());
+  if (!door || !(r.w > 1.5 && r.d > 1.5)) return null;
+  // which wall the door is in; the camera stands at the middle of the opposite wall, high, behind the desk
+  const gaps = [[Math.abs(door.x - r.x0), 1, 0], [Math.abs(door.x - r.x1), -1, 0], [Math.abs(door.z - r.z0), 0, 1], [Math.abs(door.z - r.z1), 0, -1]].sort((p, q) => p[0] - q[0]);
+  const [, nx, nz] = gaps[0]; // from the door wall into the room
+  const depth = nx ? r.w : r.d;
+  const cx = r.cx + nx * (depth / 2 + 1.3), cz = r.cz + nz * (depth / 2 + 1.3); // just outside the back wall: the cutaway hides it
+  const tx = cx - nx * (depth * .55 + 1.3), tz = cz - nz * (depth * .55 + 1.3);
+  return { t: [tx, y + .3, tz], c: [cx, y + 3.3, cz], near: true };
+}
 let fly = null;
+let loftRoomFocus = false; // p362: an office view is on, so walls/glass are cut away toward that office, not toward my avatar
 let walkingView = false, snapWalkingView = false, overviewButton = null, walkingButton = null, overviewPanButton = null;
 let walkingHeading = null, touchWalkingPad = null;
 const walkingTurns = { w: 0, arrowup: 0, a: PI / 2, arrowleft: PI / 2,
@@ -3316,7 +3330,7 @@ function resetWalkingCamera() {
   walkingPanX = walkingPanY = 0;
   snapWalkingView = true;
 }
-function setWalkingView(on) {
+function setWalkingView(on) { if (on) loftRoomFocus = false;
   walkingView = on;
   if (touchWalkingPad) touchWalkingPad.hidden = !on;
   clearWalkingKeys();
@@ -3351,6 +3365,7 @@ function goView(key) {
   let v; if (key === 'basement' && loftBasementAllowed() && (floor === -1 || loftBasementInView())) v = { t: [innerWidth > 1000 ? 6 : 1,-2.6,-1.5], c: [innerWidth > 1000 ? 6 : 1,34,25] };
   else if (key === 'rooftop') v = { t: [0,loftStops[2].y,0], c: [10,loftStops[2].y+25,28] };
   else if (key === 'all') v = defaultView(); else if (key === 'info') v = LOFT ? { t: [loftInfoX, 1.4, loftInfoZ], c: [loftInfoX + 4.6, 3.8, loftInfoZ + 1.8] } : { t: [0, .6, HZ], c: [0, 8, HZ + 9] }; else v = roomView(roomById(key));
+  controls.minDistance = v.near ? 3 : 6; loftRoomFocus = !!v.near; // p362: the inside-the-office view sits closer than the usual zoom limit
   fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: V(...v.t), c1: V(...v.c), k: 0 };
 }
 function defaultView() { if (LOFT) { const ox = innerWidth > 1000 ? 4 : 0; return innerHeight > innerWidth * 1.1 ? { t: [0, 1, 0], c: [0, 34, 26] } : { t: [ox, 1, 0], c: [ox + 12, 34, 38] }; } const portrait = innerHeight > innerWidth * 1.1; const ox = innerWidth > 1000 ? 7.5 : 0; /* p180: side panel is on the right */ return portrait ? { t: [0, 0, 2], c: [0, 96, 54] } : { t: [ox, 0, 1.6], c: [ox, 62, 54] }; }
@@ -4827,7 +4842,7 @@ async function start(host, state, onP) {
 const loftSightRay = new THREE.Ray(), loftSightPoint = new THREE.Vector3(), loftSightTarget = new THREE.Vector3();
 function updateLoftCutaway(floor) {
   const position = currentLoftPosition();
-  const focus = position ? loftSightTarget.set(position.x, position.y + 1.25, position.z) : controls.target;
+  const focus = position && !loftRoomFocus ? loftSightTarget.set(position.x, position.y + 1.25, position.z) : controls.target;
   const eye = camera.position, distance = eye.distanceTo(focus);
   const close = distance < 10 && (floor === 0 || floor === 1);
   loftSightRay.origin.copy(eye);
