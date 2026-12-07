@@ -578,8 +578,12 @@ const HK_LOOK_KEY = 'iba-hockey-look-v1';
 function hkLook() { let v = {}; try { v = JSON.parse(localStorage.getItem(HK_LOOK_KEY) || '{}') || {}; } catch (_) {} return { table: HK_TABLES[v.table] ? v.table : 'White', puck: HK_PUCKS[v.puck] ? v.puck : 'Black' }; }
 function hkApplyLook(h, look = hkLook()) {
   if (h.setTop) h.setTop(...HK_TABLES[look.table]);
-  const [c, e, ring] = HK_PUCKS[look.puck], m = h.puck?.material;
-  if (m) { m.color.setHex(c); m.emissive.setHex(e); m.emissiveIntensity = e ? .6 : 0; m.roughness = look.puck === 'Black' ? .55 : .35; }
+  // p367 (martin): the puck must always stand out - a black puck on a dark table (or a puck the same colour as the table) turns glowing white
+  const dark = (hex) => { const n = parseInt(hex.slice(1), 16); return (.299 * (n >> 16) + .587 * (n >> 8 & 255) + .114 * (n & 255)) / 255 < .35; };
+  const clash = look.puck === look.table || look.puck === 'Black' && dark(HK_TABLES[look.table][0]) || look.puck === 'White' && !dark(HK_TABLES[look.table][0]);
+  const puck = clash ? (look.puck === 'White' ? 'Black' : 'White') : look.puck;
+  const [c, e0, ring] = HK_PUCKS[puck], e = clash && puck === 'White' ? 0x9fe8ff : e0, m = h.puck?.material;
+  if (m) { m.color.setHex(c); m.emissive.setHex(e); m.emissiveIntensity = e ? .6 : 0; m.roughness = puck === 'Black' ? .55 : .35; }
   h.puck?.children[0]?.material?.color.setHex(ring);
 }
 const DEFAULT_HOCKEY_TARGET = 10;
