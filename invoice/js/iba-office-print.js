@@ -199,6 +199,14 @@ async function findPdf(x) {
   const j = await helper('/find?name=' + encodeURIComponent(name + '.pdf') + '&prefix=' + encodeURIComponent(prefix));
   return { found: j.found || null, how: j.how || '', candidates: j.candidates || [], problem: j.found ? '' : (j.candidates && j.candidates.length ? 'No PDF with exactly this name. Pick the right one.' : 'No PDF with this name in DC Files\\INVOICE.') };
 }
+async function findSrvPdf(name) {
+  const expected = String(name || '').trim().replace(/\.pdf$/i, '') + '.pdf';
+  const result = await helper('/find?kind=srv&name=' + encodeURIComponent(expected));
+  return result.how === 'exact' && result.found ? result.found.split(/[\\/]/).pop() : null;
+}
+function scanBatch(body) {
+  return helper('/scan-batch', { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } });
+}
 
 // ---------------------------------------------------------------- the sticker (same look as design A)
 let libP = null;
@@ -590,6 +598,6 @@ async function printDailyPullOut(day, rows) {
   }
 }
 
-window.ibaOfficePrint = { VERSION, printDailyPullOut, scan, count, open, loadQueue, stampPage1, pdfLib, checkHelper, inHours, PRINTER, findPdf, list, resetRow, skipRow, helperState, printOne: (id) => { const x = Object.assign({ id }, Qd[id] || {}); return x.place === '' ? Promise.resolve(false) : printOne(x, x.place || 'M', false); } };
+window.ibaOfficePrint = { VERSION, printDailyPullOut, scan, count, open, loadQueue, stampPage1, pdfLib, checkHelper, inHours, PRINTER, findPdf, findSrvPdf, scanBatch, list, resetRow, skipRow, helperState, printOne: (id) => { const x = Object.assign({ id }, Qd[id] || {}); return x.place === '' ? Promise.resolve(false) : printOne(x, x.place || 'M', false); } };
 console.info('%cIBA Office Ready to Print ' + VERSION + ' loaded', 'color:#138A97;font-weight:700');
 })();

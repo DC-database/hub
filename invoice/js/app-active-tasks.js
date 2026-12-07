@@ -368,6 +368,7 @@ const WD_ACTIVE_EXACT_INVOICE_STATUS_MAP = {
     'for srv': 'For SRV',
     'on hold': 'On Hold',
     'in process': 'In Process',
+    'for accounts': 'For Accounts',
     'pending': 'Pending',
     'unresolved': 'Unresolved',
     'ipc application': 'IPC Application',

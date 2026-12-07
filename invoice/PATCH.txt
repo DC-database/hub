@@ -1,3 +1,9 @@
+18.0.0 patch 347 - 07-Dec-2026
+1. My Desk adds CEO Approval and For Accounts. For Accounts waits for the exact SRV PDF; NIL moves the same invoice straight to With Accounts.
+2. My Desk copies SRV names and copies the eight Under Review and With Accounts columns directly into Excel.
+3. My Desk saves ordered INV and SRV scan batches. The PC helper moves them automatically after the exact count stays stable, and the app alerts the operator to a count mismatch.
+Files: index.html, app.js, js/app-active-tasks.js, js/iba-office-boot.js, js/iba-office.js, js/iba-desk.js, js/iba-accounts-flow.js, js/iba-office-print.js, js/iba-scan-batches.js, PATCH.txt.
+
 18.0.0 patch 346 - 07-Dec-2026
 1. Super Admin can designate the office browser as primary in Ready to Print. A phone or home browser takes the secondary slot without displacing the primary.
 2. The primary main app runs Rafi's ESN queue with AI Office closed. After a successful ESN print it moves the eligible approved invoice to In Process with E. Ali (COO) in Attention. A failed handover retries without reprinting.

@@ -46,6 +46,7 @@
         ['srv', 'For SRV', (t) => /^for srv$/.test(norm(t.status))],
         ['srvdone', 'SRV Done', (t) => norm(t.status) === 'srv done'],
         ['proc', 'In Process', (t) => norm(t.status) === 'in process'],
+        ['foracc', 'For Accounts', (t) => norm(t.status) === 'for accounts'],
         ['other', 'Other tasks', () => true]
     ];
 
@@ -92,6 +93,18 @@
     // with Copy buttons, read from that one PO only (invoice_entries/PO + its Reception jobs), no big read.
     function invNoOf(t) { const f = fullOf(t) || {}; return String(t.invNumber || f.invNumber || t.ref || '').trim(); }
     function copyInvBtn(t) { const v = t.kind === 'invoice' ? invNoOf(t) : ''; return v ? '<button type="button" class="ibd-copy" data-copyinv="' + esc(v) + '" title="Copy the invoice no. (for the SRV)">Copy inv no.</button>' : ''; }
+    function copySrvBtn(t) {
+        const name = t.kind === 'invoice' && String(t.srvName || fullOf(t)?.srvName || '').trim();
+        return name ? '<button type="button" class="ibd-copy" data-copysrv="' + esc(name) + '">Copy SRV name</button>' : '';
+    }
+    function accountsBtns(t, i) {
+        if (!isSuper() || t.kind !== 'invoice' || !window.ibaAccountsFlow) return '';
+        const status = norm(t.status);
+        const button = (action, label) => `<button type="button" data-accounts="${action}" data-i="${i}">${label}</button>`;
+        let html = status === 'in process' ? button('ceo', 'CEO Approval') : '';
+        if (window.ibaAccountsFlow.canSend(status)) html += button('choose', 'For Accounts');
+        return html;
+    }
     function copyText(v, btn) {
         const done = () => { if (btn) { const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = o; }, 1200); } toast('Copied <b>' + esc(v) + '</b>'); };
         const old = () => { const a = document.createElement('textarea'); a.value = v; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (_) {} a.remove(); done(); };
@@ -152,7 +165,7 @@
             const q = esc(JSON.stringify({ key: t.key || '', po: t.po || '', ref: t.ref || '', kind: t.kind || '', status: t.status || '', vendor: t.vendor || '', at: t.at || 0 }));
             acts = '<button type="button" class="iba-ai-mini iba-ai-act is-srv" data-task-act="srv" data-task="' + q + '">SRV Done</button>' + acts;
         }
-        return '<li class="ibd-card" data-i="' + i + '">' + head(t) + '<div class="ibd-acts">' + pdfBtns(t, i) + copyInvBtn(t) + acts + '<button type="button" data-open="' + i + '">Open</button></div><div class="ibd-note"></div></li>';
+        return '<li class="ibd-card" data-i="' + i + '">' + head(t) + '<div class="ibd-acts">' + pdfBtns(t, i) + copyInvBtn(t) + copySrvBtn(t) + acts + accountsBtns(t, i) + '<button type="button" data-open="' + i + '">Open</button></div><div class="ibd-note"></div></li>';
     }
     function section(id, title, n, inner, foot, cls) {
         return '<section class="ibd-grp' + (cls ? ' ' + cls : '') + '" data-grp="' + id + '"><header><h3>' + title + '</h3><span class="ibd-n">' + n + '</span></header><ul>' + inner + '</ul>' + (foot || '') + '</section>';
@@ -195,7 +208,7 @@
         const n = (id) => { const c = (s.cabs || []).find((q) => q.id === id); return c ? c.n : 0; };
         const T = [['tray', 'Under Review · your tray'], ['me', 'For Approval'], ['md', 'CEO Approval'], ['acc', 'With Accounts'], ['rtp', 'Ready to Print']];
         return T.map(([id, l]) => '<button type="button" class="ibd-tile" data-cab="' + id + '"><b>' + n(id) + '</b><span>' + l + '</span></button>').join('') +
-            '<div class="ibd-tools"><button type="button" data-tool="csv">Download Under Review CSV</button><button type="button" data-tool="queue">Which POs to pull</button><button type="button" data-tool="pull">Open PO Pull Out</button></div>';
+            '<div class="ibd-tools"><button type="button" data-tool="csv">Copy Under Review CSV</button><button type="button" data-tool="accounts-csv">Copy With Accounts CSV</button><button type="button" data-tool="scan-inv">INV scan batch</button><button type="button" data-tool="scan-srv">SRV scan batch</button><button type="button" data-tool="queue">Which POs to pull</button><button type="button" data-tool="pull">Open PO Pull Out</button></div>';
     }
 
     function paint() {
@@ -284,6 +297,26 @@
         const b = e.target.closest('button'); if (!b || b.disabled) return;
         const d = b.dataset;
         if (d.copyinv) return copyText(d.copyinv, b);
+        if (d.copysrv) return copyText(d.copysrv, b);
+        if (d.accounts) {
+            const task = S.tasks[Number(d.i)], card = b.closest('.ibd-card');
+            if (!task || !card || !isSuper()) return;
+            if (d.accounts === 'choose') {
+                cardNote(card, `<button type="button" data-accounts="wait" data-i="${Number(d.i)}">Wait for SRV PDF</button> <button type="button" data-accounts="nil" data-i="${Number(d.i)}">NIL — no scan</button>`, 'ask');
+                return;
+            }
+            if (d.accounts === 'nil' && !confirm('No SRV scan is required. Move this invoice straight to With Accounts?')) return;
+            if (d.accounts === 'ceo' && !confirm('Send this invoice for CEO Approval?')) return;
+            b.disabled = true;
+            try {
+                const status = await window.ibaAccountsFlow.action({ ...task, ...(fullOf(task) || {}) }, d.accounts);
+                if (status === 'For Accounts') { task.status = status; paint(); }
+                else { S.tasks.splice(Number(d.i), 1); paint(); }
+                toast('Saved · ' + esc(status));
+                setTimeout(() => load(true), 1200);
+            } catch (error) { b.disabled = false; cardNote(card, esc(error.message), 'error'); }
+            return;
+        }
         if (d.d === 'close') return close();
         if (d.d === 'refresh') { S.done = {}; return load(true); }
         if (d.d === 'iris') {
@@ -292,7 +325,7 @@
         }
         if (d.d === 'office') { close(); if (window.ibaOfficeOpen) window.ibaOfficeOpen({ full: true }); return; }
         if (d.cab) { close(); if (window.ibaOfficeDesk) window.ibaOfficeDesk.openCab(d.cab); return; }
-        if (d.tool) { if (!window.ibaOfficeDesk) return; if (d.tool !== 'csv') close(); return window.ibaOfficeDesk.tool(d.tool); }
+        if (d.tool) { if (!window.ibaOfficeDesk) return; if (!['csv', 'accounts-csv'].includes(d.tool)) close(); return window.ibaOfficeDesk.tool(d.tool); }
         if (d.pdf) { const t = S.tasks[Number(d.i)]; if (!t || !window.ibaPdfPanel) return; const f = fullOf(t) || {};
             return window.ibaPdfPanel.open({ kind: d.pdf, name: d.pdf === 'INV' ? (t.invName || f.invName) : (t.srvName || f.srvName), po: t.po, site: t.site, invEntryID: t.invEntryID || f.invEntryID || '', title: d.pdf + ' · PO ' + t.po }); }
         if (d.open !== undefined) { const t = S.tasks[Number(d.open)]; if (!t || !window.ibaTaskActions) return; close(); if (window.ibaOffice && window.ibaOffice.close) try { window.ibaOffice.close(); } catch (_) {}

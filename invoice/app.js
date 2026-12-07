@@ -4406,6 +4406,7 @@ async function updateInvoiceTaskLookup(poNumber, invoiceKey, invoiceData, oldAtt
             approvalNote: invoiceData.approvalNote || '',
             last_approver: invoiceData.last_approver || '',
             esn: invoiceData.esn || '',
+            srvName: invoiceData.srvName || '',
 
             // 10.5.8: lightweight WorkDesk Dashboard sync fields. These let the
             // dashboard ask Firebase for only recently changed invoice tasks and

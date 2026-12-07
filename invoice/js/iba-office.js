@@ -2236,6 +2236,8 @@ window.ibaOfficeDesk = {
   openCab: (id) => { const c = CABS.find((q) => q.id === id); if (c) openCab(c); },
   tool: async (k) => { if (!isSuperNow() || GUEST) return;
     if (k === 'csv') return exportRinaCsv();
+    if (k === 'accounts-csv') return copyAccountsCsv();
+    if (k === 'scan-inv' || k === 'scan-srv') return openScanBatch(k.slice(5));
     if (k === 'queue') return checkWaitingPullOut();
     if (k === 'pull') { const file = window.ibaPoFile; if (file && file.openList) return file.openList({ host: root }); log('The PO Pull Out list is not loaded on this page.'); } }
 };
@@ -2277,7 +2279,7 @@ function officeCommandEntries() {
     ['Reassign returned entries', 'Review and confirm a new recipient.', value => 'reassign returned to ' + value, 'Recipient’s name'],
     ['Search all cabinets', 'Find a vendor, site, person, or PO.', value => 'find ' + value, 'Vendor, site, person, or PO'],
     ['Call a bot', 'Choose who to call to your office.', value => 'call ' + value, 'Bot', ['Rina','Sami','Rafi','Ana']],
-    ['Under Review CSV', 'Download the saved Under Review list.', 'under review csv'],
+    ['Under Review CSV', 'Copy the saved Under Review list for Excel.', 'under review csv'],
     ['Check PO pull-outs', 'Find POs waiting to be pulled.', 'which po do i need to pull']);
   return entries;
 }
@@ -4722,8 +4724,8 @@ function trayTsv() {
   return { n: keep.length, tsv: keep.map((r) => rinaCsvColumns(r).map(cell).join('\t')).join('\r\n') };
 }
 function rinaCsvColumns(r) { return [r.since, r.po, r.site, r.no, r.file, r.value, r.paid, r.status]; }
-function summaryRows(invoices, nameFor) {
-  const reached = (r) => { const f = G('ibaStatusReachedAt'); const t = typeof f === 'function' ? f(r, 'under review') : Number(r.statusChangedAt) || 0; return t || 0; };
+function summaryRows(invoices, nameFor, status = 'Under Review') {
+  const reached = (r) => { const f = G('ibaStatusReachedAt'); const t = typeof f === 'function' ? f(r, norm(status)) : Number(r.statusChangedAt) || 0; return t || 0; };
   const day = (t) => { if (!t) return ''; if (typeof window.ibaDay === 'function') return window.ibaDay(t); const d = new Date(t); return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }).replace(/ /g, '-'); };
   const clock = (t) => { try { return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Qatar', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(t)); } catch (_) { return ''; } };
   const num = (v) => { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return Number.isFinite(n) ? n : 0; };
@@ -4733,6 +4735,49 @@ function summaryRows(invoices, nameFor) {
   return list;
 }
 function rinaCsvKey() { return 'iba-office-under-review-csv:' + encodeURIComponent(meName()); }
+async function copyInvoiceCsv(data, status, fileHeader) {
+  if (!data.length) { log(`No ${esc(status)} rows are available to copy.`); return; }
+  const cell = (value, index) => {
+    const text = String(value ?? '').replace(/[\t\r\n]+/g, ' ').trim();
+    return index !== 5 && index !== 6 && /^[\s\uFEFF]*[=+\-@]/.test(text) ? "'" + text : text;
+  };
+  const header = [`${status} since`, 'PO', 'Site', 'Invoice number', fileHeader, 'Invoice value', 'Amount paid', 'Status'];
+  const text = [header, ...data].map((line) => line.map(cell).join('\t')).join('\r\n');
+  try { await navigator.clipboard.writeText(text); log(`Copied ${data.length} ${esc(status)} rows for Excel.`); }
+  catch (_) { log('Clipboard access was blocked. Use the Copy button in the active AI Office window.'); }
+}
+function copyAccountsCsv() {
+  const data = summaryRows(rows.filter((r) => norm(r.status) === 'with accounts'), (r) => String(r.srvName || ' ').trim() || ' ', 'With Accounts').map(rinaCsvColumns);
+  return copyInvoiceCsv(data, 'With Accounts', 'SRV name');
+}
+function openScanBatch(kind) {
+  if (!window.ibaSessionLock?.isPrimary()) { log('Start scan batches on the primary office PC.'); return; }
+  window.ibaScanBatches?.open(kind, {
+    collect: () => {
+      if (kind === 'inv') {
+        const snapshot = JSON.parse(localStorage.getItem(rinaCsvKey()) || 'null');
+        if (!snapshot || snapshot.at !== SET.savedAt || SET.savedAt <= SET.startedAt || !setSaved()) throw new Error('Review and save a new Under Review set first.');
+        return snapshot.rows.map((row) => ({ name: row[4], po: row[1], ref: row[3] }));
+      }
+      const waiting = rows.filter((row) => norm(row.status) === 'for accounts' && norm(row.srvName) !== 'nil');
+      if (waiting.some((row) => !String(row.srvName || '').trim())) throw new Error('A For Accounts invoice is missing its SRV name.');
+      const groups = new Map();
+      for (const row of waiting) {
+        const key = norm(String(row.srvName).replace(/\.pdf$/i, ''));
+        const group = norm(window.ibaSumNoteOf?.(row));
+        if (groups.has(key) && (!group || groups.get(key) !== group)) throw new Error(`Several unrelated invoices expect ${row.srvName}. Review the generated SRV names.`);
+        groups.set(key, group);
+      }
+      const seen = new Set();
+      return summaryRows(waiting, (row) => row.srvName, 'For Accounts').filter((row) => {
+        const key = norm(row.file.replace(/\.pdf$/i, ''));
+        if (seen.has(key)) return false;
+        seen.add(key); return true;
+      }).map((row) => ({ name: row.file, po: row.po, ref: row.no }));
+    },
+    started: kind === 'inv' ? setStart : null
+  });
+}
 function exportRinaCsv() {
   if (!isSuperNow()) return; // p175: Rina's sets are Irwin's only (guests have no Rina)
   let snapshot;
@@ -4757,20 +4802,7 @@ function exportRinaCsv() {
     return fields;
   });
   if (!data.length) { log('No saved Under Review set is available to export.'); return; }
-  const quote = (value, index) => {
-    let text = String(value == null ? '' : value);
-    if (index !== 5 && index !== 6 && /^[\s\uFEFF]*[=+\-@]/.test(text)) text = "'" + text;
-    return '"' + text.replace(/"/g, '""') + '"';
-  };
-  const header = ['Under Review since', 'PO', 'Site', 'Invoice number', 'Invoice name', 'Invoice value', 'Amount paid', 'Status'];
-  const csv = [header].concat(data).map((line) => line.map(quote).join(',')).join('\r\n');
-  const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url; link.download = 'under-review.csv';
-  document.body.appendChild(link); link.click(); link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  log(useSnapshot ? `Downloaded ${data.length} saved Under Review rows.`
-    : `Downloaded ${data.length} available set rows. This older set was reconstructed and some fields may be missing.`);
+  return copyInvoiceCsv(data, 'Under Review', 'Invoice name');
 }
 async function traySave() {
   if (!tray) return;
@@ -5460,7 +5492,7 @@ function openPersonDesk(p, active = false) {
   if (!p.me || !isSuperNow()) return;
   const tools = document.createElement('div');
   tools.className = 'iba-off-trayhead';
-  tools.innerHTML = '<b>Under Review tools</b><button type="button" class="iba-off-sm" data-desk-tool="csv">Download Under Review CSV</button><button type="button" class="iba-off-sm" data-desk-tool="queue">Add Waiting POs to Pull Out</button><button type="button" class="iba-off-sm" data-desk-tool="open">Open PO Pull Out</button>';
+  tools.innerHTML = '<b>Under Review tools</b><button type="button" class="iba-off-sm" data-desk-tool="csv">Copy Under Review CSV</button><button type="button" class="iba-off-sm" data-desk-tool="queue">Add Waiting POs to Pull Out</button><button type="button" class="iba-off-sm" data-desk-tool="open">Open PO Pull Out</button>';
   tools.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-desk-tool]');
     if (!button || !isSuperNow() || root.hidden) return;
