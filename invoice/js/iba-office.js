@@ -700,8 +700,8 @@ function liveStart() {
   const d = window.ibaChatDb, k = liveMyKey(); if (!d || !k || liveRef || liveOff) return;
   liveRef = d.ref(LIVE_ROOT); liveMine = d.ref(LIVE_ROOT + '/' + k);
   try { liveMine.onDisconnect().remove(); } catch (_) {}
-  const up = (snap) => { if (snap.key === k) return; const v = snap.val(); if (!v || typeof v.x !== 'number') return; liveRecs[snap.key] = v; liveSeen[snap.key] = Date.now(); liveApply(snap.key); };
-  const rm = (snap) => { delete liveRecs[snap.key]; delete liveSeen[snap.key]; liveApply(snap.key); };
+  const up = (snap) => { if (snap.key === k) return; const v = snap.val(); if (!v || typeof v.x !== 'number') return; liveRecs[snap.key] = v; liveSeen[snap.key] = Date.now(); liveApply(snap.key); liveEmit(snap.key, v); };
+  const rm = (snap) => { delete liveRecs[snap.key]; delete liveSeen[snap.key]; liveApply(snap.key); liveEmit(snap.key, null); };
   const bad = (e) => { console.warn('Office live: no access to office_live in the chat database (Firebase rules)', e); liveOff = true; liveStop(); };
   try { liveRef.on('child_added', up, bad); liveRef.on('child_changed', up, bad); liveRef.on('child_removed', rm, bad); } catch (e) { bad(e); return; }
   liveLast = { x: -99, y: -99, at: 0, w: -1, h: -1 }; liveSend(performance.now());
@@ -711,6 +711,21 @@ function liveStop() {
   try { if (liveMine) { liveMine.onDisconnect().cancel(); liveMine.remove(); } } catch (_) {}
   liveRef = null; liveMine = null; const keys = Object.keys(liveRecs); liveRecs = {}; liveSeen = {}; keys.forEach(liveApply);
 }
+// p351 (martin): basement invite + 2-player air hockey ride on the same live record. Extra fields (inv = who Irwin
+// invited, bg = the host I visit, g = my game state) are kept in liveExtra so the whole-record set() below keeps them;
+// g changes often (10 a second while a 2-player game is open), so it is written as its own child.
+let liveExtra = {}, liveForce = false;
+function liveEmit(key, rec) { try { window.dispatchEvent(new CustomEvent('iba-office-live', { detail: { key, rec } })); } catch (_) {} }
+window.ibaOfficeNet = {
+  key: () => liveMyKey(),
+  name: () => meName(),
+  recs: () => liveRecs,
+  set(field, val) {
+    if (val == null) delete liveExtra[field]; else liveExtra[field] = val;
+    if (field === 'g') { try { if (liveMine) liveMine.child('g').set(val == null ? null : val).catch(() => {}); } catch (_) {} }
+    else liveForce = true;
+  }
+};
 // my own position: sent when I moved (max 4 a second) or as a heartbeat every 25 s
 let liveClosedOff = false;
 function liveSend(t) {
@@ -725,7 +740,7 @@ function liveSend(t) {
   const loftChanged = !!loft !== !!lastLoft || !!loft && !!lastLoft &&
     (loft.walking !== lastLoft.walking || t - liveLast.at > 500 &&
       Math.hypot(loft.x - lastLoft.x, loft.y - lastLoft.y, loft.z - lastLoft.z) > .06);
-  const due = loftChanged || t - liveLast.at > 25000 || hid !== liveLast.h || look !== liveLast.l || seatId !== liveLast.s || (!walk && liveLast.w === 1) || (dist > .12 && t - liveLast.at > 500) /* p250d: max 2 a second (half the chat database download) */;
+  const due = liveForce || loftChanged || t - liveLast.at > 25000 || hid !== liveLast.h || look !== liveLast.l || seatId !== liveLast.s || (!walk && liveLast.w === 1) || (dist > .12 && t - liveLast.at > 500) /* p250d: max 2 a second (half the chat database download) */;
   if (!due) return;
   liveLast = { x: me.x, y: me.y, at: t, w: walk, h: hid, l: look, s: seatId, loft };
   const rec = { n: meName(), x: Math.round(me.x * 100) / 100, y: Math.round(me.y * 100) / 100, w: walk, h: hid, at: firebase.database.ServerValue.TIMESTAMP };
@@ -738,7 +753,13 @@ function liveSend(t) {
   }
   if (seatId) rec.s = seatId; // p253: the chair / sofa I sit on, so everyone sees me sitting there
   if (look) rec.l = look; // p251: my realistic look, so everyone sees the one I picked
-  liveMine.set(rec).catch((e) => { console.warn('Office live: could not send my position', e); });
+  Object.assign(rec, liveExtra); liveForce = false;
+  const extras = Object.keys(liveExtra);
+  liveMine.set(rec).catch((e) => {
+    console.warn('Office live: could not send my position', e);
+    // p351: if the database rules refuse the extra invite / game fields, still send the position without them
+    if (extras.length && liveMine) { const plain = { ...rec }; extras.forEach((f) => delete plain[f]); liveMine.set(plain).catch(() => {}); }
+  });
 }
 function liveFind(k, r) { const n = norm(r && r.n); return staff.find((p) => !p.me && liveKeyOf(p.key) === k) || (n ? staff.find((p) => !p.me && norm(p.full || p.name) === n) : null); }
 function liveApply(k) {

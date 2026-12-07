@@ -1115,9 +1115,11 @@ const loftStops = {
   2: { name: 'Rooftop garden', button: 'R', y: LHT + .22, entrance: -1 }
 };
 function loftLevelOfY(y) { return y < -.25 ? -1 : y >= LHT - .1 ? 2 : y >= LMZ - .1 ? 1 : 0; }
+function loftOwner() { return isSuper() && !window.ibaTestAs; }
 function loftBasementAllowed() {
   // The authenticated owner can enter even while the avatar roster is still loading.
-  return isSuper() && !window.ibaTestAs;
+  // p351: a person Irwin invited may visit the game room (main lift only; the private lift + passage stay his).
+  return loftOwner() || !!window.ibaBasementGuest;
 }
 function loftCanAccess(floor) { return !!loftStops[floor] && (floor !== -1 || (!!basementRoom && loftBasementAllowed())); }
 function loftLiftLanding(floor) {
@@ -1146,7 +1148,12 @@ const BASEMENT_DEFAULT = [
   { id: 'table1', type: 'coffee-table', x: 5.1, z: 3.5, r: 0 },
   { id: 'bean1', type: 'beanbag-orange', x: 7.4, z: 3.3, r: -.75 }, { id: 'bean2', type: 'beanbag-teal', x: 7.5, z: 4.65, r: -1.3 },
   { id: 'vend1', type: 'vending-drinks', x: 11.95, z: 2.4, r: -PI / 2 }, { id: 'vend2', type: 'vending-snacks', x: 11.95, z: 3.68, r: -PI / 2 },
-  { id: 'juke', type: 'jukebox', x: -.46, z: 3.85, r: -PI / 2 }
+  { id: 'juke', type: 'jukebox', x: -.46, z: 3.85, r: -PI / 2 },
+  // p351 (martin's arcade photos): a row of retro cabinets on the front wall + air hockey in the middle
+  { id: 'cab1', type: 'retro-1', x: -9.2, z: 6.45, r: PI }, { id: 'cab2', type: 'retro-2', x: -8.4, z: 6.45, r: PI },
+  { id: 'cab3', type: 'retro-3', x: -7.6, z: 6.45, r: PI }, { id: 'cab4', type: 'retro-4', x: -6.8, z: 6.45, r: PI },
+  { id: 'cab5', type: 'retro-5', x: -6.0, z: 6.45, r: PI }, { id: 'cab6', type: 'retro-6', x: -5.2, z: 6.45, r: PI },
+  { id: 'hockey1', type: 'air-hockey', x: -4.6, z: 3.2, r: 0 }
 ];
 function basementPoolTable(xf) {
   const felt = std({ color: 0x16683f, roughness: .95 });
@@ -1167,7 +1174,78 @@ function basementPingPong(xf) {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) xf.box(.05, .72, .05, M.metalDark, sx * 1.2, 0, sz * .65);
   xf.box(.16, .015, .15, std({ color: 0xc8262c }), -.9, .765, .3); xf.box(.16, .015, .15, std({ color: 0x111111 }), .9, .765, -.3);
 }
+// p351: retro upright arcade cabinets (our own made-up games, no real brands), lit marquee + glowing screen
+const RETRO_GAMES = [
+  { name: 'NEON DRIFT', side: 0x1d1a6b, art: '#ff3fd8', sky: '#120a3a', fg: '#3ff0ff' },
+  { name: 'STAR PILOT', side: 0x0f1d3d, art: '#ffcf3f', sky: '#050b24', fg: '#ff7a2f' },
+  { name: 'ROBO BRAWL', side: 0x5a1010, art: '#ff5a1f', sky: '#1c0a0a', fg: '#ffe066' },
+  { name: 'GALAXY RUN', side: 0x103b2a, art: '#5dff9e', sky: '#04140e', fg: '#7fe7ff' },
+  { name: 'IRIS QUEST', side: 0x2a0f4a, art: '#c79bff', sky: '#0c0620', fg: '#ff5fd2' },
+  { name: 'TURBO KART', side: 0x5c3a06, art: '#ffb020', sky: '#1a1004', fg: '#ff3f6c' }
+];
+function retroCabinet(xf, k) {
+  const g = RETRO_GAMES[k % RETRO_GAMES.length];
+  const body = std({ color: g.side, roughness: .55 }), black = M.blackPlastic || std({ color: 0x111111, roughness: .6 });
+  const marquee = cnv(512, 128, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#111'); gr.addColorStop(1, '#2a2a2a'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+    c.font = 'italic 900 64px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = g.art; c.shadowBlur = 24; c.fillStyle = g.art; c.fillText(g.name, w / 2, h / 2 + 4); c.shadowBlur = 0; c.lineWidth = 2; c.strokeStyle = '#fff8'; c.strokeText(g.name, w / 2, h / 2 + 4); });
+  const screen = cnv(256, 200, (c, w, h) => { c.fillStyle = g.sky; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 60; i++) { c.fillStyle = '#fff'; c.globalAlpha = .3 + (i % 5) / 7; c.fillRect((i * 53) % w, (i * 37) % (h * .6), 2, 2); } c.globalAlpha = 1;
+    c.fillStyle = g.fg; for (let i = 0; i < 8; i++) c.fillRect(20 + i * 28, 40 + (i % 3) * 18, 16, 10); // pixel enemies
+    c.fillStyle = g.art; c.fillRect(w / 2 - 12, h - 46, 24, 14); c.fillRect(w / 2 - 3, h - 56, 6, 10); // pixel ship
+    c.fillStyle = '#fff'; c.font = 'bold 16px monospace'; c.fillText('1UP  0' + (1200 + k * 350), 10, 20); });
+  const art = cnv(256, 512, (c, w, h) => { c.fillStyle = '#' + g.side.toString(16).padStart(6, '0'); c.fillRect(0, 0, w, h); c.strokeStyle = g.art; c.lineWidth = 10;
+    for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(-20, 120 + i * 70); c.quadraticCurveTo(w / 2, 60 + i * 70, w + 20, 160 + i * 70); c.stroke(); } });
+  const mq = new THREE.MeshBasicMaterial({ map: tex(marquee), toneMapped: false }), scr = new THREE.MeshBasicMaterial({ map: tex(screen), toneMapped: false });
+  const sideArt = std({ map: tex(art), roughness: .5 });
+  loftObstacle(xf, .72, .8);
+  // body: base, slanted screen, marquee box; side panels with art
+  xf.box(.68, .95, .72, body, 0, 0, -.02);
+  xf.box(.68, .9, .46, body, 0, .95, -.15);
+  xf.box(.68, .26, .52, body, 0, 1.85, -.1);
+  for (const sx of [-1, 1]) xf.at(sx * .345, 0, 0, sx * PI / 2).geo(new THREE.PlaneGeometry(.8, 2.1).translate(0, 1.05, 0), sideArt);
+  xf.at(0, 1.98, .165).geo(new THREE.PlaneGeometry(.62, .16), mq);
+  xf.at(0, 1.38, .09).rot(-.22, 0, 0).geo(new THREE.PlaneGeometry(.5, .4), scr);
+  xf.box(.66, .06, .3, black, 0, .95, .26); // control panel
+  xf.cyl(.012, .012, .08, M.chrome || black, -.14, 1.01, .28, 8); addG(new THREE.SphereGeometry(.028, 12, 8), std({ color: 0xd62828, roughness: .3 }), xf.at(-.14, 1.1, .28).m);
+  [[.02, 0xffcf3f], [.1, 0x3ff0ff], [.18, 0xff3fd8]].forEach(([x, c]) => xf.cyl(.024, .024, .02, new THREE.MeshBasicMaterial({ color: c, toneMapped: false }), x, 1.01, .29, 12));
+  xf.box(.2, .12, .02, black, 0, .45, .35); xf.box(.05, .02, .025, new THREE.MeshBasicMaterial({ color: 0xff2a2a, toneMapped: false }), -.04, .5, .36); // coin door
+}
+// p351: air hockey table (static parts here; puck, paddles and the game in js/iba-office-arcade.js)
+function airHockeyTable(xf, y, group) {
+  const L = 2.2, Wd = 1.2, H = .8;
+  loftObstacle(xf, L + .2, Wd + .2);
+  const top = cnv(1024, 560, (c, w, h) => { c.fillStyle = '#e9f3fb'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#c9dbe8'; for (let x = 12; x < w; x += 22) for (let z = 12; z < h; z += 22) c.fillRect(x, z, 2.5, 2.5); // air holes
+    c.strokeStyle = '#d6264a'; c.lineWidth = 8; c.beginPath(); c.moveTo(w / 2, 0); c.lineTo(w / 2, h); c.stroke();
+    c.beginPath(); c.arc(w / 2, h / 2, 90, 0, 7); c.stroke();
+    c.strokeStyle = '#1f5fd6'; for (const x of [w * .28, w * .72]) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }
+    for (const [x, d] of [[0, 1], [w, -1]]) { c.beginPath(); c.arc(x, h / 2, 130, d > 0 ? -PI / 2 : PI / 2, d > 0 ? PI / 2 : PI * 1.5); c.stroke(); } });
+  const surf = std({ map: tex(top), roughness: .25, metalness: .05 });
+  const rail = std({ color: 0x15161c, roughness: .4 });
+  const neonA = new THREE.MeshBasicMaterial({ color: 0x3ff0ff, toneMapped: false }), neonB = new THREE.MeshBasicMaterial({ color: 0xff3fd8, toneMapped: false });
+  xf.box(L + .1, .55, Wd + .1, std({ color: 0x1b1d2a, roughness: .5 }), 0, .2, 0, .02);
+  xf.at(0, H, 0).geo(new THREE.PlaneGeometry(L, Wd).rotateX(-PI / 2), surf);
+  for (const sz of [-1, 1]) { xf.box(L + .14, .09, .07, rail, 0, H - .02, sz * (Wd / 2 + .035)); xf.box(L + .14, .015, .02, sz < 0 ? neonA : neonB, 0, H + .07, sz * (Wd / 2 + .04)); }
+  for (const sx of [-1, 1]) { // end rails with a goal slot in the middle
+    for (const sz of [-1, 1]) xf.box(.07, .09, .38, rail, sx * (L / 2 + .035), H - .02, sz * .41);
+    xf.box(.05, .02, .3, sx < 0 ? neonA : neonB, sx * (L / 2 + .05), H - .06, 0);
+  }
+  xf.box(L, .03, .05, neonA, 0, .2, Wd / 2 + .055); xf.box(L, .03, .05, neonB, 0, .2, -Wd / 2 - .055); // under-glow
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) xf.box(.1, .22, .1, rail, sx * (L / 2 - .1), 0, sz * (Wd / 2 - .1));
+  // score display on a post at the side
+  const hockey = { kind: 'hockey', room: group, origin: V(0, y, 0), L, W: Wd, H };
+  const hit = new THREE.Mesh(new THREE.BoxGeometry(L + .3, 1.1, Wd + .3), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.position.set(0, y + .55, 0); hit.userData.arcade = hockey; loftArcadeHits.push(hit); scene.add(hit);
+  window.ibaOfficeArcade?.attachHockey?.(hockey, arcadeCtx());
+}
 const BASEMENT_CATALOG = {
+  'air-hockey': { label: 'Air hockey', build: (xf, y, g) => airHockeyTable(xf, y, g) },
+  'retro-1': { label: 'Arcade cabinet: Neon Drift', build: (xf) => retroCabinet(xf, 0) },
+  'retro-2': { label: 'Arcade cabinet: Star Pilot', build: (xf) => retroCabinet(xf, 1) },
+  'retro-3': { label: 'Arcade cabinet: Robo Brawl', build: (xf) => retroCabinet(xf, 2) },
+  'retro-4': { label: 'Arcade cabinet: Galaxy Run', build: (xf) => retroCabinet(xf, 3) },
+  'retro-5': { label: 'Arcade cabinet: IRIS Quest', build: (xf) => retroCabinet(xf, 4) },
+  'retro-6': { label: 'Arcade cabinet: Turbo Kart', build: (xf) => retroCabinet(xf, 5) },
   'hoops-red': { label: 'Basketball machine (red)', build: (xf, y, g) => loftHoops(0, 0, 0xc8262c, y, g) },
   'hoops-blue': { label: 'Basketball machine (blue)', build: (xf, y, g) => loftHoops(0, 0, 0x2456b8, y, g) },
   'sofa-blue': { label: 'Sofa, blue (3 seats)', build: (xf) => sofa(xf, 3.2, M.fabricBlue) },
@@ -1188,6 +1266,33 @@ const BASEMENT_CATALOG = {
   'plant': { label: 'Plant', build: (xf) => { plant(xf, 1.4); loftObstacle(xf, .5, .5); } },
   'shelf': { label: 'Shelf', build: (xf) => { shelf(xf, 1.2, 2.0, .38); loftObstacle(xf, 1.2, .38); } }
 };
+// p351: space carpet like a real arcade (dark purple nebula, neon planets, rings and stars), glows a little under blacklight
+let basementCarpetMat = null;
+function basementSpaceCarpet() {
+  if (basementCarpetMat) return basementCarpetMat;
+  let seed = 7; const rr = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const c = cnv(1024, 1024, (g, w, h) => {
+    g.fillStyle = '#0b0820'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 26; i++) { // nebula clouds
+      const x = rr() * w, yy = rr() * h, r = 90 + rr() * 170, col = ['#5b2aa8', '#3a1f8f', '#7a2fb5', '#2a3fa8'][i % 4];
+      for (const [dx, dy] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) { const gr = g.createRadialGradient(x + dx, yy + dy, 0, x + dx, yy + dy, r); gr.addColorStop(0, col + 'cc'); gr.addColorStop(1, col + '00'); g.fillStyle = gr; g.fillRect(x + dx - r, yy + dy - r, r * 2, r * 2); }
+    }
+    for (let i = 0; i < 2600; i++) { g.fillStyle = ['#ffffff', '#9fd9ff', '#ffd36b', '#c79bff'][i % 4]; g.globalAlpha = .35 + rr() * .6; g.fillRect(rr() * w, rr() * h, 1.6 + rr() * 1.6, 1.6 + rr() * 1.6); }
+    g.globalAlpha = 1;
+    const star = (x, yy, r, col) => { g.strokeStyle = col; g.lineWidth = 3; g.beginPath(); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 4; g.moveTo(x - Math.cos(a) * r, yy - Math.sin(a) * r); g.lineTo(x + Math.cos(a) * r, yy + Math.sin(a) * r); } g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, yy, r / 5, 0, 7); g.fill(); };
+    for (let i = 0; i < 34; i++) star(rr() * w, rr() * h, 8 + rr() * 16, ['#ffcf3f', '#ff7a2f', '#7fe7ff', '#ff5fd2'][i % 4]);
+    for (let i = 0; i < 30; i++) { // planets
+      const x = 40 + rr() * (w - 80), yy = 40 + rr() * (h - 80), r = 10 + rr() * 18, col = ['#ff5a1f', '#ff8a2a', '#ffcf3f', '#ff3f6c'][i % 4];
+      const gr = g.createRadialGradient(x - r / 3, yy - r / 3, 1, x, yy, r); gr.addColorStop(0, '#ffe2a8'); gr.addColorStop(.5, col); gr.addColorStop(1, '#8a1f0a');
+      g.fillStyle = gr; g.beginPath(); g.arc(x, yy, r, 0, 7); g.fill();
+      if (i % 3 === 0) { g.strokeStyle = '#a8c8ff'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, yy, r * 2, r * .55, -.35, 0, 7); g.stroke(); }
+    }
+  });
+  const map = tex(c, 1); map.repeat.set(10, 10); // the floor box is ~28 m wide: one tile every ~2.8 m
+  const glow = tex(c, 1); glow.repeat.set(10, 10);
+  basementCarpetMat = std({ map, emissiveMap: glow, emissive: 0xffffff, emissiveIntensity: .1, roughness: .97, envMapIntensity: .2 });
+  return basementCarpetMat;
+}
 const basementPieces = new Map();
 function basementBuild(item) {
   const def = BASEMENT_CATALOG[item.type];
@@ -1273,7 +1378,7 @@ function recordLoftWall(a, b, y) { loftWalls.push({ a, b, level: y >= LMZ - .05 
 // a box from its centre-bottom on any floor (y = bottom)
 function privateLiftFloorRects(x0, z0, x1, z1) {
   const { x, z, half } = privateLift;
-  if (!loftBasementAllowed() || x - half <= x0 || x + half >= x1 || z - half <= z0 || z + half >= z1) {
+  if (!loftOwner() || x - half <= x0 || x + half >= x1 || z - half <= z0 || z + half >= z1) {
     return [[x0, x1, z0, z1]];
   }
   return [[x0, x - half, z0, z1], [x + half, x1, z0, z1],
@@ -1743,11 +1848,14 @@ function shootArcade(cabinet, aim, power) {
   arcadeUpdateHud(cabinet, 'Ball in the air');
 }
 // js/iba-office-arcade.js: real ball physics, 4 balls in the tray, push to shoot, digital scoreboard (old code = fallback)
+let arcadeHideMe = false;
 function arcadeCtx() {
   return { THREE, camera, controls, cnv, tex,
     flyTo(t, c) { fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: t.clone(), c1: c.clone(), k: 0 }; },
     leaveWalking() { clearWalkingKeys(); if (walkingView) setWalkingView(false); },
     office: () => document.getElementById('iba-office'),
+    canvasRect: () => canvas.getBoundingClientRect(),
+    hideMe(on) { arcadeHideMe = !!on; },
     inBasement: () => loftBasementAllowed() && currentLoftPosition()?.floor === -1 };
 }
 // basement build mode (js/iba-office-basement.js)
@@ -1760,7 +1868,10 @@ function basementApi() {
     defaults: () => BASEMENT_DEFAULT.map((i) => ({ ...i })),
     inBasement: () => loftBasementAllowed() && currentLoftPosition()?.floor === -1 && !loftTrip,
     overview: () => { if (walkingView) setWalkingView(false); goView('basement'); },
-    busy: () => !!(arcadeDialog?.open || document.getElementById('iba-arcade2')?.open) };
+    busy: () => !!(arcadeDialog?.open || document.getElementById('iba-arcade2')?.open),
+    owner: loftOwner, floor: () => currentLoftPosition()?.floor, travelling: () => !!loftTrip,
+    arrive: () => { if (currentLoftPosition()?.floor !== -1 && !loftTrip && loftCanAccess(-1)) startLoftTrip('lift', -1); },
+    leave: () => { if (currentLoftPosition()?.floor === -1 && !loftTrip) startLoftTrip('lift', 0); } };
 }
 function arcadeTick(dt) {
   if (window.ibaOfficeArcade?.tick) window.ibaOfficeArcade.tick(dt);
@@ -2007,12 +2118,14 @@ function furnishLoft() {
     const y = loftStops[-1].y;
     const { left, right, back, front } = basementBounds;
     const { left: passage, back: rear, doorZ } = secretPassage;
-    const wall = std({ color: 0x30394a, roughness: .82 });
+    const wall = std({ color: 0x241338, roughness: .85 }); // p351 (martin's arcade photos): dark purple arcade walls
+    const space = basementSpaceCarpet();
+    const neonPink = new THREE.MeshBasicMaterial({ color: 0xff3fd8, toneMapped: false }), neonCyan = new THREE.MeshBasicMaterial({ color: 0x3ff0ff, toneMapped: false });
     intoGroup(() => {
       for (const [x0, x1, z0, z1] of [[left,right,back,front], [passage,right,rear,back],
         [mainLiftPocket.left,mainLiftPocket.right,mainLiftPocket.back,back]]) {
         lbox(x1 - x0, .18, z1 - z0, M.loftTile, (x0 + x1) / 2, y - .18, (z0 + z1) / 2);
-        lbox(x1 - x0, .006, z1 - z0, M.loftCarpet, (x0 + x1) / 2, y + .005, (z0 + z1) / 2);
+        lbox(x1 - x0, .006, z1 - z0, space, (x0 + x1) / 2, y + .005, (z0 + z1) / 2);
       }
       for (const [w, d, x, z, facesCamera] of [
         [mainLiftPocket.left-left,.17,(left+mainLiftPocket.left)/2,back,camera => camera.z <= back],
@@ -2024,11 +2137,16 @@ function furnishLoft() {
         [.17,back-rear,passage,(back+rear)/2,camera => camera.x <= passage],
         [right-passage,.17,(right+passage)/2,rear,camera => camera.z <= rear]
       ]) {
-        const group = intoGroup(() => lbox(w, 2.75, d, wall, x, y, z));
+        const group = intoGroup(() => {
+          lbox(w, 2.75, d, wall, x, y, z);
+          // neon LED strips: pink along the top, cyan along the skirting (both faces, the wall can be seen from either side)
+          lbox(w + (w > d ? 0 : .04), .035, d + (d > w ? 0 : .04), neonPink, x, y + 2.55, z);
+          lbox(w + (w > d ? 0 : .04), .03, d + (d > w ? 0 : .04), neonCyan, x, y + .09, z);
+        });
         basementWalls.push({ group, facesCamera });
       }
       for (const x of [-9, -3, 3, 9]) for (const z of [0, 4]) {
-        const light = new THREE.PointLight(0xc5e5ff, 22, 7, 1.6);
+        const light = new THREE.PointLight((x + z) % 2 ? 0xa98bff : 0x8fb4ff, 15, 7.5, 1.6); // blacklight blue-violet
         light.position.set(x, y + 2.65, z);
         scene.add(light);
       }
@@ -2125,7 +2243,7 @@ function furnishLoft() {
   // p284 (martin's diagram): desk at the back facing the door, Irwin between desk and a long drawer on the back wall,
   // 2 guest chairs in front, plant + printer in the corner by the toilets wall, IRIS in the back window corner,
   // 3-seat sofa along the door wall, the 2 robot displays along the window
-  if (loftBasementAllowed()) {
+  if (loftOwner()) {
     const { x, z } = privateLift;
     privateLift.platform = intoGroup(() => {
       lbox(1.21, .065, 1.21, M.oakFloor, x, -.053, z);
@@ -3263,7 +3381,7 @@ function loftCanWalk(x, z, floor) {
   if (floor === -1) {
     const { left, right, back, front } = basementBounds;
     const inGameRoom = x >= left + .25 && x <= right - .25 && z >= back + .25 && z <= front - .25;
-    const inPassage = x >= secretPassage.left + .25 && x <= right - .25 &&
+    const inPassage = loftOwner() && x >= secretPassage.left + .25 && x <= right - .25 &&
       z >= secretPassage.doorZ + .25 && z <= back + .25;
     if (!inGameRoom && !inPassage) return false;
   }
@@ -3293,7 +3411,7 @@ function routeLoft(from, x, z, floor) {
   return walkRoute(from.x, from.z, [[x, z]], (wx, wz) => loftCanWalk(wx, wz, floor));
 }
 function openPrivateLift() {
-  if (currentLoftPosition()?.floor !== 0 || !loftBasementAllowed() || loftTrip) return;
+  if (currentLoftPosition()?.floor !== 0 || !loftOwner() || loftTrip) return;
   showFixtureActions(['Take private lift to basement'], () => startLoftTrip('private lift'));
 }
 function openLoftLift() {
@@ -3324,7 +3442,7 @@ function startLoftTrip(kind, destination) {
   if (!from || loftTrip) return;
   if (kind === 'lift' && destination == null) return openLoftLift();
   if (kind === 'private lift') {
-    if (from.floor !== 0 || !loftBasementAllowed() || !privateLift.platform) return;
+    if (from.floor !== 0 || !loftOwner() || !privateLift.platform) return;
     const { x, z } = privateLift;
     const path = routeLoft(from, x, z, 0);
     if (!path) { window.ibaOfficeLog?.('No clear route to the private lift.'); return; }
@@ -3948,7 +4066,7 @@ function stepPeople(dt, movingByKeyboard) {
       }
     }
     const remoteLoft = LOFT && !ap.me && ap.live?.v === 'loft' && [ap.live.lx, ap.live.ly, ap.live.lz].every(Number.isFinite) &&
-      Math.abs(ap.live.lx) <= LX1 && Math.abs(ap.live.lz) <= LZ1 && ap.live.ly >= 0 && ap.live.ly <= loftStops[2].y ? ap.live : null;
+      Math.abs(ap.live.lx) <= LX1 && Math.abs(ap.live.lz) <= LZ1 && ap.live.ly >= (basementRoom && loftBasementAllowed() ? loftStops[-1].y - .1 : 0) && ap.live.ly <= loftStops[2].y ? ap.live : null;
     const walking = LOFT ? (ap.me ? loftWalking : !!remoteLoft?.lw) : (ap.me && movingByKeyboard) || !!(ap.path && ap.path.length), atRest = (LOFT && !(ap.path && ap.path.length) && !(ap.me && loftPosition)) || !walking && Math.abs(ap.x - Math.round(ap.x)) < .06 && Math.abs(ap.y - Math.round(ap.y)) < .06;
     const chair = LOFT ? !(ap.me && loftPosition) && !remoteLoft : atRest && (G.chairs || []).some((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y) && !c.hidden);
     if (chair && !ap.carry) {
@@ -4309,7 +4427,7 @@ function buildRoomLabels() {
   ROOMLAB.forEach((l) => l.d.remove()); ROOMLAB.length = 0;
   const back = {}; Object.keys(ROOMMAP).forEach((k) => (back[ROOMMAP[k]] = k));
   for (const r of ROOMS) { if (r.hide) continue; const ar = (G.rooms || []).find((q) => q.id === back[r.id]); const d = document.createElement('div'); d.className = 'lab'; d.textContent = LOFT || r.id === 'spare' ? r.name : ar?.name || r.chip || r.name; labelsEl.appendChild(d); ROOMLAB.push({ d, pos: V(r.cx, (r.lv ? LMZ : 0) + 3.1, r.cz), id: back[r.id] }); }
-  if (LOFT && privateLift.platform && loftBasementAllowed()) {
+  if (LOFT && privateLift.platform && loftOwner()) {
     const hatch = document.createElement('button');
     hatch.type = 'button';
     hatch.className = 'lab iba-real-info';
@@ -4351,7 +4469,7 @@ function updateLabs() {
   const put = (d, v) => { if ((LOFT && (viewingFloor === -1 ? v.y >= -.15 : v.y < -.15)) || (viewingFloor === 2 && v.y < LHT) || (upOnly && v.y < LMZ - .4)) { d.hidden = true; return false; } v.project(camera); if (v.z > 1 || v.x < -1.2 || v.x > 1.2 || v.y < -1.2 || v.y > 1.2) { d.hidden = true; return false; } d.hidden = false; d.style.left = ((v.x + 1) / 2 * w) + 'px'; d.style.top = ((1 - v.y) / 2 * h) + 'px'; return true; };
   for (const l of ROOMLAB) {
     const avatar = l.privateHatch && currentLoftPosition();
-    if (l.privateHatch && (!loftBasementAllowed() || avatar?.floor !== 0 ||
+    if (l.privateHatch && (!loftOwner() || avatar?.floor !== 0 ||
         Math.hypot(avatar.x - privateLift.x, avatar.z - privateLift.z) > 4 || loftTrip)) {
       l.d.hidden = true;
     } else put(l.d, _w.copy(l.pos));
@@ -4720,6 +4838,7 @@ function frame(t, state) {
   const manual = walkingView && stepWalkingKeys(dt);
   if (LOFT && !manual) stepLoftTrip(dt);
   stepPeople(dt, manual || (!LOFT && stepClickWalk(dt))); stepCabs(); liveNumbers(tAcc);
+  if (arcadeHideMe) { const a = ACT.get(myRealAvatar()); if (a) { a.p.root.visible = false; a.lab.hidden = true; } } // p351: your own body would block the game view
   if (todPick === 'now' && tAcc > nowCheck) { nowCheck = tAcc + 60; const k = todNowDoha(); if (k !== todKey) setTod(k); }
   cuteTick(tAcc); wowTick(dt, tAcc); todTick(dt); rbTick(dt); jukeTick(dt, tAcc); arcadeTick(dt);
   irisOrb.position.y = IRIS_POSITION.y + Math.sin(tAcc * 1.2) * .035;
@@ -4803,7 +4922,7 @@ function frame(t, state) {
   } else composer.render();
   updateLabs();
 }
-return { loftLive: () => LOFT && loftPosition && loftPosition.floor !== -1 && loftTrip?.floor !== -1 ? { x: loftPosition.x, y: loftPosition.y, z: loftPosition.z, walking: loftWalking } : null, dispose: () => { if (arcadeDialog?.open) arcadeDialog.close(); if (loftFloorDialog?.open) loftFloorDialog.close(); try { RB.mixers.clear(); renderer.dispose(); renderer.forceContextLoss?.(); } catch (_) {} canvas.remove(); labelsEl.remove(); }, loft: LOFT, sitAt: (x, z) => { const me = myRealAvatar(); let best = null, bd = 1e9; for (const t of interactionTargets) { if (t.kind !== 'seat') continue; const w = t.xf.world(0, 0, 0), d = (w.x - x) ** 2 + (w.z - z) ** 2; if (d < bd) { bd = d; best = t; } } if (!me || !best) return null; const w = best.xf.world(0, 0, .6); me.x = w.x - .5 + BX; me.y = w.z - .5 + BZ; me.path = []; interaction = { me, target: best, until: tAcc + 9999 }; return [w.x, w.z]; }, cam: (t, c) => { fly = null; controls.target.set(...t); camera.position.set(...c); controls.update(); }, rbInfo: () => people.filter((p) => p.rb).map((p) => [p.name, p.rb, p.rbCur, +p.root.position.x.toFixed(2), +p.root.position.z.toFixed(2)]), dbg: () => [...ACT.entries()].slice(0, 40).map(([ap, a]) => [ap.name, ap.room, ap.x, ap.y, a.mode, a.seat && a.seat.room, (G.chairs || []).filter((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y)).length, (ap.path || []).length]), start, frame, resize, openRealBuild, closeRealBuild, blocksRealFurniture, profilePortrait, editProfile, canvas, labels: labelsEl, goView: (k, now) => { goView(k); if (now && fly) fly.k = .999; }, exitWalkingView: () => { if (walkingView) setWalkingView(false); }, fps: () => FPS, setQuality, quality: () => quality, rebuildNames: () => { buildRoomLabels(); }, setTod: (k) => { todPick = k; setTod(k === 'now' ? todNowDoha() : k, true); todUI(); } };
+return { loftLive: () => LOFT && loftPosition && (loftPosition.floor !== -1 && loftTrip?.floor !== -1 || !!window.ibaBasementVisit?.sharing?.()) ? { x: loftPosition.x, y: loftPosition.y, z: loftPosition.z, walking: loftWalking } : null, dispose: () => { if (arcadeDialog?.open) arcadeDialog.close(); if (loftFloorDialog?.open) loftFloorDialog.close(); try { RB.mixers.clear(); renderer.dispose(); renderer.forceContextLoss?.(); } catch (_) {} canvas.remove(); labelsEl.remove(); }, loft: LOFT, sitAt: (x, z) => { const me = myRealAvatar(); let best = null, bd = 1e9; for (const t of interactionTargets) { if (t.kind !== 'seat') continue; const w = t.xf.world(0, 0, 0), d = (w.x - x) ** 2 + (w.z - z) ** 2; if (d < bd) { bd = d; best = t; } } if (!me || !best) return null; const w = best.xf.world(0, 0, .6); me.x = w.x - .5 + BX; me.y = w.z - .5 + BZ; me.path = []; interaction = { me, target: best, until: tAcc + 9999 }; return [w.x, w.z]; }, cam: (t, c) => { fly = null; controls.target.set(...t); camera.position.set(...c); controls.update(); }, rbInfo: () => people.filter((p) => p.rb).map((p) => [p.name, p.rb, p.rbCur, +p.root.position.x.toFixed(2), +p.root.position.z.toFixed(2)]), dbg: () => [...ACT.entries()].slice(0, 40).map(([ap, a]) => [ap.name, ap.room, ap.x, ap.y, a.mode, a.seat && a.seat.room, (G.chairs || []).filter((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y)).length, (ap.path || []).length]), start, frame, resize, openRealBuild, closeRealBuild, blocksRealFurniture, profilePortrait, editProfile, canvas, labels: labelsEl, goView: (k, now) => { goView(k); if (now && fly) fly.k = .999; }, exitWalkingView: () => { if (walkingView) setWalkingView(false); }, fps: () => FPS, setQuality, quality: () => quality, rebuildNames: () => { buildRoomLabels(); }, setTod: (k) => { todPick = k; setTod(k === 'now' ? todNowDoha() : k, true); todUI(); } };
 }
 
 // ---------------------------------------------------------------- switch between the realistic office and the classic drawing
@@ -4955,6 +5074,7 @@ const CSS = `
 // ---------------------------------------------------------------- p276: Office settings > View (Realistic = old office, Loft = new)
 const VIEW_KEY = 'iba-office-view-v1';
 function loftWanted() {
+  if (window.ibaBasementGuest) return true; // p351: invited to the basement game room = loft view for the visit
   if (isSuper() && !window.ibaTestAs) {
     try {
       const view = localStorage.getItem(VIEW_KEY);
@@ -5068,5 +5188,5 @@ try { localStorage.removeItem('iba-office-real-v1'); } catch (_) {}
 function restart() { try { api?.dispose?.(); } catch (_) {} host?.remove(); host = null; msg = null; shown = false; api = null; loading = null; ready = false; failed = false; const r = rootEl(); r?.classList.remove('iba-real'); r?.querySelectorAll('.iba-real-panel-tab').forEach((t) => t.remove()); const s = window.ibaOffice3DState && window.ibaOffice3DState(); if (s) begin(s); }
 let ready = false; function loading_pending() { return !ready; }
 const _begin = begin; begin = function (s) { _begin(s); if (loading && !loading.__r) { loading.__r = 1; loading.then(() => { ready = true; }); } };
-window.ibaOfficeReal = { on() { try { localStorage.removeItem('iba-office-real-v1'); } catch (_) {} if (failed) { host?.remove(); host = null; msg = null; shown = false; api = null; loading = null; ready = false; failed = false; } const s = window.ibaOffice3DState && window.ibaOffice3DState(); if (s && !api) begin(s); }, off() { try { localStorage.setItem('iba-office-real-v1', 'off'); } catch (_) {} setShown(false); }, api: () => api, profilePortrait: () => api?.profilePortrait(), editProfile: (who) => { if (shown) api?.editProfile(who); }, view: () => (loftWanted() ? 'loft' : 'realistic'), setView(v) { if (!isSuper()) return; try { localStorage.removeItem('iba-office-real-v1'); localStorage.setItem(VIEW_KEY, v === 'loft' ? 'loft' : 'realistic'); } catch (_) {} restart(); }, quality: () => api?.quality(), setQuality(mode) { if (isSuper()) api?.setQuality(mode); } };
+window.ibaOfficeReal = { visit() { restart(); }, on() { try { localStorage.removeItem('iba-office-real-v1'); } catch (_) {} if (failed) { host?.remove(); host = null; msg = null; shown = false; api = null; loading = null; ready = false; failed = false; } const s = window.ibaOffice3DState && window.ibaOffice3DState(); if (s && !api) begin(s); }, off() { try { localStorage.setItem('iba-office-real-v1', 'off'); } catch (_) {} setShown(false); }, api: () => api, profilePortrait: () => api?.profilePortrait(), editProfile: (who) => { if (shown) api?.editProfile(who); }, view: () => (loftWanted() ? 'loft' : 'realistic'), setView(v) { if (!isSuper()) return; try { localStorage.removeItem('iba-office-real-v1'); localStorage.setItem(VIEW_KEY, v === 'loft' ? 'loft' : 'realistic'); } catch (_) {} restart(); }, quality: () => api?.quality(), setQuality(mode) { if (isSuper()) api?.setQuality(mode); } };
 })();

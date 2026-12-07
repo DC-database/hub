@@ -176,7 +176,7 @@ setInterval(() => {
   const office = host(), make = window.ibaOfficeBasementApi;
   const show = !!(office && !office.hidden && make && !state.active);
   let inside = false;
-  if (show) { try { const a = make(); inside = a.inBasement() && !a.busy(); } catch (_) {} }
+  if (show) { try { const a = make(); inside = a.inBasement() && !a.busy() && (!a.owner || a.owner()); } catch (_) {} }
   if (!openBtn && inside) {
     css();
     openBtn = document.createElement('button'); openBtn.type = 'button'; openBtn.id = 'iba-bb-open';
@@ -187,4 +187,135 @@ setInterval(() => {
 }, 600);
 
 window.ibaBasementBuild = Object.assign(state, { open, close });
+
+/* ================================================================ p351 (martin): "it should be invited to come in basement"
+   Irwin, in the basement, presses Invite and picks a person who has the office open. They get "Irwin invites you to the
+   basement game room. Join / No thanks". Join = the loft view for the visit, they ride the main lift down and both see
+   each other live there (air hockey: 2 players, js/iba-office-arcade.js). The private lift and passage stay Irwin's.
+   Invites ride on the live record (window.ibaOfficeNet, js/iba-office.js): Irwin's inv = { key: 1 }, the guest's bg = host. */
+const VCSS = `
+#iba-bv-open{position:absolute;right:16px;bottom:160px;z-index:30;min-height:40px;padding:6px 16px;border-radius:10px;border:1px solid #ff3fd8;background:#1d1024e6;color:#ffc2f3;font:700 13px system-ui;cursor:pointer;box-shadow:0 6px 18px #0006}
+#iba-bv-open[hidden],#iba-bv-leave[hidden]{display:none}
+#iba-bv-leave{position:absolute;right:16px;bottom:110px;z-index:30;min-height:40px;padding:6px 16px;border-radius:10px;border:1px solid #c9a95c;background:#1b1a14e6;color:#f1d993;font:700 13px system-ui;cursor:pointer}
+#iba-bv{position:absolute;right:16px;bottom:210px;z-index:31;width:300px;max-height:60vh;overflow:auto;padding:12px;border-radius:14px;background:#140c1cf0;border:1px solid #6b3d7a;color:#f2e8f6;font:500 13px/1.4 system-ui;box-shadow:0 10px 30px #0008}
+#iba-bv h3{margin:0 0 4px;font:800 15px system-ui;color:#ffc2f3}
+#iba-bv p{margin:0 0 8px;color:#c7b2d0;font-size:12px}
+#iba-bv ul{list-style:none;margin:0;padding:0}
+#iba-bv li{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #ffffff14}
+#iba-bv li span{flex:1;min-width:0}
+#iba-bv li em{display:block;font-style:normal;font-size:11px;color:#a993b3}
+#iba-bv button,#iba-bv-ask button{min-height:34px;border:1px solid #7a4a8a;border-radius:8px;background:#2a1636;color:inherit;font:inherit;padding:4px 12px;cursor:pointer}
+#iba-bv button.on{background:#5a1f55;border-color:#ff3fd8}
+#iba-bv-ask{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:2147483000;width:min(380px,92vw);padding:16px;border-radius:16px;background:#140c1cf5;border:1px solid #ff3fd8;color:#f2e8f6;font:500 14px/1.45 system-ui;box-shadow:0 0 0 1px #3ff0ff55,0 18px 40px #000a;text-align:center}
+#iba-bv-ask b{color:#ffc2f3}
+#iba-bv-ask div{display:flex;gap:8px;justify-content:center;margin-top:12px}
+#iba-bv-ask .yes{background:#2c6b56;border-color:#5ec79f;font-weight:700}
+`;
+const visit = { invited: {}, guestOf: null, declined: {}, asking: null };
+const net = () => window.ibaOfficeNet;
+function vcss() { if (document.getElementById('iba-bv-css')) return; const st = document.createElement('style'); st.id = 'iba-bv-css'; st.textContent = VCSS; document.head.append(st); }
+function first(n) { return String(n || 'Someone').split(/\s+/)[0]; }
+function fresh(r) { return r && typeof r.x === 'number'; }
+window.ibaBasementVisit = {
+  // my basement position is sent live only while a visit is on (Irwin with an invite out, or the guest)
+  sharing: () => !!visit.guestOf || Object.keys(visit.invited).length > 0,
+  state: visit
+};
+// ---- Irwin's side
+function sendInvites() { const keys = Object.keys(visit.invited); net()?.set('inv', keys.length ? Object.fromEntries(keys.map((k) => [k, 1])) : null); }
+let vPanel = null, vBtn = null;
+function drawPanel() {
+  if (!vPanel) return;
+  const recs = net()?.recs() || {}, mine = net()?.key();
+  const keys = Object.keys(recs).filter((k) => k !== mine && fresh(recs[k]));
+  Object.keys(visit.invited).forEach((k) => { if (!keys.includes(k)) keys.push(k); });
+  const sig = keys.map((k) => [k, recs[k]?.n, recs[k]?.bg, (recs[k]?.ly ?? 0) < -.3, !!visit.invited[k]].join('|')).join(';');
+  if (sig === vPanel.dataset.sig) return; // redraw only when something changed (a click must not land on a removed button)
+  vPanel.dataset.sig = sig;
+  const ul = vPanel.querySelector('ul'); ul.textContent = '';
+  if (!keys.length) { const li = document.createElement('li'); li.textContent = 'Nobody else has the office open right now.'; ul.append(li); }
+  for (const k of keys) {
+    const r = recs[k], li = document.createElement('li'), sp = document.createElement('span'), b = document.createElement('button');
+    sp.textContent = r?.n || visit.invited[k] || k;
+    const em = document.createElement('em');
+    em.textContent = !r ? 'Left the office' : r.bg === mine ? (r.ly < -.3 ? 'In the basement' : 'On the way down') : visit.invited[k] ? 'Invited, waiting…' : 'In the office';
+    sp.append(em);
+    b.type = 'button'; b.textContent = visit.invited[k] ? (r?.bg === mine ? 'End visit' : 'Cancel') : 'Invite';
+    b.className = visit.invited[k] ? 'on' : '';
+    b.onclick = () => { if (visit.invited[k]) delete visit.invited[k]; else visit.invited[k] = r?.n || k; sendInvites(); drawPanel(); };
+    li.append(sp, b); ul.append(li);
+  }
+}
+function togglePanel() {
+  if (vPanel) { vPanel.remove(); vPanel = null; return; }
+  vcss();
+  vPanel = document.createElement('section'); vPanel.id = 'iba-bv'; vPanel.setAttribute('aria-label', 'Invite to the basement');
+  vPanel.innerHTML = '<h3>Invite to the game room</h3><p>They get a message and come down by the main lift. Your private lift stays yours. Play air hockey together: both open the table.</p><ul></ul><div style="margin-top:8px;text-align:right"><button type="button" data-x>Close</button></div>';
+  vPanel.querySelector('[data-x]').onclick = togglePanel;
+  (host() || document.body).append(vPanel); drawPanel();
+}
+// ---- the guest's side
+function ask(hostKey, rec) {
+  if (visit.asking) return;
+  vcss();
+  const d = document.createElement('div'); d.id = 'iba-bv-ask'; d.setAttribute('role', 'alertdialog');
+  d.innerHTML = '<div style="font-size:30px;margin:0">🕹️</div><p><b></b> invites you to the basement game room.</p><div><button type="button" class="yes">Join</button><button type="button" class="no">No thanks</button></div>';
+  d.querySelector('b').textContent = first(rec.n);
+  d.querySelector('.yes').onclick = () => { d.remove(); visit.asking = null; join(hostKey, rec.n); };
+  d.querySelector('.no').onclick = () => { d.remove(); visit.asking = null; visit.declined[hostKey] = 1; };
+  document.body.append(d); visit.asking = d;
+  try { window.ibaOfficeOpen?.(); } catch (_) {}
+}
+function join(hostKey, name) {
+  visit.guestOf = hostKey;
+  window.ibaBasementGuest = { host: hostKey, name: String(name || '') };
+  net()?.set('bg', hostKey);
+  window.ibaOfficeReal?.visit?.();
+  let tries = 0;
+  const go = setInterval(() => {
+    const make = window.ibaOfficeBasementApi; tries++;
+    if (tries > 120 || !visit.guestOf) { clearInterval(go); return; }
+    try { const a = make && make(); if (a && a.room && a.floor() != null) { clearInterval(go); a.arrive(); } } catch (_) {}
+  }, 500);
+}
+function leave(why) {
+  if (!visit.guestOf) return;
+  const was = visit.guestOf;
+  visit.guestOf = null; visit.declined[was] = 1;
+  window.ibaBasementGuest = null;
+  net()?.set('bg', null); net()?.set('g', null);
+  document.getElementById('iba-arcade2')?.close?.();
+  if (why) window.ibaOfficeLog?.(why);
+  window.ibaOfficeReal?.visit?.();
+}
+window.addEventListener('iba-office-live', (e) => {
+  const { key, rec } = e.detail || {}, mine = net()?.key(); if (!key || !mine) return;
+  const invitesMe = !!(rec && rec.inv && rec.inv[mine]);
+  if (visit.guestOf === key && !invitesMe) { leave(rec ? first(rec.n) + ' ended the basement visit.' : 'The basement visit ended (the host left the office).'); return; }
+  if (!invitesMe) { delete visit.declined[key]; if (visit.asking && visit.asking.dataset.host === key) { visit.asking.remove(); visit.asking = null; } return; }
+  if (!visit.guestOf && !visit.declined[key] && !window.ibaBasementBuild?.active) { ask(key, rec); if (visit.asking) visit.asking.dataset.host = key; }
+  if (vPanel) drawPanel();
+});
+// a guest whose host's record went quiet (no heartbeat for 70 s) also ends the visit
+let vLeaveBtn = null;
+setInterval(() => {
+  const office = host(), make = window.ibaOfficeBasementApi;
+  let a = null; try { a = office && !office.hidden && make ? make() : null; } catch (_) {}
+  const owner = !!(a && a.owner && a.owner()), inside = !!(a && a.inBasement() && !a.busy());
+  // Irwin: Invite button in the basement
+  if (owner && inside && !state.active) {
+    if (!vBtn) { vcss(); vBtn = document.createElement('button'); vBtn.type = 'button'; vBtn.id = 'iba-bv-open'; vBtn.onclick = togglePanel; }
+    const n = Object.keys(visit.invited).length; vBtn.textContent = n ? '👋 Invite (' + n + ')' : '👋 Invite';
+    if (vBtn.parentElement !== office) office.append(vBtn); vBtn.hidden = false;
+  } else { if (vBtn) vBtn.hidden = true; if (vPanel && !(owner && inside)) togglePanel(); }
+  if (vPanel) drawPanel();
+  // the guest: Leave basement button; also the build button is Irwin's only
+  if (openBtn && a && !owner) openBtn.hidden = true;
+  if (visit.guestOf) {
+    const recs = net()?.recs() || {};
+    if (!recs[visit.guestOf]) { leave('The basement visit ended (the host left the office).'); return; }
+    if (!vLeaveBtn) { vcss(); vLeaveBtn = document.createElement('button'); vLeaveBtn.type = 'button'; vLeaveBtn.id = 'iba-bv-leave'; vLeaveBtn.textContent = '⬆ Leave basement'; vLeaveBtn.onclick = () => leave('You left the basement.'); }
+    if (office && vLeaveBtn.parentElement !== office) office.append(vLeaveBtn); vLeaveBtn.hidden = !office || office.hidden;
+  } else if (vLeaveBtn) vLeaveBtn.hidden = true;
+}, 700);
 })();
