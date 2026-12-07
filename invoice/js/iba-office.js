@@ -1898,7 +1898,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   }
   const TAB_ORDER = ['report','approved','srv done','in process','ceo approval','summary','for accounts'];
   const TAB_COLOR = { report: '#7FB05A', approved: '#E0B04F', 'srv done': '#5CC6C6', 'in process': '#A88BE0', 'ceo approval': '#D9A441', summary: '#8FB8DE' };
-  const TAB_NAME = { report: 'Report', approved: 'Approved', 'srv done': 'SRV Done', 'in process': 'In Process', 'ceo approval': 'CEO Approval', summary: 'Summary Notes', 'for accounts': 'For Accounts' };
+  const TAB_NAME = { report: 'Report', approved: 'Approved', 'srv done': 'SRV Done', 'in process': 'In Process', 'ceo approval': 'CEO Approval', summary: 'Summary Notes', 'for accounts': 'SRV Releases' };
   function useTab(k) { // p312: a search hit from another tab: work in that tab without leaving the results
     if (tab === k) return; tab = k;
     for (const el of q('nav').children) el.setAttribute('aria-pressed', String(el.dataset.task === k));
@@ -1906,7 +1906,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   }
   function helpFor(k) {
     const keys = RECEIPT_TABS.includes(k) ? ['Space = confirm to ' + RECEIPT_NEXT[k], 'A = for approval'] : [];
-    if (['approved', 'in process', 'ceo approval', 'summary', 'for accounts'].includes(k)) keys.push('F = Accounts options');
+    if (['approved', 'in process', 'ceo approval', 'summary', 'for accounts'].includes(k)) keys.push('F = SRV Releases options');
     return [...keys, '↑/↓ = move'].join(' · ');
   }
   function canOpenAccounts(group, k) {
@@ -2068,13 +2068,21 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     action.append(box); sel.focus();
   }
   function showAccountsOptions(group, index, k) {
-    if (busy || !canOpenAccounts(group, k)) return;
+    if (busy || !canOpenAccounts(group, k) || dialog.querySelector('.iba-srv-release-choice')) return;
     const row = group.items[0];
-    action.replaceChildren();
+    const origin = document.activeElement;
+    const popup = document.createElement('dialog');
+    popup.className = 'iba-srv-release-choice';
+    popup.setAttribute('aria-label', 'SRV Releases');
+    popup.style.cssText = 'max-width:min(420px,90vw);padding:20px;border-radius:12px';
+    popup.innerHTML = '<h3>SRV Releases</h3><p></p><div class="iba-invtask-action"></div><small>Tab to choose · Enter to confirm · Esc to cancel</small>';
+    popup.querySelector('p').textContent = group.note ? group.note + ' · ' + group.items.length + ' invoices' : 'PO ' + row.po + ' · ' + (row.invNumber || row.invEntryID || 'Invoice');
+    const choices = popup.querySelector('div');
+    let savedChoice = false;
     const send = async (nil) => {
       if (busy || selection !== group) return;
-      if (nil && !confirm('No SRV scan is required. Move ' + (group.note ? 'this summary' : 'this invoice') + ' directly to With Accounts?')) return;
       busy = true;
+      choices.querySelectorAll('button').forEach((control) => { control.disabled = true; });
       setNote('Saving PO ' + row.po + '…', 'busy');
       try {
         const target = nil ? 'With Accounts' : 'For Accounts';
@@ -2089,15 +2097,30 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
           (byStatus[target] ||= []).unshift(row);
           paintSum();
         }
-        setNote('✓ Saved as ' + target, 'ok');
+        setNote('✓ Saved as ' + (nil ? target : 'SRV Releases'), 'ok');
+        savedChoice = true; popup.close();
         selection = null; action.replaceChildren(); window.ibaPdfPanel?.close(); undockTools(); tools.replaceChildren(); paper.textContent = 'Select a record to preview.';
         buildList(index);
-      } catch (error) { setNote(error.message, 'err'); }
-      finally { busy = false; }
+      } catch (error) {
+        setNote(error.message, 'err'); popup.querySelector('small').textContent = error.message;
+        choices.querySelectorAll('button').forEach((control) => { control.disabled = false; });
+        (nil ? nilButton : waitButton)?.focus();
+      } finally { busy = false; }
     };
-    const waitButton = norm(row.status) === 'for accounts' ? null : button(action, 'Wait for SRV PDF', () => send(false));
-    const nilButton = button(action, 'NIL — no scan', () => send(true));
-    button(action, 'Cancel', () => { action.replaceChildren(); list.querySelectorAll('button')[Math.max(0, index)]?.focus(); });
+    const waitButton = norm(row.status) === 'for accounts' ? null : button(choices, 'Wait for SRV PDF', () => send(false));
+    const nilButton = button(choices, 'NIL — no scan → With Accounts', () => send(true));
+    button(choices, 'Cancel', () => popup.close());
+    popup.onkeydown = (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); if (!busy) popup.close(); return; }
+      if (event.key !== 'Tab' || busy) return;
+      const controls = [...choices.querySelectorAll('button:not(:disabled)')];
+      const active = controls.indexOf(document.activeElement);
+      const next = active < 0 ? (event.shiftKey ? controls.length - 1 : 0) : (active + (event.shiftKey ? -1 : 1) + controls.length) % controls.length;
+      event.preventDefault(); controls[next]?.focus();
+    };
+    popup.oncancel = (event) => { if (busy) event.preventDefault(); };
+    popup.onclose = () => { popup.remove(); if (!savedChoice && dialog.open) origin?.focus(); };
+    dialog.append(popup); popup.showModal();
     (waitButton || nilButton).focus();
   }
   function select(group) {
@@ -2117,7 +2140,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       if (hasPdf(row.srvName)) button(tools,'SRV',() => showFile(row,'SRV'));
       showFile(row,'INV');
     }
-    if (canOpenAccounts(group, tab)) button(action, 'For Accounts (F)', () => showAccountsOptions(group, 0, tab));
+    if (canOpenAccounts(group, tab)) button(action, 'SRV Releases (F)', () => showAccountsOptions(group, 0, tab));
     if (tab === 'for accounts' && hasPdf(row.srvName)) button(action, 'Copy SRV name', async () => {
       try { await navigator.clipboard.writeText(row.srvName); setNote('Copied SRV name.', 'ok'); }
       catch (_) { setNote('Clipboard access was blocked.', 'err'); }
@@ -2154,6 +2177,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   const irisBox = q('.iba-invtask-iris'), say = q('.iba-invtask-say'), irisIn = q('.iba-invtask-ask input'), scanBox = q('.iba-invtask-scan'), foundBox = q('.iba-invtask-found');
   let orb = null; try { orb = irisOrb(q('.iba-invtask-iris canvas')); } catch (_) {}
   function goFull(k, term) {
+    clearTimeout(irisT); irisRun++; dialog.classList.remove('is-hunting');
     dialog.dataset.stage = 'full'; q('.iba-invtask-toiris').hidden = false;
     keepTerm = !!term; search.value = term || '';
     q('nav [data-task="' + k + '"]')?.click();
@@ -2163,7 +2187,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   function irisLook(raw) {
     const term = norm(raw); clearTimeout(irisT); const run = ++irisRun;
     foundBox.replaceChildren(); scanBox.replaceChildren();
-    if (!term) { orb?.set('idle'); say.textContent = 'Type a PO, invoice no., vendor or site and I will find it in your tasks.'; return; }
+    if (!term) { dialog.classList.remove('is-hunting'); orb?.set('idle'); say.textContent = 'Type a PO, invoice no., vendor or site and I will find it in your tasks.'; return; }
     orb?.set('think'); say.textContent = 'Looking for "' + raw.trim() + '" in your tasks…';
     if (window.ibaOfficeInfo?.paintCabinetScan) {
       window.ibaOfficeInfo.paintCabinetScan(scanBox, TAB_ORDER.map(k => TAB_NAME[k]));
@@ -2201,13 +2225,17 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       if (hits.length === 1) foundBox.firstChild?.classList.add('is-hit');
     }, TAB_ORDER.length * 200 + 500);
   }
-  irisIn.addEventListener('input', () => { clearTimeout(irisT); const v = irisIn.value; irisT = setTimeout(() => irisLook(v), 600); });
+  irisIn.addEventListener('input', () => {
+    clearTimeout(irisT); irisRun++; dialog.classList.remove('is-hunting');
+    foundBox.replaceChildren(); scanBox.replaceChildren(); orb?.set('idle');
+    say.textContent = irisIn.value.trim() ? 'Press Enter to search your tasks.' : 'Type a PO, invoice no., vendor or site and press Enter.';
+  });
   q('.iba-invtask-ask').addEventListener('submit', (e) => { e.preventDefault(); cmdHistAdd(irisIn.value); irisLook(irisIn.value); });
   irisIn.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' && foundBox.firstChild && !e.altKey) { const hist = cmdHistList(); if (!hist.length || irisIn.value) { e.preventDefault(); e.stopPropagation(); foundBox.firstChild.focus(); } } }, true);
   cmdHistKeys(irisIn);
   q('.iba-invtask-alltabs').addEventListener('click', () => goFull(tab, ''));
   q('.iba-invtask-toiris').addEventListener('click', goIris);
-  search.oninput = () => buildList(-1, true);
+  search.oninput = () => buildList();
   search.onkeydown = event => {
     // p317: 67428 stayed In Process because Space was pressed in this box (it typed a space). With a PO typed and
     // exactly one invoice found, Space confirms it and A sends it for approval, straight from here.
@@ -2220,11 +2248,13 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     if (event.isComposing || (event.key !== 'Enter' && event.key !== 'ArrowDown')) return;
     event.preventDefault();
     if (busy) return;
-    list.querySelector('button')?.focus();
+    const firstMatch = list.querySelector('button');
+    if (firstMatch) firstMatch.focus();
+    else if (event.key === 'Enter' && search.value.trim()) { goIris(); irisIn.value = search.value.trim(); irisLook(irisIn.value); }
   };
   q('[data-close]').onclick = () => { if (!busy) dialog.close(); };
   dialog.oncancel = event => { if (busy) event.preventDefault(); };
-  dialog.onclose = () => { window.ibaPdfPanel?.close(); try { orb?.stop(); } catch (_) {} clearTimeout(irisT); dialog.remove(); invoiceTaskWindow = null; };
+  dialog.onclose = () => { window.ibaPdfPanel?.close(); try { orb?.stop(); } catch (_) {} clearTimeout(irisT); irisRun++; dialog.remove(); invoiceTaskWindow = null; };
   root.append(dialog); invoiceTaskWindow = dialog; dialog.showModal();
   if (initial) { dialog.dataset.stage = 'full'; q('.iba-invtask-toiris').hidden = false; q('nav [data-task="' + initial + '"]')?.click(); }
   else { tab = 'srv done'; q('nav [data-task="srv done"]')?.click(); goIris(); }
@@ -5157,7 +5187,7 @@ function botReviewHtml() {
     `<button type="button" data-bt="wa-review" title="Approval reminder (WhatsApp): who has invoices waiting for approval" aria-label="Approval reminder on WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i><i class="fa-solid fa-bell" aria-hidden="true"></i></button>` +
     `<button type="button" data-bt="wa-status" title="Invoice status on WhatsApp: send the current status picture of a PO" aria-label="Invoice status on WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i><i class="fa-solid fa-image" aria-hidden="true"></i></button>` +
     `<button type="button" data-bt="wa-original-po" title="Request original PO from Hafiz on WhatsApp" aria-label="Request original PO from Hafiz on WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i><i class="fa-solid fa-folder-open" aria-hidden="true"></i></button>` +
-    `<button type="button" data-bt="review-accounts-scans" title="For Accounts: review the ordered SRV scan list" aria-label="For Accounts: review SRV scan list"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><small>For Accounts (${accountsWaitingRows().length})</small></button>` +
+    `<button type="button" data-bt="review-accounts-scans" title="SRV Releases: review the ordered scan list" aria-label="SRV Releases: review scan list"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><small>SRV Releases (${accountsWaitingRows().length})</small></button>` +
     `</div></section>`;
 }
 function botsHtml() {
@@ -5168,7 +5198,7 @@ function botsHtml() {
   if (B.name === 'Rina') acts.push(`<button type="button" class="iba-off-sm" data-bt="collect" ${collecting ? 'disabled' : ''}>${collecting ? 'Collecting…' : 'Collect now'}</button>`, list.length ? `<button type="button" class="iba-off-sm" data-bt="set">Review the set</button>` : '');
   if (B.name === 'Sami' && runWaiting().length) acts.push(`<button type="button" class="iba-off-sm" data-bt="check">Check PDFs now</button>`);
   if (B.name === 'Sami') acts.push('<button type="button" class="iba-off-sm" data-bt="sami-pull">PO Pull Out</button>');
-  if (B.name === 'Sami' && accountsWaitingRows().length) acts.push(`<button type="button" class="iba-off-sm" data-bt="review-accounts-scans">Review For Accounts (${accountsWaitingRows().length})</button>`);
+  if (B.name === 'Sami' && accountsWaitingRows().length) acts.push(`<button type="button" class="iba-off-sm" data-bt="review-accounts-scans">Review SRV Releases (${accountsWaitingRows().length})</button>`);
   if (B.name === 'Rafi') acts.push(
     `<button type="button" class="iba-off-sm" data-bt="rafi-summary">Summary notes (${waitingSummaryCount()})</button>`,
     `<button type="button" class="iba-off-sm" data-bt="rafi-cycle">${summaryReviewDate().due ? 'Summary review due today' : 'Review next summary'}</button>`,
