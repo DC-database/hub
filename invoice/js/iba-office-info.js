@@ -436,15 +436,18 @@ function groupPos(rows) {
 function curList() {
   const department = resultGroups().find(group => group.id === st.dept)?.rows || [];
   if (!st.po) return department;
-  if (exactPoSearch()) return department.filter(isSelectedPo).sort((a, b) => when(b) - when(a));
+  if (exactPoSearch()) return department.filter(isSelectedPo).sort(bySerial);
   const po = String(st.po), records = new Map();
   for (const row of [...st.source, ...department]) {
     if (String(row.po) !== po || !deptOf(row)) continue;
     const id = `${row.job ? 'job' : 'invoice'}:${row.key || row.invEntryID || row.invNumber || ''}`;
     records.set(id, row);
   }
-  return [...records.values()].sort((a, b) => when(b) - when(a));
+  return [...records.values()].sort(bySerial);
 }
+// p365 (martin): a PO's invoices by invoice serial, the last one (INV-23) on top, INV-01 at the bottom; new entries without a serial yet stay on top
+function serialNo(r) { const m = /^inv-(\d+)$/i.exec(String(r.invEntryID || '').trim()); return m ? +m[1] : Infinity; }
+function bySerial(a, b) { const x = serialNo(a), y = serialNo(b); return x !== y ? (y > x ? 1 : -1) : when(b) - when(a); }
 function money(v) { const d = D(); return d && d.money ? d.money(v) : String(v || ''); }
 function fmt(t) { if (!t) return ''; const d = new Date(t); return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }).replace(/ /g, '-'); }
 function hasName(n) { const s = String(n || '').trim(); return !!s && !/^nil$/i.test(s); }

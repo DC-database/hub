@@ -1,3 +1,8 @@
+18.0.0 patch 365 - 07-Dec-2026
+1. IBA Information: a PO's invoices are listed by invoice serial, the last invoice on top and INV-01 at the bottom. New entries that have no serial yet stay at the top.
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office-info.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 364 - 07-Dec-2026
 1. IBA Information: when a PO is open, PO VALUE / INVOICED / BALANCE sit on the top line, next to the close button.
 2. IBA Information: the search animation uses the same tall folders as the results (they were short and wide, then jumped in size).
