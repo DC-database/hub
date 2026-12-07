@@ -630,22 +630,28 @@ function hockeyCam(h) {
   for (const el of [dialog?.querySelector('.a2-bar'), document.querySelector('#iba-office .iba-real-zoom')]) { const r = vis(el); if (r && r.top > rect.top + rect.height / 2) botEdge = Math.min(botEdge, r.top - 10); }
   const side = vis(document.querySelector('#iba-office .iba-off-side'));
   if (side && side.left > (rect.left ?? 0) + rect.width * .4 && side.left < rightEdge && side.top < rect.top + rect.height / 2) rightEdge = side.left - 10;
-  const left = rect.left ?? 0, x2n = (x) => (x - left) / rect.width * 2 - 1, y2n = (y) => 1 - (y - rect.top) / rect.height * 2;
-  const ndcTop = y2n(rect.top + 92), ndcBot = y2n(botEdge), ndcL = x2n(left + 10), ndcR = x2n(rightEdge);
+  // martin: straight above the table (no sideways slant). The camera stays centred on the table; the picture is
+  // moved into the free band with a view offset, and the lowest height that still fits the whole table is used.
+  const left = rect.left ?? 0, bandTop = rect.top + 92, bandL = left + 10;
+  const bandW = Math.max(200, rightEdge - bandL), bandH = Math.max(200, botEdge - bandTop);
   const cam = new T.PerspectiveCamera(ctx.camera.fov, rect.width / (rect.height || 1), .05, 50);
   const ends = [[h.L / 2 + .07, h.W / 2 + .06], [h.L / 2 + .07, -h.W / 2 - .06], [-h.L / 2 - .07, h.W / 2 + .06], [-h.L / 2 - .07, -h.W / 2 - .06]];
-  const q = new T.Vector3(), mid = (ndcL + ndcR) / 2;
-  let height = 6, lookX = .12, lookZ = 0, best = Infinity;
-  // lowest camera whose view holds the whole table in the band; the table sideways in the middle of the band
-  for (let ht = 1.4; ht <= 6.01 && best === Infinity; ht += .1) for (let lx = -.5; lx <= .5; lx += .05) for (let lz = -1.2; lz <= 1.2; lz += .05) {
-    cam.position.set(f * (lx + .58), h.y + ht, f * lz); cam.up.set(0, 1, 0); cam.lookAt(f * lx, h.y, f * lz); cam.updateMatrixWorld(true);
+  const q = new T.Vector3(), lim = (n) => n * .96;
+  const TILT = .3; // the eye a little toward my end, so my side is nearer the bottom of the screen
+  let height = 6;
+  for (let ht = 1.4; ht <= 6.01; ht += .05) {
+    cam.position.set(f * TILT, h.y + ht, 0); cam.up.set(0, 1, 0); cam.lookAt(0, h.y, 0); cam.updateMatrixWorld(true);
     let lo = 9, hi = -9, ok = true;
-    for (const [x, z] of ends) { q.set(f * x, h.y, f * z).project(cam); if (q.y > ndcTop || q.y < ndcBot) { ok = false; break; } lo = Math.min(lo, q.x); hi = Math.max(hi, q.x); }
-    if (!ok || lo < ndcL || hi > ndcR) continue;
-    const off = Math.abs((lo + hi) / 2 - mid) + Math.abs(lx - .12) * .01;
-    if (off < best) { best = off; height = ht; lookX = lx; lookZ = lz; }
+    for (const [x, z] of ends) { q.set(f * x, h.y, f * z).project(cam); if (Math.abs(q.x) * rect.width / 2 > lim(bandW / 2)) { ok = false; break; } lo = Math.min(lo, q.y); hi = Math.max(hi, q.y); }
+    if (ok && (hi - lo) * rect.height / 2 <= lim(bandH)) { height = ht; break; }
   }
-  const eye = new T.Vector3(f * (lookX + .58), h.y + height, f * lookZ), look = new T.Vector3(f * lookX, h.y, f * lookZ);
+  cam.position.set(f * TILT, h.y + height, 0); cam.lookAt(0, h.y, 0); cam.updateMatrixWorld(true);
+  let lo = 9, hi = -9; for (const [x, z] of ends) { q.set(f * x, h.y, f * z).project(cam); lo = Math.min(lo, q.y); hi = Math.max(hi, q.y); }
+  const tableMidPx = (1 - (lo + hi) / 2) / 2 * rect.height; // where the table's middle lands without an offset (px from the canvas top)
+  const bandMidX = bandL + bandW / 2 - left, bandMidY = bandTop + bandH / 2 - rect.top;
+  ctx.camera.setViewOffset(rect.width, rect.height, rect.width / 2 - bandMidX, tableMidPx - bandMidY, rect.width, rect.height);
+  ctx.camera.updateProjectionMatrix();
+  const eye = new T.Vector3(f * TILT, h.y + height, 0), look = new T.Vector3(0, h.y, 0);
   h.room.updateWorldMatrix(true, false); h.room.localToWorld(eye); h.room.localToWorld(look);
   ctx.flyTo(look, eye);
   if (ctx.standAt) {
@@ -821,7 +827,7 @@ function openHockey(h) {
   };
   dialog.querySelector('[data-close]').onclick = () => dialog.close();
   const resize = () => hockeyCam(h);
-  dialog.onclose = () => { document.getElementById('iba-office')?.classList.remove('iba-hockey-on'); window.removeEventListener('resize', resize); clearTimeout(h.standT); netLeave(h); dialog.remove(); dialog = null; hk = null; ctx.hideMe?.(false); ctx.camera.fov = h.savedFov || ctx.camera.fov; ctx.camera.updateProjectionMatrix(); if (h.savedMin != null) ctx.controls.minDistance = h.savedMin; };
+  dialog.onclose = () => { document.getElementById('iba-office')?.classList.remove('iba-hockey-on'); window.removeEventListener('resize', resize); clearTimeout(h.standT); netLeave(h); dialog.remove(); dialog = null; hk = null; ctx.hideMe?.(false); ctx.camera.clearViewOffset(); ctx.camera.fov = h.savedFov || ctx.camera.fov; ctx.camera.updateProjectionMatrix(); if (h.savedMin != null) ctx.controls.minDistance = h.savedMin; };
   h.savedFov = ctx.camera.fov; h.savedMin = ctx.controls.minDistance; ctx.controls.minDistance = .3;
   ctx.camera.fov = 60; ctx.camera.updateProjectionMatrix();
   h.flip = false; placeHockey(h); hockeyCam(h); ctx.hideMe?.(true); window.addEventListener('resize', resize);
