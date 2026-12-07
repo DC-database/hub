@@ -57,6 +57,12 @@ function forMe(att) { const A = window.ibaApprovals; try { if (A && A.namedForMe
 function approvedAt(r) { const d = r.approvalDecision || {}; return Number(d.timestamp) || Number(r.statusChangedAt) || 0; }
 function slots(r) { const n = Number(r.approvalCount); return n > 0 ? n : 1; }
 const RIGHT_SLOTS = ['RB', 'RM', 'RT'];
+function isEaliApproval(invoice) {
+  const decision = invoice.approvalDecision || {};
+  const names = [decision.name, decision.nameShort].filter(Boolean);
+  if (!names.length) names.push(invoice.last_approver);
+  return names.some(name => /^(?:(?:engr?|mr))?eali$/.test(norm(name).replace(/[^a-z0-9]/g, '')));
+}
 function isCooApproval(invoice) {
   const decision = invoice.approvalDecision || {};
   const nameKey = value => norm(value).replace(/[^a-z0-9]/g, '');
@@ -120,6 +126,7 @@ async function handoffPrinted(row) {
     if (!current) return current;
     if (current.officeEsnHandoff?.esn === row.esn) return current;
     if (!wants(current) || String(current.esn).trim() !== row.esn) return;
+    if (isEaliApproval(current)) return current;
     return { ...current, status: 'In Process', remarks: 'In Process', attention: coo.Name.trim(),
       statusChangedAt: at, statusQueueAt: at, updatedAt: at, lastUpdated: at, updatedBy: me(), approvalReturnOpen: false,
       officeEsnHandoff: { esn: row.esn, previousAttention: current.attention || '', at },

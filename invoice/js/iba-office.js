@@ -1783,7 +1783,13 @@ async function saveReceivedInvoice(row, from, target, opt = {}) { // p317: opt.a
     if (fingerprint(current) === fingerprint(original)) return { ...current, ...upd };
   }, undefined, false);
   const saved = result.snapshot.val();
-  if (!result.committed || !saved) throw new Error('This invoice changed while you were confirming it.');
+  if (!result.committed || !saved) {
+    const current = (await ref.once('value')).val();
+    syncOfficeReceiptRow(row, current); paintSum();
+    const error = new Error('This invoice changed while you were confirming it.');
+    error.receiptListChanged = true;
+    throw error;
+  }
   syncOfficeReceiptRow(row, saved);
   const jobs = [
     async () => { await G('updateInvoiceTaskLookup')?.(row.po, row.key, saved, original.attention); },
@@ -1937,7 +1943,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   }
   function canOpenAccounts(group, k) {
     if (k === 'summary' || k === 'ceo approval') return group.items.every((item) => norm(item.status) === 'ceo approval');
-    return !group.note && !!window.ibaAccountsFlow?.canSend(group.items[0]?.status);
+    return !group.note && !!window.ibaAccountsFlow?.canRelease(group.items[0]);
   }
   function rowsKeys(controls, found, tabOf) {
     controls.forEach((el,i) => el.onkeydown = event => {
@@ -2055,6 +2061,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   async function openSendTo(group, index) {
     if (busy) return;
     const row = group.items[0];
+    const from = tab;
     selection = group; action.replaceChildren();
     const box = document.createElement('div'); box.className = 'iba-invtask-sendto';
     const cooName = G('imBatchFindPersonByNameOrPosition')?.('', 'coo', '') || '';
@@ -2091,7 +2098,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       if (watchApproval && !window.ibaWatch?.watchApproval) { setNote('Approval notifications are unavailable. Reload and try again.', 'err'); return; }
       busy = true; go.disabled = true; setNote('Sending PO ' + row.po + ' to ' + to + '…', 'busy');
       try {
-        const pending = await saveReceivedInvoice(row, tab, 'For Approval', { attention: to, urgent, note: 'Sent for ' + (urgent ? 'urgent ' : '') + 'approval to ' + to + ' in AI Office by ' + meName() });
+        const pending = await saveReceivedInvoice(row, from, 'For Approval', { attention: to, urgent, note: 'Sent for ' + (urgent ? 'urgent ' : '') + 'approval to ' + to + ' in AI Office by ' + meName() });
         const sentAt = Number(row.statusChangedAt) || Date.now();
         const notify = () => window.ibaWatch.watchApproval({ po: row.po, key: row.key, inv: row.invNumber,
           vendor: poInfo(row.po, row).vendor, site: poInfo(row.po, row).site, value: row.invValue, at: sentAt });
@@ -2114,7 +2121,13 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
         else if (window.ibaOfficeShare) button(action, 'WhatsApp ' + to, () => window.ibaOfficeShare(row.po, to)).className = 'iba-invtask-wa';
         if (selection === group) { selection = null; window.ibaPdfPanel?.close(); undockTools(); tools.replaceChildren(); paper.textContent = 'Select a record to preview.'; }
         buildList(index);
-      } catch (e) { setNote('✗ PO ' + row.po + ' not sent: ' + e.message, 'err'); go.disabled = false; }
+      } catch (e) {
+        if (e.receiptListChanged) {
+          selection = null; action.replaceChildren(); window.ibaPdfPanel?.close(); undockTools(); tools.replaceChildren();
+          paper.textContent = 'Select a record to preview.'; buildList(index);
+          setNote(norm(row.status) === 'for approval' ? 'PO ' + row.po + ' is already For Approval' + (row.attention ? ' with ' + row.attention : '') + '. It was not sent again.' : 'PO ' + row.po + ' changed. ' + e.message, 'err');
+        } else { setNote('✗ PO ' + row.po + ' not sent: ' + e.message, 'err'); go.disabled = false; }
+      }
       finally { busy = false; }
     };
     box.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === sel) { e.preventDefault(); go.click(); } if (e.key === 'Escape' && !busy) { e.preventDefault(); e.stopPropagation(); done(); } });
@@ -2155,7 +2168,14 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
         selection = null; action.replaceChildren(); window.ibaPdfPanel?.close(); undockTools(); tools.replaceChildren(); paper.textContent = 'Select a record to preview.';
         buildList(index);
       } catch (error) {
-        setNote(error.message, 'err'); popup.querySelector('small').textContent = error.message;
+        setNote(error.message, 'err');
+        if (error.accountsRecordChanged) {
+          syncOfficeReceiptRow(row, error.accountsRecord); paintSum();
+          savedChoice = true; popup.close(); selection = null; action.replaceChildren();
+          window.ibaPdfPanel?.close(); undockTools(); tools.replaceChildren(); paper.textContent = 'Select a record to preview.';
+          buildList(index); return;
+        }
+        popup.querySelector('small').textContent = error.message;
         choices.querySelectorAll('button').forEach((control) => { control.disabled = false; });
         (nil ? nilButton : waitButton)?.focus();
       } finally { busy = false; }
@@ -2194,12 +2214,16 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       showFile(row,'INV');
     }
     if (canOpenAccounts(group, tab)) button(action, 'SRV Releases (F)', () => showAccountsOptions(group, 0, tab));
+    else if (!group.note && window.ibaAccountsFlow?.canSend(row.status)) {
+      const owner = document.createElement('p');
+      owner.textContent = row.attention ? 'Currently assigned to ' + row.attention + '.' : 'This invoice has no assignee.';
+      action.append(owner);
+    }
     if (tab === 'for accounts' && hasPdf(row.srvName)) button(action, 'Copy SRV name', async () => {
       try { await navigator.clipboard.writeText(row.srvName); setNote('Copied SRV name.', 'ok'); }
       catch (_) { setNote('Clipboard access was blocked.', 'err'); }
     });
   }
-  button(q('header'), 'Copy With Accounts CSV', copyAccountsCsv);
   for (const key of TAB_ORDER) {
     const label = TAB_NAME[key];
     const tabButton = button(q('nav'),'',() => {
@@ -6071,7 +6095,7 @@ window.ibaOffice3DSetZoom = (value) => { zoom = Math.max(0, Math.min(1, Number(v
 // 18.0.0 patch 155: a short summary for the phone "My office" card (filled once the office has been opened)
 function summary() { return { at: loadedAt || 0, open: !root.hidden, cabs: CABS.map((c, i) => ({ id: c.id, title: c.title, n: (cabN && cabN[i]) || 0 })), bots: BOTS.map((b) => ({ name: b.name, status: b.status || b.role })) }; }
 // 18.0.0 patch 163: what the info robot search window (js/iba-office-info.js) reads: the same saved copy, no new reads
-window.ibaOfficeData = { officePoCard, guestInformationRows, rows: () => rows, jobs: () => jobRows, searchReceptionRecords, poInfo, dateOf, me: meName, log, money, openRecords: (po) => openRecords(po) };
+window.ibaOfficeData = { officePoCard, irisOrb, guestInformationRows, rows: () => rows, jobs: () => jobRows, searchReceptionRecords, poInfo, dateOf, me: meName, log, money, openRecords: (po) => openRecords(po) };
 let officeBackgroundBusy = false, nextBackgroundRefresh = 0;
 async function backgroundTick() {
   if (!isSuperNow() || officeBackgroundBusy || !mainDb() || !invDb()) return;

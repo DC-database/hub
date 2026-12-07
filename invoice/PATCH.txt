@@ -1,3 +1,9 @@
+18.0.0 patch 353 - 07-Dec-2026
+1. IBA Information opens on the Iris orb. Choose Invoice or Material Stock, then press Enter to search. Exact PO results open status tabs; vendor results open same-size PO folders within the selected status, then show sibling PO tabs and an INV-first preview.
+2. My Invoice Tasks refreshes stale A and F actions instead of offering a repeated send. The Copy With Accounts CSV button was removed from this window.
+3. Rafi still prints ESNs approved by E. Ali but keeps the invoice Approved. A Super Admin can start SRV Releases with F on an In Process invoice, including one assigned to E. Ali. NIL still goes directly to With Accounts.
+Files: index.html, js/iba-office-boot.js, js/iba-office.js, js/iba-office-info.js, js/iba-office-print.js, js/iba-accounts-flow.js, PATCH.txt.
+
 18.0.0 patch 352 - 07-Dec-2026
 1. Air hockey: the game shows the whole table from above with a hand holding each paddle (no bodies in the way). The second player plays from the far end, and the puck moves more smoothly for them. The score board stands at the side of the table.
 2. People watching see the other player's character stand at the far end and follow their paddle.

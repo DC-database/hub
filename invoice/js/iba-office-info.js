@@ -64,6 +64,29 @@ const CSS = `
 #iba-oinfo .oi-preview .oi-acts{justify-content:flex-start}
 #iba-oinfo .oi-acts [aria-pressed=true]{background:#E0B04F;color:#1B2030}
 #iba-oinfo .oi-paper{min-width:0;min-height:200px}
+#iba-oinfo[data-stage=iris]{background:rgba(7,10,14,.86);backdrop-filter:blur(5px);align-items:center}
+#iba-oinfo[data-stage=iris] .oi-win{background:transparent;border:0;box-shadow:none;max-height:100%}
+#iba-oinfo[data-stage=iris] .oi-head{background:none;border:0;justify-content:center;position:relative}
+#iba-oinfo[data-stage=iris] .oi-head .oi-t{position:absolute;left:0;top:10px}
+#iba-oinfo[data-stage=iris] .oi-t span,#iba-oinfo[data-stage=iris] .oi-bot{display:none}
+#iba-oinfo .oi-orb{display:none;width:190px;height:190px;max-width:55vw;object-fit:contain}
+#iba-oinfo[data-stage=iris] .oi-orb{display:block}
+#iba-oinfo[data-stage=iris] .oi-x{position:absolute;right:0;top:10px}
+#iba-oinfo[data-stage=iris] .oi-status{text-align:center;color:#bee8f5}
+#iba-oinfo[data-stage=iris] form,#iba-oinfo[data-stage=iris] .oi-scope,#iba-oinfo[data-stage=iris] .oi-vend{width:min(580px,100%);align-self:center;box-sizing:border-box;justify-content:center}
+#iba-oinfo[data-stage=iris] form input{border-color:#3bafbf}
+#iba-oinfo[data-stage=iris] .oi-body{border:0}
+#iba-oinfo[data-stage=iris] .oi-folders{width:min(760px,100%);margin:0 auto;grid-template-columns:repeat(auto-fit,minmax(150px,230px))}
+#iba-oinfo[data-stage=iris] .oi-fold{height:105px;box-sizing:border-box;background:#203043;color:var(--oi-folder-color,#d2edf5);border:1px solid var(--oi-folder-color,#527889)}
+#iba-oinfo[data-stage=iris] .oi-fold::before{background:var(--oi-folder-color,#527889)}
+#iba-oinfo[data-stage=iris] .oi-go{background:#101820;color:#eff8ff;border:1px solid #3f697a}
+#iba-oinfo[data-stage=detail] .oi-orb,#iba-oinfo[data-stage=detail] .oi-win > .oi-scope,#iba-oinfo[data-stage=detail] .oi-win > form,#iba-oinfo[data-stage=detail] .oi-win > .oi-vend{display:none}
+#iba-oinfo .oi-result-tabs{display:flex;flex-wrap:wrap;gap:6px}
+#iba-oinfo .oi-result-tabs button{color:#dcf5ff;background:#141d2a;border:1px solid #3f697a;border-radius:8px;padding:6px 10px;cursor:pointer}
+#iba-oinfo .oi-result-tabs button[aria-pressed=true]{border:2px solid var(--oi-folder-color,#9ce6f3);background:#29394f}
+#iba-oinfo .oi-result-tabs small{margin-left:5px;color:#c8e3ed}
+#iba-oinfo .oi-result-back{align-self:flex-start;padding:3px 8px}
+@media(max-width:520px){#iba-oinfo[data-stage=iris] .oi-head .oi-t{display:none}#iba-oinfo[data-stage=iris] .oi-orb{width:132px;height:132px}}
 #iba-oinfo .oi-entry[aria-pressed=true]{background:rgba(224,176,79,.18);border-color:#E0B04F}
 #iba-oinfo .oi-entry{border:0;background:none;color:inherit;padding:3px 5px;border-radius:5px;text-align:left;cursor:pointer;font:inherit}
 @media(max-width:760px){#iba-oinfo .oi-po-layout{grid-template-columns:minmax(0,1fr)}}
@@ -132,7 +155,7 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){#iba-oinfo *,#iba-office-iris-workspace .oi-cab.hot,#iba-office-iris-workspace .oi-fold{animation:none!important}}
 `;
 
-let el = null, st = { scope: '', q: '', hits: [], source: [], vendors: [], vendor: '', dept: '', po: '', entry: null, older: false, ask: null, msg: '', sent: {} };
+let el = null, orb = null, st = { scope: '', q: '', hits: [], source: [], vendors: [], vendor: '', dept: '', po: '', entry: null, older: false, ask: null, msg: '', sent: {} };
 function ensureStyles() {
   if (!document.getElementById('iba-oinfo-css')) { const s = document.createElement('style'); s.id = 'iba-oinfo-css'; s.textContent = CSS; document.head.appendChild(s); }
 }
@@ -142,10 +165,10 @@ function build() {
   ensureStyles();
   el = document.createElement('div'); el.id = 'iba-oinfo'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'IBA Information');
   el.innerHTML = `<div class="oi-win">
-    <div class="oi-head"><div class="oi-bot"><i><b></b><b></b></i></div><div class="oi-t"><b>IBA Information</b><span>Search invoices or material jobs by reference.</span></div><button type="button" class="oi-x" aria-label="Close">✕</button></div>
-    <nav class="oi-scope" aria-label="Search area"><button type="button" data-scope="invoice" aria-pressed="false">Invoice</button><button type="button" data-scope="material" aria-pressed="false">Material Stock</button></nav>
-    <form autocomplete="off" hidden><input type="search" aria-label="Search invoices"><button type="button" class="oi-clear" title="Clear the search and the folders">Clear</button><button type="submit" class="oi-go">Search</button></form>
-    <div class="oi-status"></div><div class="oi-vend"></div>
+    <div class="oi-head"><div class="oi-bot"><i><b></b><b></b></i></div><div class="oi-t"><b>IBA Information</b><span>Search invoices or material jobs by reference.</span></div><canvas class="oi-orb" width="240" height="240" aria-hidden="true"></canvas><button type="button" class="oi-x" aria-label="Close">✕</button></div>
+    <nav class="oi-scope" aria-label="Search area"><button type="button" data-scope="invoice" aria-pressed="false">Invoice</button><button type="button" data-scope="material" aria-pressed="false">Material Stock</button></nav><div class="oi-status" aria-live="polite"></div>
+    <form autocomplete="off" hidden><input type="search" aria-label="Search invoices"><button type="button" class="oi-clear" title="Clear the search and the folders">Clear</button><button type="submit" class="oi-go">Ask</button></form>
+    <div class="oi-vend"></div>
     <div class="oi-body"><div class="oi-left"><p class="oi-empty">Choose Invoice or Material Stock to start.</p></div></div></div>`;
   host.appendChild(el);
   el.addEventListener('click', onClick);
@@ -163,6 +186,13 @@ function build() {
 
 // ---------------------------------------------------------------- search
 function me() { const d = D(); return d ? d.me() : ''; }
+function setStage(stage, state = 'idle') {
+  el.dataset.stage = stage;
+  if (stage === 'iris') {
+    if (!orb) orb = D()?.irisOrb?.(el.querySelector('.oi-orb')) || null;
+    orb?.set(state);
+  } else { orb?.stop(); orb = null; }
+}
 function info(r) { const d = D(); return d ? d.poInfo(r.po, r) : { vendor: '', site: '' }; }
 function when(r) { const d = D(); return d ? d.dateOf(r) : 0; }
 function deptOf(r) {
@@ -238,6 +268,7 @@ async function search(q, scope = st.scope) {
   st = Object.assign(st, { q, hits: [], source: [], vendors: [], vendor: '', dept: '', po: '', entry: null, older: false, ask: null, msg: '' });
   window.ibaPdfPanel?.close();
   const bot = el.querySelector('.oi-bot'), left = el.querySelector('.oi-left');
+  setStage('iris', 'think');
   bot.classList.add('look'); setStatus('Looking through the cabinets…'); el.querySelector('.oi-vend').innerHTML = '';
   paintCabinetScan(left);
   try { window.ibaOfficeKioskBusy = true; } catch (_) {}
@@ -256,12 +287,14 @@ async function search(q, scope = st.scope) {
   await new Promise((ok) => setTimeout(ok, Math.max(0, 1150 - (Date.now() - t0))));
   if (req !== referenceRequest || el.hidden) return;
   bot.classList.remove('look'); try { window.ibaOfficeKioskBusy = false; } catch (_) {}
+  orb?.set('idle');
   st.hits = hits; st.source = source;
   const cnt = {}; hits.forEach((r) => { const v = info(r).vendor || '(no vendor)'; cnt[v] = (cnt[v] || 0) + 1; });
   st.vendors = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).map((v) => [v, cnt[v]]);
   searching = false; paint();
 }
 async function searchMaterial(q, request) {
+  setStage('iris', 'think');
   setStatus('Searching Material Stock jobs…');
   el.querySelector('.oi-vend').innerHTML = '';
   const body = el.querySelector('.oi-left');
@@ -280,46 +313,67 @@ async function searchMaterial(q, request) {
       + (result.note ? '<p class="oi-empty">' + esc(result.note) + '</p>' : '');
   } catch (error) {
     if (request === referenceRequest && !el.hidden) setStatus(esc(error.message || 'Material Stock search failed.'));
-  }
+  } finally { if (request === referenceRequest && !el.hidden) orb?.set('idle'); }
 }
 function setStatus(t) { const s = el && el.querySelector('.oi-status'); if (s) s.innerHTML = t; }
 function shown() { return st.vendor ? st.hits.filter((r) => (info(r).vendor || '(no vendor)') === st.vendor) : st.hits; }
-function inDept(id, older) {
-  const now = Date.now();
-  return shown().filter((r) => deptOf(r) === id && (id !== 'acc' || (older ? when(r) < now - ACC_DAYS * DAY : when(r) >= now - ACC_DAYS * DAY || !when(r))));
+function resultGroups() {
+  const groups = new Map(), exact = exactPoSearch();
+  const labels = { 'for srv': 'For SRV · Site', 'srv done': 'SRV Done', 'ceo approval': 'CEO Approval', 'for approval': 'For Approval', approved: 'Approved', 'in process': 'In Process', 'for accounts': 'SRV Releases', 'under review': 'Under Review', 'on hold': 'On Hold' };
+  for (const row of shown()) {
+    const dept = DEPTS.find((item) => item.id === deptOf(row));
+    if (!dept) continue;
+    const status = norm(row.status), label = row.job ? 'Reception / WorkDesk' : labels[status] || (/^(ipc application|ipc processed|report)$/.test(status) ? 'WorkDesk · QS' : dept.name);
+    const older = !exact && dept.id === 'acc' && when(row) > 0 && when(row) < Date.now() - ACC_DAYS * DAY;
+    const name = older ? 'Older Accounts records' : label;
+    const id = norm(name);
+    if (!groups.has(id)) groups.set(id, { id, name, col: dept.col, rows: [] });
+    groups.get(id).rows.push(row);
+  }
+  return [...groups.values()];
+}
+function exactPoSearch() { return /^\d+$/.test(st.q) && st.hits.some((row) => String(row.po) === st.q); }
+function isSelectedPo(row) { return String(row.po) === String(st.po); }
+function resultTabs(selected, groups) {
+  const button = (label, total, attr, value, active, color) => `<button type="button" ${attr}="${esc(value)}" aria-pressed="${active}" style="--oi-folder-color:${color}">${esc(label)} <small>${total}</small></button>`;
+  if (exactPoSearch()) return groups.filter((g) => g.rows.some(isSelectedPo)).map((g) => button(g.name, g.rows.filter(isSelectedPo).length, 'data-status-tab', g.id, selected.id === g.id, g.col)).join('');
+  return groupPos(selected.rows).map(({ po, rows }) => button('PO ' + po, rows.length, 'data-po-folder', po, String(st.po) === po, selected.col)).join('');
 }
 function paint() {
   const left = el.querySelector('.oi-left');
   const vend = el.querySelector('.oi-vend');
   if (!st.hits.length) { setStatus('No matching records found.'); vend.innerHTML = ''; left.replaceChildren(); return; }
   vend.innerHTML = st.vendors.length > 1 ? `<button type="button" data-v=""${st.vendor ? '' : ' class="on"'}>All (${st.hits.length})</button>` + st.vendors.slice(0, 8).map(([v, n]) => `<button type="button" data-v="${esc(v)}"${st.vendor === v ? ' class="on"' : ''}>${esc(v)} (${n})</button>`).join('') : '';
-  const found = DEPTS.filter((x) => inDept(x.id).length);
-  const oldAcc = inDept('acc', true);
+  const groups = resultGroups();
   const name = st.vendor || (st.vendors.length === 1 ? st.vendors[0][0] : `"${st.q}"`);
-  setStatus(found.length ? `Found <b>${esc(name)}</b> in ${found.length} department${found.length === 1 ? '' : 's'}.` : `Found <b>${esc(name)}</b> only in older Accounts records.`);
-  const selected = st.older ? DEPTS.find(x => x.id === 'acc') : found.find(x => x.id === st.dept);
+  setStatus(`Found <b>${esc(name)}</b> in ${groups.length} folder${groups.length === 1 ? '' : 's'}.`);
+  const selected = groups.find(x => x.id === st.dept);
+  setStage(selected && st.po ? 'detail' : 'iris');
   if (selected) {
-    const title = st.older ? 'Older Accounts records' : selected.name;
+    const title = selected.name;
     if (st.po) {
-      left.innerHTML = `<button type="button" class="oi-folder-back" data-po-back>‹ Back to PO folders</button>
+      left.innerHTML = `<button type="button" class="oi-folder-back oi-result-back" data-po-back aria-label="${exactPoSearch() ? 'Back to status folders' : 'Back to PO folders'}">‹ Back</button>
+        <nav class="oi-result-tabs" aria-label="${exactPoSearch() ? 'Statuses for this PO' : 'POs in this status'}">${resultTabs(selected, groups)}</nav>
         <h3>PO ${esc(st.po)} · ${esc(info(curList()[0] || { po: st.po }).vendor || title)}</h3>
         <div class="oi-po-layout"><div class="oi-lst"></div><section class="oi-preview" aria-label="PDF preview"><div class="oi-acts oi-docs"></div><div class="oi-paper"><p class="oi-none">Select an invoice to preview its PDFs.</p></div></section></div>`;
       paintList('');
+      const first = curList().findIndex(row => !row.job);
+      if (first >= 0) selectEntry(first);
     } else {
-      const pos = groupPos(curList());
-      left.innerHTML = `<button type="button" class="oi-folder-back">‹ Back to departments</button><h3>${esc(title)} · ${pos.length} PO${pos.length === 1 ? '' : 's'}</h3>
-        <div class="oi-folders">${pos.map(({ po, rows }) => `<button type="button" class="oi-fold" data-po-folder="${esc(po)}" style="background:${selected.col}"><span class="n">${rows.length}</span><b>PO ${esc(po)}</b><small>${esc(info(rows[0]).vendor || '')}</small></button>`).join('')}</div>`;
+      const pos = groupPos(selected.rows);
+      setStatus(`<b>${esc(title)}</b> · ${selected.rows.length} invoices in ${pos.length} PO${pos.length === 1 ? '' : 's'}.`);
+      left.innerHTML = `<button type="button" class="oi-folder-back oi-result-back" aria-label="Back to status folders">‹ Back</button>
+        <div class="oi-folders">${pos.map(({ po, rows }) => `<button type="button" class="oi-fold" data-po-folder="${esc(po)}" style="--oi-folder-color:${selected.col}"><span class="n">${rows.length}</span><b>PO ${esc(po)}</b><small>${esc(info(rows[0]).vendor || '')}</small></button>`).join('')}</div>`;
     }
     left.scrollTop = 0;
     left.querySelector('.oi-folder-back').focus({ preventScroll: true });
     return;
   }
-  const folder = (x, older = false) => {
-    const title = older ? 'Older Accounts records' : x.name;
-    return `<button type="button" class="oi-fold" data-d="${x.id}" data-older="${older}" style="background:${x.col}"><span class="n">${inDept(x.id, older).length}</span><b>${esc(title)}</b><small>${esc(x.sub)}</small></button>`;
+  const folder = (x) => {
+    const first = x.rows[0];
+    return `<button type="button" class="oi-fold" data-d="${esc(x.id)}" style="--oi-folder-color:${x.col}"><span class="n">${x.rows.length}</span><b>${esc(x.name)}</b><small>${esc(['PO ' + first.po, first.invNumber, info(first).vendor].filter(Boolean).join(' · '))}</small></button>`;
   };
-  const accounts = DEPTS.find(x => x.id === 'acc');
-  left.innerHTML = `<div class="oi-folders">${found.map(x => folder(x)).join('')}${oldAcc.length ? folder(accounts, true) : ''}</div>`;
+  left.innerHTML = `<div class="oi-folders">${groups.map(folder).join('')}</div>`;
   left.scrollTop = 0;
 }
 function groupPos(rows) {
@@ -333,8 +387,9 @@ function groupPos(rows) {
   return [...groups].map(([po, rows]) => ({ po, rows }));
 }
 function curList() {
-  const department = st.older ? inDept('acc', true) : st.dept ? inDept(st.dept) : [];
+  const department = resultGroups().find(group => group.id === st.dept)?.rows || [];
   if (!st.po) return department;
+  if (exactPoSearch()) return department.filter(isSelectedPo).sort((a, b) => when(b) - when(a));
   const po = String(st.po), records = new Map();
   for (const row of [...st.source, ...department]) {
     if (String(row.po) !== po || !deptOf(row)) continue;
@@ -385,6 +440,7 @@ function paintList(filter) {
 function selectEntry(index) {
   const row = curList()[index], controls = el.querySelector('.oi-docs');
   if (!row || !controls) return;
+  const changed = st.entry !== row;
   if (st.entry !== row) {
     window.ibaPdfPanel?.close();
     st.entry = row;
@@ -393,6 +449,7 @@ function selectEntry(index) {
   for (const button of el.querySelectorAll('[data-select]')) button.setAttribute('aria-pressed', String(+button.dataset.select === index));
   controls.innerHTML = [['INV', hasName(row.invName)], ['SRV', hasName(row.srvName)], ['LPO', !!row.po]]
     .map(([kind, available]) => `<button type="button" class="pdf" data-pv="${kind}" data-i="${index}" aria-pressed="false"${available ? '' : ' disabled'}>${kind} PDF</button>`).join('');
+  if (changed && hasName(row.invName)) controls.querySelector('[data-pv="INV"]')?.click();
 }
 
 // ---------------------------------------------------------------- requests (js/iba-asks.js)
@@ -424,12 +481,17 @@ function onClick(e) {
     st.po = b.dataset.poFolder; st.entry = null; st.ask = null; st.msg = '';
     window.ibaPdfPanel?.close(); return paint();
   }
+  if (b.hasAttribute('data-status-tab')) {
+    st.dept = b.dataset.statusTab; st.entry = null; st.ask = null; st.msg = '';
+    window.ibaPdfPanel?.close(); return paint();
+  }
   if (b.classList.contains('oi-folder-back')) {
     if (b.hasAttribute('data-po-back')) {
-      const previousPo = st.po;
+      const previousPo = st.po, previousGroup = st.dept, exact = exactPoSearch();
+      if (exact) st.dept = '';
       st.po = ''; st.entry = null; st.ask = null; st.msg = '';
       window.ibaPdfPanel?.close(); paint();
-      [...el.querySelectorAll('[data-po-folder]')].find(folder => folder.dataset.poFolder === previousPo)?.focus({ preventScroll: true });
+      [...el.querySelectorAll(exact ? '[data-d]' : '[data-po-folder]')].find(folder => exact ? folder.dataset.d === previousGroup : folder.dataset.poFolder === previousPo)?.focus({ preventScroll: true });
       return;
     }
     const previous = st.older ? 'acc' : st.dept;
@@ -441,7 +503,7 @@ function onClick(e) {
     return;
   }
   if (b.hasAttribute('data-d')) {
-    st.older = b.dataset.older === 'true'; st.dept = b.dataset.d; st.po = ''; st.entry = null; st.ask = null; st.msg = '';
+    st.dept = b.dataset.d; st.po = exactPoSearch() ? st.q : ''; st.entry = null; st.ask = null; st.msg = '';
     return paint();
   }
   if (b.hasAttribute('data-select')) return selectEntry(+b.dataset.select);
@@ -467,6 +529,7 @@ function onClick(e) {
 
 function setScope(scope, value = el.querySelector('form input').value) {
   referenceRequest++; searching = false;
+  setStage('iris');
   st = Object.assign(st, { scope, q: '', hits: [], source: [], vendors: [], vendor: '', dept: '', po: '', entry: null, older: false, ask: null, msg: '' });
   const form = el.querySelector('form'), input = form.querySelector('input');
   form.hidden = !scope;
@@ -504,6 +567,7 @@ const G_CSS = `
 let gTasks = [], gPos = [], guestFolders = [];
 function paintGuestFolders(selected, poIndex = null) {
   const left = el.querySelector('.oi-left');
+  setStage(poIndex === null ? 'iris' : 'detail');
   const folder = guestFolders.find((item) => item.id === selected);
   const title = (item) => '<span class="n">' + item.count + '</span><b>' + esc(item.name) + '</b>';
   if (!folder) {
@@ -530,6 +594,7 @@ async function guestSearch(q) {
   q = q.trim().replace(/[?!.]+$/, ''); const req = ++referenceRequest;
   window.ibaPdfPanel?.close();
   const bot = el.querySelector('.oi-bot'), left = el.querySelector('.oi-left');
+  setStage('iris', 'think');
   bot.classList.add('look'); setStatus('Searching records…'); el.querySelector('.oi-vend').innerHTML = '';
   paintCabinetScan(left, [...DEPTS.map((dept) => dept.name), 'My tasks']);
   const t0 = Date.now(), nq = norm(q), digits = /^\d{4,}$/.test(q);
@@ -540,7 +605,7 @@ async function guestSearch(q) {
   ]);
   await new Promise((ok) => setTimeout(ok, Math.max(0, 900 - (Date.now() - t0))));
   if (req !== referenceRequest || el.hidden) return;
-  bot.classList.remove('look'); searching = false;
+  bot.classList.remove('look'); searching = false; orb?.set('idle');
   gTasks = ((work && work.tasks) || []).filter((x) => x.kind === 'invoice' && gMatch(x, nq)).slice(0, 60);
   gPos = track && track.mode === 'pos' ? track.pos || [] : [];
   guestFolders = [];
@@ -590,6 +655,7 @@ function guestClick(e) {
     window.ibaPdfPanel?.close();
     el.querySelector('.oi-paper').innerHTML = '<p class="oi-none">Choose INV or SRV to preview the selected invoice.</p>';
     el.querySelector('.oi-docs').innerHTML = guestDocumentButtons(item, poIndex, itemIndex);
+    if (hasName(item.invName)) el.querySelector('.oi-docs [data-g-kind="INV"]')?.click();
     return true;
   }
   if (b.hasAttribute('data-g-folder')) {
@@ -652,7 +718,7 @@ function open(q) {
   el.querySelector('[data-scope="invoice"]').focus();
   if (!isGuest()) loadSent();
 }
-function close() { if (!el) return; referenceRequest++; searching = false; el.hidden = true; try { window.ibaOfficeKioskBusy = false; } catch (_) {} if (window.ibaPdfPanel) window.ibaPdfPanel.close(); }
+function close() { if (!el) return; referenceRequest++; searching = false; el.hidden = true; orb?.stop(); orb = null; try { window.ibaOfficeKioskBusy = false; } catch (_) {} if (window.ibaPdfPanel) window.ibaPdfPanel.close(); }
 window.addEventListener('iba-asks-back', () => { if (el && !el.hidden) loadSent(); });
 function paintCabinetScan(host, labels = DEPTS.map(department => department.name)) {
   ensureStyles();

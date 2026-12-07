@@ -11,8 +11,15 @@
   const primary = () => allowed() && window.ibaSessionLock?.isPrimary();
   const mine = (record) => window.ibaApprovals?.namedForMe ? window.ibaApprovals.namedForMe(record.attention) : norm(record.attention) === norm(user()?.Name);
   const canSend = (status) => ['approved', 'in process', 'for accounts'].includes(norm(status));
+  const canRelease = (record) => allowed() && canSend(record?.status) && (norm(record.status) === 'in process' || mine(record));
   const fileName = (name) => clean(name).replace(/\.pdf$/i, '') + '.pdf';
   const exactMatch = (expected, found) => !!found && norm(fileName(expected)) === norm(found);
+  function changed(record, message) {
+    const error = new Error(message);
+    error.accountsRecordChanged = true;
+    error.accountsRecord = record || null;
+    return error;
+  }
 
   function qatarDate(at) {
     const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Qatar', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(at);
@@ -35,7 +42,7 @@
   }
 
   function refresh() {
-    try { window.ibaApprovals?.refreshAfterDecision(); } catch (error) { console.warn('[Accounts] refresh', error); }
+    try { window.ibaApprovals?.refreshAfterDecision?.(); } catch (error) { console.warn('[Accounts] refresh', error); }
   }
 
   const pendingKey = () => `iba-accounts-index-pending:${user().key}`;
@@ -55,10 +62,11 @@
     const ref = invoiceDb.ref(`invoice_entries/${po}/${key}`);
     const old = (await ref.once('value')).val();
     const oldStatus = norm(old?.status);
-    if (!old || !mine(old)) throw new Error('This invoice is no longer assigned to you. Refresh your tasks.');
-    if (target === CEO ? oldStatus !== 'in process' : !canSend(oldStatus)) throw new Error('This invoice has already moved. Refresh your tasks.');
+    if (!old) throw changed(null, 'This invoice could not be found.');
+    if (target === CEO ? oldStatus !== 'in process' : !canSend(oldStatus)) throw changed(old, `This invoice already moved to ${old.status || 'another status'}.`);
+    if (target === CEO || options.scan ? !mine(old) : !canRelease(old)) throw changed(old, `This invoice is ${old.status || 'unassigned'}${old.attention ? ' with ' + old.attention : ' and has no assignee'}. SRV Releases was not changed.`);
     if (options.scan && (oldStatus !== norm(WAITING) || old.srvName !== options.scan)) return false;
-    const assignee = target === CEO ? findPersonByKeyword('hamad', false) : target === WAITING ? old.attention : '';
+    const assignee = target === CEO ? findPersonByKeyword('hamad', false) : target === WAITING ? user().Name : '';
     if (target === CEO && !assignee) throw new Error('The CEO Approval assignee could not be found.');
     const srv = options.nil ? 'NIL' : target === WAITING ? makeSrv(po, old) : clean(old.srvName);
     if (target === WAITING && !srv) throw new Error('The generated SRV name is missing a site, invoice ID, or Summary Note vendor.');
@@ -124,5 +132,5 @@
     refresh();
     return saved;
   }
-  window.ibaAccountsFlow = { action, canSend };
+  window.ibaAccountsFlow = { action, canSend, canRelease };
 })();
