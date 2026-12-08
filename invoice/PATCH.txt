@@ -1,3 +1,11 @@
+18.0.0 patch 383 - 08-Dec-2026
+1. Summary notes: ONE schedule, every 2 business weeks (Qatar, Saturday-Thursday, Friday off). Week 1 = the days from the 1st up to the first Friday. Rafi closes the set on the Saturday that starts week 3 and week 5 (Dec 2026: Sat 12, Sat 26); later days go into next month's first close. If AI Office was not open that Saturday he does it the next time it opens.
+2. The close: every CEO Approval invoice, grouped by vendor. 2+ invoices -> ONE new summary note "<vendor 16> dd-Mon-yyyy"; old notes still on hold are merged in and their names removed. Single invoices are left untouched. A vendor with nothing new keeps its note.
+3. Rafi: Needs your answer "Summary set" -> Review the set -> Save (checks each invoice is still CEO Approval, writes the note, history line, removes empty old notes) -> Start printing the same day. Rafi card button "Summary set · next <date>", command "summary set". Saved for every PC (system_settings/office_sum_close).
+4. Removed: monthly 14th lock / 15th print, 8/18/28 "Review next summary", "Finalize today's set" extra run.
+IRIS note: Summary Review (rewritten), AI Office summary commands.
+Files: index.html, js/iba-office.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 382 - 08-Dec-2026
 1. Returned bell ("N invoices came back to you"): an invoice now comes back only ONCE. Got it / Got all / Print ESN remove it for good (before, Got it only hid it and it came back when the status changed again).
 2. It also clears itself when the invoice moves on again after coming back (e.g. Approved -> In Process / CEO Approval), when the person who moved it is you (from another screen, PC or the office), or when the invoice is deleted.

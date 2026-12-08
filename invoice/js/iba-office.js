@@ -997,7 +997,7 @@ async function loadData(quiet, background = false) {
     await loadJobs();
     loadedAt = Date.now(); paintSum();
     rtpScan(out);
-    try { if (data && !fromCache) lockRafiCycle(); } catch (error) { console.warn('Rafi monthly summary lock', error); }
+    try { if (data && !fromCache) sumcAuto(); } catch (error) { console.warn('Rafi summary close', error); } // p383: was the 14th monthly lock
     log(`Cabinets filled: <b>${out.length.toLocaleString()}</b> invoices read from the saved copy.`);
   } catch (e) { console.warn('Office: load failed', e); log('Could not read the invoices. Try Refresh.'); }
   finally { loading = false; Q('.iba-off-load').hidden = true; }
@@ -1680,6 +1680,141 @@ function reviewNextSummary() {
   if (!eligible.length) { showList(title, 'No eligible invoices without a saved SUM note.', [], false); return; }
   reviewOfficeBatch(eligible, title,
     'Pick the invoices for this set. Leave other invoices for the next review. Saved SUM groups stay as you selected them.', '', true, true);
+}
+// ===========================================================================================
+// 18.0.0 patch 383 (martin): ONE summary-note schedule. Every 2 business weeks (Qatar, Saturday to
+// Thursday, Friday off). Week 1 = the days from the 1st up to the first Friday; a new week starts every
+// Saturday. Rafi closes the set on the Saturday that starts week 3 and week 5 (Dec 2026: Sat 12, Sat 26);
+// days after week 4 roll into the next month's first close. If the office was not open that Saturday,
+// he catches up the next time it opens.
+// The close: EVERY invoice in CEO Approval, grouped by vendor. 2+ invoices -> ONE new summary note
+// "<vendor 16> dd-Mon-yyyy" (closing date): old notes still on hold are merged into it and their names
+// are removed. Singles are left untouched (martin may send them to the CEO alone). A vendor whose
+// invoices already share one note and got nothing new keeps that note.
+// Nothing changes until martin presses Save; then Start printing works the same day.
+// Saved in system_settings/office_sum_close (every PC sees the same set).
+// ===========================================================================================
+const SUMC_PATH = 'system_settings/office_sum_close';
+let SUMC = null, sumcLoaded = false, sumcBusy = false;
+const sumcQDay = (t = Date.now()) => new Date(t + 3 * 3600e3).toISOString().slice(0, 10);
+function sumCloseDays(year, month) { // month 0-11 -> ['YYYY-MM-DD', ...] closing Saturdays
+  const days = new Date(Date.UTC(year, month + 1, 0)).getUTCDate(), starts = [];
+  for (let d = 1; d <= days; d++) {
+    const wd = new Date(Date.UTC(year, month, d)).getUTCDay(); // 5 Fri, 6 Sat
+    if (wd === 6 || (!starts.length && wd !== 5)) starts.push(d);
+  }
+  return [starts[2], starts[4]].filter(Boolean).map((d) => `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+}
+function sumCloseDue(now = Date.now()) { // the latest closing Saturday on or before today, and the next one
+  const t = sumcQDay(now), y = +t.slice(0, 4), m = +t.slice(5, 7) - 1;
+  const all = [...sumCloseDays(m ? y : y - 1, m ? m - 1 : 11), ...sumCloseDays(y, m), ...sumCloseDays(m === 11 ? y + 1 : y, (m + 1) % 12)];
+  return { last: all.filter((d) => d <= t).pop() || '', next: all.find((d) => d > t) || '', today: t };
+}
+const sumcLabel = (iso) => { const d = new Date(iso + 'T00:00:00Z'); return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }); };
+const sumcStamp = (iso) => { const d = new Date(iso + 'T00:00:00Z'); return `${String(d.getUTCDate()).padStart(2, '0')}-${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]}-${d.getUTCFullYear()}`; };
+async function sumcLoad() {
+  const d = mainDb(); if (!d) return null;
+  try { SUMC = (await d.ref(SUMC_PATH).once('value')).val() || null; } catch (e) { console.warn('Rafi summary close: not read', e); }
+  sumcLoaded = true; return SUMC;
+}
+async function sumcSave() { const d = mainDb(); if (!d || !SUMC) return; await d.ref(SUMC_PATH).set(SUMC); }
+function sumcPlan(date) { // the proposal from the invoices in the office copy (exact records are checked again on Save)
+  const groups = new Map();
+  for (const row of rows) {
+    if (norm(row.status) !== 'ceo approval') continue;
+    const vendor = poInfo(row.po, row).vendor; if (!vendor) continue;
+    const k = norm(vendor); if (!groups.has(k)) groups.set(k, { vendor, items: [] });
+    groups.get(k).items.push({ po: String(row.po), key: String(row.key), inv: String(row.invNumber || row.invEntryID || row.key), value: String(row.invValue || ''), old: String(window.ibaSumNoteOf?.(row) || '') });
+  }
+  const out = [], names = new Set();
+  for (const g of groups.values()) {
+    if (g.items.length < 2) continue; // single: untouched
+    const olds = [...new Set(g.items.map((x) => norm(x.old)))];
+    if (olds.length === 1 && olds[0]) continue; // already one note, nothing new: keep it
+    const prefix = g.vendor.replace(/\s+/g, ' ').slice(0, 16).trimEnd(); let name = prefix + ' ' + sumcStamp(date), n = 1;
+    while (names.has(norm(name))) name = prefix + ' ' + ++n + ' ' + sumcStamp(date);
+    names.add(norm(name));
+    out.push({ vendor: g.vendor, note: name, items: g.items, saved: false, printed: false });
+  }
+  return out.sort((a, b) => a.vendor.localeCompare(b.vendor));
+}
+// runs after each fresh office load: makes the set on (or after a missed) closing Saturday
+async function sumcAuto() {
+  if (!isSuperNow() || GUEST || !loadedAt || sumcBusy) return;
+  const due = sumCloseDue(); if (!due.last) return;
+  if (!sumcLoaded) await sumcLoad();
+  if (SUMC && SUMC.date >= due.last) return;
+  if (!SUMC) { SUMC = { date: due.last, baseline: true, saved: true, groups: [] }; try { await sumcSave(); } catch (_) {} return; } // first time: start from the next closing Saturday
+  SUMC = { date: due.last, madeAt: Date.now(), by: meName(), saved: false, groups: sumcPlan(due.last) };
+  try { await sumcSave(); } catch (e) { console.warn('Rafi summary close: not saved', e); }
+  log(`Rafi collected the summary set for <b>${esc(sumcLabel(due.last))}</b>: ${SUMC.groups.length} vendor note${SUMC.groups.length === 1 ? '' : 's'} to combine. Review it in Needs your answer.`);
+  paintBots?.(true);
+}
+function sumcOpen(remake) {
+  if (!isSuperNow() || GUEST) { log('The summary set is for Super Admins.'); return; }
+  if (!sumcLoaded) { sumcLoad().then(() => sumcOpen(remake)); return; }
+  const due = sumCloseDue();
+  if (remake) { const date = SUMC && !SUMC.baseline && !SUMC.saved ? SUMC.date : due.today; SUMC = { date, madeAt: Date.now(), by: meName(), saved: false, groups: sumcPlan(date) }; sumcSave().catch(() => {}); }
+  const set = SUMC;
+  showList('Rafi · Summary set' + (set ? ' · ' + sumcLabel(set.date) : ''),
+    `Every 2 business weeks. All CEO Approval invoices of the same vendor go into one new summary note; old notes on hold are merged and their names removed. Single invoices are left untouched. Next closing day: ${due.next ? sumcLabel(due.next) : '-'}.`, [], false);
+  const panel = Q('.iba-off-popb'); panel.replaceChildren();
+  const btn = (parent, label, fn, dis, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'iba-off-sm' + (cls ? ' ' + cls : ''); b.textContent = label; b.disabled = !!dis; b.addEventListener('click', fn); parent.append(b); return b; };
+  const bar = document.createElement('div'); bar.className = 'iba-off-btns'; panel.append(bar);
+  if (!set || set.baseline) { panel.append('No summary set yet. The first one is made on ' + (due.next ? sumcLabel(due.next) : 'the next closing Saturday') + '.'); btn(bar, 'Make the set now', () => sumcOpen(true), !loadedAt); return; }
+  if (!set.groups.length) panel.append(' Nothing to combine: no vendor has 2 or more CEO Approval invoices with a new or different note.');
+  const status = new Map(rows.map((r) => [uid(r), r.status]));
+  for (const g of set.groups) {
+    const card = document.createElement('details'); card.open = !g.saved;
+    const olds = [...new Set(g.items.map((x) => x.old).filter((x) => x && norm(x) !== norm(g.note)))];
+    card.innerHTML = `<summary><b>${esc(g.vendor)}</b> · ${g.items.length} invoices → <b>${esc(g.note)}</b>${g.printed ? ' · printed' : g.saved ? ' · saved' : ''}</summary>` +
+      (olds.length ? `<p>Replaces: ${olds.map(esc).join(', ')}</p>` : '') +
+      `<ul>${g.items.map((x) => `<li>PO ${esc(x.po)} · ${esc(x.inv)}${x.value ? ' · QAR ' + esc(money(x.value)) : ''}${x.old ? ' · was ' + esc(x.old) : ' · new'}${norm(status.get(x.po + '/' + x.key)) !== 'ceo approval' ? ' · <b>now ' + esc(status.get(x.po + '/' + x.key) || '?') + '</b>' : ''}</li>`).join('')}</ul>`;
+    btn(card, 'Start printing', async (e) => {
+      const b = e.currentTarget; b.disabled = true;
+      try {
+        if (!window.ibaSummaryBatch?.printLockedGroup) throw new Error('Summary printing is unavailable.');
+        const opened = await window.ibaSummaryBatch.printLockedGroup({ vendor: g.vendor, note: g.note, items: g.items }, close);
+        if (opened && confirm('Did the complete summary print on A4 Color?')) { g.printed = true; await sumcSave(); }
+      } catch (err) { alert(err.message); } finally { b.disabled = false; }
+    }, !g.saved);
+    panel.append(card);
+  }
+  const pending = set.groups.filter((g) => !g.saved).length;
+  btn(bar, pending ? `Save ${pending} combined note${pending === 1 ? '' : 's'}` : 'All saved', () => sumcCommit(), !pending, 'is-go');
+  btn(bar, 'Collect again', () => { if (!set.groups.some((g) => g.saved) || confirm('Collect the CEO Approval invoices again? Saved notes stay saved.')) sumcOpen(true); }, !loadedAt);
+}
+async function sumcCommit() {
+  const set = SUMC, d1 = invDb(); if (!set || !d1 || sumcBusy) return;
+  if (!confirm('Save the combined summary notes? Old note names on these invoices are replaced.')) return;
+  sumcBusy = true; const skipped = [], oldNames = new Set();
+  try {
+    for (const g of set.groups.filter((x) => !x.saved)) {
+      const keep = [];
+      for (const it of g.items) {
+        const path = `invoice_entries/${it.po}/${it.key}`, inv = (await d1.ref(path).once('value')).val();
+        if (!inv || norm(inv.status) !== 'ceo approval') { skipped.push(`PO ${it.po} ${it.inv} (${inv ? inv.status : 'deleted'})`); continue; }
+        const old = String(window.ibaSumNoteOf?.(inv) || '');
+        if (old && norm(old) !== norm(g.note)) oldNames.add(old);
+        if (norm(old) !== norm(g.note)) {
+          await d1.ref(path).update({ summaryNote: g.note, lastUpdated: TS(), updatedBy: meName() });
+          try { await window.logInvoiceHistory?.(it.po, it.key, 'CEO Approval', `Combined into summary note ${g.note} by Rafi (AI Office)${old ? ' · was ' + old : ''}`); } catch (_) {}
+          try { const all = G('allInvoiceData'); if (all && all[it.po] && all[it.po][it.key]) all[it.po][it.key].summaryNote = g.note; } catch (_) {}
+          const r = rows.find((x) => String(x.po) === it.po && String(x.key) === it.key); if (r) r.summaryNote = g.note;
+        }
+        try { await window.saveInvoiceNoteToIndex?.(g.note, { po: it.po, invoiceKey: it.key, vendor: g.vendor, status: 'CEO Approval', invValue: inv.invValue, source: 'office-rafi' }); } catch (_) {}
+        keep.push(it);
+      }
+      g.items = keep; g.saved = keep.length > 1;
+    }
+    set.groups = set.groups.filter((g) => g.items.length > 1);
+    set.saved = true; set.savedAt = Date.now(); await sumcSave();
+    try { if (oldNames.size && window.imPruneEmptyInvoiceNotes) await window.imPruneEmptyInvoiceNotes([...oldNames]); } catch (_) {}
+    window.__imInvoiceReportingDirty = true;
+    log(`Rafi saved ${set.groups.length} combined summary note${set.groups.length === 1 ? '' : 's'}${oldNames.size ? ` and removed ${oldNames.size} old note name${oldNames.size === 1 ? '' : 's'}` : ''}. Start printing is open.` + (skipped.length ? ` Left out (no longer CEO Approval): ${skipped.map(esc).join(', ')}.` : ''));
+  } catch (e) { alert('Not all notes were saved: ' + (e.message || e)); }
+  finally { sumcBusy = false; }
+  sumcOpen(); paintBots?.(true);
 }
 function openOfficeBatch(posText, summary) {
   if (!isSuperNow() || GUEST) { log('Batch Entry is available to Super Admins.'); return; }
@@ -2437,7 +2572,7 @@ function officeCommandEntries() {
     ['Batch and summary lists', 'Review your queued invoices and summaries.', 'batch list'],
     ['Start summary printing', 'Print reviewed and saved summary notes.', 'start summary printing'],
     ['Prepare PO summary', 'Review eligible invoices for a PO.', value => 'prepare summary for PO ' + value, 'PO number'],
-    ['Review next summary', 'Review the next summary group.', 'review next summary'],
+    ['Summary set', 'Every 2 business weeks: combine CEO Approval invoices of the same vendor into one note.', 'summary set'],
     ['Rafi’s summary queue', 'Review For Summary and CEO Approval groups.', 'Rafi collect summary notes'],
     ['Print today’s summary notes', 'Open today’s summary print list.', 'print today’s summary notes'],
     ['Print summary notes', 'Open the CEO Approval summary print list.', 'print summary notes'],
@@ -4127,7 +4262,7 @@ async function command(txt) {
     else if (!openMyDesk()) log('My Desk is not loaded yet. Press Refresh on the page.');
     return;
   }
-  if (/^(?:review|prepare) next summary(?: set)?[.!?]*$/i.test(s)) { reviewNextSummary(); return; }
+  if (/^(?:(?:review|prepare|open|rafi)\s+)?(?:next\s+)?summary set[.!?]*$|^(?:review|prepare) next summary[.!?]*$/i.test(s)) { sumcOpen(); return; } // p383
   const todaySummary = /^(?:print today['’]?s summary notes?|print summary notes?(?: (?:list )?made)? today)[.!?]*$/i.test(s);
   const activeSummary = /^(?:(?:rafi[ ,]+)?(?:print (?:waiting|saved|pending)|collect) summary notes?|print (?:those|the) summary notes? you have|review summary notes?)[.!?]*$/i.test(s);
   if (activeSummary || todaySummary || /^print summary notes?[.!?]*$/i.test(s)) {
@@ -5405,6 +5540,8 @@ function botReviewHtml() {
     if (received) asks.push({ b: 'Sami', t: `<b>${received} SRV Done</b> · Confirm which papers you received.`, room: 'Your desk', btns: '<button type="button" data-bt="review-srv-done">Review received invoices</button>' });
     if (inProcess) asks.push({ b: 'Rafi', t: `<b>${inProcess} In Process</b> · Select invoices for the next CEO summary.`, room: 'Your desk', btns: '<button type="button" data-bt="review-in-process">Review for CEO</button>' });
   }
+  if (SUMC && !SUMC.saved && SUMC.groups?.length) asks.push({ b: 'Rafi', t: `Summary set for <b>${esc(sumcLabel(SUMC.date))}</b>: <b>${SUMC.groups.length} vendor note${SUMC.groups.length === 1 ? '' : 's'}</b> to combine (all CEO Approval, singles left alone). Review, Save, then print today.`,
+    room: 'Printer · Review first', btns: '<button type="button" class="is-go" data-bt="rafi-close">Review the set</button>' }); // p383
   const summaryCount = waitingSummaryCount();
   const rafiSaved = window.ibaSummaryBatch?.rafiSavedCount?.() || 0;
   if (summaryCount && rafiSummaryLater !== JSON.stringify(rafiSummaryNames)) {
@@ -5449,9 +5586,7 @@ function botsHtml() {
   if (B.name === 'Sami' && (accountsWaitingRows().length || window.ibaScanBatches?.status('srv')?.state === 'waiting')) acts.push(`<button type="button" class="iba-off-sm" data-bt="review-accounts-scans">${window.ibaScanBatches?.status('srv')?.state === 'waiting' ? 'Open SRV scan batch' : `Review SRV Releases (${accountsWaitingRows().length})`}</button>`);
   if (B.name === 'Rafi') acts.push(
     `<button type="button" class="iba-off-sm" data-bt="rafi-summary">Summary notes (${waitingSummaryCount()})</button>`,
-    `<button type="button" class="iba-off-sm" data-bt="rafi-cycle">${summaryReviewDate().due ? 'Summary review due today' : 'Review next summary'}</button>`,
-    '<button type="button" class="iba-off-sm" data-bt="rafi-monthly">Monthly locked summaries</button>',
-    '<button type="button" class="iba-off-sm" data-bt="rafi-extra">Finalize today’s set</button>',
+    `<button type="button" class="iba-off-sm" data-bt="rafi-close">Summary set${SUMC && !SUMC.saved && SUMC.groups?.length ? ' (' + SUMC.groups.length + ')' : ''} · next ${esc(sumcLabel(sumCloseDue().next || sumCloseDue().today))}</button>`, // p383: one schedule
     '<button type="button" class="iba-off-sm" data-bt="rtp">Ready to Print</button>');
   const prof = `<div class="iba-off-prof" style="--c:${c}"><button type="button" class="iba-off-port" data-bt="${B.name === 'Rina' ? 'set' : 'none'}" title="${B.name === 'Rina' ? 'Open the Under Review set' : esc(B.name)}">${faceUrl(B.name) ? `<img src="${faceUrl(B.name)}" alt="">` : botFace(c)}</button><div><h4>${B.name === 'Rina' ? `<button type="button" class="iba-off-link" data-bt="set">${esc(B.name)}</button>` : esc(B.name)} <small>${esc(B.tag)}</small></h4><div class="iba-off-role">${esc(BOTROLE[B.name] || B.role)}</div><span class="iba-off-live"><i></i>LIVE · <span data-bot="${esc(B.name)}">${esc(btStatus(B.name))}</span></span><div class="iba-off-acts">${acts.join('')}</div></div></div>`;
 
@@ -5586,9 +5721,7 @@ async function btAction(act) {
     paintBots(true);
     return;
   }
-  if (act === 'rafi-monthly') return reviewLockedRafi();
-  if (act === 'rafi-extra') return reviewLockedRafi(true);
-  if (act === 'rafi-cycle') return reviewNextSummary();
+  if (act === 'rafi-close') return sumcOpen(); // p383
   if (act === 'rafi-summary' && isSuperNow()) {
     rafiSummaryLater = '';
     paintBots(true);
