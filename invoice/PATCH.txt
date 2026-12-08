@@ -1,6 +1,7 @@
 18.0.0 patch 375 - 08-Dec-2026
 1. IBA Information (and IRIS folders): a vendor with many POs keeps the PO tabs on ONE line that slides sideways (mouse wheel or drag the thin bar). The open PO stays in view, and the totals and the invoice list are no longer pushed down.
-Files: index.html, js/iba-office-info.js, js/iba-office-boot.js, PATCH.txt.
+2. IRIS: "cheque", "cheque collection", "bank transfer", "payment" and "was PO N paid" now open the Payments report (saved Accounts emails in OneDrive DC Files\Email, PDF in the preview pane). The old Outlook sign-in report only runs when you say "outlook".
+Files: index.html, js/iba-office-info.js, js/iba-office.js, js/iba-office-boot.js, PATCH.txt.
 
 18.0.0 patch 374 - 08-Dec-2026
 1. Payments report (Other actions > Payments, or ask IRIS "payment <vendor or PO>" / "was PO 56533 paid"): reads the saved Accounts emails in OneDrive DC Files\Email (Bank Transfer / Cheque Collection). From each attached PDF it takes the cheque no., PO, vendor, amount and release date, then matches the paid invoices on that PO (invoice no. printed in the PDF, or invoices that add up to the cheque). Result: Matched / Check amount / Not matched. Report only: Accounts still marks invoices Paid.

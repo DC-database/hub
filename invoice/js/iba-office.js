@@ -2974,17 +2974,17 @@ function answerOfficeQuestion(question, answer, dialog) {
     answer.append(note, file);
     return;
   }
-  if (/\b(?:cheque|cheques|check|checks)\b/.test(words) &&
-      /\b(?:collection|email|emails|outlook|gio|report|summary|summarize)\b/.test(words)) {
+  // p374/p375 (martin): payments, cheques and bank transfers -> Payments report from the saved Accounts emails
+  // (OneDrive DC Files\Email, preview in the pane). The old Outlook sign-in report only when "outlook" is asked.
+  const payQ = question.trim().match(/^(?:show\s+|find\s+|open\s+)?(?:payments?|paid|bank\s+transfers?|cheques?)(?:\s+(?:collections?|reports?|emails?|list))?\b\s*(?:for|of)?\s*(.*)$/i) || question.trim().match(/^(?:was|is)\s+(?:po\s*)?(\d{4,6})\s+paid\??$/i);
+  if (payQ && !/\boutlook\b/i.test(question) && window.ibaPayEmail && isSuperNow() && !GUEST) { window.ibaPayEmail.open(String(payQ[1] || '').replace(/\b(?:reports?|lists?|emails?|collections?|all|summary|please)\b/gi, ' ').replace(/^\s*(?:for|of)\s+/i, '').replace(/^\s*po\s*/i, '').replace(/\s+/g, ' ').trim()); answer.textContent = 'Opened the Payments report (Accounts emails in DC Files\\Email).'; return; }
+  if (/\boutlook\b/.test(words) && /\b(?:cheque|cheques|check|checks)\b/.test(words)) {
     workspace.hidden = true;
     dialog.dataset.irisStage = 'search';
     if (isSuperNow() && !GUEST && window.ibaOfficeChequeReport) window.ibaOfficeChequeReport(answer);
     else answer.textContent = 'The Outlook cheque report is unavailable for this account.';
     return;
   }
-  // p374 (martin): payment lookups -> Payments report from the Accounts emails (DC Files\Email)
-  const payQ = question.trim().match(/^(?:show\s+|find\s+)?(?:payments?|paid|bank\s+transfers?)\b\s*(?:for|of)?\s*(.*)$/i) || question.trim().match(/^(?:was|is)\s+(?:po\s*)?(\d{4,6})\s+paid\??$/i);
-  if (payQ && window.ibaPayEmail && isSuperNow() && !GUEST) { window.ibaPayEmail.open(String(payQ[1] || '').replace(/^po\s*/i, '').trim()); answer.textContent = 'Opened the Payments report.'; return; }
   const rafi = /\b(rafi|summar(?:y|ies)|print(?:ing)?)\b/.test(words);
   if (!rafi) {
     const explicitMaterial = /^(?:(?:find|search|look up)\s+)?(?:material(?: stock)?|transfer|vehicle|plate|item|stock)\s+.+|^(?:TRF|STK|USE|RET)[-\s]?X?\d+$/i.test(question.trim());
