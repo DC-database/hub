@@ -1,3 +1,8 @@
+18.0.0 patch 388 - 08-Dec-2026
+1. PO pull-out: once a day after Rina's collection, Sami also checks the PO of every In Process and CEO Approval invoice in Progress-PO. Originals still Active go on today's pull-out list, print on THE NEW BLACK and are marked Inactive (New Entry keeps its own rule). Any time: Sami card "Check open POs" or type "pull out check".
+IRIS note: PO Pull Out.
+Files: index.html, js/iba-office.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 387 - 08-Dec-2026
 1. Rafi: new "CEO list" (Rafi card button, or type "ceo list"). Every CEO Approval invoice by vendor in 2 tabs: Combine (vendor has 2+: keep for the combined summary note) and Single (only 1: can go to the CEO alone). "Print this tab" prints a plain A4 list (vendor, PO, invoice no., site, amount, summary note, tick box) to sort the paper pile.
 IRIS note: Summary Review.
