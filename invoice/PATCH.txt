@@ -1,3 +1,8 @@
+18.0.0 patch 373 - 08-Dec-2026
+1. Basement game room lighting: the basement was lit by the sun and sky, so it looked like daylight at noon and changed with the day / night cycle. It is underground, so now it has its own indoor LED lighting while you are down there: no sun, dark surroundings, purple LED fill, brighter blue-violet LED lamps and the pink / cyan neon (glow on High quality). Same look at any hour. Upstairs keeps the normal sun and day / night.
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 372 - 08-Dec-2026
 1. Rina's Under Review set: each row has Edit, a small pop-up inside the AI Office for invoice no., invoice date, value, invoice name (Auto name), task, Send to, details and note. It saves straight to the invoice without opening the Invoice System.
 2. Start on Rina's card now opens the invoice scan list in the saved order. Press Confirm and start, then scan or paste the invoices into 12 - Tempory scan\03 - INV in that order. When the folder has exactly the list count, the invoices are renamed and moved to DC Files\INVOICE, and Sami sorts each one as For SRV or Report. A wrong count moves nothing and shows an alert.

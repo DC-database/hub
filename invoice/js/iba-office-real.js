@@ -1131,6 +1131,28 @@ const secretPassage = { left: 11.95, back: -9.75, doorZ: -7.55, open: 0, panel: 
 const mainLiftPocket = { left: loftLiftX - 1.24, right: loftLiftX + 1.24, back: loftLiftZ - 1.18 };
 const privateLift = { x: 13.82, z: -8.64, half: .62, platform: null };
 let basementRoom = null, basementLiftDoors = null, viewingBasementLastFrame = false;
+// p372 (martin): the basement is underground, so no sun, sky or day / night reaches it. While it is on screen the
+// daylight is swapped for its own indoor LED lighting (same at any hour), then put back for the rest of the office.
+const basementLeds = [], BASEMENT_DARK = new THREE.Color(0x07040f);
+const BASEMENT_LED = { hs: new THREE.Color(0x9c8cff), hg: new THREE.Color(0x2a1640), hi: .7, env: .16, exp: 1.0, led: 28, bloom: .42 };
+function withBasementLeds(draw) {
+  const keep = { si: sun.intensity, fi: fill.intensity, hs: hemi.color.clone(), hg: hemi.groundColor.clone(), hi: hemi.intensity,
+    env: scene.environmentIntensity, exp: renderer.toneMappingExposure, bg: scene.background, fog: scene.fog.color.clone(),
+    lamps: roomLamps.map(r => r.l.intensity), bloomOn: bloomRef.pass?.enabled, bloom: bloomRef.pass?.strength };
+  sun.intensity = 0; fill.intensity = 0;
+  hemi.color.copy(BASEMENT_LED.hs); hemi.groundColor.copy(BASEMENT_LED.hg); hemi.intensity = BASEMENT_LED.hi;
+  scene.environmentIntensity = BASEMENT_LED.env; renderer.toneMappingExposure = BASEMENT_LED.exp;
+  scene.background = BASEMENT_DARK; scene.fog.color.copy(BASEMENT_DARK);
+  for (const r of roomLamps) r.l.intensity = 0;
+  for (const l of basementLeds) l.intensity = BASEMENT_LED.led;
+  if (bloomRef.pass) { bloomRef.pass.enabled = quality === 'high'; bloomRef.pass.strength = BASEMENT_LED.bloom; }
+  try { draw(); } finally {
+    sun.intensity = keep.si; fill.intensity = keep.fi; hemi.color.copy(keep.hs); hemi.groundColor.copy(keep.hg); hemi.intensity = keep.hi;
+    scene.environmentIntensity = keep.env; renderer.toneMappingExposure = keep.exp; scene.background = keep.bg; scene.fog.color.copy(keep.fog);
+    roomLamps.forEach((r, i) => { r.l.intensity = keep.lamps[i]; });
+    if (bloomRef.pass) { bloomRef.pass.enabled = keep.bloomOn; bloomRef.pass.strength = keep.bloom; }
+  }
+}
 function loftBasementInView() {
   const position = currentLoftPosition();
   return !!basementRoom && loftBasementAllowed() && !!position && position.y < -.3 &&
@@ -2157,6 +2179,7 @@ function furnishLoft() {
         const light = new THREE.PointLight((x + z) % 2 ? 0xa98bff : 0x8fb4ff, 15, 7.5, 1.6); // blacklight blue-violet
         light.position.set(x, y + 2.65, z);
         scene.add(light);
+        basementLeds.push(light);
       }
       // the game-room furniture is built below as movable pieces (basementApply), so Irwin can rearrange it
       lplate('GAME ROOM', -9.2, y + 2.15, back + .1, 0, 2.0);
@@ -4967,7 +4990,7 @@ function frame(t, state) {
       object !== avatar && object !== basementRoom && object !== platform &&
       (object !== loftLiftCab || loftLiftY > -.3));
     obscuring.forEach(object => { object.visible = false; });
-    try { composer.render(); } finally { obscuring.forEach(object => { object.visible = true; }); }
+    try { withBasementLeds(() => composer.render()); } finally { obscuring.forEach(object => { object.visible = true; }); }
   } else composer.render();
   updateLabs();
 }
