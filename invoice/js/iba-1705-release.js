@@ -258,20 +258,33 @@
                     const [yyyy, mm, dd] = day.split('-');
                     const legacy = dd + '-' + MON[Number(mm) - 1] + '-' + yyyy;
                     const count = Object.keys(batch.items).length;
+                    // p391: same write as the manual pull-out list (read, then update), checked after.
+                    const marked = [], notMarked = [];
                     for (const item of Object.values(batch.items)) {
-                        const rec = progDb().ref('records/' + item.key);
-                        await rec.transaction(current => {
-                            if (current === null) return null;
-                            if (!isActive(current) || normPO(field(current, 'PO')) !== item.po) return;
-                            return { ...current, [keyOf(current, 'Status')]: 'Inactive',
-                                [keyOf(current, 'DateReleased')]: legacy, DailyPullOutBatch: day };
-                        });
-                        await mainDb().ref(LIST + '/' + item.key).transaction(row =>
-                            row && !row.givenTo && !row.pulled ? null : undefined);
+                        try {
+                            const recRef = progDb().ref('records/' + item.key);
+                            const cur = (await recRef.once('value')).val();
+                            if (!cur) throw new Error('not in Progress-PO');
+                            if (normPO(field(cur, 'PO')) !== item.po) throw new Error('record is now another PO');
+                            if (isActive(cur)) {
+                                await recRef.update({ [keyOf(cur, 'Status')]: 'Inactive', [keyOf(cur, 'DateReleased')]: legacy, DailyPullOutBatch: day });
+                                const after = (await recRef.once('value')).val();
+                                if (isActive(after)) throw new Error('still Active after saving');
+                            }
+                            marked.push(item.po);
+                            await mainDb().ref(LIST + '/' + item.key).transaction(row =>
+                                row === null ? null : (row && !row.givenTo && !row.pulled ? null : undefined));
+                        } catch (e) { notMarked.push(item.po + ' (' + ((e && e.message) || e) + ')'); }
+                    }
+                    if (notMarked.length) {
+                        await ref.update({ claimUntil: null, error: 'Printed, but not marked Inactive: ' + notMarked.join(', ') });
+                        out.errors.push('printed, but not marked Inactive: ' + notMarked.join(', '));
+                        window.ibaOfficeLog?.('Sami: printed, but these POs are still Active: ' + notMarked.join(', '));
+                        continue;
                     }
                     await ref.update({ pending: false, state: 'pulled', pulledAt: Date.now(), claimUntil: null, error: null });
                     window.ibaOfficeLog?.('Sami: ' + count + ' POs on the ' + day + ' pull-out list accepted by ' + (opt.printer || window.ibaOfficePrint.pullPrinter?.() || 'THE NEW BLACK') + '.');
-                    out.printed.push({ day, count, pos: Object.keys(batch.items) });
+                    out.printed.push({ day, count, pos: marked });
                 } catch (error) {
                     await ref.update({ claimUntil: Date.now() + 120000, error: String(error.message || error).slice(0, 250) });
                     window.ibaOfficeLog?.('Sami: ' + day + ' pull-out list remains pending. ' + (error?.message || 'Check the print helper.'));
