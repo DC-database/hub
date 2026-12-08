@@ -99,7 +99,8 @@ const CSS = `
 #iba-oinfo.oi-in-iris :is(.oi-bot,.oi-t,.oi-orb,.oi-scope,.oi-x,form){display:none!important}
 #iba-oinfo .oi-po-site{margin-left:auto;align-self:center;color:#ffcf71;font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:64ch}
 #iba-oinfo .oi-po-site[hidden]{display:none}
-#iba-oinfo .oi-paid{display:block;color:#6ff0b0;font-weight:700}
+#iba-oinfo .oi-paid{display:inline-block;width:max-content;max-width:100%;margin:3px 0 2px;padding:2px 9px;border-radius:999px;background:#0f5d3a;border:1px solid #33d08a;color:#d9ffec!important;font:700 12px/1.5 Inter,"Segoe UI",Arial,sans-serif;letter-spacing:.02em;box-shadow:0 0 10px #33d08a40}
+#iba-oinfo .oi-row.oi-has-pay{border-left:4px solid #33d08a!important;background:linear-gradient(90deg,#33d08a1f,transparent 45%)}
 #iba-oinfo .oi-pay-none{opacity:.6}
 #iba-oinfo .oi-pay-pdf{border-color:#3d9a6a!important;color:#8ff5c3!important}
 #iba-oinfo .oi-pay-btn{margin-left:8px;padding:2px 9px;border-radius:99px;border:1px solid #3d9a6a;background:#0f3a26;color:#8ff5c3;font:700 11.5px Inter,system-ui,sans-serif;cursor:pointer}
@@ -508,8 +509,9 @@ function rowHtml(r, i) {
   const form = st.ask && st.ask.i === i ? `<div class="oi-form" style="grid-column:1/-1"><div class="r"><span><b>${st.ask.kind === 'now' ? 'Do this now' : 'Remind'}</b> → ${esc(who)}'s screen, with a sound. They answer Yes, it stays in their tasks until they press Complete.</span></div>
       <textarea maxlength="300" placeholder="Note (optional), e.g. please send the SRV today">${esc(st.ask.note || '')}</textarea>
       <div class="r"><button type="button" data-cancel>Cancel</button><button type="button" class="send${st.ask.kind === 'now' ? ' now' : ''}" data-send="${i}">Send to ${esc(who)}</button></div></div>` : '';
-  return `<div class="oi-row" data-entry-row="${i}"><div class="l"><button type="button" class="oi-entry" data-select="${i}" aria-pressed="${st.entry === r}"><b>${esc([invoiceSerial(r), r.invNumber || (r.job ? 'new entry' : '')].filter(Boolean).join(' · ') || 'Invoice record')}</b></button><span class="oi-pill">${esc(r.job ? 'Reception' : norm(r.status) === 'for accounts' ? 'SRV Releases' : r.status || '')}</span>${askPill(r)}
-      ${!r.job && window.ibaPayEmail?.canSee?.() ? window.ibaPayEmail.forInvoice(r).map((p) => `<small class="oi-paid" title="${esc(p.subject)}">✓ Paid · ${esc(window.ibaPayEmail.label(p))}</small>`).join('') : ''}
+  const pays = !r.job && window.ibaPayEmail?.canSee?.() ? window.ibaPayEmail.forInvoice(r) : []; // p378: paid rows stand out
+  return `<div class="oi-row${pays.length ? ' oi-has-pay' : ''}" data-entry-row="${i}"><div class="l"><button type="button" class="oi-entry" data-select="${i}" aria-pressed="${st.entry === r}"><b>${esc([invoiceSerial(r), r.invNumber || (r.job ? 'new entry' : '')].filter(Boolean).join(' · ') || 'Invoice record')}</b></button><span class="oi-pill">${esc(r.job ? 'Reception' : norm(r.status) === 'for accounts' ? 'SRV Releases' : r.status || '')}</span>${askPill(r)}
+      ${pays.map((p) => `<span class="oi-paid" title="${esc(p.subject || 'Payment')}">✓ PAID · ${esc(window.ibaPayEmail.label(p))}</span>`).join('')}
       <small>QAR ${esc(money(r.invValue))} · ${esc(pi.vendor || '')}${pi.site ? ' · site ' + esc(pi.site) : ''} · with ${esc(who || 'nobody')}${r.job && r.job.enteredBy ? ' · entered by <b>' + esc(r.job.enteredBy) + '</b>' : ''} · ${esc(fmt(when(r)))}</small></div>
     <div class="oi-acts">
       ${isGuest() ? '' : `      <button type="button" class="ask" data-ask="remind" data-i="${i}"${canAsk ? '' : ` disabled title="${esc(noAsk)}"`}>Remind</button><button type="button" class="now" data-ask="now" data-i="${i}"${canAsk ? '' : ` disabled title="${esc(noAsk)}"`}>Do this now</button>
