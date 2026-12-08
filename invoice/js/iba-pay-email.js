@@ -184,7 +184,49 @@
     return { state: 'Not matched', inv: [], how: '' };
   }
   let memo = null;
+  // p377 (martin): CEO / COO / anyone picked in Skill access see the same payments. Irwin's PC (the only one that reads the
+  // emails) shares a small list in system_settings/pay_email_v1; everyone else reads that list.
+  const SHARED_PATH = 'system_settings/pay_email_v1', SHARED_CACHE = 'iba-pay-email-shared-v1';
+  const EMAIL_PDF = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/Email%20PDF/';
+  let shared = null, sharedLive = false;
+  try { shared = JSON.parse(localStorage.getItem(SHARED_CACHE) || 'null'); } catch (_) {}
+  function mainDb() { try { return (typeof db !== 'undefined' && db && db.ref) ? db : (window.db || null); } catch (_) { return window.db || null; } }
+  function user() { try { return (typeof currentApprover !== 'undefined' && currentApprover) ? currentApprover : (window.currentApprover || null); } catch (_) { return window.currentApprover || null; } }
+  function isSuper() { try { return typeof imIsCurrentUserSuperAdmin === 'function' && !!imIsCurrentUserSuperAdmin(); } catch (_) { return false; } }
+  function local() { return !!Object.keys(index.files).length; }
+  function canSee() {
+    if (isSuper()) return true;
+    let d = null; try { d = window.ibaSkillAccess ? window.ibaSkillAccess.decide('pay_email') : null; } catch (_) {}
+    if (d === true) { listenShared(); return true; }
+    return false;
+  }
+  function listenShared() {
+    if (sharedLive) return; const d = mainDb(); if (!d || !user()) return;
+    sharedLive = true;
+    try {
+      d.ref(SHARED_PATH).on('value', (snap) => {
+        const v = snap.val(); if (!v || !Array.isArray(v.list)) return;
+        shared = v; memo = null; try { localStorage.setItem(SHARED_CACHE, JSON.stringify(v)); } catch (_) {}
+        window.dispatchEvent(new CustomEvent('iba-pay-email'));
+      }, () => { sharedLive = false; });
+    } catch (_) { sharedLive = false; }
+  }
+  let lastShared = '', pubT = 0;
+  function publish() { // Irwin's PC only: the matched payments, no email text
+    if (!isSuper() || !local() || !invoices().length) return;
+    const list = payments().filter((p) => p.po).map((p) => ({ po: p.po, vendor: p.vendor || '', site: p.site || '', kind: p.kind || '', ref: p.ref || '', amount: p.amount || 0,
+      released: p.released || 0, pdf: p.pdf || '', state: p.m.state, inv: p.m.inv.map((r) => ({ key: String(r.key || ''), po: String(r.po || ''), no: String(r.invNumber || '') })) }));
+    const sig = JSON.stringify(list); if (sig === lastShared) return; lastShared = sig;
+    const d = mainDb(); if (!d) return;
+    try { d.ref(SHARED_PATH).set({ at: Date.now(), list }).catch((e) => console.warn('Payments: list not shared', e)); } catch (e) { console.warn('Payments: list not shared', e); }
+  }
+  function sharedPayments() {
+    if (!shared || !Array.isArray(shared.list)) return [];
+    return shared.list.map((x) => ({ file: '', subject: '', kind: x.kind, released: x.released, pdf: x.pdf, po: x.po, vendor: x.vendor, site: x.site, ref: x.ref, amount: x.amount, shared: true,
+      m: { state: x.state, inv: (x.inv || []).map((r) => ({ key: r.key, po: r.po, invNumber: r.no })) } }));
+  }
   function payments() {
+    if (!local()) { if (memo && memo.shared === shared) return memo.out; const out = sharedPayments(); memo = { shared, out }; return out; }
     const rows = invoices();
     if (memo && memo.at === index.at && memo.rows === rows && memo.n === rows.length) return memo.out;
     const out = [];
@@ -194,6 +236,7 @@
     }
     out.sort((a, b) => (b.released || 0) - (a.released || 0));
     memo = { at: index.at, rows, n: rows.length, out };
+    if (rows.length && isSuper()) { clearTimeout(pubT); pubT = setTimeout(publish, 3000); } // p377: share with CEO / COO once our invoices are loaded
     return out;
   }
   // p375: payments of one invoice (matched by PO + key); PO-level ones when nothing on that PO is matched yet
@@ -205,13 +248,24 @@
   function label(p) { return `${p.kind === 'Cheque' ? 'Cheque' + (p.ref ? ' ' + p.ref : '') : p.kind === 'Bank transfer' ? 'Bank transfer' : 'Payment email'} · ${day(p.released)}${p.amount ? ' · QAR ' + money(p.amount) : ''}`; }
   function preview(p, host, title) {
     if (!p || !p.pdf || !window.ibaPdfPanel?.previewLocal) return false;
-    window.ibaPdfPanel.previewLocal({ host, title: title || ('PAY · PO ' + p.po + (p.ref ? ' · ' + p.ref : '')), where: 'DC Files\\Email · ' + p.file }, () => pdfBytes(p));
+    const t = title || ('PAY · PO ' + p.po + (p.ref ? ' · ' + p.ref : ''));
+    if (p.shared || !p.file) window.ibaPdfPanel.previewLocal({ host, title: t, where: 'DC Files\\Email PDF · ' + p.pdf }, () => pdfFrom365(p));
+    else window.ibaPdfPanel.previewLocal({ host, title: t, where: 'DC Files\\Email · ' + p.file }, () => pdfBytes(p));
     return true;
+  }
+  // p377: everyone else opens the receipt from OneDrive DC Files\Email PDF (Irwin saves the attachments there) with their Microsoft sign-in
+  async function pdfFrom365(p) {
+    const M = window.ibaM365; if (!M) throw new Error('Microsoft 365 is not available on this page.');
+    if (!M.has()) await M.signIn();
+    let it = await M.itemByUrl(EMAIL_PDF + encodeURIComponent(p.pdf)).catch(() => null);
+    if (!it) { const hits = await M.searchIn(EMAIL_PDF, p.ref || p.po).catch(() => []); it = hits.find((h) => /\.pdf$/i.test(h.name) && h.name.includes(String(p.po))) || null; }
+    if (!it) throw new Error('This receipt is not in OneDrive DC Files\\Email PDF yet (' + p.pdf + ').');
+    return M.download(it);
   }
   // p375: read new emails by itself on Irwin's PC (helper key present): shortly after the page opens, then every 30 min
   async function auto() {
-    if (!token() || building) return;
-    try { const before = index.at; await build(); if (index.at !== before) window.dispatchEvent(new CustomEvent('iba-pay-email')); } catch (_) {}
+    if (!token() || building) { if (!token()) canSee(); return; }
+    try { const before = index.at; await build(); if (index.at !== before) window.dispatchEvent(new CustomEvent('iba-pay-email')); publish(); } catch (_) {}
   }
   setTimeout(auto, 20000); setInterval(auto, 30 * 60000);
   function forPo(po) { po = String(po || ''); return payments().filter((p) => p.po === po); }
@@ -249,7 +303,7 @@
       const words = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
       shown = payments().filter((p) => (!sel.value || p.m.state === sel.value) && words.every((w) => [p.po, p.vendor, p.ref, p.subject, p.site, ...p.m.inv.map((r) => r.invNumber)].join(' ').toLowerCase().includes(w)));
       const c = (s) => shown.filter((p) => p.m.state === s).length;
-      st.textContent = Object.keys(index.files).length ? `${shown.length} payment${shown.length === 1 ? '' : 's'} · ${c('Matched')} matched · ${c('Check amount')} check amount · ${shown.length - c('Matched') - c('Check amount')} not matched${index.at ? ' · read ' + day(index.at) : ''}` : 'No emails read yet. Press Read new emails.';
+      st.textContent = payments().length ? `${shown.length} payment${shown.length === 1 ? '' : 's'} · ${c('Matched')} matched · ${c('Check amount')} check amount · ${shown.length - c('Matched') - c('Check amount')} not matched${index.at ? ' · read ' + day(index.at) : ''}` : 'No emails read yet. Press Read new emails.';
       listBox.innerHTML = `<table><thead><tr><th>Released</th><th>Type</th><th>PO</th><th>Vendor</th><th class="n">Amount</th><th>Invoices</th><th>Result</th><th></th></tr></thead><tbody>${shown.map((p, i) => `<tr data-i="${i}">
         <td>${esc(day(p.released))}</td><td>${esc(p.kind)}${p.ref ? `<br><small>${esc(p.ref)}</small>` : ''}</td><td><b>${esc(p.po || '—')}</b>${p.site ? `<br><small>Site ${esc(p.site)}</small>` : ''}</td><td>${esc(p.vendor)}</td>
         <td class="n">${p.amount ? esc(money(p.amount)) : '—'}</td><td>${esc(p.m.inv.map((r) => r.invNumber).join(', '))}${p.m.how ? `<br><small>${esc(p.m.how)}</small>` : ''}</td>
@@ -277,18 +331,19 @@
       if (b.hasAttribute('data-wa')) { window.open('https://wa.me/?text=' + encodeURIComponent(waText(p)), '_blank', 'noopener'); return; }
       if (b.hasAttribute('data-pv')) {
         pv.hidden = false; dlg.classList.add('has-pv');
-        window.ibaPdfPanel?.previewLocal({ host: pv, title: p.pdf, where: 'DC Files\\Email · ' + p.file }, () => pdfBytes(p));
+        preview(p, pv, p.pdf); // p377: shared list -> OneDrive Email PDF
         return;
       }
       if (b.hasAttribute('data-save')) {
         b.disabled = true;
-        try { const bytes = await pdfBytes(p); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); a.download = saveName(p); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+        try { const bytes = await (p.shared || !p.file ? pdfFrom365(p) : pdfBytes(p)); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); a.download = saveName(p); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
         catch (err) { st.textContent = err.message; } finally { b.disabled = false; }
       }
     });
     paint();
     dlg.showModal();
-    if (!Object.keys(index.files).length || Date.now() - index.at > 30 * 60000) refresh();
+    if (!local() && !token()) { const r = dlg.querySelector('[data-refresh]'); if (r) r.hidden = true; } // p377: CEO / COO: the list shared from Irwin's PC
+    else if (!Object.keys(index.files).length || Date.now() - index.at > 30 * 60000) refresh();
   }
   const CSS = `dialog.iba-pay{width:min(1400px,calc(100% - 24px));max-height:92dvh}
   .iba-pay .iba-pay-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
@@ -304,5 +359,6 @@
   .iba-pay-st[data-st="Matched"]{background:#0f3a26;color:#6ff0b0}
   .iba-pay-st[data-st="Not matched"],.iba-pay-st[data-st="No PO"],.iba-pay-st[data-st="PO not in invoices"]{background:#3a1616;color:#ff9b9b}`;
   const style = document.createElement('style'); style.id = 'iba-pay-css'; style.textContent = CSS; document.head.appendChild(style);
-  window.ibaPayEmail = { open, build, forPo, forInvoice, label, preview, waText, count: (po) => forPo(po).length, payments, ready: () => !!Object.keys(index.files).length };
+  window.ibaPayEmail = { open, build, forPo, forInvoice, label, preview, waText, count: (po) => forPo(po).length, payments, canSee, publish, local, ready: () => local() || !!(shared && shared.list) };
+  try { window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'pay_email', name: 'Payments (cheque / bank proof)', group: 'IBA Information', desc: 'Who sees the green Paid line (cheque / bank transfer, date, amount) on invoices in IBA Information and IRIS, and the PAY PDF button (opens the receipt from OneDrive DC Files\\Email PDF with their Microsoft sign-in). The list comes from the payment emails read on Irwin\'s PC.', built: 'Super Admin only' }]); } catch (_) {}
 })();

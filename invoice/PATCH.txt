@@ -1,3 +1,10 @@
+18.0.0 patch 377 - 08-Dec-2026
+1. Payments for CEO / COO / anyone you pick: new Skill access row "Payments (cheque / bank proof)" (group IBA Information). Built: Super Admin only. People you add see the green Paid line (cheque / bank transfer, date, amount) on invoices in IBA Information, "Payments (n)" next to the site, and the Payments list.
+2. Irwin's PC (the only one that reads the payment emails) shares a small list after each read: PO, vendor, cheque no. / bank transfer, amount, date and the matched invoices (no email text). Saved in system_settings/pay_email_v1.
+3. Their PAY PDF button opens the receipt from OneDrive DC Files\Email PDF (the attachments Irwin saves there) with their Microsoft sign-in, in the same preview pane. If the file is not there yet it says so.
+IRIS note: Reception and invoice routing.
+Files: index.html, js/iba-pay-email.js, js/iba-office-info.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 376 - 08-Dec-2026
 1. IRIS: after an invoice / vendor search the IRIS orb stays at the top with what it found ("Folders for ..."), above the folders. The folders can no longer stay floating over the office when IRIS is closed.
 2. PAY PDF: never a dead grey button. When no payment is matched yet, clicking it reads the payment emails now and opens the receipt, or says why (no email for this invoice yet, or the print helper is not running). When the background reading finishes, PAY lights up by itself on the open invoice.

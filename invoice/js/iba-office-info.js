@@ -447,7 +447,7 @@ async function poSum(po) {
   const site = el && el.querySelector('.oi-header-detail .oi-po-site');
   if (site) { try { site.textContent = poSite(po); } catch (_) { site.textContent = ''; } site.hidden = !site.textContent;
     // p374: payments for this PO found in the Accounts emails (Irwin's PC, read once in Payments)
-    const n = !isGuest() && window.ibaPayEmail ? window.ibaPayEmail.count(po) : 0;
+    const n = window.ibaPayEmail?.canSee?.() ? window.ibaPayEmail.count(po) : 0;
     if (n) { const b = document.createElement('button'); b.type = 'button'; b.className = 'oi-pay-btn'; b.textContent = `Payments (${n})`; b.title = 'Cheques and bank transfers for this PO (Accounts emails)'; b.onclick = (e) => { e.stopPropagation(); window.ibaPayEmail.open(po); }; site.append(' ', b); site.hidden = false; } }
   const box = () => el && el.querySelector('.oi-header-detail .oi-po-sum');
   if (!/^\d+$/.test(po) || !window.ibaTrack || !box()) return;
@@ -509,7 +509,7 @@ function rowHtml(r, i) {
       <textarea maxlength="300" placeholder="Note (optional), e.g. please send the SRV today">${esc(st.ask.note || '')}</textarea>
       <div class="r"><button type="button" data-cancel>Cancel</button><button type="button" class="send${st.ask.kind === 'now' ? ' now' : ''}" data-send="${i}">Send to ${esc(who)}</button></div></div>` : '';
   return `<div class="oi-row" data-entry-row="${i}"><div class="l"><button type="button" class="oi-entry" data-select="${i}" aria-pressed="${st.entry === r}"><b>${esc([invoiceSerial(r), r.invNumber || (r.job ? 'new entry' : '')].filter(Boolean).join(' · ') || 'Invoice record')}</b></button><span class="oi-pill">${esc(r.job ? 'Reception' : norm(r.status) === 'for accounts' ? 'SRV Releases' : r.status || '')}</span>${askPill(r)}
-      ${!isGuest() && !r.job && window.ibaPayEmail ? window.ibaPayEmail.forInvoice(r).map((p) => `<small class="oi-paid" title="${esc(p.subject)}">✓ Paid · ${esc(window.ibaPayEmail.label(p))}</small>`).join('') : ''}
+      ${!r.job && window.ibaPayEmail?.canSee?.() ? window.ibaPayEmail.forInvoice(r).map((p) => `<small class="oi-paid" title="${esc(p.subject)}">✓ Paid · ${esc(window.ibaPayEmail.label(p))}</small>`).join('') : ''}
       <small>QAR ${esc(money(r.invValue))} · ${esc(pi.vendor || '')}${pi.site ? ' · site ' + esc(pi.site) : ''} · with ${esc(who || 'nobody')}${r.job && r.job.enteredBy ? ' · entered by <b>' + esc(r.job.enteredBy) + '</b>' : ''} · ${esc(fmt(when(r)))}</small></div>
     <div class="oi-acts">
       ${isGuest() ? '' : `      <button type="button" class="ask" data-ask="remind" data-i="${i}"${canAsk ? '' : ` disabled title="${esc(noAsk)}"`}>Remind</button><button type="button" class="now" data-ask="now" data-i="${i}"${canAsk ? '' : ` disabled title="${esc(noAsk)}"`}>Do this now</button>
@@ -529,9 +529,10 @@ function paintList(filter) {
 // p375/376: the payment proof (cheque / bank receipt from the Accounts emails) next to INV / SRV.
 // Nothing matched yet = the button still works: it reads the emails now and says what it found.
 function payButtons(row, index) {
-  const P = window.ibaPayEmail; if (isGuest() || !P) return '';
+  const P = window.ibaPayEmail; if (!P || !P.canSee?.() || st.entry?.job) return '';
   const pays = P.forInvoice(row).filter((p) => p.pdf);
   if (pays.length) return pays.map((p, k) => `<button type="button" class="pdf oi-pay-pdf" data-pv="PAY" data-pay="${k}" data-i="${index}" aria-pressed="false" title="${esc(P.label(p))}">PAY PDF${pays.length > 1 ? ' ' + (k + 1) : ''}</button>`).join('');
+  if (!P.local?.()) return `<button type="button" class="pdf" disabled title="No payment shared for this invoice yet">PAY PDF</button>`; // p377: CEO / COO
   return `<button type="button" class="pdf oi-pay-none" data-pay-read data-i="${index}" title="No payment found for this invoice yet. Click to read the payment emails now.">PAY PDF</button>`;
 }
 function refreshPay() {
