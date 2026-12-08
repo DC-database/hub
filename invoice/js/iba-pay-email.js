@@ -110,7 +110,7 @@
   }
   function payDate(text, kind, dt) {
     const pick = (d, mo, y) => { y = +y < 100 ? 2000 + +y : +y; const t = Date.UTC(y, +mo - 1, +d, 9); return y > 2015 && +mo >= 1 && +mo <= 12 && +d >= 1 && +d <= 31 ? t : 0; };
-    let m = kind === 'Bank transfer' && text.match(/(?:Transfer|Application|Value)\s*Da\S*\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/i);
+    let m = kind === 'Bank transfer' && text.match(/(?:Transfer|Application|Value)\s*Da\S*[\s\S]{0,90}?(\d{1,2})\/(\d{1,2})\/(\d{4})/i); // p377: the two-column receipt puts other labels between
     if (m) return pick(m[1], m[2], m[3]);
     m = kind === 'Cheque' && text.match(/(\d{2})\s*-\s*(\d{2})\s*-\s*(20\d{2})/);
     if (m) return pick(m[1], m[2], m[3]);
@@ -141,10 +141,10 @@
     building = (async () => {
       const list = await helper('/email-list');
       const seen = new Set(); let n = 0, bad = 0;
-      const todo = (list.files || []).filter((f) => { seen.add(f.file); const c = index.files[f.file]; return !c || c.mtime !== f.mtime; });
+      const todo = (list.files || []).filter((f) => { seen.add(f.file); const c = index.files[f.file]; return !c || c.mtime !== f.mtime || (c.pv !== 2 && (c.pays || []).some((p) => /^BTRF/i.test(p.pdf || '') && !p.paid)); }); // p377: bank receipts read again once for the transfer date
       for (const f of todo) {
         progress?.(`Reading ${++n} of ${todo.length}: ${f.file}`);
-        try { index.files[f.file] = Object.assign({ mtime: f.mtime }, await readFile(f.file)); }
+        try { index.files[f.file] = Object.assign({ mtime: f.mtime, pv: 2 }, await readFile(f.file)); }
         catch (e) { bad++; console.warn('Payments: could not read', f.file, e); }
         if (n % 10 === 0) save();
       }
@@ -222,7 +222,8 @@
   }
   function sharedPayments() {
     if (!shared || !Array.isArray(shared.list)) return [];
-    return shared.list.map((x) => ({ file: '', subject: '', kind: x.kind, released: x.released, pdf: x.pdf, po: x.po, vendor: x.vendor, site: x.site, ref: x.ref, amount: x.amount, shared: true,
+    const seen = new Set();
+    return shared.list.filter((x) => { const k = [x.po, Math.round((x.amount || 0) * 100), x.ref || '', norm(x.pdf)].join('|'); if (seen.has(k)) return false; seen.add(k); return true; }).map((x) => ({ file: '', subject: '', kind: x.kind, released: x.released, pdf: x.pdf, po: x.po, vendor: x.vendor, site: x.site, ref: x.ref, amount: x.amount, shared: true,
       m: { state: x.state, inv: (x.inv || []).map((r) => ({ key: r.key, po: r.po, invNumber: r.no })) } }));
   }
   function payments() {
@@ -230,9 +231,15 @@
     const rows = invoices();
     if (memo && memo.at === index.at && memo.rows === rows && memo.n === rows.length) return memo.out;
     const out = [];
+    const seen = new Map(); // p377 (martin): the same receipt saved in several emails (Outlook rules, replies) = ONE payment
     for (const [file, e] of Object.entries(index.files)) for (const p of e.pays || []) {
+      const kind = /^BTRF/i.test(p.pdf || '') ? 'Bank transfer' : /^\d{5,9}[-\s]+\d{4,6}[-\s]/.test(p.pdf || '') ? 'Cheque' : e.kind; // the PDF name says what it is
+      const k = [p.po, Math.round((p.amount || 0) * 100), p.ref || '', norm(String(p.pdf || '').replace(/\s*\(\d+\)(?=\.pdf$)/i, ''))].join('|');
+      const old = seen.get(k);
+      if (old) { if (p.paid && (!old.paid || p.paid < old.released)) old.released = p.paid; if ((e.sent || 0) < (old.sent || Infinity)) { old.file = file; old.subject = e.subject; old.sent = e.sent; } continue; }
       const pi = poInfo(p.po), m = match(p);
-      out.push({ file, subject: e.subject, kind: e.kind, sent: e.sent, released: p.paid || e.sent, pdf: p.pdf, po: p.po, vendor: pi.vendor || p.vendor || (e.subject.match(/-\s*(.+)$/) || [])[1] || '', site: pi.site, ref: p.ref, amount: p.amount, m });
+      const row = { file, subject: e.subject, kind, sent: e.sent, paid: p.paid || 0, released: p.paid || e.sent, pdf: p.pdf, po: p.po, vendor: pi.vendor || p.vendor || (e.subject.match(/-\s*(.+)$/) || [])[1] || '', site: pi.site, ref: p.ref, amount: p.amount, m };
+      seen.set(k, row); out.push(row);
     }
     out.sort((a, b) => (b.released || 0) - (a.released || 0));
     memo = { at: index.at, rows, n: rows.length, out };
