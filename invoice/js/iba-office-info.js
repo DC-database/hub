@@ -666,7 +666,7 @@ function onClick(e) {
   if (b.hasAttribute('data-select')) return selectEntry(+b.dataset.select);
   if (b.hasAttribute('data-cancel')) { st.ask = null; return paintList(lastFilter); }
   if (!isGuest() && b.hasAttribute('data-send')) return send(+b.getAttribute('data-send'));
-  const i = b.hasAttribute('data-i') ? +b.getAttribute('data-i') : b.hasAttribute('data-open') ? +b.getAttribute('data-open') : -1;
+  const i = b.hasAttribute('data-i') ? +b.getAttribute('data-i') : b.hasAttribute('data-open') ? +b.getAttribute('data-open') : b.hasAttribute('data-edit') ? +b.getAttribute('data-edit') : -1;
   const r = i >= 0 ? curList()[i] : null; if (!r) return;
   if (!isGuest() && b.hasAttribute('data-edit')) return editEntry(r); // p384
   if (!isGuest() && b.hasAttribute('data-open')) { const d = D(); close(); if (d && d.openRecords) d.openRecords(r.po); return; }
