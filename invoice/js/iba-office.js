@@ -3284,7 +3284,8 @@ function irisV2(dialog) {
       scan.replaceChildren();
     }
     if (busy) { orb.set('think'); said.textContent = lastQ ? 'Looking up “' + lastQ + '”…' : 'Looking…'; return; }
-    const n = dialog.querySelector('[data-count]'); if (st !== 'search' && n && n.textContent && lastQ) said.textContent = n.textContent + ' for “' + lastQ + '”.';
+    if (st === 'info' && lastQ) said.textContent = 'Folders for “' + lastQ + '”.'; // p376: the orb stays and says what it found
+    const n = dialog.querySelector('[data-count]'); if (st !== 'search' && st !== 'info' && n && n.textContent && lastQ) said.textContent = n.textContent + ' for “' + lastQ + '”.';
     else if (/^Looking/.test(said.textContent)) said.textContent = dialog.querySelector('.iba-iris-tools:not([hidden])[open]') ? 'Files and reports are open below.' : 'Done.'; // p269: never stays on "Looking up…"
     orb.set('speak'); clearTimeout(speakT); speakT = setTimeout(() => orb.set('idle'), 1800);
   };

@@ -21,7 +21,14 @@
 
   let index = load(), building = null, cfbP = null;
   function load() { try { const v = JSON.parse(localStorage.getItem(STORE) || 'null'); return v && v.files ? v : { files: {}, at: 0 }; } catch (_) { return { files: {}, at: 0 }; } }
-  function save() { try { localStorage.setItem(STORE, JSON.stringify(index)); } catch (e) { console.warn('Payments: index not saved', e); } }
+  function save() { // p376: 246+ emails can be big for the browser's storage: if full, keep shorter word lists and try again
+    try { localStorage.setItem(STORE, JSON.stringify(index)); return; } catch (_) {}
+    try {
+      const slim = { at: index.at, files: {} };
+      for (const [k, f] of Object.entries(index.files)) slim.files[k] = Object.assign({}, f, { pays: (f.pays || []).map((p) => Object.assign({}, p, { toks: String(p.toks || '').slice(0, 800) })) });
+      localStorage.setItem(STORE, JSON.stringify(slim));
+    } catch (e) { console.warn('Payments: index not saved', e); }
+  }
 
   async function helper(path, binary) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), binary ? 60000 : 15000);

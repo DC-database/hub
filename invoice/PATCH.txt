@@ -1,3 +1,10 @@
+18.0.0 patch 376 - 08-Dec-2026
+1. IRIS: after an invoice / vendor search the IRIS orb stays at the top with what it found ("Folders for ..."), above the folders. The folders can no longer stay floating over the office when IRIS is closed.
+2. PAY PDF: never a dead grey button. When no payment is matched yet, clicking it reads the payment emails now and opens the receipt, or says why (no email for this invoice yet, or the print helper is not running). When the background reading finishes, PAY lights up by itself on the open invoice.
+3. Payments: if the browser storage is full, the payment list is still kept (shorter word lists) so the 246 emails are not read again on every start.
+IRIS note: Reception and invoice routing.
+Files: index.html, css/iba-office.css, js/iba-office.js, js/iba-office-info.js, js/iba-pay-email.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 375 - 08-Dec-2026
 1. IBA Information (and IRIS folders): a vendor with many POs keeps the PO tabs on ONE line that slides sideways (mouse wheel or drag the thin bar). The open PO stays in view, and the totals and the invoice list are no longer pushed down.
 2. IRIS: "cheque", "cheque collection", "bank transfer", "payment" and "was PO N paid" now open the Payments report (saved Accounts emails in OneDrive DC Files\Email, PDF in the preview pane). The old Outlook sign-in report only runs when you say "outlook".

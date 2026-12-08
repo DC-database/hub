@@ -1188,4 +1188,7 @@ dialog.iba-off-invedit{width:min(640px,calc(100% - 24px))}
 /* 18.0.0 patch 372: IBA Information folders shown inside IRIS (invoice searches) */
 #iba-office #iba-office-iris-workspace[data-iris-stage="info"]{width:min(1450px,calc(100% - 22px));height:min(94dvh,1040px);max-height:94dvh}
 #iba-office-iris-workspace[data-iris-stage="info"] .iba-iris-left{display:flex;flex-direction:column;height:100%;min-height:0}
-#iba-office-iris-workspace[data-iris-stage="info"] :is(.iris-content,.iba-iris-viewer){display:none}
+#iba-office-iris-workspace[data-iris-stage="info"] .iba-iris-viewer{display:none}
+/* 18.0.0 patch 376: IRIS keeps its orb and its words above the folders (martin: the orb went missing after a search) */
+#iba-office-iris-workspace[data-iris-stage="info"] .iris-content{flex:none;overflow:visible}
+#iba-office-iris-workspace[data-iris-stage="info"] .iris-content>:not(.iris-stage){display:none}

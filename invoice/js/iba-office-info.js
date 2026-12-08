@@ -100,6 +100,7 @@ const CSS = `
 #iba-oinfo .oi-po-site{margin-left:auto;align-self:center;color:#ffcf71;font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:64ch}
 #iba-oinfo .oi-po-site[hidden]{display:none}
 #iba-oinfo .oi-paid{display:block;color:#6ff0b0;font-weight:700}
+#iba-oinfo .oi-pay-none{opacity:.6}
 #iba-oinfo .oi-pay-pdf{border-color:#3d9a6a!important;color:#8ff5c3!important}
 #iba-oinfo .oi-pay-btn{margin-left:8px;padding:2px 9px;border-radius:99px;border:1px solid #3d9a6a;background:#0f3a26;color:#8ff5c3;font:700 11.5px Inter,system-ui,sans-serif;cursor:pointer}
 #iba-oinfo .oi-po-site:not([hidden])+.oi-po-sum{margin-left:0}
@@ -228,6 +229,7 @@ function build() {
 // ---------------------------------------------------------------- search
 function me() { const d = D(); return d ? d.me() : ''; }
 function setStage(stage, state = 'idle') {
+  if (el.classList.contains('oi-in-iris') && !el.closest('dialog[open]')) { unmount(); return; } // p376: IRIS was closed: never float the folders over the office
   el.dataset.stage = stage;
   const detail = el.querySelector('.oi-header-detail');
   detail.hidden = stage !== 'detail';
@@ -524,6 +526,20 @@ function paintList(filter) {
     ${st.msg ? `<div class="oi-msg${st.msg.bad ? ' bad' : ''}">${st.msg.html}</div>` : ''}<div class="oi-list">${pick.map((r) => rowHtml(r, list.indexOf(r))).join('') || '<div class="oi-none">Nothing matches.</div>'}</div>`;
   if (hadFocus) { const i = box.querySelector('.oi-lh input'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
 }
+// p375/376: the payment proof (cheque / bank receipt from the Accounts emails) next to INV / SRV.
+// Nothing matched yet = the button still works: it reads the emails now and says what it found.
+function payButtons(row, index) {
+  const P = window.ibaPayEmail; if (isGuest() || !P) return '';
+  const pays = P.forInvoice(row).filter((p) => p.pdf);
+  if (pays.length) return pays.map((p, k) => `<button type="button" class="pdf oi-pay-pdf" data-pv="PAY" data-pay="${k}" data-i="${index}" aria-pressed="false" title="${esc(P.label(p))}">PAY PDF${pays.length > 1 ? ' ' + (k + 1) : ''}</button>`).join('');
+  return `<button type="button" class="pdf oi-pay-none" data-pay-read data-i="${index}" title="No payment found for this invoice yet. Click to read the payment emails now.">PAY PDF</button>`;
+}
+function refreshPay() {
+  const controls = el && el.querySelector('.oi-docs'); if (!controls || !st.entry) return;
+  const index = curList().indexOf(st.entry); if (index < 0) return;
+  controls.querySelectorAll('[data-pv="PAY"],[data-pay-read]').forEach((b) => b.remove());
+  controls.insertAdjacentHTML('beforeend', payButtons(st.entry, index));
+}
 function selectEntry(index) {
   const row = curList()[index], controls = el.querySelector('.oi-docs');
   if (!row || !controls) return;
@@ -534,10 +550,7 @@ function selectEntry(index) {
   for (const button of el.querySelectorAll('[data-select]')) button.setAttribute('aria-pressed', String(+button.dataset.select === index));
   controls.innerHTML = [['INV', hasName(row.invName)], ['SRV', hasName(row.srvName)]]
     .map(([kind, available]) => `<button type="button" class="pdf" data-pv="${kind}" data-i="${index}" aria-pressed="false"${available ? '' : ' disabled'}>${kind} PDF</button>`).join('') +
-    // p375: the payment proof (cheque / bank receipt from the Accounts emails) next to INV / SRV
-    (!isGuest() && window.ibaPayEmail ? (() => { const pays = window.ibaPayEmail.forInvoice(row).filter((p) => p.pdf);
-      return pays.length ? pays.map((p, k) => `<button type="button" class="pdf oi-pay-pdf" data-pv="PAY" data-pay="${k}" data-i="${index}" aria-pressed="false" title="${esc(window.ibaPayEmail.label(p))}">PAY PDF${pays.length > 1 ? ' ' + (k + 1) : ''}</button>`).join('')
-        : `<button type="button" class="pdf" disabled title="${window.ibaPayEmail.ready() ? 'No payment email matched to this invoice yet' : 'Payment emails are still being read'}">PAY PDF</button>`; })() : '');
+    payButtons(row, index);
   if (hasName(row.invName)) controls.querySelector('[data-pv="INV"]')?.click();
 }
 
@@ -607,6 +620,15 @@ function onClick(e) {
   const i = b.hasAttribute('data-i') ? +b.getAttribute('data-i') : b.hasAttribute('data-open') ? +b.getAttribute('data-open') : -1;
   const r = i >= 0 ? curList()[i] : null; if (!r) return;
   if (!isGuest() && b.hasAttribute('data-open')) { const d = D(); close(); if (d && d.openRecords) d.openRecords(r.po); return; }
+  if (b.hasAttribute('data-pay-read')) {
+    const host = el.querySelector('.oi-paper'), say = (t) => { if (host) host.innerHTML = '<p class="oi-none">' + t + '</p>'; };
+    window.ibaPdfPanel?.close(); b.disabled = true; say('Reading the payment emails in DC Files\\Email…');
+    window.ibaPayEmail.build((t) => say(esc(t))).then(() => {
+      refreshPay(); const pay = el.querySelector('.oi-docs [data-pv="PAY"]');
+      if (pay) pay.click(); else say('No payment email matches this invoice yet (PO ' + esc(r.po) + ', QAR ' + esc(r.invValue) + '). Open Other actions > Payments to see every email for this PO.');
+    }).catch((e) => { b.disabled = false; say(esc(e.message || 'Could not read the payment emails.') + ' Run Install print helper.bat once, then try again.'); });
+    return;
+  }
   if (b.dataset.pv === 'PAY') {
     const p = window.ibaPayEmail?.forInvoice(r).filter((x) => x.pdf)[+b.dataset.pay || 0], host = el.querySelector('.oi-paper');
     if (p && host) { window.ibaPdfPanel?.close(); host.replaceChildren(); for (const tab of el.querySelectorAll('.oi-docs [data-pv]')) tab.setAttribute('aria-pressed', String(tab === b)); window.ibaPayEmail.preview(p, host, `PAY · PO ${r.po} · ${window.ibaPayEmail.label(p)}`); }
@@ -822,7 +844,7 @@ function open(q) {
   if (!isGuest()) loadSent();
 }
 function close() { if (!el) return; referenceRequest++; searching = false; el.hidden = true; orb?.stop(); orb = null; try { window.ibaOfficeKioskBusy = false; } catch (_) {} if (window.ibaPdfPanel) window.ibaPdfPanel.close(); }
-window.addEventListener('iba-pay-email', () => { if (el && !el.hidden && el.querySelector('.oi-lst')) { paintList(lastFilter); if (st.po) poSum(st.po); } }); // p375: payments read in the background
+window.addEventListener('iba-pay-email', () => { if (el && !el.hidden && el.querySelector('.oi-lst')) { paintList(lastFilter); if (st.po) poSum(st.po); refreshPay(); } }); // p375: payments read in the background
 window.addEventListener('iba-asks-back', () => { if (el && !el.hidden) loadSent(); });
 function paintCabinetScan(host, labels = DEPTS.map(department => department.name)) {
   ensureStyles();
@@ -876,6 +898,7 @@ function folderColor(name) {
 let irisHost = null;
 function searchInvoice(q, host, before) {
   if (!build()) return false;
+  if (host && !host.closest('dialog[open]')) return false; // p376: only inside an open IRIS window
   if (host && el.parentElement !== host) { host.insertBefore(el, before && before.parentElement === host ? before : null); irisHost = host; el.classList.add('oi-in-iris'); }
   el.hidden = false; setScope('invoice', String(q || ''));
   if (!isGuest()) loadSent();
@@ -883,7 +906,7 @@ function searchInvoice(q, host, before) {
   return true;
 }
 function unmount() {
-  if (!el || !irisHost) return;
+  if (!el || (!irisHost && !el.classList.contains('oi-in-iris'))) return;
   irisHost = null; el.classList.remove('oi-in-iris'); close();
   const home = document.getElementById('iba-office'); if (home) home.appendChild(el);
 }
