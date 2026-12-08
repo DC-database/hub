@@ -1,3 +1,8 @@
+18.0.0 patch 390 - 08-Dec-2026
+1. PO pull-out fix: Sami could not take hold of the day's pull-out list (Firebase first answers with "no local copy", and the claim gave up instead of asking the server), so the list never printed ("still being handled"). Same fix for marking the PO Inactive after printing.
+IRIS note: PO Pull Out.
+Files: index.html, js/iba-1705-release.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 389 - 08-Dec-2026
 1. PO pull-out: new "Print pull-out" button on Sami's card (or type "print pull out"). Pick the printer and press Print now: Sami checks the In Process and CEO Approval POs, prints every original still Active on that printer and marks them Inactive. Sami remembers the printer. "Print today's list again" reprints the last list without changing anything.
 2. Sami now says what really happened: how many POs printed and which, "nothing to print" when no original is still Active, or the printer error (the POs stay Active until it prints). Before, it always said "done".

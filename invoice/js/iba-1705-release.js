@@ -224,12 +224,16 @@
             const pending = (await batches.orderByChild('pending').equalTo(true).once('value')).val() || {};
             for (const day of Object.keys(pending).filter(day => day.slice(0, 10) <= upTo).sort((a, b) => a.slice(0, 10).localeCompare(b.slice(0, 10)) || (Number(a.slice(11)) || 1) - (Number(b.slice(11)) || 1))) {
                 const ref = batches.child(day);
+                // p390: Firebase may call a transaction first with null (no local copy). Returning undefined
+                // there cancels it without asking the server (same bug as p156), so the list was never claimed.
                 const claim = await ref.transaction(batch => {
+                    if (batch === null) return null;
                     if (!batch?.pending || !batch.items || (!opt.force && Number(batch.claimUntil || 0) > Date.now())) return;
                     return { ...batch, state: batch.state || 'closing', claimUntil: Date.now() + 240000 };
                 });
                 if (!claim.committed) { out.waiting++; continue; }
                 let batch = claim.snapshot.val();
+                if (!batch || !batch.items || !batch.claimUntil) continue;
                 try {
                     if (batch.state === 'closing') {
                         const items = {};
@@ -257,6 +261,7 @@
                     for (const item of Object.values(batch.items)) {
                         const rec = progDb().ref('records/' + item.key);
                         await rec.transaction(current => {
+                            if (current === null) return null;
                             if (!isActive(current) || normPO(field(current, 'PO')) !== item.po) return;
                             return { ...current, [keyOf(current, 'Status')]: 'Inactive',
                                 [keyOf(current, 'DateReleased')]: legacy, DailyPullOutBatch: day };
