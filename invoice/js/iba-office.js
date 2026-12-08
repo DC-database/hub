@@ -4318,6 +4318,7 @@ async function command(txt) {
     return;
   }
   if (/^(?:sami\s+)?(?:pull[\s-]?out|po pull(?:[\s-]?out)?) check[.!?]*$|^check (?:open )?pos? (?:for )?pull[\s-]?out[.!?]*$/i.test(s)) { sweepPullOut(true); return; } // p388
+  if (/^(?:sami\s+)?(?:force\s+)?print (?:the )?(?:po )?pull[\s-]?out(?: now)?[.!?]*$|^pull[\s-]?out print(?: now)?[.!?]*$/i.test(s)) { openPullPrint(); return; } // p389
   if (/^(?:rafi\s+)?ceo (?:list|report)[.!?]*$|^(?:open|print) (?:the )?ceo (?:list|report)[.!?]*$/i.test(s)) { openCeoList(); return; } // p387
   if (/^(?:rafi\s+)?(?:collect|make|force)\s+(?:the\s+)?summary(?: set)?(?: now)?[.!?]*$|^summary set now[.!?]*$/i.test(s)) { sumcOpen(true); return; } // p383: force the collection now (named with today's date)
   if (/^(?:(?:review|prepare|open|rafi)\s+)?(?:next\s+)?summary set[.!?]*$|^(?:review|prepare) next summary[.!?]*$/i.test(s)) { sumcOpen(); return; } // p383
@@ -4731,9 +4732,9 @@ async function rinaCollect(force, onePo) {
   } finally { collecting = false; paintBots(true); if (rinaAgain) { const a = rinaAgain; rinaAgain = null; setTimeout(() => rinaCollect(true, a.po), 800); } }
 }
 // ---- p167 (martin): "rina return today's to Hafiz" = undo today's collection ----
-async function finishDailyPullOut(day) {
-  try { await window.ibaPoFile?.closeDailyPullOut?.(day); }
-  catch (error) { console.warn('Could not finish the daily PO pull-out list', error); }
+async function finishDailyPullOut(day, opt) {
+  try { return await window.ibaPoFile?.closeDailyPullOut?.(day, opt); }
+  catch (error) { console.warn('Could not finish the daily PO pull-out list', error); return { printed: [], empty: 0, errors: [String(error.message || error)], waiting: 0 }; }
 }
 const samiPullOut = new Set();
 let samiPullLater = '';
@@ -4779,7 +4780,7 @@ async function openCollectedPullOut(collected, { fromSami = false } = {}) {
 // an original PO still Active in Progress-PO goes on today's pull-out list, prints on THE NEW BLACK and becomes Inactive.
 // Runs once a day after Rina's collection (or by hand: Sami card "Check open POs", command "pull out check").
 let pullSweeping = false;
-async function sweepPullOut(force) {
+async function sweepPullOut(force, opt) {
   if (!isSuperNow() || GUEST || pullSweeping || !window.ibaPoFile?.collectDailyPullOut) return;
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Qatar', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const KEY = 'iba-office-pull-sweep-v1';
@@ -4790,12 +4791,49 @@ async function sweepPullOut(force) {
     for (const r of rows) if (/^(in process|ceo approval)$/.test(norm(r.status)) && r.po) items.push({ po: String(r.po), inv: { invNumber: r.invNumber || '' } });
     const pos = new Set(items.map((x) => x.po));
     if (force) log(`<b>Sami</b>: checking ${pos.size} PO(s) of In Process and CEO Approval in Progress-PO…`);
-    await window.ibaPoFile.collectDailyPullOut(day, items);
-    await finishDailyPullOut(day);
-    try { localStorage.setItem(KEY, day); } catch (_) {}
-    if (force) log(`<b>Sami</b>: done. Any original PO still Active is on today's pull-out list (printed on THE NEW BLACK and marked Inactive).`);
+    const added = await window.ibaPoFile.collectDailyPullOut(day, items);
+    let res = await finishDailyPullOut(day, opt);
+    // p389: another close was running -> wait for it, then try once more
+    for (let i = 0; i < 20 && res && res.busy; i++) { await new Promise((ok) => setTimeout(ok, 1500)); res = await finishDailyPullOut(day, opt); }
+    res = res || { printed: [], empty: 0, errors: [], waiting: 0 };
+    try { if (!res.errors.length) localStorage.setItem(KEY, day); } catch (_) {}
+    const nPrinted = res.printed.reduce((t, x) => t + x.count, 0);
+    const pName = esc((opt && opt.printer) || window.ibaOfficePrint?.pullPrinter?.() || 'THE NEW BLACK');
+    if (res.errors.length) log(`<b>Sami</b>: ${pName} did not print the pull-out list: ${esc(res.errors.join(' · '))}. The POs stay Active until it prints. Use <b>Print pull-out</b> on Sami's card.`);
+    else if (nPrinted) log(`<b>Sami</b>: printed ${nPrinted} PO(s) on ${pName} and marked them Inactive: ${esc(res.printed.flatMap((x) => x.pos).join(', '))}.`);
+    else if (force) log(added ? `<b>Sami</b>: ${added} PO(s) found Active, but the list is still being handled (try again in 4 minutes).` : `<b>Sami</b>: nothing to print. None of the ${pos.size} PO(s) has an original that is still Active in Progress-PO.`);
   } catch (e) { console.warn('Sami pull-out sweep', e); log('<b>Sami</b>: could not check the open POs for the pull-out (' + esc(e.message || e) + ').'); }
   finally { pullSweeping = false; }
+}
+// p389 (martin): "Print pull-out" = print now on a printer he picks; Sami remembers the printer
+async function openPullPrint() {
+  if (!isSuperNow() || GUEST) { log('The PO pull-out is for Super Admins.'); return; }
+  const P = window.ibaOfficePrint;
+  if (!P?.checkHelper || !window.ibaPoFile?.closeDailyPullOut) { log('<b>Sami</b>: the print part of the office is not loaded yet.'); return; }
+  showList('Sami · Print pull-out', 'Pick the printer. Print now checks the In Process and CEO Approval POs, prints every original still Active, then marks them Inactive. Sami uses this printer from now on.', [], false);
+  const panel = Q('.iba-off-popb');
+  panel.innerHTML = '<div class="iba-off-rows">Asking the print helper for the printers…</div>';
+  const h = await P.checkHelper();
+  if (!h || !h.ok) { panel.innerHTML = '<div class="iba-off-rows">The print helper is not running on this PC. Start it, then try again.</div>'; return; }
+  const cur = P.pullPrinter(), list = (h.printers || []).slice();
+  if (!list.includes(cur)) list.unshift(cur);
+  const old = !h.pullOutPick ? '<p style="color:#b45309">The print helper on this PC is old: it can only print on ' + esc(h.dailyPullOutPrinter || 'THE NEW BLACK') + '. Run "Install print helper.bat" again to choose another printer.</p>' : '';
+  panel.innerHTML = `<div class="iba-off-rows">${old}<label>Printer <select data-pp-printer>${list.map((n) => `<option${n === cur ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+<p style="margin:10px 0 0"><button type="button" class="iba-off-sm" data-pp-go>Print now</button> <button type="button" class="iba-off-sm" data-pp-again title="Print today's last list again. Nothing changes in Progress-PO.">Print today's list again</button></p><p data-pp-out></p></div>`;
+  const sel = panel.querySelector('[data-pp-printer]'), out = panel.querySelector('[data-pp-out]');
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Qatar', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  panel.querySelector('[data-pp-go]').addEventListener('click', async () => {
+    P.setPullPrinter(sel.value); out.textContent = 'Printing on ' + sel.value + '… (the result is in the office log)';
+    await sweepPullOut(true, { printer: sel.value, force: true });
+    out.textContent = 'Done. See the office log for what was printed.';
+  });
+  panel.querySelector('[data-pp-again]').addEventListener('click', async () => {
+    P.setPullPrinter(sel.value); out.textContent = 'Printing today\'s list again on ' + sel.value + '…';
+    try {
+      const r = await window.ibaPoFile.reprintDailyPullOut(day, { printer: sel.value });
+      out.textContent = r ? `Printed again: ${r.count} PO(s) on ${sel.value}.` : 'No list was printed today yet. Use Print now.';
+    } catch (e) { out.textContent = 'Not printed: ' + (e.message || e); }
+  });
 }
 async function checkWaitingPullOut() {
   if (!isSuperNow() || root.hidden) return;
@@ -5663,7 +5701,7 @@ function botsHtml() {
   const acts = [`<button type="button" class="iba-off-sm" data-bt="call">Call to my desk</button>`];
   if (B.name === 'Rina') acts.push(`<button type="button" class="iba-off-sm" data-bt="collect" ${collecting ? 'disabled' : ''}>${collecting ? 'Collecting…' : 'Collect now'}</button>`, list.length ? `<button type="button" class="iba-off-sm" data-bt="set">Review the set</button>` : '');
   if (B.name === 'Sami' && runWaiting().length) acts.push(`<button type="button" class="iba-off-sm" data-bt="check">Check PDFs now</button>`);
-  if (B.name === 'Sami') acts.push('<button type="button" class="iba-off-sm" data-bt="sami-pull">PO Pull Out</button>', '<button type="button" class="iba-off-sm" data-bt="sami-sweep" title="Check every In Process and CEO Approval PO in Progress-PO; Active originals print on THE NEW BLACK and become Inactive">Check open POs</button>');
+  if (B.name === 'Sami') acts.push('<button type="button" class="iba-off-sm" data-bt="sami-pull">PO Pull Out</button>', '<button type="button" class="iba-off-sm" data-bt="sami-sweep" title="Check every In Process and CEO Approval PO in Progress-PO; Active originals print and become Inactive">Check open POs</button>', '<button type="button" class="iba-off-sm" data-bt="sami-print" title="Pick the printer and print the pull-out now">Print pull-out</button>');
   if (B.name === 'Sami' && (accountsWaitingRows().length || window.ibaScanBatches?.status('srv')?.state === 'waiting')) acts.push(`<button type="button" class="iba-off-sm" data-bt="review-accounts-scans">${window.ibaScanBatches?.status('srv')?.state === 'waiting' ? 'Open SRV scan batch' : `Review SRV Releases (${accountsWaitingRows().length})`}</button>`);
   if (B.name === 'Rafi') acts.push(
     `<button type="button" class="iba-off-sm" data-bt="rafi-summary">Summary notes (${waitingSummaryCount()})</button>`,
@@ -5785,6 +5823,7 @@ async function btAction(act) {
   if (act === 'call') { const B = BOTS.find((b) => b.name.toLowerCase() === btSel) || BOTS[0]; command('call ' + B.name); return; }
   if (act === 'sami-pull') return reviewSamiPullOut();
   if (act === 'sami-sweep') return sweepPullOut(true); // p388
+  if (act === 'sami-print') return openPullPrint(); // p389
   if (act === 'sami-pull-start') {
     const picked = window.ibaPoFile?.savedPullPOs?.() || [];
     try {

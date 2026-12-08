@@ -171,7 +171,7 @@
     const DAILY_PULL = 'iba_assistant/po_pullout_daily';
     let dailyBusy = false;
     async function collectDailyPullOut(day, collected) {
-        if (!isSuper() || !collected.length) return;
+        if (!isSuper() || !collected.length) return 0;
         const byPO = new Map();
         for (const item of collected) {
             const po = normPO(item.po);
@@ -187,7 +187,8 @@
             eligible[po] = { key, po, supplier: String(field(rec, 'SupplierName') || ''),
                 project: String(field(rec, 'ProjectID') || ''), refs: [...refs] };
         }
-        if (!Object.keys(eligible).length) return;
+        if (!Object.keys(eligible).length) return 0;
+        const added = Object.keys(eligible).length;
         const batches = mainDb().ref(DAILY_PULL);
         const merge = (batch, items) => {
             const result = batch || { pending: true };
@@ -203,14 +204,19 @@
         if (!saved.committed) {
             // p372: today's list was already printed -> a new list for today (2026-12-08-2, -3 ...), printed right away
             for (let i = 2; i < 60; i++) {
-                if ((await batches.child(day + '-' + i).transaction(batch => batch?.state ? undefined : merge(batch, eligible))).committed) return;
+                if ((await batches.child(day + '-' + i).transaction(batch => batch?.state ? undefined : merge(batch, eligible))).committed) return added;
             }
             throw new Error('Could not find an open daily pull-out list.');
         }
+        return added;
     }
 
-    async function closeDailyPullOut(upTo) {
-        if (!isSuper() || dailyBusy || !window.ibaOfficePrint?.printDailyPullOut) return;
+    async function closeDailyPullOut(upTo, opt) {
+        opt = opt || {};
+        // p389: returns what happened, so Sami can say it (was silent)
+        const out = { printed: [], empty: 0, errors: [], waiting: 0, busy: false };
+        if (!isSuper() || !window.ibaOfficePrint?.printDailyPullOut) { out.errors.push('the print part of the office is not loaded'); return out; }
+        if (dailyBusy) { out.busy = true; return out; }
         dailyBusy = true;
         try {
             const batches = mainDb().ref(DAILY_PULL);
@@ -219,10 +225,10 @@
             for (const day of Object.keys(pending).filter(day => day.slice(0, 10) <= upTo).sort((a, b) => a.slice(0, 10).localeCompare(b.slice(0, 10)) || (Number(a.slice(11)) || 1) - (Number(b.slice(11)) || 1))) {
                 const ref = batches.child(day);
                 const claim = await ref.transaction(batch => {
-                    if (!batch?.pending || !batch.items || Number(batch.claimUntil || 0) > Date.now()) return;
+                    if (!batch?.pending || !batch.items || (!opt.force && Number(batch.claimUntil || 0) > Date.now())) return;
                     return { ...batch, state: batch.state || 'closing', claimUntil: Date.now() + 240000 };
                 });
-                if (!claim.committed) continue;
+                if (!claim.committed) { out.waiting++; continue; }
                 let batch = claim.snapshot.val();
                 try {
                     if (batch.state === 'closing') {
@@ -234,6 +240,7 @@
                         }
                         if (!Object.keys(items).length) {
                             await ref.update({ pending: false, state: 'empty', claimUntil: null });
+                            out.empty++;
                             continue;
                         }
                         await ref.update({ items, state: 'queued' });
@@ -241,7 +248,7 @@
                     }
                     if (batch.state === 'queued') {
                         const ordered = Object.values(batch.items).sort((a,b) => Number(a.po) - Number(b.po));
-                        await window.ibaOfficePrint.printDailyPullOut(day, ordered);
+                        await window.ibaOfficePrint.printDailyPullOut(day, ordered, opt);
                         await ref.update({ state: 'accepted', acceptedAt: Date.now() });
                     }
                     const [yyyy, mm, dd] = day.split('-');
@@ -258,13 +265,29 @@
                             row && !row.givenTo && !row.pulled ? null : undefined);
                     }
                     await ref.update({ pending: false, state: 'pulled', pulledAt: Date.now(), claimUntil: null, error: null });
-                    window.ibaOfficeLog?.('Sami: ' + count + ' POs on the ' + day + ' pull-out list accepted by THE NEW BLACK.');
+                    window.ibaOfficeLog?.('Sami: ' + count + ' POs on the ' + day + ' pull-out list accepted by ' + (opt.printer || window.ibaOfficePrint.pullPrinter?.() || 'THE NEW BLACK') + '.');
+                    out.printed.push({ day, count, pos: Object.keys(batch.items) });
                 } catch (error) {
                     await ref.update({ claimUntil: Date.now() + 120000, error: String(error.message || error).slice(0, 250) });
                     window.ibaOfficeLog?.('Sami: ' + day + ' pull-out list remains pending. ' + (error?.message || 'Check the print helper.'));
+                    out.errors.push(day + ': ' + (error?.message || error));
                 }
             }
         } finally { dailyBusy = false; }
+        return out;
+    }
+
+    // p389: print today's newest list again (POs already Inactive; nothing is changed)
+    async function reprintDailyPullOut(day, opt) {
+        if (!isSuper()) throw new Error('Only the Super Admin can print the pull-out list.');
+        const all = (await mainDb().ref(DAILY_PULL).orderByKey().startAt(day).endAt(day + '-~').once('value')).val() || {};
+        const keys = Object.keys(all).filter((k) => all[k]?.items && /^(pulled|accepted|queued)$/.test(all[k].state || ''))
+            .sort((a, b) => (Number(a.slice(11)) || 1) - (Number(b.slice(11)) || 1));
+        if (!keys.length) return null;
+        const k = keys[keys.length - 1];
+        const ordered = Object.values(all[k].items).sort((a, b) => Number(a.po) - Number(b.po));
+        await window.ibaOfficePrint.printDailyPullOut(k, ordered, Object.assign({}, opt, { force: true }));
+        return { day: k, count: ordered.length };
     }
 
     // ---- the Pull-out list window -----------------------------------------
@@ -619,5 +642,5 @@
     }
     hookNewInvoice();
 
-    window.ibaPoFile = { collectDailyPullOut, closeDailyPullOut, watchList, pendingPullPOs: () => listReady ? [...new Set(rows().map(row => String(row.po)))] : null, startPullReview, savedPullCount: () => savedPull.length, savedPullPOs: () => savedPull.map(row => String(row.po)), clearPullReview: () => { if (!startingPull) savedPull = []; }, activeOf, isActive, lookup, addToList, addOne, openList, markButton, today, classify, requestOriginal, offerReq, queueReq };
+    window.ibaPoFile = { collectDailyPullOut, closeDailyPullOut, reprintDailyPullOut, watchList, pendingPullPOs: () => listReady ? [...new Set(rows().map(row => String(row.po)))] : null, startPullReview, savedPullCount: () => savedPull.length, savedPullPOs: () => savedPull.map(row => String(row.po)), clearPullReview: () => { if (!startingPull) savedPull = []; }, activeOf, isActive, lookup, addToList, addOne, openList, markButton, today, classify, requestOriginal, offerReq, queueReq };
 })();

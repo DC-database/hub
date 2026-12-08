@@ -566,11 +566,18 @@ async function backgroundScan() {
 }
 setTimeout(backgroundScan, 15000);
 setInterval(backgroundScan, 180000);
-async function printDailyPullOut(day, rows) {
+// p389: martin picks the pull-out printer once; Sami remembers it (this PC)
+const PULL_PRINTER_KEY = 'iba-pullout-printer-v1';
+function pullPrinter() { try { return localStorage.getItem(PULL_PRINTER_KEY) || 'THE NEW BLACK'; } catch (_) { return 'THE NEW BLACK'; } }
+function setPullPrinter(name) { try { if (name) localStorage.setItem(PULL_PRINTER_KEY, String(name)); } catch (_) {} }
+async function printDailyPullOut(day, rows, opt) {
+  opt = opt || {};
+  const want = opt.printer || pullPrinter();
   const h = await checkHelper();
-  if (!h.ok || h.dailyPullOutPrinter !== 'THE NEW BLACK') {
-    throw new Error('THE NEW BLACK requires the updated local print helper.');
-  }
+  if (!h.ok) throw new Error('The print helper is not running on this PC.');
+  if (!h.dailyPullOutPrinter) throw new Error('The pull-out needs the updated local print helper.');
+  if (want !== h.dailyPullOutPrinter && !h.pullOutPick) throw new Error('To print on ' + want + ', update the print helper (run "Install print helper.bat" again).');
+  if (Array.isArray(h.printers) && h.printers.length && !h.printers.includes(want)) throw new Error('Windows has no printer called ' + want + '. Pick another one with "Print pull-out".');
   const lib = await pdfLib(), doc = await lib.PDFDocument.create();
   const [year, month, date] = day.split('-');
   const titleDate = year + '-' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(month) - 1] + '-' + date;
@@ -599,14 +606,17 @@ async function printDailyPullOut(day, rows) {
     page.drawImage(png, { x: 0, y: 0, width: 595, height: 842 });
   }
   const bytes = await doc.save();
-  const receipt = await helper('/print-pullout?job=daily-pullout-' + encodeURIComponent(day), {
-    method: 'POST', body: bytes, headers: { 'Content-Type': 'application/pdf' }, timeout: 90000
-  });
-  if (!receipt.accepted || receipt.printer !== 'THE NEW BLACK') {
-    throw new Error('Windows queue acceptance was not confirmed. Check the printer before marking this list Pulled.');
+  const q = '/print-pullout?job=daily-pullout-' + encodeURIComponent(day) +
+    (want !== h.dailyPullOutPrinter || h.pullOutPick ? '&printer=' + encodeURIComponent(want) : '') + (opt.force ? '&again=1' : '');
+  const receipt = await helper(q, { method: 'POST', body: bytes, headers: { 'Content-Type': 'application/pdf' }, timeout: 90000 });
+  if (receipt.printer !== want) throw new Error('The helper printed on ' + receipt.printer + ', not ' + want + '.');
+  // forced by martin (he is at the printer): the page was handed to Windows, take it as printed
+  if (!receipt.accepted && !opt.force) {
+    throw new Error('Windows did not show the page in the ' + want + ' queue. Use "Print pull-out" to print it by hand.');
   }
+  return { printer: want, queue: receipt.queue || '' };
 }
 
-window.ibaOfficePrint = { VERSION, printDailyPullOut, scan, count, open, loadQueue, stampPage1, pdfLib, checkHelper, inHours, PRINTER, findPdf, findSrvPdf, scanBatch, list, resetRow, skipRow, helperState, retainedCooApproval, printOne: (id) => { const x = Object.assign({ id }, Qd[id] || {}); return x.place === '' ? Promise.resolve(false) : printOne(x, x.place || 'M', false); } };
+window.ibaOfficePrint = { VERSION, printDailyPullOut, pullPrinter, setPullPrinter, scan, count, open, loadQueue, stampPage1, pdfLib, checkHelper, inHours, PRINTER, findPdf, findSrvPdf, scanBatch, list, resetRow, skipRow, helperState, retainedCooApproval, printOne: (id) => { const x = Object.assign({ id }, Qd[id] || {}); return x.place === '' ? Promise.resolve(false) : printOne(x, x.place || 'M', false); } };
 console.info('%cIBA Office Ready to Print ' + VERSION + ' loaded', 'color:#138A97;font-weight:700');
 })();
