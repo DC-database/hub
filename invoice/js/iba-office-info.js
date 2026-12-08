@@ -93,6 +93,10 @@ const CSS = `
 #iba-oinfo .oi-detail-header{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
 #iba-oinfo .oi-po-sum{display:flex;gap:0;margin-left:auto;align-self:center;border:1px solid #324b5a;border-radius:8px;background:#101a26} /* p364: PO totals beside the close button */
 #iba-oinfo .oi-po-sum[hidden]{display:none}
+#iba-oinfo.oi-in-iris{position:relative;inset:auto;z-index:auto;flex:1 1 auto;min-height:0;height:100%;padding:0;background:none;display:flex}
+#iba-oinfo.oi-in-iris[hidden]{display:none}
+#iba-oinfo.oi-in-iris .oi-win{background:transparent;border:0;box-shadow:none;border-radius:0;animation:none}
+#iba-oinfo.oi-in-iris :is(.oi-bot,.oi-t,.oi-orb,.oi-scope,.oi-x,form){display:none!important}
 #iba-oinfo .oi-po-site{margin-left:auto;align-self:center;color:#ffcf71;font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:48ch}
 #iba-oinfo .oi-po-site[hidden]{display:none}
 #iba-oinfo .oi-po-site:not([hidden])+.oi-po-sum{margin-left:0}
@@ -210,7 +214,7 @@ function build() {
   });
   el.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); const q = el.querySelector('form input').value.trim(); if (q) search(q); });
   el.addEventListener('input', (e) => { if (e.target.matches('.oi-lh input')) paintList(e.target.value); });
-  el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+  el.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !irisHost) { e.stopPropagation(); close(); } });
   return el;
 }
 
@@ -538,7 +542,7 @@ async function send(i) {
 
 // ---------------------------------------------------------------- clicks
 function onClick(e) {
-  if (e.target === el) { close(); return; }
+  if (e.target === el) { if (!irisHost) close(); return; }
   const b = e.target.closest('button');
   if (!b) {
     const row = e.target.closest('[data-entry-row]');
@@ -843,12 +847,21 @@ function folderColor(name) {
 }
 // p372 (martin): IRIS in his office hands invoice searches here, so both browse the same way
 // (vendor -> site folders -> PO folders -> PO with sibling PO tabs, invoices newest on top, INV/SRV/PO preview, totals).
-function searchInvoice(q) {
+// Shown INSIDE the IRIS window (martin: "it should feel I never left IRIS"): the same element is moved into
+// IRIS and gets class oi-in-iris (no own title/orb/scope/ask box: IRIS's ask box drives it). unmount() puts it back.
+let irisHost = null;
+function searchInvoice(q, host, before) {
   if (!build()) return false;
+  if (host && el.parentElement !== host) { host.insertBefore(el, before && before.parentElement === host ? before : null); irisHost = host; el.classList.add('oi-in-iris'); }
   el.hidden = false; setScope('invoice', String(q || ''));
   if (!isGuest()) loadSent();
   if (String(q || '').trim()) void search(String(q), 'invoice');
   return true;
 }
-window.ibaOfficeInfo = { folderColor, searchInvoice, paintCabinetScan, searchMaterial: irisMaterialSearch, open, close, search: (q) => open(q), isReference, isOpen: () => !!(el && !el.hidden) };
+function unmount() {
+  if (!el || !irisHost) return;
+  irisHost = null; el.classList.remove('oi-in-iris'); close();
+  const home = document.getElementById('iba-office'); if (home) home.appendChild(el);
+}
+window.ibaOfficeInfo = { folderColor, searchInvoice, unmount, paintCabinetScan, searchMaterial: irisMaterialSearch, open, close, search: (q) => open(q), isReference, isOpen: () => !!(el && !el.hidden) };
 })();

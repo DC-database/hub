@@ -2761,8 +2761,11 @@ function officePoCard(po, vendor, site, count, totals) {
 async function showIrisInvoiceSearch(phrase, workspace, dialog) {
   // p372 (martin): same browsing as IBA Information (focus on one folder at a time, not one long list)
   if (!GUEST && window.ibaOfficeInfo?.searchInvoice && String(phrase || '').trim()) {
-    try { dialog.close(); } catch (_) {}
-    if (window.ibaOfficeInfo.searchInvoice(phrase)) return;
+    workspace.hidden = true; window.ibaPdfPanel?.close();
+    const left = dialog.querySelector('.iba-iris-left') || dialog;
+    dialog.dataset.irisStage = 'info';
+    if (window.ibaOfficeInfo.searchInvoice(phrase, left, left.querySelector('.iris-dock'))) return;
+    dialog.dataset.irisStage = 'matches';
   }
   const request = String((Number(dialog.dataset.irisRequest) || 0) + 1);
   dialog.dataset.irisRequest = request;
@@ -3422,6 +3425,9 @@ function openIrisWorkspace(initialQuestion = '') {
     }, 8000);
   });
   dialog.addEventListener('close', () => clearTimeout(helpTimer), { once: true });
+  // p372: IBA Information folders live inside IRIS only while the stage is 'info'
+  new MutationObserver(() => { if (dialog.dataset.irisStage !== 'info') window.ibaOfficeInfo?.unmount?.(); }).observe(dialog, { attributes: true, attributeFilter: ['data-iris-stage'] });
+  dialog.addEventListener('close', () => window.ibaOfficeInfo?.unmount?.(), { once: true });
   cmdHistKeys(ask.querySelector('input')); // p309
   ask.addEventListener('submit', event => {
     event.preventDefault();

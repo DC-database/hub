@@ -1185,3 +1185,7 @@ dialog.iba-off-invedit{width:min(640px,calc(100% - 24px))}
 .iba-off-ie-row{display:flex;gap:6px}
 .iba-off-ie-row button{white-space:nowrap}
 .iba-off-ie-grid .iba-off-actions{display:flex;justify-content:flex-end;gap:8px}
+/* 18.0.0 patch 372: IBA Information folders shown inside IRIS (invoice searches) */
+#iba-office #iba-office-iris-workspace[data-iris-stage="info"]{width:min(1450px,calc(100% - 22px));height:min(94dvh,1040px);max-height:94dvh}
+#iba-office-iris-workspace[data-iris-stage="info"] .iba-iris-left{display:flex;flex-direction:column;height:100%;min-height:0}
+#iba-office-iris-workspace[data-iris-stage="info"] :is(.iris-content,.iba-iris-viewer){display:none}
