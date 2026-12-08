@@ -93,7 +93,7 @@ const CSS = `
 #iba-oinfo .oi-detail-header{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
 #iba-oinfo .oi-po-sum{display:flex;gap:0;margin-left:auto;align-self:center;border:1px solid #324b5a;border-radius:8px;background:#101a26} /* p364: PO totals beside the close button */
 #iba-oinfo .oi-po-sum[hidden]{display:none}
-#iba-oinfo .oi-po-site{margin-left:auto;align-self:center;color:#ffcf71;font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34ch}
+#iba-oinfo .oi-po-site{margin-left:auto;align-self:center;color:#ffcf71;font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:48ch}
 #iba-oinfo .oi-po-site[hidden]{display:none}
 #iba-oinfo .oi-po-site:not([hidden])+.oi-po-sum{margin-left:0}
 #iba-oinfo .oi-po-sum>span{display:flex;flex-direction:column;padding:3px 12px;line-height:1.25;white-space:nowrap}
@@ -415,7 +415,15 @@ const poSums = new Map();
 function poSite(po) { // p368 (martin): "Site 175 · Project name" as plain text before the totals
   let p = null; try { p = (0, eval)('typeof allPOData !== "undefined" && allPOData ? allPOData : null')?.[po] || null; } catch (_) {}
   const row = (typeof curList === 'function' ? curList() : []).find((r) => String(r.po) === po) || { po };
-  const id = String((p && p['Project ID']) || info(row).site || '').trim(), name = String((p && p['Project Name']) || '').trim();
+  const id = String((p && p['Project ID']) || info(row).site || '').trim();
+  let name = String((p && p['Project Name']) || '').trim();
+  if (!name && id) { // p372 (martin): PO list has no project name -> the Sites list (site + description, same as Material Stock)
+    let sites = null; try { sites = (0, eval)('typeof allSitesCSVData !== "undefined" && Array.isArray(allSitesCSVData) && allSitesCSVData.length ? allSitesCSVData : null'); } catch (_) {}
+    if (!sites) { try { sites = JSON.parse(localStorage.getItem('cached_SITES') || '{}').data || []; } catch (_) { sites = []; } }
+    const code = id.replace(/^Site\s+/i, '').toLowerCase();
+    const hit = sites.find((x) => x && String(x.site || '').replace(/^Site\s+/i, '').trim().toLowerCase() === code);
+    name = String((hit && hit.description) || '').trim();
+  }
   return [id ? 'Site ' + id.replace(/^Site\s+/i, '') : '', name && name !== id ? name : ''].filter(Boolean).join(' · ');
 }
 async function poSum(po) {
