@@ -188,6 +188,9 @@
   // emails) shares a small list in system_settings/pay_email_v1; everyone else reads that list.
   const SHARED_PATH = 'system_settings/pay_email_v1', SHARED_CACHE = 'iba-pay-email-shared-v1';
   const EMAIL_PDF = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/Email%20PDF/';
+  // p380 (martin): other PCs read the receipt straight out of the saved email (.msg) in DC Files\Email through their Microsoft
+  // sign-in, then draw it in the same preview pane. No local path is used, so it works whatever their OneDrive folder is called.
+  const EMAIL_DIR = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/Email/';
   let shared = null, sharedLive = false;
   try { shared = JSON.parse(localStorage.getItem(SHARED_CACHE) || 'null'); } catch (_) {}
   function mainDb() { try { return (typeof db !== 'undefined' && db && db.ref) ? db : (window.db || null); } catch (_) { return window.db || null; } }
@@ -215,7 +218,7 @@
   function publish() { // Irwin's PC only: the matched payments, no email text
     if (!isSuper() || !local() || !invoices().length) return;
     const list = payments().filter((p) => p.po).map((p) => ({ po: p.po, vendor: p.vendor || '', site: p.site || '', kind: p.kind || '', ref: p.ref || '', amount: p.amount || 0,
-      released: p.released || 0, pdf: p.pdf || '', state: p.m.state, inv: p.m.inv.map((r) => ({ key: String(r.key || ''), po: String(r.po || ''), no: String(r.invNumber || '') })) }));
+      released: p.released || 0, pdf: p.pdf || '', msg: p.file || '', state: p.m.state, inv: p.m.inv.map((r) => ({ key: String(r.key || ''), po: String(r.po || ''), no: String(r.invNumber || '') })) }));
     const sig = JSON.stringify(list); if (sig === lastShared) return; lastShared = sig;
     const d = mainDb(); if (!d) return;
     try { d.ref(SHARED_PATH).set({ at: Date.now(), list }).catch((e) => console.warn('Payments: list not shared', e)); } catch (e) { console.warn('Payments: list not shared', e); }
@@ -223,7 +226,7 @@
   function sharedPayments() {
     if (!shared || !Array.isArray(shared.list)) return [];
     const seen = new Set();
-    return shared.list.filter((x) => { const k = [x.po, Math.round((x.amount || 0) * 100), x.ref || '', norm(x.pdf)].join('|'); if (seen.has(k)) return false; seen.add(k); return true; }).map((x) => ({ file: '', subject: '', kind: x.kind, released: x.released, pdf: x.pdf, po: x.po, vendor: x.vendor, site: x.site, ref: x.ref, amount: x.amount, shared: true,
+    return shared.list.filter((x) => { const k = [x.po, Math.round((x.amount || 0) * 100), x.ref || '', norm(x.pdf)].join('|'); if (seen.has(k)) return false; seen.add(k); return true; }).map((x) => ({ file: '', msg: x.msg || '', subject: '', kind: x.kind, released: x.released, pdf: x.pdf, po: x.po, vendor: x.vendor, site: x.site, ref: x.ref, amount: x.amount, shared: true,
       m: { state: x.state, inv: (x.inv || []).map((r) => ({ key: r.key, po: r.po, invNumber: r.no })) } }));
   }
   function payments() {
@@ -256,18 +259,45 @@
   function preview(p, host, title) {
     if (!p || !p.pdf || !window.ibaPdfPanel?.previewLocal) return false;
     const t = title || ('PAY · PO ' + p.po + (p.ref ? ' · ' + p.ref : ''));
-    if (p.shared || !p.file) window.ibaPdfPanel.previewLocal({ host, title: t, where: 'DC Files\\Email PDF · ' + p.pdf }, () => pdfFrom365(p));
-    else window.ibaPdfPanel.previewLocal({ host, title: t, where: 'DC Files\\Email · ' + p.file }, () => pdfBytes(p));
+    const where = 'DC Files\\Email · ' + (p.file || p.msg || p.pdf);
+    window.ibaPdfPanel.previewLocal({ host, title: t, where }, () => payPdf(p));
     return true;
+  }
+  // p380: Irwin's PC reads through the helper; any other PC (or Irwin's when the helper is off) through Microsoft 365.
+  // The last receipts are kept in memory so opening one again is instant.
+  const PDFS = new Map();
+  function payPdf(p) {
+    const k = [p.po, p.ref, p.pdf, p.file || p.msg].join('|');
+    if (PDFS.has(k)) return Promise.resolve(PDFS.get(k));
+    const job = (async () => {
+      if (p.file && token()) { try { return await pdfBytes(p); } catch (_) { /* helper off: Microsoft 365 below */ } }
+      return pdfFrom365(p);
+    })();
+    return job.then((b) => { PDFS.set(k, b); if (PDFS.size > 12) PDFS.delete(PDFS.keys().next().value); return b; });
   }
   // p377: everyone else opens the receipt from OneDrive DC Files\Email PDF (Irwin saves the attachments there) with their Microsoft sign-in
   async function pdfFrom365(p) {
     const M = window.ibaM365; if (!M) throw new Error('Microsoft 365 is not available on this page.');
-    if (!M.has()) await M.signIn();
+    if (!M.has()) await M.signIn().catch((e) => { throw new Error(M.signInError(e)); });
+    const fromMsg = async (it) => {
+      const CFB = await loadCfb(); const msg = readMsg(CFB, await M.download(it));
+      const a = msg.att.find((x) => x.name === p.pdf) || msg.att.find((x) => norm(x.name) === norm(p.pdf)); return a ? a.bytes : null;
+    };
+    const denied = (e) => { if (e && e.code === 'denied') throw new Error('Your Microsoft account cannot open DC Files\\Email yet. Ask the Document Controller to share the DC Files › Email folder with you (View only).'); if (e && e.code === 'signin') throw e; return null; };
+    const name = p.file || p.msg;
+    // 1) the email itself, by its name (Irwin's PC shares it with the payments list)
+    if (name) {
+      const it = await M.itemByUrl(EMAIL_DIR + String(name).split(/[\\/]/).map(encodeURIComponent).join('/')).catch(denied);
+      if (it && it.file) { const b = await fromMsg(it); if (b) return b; }
+    }
+    // 2) the PDF saved on its own in DC Files\Email PDF (older way)
     let it = await M.itemByUrl(EMAIL_PDF + encodeURIComponent(p.pdf)).catch(() => null);
-    if (!it) { const hits = await M.searchIn(EMAIL_PDF, p.ref || p.po).catch(() => []); it = hits.find((h) => /\.pdf$/i.test(h.name) && h.name.includes(String(p.po))) || null; }
-    if (!it) throw new Error('This receipt is not in OneDrive DC Files\\Email PDF yet (' + p.pdf + ').');
-    return M.download(it);
+    if (it && it.file) return M.download(it);
+    // 3) not shared by name yet: look for emails about this vendor / PO and take the one that holds this PDF
+    const seen = new Set(), tries = [];
+    for (const q of [p.vendor, p.po].filter(Boolean)) for (const h of await M.searchIn(EMAIL_DIR, q).catch(denied) || []) if (/\.msg$/i.test(h.name) && !seen.has(h.id)) { seen.add(h.id); tries.push(h); }
+    for (const h of tries.slice(0, 8)) { const b = await fromMsg(h).catch(() => null); if (b) return b; }
+    throw new Error('This receipt was not found in OneDrive DC Files\\Email (' + p.pdf + ').');
   }
   // p375: read new emails by itself on Irwin's PC (helper key present): shortly after the page opens, then every 30 min
   async function auto() {
@@ -343,7 +373,7 @@
       }
       if (b.hasAttribute('data-save')) {
         b.disabled = true;
-        try { const bytes = await (p.shared || !p.file ? pdfFrom365(p) : pdfBytes(p)); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); a.download = saveName(p); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+        try { const bytes = await payPdf(p); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); a.download = saveName(p); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
         catch (err) { st.textContent = err.message; } finally { b.disabled = false; }
       }
     });
@@ -367,5 +397,5 @@
   .iba-pay-st[data-st="Not matched"],.iba-pay-st[data-st="No PO"],.iba-pay-st[data-st="PO not in invoices"]{background:#3a1616;color:#ff9b9b}`;
   const style = document.createElement('style'); style.id = 'iba-pay-css'; style.textContent = CSS; document.head.appendChild(style);
   window.ibaPayEmail = { open, build, forPo, forInvoice, label, preview, waText, count: (po) => forPo(po).length, payments, canSee, publish, local, ready: () => local() || !!(shared && shared.list) };
-  try { window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'pay_email', name: 'Payments (cheque / bank proof)', group: 'IBA Information', desc: 'Who sees the green Paid line (cheque / bank transfer, date, amount) on invoices in IBA Information and IRIS, and the PAY PDF button (opens the receipt from OneDrive DC Files\\Email PDF with their Microsoft sign-in). The list comes from the payment emails read on Irwin\'s PC.', built: 'Super Admin only' }]); } catch (_) {}
+  try { window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'pay_email', name: 'Payments (cheque / bank proof)', group: 'IBA Information', desc: 'Who sees the green Paid line (cheque / bank transfer, date, amount) on invoices in IBA Information and IRIS, and the PAY PDF button (shows the receipt in the same preview pane, read from the saved email in OneDrive DC Files\\Email with their Microsoft sign-in; share that folder with them, View only). The list comes from the payment emails read on Irwin\'s PC.', built: 'Super Admin only' }]); } catch (_) {}
 })();

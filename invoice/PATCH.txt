@@ -1,3 +1,9 @@
+18.0.0 patch 380 - 08-Dec-2026
+1. PAY PDF on other PCs (CEO, COO, anyone in Skill access > Payments): the cheque / bank receipt now opens in the SAME preview pane beside INV / SRV, never a new tab. It is read straight out of the saved email in OneDrive DC Files\Email with their Microsoft sign-in (no local folder path, so it works whatever their OneDrive folder is called). Share DC Files > Email with them once (View only). Receipt PDFs no longer need to be saved separately in Email PDF (still used if there).
+2. Irwin's PC now shares each payment's email file name with the list, so other PCs find the right email at once. If the print helper is off on Irwin's PC, PAY uses Microsoft 365 too. Opening the same receipt again is instant.
+IRIS note: Reception and invoice routing (Payments).
+Files: index.html, js/iba-pay-email.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 379 - 08-Dec-2026
 1. IBA Information: everyone who has the AI Office (Skill access "IBA Office") now gets the FULL IBA Information, the same as Irwin: vendor -> site -> PO folders, PO tabs, totals, invoice list and INV / SRV preview. No extra "IBA sign-in" or All-sites tick needed. Remind / Do this now / Open stay Super Admin only. If the invoice copy cannot be read on that login, it falls back to the simple search.
 IRIS note: Reception and invoice routing.
