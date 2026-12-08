@@ -200,7 +200,7 @@
         const n = (id) => { const c = (s.cabs || []).find((q) => q.id === id); return c ? c.n : 0; };
         const T = [['tray', 'Under Review · your tray'], ['me', 'For Approval'], ['md', 'CEO Approval'], ['acc', 'With Accounts'], ['rtp', 'Ready to Print']];
         return T.map(([id, l]) => '<button type="button" class="ibd-tile" data-cab="' + id + '"><b>' + n(id) + '</b><span>' + l + '</span></button>').join('') +
-            '<div class="ibd-tools"><button type="button" data-tool="csv">Copy Under Review CSV</button><button type="button" data-tool="accounts-csv">Copy With Accounts CSV</button><button type="button" data-tool="scan-inv">INV scan batch</button><button type="button" data-tool="queue">Which POs to pull</button><button type="button" data-tool="pull">Open PO Pull Out</button></div>';
+            '<div class="ibd-tools"><button type="button" data-tool="csv">Copy Under Review CSV</button><button type="button" data-tool="accounts-csv">Copy With Accounts CSV</button><button type="button" data-tool="scan-inv">INV scan list</button><button type="button" data-tool="pull">Open PO Pull Out</button></div>';
     }
 
     function paint() {

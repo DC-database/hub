@@ -201,12 +201,9 @@
         const saved = await batches.child(day).transaction(batch =>
             batch?.state ? undefined : merge(batch, eligible));
         if (!saved.committed) {
-            // New collection after today's list was frozen joins the next workday.
-            const next = new Date(day + 'T12:00:00Z');
-            for (let i = 0; i < 7; i++) {
-                do { next.setUTCDate(next.getUTCDate() + 1); } while (next.getUTCDay() === 5);
-                const key = next.toISOString().slice(0, 10);
-                if ((await batches.child(key).transaction(batch => batch?.state ? undefined : merge(batch, eligible))).committed) return;
+            // p372: today's list was already printed -> a new list for today (2026-12-08-2, -3 ...), printed right away
+            for (let i = 2; i < 60; i++) {
+                if ((await batches.child(day + '-' + i).transaction(batch => batch?.state ? undefined : merge(batch, eligible))).committed) return;
             }
             throw new Error('Could not find an open daily pull-out list.');
         }
@@ -219,7 +216,7 @@
             const batches = mainDb().ref(DAILY_PULL);
             // Completed batches are kept for the dated history. Query only pending days.
             const pending = (await batches.orderByChild('pending').equalTo(true).once('value')).val() || {};
-            for (const day of Object.keys(pending).filter(day => day <= upTo).sort()) {
+            for (const day of Object.keys(pending).filter(day => day.slice(0, 10) <= upTo).sort((a, b) => a.slice(0, 10).localeCompare(b.slice(0, 10)) || (Number(a.slice(11)) || 1) - (Number(b.slice(11)) || 1))) {
                 const ref = batches.child(day);
                 const claim = await ref.transaction(batch => {
                     if (!batch?.pending || !batch.items || Number(batch.claimUntil || 0) > Date.now()) return;

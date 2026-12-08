@@ -2,8 +2,11 @@
 1. Rina's Under Review set: each row has Edit, a small pop-up inside the AI Office for invoice no., invoice date, value, invoice name (Auto name), task, Send to, details and note. It saves straight to the invoice without opening the Invoice System.
 2. Start on Rina's card now opens the invoice scan list in the saved order. Press Confirm and start, then scan or paste the invoices into 12 - Tempory scan\03 - INV in that order. When the folder has exactly the list count, the invoices are renamed and moved to DC Files\INVOICE, and Sami sorts each one as For SRV or Report. A wrong count moves nothing and shows an alert.
 3. Rina's card shows the scan count (for example 4 of 10 in 03 - INV) while she waits.
+4. Other actions: the scan shortcuts are now short, SRV (n) and the new INV (n).
+5. PO pull-out is automatic after every Rina collection (Collect now too, not only after 4:30 PM): Sami checks each PO in Progress-PO, prints the Active ones on THE NEW BLACK and marks them Inactive. A second collection on the same day prints its own list right away. Needs the print helper restarted once (helper 18.0.0-p372).
+6. My Desk: removed "Which POs to pull" (it only wrote to the office log, so it looked like nothing happened).
 IRIS note: Reception and invoice routing.
-Files: index.html, css/iba-office.css, js/iba-office.js, js/iba-office-boot.js, js/iba-scan-batches.js, js/iba-iris-brain.js, PATCH.txt.
+Files: index.html, css/iba-office.css, js/iba-office.js, js/iba-office-boot.js, js/iba-scan-batches.js, js/iba-desk.js, js/iba-1705-release.js, js/iba-iris-brain.js, PATCH.txt. PC: D:\IBA OFFICE\print-helper\iba-print-helper.ps1.
 
 18.0.0 patch 371 - 07-Dec-2026
 1. Basement game room: after 5:30 PM (office closed) a guest Irwin invited or challenged was hidden and stopped sending their position, so neither side saw the other. Now anyone in a basement visit with Irwin keeps showing live and keeps sending after hours.

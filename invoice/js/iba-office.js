@@ -4511,7 +4511,8 @@ async function rinaCollect(force, onePo) {
     if (isSuperNow()) {
       try {
         await window.ibaPoFile?.collectDailyPullOut?.(todayKey, made);
-        if (!force && rinaLate()) await finishDailyPullOut(todayKey);
+        // p372 (martin): Sami prints the Active POs on THE NEW BLACK and marks them Inactive right after each collection
+        if (made.length) await finishDailyPullOut(todayKey);
       } catch (error) {
         // Keep the original review path available if saving the daily list failed.
         console.warn('Could not save daily PO pull-out candidates', error);
@@ -5417,7 +5418,8 @@ function botReviewHtml() {
     `<button type="button" data-bt="wa-review" title="Approval reminder (WhatsApp): who has invoices waiting for approval" aria-label="Approval reminder on WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i><i class="fa-solid fa-bell" aria-hidden="true"></i></button>` +
     `<button type="button" data-bt="wa-status" title="Invoice status on WhatsApp: send the current status picture of a PO" aria-label="Invoice status on WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i><i class="fa-solid fa-image" aria-hidden="true"></i></button>` +
     `<button type="button" data-bt="wa-original-po" title="Request original PO from Hafiz on WhatsApp" aria-label="Request original PO from Hafiz on WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i><i class="fa-solid fa-folder-open" aria-hidden="true"></i></button>` +
-    `<button type="button" data-bt="review-accounts-scans" title="SRV Releases: review the ordered scan list" aria-label="SRV Releases: review scan list"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><small>SRV Releases (${accountsWaitingRows().length})</small></button>` +
+    `<button type="button" data-bt="review-accounts-scans" title="SRV scans: review the ordered SRV scan list" aria-label="SRV scan list"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><small>SRV (${accountsWaitingRows().length})</small></button>` +
+    `<button type="button" data-bt="inv-scans" title="INV scans: Rina's saved set in scan order (03 - INV)" aria-label="INV scan list"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><small>INV (${setSaved() ? setRows().filter((r) => !(SET.saved[skey(uid(r))] || {}).skip).length : window.ibaScanBatches?.status('inv')?.expected || 0})</small></button>` + // p372
     `</div></section>`;
 }
 function botsHtml() {
@@ -5532,6 +5534,7 @@ function openWhatsAppApprovalReview() {
 async function btAction(act) {
   if (act === 'invoice-tasks') return openMyInvoiceTasks();
   if (act === 'review-accounts-scans') return openScanBatch('srv');
+  if (act === 'inv-scans') { if (window.ibaScanBatches?.status('inv')?.state === 'waiting' || setSaved()) return startRina(); log(setRows().length ? '<b>Rina</b>: review the Under Review set and press Save first, then the INV scan list opens.' : '<b>Rina</b>: no Under Review set to scan right now.'); return; } // p372
   if (act === 'desk' && openMyDesk()) return; // p176: My Desk
   if (GUEST) { if (act === 'desk') { mwCab = null; mwQ = ''; paintMyWork(true); } else if (act === 'look' && window.ibaOffice3DLooks) { const m = staff.find((p) => p.me); if (m) window.ibaOffice3DLooks(m); } return; } // p172
   if (act === 'review-srv-done') return openMyInvoiceTasks('srv done');
