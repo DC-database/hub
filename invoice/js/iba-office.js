@@ -3411,9 +3411,17 @@ function irisV2(dialog) {
   dialog.__irisTopic = (q) => { lastQ = String(q || '').trim(); }; // p269: file searches show their own words while the orb looks
   dialog.querySelector('.iba-iris-ask')?.addEventListener('submit', () => asked(dialog.querySelector('.iba-iris-ask input')?.value), true);
   dialog.__irisAsked = asked;
+  // p384 (martin): the big orb also stays in the middle while IRIS shows the vendor / status folders; it gets small only when a list or a PDF is open
+  const orbSize = () => {
+    const st = dialog.dataset.irisStage || 'search';
+    const big = st === 'search' ? !(dialog.querySelector('.iba-iris-answer')?.childElementCount)
+      : (st === 'matches' || st === 'info') && !dialog.querySelector('.oi-list, .oi-paper, .oi-docs, #iba-pdfp:not([hidden])');
+    const v = big ? 'big' : 'small'; if (dialog.dataset.irisOrb !== v) dialog.dataset.irisOrb = v;
+  };
+  new MutationObserver(() => { if (dialog.dataset.irisStage !== 'search') orbSize(); }).observe(dialog, { childList: true, subtree: true });
   const sync = () => {
     const busy = dialog.dataset.irisBusy === 'true' || dialog.querySelector('.iba-iris-ask')?.ariaBusy === 'true', st = dialog.dataset.irisStage || 'search';
-    dialog.dataset.irisOrb = st === 'search' && !(dialog.querySelector('.iba-iris-answer')?.childElementCount) ? 'big' : 'small';
+    orbSize();
     if (dialog.dataset.irisBusy === 'true') {
       if (!scan.querySelector('.oi-scan')) window.ibaOfficeInfo?.paintCabinetScan?.(scan, ['Reception', 'QS / Site', 'Finance', 'Accounts']);
     } else {

@@ -518,7 +518,7 @@ function rowHtml(r, i) {
       <small>QAR ${esc(money(r.invValue))} · ${esc(pi.vendor || '')}${pi.site ? ' · site ' + esc(pi.site) : ''} · with ${esc(who || 'nobody')}${r.job && r.job.enteredBy ? ' · entered by <b>' + esc(r.job.enteredBy) + '</b>' : ''} · ${esc(fmt(when(r)))}</small></div>
     <div class="oi-acts">
       ${isGuest() ? '' : `      <button type="button" class="ask" data-ask="remind" data-i="${i}"${canAsk ? '' : ` disabled title="${esc(noAsk)}"`}>Remind</button><button type="button" class="now" data-ask="now" data-i="${i}"${canAsk ? '' : ` disabled title="${esc(noAsk)}"`}>Do this now</button>
-      ${r.job ? '' : `<button type="button" data-open="${i}" title="Invoice Records with this PO">Open</button>`}`}</div>${form}</div>`;
+      ${r.job ? '' : `<button type="button" data-edit="${i}" title="Edit this invoice here, without leaving the office">Edit</button>`}`}</div>${form}</div>`;
 }
 let lastFilter = '';
 function paintList(filter) {
@@ -577,6 +577,49 @@ async function send(i) {
 }
 
 
+// ---------------------------------------------------------------- p384 (martin): Edit inside the office, no Invoice System window
+function editEntry(r) {
+  const idb = (() => { try { return (0, eval)('typeof invoiceDb !== "undefined" && invoiceDb ? invoiceDb : null'); } catch (_) { return null; } })();
+  if (!idb) { alert('The invoice database is not ready.'); return; }
+  document.getElementById('oi-edit')?.remove();
+  const pi = info(r), dv = (() => { const t = Date.parse(r.invoiceDate || ''); if (!t) return ''; const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+  const dlg = document.createElement('dialog'); dlg.id = 'oi-edit'; dlg.className = 'iba-off-box iba-scan-review iba-off-invedit';
+  const F = [['invNumber', 'Invoice no.', r.invNumber], ['invoiceDate', 'Invoice date', dv, 'date'], ['invValue', 'Invoice value', r.invValue], ['amountPaid', 'Amount paid', r.amountPaid],
+    ['invName', 'Invoice PDF name', r.invName, '', 'w'], ['srvName', 'SRV PDF name', r.srvName, '', 'w'], ['details', 'Details', r.details, '', 'w'], ['note', 'Note', r.note, '', 'w']];
+  dlg.innerHTML = `<header><h3>Edit · PO ${esc(r.po)} · ${esc(r.invEntryID || r.invNumber || '')}</h3><button type="button" data-x>Close</button></header>
+    <p>${esc(pi.vendor || '')}${pi.site ? ' · Site ' + esc(pi.site) : ''} · <b>${esc(r.status || '')}</b>${r.attention ? ' · with ' + esc(r.attention) : ''}. Saves straight to the invoice. Status and attention move with the office buttons.</p>
+    <form class="iba-off-ie-grid" autocomplete="off">${F.map(([n, l, v, t, w]) => `<label${w ? ' class="w"' : ''}>${l}<input name="${n}"${t ? ' type="' + t + '"' : ''} value="${esc(n === 'invValue' || n === 'amountPaid' ? (v ? money(v) : '') : v || '')}"></label>`).join('')}
+      <p role="status" class="iba-scan-status w"></p>
+      <div class="iba-off-actions w"><button type="button" data-x>Cancel</button><button type="submit" class="iba-off-save">Save</button></div></form>`;
+  (el && el.isConnected ? el : document.body).appendChild(dlg);
+  const f = dlg.querySelector('form'), msgEl = dlg.querySelector('[role="status"]');
+  dlg.querySelectorAll('[data-x]').forEach((x) => { x.onclick = () => dlg.close(); });
+  dlg.addEventListener('close', () => dlg.remove());
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = (n) => String(f.elements[n].value || '').trim(), numOk = (x) => !x || /^-?\d+(\.\d+)?$/.test(x);
+    const upd = {}; F.forEach(([n]) => { upd[n] = (n === 'invValue' || n === 'amountPaid') ? v(n).replace(/[,\s]/g, '') : v(n); });
+    if (!upd.invNumber) { msgEl.textContent = 'Fill in the invoice no.'; return; }
+    if (!numOk(upd.invValue) || !numOk(upd.amountPaid)) { msgEl.textContent = 'Invoice value and amount paid must be numbers. Nothing was saved.'; return; }
+    const btn = f.querySelector('[type="submit"]'); btn.disabled = true; msgEl.textContent = 'Saving…';
+    try {
+      const path = `invoice_entries/${r.po}/${r.key}`, orig = (await idb.ref(path).once('value')).val();
+      if (!orig) throw new Error('This invoice no longer exists.');
+      if (!upd.invoiceDate) upd.invoiceDate = orig.invoiceDate || '';
+      const changed = Object.keys(upd).filter((k) => String(orig[k] ?? '') !== String(upd[k]));
+      if (!changed.length) { dlg.close(); return; }
+      const out = {}; changed.forEach((k) => { out[k] = upd[k]; });
+      let me = ''; try { me = D()?.me?.() || ''; } catch (_) {}
+      Object.assign(out, { lastUpdated: Date.now(), updatedBy: me });
+      await idb.ref(path).update(out);
+      try { await window.logInvoiceHistory?.(r.po, r.key, orig.status || '', `Edited in IBA Office by ${me} (${changed.join(', ')})`); } catch (_) {}
+      try { const all = (0, eval)('typeof allInvoiceData !== "undefined" ? allInvoiceData : null'); if (all && all[r.po] && all[r.po][r.key]) Object.assign(all[r.po][r.key], out); window.__imInvoiceReportingDirty = true; } catch (_) {}
+      Object.assign(r, out); dlg.close(); st.msg = { html: `Saved PO <b>${esc(r.po)}</b> ${esc(r.invNumber || '')} (${esc(changed.join(', '))}).` }; paintList(lastFilter);
+    } catch (err) { msgEl.textContent = err.message || 'Could not save.'; btn.disabled = false; }
+  });
+  dlg.showModal(); f.elements.invNumber.focus();
+}
+
 // ---------------------------------------------------------------- clicks
 function onClick(e) {
   if (e.target === el) { if (!irisHost) close(); return; }
@@ -625,6 +668,7 @@ function onClick(e) {
   if (!isGuest() && b.hasAttribute('data-send')) return send(+b.getAttribute('data-send'));
   const i = b.hasAttribute('data-i') ? +b.getAttribute('data-i') : b.hasAttribute('data-open') ? +b.getAttribute('data-open') : -1;
   const r = i >= 0 ? curList()[i] : null; if (!r) return;
+  if (!isGuest() && b.hasAttribute('data-edit')) return editEntry(r); // p384
   if (!isGuest() && b.hasAttribute('data-open')) { const d = D(); close(); if (d && d.openRecords) d.openRecords(r.po); return; }
   if (b.hasAttribute('data-pay-read')) {
     const host = el.querySelector('.oi-paper'), say = (t) => { if (host) host.innerHTML = '<p class="oi-none">' + t + '</p>'; };

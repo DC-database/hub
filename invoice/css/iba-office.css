@@ -1192,3 +1192,4 @@ dialog.iba-off-invedit{width:min(640px,calc(100% - 24px))}
 /* 18.0.0 patch 376: IRIS keeps its orb and its words above the folders (martin: the orb went missing after a search) */
 #iba-office-iris-workspace[data-iris-stage="info"] .iris-content{flex:none;overflow:visible}
 #iba-office-iris-workspace[data-iris-stage="info"] .iris-content>:not(.iris-stage){display:none}
+.iris-v2:not([data-iris-stage="search"]) .iris-chips{display:none} /* p384: the big orb stays on the folders screen without the starter chips */
