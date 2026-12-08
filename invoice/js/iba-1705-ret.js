@@ -198,6 +198,9 @@
                 return d.ref('invoice_entries/' + w.po + '/' + w.key + '/status').once('value').then(function (s) {
                     var v = s && s.val();
                     st.status[id] = v == null ? '__gone' : String(v);
+                    // 18.0.0 patch 382 (martin): one return per tick. It already came back once and has moved on again
+                    // (ESN printed, In Process, CEO Approval ...) or the invoice is gone: done, never alert again.
+                    if (st.status[id] === '__gone' || (w.last && norm(st.status[id]) !== norm(w.last) && norm(st.status[id]) !== norm(w.sent))) { forget(id); return; }
                     // 17.0.5 patch 149: also redo old rows that wrongly say "by Reception"
                     if (moved(id) && (w.last !== st.status[id] || /^reception$/i.test(String(w.lastBy || '').trim()))) return who(id);
                 }).catch(function () {});
@@ -226,6 +229,9 @@
             by = String(last.updatedBy || last.by || last.user || '').trim();
             when = Number(last.timestamp) || 0;
         } catch (_) {}
+        // p382: I moved it on myself (from another screen / PC / the office): nothing came back to me
+        if (by && myName() && norm(by) === norm(myName())) { forget(id); return; }
+        if (st.list[id] !== w) return;
         var upd = { last: st.status[id], lastBy: by, lastAt: when || Date.now(), seen: null };
         Object.assign(w, upd);
         delete w.seen;
@@ -408,13 +414,18 @@
         }
         if (t.id === 'iba-ret-pill') return openBox();
         if (t.hasAttribute('data-ret-close')) return closeBox();
-        if (t.hasAttribute('data-ret-all')) { alerts().forEach(seen); closeBox(); badges(); return; }
+        if (t.hasAttribute('data-ret-all')) { alerts().forEach(forget); closeBox(); badges(); return; } // p382: Got it = done for good
         var id = t.getAttribute('data-ret-seen') || t.getAttribute('data-ret-esn');
         var w = st.list[id];
         if (!w) return;
-        if (t.hasAttribute('data-ret-esn')) { try { window.ibaEsnFlow.printWindow(w.po, w.key); } catch (err) { alert('Could not open the ESN print: ' + (err && err.message || err)); } return; }
+        if (t.hasAttribute('data-ret-esn')) {
+            try { window.ibaEsnFlow.printWindow(w.po, w.key); } catch (err) { alert('Could not open the ESN print: ' + (err && err.message || err)); return; }
+            forget(id); // p382: ESN printed = done
+            var bx2 = $('iba-ret-pop'); if (bx2 && !bx2.querySelector('.iba-ret-item')) closeBox();
+            badges(); return;
+        }
         if (t.hasAttribute('data-ret-seen')) {
-            seen(id);
+            forget(id); // p382: Got it = removed for good, it can never come back
             var item = t.closest('.iba-ret-item');
             if (item) item.remove();
             var bx = $('iba-ret-pop');
