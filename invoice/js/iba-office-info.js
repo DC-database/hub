@@ -108,7 +108,11 @@ const CSS = `
 #iba-oinfo .oi-po-sum>span:last-child b{color:#ffcf71}
 #iba-oinfo .oi-detail-header h3{margin:0;font-size:14px}
 #iba-oinfo .oi-detail-header .oi-result-back{margin:0}
-#iba-oinfo .oi-result-tabs{display:flex;flex-wrap:wrap;gap:6px}
+#iba-oinfo .oi-result-tabs{display:flex;flex-wrap:nowrap;gap:6px;flex:1 1 0;min-width:120px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#3f697a transparent;padding-bottom:3px;scroll-behavior:smooth} /* p375: many POs = one sliding row, never pushes the totals / list down */
+#iba-oinfo .oi-result-tabs button{flex:none;white-space:nowrap}
+#iba-oinfo .oi-header-detail:has(.oi-result-tabs){flex-wrap:nowrap}
+#iba-oinfo .oi-header-detail:has(.oi-result-tabs)>.oi-detail-header{flex:none}
+#iba-oinfo .oi-header-detail:has(.oi-result-tabs)>.oi-po-site,#iba-oinfo .oi-header-detail:has(.oi-result-tabs)>.oi-po-sum{flex:none}
 #iba-oinfo .oi-result-tabs button{color:#dcf5ff;background:#141d2a;border:1px solid #3f697a;border-radius:8px;padding:6px 10px;cursor:pointer}
 #iba-oinfo .oi-result-tabs button[aria-pressed=true]{border:2px solid var(--oi-folder-color,#9ce6f3);background:#29394f}
 #iba-oinfo .oi-result-tabs small{margin-left:5px;color:#c8e3ed}
@@ -394,6 +398,9 @@ function paint() {
       el.querySelector('.oi-header-detail').innerHTML = `<div class="oi-detail-header"><button type="button" class="oi-folder-back oi-result-back" data-po-back aria-label="${exactPoSearch() ? 'Back to status folders' : 'Back to PO folders'}">‹ Back</button>
         <h3>PO ${esc(st.po)} · ${esc(info(curList()[0] || { po: st.po }).vendor || title)}</h3></div>
         <nav class="oi-result-tabs" aria-label="${exactPoSearch() ? 'Statuses for this PO' : 'POs in this status'}">${resultTabs(selected, groups)}</nav>${PO_SUM}`;
+      { const nav = el.querySelector('.oi-header-detail .oi-result-tabs'); // p375: mouse wheel slides the PO tabs; the open PO stays in view
+        if (nav) { nav.addEventListener('wheel', (e) => { if (nav.scrollWidth > nav.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); nav.scrollLeft += e.deltaY; } }, { passive: false });
+          requestAnimationFrame(() => nav.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' })); } }
       poSum(st.po);
       left.innerHTML = '<div class="oi-po-layout iba-invtask-layout"><section class="oi-lst iba-invtask-work" aria-label="Invoice entries"></section><section class="oi-preview iba-invtask-preview" aria-label="PDF preview"><div class="oi-acts oi-docs"></div><div class="oi-paper iba-invtask-paper">Select an invoice to preview.</div></section></div>';
       paintList('');
