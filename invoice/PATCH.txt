@@ -1,7 +1,11 @@
 18.0.0 patch 386 - 08-Dec-2026
 1. IRIS: the small orb line ("Folders for ...") is gone once a PO list or PDF is open, so the preview gets that room. The big orb still shows on the folders screen.
 2. IRIS: the close button is a small X on the right (it stretched across the whole top bar).
-Files: index.html, css/iba-office.css, js/iba-office-boot.js, PATCH.txt.
+Files: index.html, css/iba-office.css, js/iba-office-boot.js, PATCH.txt (boot bump also reloads the p385 info fix).
+
+18.0.0 patch 385 - 08-Dec-2026
+1. Fix: the new Edit button in IBA Information / IRIS did nothing (the click did not find its row).
+Files: js/iba-office-info.js.
 
 18.0.0 patch 384 - 08-Dec-2026
 1. IBA Information / IRIS folders: the invoice row button "Open" (went to Invoice Records) is now "Edit": a pop-up inside the office to change invoice no., date, value, amount paid, INV / SRV PDF names, details and note. Saves straight to the invoice with a history line. Status and attention still move with the office buttons.
