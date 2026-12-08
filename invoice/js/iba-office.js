@@ -2573,6 +2573,7 @@ function officeCommandEntries() {
     ['Start summary printing', 'Print reviewed and saved summary notes.', 'start summary printing'],
     ['Prepare PO summary', 'Review eligible invoices for a PO.', value => 'prepare summary for PO ' + value, 'PO number'],
     ['Summary set', 'Every 2 business weeks: combine CEO Approval invoices of the same vendor into one note.', 'summary set'],
+    ['Collect summary now', 'Force Rafi to collect CEO Approval invoices now and show what can be combined.', 'collect summary now'],
     ['Rafi’s summary queue', 'Review For Summary and CEO Approval groups.', 'Rafi collect summary notes'],
     ['Print today’s summary notes', 'Open today’s summary print list.', 'print today’s summary notes'],
     ['Print summary notes', 'Open the CEO Approval summary print list.', 'print summary notes'],
@@ -4262,6 +4263,7 @@ async function command(txt) {
     else if (!openMyDesk()) log('My Desk is not loaded yet. Press Refresh on the page.');
     return;
   }
+  if (/^(?:rafi\s+)?(?:collect|make|force)\s+(?:the\s+)?summary(?: set)?(?: now)?[.!?]*$|^summary set now[.!?]*$/i.test(s)) { sumcOpen(true); return; } // p383: force the collection now (named with today's date)
   if (/^(?:(?:review|prepare|open|rafi)\s+)?(?:next\s+)?summary set[.!?]*$|^(?:review|prepare) next summary[.!?]*$/i.test(s)) { sumcOpen(); return; } // p383
   const todaySummary = /^(?:print today['’]?s summary notes?|print summary notes?(?: (?:list )?made)? today)[.!?]*$/i.test(s);
   const activeSummary = /^(?:(?:rafi[ ,]+)?(?:print (?:waiting|saved|pending)|collect) summary notes?|print (?:those|the) summary notes? you have|review summary notes?)[.!?]*$/i.test(s);
