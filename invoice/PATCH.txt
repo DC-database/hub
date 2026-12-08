@@ -1,3 +1,8 @@
+18.0.0 patch 381 - 08-Dec-2026
+1. IBA Information and IRIS search folders: PO folders (and the PO tabs) are now sorted from the highest PO number (newest) to the lowest (oldest).
+IRIS note: Reception and invoice routing (Payments / folders).
+Files: index.html, js/iba-office-info.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 380 - 08-Dec-2026
 1. PAY PDF on other PCs (CEO, COO, anyone in Skill access > Payments): the cheque / bank receipt now opens in the SAME preview pane beside INV / SRV, never a new tab. It is read straight out of the saved email in OneDrive DC Files\Email with their Microsoft sign-in (no local folder path, so it works whatever their OneDrive folder is called). Share DC Files > Email with them once (View only). Receipt PDFs no longer need to be saved separately in Email PDF (still used if there).
 2. Irwin's PC now shares each payment's email file name with the list, so other PCs find the right email at once. If the print helper is off on Irwin's PC, PAY uses Microsoft 365 too. Opening the same receipt again is instant.

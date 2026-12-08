@@ -471,7 +471,9 @@ function groupPos(rows) {
     if (!groups.has(po)) groups.set(po, []);
     groups.get(po).push(row);
   }
-  return [...groups].map(([po, rows]) => ({ po, rows }));
+  // p381 (martin): highest PO number first (= newest), lowest last
+  const n = (po) => { const m = String(po).match(/\d+/); return m ? +m[0] : -1; };
+  return [...groups].map(([po, rows]) => ({ po, rows })).sort((a, b) => n(b.po) - n(a.po) || String(b.po).localeCompare(String(a.po)));
 }
 function curList() {
   const department = resultGroups().find(group => group.id === st.dept)?.rows || [];
