@@ -103,7 +103,7 @@
   }
   function payDate(text, kind, dt) {
     const pick = (d, mo, y) => { y = +y < 100 ? 2000 + +y : +y; const t = Date.UTC(y, +mo - 1, +d, 9); return y > 2015 && +mo >= 1 && +mo <= 12 && +d >= 1 && +d <= 31 ? t : 0; };
-    let m = kind === 'Bank transfer' && text.match(/Transfer\s*Da\S*\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/i);
+    let m = kind === 'Bank transfer' && text.match(/(?:Transfer|Application|Value)\s*Da\S*\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/i);
     if (m) return pick(m[1], m[2], m[3]);
     m = kind === 'Cheque' && text.match(/(\d{2})\s*-\s*(\d{2})\s*-\s*(20\d{2})/);
     if (m) return pick(m[1], m[2], m[3]);

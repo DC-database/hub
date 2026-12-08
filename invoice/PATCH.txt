@@ -2,6 +2,7 @@
 1. IBA Information (and IRIS folders): a vendor with many POs keeps the PO tabs on ONE line that slides sideways (mouse wheel or drag the thin bar). The open PO stays in view, and the totals and the invoice list are no longer pushed down.
 2. IRIS: "cheque", "cheque collection", "bank transfer", "payment" and "was PO N paid" now open the Payments report (saved Accounts emails in OneDrive DC Files\Email, PDF in the preview pane). The old Outlook sign-in report only runs when you say "outlook".
 3. Payments are now inside the PO view, no separate window needed: in IBA Information (and IRIS folders) each paid invoice row shows a green line "Paid · Cheque N · date · QAR x", and the preview has a PAY button next to INV and SRV that opens the cheque / bank receipt PDF in the same pane. The payment emails in OneDrive DC Files\Email are read automatically in the background on Irwin's PC (shortly after opening and every 30 minutes), so the PO view is always up to date. Report only: Accounts still marks invoices Paid.
+4. Bank transfer receipts that show "Application Date" or "Value Date" (Al Rayan) now take that as the payment date instead of the email date.
 IRIS note: Reception and invoice routing.
 Files: index.html, js/iba-office-info.js, js/iba-office.js, js/iba-office-boot.js, js/iba-pay-email.js, js/iba-iris-brain.js, PATCH.txt.
 
