@@ -85,6 +85,8 @@ function readyPanel(kind) { return canPanel(kind) && (!!token() || !!dcHandles[k
 
 // ---- p172: the user's own DC Files folder (File System Access API) ----
 const SUB = { INV: 'INVOICE', SRV: 'SRV' };
+// p379 (martin): on other PCs the shared folder is a OneDrive shortcut named "IBA Document Controller's files - INVOICE": accept any name ending in INVOICE / SRV
+const isSub = (name, kind) => new RegExp('(^|[\\s\\-_])' + SUB[kind] + '$', 'i').test(String(name || '').trim());
 const dcHandles = {}, dcList = {};
 function idb(mode, fn) {
   return new Promise((res) => {
@@ -101,7 +103,7 @@ async function dcLoad(kind) {
   if (saved) return (dcHandles[kind] ||= saved);
   const legacy = await idb('readonly', (st) => st.get('dc'));
   if (!legacy) return null;
-  if (String(legacy.name).toUpperCase() === SUB[kind]) return (dcHandles[kind] ||= legacy);
+  if (isSub(legacy.name, kind)) return (dcHandles[kind] ||= legacy);
   try {
     const child = await legacy.getDirectoryHandle(SUB[kind]);
     return (dcHandles[kind] ||= child);
@@ -117,9 +119,13 @@ async function dcPick(kind = 'INV') {
   if (!folder) throw new Error('Unknown PDF folder.');
   const picked = await window.showDirectoryPicker({ id: 'iba-dc-' + kind.toLowerCase(), mode: 'read' });
   let handle = picked;
-  if (String(picked.name).toUpperCase() !== folder) {
+  if (!isSub(picked.name, kind)) {
     try { handle = await picked.getDirectoryHandle(folder); }
-    catch (_) { throw new Error('Choose the ' + folder + ' folder in OneDrive - IBA > DC Files.'); }
+    catch (_) {
+      let hit = null; try { for await (const [n, h] of picked.entries()) if (h.kind === 'directory' && isSub(n, kind)) { hit = h; break; } } catch (_) {}
+      if (!hit) throw new Error('Choose the ' + folder + ' folder (in OneDrive - IBA > DC Files, or the shared shortcut "... files - ' + folder + '").');
+      handle = hit;
+    }
   }
   dcHandles[kind] = handle; delete dcList[kind];
   await idb('readwrite', (st) => st.put(handle, 'dc-' + kind));

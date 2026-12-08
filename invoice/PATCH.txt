@@ -1,7 +1,8 @@
 18.0.0 patch 378 - 08-Dec-2026
 1. IBA Information / IRIS folders: invoices with a matched payment stand out: green "✓ PAID · Cheque / Bank transfer · date · QAR" badge and a green edge on the row (the old line looked like the grey text under it).
+2. INV / SRV preview on other PCs: the folder you pick can be the OneDrive shared shortcut (e.g. "IBA Document Controller's files - INVOICE" / "... - SRV"), not only a folder named exactly INVOICE / SRV. Picking the parent folder also finds it.
 IRIS note: Reception and invoice routing.
-Files: index.html, js/iba-office-info.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+Files: index.html, js/iba-office-info.js, js/iba-1800-pdfpanel.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
 
 18.0.0 patch 377 - 08-Dec-2026
 1. Payments for CEO / COO / anyone you pick: new Skill access row "Payments (cheque / bank proof)" (group IBA Information). Built: Super Admin only. People you add see the green Paid line (cheque / bank transfer, date, amount) on invoices in IBA Information, "Payments (n)" next to the site, and the Payments list.
