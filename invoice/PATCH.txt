@@ -1,3 +1,11 @@
+18.0.0 patch 374 - 08-Dec-2026
+1. Payments report (Other actions > Payments, or ask IRIS "payment <vendor or PO>" / "was PO 56533 paid"): reads the saved Accounts emails in OneDrive DC Files\Email (Bank Transfer / Cheque Collection). From each attached PDF it takes the cheque no., PO, vendor, amount and release date, then matches the paid invoices on that PO (invoice no. printed in the PDF, or invoices that add up to the cheque). Result: Matched / Check amount / Not matched. Report only: Accounts still marks invoices Paid.
+2. Each payment: PDF preview, WhatsApp text (PO, vendor, cheque no., amount, date, invoices), Save PDF with a clear name (PAY-PO-Vendor-CHQno-date.pdf). Copy report for Excel.
+3. IBA Information (and IRIS folders): a PO with payments shows a green "Payments (n)" button next to the site name.
+4. Print helper 18.0.0-p374 reads the Email folder (run Install print helper.bat once).
+IRIS note: Reception and invoice routing.
+Files: index.html, js/iba-pay-email.js (new), js/vendor/cfb.min.js (new, SheetJS CFB, Apache-2.0), js/iba-office.js, js/iba-office-info.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt. PC: D:\IBA OFFICE\print-helper\iba-print-helper.ps1.
+
 18.0.0 patch 373 - 08-Dec-2026
 1. Basement game room lighting: the basement was lit by the sun and sky, so it looked like daylight at noon and changed with the day / night cycle. It is underground, so now it has its own indoor LED lighting while you are down there: no sun, dark surroundings, purple LED fill, brighter blue-violet LED lamps and the pink / cyan neon (glow on High quality). Same look at any hour. Upstairs keeps the normal sun and day / night.
 IRIS note: Loft office (new).

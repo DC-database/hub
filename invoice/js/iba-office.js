@@ -2982,6 +2982,9 @@ function answerOfficeQuestion(question, answer, dialog) {
     else answer.textContent = 'The Outlook cheque report is unavailable for this account.';
     return;
   }
+  // p374 (martin): payment lookups -> Payments report from the Accounts emails (DC Files\Email)
+  const payQ = question.trim().match(/^(?:show\s+|find\s+)?(?:payments?|paid|bank\s+transfers?)\b\s*(?:for|of)?\s*(.*)$/i) || question.trim().match(/^(?:was|is)\s+(?:po\s*)?(\d{4,6})\s+paid\??$/i);
+  if (payQ && window.ibaPayEmail && isSuperNow() && !GUEST) { window.ibaPayEmail.open(String(payQ[1] || '').replace(/^po\s*/i, '').trim()); answer.textContent = 'Opened the Payments report.'; return; }
   const rafi = /\b(rafi|summar(?:y|ies)|print(?:ing)?)\b/.test(words);
   if (!rafi) {
     const explicitMaterial = /^(?:(?:find|search|look up)\s+)?(?:material(?: stock)?|transfer|vehicle|plate|item|stock)\s+.+|^(?:TRF|STK|USE|RET)[-\s]?X?\d+$/i.test(question.trim());
@@ -5430,6 +5433,7 @@ function botReviewHtml() {
     `<button type="button" data-bt="wa-status" title="Invoice status on WhatsApp: send the current status picture of a PO" aria-label="Invoice status on WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i><i class="fa-solid fa-image" aria-hidden="true"></i></button>` +
     `<button type="button" data-bt="wa-original-po" title="Request original PO from Hafiz on WhatsApp" aria-label="Request original PO from Hafiz on WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i><i class="fa-solid fa-folder-open" aria-hidden="true"></i></button>` +
     `<button type="button" data-bt="review-accounts-scans" title="SRV scans: review the ordered SRV scan list" aria-label="SRV scan list"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><small>SRV (${accountsWaitingRows().length})</small></button>` +
+    `<button type="button" data-bt="payments" title="Payments: Accounts emails (cheques, bank transfers) matched to POs and invoices" aria-label="Payments report"><i class="fa-solid fa-money-check-dollar" aria-hidden="true"></i><small>Payments</small></button>` + // p374
     `<button type="button" data-bt="inv-scans" title="INV scans: Rina's saved set in scan order (03 - INV)" aria-label="INV scan list"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><small>INV (${setSaved() ? setRows().filter((r) => !(SET.saved[skey(uid(r))] || {}).skip).length : window.ibaScanBatches?.status('inv')?.expected || 0})</small></button>` + // p372
     `</div></section>`;
 }
@@ -5545,6 +5549,7 @@ function openWhatsAppApprovalReview() {
 async function btAction(act) {
   if (act === 'invoice-tasks') return openMyInvoiceTasks();
   if (act === 'review-accounts-scans') return openScanBatch('srv');
+  if (act === 'payments') { if (window.ibaPayEmail) window.ibaPayEmail.open(''); else log('The Payments report is not loaded on this page.'); return; } // p374
   if (act === 'inv-scans') { if (window.ibaScanBatches?.status('inv')?.state === 'waiting' || setSaved()) return startRina(); log(setRows().length ? '<b>Rina</b>: review the Under Review set and press Save first, then the INV scan list opens.' : '<b>Rina</b>: no Under Review set to scan right now.'); return; } // p372
   if (act === 'desk' && openMyDesk()) return; // p176: My Desk
   if (GUEST) { if (act === 'desk') { mwCab = null; mwQ = ''; paintMyWork(true); } else if (act === 'look' && window.ibaOffice3DLooks) { const m = staff.find((p) => p.me); if (m) window.ibaOffice3DLooks(m); } return; } // p172

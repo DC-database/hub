@@ -97,8 +97,9 @@ const CSS = `
 #iba-oinfo.oi-in-iris[hidden]{display:none}
 #iba-oinfo.oi-in-iris .oi-win{background:transparent;border:0;box-shadow:none;border-radius:0;animation:none}
 #iba-oinfo.oi-in-iris :is(.oi-bot,.oi-t,.oi-orb,.oi-scope,.oi-x,form){display:none!important}
-#iba-oinfo .oi-po-site{margin-left:auto;align-self:center;color:#ffcf71;font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:48ch}
+#iba-oinfo .oi-po-site{margin-left:auto;align-self:center;color:#ffcf71;font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:64ch}
 #iba-oinfo .oi-po-site[hidden]{display:none}
+#iba-oinfo .oi-pay-btn{margin-left:8px;padding:2px 9px;border-radius:99px;border:1px solid #3d9a6a;background:#0f3a26;color:#8ff5c3;font:700 11.5px Inter,system-ui,sans-serif;cursor:pointer}
 #iba-oinfo .oi-po-site:not([hidden])+.oi-po-sum{margin-left:0}
 #iba-oinfo .oi-po-sum>span{display:flex;flex-direction:column;padding:3px 12px;line-height:1.25;white-space:nowrap}
 #iba-oinfo .oi-po-sum>span+span{border-left:1px solid #324b5a}
@@ -433,7 +434,10 @@ function poSite(po) { // p368 (martin): "Site 175 · Project name" as plain text
 async function poSum(po) {
   po = String(po || '').trim();
   const site = el && el.querySelector('.oi-header-detail .oi-po-site');
-  if (site) { try { site.textContent = poSite(po); } catch (_) { site.textContent = ''; } site.hidden = !site.textContent; }
+  if (site) { try { site.textContent = poSite(po); } catch (_) { site.textContent = ''; } site.hidden = !site.textContent;
+    // p374: payments for this PO found in the Accounts emails (Irwin's PC, read once in Payments)
+    const n = !isGuest() && window.ibaPayEmail ? window.ibaPayEmail.count(po) : 0;
+    if (n) { const b = document.createElement('button'); b.type = 'button'; b.className = 'oi-pay-btn'; b.textContent = `Payments (${n})`; b.title = 'Cheques and bank transfers for this PO (Accounts emails)'; b.onclick = (e) => { e.stopPropagation(); window.ibaPayEmail.open(po); }; site.append(' ', b); site.hidden = false; } }
   const box = () => el && el.querySelector('.oi-header-detail .oi-po-sum');
   if (!/^\d+$/.test(po) || !window.ibaTrack || !box()) return;
   let data = poSums.get(po);
