@@ -1,3 +1,8 @@
+18.0.0 patch 387 - 08-Dec-2026
+1. Rafi: new "CEO list" (Rafi card button, or type "ceo list"). Every CEO Approval invoice by vendor in 2 tabs: Combine (vendor has 2+: keep for the combined summary note) and Single (only 1: can go to the CEO alone). "Print this tab" prints a plain A4 list (vendor, PO, invoice no., site, amount, summary note, tick box) to sort the paper pile.
+IRIS note: Summary Review.
+Files: index.html, js/iba-office.js, js/iba-office-boot.js, css/iba-office.css, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 386 - 08-Dec-2026
 1. IRIS: the small orb line ("Folders for ...") is gone once a PO list or PDF is open, so the preview gets that room. The big orb still shows on the folders screen.
 2. IRIS: the close button is a small X on the right (it stretched across the whole top bar).

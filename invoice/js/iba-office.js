@@ -1816,6 +1816,51 @@ async function sumcCommit() {
   finally { sumcBusy = false; }
   sumcOpen(); paintBots?.(true);
 }
+// ===========================================================================================
+// 18.0.0 patch 387 (martin): Rafi's CEO list. Every invoice in CEO Approval, by vendor:
+//   Combine = vendors with 2+ of these invoices (kept for the combined summary note),
+//   Single  = vendors with only 1 (can go to CEO Approval on its own now).
+// Each tab prints as a plain A4 list (hidden frame, no new tab), so the paper pile can be sorted.
+// ===========================================================================================
+function ceoListGroups() {
+  const by = new Map();
+  for (const r of rows) {
+    if (norm(r.status) !== 'ceo approval') continue; // martin: CEO Approval only
+    const pi = poInfo(r.po, r), v = pi.vendor || 'Vendor not found', k = norm(v);
+    if (!by.has(k)) by.set(k, { vendor: v, items: [] });
+    by.get(k).items.push({ r, site: pi.site || '' });
+  }
+  const all = [...by.values()].sort((a, b) => a.vendor.localeCompare(b.vendor));
+  all.forEach((g) => g.items.sort((a, b) => String(a.r.po).localeCompare(String(b.r.po)) || String(a.r.invNumber || '').localeCompare(String(b.r.invNumber || ''))));
+  return { combine: all.filter((g) => g.items.length > 1), single: all.filter((g) => g.items.length === 1) };
+}
+function ceoListTable(groups, kind) {
+  const tot = (g) => g.items.reduce((s, x) => s + (parseFloat(String(x.r.invValue || '').replace(/,/g, '')) || 0), 0);
+  const body = groups.map((g) => g.items.map((x, i) => `<tr${i === 0 ? ' class="first"' : ''}><td>${i === 0 ? `<b>${esc(g.vendor)}</b>${kind === 'combine' ? `<br><small>${g.items.length} invoices · QAR ${esc(money(tot(g)))}</small>` : ''}` : ''}</td><td>${esc(x.r.po)}</td><td>${esc(x.r.invNumber || x.r.invEntryID || '')}</td><td>${esc(x.site)}</td><td class="n">${esc(money(x.r.invValue))}</td><td>${esc(window.ibaSumNoteOf?.(x.r) || '')}</td><td class="tick"></td></tr>`).join('')).join('');
+  return `<table class="iba-ceo-t"><thead><tr><th>Vendor</th><th>PO</th><th>Invoice no.</th><th>Site</th><th class="n">Amount</th><th>Summary note</th><th>✓</th></tr></thead><tbody>${body || '<tr><td colspan="7">Nothing here.</td></tr>'}</tbody></table>`;
+}
+function ceoListPrint(kind) {
+  const g = ceoListGroups()[kind], n = g.reduce((s, x) => s + x.items.length, 0);
+  const title = kind === 'combine' ? 'CEO list · COMBINE (keep for the summary note)' : 'CEO list · SINGLE (can go to the CEO alone)';
+  const day = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Qatar' });
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:A4;margin:10mm}body{font:11px Arial,sans-serif;color:#000}h1{font-size:15px;margin:0 0 2px}p{margin:0 0 8px;color:#333}
+    table{width:100%;border-collapse:collapse}th,td{border:1px solid #888;padding:4px 5px;text-align:left;vertical-align:top}th{background:#e8e8e8}td.n,th.n{text-align:right}tr.first td{border-top:2px solid #000}td.tick{width:18px}small{color:#444}</style></head>
+    <body><h1>${esc(title)}</h1><p>${esc(day)} · ${g.length} vendor${g.length === 1 ? '' : 's'} · ${n} invoice${n === 1 ? '' : 's'} · CEO Approval</p>${ceoListTable(g, kind)}</body></html>`;
+  document.getElementById('iba-ceo-print')?.remove();
+  const f = document.createElement('iframe'); f.id = 'iba-ceo-print'; f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
+  document.body.appendChild(f);
+  const d = f.contentDocument; d.open(); d.write(html); d.close();
+  setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { log('Could not print: ' + esc(e.message || e)); } }, 250);
+}
+function openCeoList(tab = 'combine') {
+  if (!isSuperNow() || GUEST) { log('The CEO list is for Super Admins.'); return; }
+  const G2 = ceoListGroups(), cnt = (k) => G2[k].reduce((s, x) => s + x.items.length, 0);
+  showList('Rafi · CEO list', 'Every invoice in CEO Approval, by vendor. Combine = the vendor has 2 or more: keep them for the combined summary note. Single = only one: it can go to the CEO on its own now.', [], false);
+  const panel = Q('.iba-off-popb');
+  panel.innerHTML = `<div class="iba-off-tabs"><button type="button" data-ceo-tab="combine" class="${tab === 'combine' ? 'on' : ''}">Combine · ${G2.combine.length} vendors · ${cnt('combine')} inv.</button><button type="button" data-ceo-tab="single" class="${tab === 'single' ? 'on' : ''}">Single · ${cnt('single')} inv.</button><button type="button" class="iba-off-sm" data-ceo-print>Print this tab</button></div><div class="iba-off-rows">${ceoListTable(G2[tab], tab)}</div>`;
+  panel.querySelectorAll('[data-ceo-tab]').forEach((b) => b.addEventListener('click', () => openCeoList(b.dataset.ceoTab)));
+  panel.querySelector('[data-ceo-print]').addEventListener('click', () => ceoListPrint(tab));
+}
 function openOfficeBatch(posText, summary) {
   if (!isSuperNow() || GUEST) { log('Batch Entry is available to Super Admins.'); return; }
   const pos = new Set(posText.match(/\d+/g));
@@ -2573,6 +2618,7 @@ function officeCommandEntries() {
     ['Start summary printing', 'Print reviewed and saved summary notes.', 'start summary printing'],
     ['Prepare PO summary', 'Review eligible invoices for a PO.', value => 'prepare summary for PO ' + value, 'PO number'],
     ['Summary set', 'Every 2 business weeks: combine CEO Approval invoices of the same vendor into one note.', 'summary set'],
+    ['CEO list', 'CEO Approval by vendor: Combine and Single tabs, printable.', 'ceo list'],
     ['Collect summary now', 'Force Rafi to collect CEO Approval invoices now and show what can be combined.', 'collect summary now'],
     ['Rafi’s summary queue', 'Review For Summary and CEO Approval groups.', 'Rafi collect summary notes'],
     ['Print today’s summary notes', 'Open today’s summary print list.', 'print today’s summary notes'],
@@ -4271,6 +4317,7 @@ async function command(txt) {
     else if (!openMyDesk()) log('My Desk is not loaded yet. Press Refresh on the page.');
     return;
   }
+  if (/^(?:rafi\s+)?ceo (?:list|report)[.!?]*$|^(?:open|print) (?:the )?ceo (?:list|report)[.!?]*$/i.test(s)) { openCeoList(); return; } // p387
   if (/^(?:rafi\s+)?(?:collect|make|force)\s+(?:the\s+)?summary(?: set)?(?: now)?[.!?]*$|^summary set now[.!?]*$/i.test(s)) { sumcOpen(true); return; } // p383: force the collection now (named with today's date)
   if (/^(?:(?:review|prepare|open|rafi)\s+)?(?:next\s+)?summary set[.!?]*$|^(?:review|prepare) next summary[.!?]*$/i.test(s)) { sumcOpen(); return; } // p383
   const todaySummary = /^(?:print today['’]?s summary notes?|print summary notes?(?: (?:list )?made)? today)[.!?]*$/i.test(s);
@@ -5596,6 +5643,7 @@ function botsHtml() {
   if (B.name === 'Sami' && (accountsWaitingRows().length || window.ibaScanBatches?.status('srv')?.state === 'waiting')) acts.push(`<button type="button" class="iba-off-sm" data-bt="review-accounts-scans">${window.ibaScanBatches?.status('srv')?.state === 'waiting' ? 'Open SRV scan batch' : `Review SRV Releases (${accountsWaitingRows().length})`}</button>`);
   if (B.name === 'Rafi') acts.push(
     `<button type="button" class="iba-off-sm" data-bt="rafi-summary">Summary notes (${waitingSummaryCount()})</button>`,
+    '<button type="button" class="iba-off-sm" data-bt="ceo-list">CEO list</button>', // p387
     `<button type="button" class="iba-off-sm" data-bt="rafi-close">Summary set${SUMC && !SUMC.saved && SUMC.groups?.length ? ' (' + SUMC.groups.length + ')' : ''} · next ${esc(sumcLabel(sumCloseDue().next || sumCloseDue().today))}</button>`, // p383: one schedule
     '<button type="button" class="iba-off-sm" data-bt="rtp">Ready to Print</button>');
   const prof = `<div class="iba-off-prof" style="--c:${c}"><button type="button" class="iba-off-port" data-bt="${B.name === 'Rina' ? 'set' : 'none'}" title="${B.name === 'Rina' ? 'Open the Under Review set' : esc(B.name)}">${faceUrl(B.name) ? `<img src="${faceUrl(B.name)}" alt="">` : botFace(c)}</button><div><h4>${B.name === 'Rina' ? `<button type="button" class="iba-off-link" data-bt="set">${esc(B.name)}</button>` : esc(B.name)} <small>${esc(B.tag)}</small></h4><div class="iba-off-role">${esc(BOTROLE[B.name] || B.role)}</div><span class="iba-off-live"><i></i>LIVE · <span data-bot="${esc(B.name)}">${esc(btStatus(B.name))}</span></span><div class="iba-off-acts">${acts.join('')}</div></div></div>`;
@@ -5732,6 +5780,7 @@ async function btAction(act) {
     return;
   }
   if (act === 'rafi-close') return sumcOpen(); // p383
+  if (act === 'ceo-list') return openCeoList(); // p387
   if (act === 'rafi-summary' && isSuperNow()) {
     rafiSummaryLater = '';
     paintBots(true);

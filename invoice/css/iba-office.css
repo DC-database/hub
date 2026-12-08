@@ -1196,3 +1196,4 @@ dialog.iba-off-invedit{width:min(640px,calc(100% - 24px))}
 /* p386 (martin): no small orb line once a list / PDF is open (more room for the preview), and a small close X (it stretched over the empty middle column) */
 #iba-office #iba-office-iris-workspace.iris-v2[data-iris-orb="small"]:is([data-iris-stage="info"],[data-iris-stage="matches"],[data-iris-stage="preview"]):not([data-iris-busy="true"]) .iris-stage{display:none}
 #iba-office #iba-office-iris-workspace .iba-iris-top>[data-close]{grid-column:-2/-1;justify-self:end;width:34px;min-width:34px;height:34px;padding:0;display:grid;place-items:center}
+#iba-office .iba-ceo-t td small{color:#9FB0C2}#iba-office .iba-ceo-t tr.first td{border-top:1px solid #3A4A5E}#iba-office .iba-ceo-t td.n,#iba-office .iba-ceo-t th.n{text-align:right} /* p387 CEO list */
