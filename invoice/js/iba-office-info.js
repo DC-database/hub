@@ -291,7 +291,7 @@ async function search(q, scope = st.scope) {
   if (!scope) { setStatus('Choose Invoice or Material Stock first.'); return; }
   if (scope === 'invoice' && isGuest()) {
     const request = referenceRequest;
-    const all = await window.ibaInformationAccess?.canSearchAll();
+    const all = !!window.ibaOfficeGuest?.() || await window.ibaInformationAccess?.canSearchAll(); // p379: AI Office access = full IBA Information
     if (request !== referenceRequest || el.hidden) return;
     if (!all) return guestSearch(referenceTerm(q));
   }
@@ -324,6 +324,7 @@ async function search(q, scope = st.scope) {
   let hits = [], source = [];
   try {
     source = isGuest() ? await d.guestInformationRows() : d.rows().concat(d.jobs());
+    if (isGuest() && !source.length) { searching = false; try { window.ibaOfficeKioskBusy = false; } catch (_) {} return guestSearch(referenceTerm(q)); } // p379: invoice copy not readable on this login -> the simple search
     hits = match(q, source);
     if (d?.searchReceptionRecords) {
       const initial = hits.map(row => ({ row }));

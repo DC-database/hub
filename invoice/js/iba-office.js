@@ -970,7 +970,7 @@ function officeInvoiceRows(data) {
   return entries;
 }
 async function guestInformationRows() {
-  if (!GUEST || !guestOk() || !await window.ibaInformationAccess?.canSearchAll()) return [];
+  if (!GUEST || !guestOk()) return []; // p379 (martin): everyone with AI Office access has full IBA Information (no extra sign-in)
   const [result] = await Promise.all([window.ibaInvoiceEntriesLoad?.(), ensurePOList()]);
   return officeInvoiceRows(result?.data);
 }
@@ -2701,7 +2701,7 @@ function irisInvoiceSerial(row) {
 }
 async function searchReceptionRecords(matches, phrase) {
   if (!window.ibaJobsFromPocketWhere) return matches;
-  if (!isSuperNow() && (!GUEST || !guestOk() || !await window.ibaInformationAccess?.canSearchAll())) return matches;
+  if (!isSuperNow() && (!GUEST || !guestOk())) return matches; // p379
   const exact = /\b(?:po|lpo)\s*#?\s*(\d{4,7})\b/i.exec(phrase)?.[1] || /^\s*(\d{4,7})\s*$/.exec(phrase)?.[1];
 
   const inbound = job => !job.archived && !job.convertedToInvoice &&

@@ -1,3 +1,8 @@
+18.0.0 patch 379 - 08-Dec-2026
+1. IBA Information: everyone who has the AI Office (Skill access "IBA Office") now gets the FULL IBA Information, the same as Irwin: vendor -> site -> PO folders, PO tabs, totals, invoice list and INV / SRV preview. No extra "IBA sign-in" or All-sites tick needed. Remind / Do this now / Open stay Super Admin only. If the invoice copy cannot be read on that login, it falls back to the simple search.
+IRIS note: Reception and invoice routing.
+Files: index.html, js/iba-office.js, js/iba-office-info.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 378 - 08-Dec-2026
 1. IBA Information / IRIS folders: invoices with a matched payment stand out: green "✓ PAID · Cheque / Bank transfer · date · QAR" badge and a green edge on the row (the old line looked like the grey text under it).
 2. INV / SRV preview on other PCs: the folder you pick can be the OneDrive shared shortcut (e.g. "IBA Document Controller's files - INVOICE" / "... - SRV"), not only a folder named exactly INVOICE / SRV. Picking the parent folder also finds it.
