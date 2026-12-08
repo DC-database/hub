@@ -176,14 +176,37 @@
     }
     return { state: 'Not matched', inv: [], how: '' };
   }
+  let memo = null;
   function payments() {
+    const rows = invoices();
+    if (memo && memo.at === index.at && memo.rows === rows && memo.n === rows.length) return memo.out;
     const out = [];
     for (const [file, e] of Object.entries(index.files)) for (const p of e.pays || []) {
       const pi = poInfo(p.po), m = match(p);
       out.push({ file, subject: e.subject, kind: e.kind, sent: e.sent, released: p.paid || e.sent, pdf: p.pdf, po: p.po, vendor: pi.vendor || p.vendor || (e.subject.match(/-\s*(.+)$/) || [])[1] || '', site: pi.site, ref: p.ref, amount: p.amount, m });
     }
-    return out.sort((a, b) => (b.released || 0) - (a.released || 0));
+    out.sort((a, b) => (b.released || 0) - (a.released || 0));
+    memo = { at: index.at, rows, n: rows.length, out };
+    return out;
   }
+  // p375: payments of one invoice (matched by PO + key); PO-level ones when nothing on that PO is matched yet
+  function forInvoice(row) {
+    if (!row || !row.po) return [];
+    const mine = payments().filter((p) => p.m.inv.some((r) => String(r.po) === String(row.po) && String(r.key) === String(row.key)));
+    return mine;
+  }
+  function label(p) { return `${p.kind === 'Cheque' ? 'Cheque' + (p.ref ? ' ' + p.ref : '') : p.kind === 'Bank transfer' ? 'Bank transfer' : 'Payment email'} · ${day(p.released)}${p.amount ? ' · QAR ' + money(p.amount) : ''}`; }
+  function preview(p, host, title) {
+    if (!p || !p.pdf || !window.ibaPdfPanel?.previewLocal) return false;
+    window.ibaPdfPanel.previewLocal({ host, title: title || ('PAY · PO ' + p.po + (p.ref ? ' · ' + p.ref : '')), where: 'DC Files\\Email · ' + p.file }, () => pdfBytes(p));
+    return true;
+  }
+  // p375: read new emails by itself on Irwin's PC (helper key present): shortly after the page opens, then every 30 min
+  async function auto() {
+    if (!token() || building) return;
+    try { const before = index.at; await build(); if (index.at !== before) window.dispatchEvent(new CustomEvent('iba-pay-email')); } catch (_) {}
+  }
+  setTimeout(auto, 20000); setInterval(auto, 30 * 60000);
   function forPo(po) { po = String(po || ''); return payments().filter((p) => p.po === po); }
 
   // ---- the window ----
@@ -274,5 +297,5 @@
   .iba-pay-st[data-st="Matched"]{background:#0f3a26;color:#6ff0b0}
   .iba-pay-st[data-st="Not matched"],.iba-pay-st[data-st="No PO"],.iba-pay-st[data-st="PO not in invoices"]{background:#3a1616;color:#ff9b9b}`;
   const style = document.createElement('style'); style.id = 'iba-pay-css'; style.textContent = CSS; document.head.appendChild(style);
-  window.ibaPayEmail = { open, build, forPo, count: (po) => forPo(po).length, payments };
+  window.ibaPayEmail = { open, build, forPo, forInvoice, label, preview, waText, count: (po) => forPo(po).length, payments, ready: () => !!Object.keys(index.files).length };
 })();

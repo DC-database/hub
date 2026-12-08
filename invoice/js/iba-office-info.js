@@ -99,6 +99,8 @@ const CSS = `
 #iba-oinfo.oi-in-iris :is(.oi-bot,.oi-t,.oi-orb,.oi-scope,.oi-x,form){display:none!important}
 #iba-oinfo .oi-po-site{margin-left:auto;align-self:center;color:#ffcf71;font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:64ch}
 #iba-oinfo .oi-po-site[hidden]{display:none}
+#iba-oinfo .oi-paid{display:block;color:#6ff0b0;font-weight:700}
+#iba-oinfo .oi-pay-pdf{border-color:#3d9a6a!important;color:#8ff5c3!important}
 #iba-oinfo .oi-pay-btn{margin-left:8px;padding:2px 9px;border-radius:99px;border:1px solid #3d9a6a;background:#0f3a26;color:#8ff5c3;font:700 11.5px Inter,system-ui,sans-serif;cursor:pointer}
 #iba-oinfo .oi-po-site:not([hidden])+.oi-po-sum{margin-left:0}
 #iba-oinfo .oi-po-sum>span{display:flex;flex-direction:column;padding:3px 12px;line-height:1.25;white-space:nowrap}
@@ -505,6 +507,7 @@ function rowHtml(r, i) {
       <textarea maxlength="300" placeholder="Note (optional), e.g. please send the SRV today">${esc(st.ask.note || '')}</textarea>
       <div class="r"><button type="button" data-cancel>Cancel</button><button type="button" class="send${st.ask.kind === 'now' ? ' now' : ''}" data-send="${i}">Send to ${esc(who)}</button></div></div>` : '';
   return `<div class="oi-row" data-entry-row="${i}"><div class="l"><button type="button" class="oi-entry" data-select="${i}" aria-pressed="${st.entry === r}"><b>${esc([invoiceSerial(r), r.invNumber || (r.job ? 'new entry' : '')].filter(Boolean).join(' · ') || 'Invoice record')}</b></button><span class="oi-pill">${esc(r.job ? 'Reception' : norm(r.status) === 'for accounts' ? 'SRV Releases' : r.status || '')}</span>${askPill(r)}
+      ${!isGuest() && !r.job && window.ibaPayEmail ? window.ibaPayEmail.forInvoice(r).map((p) => `<small class="oi-paid" title="${esc(p.subject)}">✓ Paid · ${esc(window.ibaPayEmail.label(p))}</small>`).join('') : ''}
       <small>QAR ${esc(money(r.invValue))} · ${esc(pi.vendor || '')}${pi.site ? ' · site ' + esc(pi.site) : ''} · with ${esc(who || 'nobody')}${r.job && r.job.enteredBy ? ' · entered by <b>' + esc(r.job.enteredBy) + '</b>' : ''} · ${esc(fmt(when(r)))}</small></div>
     <div class="oi-acts">
       ${isGuest() ? '' : `      <button type="button" class="ask" data-ask="remind" data-i="${i}"${canAsk ? '' : ` disabled title="${esc(noAsk)}"`}>Remind</button><button type="button" class="now" data-ask="now" data-i="${i}"${canAsk ? '' : ` disabled title="${esc(noAsk)}"`}>Do this now</button>
@@ -530,7 +533,11 @@ function selectEntry(index) {
   el.querySelector('.oi-paper').innerHTML = '<p class="oi-none">Choose INV PDF or SRV PDF.</p>';
   for (const button of el.querySelectorAll('[data-select]')) button.setAttribute('aria-pressed', String(+button.dataset.select === index));
   controls.innerHTML = [['INV', hasName(row.invName)], ['SRV', hasName(row.srvName)]]
-    .map(([kind, available]) => `<button type="button" class="pdf" data-pv="${kind}" data-i="${index}" aria-pressed="false"${available ? '' : ' disabled'}>${kind} PDF</button>`).join('');
+    .map(([kind, available]) => `<button type="button" class="pdf" data-pv="${kind}" data-i="${index}" aria-pressed="false"${available ? '' : ' disabled'}>${kind} PDF</button>`).join('') +
+    // p375: the payment proof (cheque / bank receipt from the Accounts emails) next to INV / SRV
+    (!isGuest() && window.ibaPayEmail ? (() => { const pays = window.ibaPayEmail.forInvoice(row).filter((p) => p.pdf);
+      return pays.length ? pays.map((p, k) => `<button type="button" class="pdf oi-pay-pdf" data-pv="PAY" data-pay="${k}" data-i="${index}" aria-pressed="false" title="${esc(window.ibaPayEmail.label(p))}">PAY PDF${pays.length > 1 ? ' ' + (k + 1) : ''}</button>`).join('')
+        : `<button type="button" class="pdf" disabled title="${window.ibaPayEmail.ready() ? 'No payment email matched to this invoice yet' : 'Payment emails are still being read'}">PAY PDF</button>`; })() : '');
   if (hasName(row.invName)) controls.querySelector('[data-pv="INV"]')?.click();
 }
 
@@ -600,6 +607,11 @@ function onClick(e) {
   const i = b.hasAttribute('data-i') ? +b.getAttribute('data-i') : b.hasAttribute('data-open') ? +b.getAttribute('data-open') : -1;
   const r = i >= 0 ? curList()[i] : null; if (!r) return;
   if (!isGuest() && b.hasAttribute('data-open')) { const d = D(); close(); if (d && d.openRecords) d.openRecords(r.po); return; }
+  if (b.dataset.pv === 'PAY') {
+    const p = window.ibaPayEmail?.forInvoice(r).filter((x) => x.pdf)[+b.dataset.pay || 0], host = el.querySelector('.oi-paper');
+    if (p && host) { window.ibaPdfPanel?.close(); host.replaceChildren(); for (const tab of el.querySelectorAll('.oi-docs [data-pv]')) tab.setAttribute('aria-pressed', String(tab === b)); window.ibaPayEmail.preview(p, host, `PAY · PO ${r.po} · ${window.ibaPayEmail.label(p)}`); }
+    return;
+  }
   if (b.dataset.pv) {
     const P = window.ibaPdfPanel; const pi = info(r);
     const name = b.dataset.pv === 'INV' ? r.invName : b.dataset.pv === 'SRV' ? r.srvName : '';
@@ -810,6 +822,7 @@ function open(q) {
   if (!isGuest()) loadSent();
 }
 function close() { if (!el) return; referenceRequest++; searching = false; el.hidden = true; orb?.stop(); orb = null; try { window.ibaOfficeKioskBusy = false; } catch (_) {} if (window.ibaPdfPanel) window.ibaPdfPanel.close(); }
+window.addEventListener('iba-pay-email', () => { if (el && !el.hidden && el.querySelector('.oi-lst')) { paintList(lastFilter); if (st.po) poSum(st.po); } }); // p375: payments read in the background
 window.addEventListener('iba-asks-back', () => { if (el && !el.hidden) loadSent(); });
 function paintCabinetScan(host, labels = DEPTS.map(department => department.name)) {
   ensureStyles();
