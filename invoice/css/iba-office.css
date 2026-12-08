@@ -1193,3 +1193,6 @@ dialog.iba-off-invedit{width:min(640px,calc(100% - 24px))}
 #iba-office-iris-workspace[data-iris-stage="info"] .iris-content{flex:none;overflow:visible}
 #iba-office-iris-workspace[data-iris-stage="info"] .iris-content>:not(.iris-stage){display:none}
 .iris-v2:not([data-iris-stage="search"]) .iris-chips{display:none} /* p384: the big orb stays on the folders screen without the starter chips */
+/* p386 (martin): no small orb line once a list / PDF is open (more room for the preview), and a small close X (it stretched over the empty middle column) */
+#iba-office #iba-office-iris-workspace.iris-v2[data-iris-orb="small"]:is([data-iris-stage="info"],[data-iris-stage="matches"],[data-iris-stage="preview"]):not([data-iris-busy="true"]) .iris-stage{display:none}
+#iba-office #iba-office-iris-workspace .iba-iris-top>[data-close]{grid-column:-2/-1;justify-self:end;width:34px;min-width:34px;height:34px;padding:0;display:grid;place-items:center}
