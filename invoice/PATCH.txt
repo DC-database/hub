@@ -1,3 +1,10 @@
+18.0.0 patch 372 - 08-Dec-2026
+1. Rina's Under Review set: each row has Edit, a small pop-up inside the AI Office for invoice no., invoice date, value, invoice name (Auto name), task, Send to, details and note. It saves straight to the invoice without opening the Invoice System.
+2. Start on Rina's card now opens the invoice scan list in the saved order. Press Confirm and start, then scan or paste the invoices into 12 - Tempory scan\03 - INV in that order. When the folder has exactly the list count, the invoices are renamed and moved to DC Files\INVOICE, and Sami sorts each one as For SRV or Report. A wrong count moves nothing and shows an alert.
+3. Rina's card shows the scan count (for example 4 of 10 in 03 - INV) while she waits.
+IRIS note: Reception and invoice routing.
+Files: index.html, css/iba-office.css, js/iba-office.js, js/iba-office-boot.js, js/iba-scan-batches.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 371 - 07-Dec-2026
 1. Basement game room: after 5:30 PM (office closed) a guest Irwin invited or challenged was hidden and stopped sending their position, so neither side saw the other. Now anyone in a basement visit with Irwin keeps showing live and keeps sending after hours.
 IRIS note: Loft office (new).

@@ -4843,7 +4843,7 @@ async function openTray() {
     tray.choice[uid(r)] = { task, why: sv ? 'you saved it' : g.why, toWhy: sv ? 'you saved it' : (w.why || ''), name: (sv && sv.name) || r.invName || autoName(r), to: (sv && sv.to) || w.pick, skip: !!(sv && sv.skip), cands: w.list, cand: { [task]: w.list }, candWhy: { [task]: w.why || '' } };
   }
   Q('.iba-off-pop h3').textContent = `Rina · Under Review (${list.length}) · waiting for your go`;
-  Q('.iba-off-pop p').textContent = 'Vendor A-Z, then PO, then invoice date. IPC or previous Report work on the PO goes to Report. For SRV uses recent vendor and site history when there is a match. Change anything, tick Skip to keep one here, then Save. Back on Rina\'s card press Start: she waits for each PDF in DC Files\\INVOICE and Sami sends it by himself.';
+  Q('.iba-off-pop p').textContent = 'Vendor A-Z, then PO, then invoice date. IPC or previous Report work on the PO goes to Report. For SRV uses recent vendor and site history when there is a match. Change anything, tick Skip to keep one here, then Save. Edit fixes an invoice right here. Back on Rina\'s card press Start, confirm the scan list, then scan or paste the invoices into 12 - Tempory scan\\03 - INV. When the count matches, Rina renames and moves them to DC Files\\INVOICE and Sami sorts each one.';
   Q('.iba-off-popb').innerHTML = `<div class="iba-off-trayhead"><label><input type="checkbox" class="iba-off-rina" ${rinaOn() ? 'checked' : ''}> Rina collects automatically (Sat–Thu, 8:00–9:00 AM catch-up and 4:00–4:30 PM Qatar time; missed 4 PM run catches up until midnight)</label><span class="iba-off-cnt">${list.length} in the set</span><button type="button" class="iba-off-copyall" title="Same list as the Under Review list skill: no header, tab between cells, one row per invoice name, vendor A-Z">Copy all for Excel</button></div><div class="iba-off-rows"></div><div class="iba-off-actions"><button type="button" class="iba-off-setcancel">Cancel</button><button type="button" class="iba-off-done">Save</button></div>`;
   paintTray(); Q('.iba-off-pop').hidden = false;
   checkSetPdfs();
@@ -4865,7 +4865,7 @@ function paintTray() {
   const box = Q('.iba-off-rows'); if (!box || !tray) return;
   if (!tray.rows.length) { box.innerHTML = '<div class="iba-off-empty">Nothing in Under Review. Rina brings the next set from Reception.</div>'; Q('.iba-off-done').disabled = true; return; }
   box.innerHTML = `<table class="iba-off-tray iba-off-set"><thead><tr><th>Site</th><th>PO</th><th>Inv no.</th><th>Invoice name</th><th>Vendor</th><th class="n">Amount</th><th>PDF</th><th>Task</th><th>Send to</th><th>Skip</th></tr></thead><tbody>${tray.rows.map((r) => { const pi = poInfo(r.po, r), k = uid(r), c = tray.choice[k];
-    return `<tr data-k="${esc(k)}" class="${c.skip ? 'is-later' : ''}"><td>${esc(pi.site || '')}</td><td><b>${esc(r.po)}</b><br><small>${esc(r.invEntryID || '')}</small></td><td>${r.invNumber ? `<div class="iba-off-invno"><span>${esc(r.invNumber)}</span><button type="button" data-copytext="${esc(r.invNumber)}" title="Copy the invoice no. (for the SRV)">Copy</button></div>` : ''}<button type="button" class="iba-off-sm iba-off-openinv" data-openinv="${esc(r.po)}|${esc(r.key)}" title="Open in Invoice Entry to fill in details">Open</button></td>
+    return `<tr data-k="${esc(k)}" class="${c.skip ? 'is-later' : ''}"><td>${esc(pi.site || '')}</td><td><b>${esc(r.po)}</b><br><small>${esc(r.invEntryID || '')}</small></td><td>${r.invNumber ? `<div class="iba-off-invno"><span>${esc(r.invNumber)}</span><button type="button" data-copytext="${esc(r.invNumber)}" title="Copy the invoice no. (for the SRV)">Copy</button></div>` : ''}<button type="button" class="iba-off-sm iba-off-openinv" data-editinv="${esc(k)}" title="Edit the invoice details here, without opening the Invoice System">Edit</button></td>
       <td><div class="iba-off-name"><input type="text" value="${esc(c.name)}" data-f="name" aria-label="Invoice name"><button type="button" data-copy title="Copy the name">Copy</button></div></td>
       <td>${esc(pi.vendor || '')}</td><td class="n">${esc(money(r.invValue))}</td><td data-pdf>${pdfCell(k)}</td>
       <td><select data-f="task" aria-label="Task"><option ${c.task === 'For SRV' ? 'selected' : ''}>For SRV</option><option ${c.task === 'Report' ? 'selected' : ''}>Report</option></select><small class="iba-off-why">${esc(c.why)}</small></td>
@@ -4884,6 +4884,7 @@ Q('.iba-off-pop').addEventListener('change', async (e) => {
 Q('.iba-off-pop').addEventListener('input', (e) => { const t = e.target; if (t.dataset.f !== 'name' || !tray) return; const tr = t.closest('tr[data-k]'); if (tr && tray.choice[tr.dataset.k]) { tray.choice[tr.dataset.k].name = t.value; tray.pdf[tr.dataset.k] = ''; } });
 Q('.iba-off-pop').addEventListener('focusout', (e) => { const t = e.target; if (t.dataset && t.dataset.f === 'name' && tray) checkSetPdfs(); });
 Q('.iba-off-pop').addEventListener('click', (e) => {
+  const ei = e.target.closest('[data-editinv]'); if (ei) { openTrayEdit(ei.getAttribute('data-editinv')); return; } // p372
   const oi = e.target.closest('[data-openinv]'); if (oi) { const [po, key] = oi.getAttribute('data-openinv').split('|'); openInvoiceInApp(po, key); return; } // p307
   const cp = e.target.closest('[data-copy]'); if (cp) { const i = cp.parentElement.querySelector('input'); try { navigator.clipboard.writeText(i.value); } catch (_) { i.select(); document.execCommand('copy'); } cp.textContent = 'Copied'; setTimeout(() => { cp.textContent = 'Copy'; }, 1200); return; }
   if (e.target.closest('.iba-off-copyall')) { const b = e.target.closest('.iba-off-copyall'); const t = trayTsv(); const ok = () => { b.textContent = `Copied ${t.n} rows`; setTimeout(() => { b.textContent = 'Copy all for Excel'; }, 1800); };
@@ -5027,9 +5028,100 @@ async function setStart() {
       localStorage.setItem(rinaCsvKey(), JSON.stringify(snapshot));
     }
   } catch (e) { console.warn('Office: CSV snapshot unavailable', e); }
-  log(`You pressed Start. <b>Rina</b> works on ${n} invoice${n === 1 ? '' : 's'} and <b>Sami</b> sends each one the moment its PDF is in DC Files\\INVOICE.`);
+  log(`You pressed Start. <b>Rina</b> works on ${n} invoice${n === 1 ? '' : 's'}${window.ibaScanBatches?.status('inv')?.state === 'waiting' ? ': scan or paste them into 12 - Tempory scan\\03 - INV in the list order. She renames and moves them when the count matches, then' : ' and'} <b>Sami</b> sends each one the moment its PDF is in DC Files\\INVOICE.`);
   const b = BOTS[0]; busy(b, async () => { b.hidden = false; status(b, 'Watching the INVOICE folder'); await go(b, SPOT.myFront); b.carry = true; say(b, `Got it, ${n} in the set`, 2600); await wait(1600); b.carry = false; await go(b, b.home); });
   paintBots(true); setTick(true);
+}
+// ==========================================================================
+// 18.0.0 patch 372 (martin): invoice renaming, same as SRV Releases.
+//  Rina's card Start -> scan list (saved set order: vendor A-Z, PO, invoice date) -> Confirm and start
+//  -> martin scans / pastes the invoices into 12 - Tempory scan\03 - INV -> when the folder has exactly
+//  the list count of new scans, the print helper renames them in order and moves them to DC Files\INVOICE
+//  -> Rina's watch finds each exact name and Sami sorts it (For SRV / Report, as saved in the set).
+//  Edit = small pop-up here in the office (no Invoice System window) for the invoice details.
+// ==========================================================================
+function startRina() {
+  const list = setRows(); if (!setSaved(list)) { log('Review the set and press Save first.'); return; }
+  const scan = window.ibaScanBatches?.status('inv');
+  if (scan?.state === 'waiting') { openScanBatch('inv'); return; }
+  if (!window.ibaScanBatches || !window.ibaSessionLock?.isPrimary()) {
+    log('Invoice scans rename on the primary office PC only. <b>Rina</b> watches DC Files\\INVOICE for the exact names instead.');
+    return setStart();
+  }
+  openScanBatch('inv');
+}
+function invScanLine() {
+  const s = window.ibaScanBatches?.status('inv'); if (!s) return '';
+  if (s.error) return `<div class="iba-off-why is-bad">${esc(s.error)}</div>`;
+  if (s.state === 'waiting') return `<div class="iba-off-why">Invoice scans: <b>${s.count || 0} of ${s.expected}</b> in 03 - INV. Rina renames and moves them when the count matches.</div>`;
+  if (s.state === 'complete') return `<div class="iba-off-why">${s.count} scans renamed and moved to DC Files\\INVOICE.</div>`;
+  return '';
+}
+function openTrayEdit(k) {
+  if (!tray || !isSuperNow()) return;
+  const r = tray.rows.find((x) => uid(x) === k), c = tray.choice[k]; if (!r || !c) return;
+  root.querySelector('.iba-off-invedit')?.remove();
+  const pi = poInfo(r.po, r), dateVal = (() => { const t = Date.parse(r.invoiceDate || ''); if (!t) return ''; const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+  const dlg = document.createElement('dialog');
+  dlg.className = 'iba-off-box iba-scan-review iba-off-invedit';
+  dlg.setAttribute('aria-labelledby', 'iba-off-invedit-h');
+  dlg.innerHTML = `<header><h3 id="iba-off-invedit-h">Edit · PO ${esc(r.po)} · ${esc(r.invEntryID || '')}</h3><button type="button" data-x>Close</button></header>
+    <p>${esc(pi.vendor || '')}${pi.site ? ' · Site ' + esc(pi.site) : ''}. Saves straight to the invoice. It stays Under Review until Sami sends it.</p>
+    <form class="iba-off-ie-grid" autocomplete="off">
+      <label>Invoice no.<input name="invNumber" value="${esc(r.invNumber || '')}" required></label>
+      <label>Invoice date<input name="invoiceDate" type="date" value="${esc(dateVal)}"></label>
+      <label>Invoice value<input name="invValue" inputmode="decimal" value="${esc(money(r.invValue))}" required></label>
+      <label class="w">Invoice name<span class="iba-off-ie-row"><input name="invName" value="${esc(c.name)}"><button type="button" data-auto title="Site-PO-InvEntryID-Vendor">Auto name</button></span></label>
+      <label>Task<select name="task"><option ${c.task === 'For SRV' ? 'selected' : ''}>For SRV</option><option ${c.task === 'Report' ? 'selected' : ''}>Report</option></select></label>
+      <label>Send to<select name="to">${optList(c).map((n) => `<option ${norm(n) === norm(c.to) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      <label class="w">Details<input name="details" value="${esc(r.details || '')}"></label>
+      <label class="w">Note<input name="note" value="${esc(r.note || '')}"></label>
+      <p role="status" class="iba-scan-status w"></p>
+      <div class="iba-off-actions w"><button type="button" data-x>Cancel</button><button type="submit" class="iba-off-save">Save</button></div>
+    </form>`;
+  root.appendChild(dlg);
+  const f = dlg.querySelector('form'), st = dlg.querySelector('[role="status"]');
+  dlg.querySelectorAll('[data-x]').forEach((b) => { b.onclick = () => dlg.close(); });
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.querySelector('[data-auto]').onclick = () => { f.elements.invName.value = autoName(r); };
+  f.elements.task.addEventListener('change', async () => {
+    const task = f.elements.task.value; if (!c.cand[task]) { const w = await whoFor(task, r); c.cand[task] = w.list; c.candWhy[task] = w.why || ''; }
+    const list = optList(Object.assign({}, c, { cands: c.cand[task], to: c.cand[task][0] || c.to }));
+    f.elements.to.innerHTML = list.map((n) => `<option>${esc(n)}</option>`).join('');
+  });
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = (n) => String(f.elements[n].value || '').trim();
+    const no = v('invNumber'), val = v('invValue').replace(/[,\s]/g, ''), name = nameText(v('invName'));
+    if (!no) { st.textContent = 'Fill in the invoice no.'; return; }
+    if (!/^-?\d+(\.\d+)?$/.test(val)) { st.textContent = `Invoice value "${v('invValue')}" is not a number. Nothing was saved.`; return; }
+    if (!name) { st.textContent = 'Fill in the invoice name (or press Auto name).'; return; }
+    const nn = (x) => String(x || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+    const twin = rows.find((q) => String(q.po) === String(r.po) && String(q.key) !== String(r.key) && nn(q.invNumber) && nn(q.invNumber) === nn(no));
+    if (twin && !confirm(`Invoice no. ${no} already exists on PO ${r.po} (${twin.status || ''}). Save anyway?`)) return;
+    const btn = f.querySelector('[type="submit"]'); btn.disabled = true; st.textContent = 'Saving…';
+    try {
+      const db1 = invDb(); if (!db1) throw new Error('The invoice database is not ready.');
+      const path = `invoice_entries/${r.po}/${r.key}`, orig = (await db1.ref(path).once('value')).val();
+      if (!orig) throw new Error('This invoice no longer exists.');
+      if (norm(orig.status) !== 'under review') throw new Error(`Someone moved it to ${orig.status || '?'}. Nothing was saved.`);
+      const upd = { invNumber: no, invoiceDate: v('invoiceDate') || orig.invoiceDate || '', invValue: val, invName: name, details: v('details'), note: v('note'), lastUpdated: TS(), updatedAt: TS(), updatedBy: meName() };
+      const changed = Object.keys(upd).filter((x) => !/^(lastUpdated|updatedAt|updatedBy)$/.test(x) && String(orig[x] ?? '') !== String(upd[x]));
+      if (changed.length) {
+        await db1.ref(path).update(upd);
+        try { if (window.logInvoiceHistory) await window.logInvoiceHistory(r.po, r.key, 'Under Review', `Edited in IBA Office by ${meName()} (${changed.join(', ')})`); } catch (_) {}
+        try { const all = G('allInvoiceData'); if (all && all[r.po] && all[r.po][r.key]) Object.assign(all[r.po][r.key], upd); window.__imInvoiceReportingDirty = true; } catch (_) {}
+        Object.assign(r, upd, { lastUpdated: Date.now(), updatedAt: Date.now() });
+      }
+      c.name = name; if (tray) tray.pdf[k] = '';
+      const task = f.elements.task.value, to = f.elements.to.value;
+      if (task !== c.task) { c.task = task; c.why = 'you picked'; c.cands = c.cand[task] || c.cands; c.toWhy = c.candWhy[task] || ''; }
+      if (norm(to) !== norm(c.to)) { c.to = to; c.toWhy = 'you picked'; }
+      dlg.close(); paintTray(); checkSetPdfs();
+      log(changed.length ? `Saved PO <b>${esc(r.po)}</b> ${esc(no)} (${esc(changed.join(', '))}). Press Save on the set to keep the task and person.` : `PO <b>${esc(r.po)}</b>: task and person updated. Press Save on the set to keep them.`);
+    } catch (err) { st.textContent = err.message || 'Could not save.'; btn.disabled = false; }
+  });
+  dlg.showModal(); f.elements.invNumber.focus();
 }
 async function setStop() {
   const w = runWaiting(); w.forEach((x) => { delete SET.run[x.id]; }); await saveSet();
@@ -5206,6 +5298,9 @@ function meHead() {
 function prints() { try { return window.ibaOfficePrint && window.ibaOfficePrint.list ? window.ibaOfficePrint.list() : []; } catch (_) { return []; } }
 function btStatus(name) {
   const ur = setRows().length, w = runWaiting().length, b = BOTS.find((q) => q.name === name) || {};
+  const invScan = name === 'Rina' ? window.ibaScanBatches?.status('inv') : null;
+  if (invScan?.error) return 'Invoice scans need your attention';
+  if (invScan?.state === 'waiting') return `Invoice scans · ${invScan.count || 0} of ${invScan.expected} in 03 - INV`;
   if (name === 'Rina') return collecting ? 'Collecting from Reception' : w ? `Watching for ${w} PDF${w > 1 ? 's' : ''}` : ur ? 'Waiting for your go' : 'All clear';
   if (name === 'Sami') {
     const srv = window.ibaScanBatches?.status('srv');
@@ -5345,7 +5440,7 @@ function botsHtml() {
   let run = ''; const all = runList();
   if (all.length) { const w = all.filter((x) => x.state === 'wait'), done = all.length - w.length, pct = Math.round(done / all.length * 100);
     run = `<div class="iba-off-ask" style="--c:${BOTC.Rina}"><div class="iba-off-who2">${av('Rina', BOTC.Rina)}Rina · working on your set</div><p><b>${done} of ${all.length}</b> sorted${w.length ? ` · ${w.length} waiting for the PDF in DC Files\\INVOICE` : ' · all done'}</p><div class="iba-off-bar"><i style="width:${pct}%;background:${BOTC.Rina}"></i></div>
-      ${setNote ? `<div class="iba-off-why is-bad">Paused: ${esc(setNote)}</div>` : ''}
+      ${invScanLine()}${setNote ? `<div class="iba-off-why is-bad">Paused: ${esc(setNote)}</div>` : ''}
       ${w.length ? `<div class="iba-off-btrows">${w.slice(0, 12).map((x) => `<div class="iba-off-btrow"><div class="l"><b>PO ${esc(x.po)}</b> · ${esc(x.task)} → ${esc(x.to)}<small>${invNoOf(x) ? 'Inv no. ' + esc(invNoOf(x)) + ' · ' : ''}Waiting for ${esc(x.name)}.pdf</small></div>${copyBtn(invNoOf(x))}</div>`).join('')}${w.length > 12 ? `<div class="iba-off-why">and ${w.length - 12} more</div>` : ''}</div>` : ''}
       <div class="iba-off-btns"><button type="button" data-bt="check">Check now</button><button type="button" class="is-cancel" data-bt="stop">Stop watching</button></div></div>`; }
   // the picked bot's own work
@@ -5368,7 +5463,12 @@ function botsHtml() {
 }
 Q('.iba-off-side').addEventListener('submit', (e) => { const f = e.target.closest('.iba-off-ana'); if (!f) return; e.preventDefault(); const q = f.querySelector('input').value.trim(); if (!q) return;
   const b = BOTS[3]; log(`You asked <b>Ana</b>: "${esc(q)}"`); if (!b.busy) busy(b, async () => { b.hidden = false; status(b, 'Searching the cabinets'); await go(b, b.cab); await wait(600); findAny(/^\d{4,}$/.test(q) ? q : q, b); await wait(1500); status(b, b.role); await go(b, b.home); }); else findAny(q, b); });
-window.addEventListener('iba:scan-batch-status', (event) => { if (event.detail?.kind === 'srv' && !root.hidden && !GUEST) paintBots(true); });
+window.addEventListener('iba:scan-batch-status', (event) => {
+  const kind = event.detail?.kind; if (GUEST) return;
+  // p372: the moment the helper has renamed + moved the invoice scans, Rina checks DC Files\INVOICE and Sami sorts
+  if (kind === 'inv' && window.ibaScanBatches?.status('inv')?.state === 'complete') { log('<b>Rina</b> renamed the scans and moved them to DC Files\\INVOICE. <b>Sami</b> is sorting them now.'); setTick(true); }
+  if ((kind === 'srv' || kind === 'inv') && !root.hidden) paintBots(true);
+});
 Q('.iba-off-side').addEventListener('click', async (e) => {
   const t = e.target.closest('button'); if (!t || !Q('.iba-off-side').contains(t)) return;
   if (GUEST) { if (t.dataset.btTab) { paintMyWork(true); return; } if (await guestClick(t)) return; return; } // p172
@@ -5440,7 +5540,7 @@ async function btAction(act) {
   if (act === 'wa-status') return askShareStatus(); // p325
   if (act === 'wa-original-po') return askOriginalPo();
   if (act === 'set') { if (setRows().length) openTray(); else log('<b>Rina</b>: nothing in Under Review right now.'); return; }
-  if (act === 'start') return setStart();
+  if (act === 'start') return startRina(); // p372: Start = invoice scan batch
   if (act === 'later') { btLater = setRows().length; log('<b>Rina</b> keeps the set on your desk for later.'); paintBots(true); return; }
   if (act === 'stop') return setStop();
   if (act === 'check') { log('<b>Rina</b> checks the INVOICE folder now.'); return setTick(true); }

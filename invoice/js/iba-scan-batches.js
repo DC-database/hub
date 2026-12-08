@@ -89,8 +89,8 @@
     const dialog = document.createElement('dialog');
     dialog.className = 'iba-off-box iba-scan-review';
     dialog.setAttribute('aria-labelledby', 'iba-scan-review-title');
-    dialog.innerHTML = `<header><h3 id="iba-scan-review-title">${kind === 'srv' ? 'Sami · SRV Releases' : 'INV scan batch'}</h3><button type="button" data-close>Close</button></header>
-      <p>${kind === 'srv' ? 'Confirm this scan order, then press Start on Sami’s task card.' : 'Confirm the file order, then press Start before scanning.'}</p>
+    dialog.innerHTML = `<header><h3 id="iba-scan-review-title">${kind === 'srv' ? 'Sami · SRV Releases' : 'Rina · Invoice scans'}</h3><button type="button" data-close>Close</button></header>
+      <p>${kind === 'srv' ? 'Confirm this scan order, then press Start on Sami’s task card.' : 'Check the order and the count. Press Confirm and start, then scan or paste the invoices into 12 - Tempory scan\\03 - INV in this order. When the folder holds exactly this many new scans, Rina renames them and moves them to DC Files\\INVOICE.'}</p>
       <div class="iba-scan-table"><table><thead><tr><th scope="col">Order</th><th scope="col">PO</th><th scope="col">Invoice</th><th scope="col">PDF filename</th></tr></thead><tbody></tbody></table></div>
       <p role="status" class="iba-scan-status"></p><div class="iba-off-actions iba-scan-actions"></div>`;
     (document.getElementById('iba-office') || document.body).appendChild(dialog);
@@ -121,6 +121,18 @@
           render(); ui.status.textContent = `Ready to scan ${state.rows.length} PDFs in order.`;
         });
         action('Discard list', () => { save(kind, null); publishStatus(kind, null); state = null; plan = []; render(); plan = collect(workflow); render(); });
+      } else if (plan.length && kind === 'inv') {
+        // patch 372 (martin): the Rina set was already reviewed, so one press saves the order and starts the batch
+        action(`Confirm and start (${plan.length})`, async () => {
+          const saved = { rows: plan };
+          save(kind, saved); state = saved;
+          try { state = await start(kind, workflow); }
+          catch (error) { if (!get(kind)?.id) { save(kind, null); state = null; } throw error; }
+          render();
+          ui.status.textContent = `Waiting for ${state.rows.length} scans in 03 - INV. Scan or paste them in this order.`;
+          void poll(kind);
+        });
+        ui.actions.lastElementChild.classList.add('iba-off-save');
       } else if (plan.length) {
         action('Confirm and save list', () => {
           const saved = { rows: plan };

@@ -1175,3 +1175,13 @@ details[open] > .iba-office-po-card .iba-office-po-head>b::after { content:'  \2
   100% { transform:translate(var(--x),var(--y)) rotate(230deg); opacity:0; }
 }
 @media(prefers-reduced-motion:reduce) { [data-arcade-confetti] { display:none; } }
+/* 18.0.0 patch 372: Rina set Edit pop-up (invoice details inside the AI Office) */
+dialog.iba-off-invedit{width:min(640px,calc(100% - 24px))}
+.iba-off-ie-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.iba-off-ie-grid .w{grid-column:1/-1}
+.iba-off-ie-grid label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#B4C3D2;font-weight:700}
+.iba-off-ie-grid input,.iba-off-ie-grid select{box-sizing:border-box;width:100%;padding:8px 10px;border-radius:8px;border:1px solid #2A3646;background:#0F141C;color:#EEF2F7;font:500 13px Inter,system-ui,sans-serif}
+.iba-off-ie-grid input:focus,.iba-off-ie-grid select:focus{outline:2px solid #E3C98A;outline-offset:1px}
+.iba-off-ie-row{display:flex;gap:6px}
+.iba-off-ie-row button{white-space:nowrap}
+.iba-off-ie-grid .iba-off-actions{display:flex;justify-content:flex-end;gap:8px}
