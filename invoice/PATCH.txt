@@ -5,6 +5,7 @@
 4. Other actions: the scan shortcuts are now short, SRV (n) and the new INV (n).
 5. PO pull-out is automatic after every Rina collection (Collect now too, not only after 4:30 PM): Sami checks each PO in Progress-PO, prints the Active ones on THE NEW BLACK and marks them Inactive. A second collection on the same day prints its own list right away. Needs the print helper restarted once (helper 18.0.0-p372).
 7. IBA Information header: when the PO list has no project name, the name comes from the Sites list (e.g. "Site M40 · 3 Villas Hazoom Lusail").
+8. IRIS in your office: an invoice search (vendor, site, PO, invoice no.) now opens the IBA Information browser: vendor -> site folders -> PO folders -> one PO with the other POs as tabs, invoices newest on top, INV / SRV / PO preview, site + project name and PO value / invoiced / balance in the header.
 6. My Desk: removed "Which POs to pull" (it only wrote to the office log, so it looked like nothing happened).
 IRIS note: Reception and invoice routing.
 Files: index.html, css/iba-office.css, js/iba-office.js, js/iba-office-boot.js, js/iba-scan-batches.js, js/iba-desk.js, js/iba-1705-release.js, js/iba-office-info.js, js/iba-iris-brain.js, PATCH.txt. PC: D:\IBA OFFICE\print-helper\iba-print-helper.ps1.

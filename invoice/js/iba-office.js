@@ -2759,6 +2759,11 @@ function officePoCard(po, vendor, site, count, totals) {
   return card;
 }
 async function showIrisInvoiceSearch(phrase, workspace, dialog) {
+  // p372 (martin): same browsing as IBA Information (focus on one folder at a time, not one long list)
+  if (!GUEST && window.ibaOfficeInfo?.searchInvoice && String(phrase || '').trim()) {
+    try { dialog.close(); } catch (_) {}
+    if (window.ibaOfficeInfo.searchInvoice(phrase)) return;
+  }
   const request = String((Number(dialog.dataset.irisRequest) || 0) + 1);
   dialog.dataset.irisRequest = request;
   const list = workspace.querySelector('[data-results-tree]');

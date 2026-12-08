@@ -841,5 +841,14 @@ async function irisMaterialSearch(query, host) {
 function folderColor(name) {
   return DEPTS.find(department => department.name === (name === 'Finance' ? 'Accounts' : name))?.col;
 }
-window.ibaOfficeInfo = { folderColor, paintCabinetScan, searchMaterial: irisMaterialSearch, open, close, search: (q) => open(q), isReference, isOpen: () => !!(el && !el.hidden) };
+// p372 (martin): IRIS in his office hands invoice searches here, so both browse the same way
+// (vendor -> site folders -> PO folders -> PO with sibling PO tabs, invoices newest on top, INV/SRV/PO preview, totals).
+function searchInvoice(q) {
+  if (!build()) return false;
+  el.hidden = false; setScope('invoice', String(q || ''));
+  if (!isGuest()) loadSent();
+  if (String(q || '').trim()) void search(String(q), 'invoice');
+  return true;
+}
+window.ibaOfficeInfo = { folderColor, searchInvoice, paintCabinetScan, searchMaterial: irisMaterialSearch, open, close, search: (q) => open(q), isReference, isOpen: () => !!(el && !el.hidden) };
 })();
