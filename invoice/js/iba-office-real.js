@@ -2357,7 +2357,7 @@ function furnishLoft() {
   sofa(XU(-5.8, -9.4, 0), 2.4, M.fabric); coffeeTable(XU(-5.8, -8.4), false); lplate('Executive floor', -5.8, U + 2.0, LZ0 + .02, 0, 1.6);
   doorPlate('Exclusive meeting', loftDoor([-3.5, OF], [2.5, OF], U, LHT, .2), 0, 1.3); lglass([-3.5, LZ0], [-3.5, OF], U, LHT, 1.53); lglass([2.5, LZ0], [2.5, OF], U, LHT, 1.53);
   { const t = XU(-.5, -7.6); loftObstacle(t, 4, 1.4); t.box(4.0, .06, 1.4, M.walnut, 0, .72, 0, .02); t.box(2.6, .72, .5, M.metalDark); for (let i = 0; i < 4; i++) { const dx = -1.5 + i; officeChair(t.at(dx, 0, -1.0, 0), true); officeChair(t.at(dx, 0, 1.0, PI), true); } } tvUnit(XU(-.5, -9.6), 2.4);
-  const OW = 12.5 / 3; [['Finance Manager', 2.5], ['Project Manager', 2.5 + OW], ['MEP Manager', 2.5 + 2 * OW]].forEach(([n, x], i) => {
+  const OW = 12.5 / 3; [['Finance Manager', 2.5], ['Project Manager', 2.5 + OW], ['MEP Manager', 2.5 + 2 * OW]].map(([n, x]) => [ROOMS.find((r) => (r.lv || 0) === 1 && !r.hide && Math.abs(r.x0 - x) < .05 && r.z0 === -10)?.name || n, x]).forEach(([n, x], i) => { // p401: plate follows a swapped room
     const door = loftDoor([x, OF], [x + OW, OF], U, LHT, .25); if (i < 2) lglass([x + OW, LZ0], [x + OW, OF], U, LHT, 1.53);
     workstation(XU(x + OW / 2, -8.2, PI), n, { exec: true, lamp: true, two: i === 2 }); for (const sx of [-.45, .45]) guestChair(XU(x + OW / 2 + sx, -6.9, PI), M.leather); credenza(XU(x + OW / 2, -9.7, PI), 1.6);
     doorPlate(n, door, 0, 1.3); });
@@ -5190,9 +5190,9 @@ function loftWanted() {
   return window.ibaSkillAccess?.officeDefaultView?.() === 'loft';
 }
 // the loft's rooms (world metres, x -15..15, z -10..10; lv 1 = upstairs). ids match the app rooms through LOFT_ROOMMAP.
-function loftRooms() {
+function loftRooms(raw = false) {
   const R = (id, name, x0, z0, x1, z1, lv = 0, extra = {}) => Object.assign({ id, name, x0, z0, x1, z1, lv, type: 'loft', wall: 'glass' }, extra);
-  return [
+  const list = [
     R('acc', 'Accounts', -15, -10, -10, -6), R('spare', 'Designer / Architect', -15, -6, -10, -3.5), R('hr', 'HR', -15, -3.5, -10, 1.5),
     R('it', 'IT room', -15, 1.5, -10, 3.6), R('game', 'Lounge', -15, 3.6, -10, 10),
     R('proc', 'Procurement', -8, -10, -3, -3.5), R('board', 'Meeting room', -3, -10, 4, -3.5), R('pantry', 'Pantry', 4, -10, 7.5, -3.5),
@@ -5206,7 +5206,23 @@ function loftRooms() {
     R('fin', 'Finance Manager', 2.5, -10, 6.667, -5.4, 1), R('pd', 'Project Manager', 6.667, -10, 10.833, -5.4, 1), R('mep', 'MEP Manager', 10.833, -10, 15, -5.4, 1),
     R('hall', 'Office', -15, -10, 15, 10, 0, { hide: true, sx: -1.5, sz: 4.6 }),
   ];
+  return raw ? list : loftApplySwaps(list);
 }
+// p401 (martin): exchange two offices of the same size on the same floor (e.g. Finance <-> MEP) from Office setup.
+// The rooms trade places: name plate, desk label, carpet and the people move with the room name.
+const LOFT_SWAP_KEYS = ['x0', 'z0', 'x1', 'z1', 'sx', 'sz'];
+const LOFT_SWAP_ROOMS = ['fin', 'pd', 'mep']; // same size and same furniture (manager offices upstairs)
+function loftSameSize(a, b) { return LOFT_SWAP_ROOMS.includes(a.id) && LOFT_SWAP_ROOMS.includes(b.id) && a.id !== b.id && !a.hide && !b.hide && (a.lv || 0) === (b.lv || 0) && Math.abs((a.x1 - a.x0) - (b.x1 - b.x0)) < .3 && Math.abs((a.z1 - a.z0) - (b.z1 - b.z0)) < .3; }
+function loftApplySwaps(list) {
+  let pairs = []; try { pairs = window.ibaOfficeRoomSwaps?.() || []; } catch (_) {}
+  for (const pair of Array.isArray(pairs) ? pairs : []) {
+    const a = list.find((r) => r.id === pair?.[0]), b = list.find((r) => r.id === pair?.[1]);
+    if (!a || !b || !loftSameSize(a, b)) continue;
+    for (const k of LOFT_SWAP_KEYS) { const t = a[k]; a[k] = b[k]; b[k] = t; if (a[k] === undefined) delete a[k]; if (b[k] === undefined) delete b[k]; }
+  }
+  return list;
+}
+function loftSwappableRooms() { const list = loftRooms(true); return list.filter((r) => list.some((q) => loftSameSize(r, q))).map((r) => ({ id: r.id, name: r.name, lv: r.lv || 0 })); }
 let api = null, loading = null, failed = false, host = null, shown = false, msg = null;
 const rootEl = () => document.getElementById('iba-office');
 const stageEl = () => document.querySelector('#iba-office .iba-off-stage');
@@ -5294,5 +5310,5 @@ try { localStorage.removeItem('iba-office-real-v1'); } catch (_) {}
 function restart() { try { api?.dispose?.(); } catch (_) {} host?.remove(); host = null; msg = null; shown = false; api = null; loading = null; ready = false; failed = false; const r = rootEl(); r?.classList.remove('iba-real'); r?.querySelectorAll('.iba-real-panel-tab').forEach((t) => t.remove()); const s = window.ibaOffice3DState && window.ibaOffice3DState(); if (s) begin(s); }
 let ready = false; function loading_pending() { return !ready; }
 const _begin = begin; begin = function (s) { _begin(s); if (loading && !loading.__r) { loading.__r = 1; loading.then(() => { ready = true; }); } };
-window.ibaOfficeReal = { visit() { restart(); }, on() { try { localStorage.removeItem('iba-office-real-v1'); } catch (_) {} if (failed) { host?.remove(); host = null; msg = null; shown = false; api = null; loading = null; ready = false; failed = false; } const s = window.ibaOffice3DState && window.ibaOffice3DState(); if (s && !api) begin(s); }, off() { try { localStorage.setItem('iba-office-real-v1', 'off'); } catch (_) {} setShown(false); }, api: () => api, profilePortrait: () => api?.profilePortrait(), editProfile: (who) => { if (shown) api?.editProfile(who); }, view: () => (loftWanted() ? 'loft' : 'realistic'), setView(v) { if (!isSuper()) return; try { localStorage.removeItem('iba-office-real-v1'); localStorage.setItem(VIEW_KEY, v === 'loft' ? 'loft' : 'realistic'); } catch (_) {} restart(); }, quality: () => api?.quality(), setQuality(mode) { if (isSuper()) api?.setQuality(mode); } };
+window.ibaOfficeReal = { visit() { restart(); }, swappable: () => loftSwappableRooms(), isLoft: () => !!api?.loft, on() { try { localStorage.removeItem('iba-office-real-v1'); } catch (_) {} if (failed) { host?.remove(); host = null; msg = null; shown = false; api = null; loading = null; ready = false; failed = false; } const s = window.ibaOffice3DState && window.ibaOffice3DState(); if (s && !api) begin(s); }, off() { try { localStorage.setItem('iba-office-real-v1', 'off'); } catch (_) {} setShown(false); }, api: () => api, profilePortrait: () => api?.profilePortrait(), editProfile: (who) => { if (shown) api?.editProfile(who); }, view: () => (loftWanted() ? 'loft' : 'realistic'), setView(v) { if (!isSuper()) return; try { localStorage.removeItem('iba-office-real-v1'); localStorage.setItem(VIEW_KEY, v === 'loft' ? 'loft' : 'realistic'); } catch (_) {} restart(); }, quality: () => api?.quality(), setQuality(mode) { if (isSuper()) api?.setQuality(mode); } };
 })();

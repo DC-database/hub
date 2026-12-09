@@ -4460,7 +4460,7 @@ async function loadCfg() {
   const d = mainDb(); let v = null;
   if (d) { try { const s = await d.ref(CFG_PATH).once('value'); v = s.val(); } catch (e) { console.warn('Office setup read failed', e); } }
   if (v && v.rooms) { const r = v.rooms; if (r.imran && !r.log) { r.log = r.imran; delete r.imran; } if (r.ceo && !r.md) { r.md = r.ceo; delete r.ceo; } delete r.sort; delete r.meet; }
-  cfg = (v && v.rooms) ? v : defaultCfg(); cfg.names = cfg.names || {}; if (!cfg.rooms.hrd) { const d = defaultCfg().rooms.hrd || []; if (d.length) cfg.rooms.hrd = d; } /* p157: new HR room */ applyNames(); buildStaff();
+  cfg = (v && v.rooms) ? v : defaultCfg(); cfg.names = cfg.names || {}; cfg.swaps = Array.isArray(v && v.swaps) ? v.swaps : []; /* p401 room exchange */ if (!cfg.rooms.hrd) { const d = defaultCfg().rooms.hrd || []; if (d.length) cfg.rooms.hrd = d; } /* p157: new HR room */ applyNames(); buildStaff();
 }
 function openSetup() {
   const list = approvers().sort((a, b) => String(a.Name).localeCompare(String(b.Name)));
@@ -4468,20 +4468,39 @@ function openSetup() {
   const rooms = (cfg && cfg.rooms) || {};
   Q('.iba-off-pop h3').textContent = 'Office setup';
   Q('.iba-off-pop p').textContent = 'Put people in rooms, pick a suit colour, and rename a room (Office A / Office B are spare rooms for a new department). Same-name users stay separate (picked by their user record). Saved for the office only.';
-  Q('.iba-off-popb').innerHTML = ROOM_SETUP.map((id) => { const label = id === 'me' ? 'Your office' : (FIXED_ROOM_NAMES[id] || (cfg.names || {})[id] || BASE_NAMES[id] || 'Support / expansion'); return `<div class="iba-off-room" data-room="${id}"><h4>${id === 'me' ? 'Your office' : `<input class="iba-off-rname" value="${esc(label)}" aria-label="Room name" maxlength="28">`} <small>${id === 'draft' ? 'shares the Site room desks' : setupSeats(id).length + ' desks'}</small></h4><div class="iba-off-ppl">${(rooms[id] || []).map((m) => pplRow(m)).join('')}</div><div class="iba-off-add"><select aria-label="Add a person to ${esc(label)}"><option value="">+ Add person…</option>${opts}</select></div></div>`; }).join('')
+  Q('.iba-off-popb').innerHTML = swapSetupHtml() + ROOM_SETUP.map((id) => { const label = id === 'me' ? 'Your office' : (FIXED_ROOM_NAMES[id] || (cfg.names || {})[id] || BASE_NAMES[id] || 'Support / expansion'); return `<div class="iba-off-room" data-room="${id}"><h4>${id === 'me' ? 'Your office' : `<input class="iba-off-rname" value="${esc(label)}" aria-label="Room name" maxlength="28">`} <small>${id === 'draft' ? 'shares the Site room desks' : setupSeats(id).length + ' desks'}</small></h4><div class="iba-off-ppl">${(rooms[id] || []).map((m) => pplRow(m)).join('')}</div><div class="iba-off-add"><select aria-label="Add a person to ${esc(label)}"><option value="">+ Add person…</option>${opts}</select></div></div>`; }).join('')
     + '<div class="iba-off-actions"><button type="button" class="iba-off-save">Save</button><button type="button" class="iba-off-reset">Reset to suggested</button></div>';
   Q('.iba-off-pop').hidden = false;
 }
 function pplRow(m) { const h = hash(m.name || m.key); const suit = m.suit || SUIT[(h >> 5) % SUIT.length];
   return `<div class="iba-off-p" data-key="${esc(m.key)}" data-name="${esc(m.name)}"><span>${esc(m.name)}</span><input type="color" value="${esc(suit)}" aria-label="Suit colour"><label><input type="checkbox" ${m.beard ? 'checked' : ''}> beard</label><button type="button" class="iba-off-rm" aria-label="Remove">×</button></div>`; }
+// p401 (martin): exchange two offices of the same size (Loft view), e.g. Finance <-> MEP. Saved with the office setup
+// (system_settings/office_v1/swaps = [[roomA, roomB], ...]); the realistic office rebuilds with the rooms traded.
+window.ibaOfficeRoomSwaps = () => (cfg && Array.isArray(cfg.swaps) ? cfg.swaps : []);
+function swapSetupHtml() {
+  const list = (isSuperNow() && window.ibaOfficeReal?.swappable?.()) || []; if (list.length < 2) return '';
+  const opt = list.map((r) => `<option value="${esc(r.id)}">${esc(r.name)}${r.lv ? ' (upstairs)' : ''}</option>`).join('');
+  const nm = (id) => (list.find((r) => r.id === id) || {}).name || id;
+  const cur = ((cfg && cfg.swaps) || []).map((p, i) => `<li>${esc(nm(p[0]))} ⇄ ${esc(nm(p[1]))} <button type="button" class="iba-off-xundo" data-i="${i}">Undo</button></li>`).join('');
+  return `<div class="iba-off-xchg-box" style="margin:0 0 12px;padding:10px 12px;border:1px solid rgba(212,175,55,.45);border-radius:10px"><h4 style="margin:0 0 8px">Exchange rooms <small>(Loft view · same size rooms swap places, people and name plates go with them)</small></h4>`
+    + `<div class="iba-off-xrow" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select class="iba-off-xa" aria-label="Room A">${opt}</select> ⇄ <select class="iba-off-xb" aria-label="Room B">${opt}</select> <button type="button" class="iba-off-xchg">Exchange</button></div>`
+    + (cur ? `<ul class="iba-off-xlist">${cur}</ul>` : '') + '</div>';
+}
+async function saveSwaps(swaps) {
+  cfg = Object.assign({}, cfg || {}, { swaps });
+  const d = mainDb();
+  if (d) { try { await d.ref(CFG_PATH + '/swaps').set(swaps.length ? swaps : null); log('Rooms exchanged and saved.'); } catch (e) { console.warn(e); log('Could not save the room exchange.'); } }
+  try { window.ibaOfficeReal?.visit?.(); } catch (_) {}
+}
 async function saveSetup() {
   const rooms = {};
   root.querySelectorAll('.iba-off-room').forEach((el) => { const id = el.dataset.room; const max = setupSeats(id).length;
     rooms[id] = Array.from(el.querySelectorAll('.iba-off-p')).slice(0, max).map((p) => ({ key: p.dataset.key, name: p.dataset.name, suit: p.querySelector('input[type=color]').value, beard: p.querySelector('input[type=checkbox]').checked })); });
   const names = {}; root.querySelectorAll('.iba-off-room').forEach((el) => { const i = el.querySelector('.iba-off-rname'); if (i && i.value.trim() && i.value.trim() !== BASE_NAMES[el.dataset.room]) names[el.dataset.room] = i.value.trim().slice(0, 28); });
-  cfg = { rooms, names }; applyNames(); buildStaff(); applyPresence(true);
+  const swaps = (cfg && Array.isArray(cfg.swaps)) ? cfg.swaps : [];
+  cfg = { rooms, names, swaps }; applyNames(); buildStaff(); applyPresence(true);
   const d = mainDb();
-  if (d) { try { await d.ref(CFG_PATH).set({ rooms, names, by: meName(), at: firebase.database.ServerValue.TIMESTAMP }); log('Office setup saved.'); } catch (e) { console.warn(e); log('Could not save the setup (kept for now).'); } }
+  if (d) { try { await d.ref(CFG_PATH).set({ rooms, names, swaps, by: meName(), at: firebase.database.ServerValue.TIMESTAMP }); log('Office setup saved.'); } catch (e) { console.warn(e); log('Could not save the setup (kept for now).'); } }
   hidePop();
 }
 root.addEventListener('change', (e) => {
@@ -4494,6 +4513,8 @@ root.addEventListener('click', (e) => {
   const t = e.target;
   const ct = t.closest('[data-copytext]'); if (ct) { copyText(ct.getAttribute('data-copytext'), ct); return; } // p304
   if (t.closest('.iba-off-rm')) { t.closest('.iba-off-p').remove(); return; }
+  if (t.closest('.iba-off-xchg')) { const a = Q('.iba-off-xa')?.value, b = Q('.iba-off-xb')?.value; if (!a || !b || a === b) { log('Pick two different rooms to exchange.'); return; } const swaps = ((cfg && cfg.swaps) || []).slice(); swaps.push([a, b]); saveSwaps(swaps).then(() => openSetup()); return; }
+  if (t.closest('.iba-off-xundo')) { const i = +t.closest('.iba-off-xundo').dataset.i; const swaps = ((cfg && cfg.swaps) || []).filter((_, k) => k !== i); saveSwaps(swaps).then(() => openSetup()); return; }
   if (t.closest('.iba-off-save')) { saveSetup(); return; }
   if (t.closest('.iba-off-reset')) { cfg = defaultCfg(); openSetup(); return; }
   if (t.closest('.iba-off-open')) { openRecords(t.closest('.iba-off-open').dataset.po); return; }
