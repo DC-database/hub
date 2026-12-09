@@ -4726,6 +4726,7 @@ function nearPos(po, list) {
 // p157: force = the "Collect now" button (any time, even when paused); by herself only in her window
 async function rinaCollect(force, onePo) {
   if (!isSuperNow() || (force && !running)) return;
+  if (botAtHome('Rina')) { if (force) log('<b>Rina</b> is at home sleeping. Bring Rina back to work from the Home menu first.'); return; } // p402
   const visual = running && !root.hidden;
   if (collecting) { if (force) { rinaAgain = { po: onePo || '' }; log('<b>Rina</b>: I am collecting right now. I will do this right after.'); } return; }
   if (!force && (!rinaOn() || !rinaWindow())) return;
@@ -5470,7 +5471,8 @@ async function setStop() {
 // the watch: every minute while the Office is open (and right after Start)
 let setBusy = false, setNote = '';
 async function setTick(now) {
-  if (setBusy || !isSuperNow()) return; const w = runWaiting(); if (!w.length) return finishSet();
+  if (setBusy || !isSuperNow()) return;
+  if (botAtHome('Sami')) { if (now) log('<b>Sami</b> is at home sleeping. Bring Sami back to work from the Home menu first.'); return; } // p402 const w = runWaiting(); if (!w.length) return finishSet();
   const P = window.ibaOfficePrint; if (!P || !P.findPdf) return;
   setBusy = true; const sent = [];
   try {
@@ -6597,19 +6599,45 @@ window.ibaOffice3DSetZoom = (value) => { zoom = Math.max(0, Math.min(1, Number(v
 function summary() { return { at: loadedAt || 0, open: !root.hidden, cabs: CABS.map((c, i) => ({ id: c.id, title: c.title, n: (cabN && cabN[i]) || 0 })), bots: BOTS.map((b) => ({ name: b.name, status: b.status || b.role })) }; }
 // 18.0.0 patch 163: what the info robot search window (js/iba-office-info.js) reads: the same saved copy, no new reads
 window.ibaOfficeData = { officePoCard, irisOrb, guestInformationRows, rows: () => rows, jobs: () => jobRows, searchReceptionRecords, poInfo, dateOf, me: meName, log, money, openRecords: (po) => openRecords(po) };
+// p402 (martin): bots can be sent to the private home (Home menu in the Loft). A bot at home sleeps and does NO work:
+// Rina no collecting, Sami no sorting / set checks, Rafi no print-queue scan, Ana no background refresh = no database
+// reads for that bot. Saved at system_settings/office_bot_home ({Rina:true,...}; one small read), copy in localStorage.
+const BOT_HOME_PATH = 'system_settings/office_bot_home', BOT_HOME_LS = 'iba-office-bot-home-v1';
+let botHome = {}, botHomeLoaded = false;
+try { botHome = JSON.parse(localStorage.getItem(BOT_HOME_LS) || '{}') || {}; } catch (_) { botHome = {}; }
+async function loadBotHome() {
+  if (botHomeLoaded || !mainDb()) return; botHomeLoaded = true;
+  try { const v = (await mainDb().ref(BOT_HOME_PATH).once('value')).val(); botHome = v && typeof v === 'object' ? v : {}; localStorage.setItem(BOT_HOME_LS, JSON.stringify(botHome)); } catch (e) { console.warn('Bot home read failed', e); }
+}
+window.ibaOfficeBotHome = {
+  has: (name) => !!botHome[name],
+  list: () => Object.keys(botHome).filter((k) => botHome[k]),
+  load: loadBotHome,
+  async set(name, home) {
+    if (!isSuperNow() || !['Rina', 'Sami', 'Rafi', 'Ana'].includes(name)) return;
+    if (home) botHome[name] = true; else delete botHome[name];
+    try { localStorage.setItem(BOT_HOME_LS, JSON.stringify(botHome)); } catch (_) {}
+    try { if (mainDb()) await mainDb().ref(BOT_HOME_PATH + '/' + name).set(home ? true : null); } catch (e) { console.warn('Bot home save failed', e); }
+    try { log(`<b>${name}</b> ${home ? 'went home to sleep. No work until you bring them back.' : 'is back at work.'}`); } catch (_) {}
+    try { paintBots(true); } catch (_) {}
+  }
+};
+const botAtHome = (name) => !!botHome[name];
 let officeBackgroundBusy = false, nextBackgroundRefresh = 0;
 async function backgroundTick() {
   if (!isSuperNow() || officeBackgroundBusy || !mainDb() || !invDb()) return;
   if (typeof window.ibaOfficeAutomationAllowed === 'function' && !window.ibaOfficeAutomationAllowed()) return; // p393: office PC + 8 AM-6 PM only
+  await loadBotHome();
+  if (['Rina', 'Sami', 'Ana'].every(botAtHome)) return; // p402: the working bots are all at home
   officeBackgroundBusy = true;
   try {
     if (!setLoaded) await loadSet();
-    if (rinaOn() && rinaWindow()) {
+    if (!botAtHome('Rina') && rinaOn() && rinaWindow()) {
       await loadJobs();
       await rinaCollect(false);
     }
-    if (runWaiting().length || runList().length) await setTick();
-    if (Date.now() >= nextBackgroundRefresh && (running || window.ibaOfficePrint?.inHours?.())) {
+    if (!botAtHome('Sami') && (runWaiting().length || runList().length)) await setTick();
+    if (!botAtHome('Ana') && Date.now() >= nextBackgroundRefresh && (running || window.ibaOfficePrint?.inHours?.())) {
       nextBackgroundRefresh = Date.now() + 180000;
       await loadData(true, true);
       if (running) botsReport();

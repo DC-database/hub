@@ -962,6 +962,15 @@ body.iba-office-on #iba-ai-panel.iba-ai-panel { z-index: 2147480060 !important; 
 }
 #iba-loft-floor-picker button:disabled { opacity: .6; }
 
+/* p402 Home menu (owner only) */
+#iba-home-menu { width: min(320px, calc(100vw - 32px)); padding: 18px; border: 1px solid #c9a56a; border-radius: 12px; background: #1b1712; color: #fbf4e8; }
+#iba-home-menu::backdrop { background: #0b131b80; }
+#iba-home-menu h3 { margin: 0 0 12px; }
+#iba-home-menu .iba-home-note { margin: 12px 0 2px; font-size: 12px; opacity: .75; }
+#iba-home-menu button { display: block; width: 100%; min-height: 38px; margin-top: 7px; padding: 6px 10px; border: 1px solid #6b5a40; border-radius: 7px; background: #2a241b; color: inherit; text-align: left; cursor: pointer; }
+#iba-home-menu button.is-home { border-color: #c9a56a; background: #3a2f1f; }
+#iba-home-menu button:disabled { opacity: .6; }
+
 /* My invoice tasks */
 #iba-office-invoice-tasks {
   width: min(1440px, calc(100vw - 26px)); max-width: none; height: min(900px, calc(100dvh - 26px));

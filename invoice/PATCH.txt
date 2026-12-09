@@ -1,3 +1,11 @@
+18.0.0 patch 402 - 10-Dec-2026
+1. AI Office (Loft, Super Admin only, private): MY HOME next to the office. New Home button: Walk home (out of the right-side EXIT door, which now really opens, along the garden path), Look at the house, Close / Open the curtains, and Bots at home.
+2. The house: modern two-floor black-frame glass house, slate walls, warm wood ceilings, Japanese garden with koi pond, lily pads, boulders, bonsai and a ring of trees. Ground floor: front door + foyer + stairs, WC, store, living, dining, kitchen with island, bot wing (own bedroom for Rina, Sami, Rafi, Ana + bot bath, charging room, laundry). Upstairs: master bedroom facing the pond + en-suite, guest room, study, bath, gym, family lounge, full-width balcony with sliding doors. Every room has its own walls and a door that opens when you walk up; furniture blocks walking.
+3. A bot sent home sleeps in its own bed and does NO work (no database reads): Rina stops collecting, Sami stops sorting / set checks, Rafi stops the print-queue scan, Ana stops the background refresh. Saved for every PC (system_settings/office_bot_home).
+4. Privacy: the house is built only for the Super Admin, and while you are outside the office your position is not sent to anyone.
+IRIS note: Loft office (new).
+Files: index.html, css/iba-office.css, js/iba-office-real.js, js/iba-office.js, js/iba-office-print.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 401 - 10-Dec-2026
 1. AI Office (Loft, Super Admin): Office setup > Exchange rooms. Pick two manager offices upstairs (Finance Manager, Project Manager, MEP Manager) and press Exchange: the rooms trade places with their name plate, desk label and people. Undo puts them back. Saved for every PC.
 IRIS note: Office hours and Setup rooms.
