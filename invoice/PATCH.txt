@@ -1,3 +1,10 @@
+18.0.0 patch 395 - 10-Dec-2026
+1. Download meter for the main database (ibainvoice-3ea51): every PC measures what it reads, per path, and reports it every 10 minutes (system_settings/dl_meter/{day}). Settings > Super Admin > "Firebase downloads" shows today's total, each person / PC and the biggest paths.
+2. Fail-safe: a PC over 100 MB today, or all PCs together over 250 MB today (checked by the Primary office PC every 15 min, flag system_settings/dl_guard/{day}), pauses only background reads until tomorrow: bots (Rina, Sami, Rafi), Ready to Print scan, timed task counts, vacation hand-over, password request count. Clicks still work. "Resume for today" in the window.
+3. People list (approvers): one live copy per page (downloaded once, then only the changed person) instead of a full download whenever the copy was over 1 minute old. Every other approvers read in the app is answered from that live copy.
+IRIS note: Firebase download rules.
+Files: index.html, js/iba-dl-guard.js (new), js/app-data-cache.js, js/iba-office-boot.js, js/iba-office-print.js, js/iba-live-counts.js, js/iba-vacation-handover.js, js/iba-1709-pwd.js, js/iba-1714-settabs.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 394 - 10-Dec-2026
 1. Settings > Super Admin: new tile "Office PC (Primary)". It shows "This PC is Primary" or "This PC is Secondary". Click it on the office PC and confirm to make that PC Primary (page reloads). Only the Primary PC runs the bots (Rina, Sami, Rafi) and ESN printing, 8 AM - 6 PM; every other PC is Secondary. Same button still in AI Office > Ready to Print.
 IRIS note: Firebase download rules.

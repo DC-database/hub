@@ -226,7 +226,7 @@
     // first run 20 s after sign-in, then every 30 minutes
     const first = () => { if (!me() || !me().Name) { setTimeout(first, 15000); return; } run(false).catch(() => {}); };
     setTimeout(first, 20000);
-    setInterval(() => { run(false).catch(() => {}); }, EVERY);
+    setInterval(() => { if (window.ibaDlMeter && !window.ibaDlMeter.backgroundOk()) return; run(false).catch(() => {}); }, EVERY); // p395: download fail-safe
   }
   // 15.0.0 patch 39: Super Admin - undo a hand-over (puts back only the tasks
   // that are still with the person who received them)

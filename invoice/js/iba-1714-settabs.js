@@ -61,6 +61,11 @@
                 if (!confirm('Make THIS PC the Primary office PC?\n\nThe bots (Rina, Sami, Rafi) and ESN printing will run only on this PC, 8:00 AM - 6:00 PM. The PC that is Primary now becomes Secondary and stops running them. The page reloads.')) return;
                 L.setPrimary().catch((e) => alert((e && e.message) || 'Could not set this PC as Primary.'));
             } },
+        // p395 (martin): main database (ibainvoice-3ea51) download meter + fail-safe, see js/iba-dl-guard.js
+        { id: 'dlmeter', g: 'super', label: 'Firebase downloads', sub: 'Main database use today per person, PC and path; fail-safe', ic: 'chart',
+            cards: [], available: () => !!(window.ibaDlMeter && document.body.classList.contains('iba-is-super-admin')),
+            state: () => { const t = window.ibaDlMeter.today(); return (t.paused || t.globalPaused) ? ['Fail-safe ON', 'r'] : ['This PC ' + window.ibaDlMeter.fmt(t.total)]; },
+            action: () => window.ibaDlMeter.open() },
         { id: 'bgopen', g: 'super', label: 'Backgrounds & opening', sub: 'Photos and sign-in animation for everyone', ic: 'play', cards: ['#iba-shell-bg-settings', '#iba-login-opening-settings'] }
     ];
     const ICON = {

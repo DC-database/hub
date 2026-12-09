@@ -8,7 +8,7 @@
    the buttons they already have, search and chat. No bots, no setup, no extra Firebase reads. */
 (function () {
     'use strict';
-    var V = '18.0.0-p393', loading = null;
+    var V = '18.0.0-p395', loading = null;
     window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'iba_office', name: 'IBA Office (guest)', group: 'Office',
         desc: 'Who sees the Office menu. They get their own desk only: their tasks and transfers, the buttons they already have, INV / SRV in the side panel. No bots.', built: 'Only the Super Admin' },
         // p176: who may type "PO report N" / "Vendor report X" in the office (no rule = CEO, COO, Managing Director, Finance by Position)
@@ -172,10 +172,11 @@
     }
     function officeHours() { var q = qatarParts(); return q.day !== 5 && q.min >= 8 * 60 && q.min < 18 * 60; }
     function officePc() { try { return !!(window.ibaSessionLock && window.ibaSessionLock.isPrimary && window.ibaSessionLock.isPrimary()); } catch (_) { return false; } }
-    window.ibaOfficeAutomationAllowed = function () { return isSuper() && officePc() && officeHours(); };
+    // p395: and the download fail-safe (js/iba-dl-guard.js) has not paused background reads today
+    window.ibaOfficeAutomationAllowed = function () { return isSuper() && officePc() && officeHours() && (!window.ibaDlMeter || window.ibaDlMeter.backgroundOk()); };
     function runBackground() {
         if (!isSuper() || backgroundBusy || Date.now() < backgroundAt || !window.ibaReceptionBatch) return;
-        if (!officePc() || !officeHours()) return;
+        if (!window.ibaOfficeAutomationAllowed()) return;
         backgroundAt = Date.now() + 300000;
         backgroundBusy = true;
         var tick = function () { return loadCore().then(function () {

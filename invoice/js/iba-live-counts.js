@@ -125,6 +125,7 @@
     async function loadOwnJobs(force) {
         if (!st.running || wdListLoaded()) return;
         if (st.ownJobsBusy || (!force && st.ownJobsAt && Date.now() - st.ownJobsAt < OWN_JOBS_EVERY)) return;
+        if (!force && window.ibaDlMeter && !window.ibaDlMeter.backgroundOk()) return; // p395: download fail-safe paused timed refreshes
         const runId = st.runId;
         st.ownJobsBusy = true;
         try {

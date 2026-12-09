@@ -546,7 +546,7 @@ function helperState() { return health; }
 let backgroundBusy = false;
 async function backgroundScan() {
   if (!isPrimary() || !mainDb() || backgroundBusy || typeof window.ibaInvoiceEntriesLoad !== 'function') return;
-  if (!inHours()) return; // p393: no queue download outside office hours (it read the whole queue every 3 min, day and night)
+  if (!inHours() || !(!window.ibaDlMeter || window.ibaDlMeter.backgroundOk())) return; // p395: download fail-safe; p393: no queue download outside office hours (it read the whole queue every 3 min, day and night)
   backgroundBusy = true;
   try {
     const saved = inHours() ? await window.ibaInvoiceEntriesLoad({ background: true }) : null;

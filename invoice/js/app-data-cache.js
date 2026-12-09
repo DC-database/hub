@@ -2737,6 +2737,36 @@ async function ensureApproverDataCached(force = false) {
             return;
         }
 
+        // 18.0.0 p395 (martin, Firebase downloads on ibainvoice-3ea51): before, the whole approvers list was
+        // downloaded again whenever the copy was over 1 minute old (Active Task, attention lists, chat, phone ...),
+        // many times a day per user. Now ONE live listener per page: the list is downloaded once, then Firebase
+        // sends only the changed person. The copy is always current, so the 1-minute rule is kept for accuracy.
+        if (!window.__ibaApproverLive && typeof db !== 'undefined' && db && db.ref) {
+            window.__ibaApproverLive = new Promise((resolve) => {
+                let first = true;
+                try {
+                    db.ref('approvers').on('value', (snap) => {
+                        allApproverDataCache = snap.val() || {};
+                        allApproverData = allApproverDataCache;
+                        const at = Date.now();
+                        window.__ibaLastApproverDataFetchAt = at;
+                        if (cacheTimestamps) cacheTimestamps.approverData = at;
+                        if (first) { first = false; resolve(true); }
+                    }, () => { window.__ibaApproverLiveOff = true; resolve(false); });
+                } catch (_) { window.__ibaApproverLiveOff = true; resolve(false); }
+            });
+        }
+        if (window.__ibaApproverLive && !window.__ibaApproverLiveOff) {
+            const ok = await window.__ibaApproverLive;
+            if (ok && allApproverDataCache) {
+                // live copy: keep its time "now" so every age check treats it as fresh
+                const at = Date.now();
+                window.__ibaLastApproverDataFetchAt = at;
+                if (cacheTimestamps) cacheTimestamps.approverData = at;
+                return;
+            }
+        }
+
         window.__ibaApproverDataInFlight = (async () => {
             const snapshot = await db.ref('approvers').once('value');
             allApproverDataCache = snapshot.val() || {};
@@ -2812,3 +2842,11 @@ async function fetchAndParseVendorsCSV(url) {
 
 
 // #endregion BLOCK 06 — LOCAL CACHE + CSV / DATA FETCHERS
+
+// 18.0.0 p395: signed-in pages start the live approvers copy right away, so every other
+// db.ref('approvers').once() in the app is answered from it (no new download).
+try {
+    setTimeout(function () {
+        try { if (localStorage.getItem('approverKey') && typeof ensureApproverDataCached === 'function') ensureApproverDataCached(false); } catch (_) {}
+    }, 4000);
+} catch (_) {}

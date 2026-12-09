@@ -618,7 +618,7 @@ tr:hover td{background:rgba(255,255,255,.04)}
         if (em) { em.hidden = !reqCount; em.textContent = reqCount ? String(reqCount) : ''; }
     }
     setInterval(paintTile, 2000);
-    setInterval(refreshCount, 5 * 60000);
+    setInterval(() => { if (window.ibaDlMeter && !window.ibaDlMeter.backgroundOk()) return; refreshCount(); }, 5 * 60000); // p395: download fail-safe
     (function firstCount(n) { if (isSuper()) { refreshCount(); return; } if (n < 240) setTimeout(() => firstCount(n + 1), 1000); })(0);
     // p110: link in the WhatsApp request (?pwd=1) opens Passwords straight after sign-in
     (function openFromLink() {
