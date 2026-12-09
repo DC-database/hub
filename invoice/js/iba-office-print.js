@@ -106,11 +106,15 @@ function writePrintReceipt(ref, receipt) {
 }
 async function markPrinted(ref, id, upd) { let err = null; for (let i = 0; i < 3; i++) { try { const result = await writePrintReceipt(ref, upd); const p = pendingGet(); delete p[id]; pendingSet(p); return result.committed && !!result.snapshot.val(); } catch (e) { err = e; await new Promise((ok) => setTimeout(ok, 1200 * (i + 1))); } }
   const p = pendingGet(); p[id] = upd; pendingSet(p); console.warn('[ready to print] printed mark not saved yet', id, err); return false; }
-async function loadQueue() {
+// p393: the background check (every 3 min) reuses the queue it already has for up to 15 min instead of
+// downloading the whole queue each time. Safe: every stage/claim is a Firebase transaction on its own row.
+let queueAt = 0;
+async function loadQueue(reuseMs) {
   const d = mainDb(); if (!d) return Qd;
+  if (reuseMs && queueAt && Date.now() - queueAt < reuseMs && !Object.keys(pendingGet()).length) return Qd;
   const pend = pendingGet(); if (isPrimary()) for (const id of Object.keys(pend)) { try { await writePrintReceipt(d.ref(`${ROOT}/${id}`), pend[id]); delete pend[id]; } catch (_) {} } pendingSet(pend);
   const v = (await d.ref(ROOT).once('value')).val() || {};
-  meta = v._meta || {}; delete v._meta; Object.keys(pend).forEach((id) => { if (v[id]) Object.assign(v[id], pend[id]); }); Qd = v; return Qd;
+  meta = v._meta || {}; delete v._meta; Object.keys(pend).forEach((id) => { if (v[id]) Object.assign(v[id], pend[id]); }); Qd = v; queueAt = Date.now(); return Qd;
 }
 function rowsOf(state) { return Object.keys(Qd).map((k) => Object.assign({ id: k }, Qd[k])).filter((x) => !state || x.state === state || (state === 'staged' && (x.state === 'error' || x.state === 'printing'))); }
 function count() { return rowsOf('staged').length; }
@@ -163,15 +167,15 @@ async function stage(r, why, autoPrint) {
       vendor: pi.vendor || inv.vendorName || '', site: String(pi.site || inv.site || ''), value: inv.invValue || '', approver: inv.last_approver || '', approvals: slots(inv), autoPrint: !!autoPrint,
       stagedAt: Date.now(), stagedBy: why || 'bot', prev: cur && cur.state === 'printed' ? { esn: cur.esn || '', printedAt: cur.printedAt || 0, place: cur.place || '' } : null };
   });
-  if (res.committed) Qd[id] = res.snapshot.val();
+  if (res.snapshot) { const cur = res.snapshot.val(); if (cur) Qd[id] = cur; } // p393: keep the in-memory queue right even when nothing changed
   return res.committed;
 }
 // rows = every invoice in the office's saved copy (no extra download)
 let scanning = false, olderN = 0, olderList = [];
-async function scan(rows, c, force) {
+async function scan(rows, c, force, reuseMs) {
   if (c) ctx = c; if (scanning || !isPrimary()) return 0; scanning = true; let n = 0;
   try {
-    await loadQueue();
+    await loadQueue(reuseMs);
     await retryHandoffs();
     if (!meta.startedAt) { meta.startedAt = Date.now(); try { await mainDb().ref(ROOT + '/_meta').update({ startedAt: meta.startedAt, by: me() }); } catch (_) {} }
     const cand = (rows || []).filter((r) => wants(r) && !((Qd[idOf(r.po, r.key)] || {}).esn === String(r.esn).trim()));
@@ -542,6 +546,7 @@ function helperState() { return health; }
 let backgroundBusy = false;
 async function backgroundScan() {
   if (!isPrimary() || !mainDb() || backgroundBusy || typeof window.ibaInvoiceEntriesLoad !== 'function') return;
+  if (!inHours()) return; // p393: no queue download outside office hours (it read the whole queue every 3 min, day and night)
   backgroundBusy = true;
   try {
     const saved = inHours() ? await window.ibaInvoiceEntriesLoad({ background: true }) : null;
@@ -559,7 +564,7 @@ async function backgroundScan() {
         if (task?.po && wants(task) && !seen.has(idOf(task.po, key))) rows.push({ ...task, key });
       }
     }
-    await scan(rows);
+    await scan(rows, undefined, false, 15 * 60000);
     paint();
   } catch (error) { console.warn('[ESN background scan]', error); }
   finally { backgroundBusy = false; }

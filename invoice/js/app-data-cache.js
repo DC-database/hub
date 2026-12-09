@@ -2307,7 +2307,22 @@ function ibaJobsAsSnapshot(data) {
     const v = data || {};
     return { val: () => v, exists: () => Object.keys(v).length > 0, __ibaPocket: true };
 }
+// 18.0.0 p393 (martin, Firebase downloads): callers that ask again within 30 s get the copy already in memory
+// (no network at all), and callers that ask at the same moment share ONE load instead of each starting a full read.
+let ibaJobsPocketMem = null, ibaJobsPocketBusy = null;
+const IBA_JOBS_POCKET_REUSE = 30 * 1000;
 async function ibaJobsPocketLoad(forceFull) {
+    if (!forceFull && ibaJobsPocketMem && Date.now() - ibaJobsPocketMem.at < IBA_JOBS_POCKET_REUSE) return ibaJobsAsSnapshot(ibaJobsPocketMem.data);
+    if (!forceFull && ibaJobsPocketBusy) return ibaJobsPocketBusy;
+    const run = ibaJobsPocketLoadNow(forceFull);
+    if (!forceFull) ibaJobsPocketBusy = run;
+    try {
+        const snap = await run;
+        try { const v = snap && typeof snap.val === 'function' ? snap.val() : null; if (v && typeof v === 'object') ibaJobsPocketMem = { at: Date.now(), data: v }; } catch (_) {}
+        return snap;
+    } finally { if (ibaJobsPocketBusy === run) ibaJobsPocketBusy = null; }
+}
+async function ibaJobsPocketLoadNow(forceFull) {
     const t0 = await ibaJobsServerNow();
     const full = async (why) => {
         const snap = await db.ref('job_entries').once('value');
@@ -2336,8 +2351,12 @@ async function ibaJobsPocketLoad(forceFull) {
         const keys = Object.keys(rows);
         if (keys.length > 800) return await full('many changes');
         const data = pocket.data;
-        for (let i = 0; i < keys.length; i += 25) {
-            const part = keys.slice(i, i + 25);
+        // p393: a change marker already applied to this saved copy (same updatedAt) is not downloaded again
+        // (before, every load re-read every record changed in the last 10+ minutes)
+        const marks = (pocket.marks && typeof pocket.marks === 'object') ? pocket.marks : {};
+        const todo = keys.filter((k) => !(rows[k] && rows[k].updatedAt && marks[k] === rows[k].updatedAt && (k in data)));
+        for (let i = 0; i < todo.length; i += 25) {
+            const part = todo.slice(i, i + 25);
             const got = await Promise.all(part.map((k) => {
                 const m = rows[k] || {};
                 if (String(m.action || '').toLowerCase() === 'deleted' || m.deleted === true) return Promise.resolve({ k: k, del: true });
@@ -2348,8 +2367,10 @@ async function ibaJobsPocketLoad(forceFull) {
         // remember which change markers are already in this copy, so the 30-second
         // recent-change check does not apply (and redraw for) them a second time
         try { const seen = window.__ibaJobsMarkerSeen = window.__ibaJobsMarkerSeen || {}; keys.forEach((k) => { if (rows[k] && rows[k].updatedAt) seen[k] = rows[k].updatedAt; }); } catch (_) {}
-        window.__ibaJobsPocketLast = { mode: 'saved', why: '', changed: keys.length, at: Date.now() };
-        ibaJobsPocketPut({ fullAt: pocket.fullAt, syncAt: t0, data: data });
+        const keepMarks = {};
+        keys.forEach((k) => { if (rows[k] && rows[k].updatedAt) keepMarks[k] = rows[k].updatedAt; });
+        window.__ibaJobsPocketLast = { mode: 'saved', why: '', changed: todo.length, skipped: keys.length - todo.length, at: Date.now() };
+        ibaJobsPocketPut({ fullAt: pocket.fullAt, syncAt: t0, data: data, marks: keepMarks });
         try { if (typeof wdJobRecentLastSyncAt !== 'undefined') wdJobRecentLastSyncAt = Math.max(Number(wdJobRecentLastSyncAt) || 0, t0); } catch (_) {}
         return ibaJobsAsSnapshot(data);
     } catch (err) {
@@ -2474,10 +2495,11 @@ try { window.ibaTransfersPocketLoad = ibaTransfersPocketLoad; } catch (_) {}
 async function ibaJobsFromPocketWhere(test) {
     try {
         if (typeof wdJobRecentSyncDisabled !== 'undefined' && wdJobRecentSyncDisabled) return null;
-        const p = await ibaJobsPocketGet();
-        if (!p || !p.data || typeof p.data !== 'object') return null;
-        const now = await ibaJobsServerNow();
-        if (!(now - Number(p.fullAt || 0) < IBA_JOBS_POCKET_MAX_AGE)) return null;
+        // p393: before, a missing or 24 h old copy returned null and EVERY caller (Rina every minute, live counts
+        // every 10 min, side panel, dashboard) downloaded all for = Invoice jobs again and again. Now the copy is
+        // made / refreshed once (one full read a day) and later calls only read the changes. Only a browser that
+        // cannot store the copy (no IndexedDB) keeps the old targeted query.
+        if (!(ibaJobsPocketMem && Date.now() - ibaJobsPocketMem.at < IBA_JOBS_POCKET_REUSE)) await ibaJobsPocketGet(); // throws without IndexedDB
         const snap = await ibaJobsPocketLoad(false);
         const all = (snap && snap.val()) || {};
         const out = {};

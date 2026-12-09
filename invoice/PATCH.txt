@@ -1,3 +1,10 @@
+18.0.0 patch 393 - 09-Dec-2026
+1. Firebase downloads (main WorkDesk database, 3.94 GB by Dec 8): the bots (Rina, Sami, Rafi) run only on Irwin's office PC (the primary session), 8:00 AM - 6:00 PM Qatar, Saturday - Thursday, checking every 5 minutes (was every minute, on every PC, until midnight). Rina's missed-4 PM catch-up stops at 6:00 PM.
+2. Job Records saved copy: a missing or 24 h old copy is now made / refreshed once (one full read a day) instead of every caller downloading all Invoice job records again. Changes already applied are not downloaded again; callers at the same moment share one load; a repeat call within 30 s uses the copy in memory. This also stops the 10-minute Invoice + IPC download for users who have not opened WorkDesk.
+3. Rafi's print queue: read only in office hours (8:30 AM - 6:00 PM) and at most every 15 minutes in the background (each stage / print is still a transaction on its own row, so nothing prints twice).
+IRIS note: Firebase download rules, Rina collection.
+Files: index.html, js/app-data-cache.js, js/iba-office-boot.js, js/iba-office.js, js/iba-office-print.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 392 - 09-Dec-2026
 1. Fix: F on a single CEO Approval invoice in My Invoice Tasks said "The invoice changed before the Accounts handoff" and saved nothing. Firebase first answers that save with "no local copy" and the save gave up instead of asking the server (same cause as the p390 pull-out fix).
 2. Keys: when CEO Approval is done, Space sends it to SRV Releases (single invoice in the CEO Approval tab or a combined Summary Note in the Summary Notes tab, also from the PO search box). It waits for the scanned SRV, then goes to With Accounts. NIL is the "NIL / other options" button.

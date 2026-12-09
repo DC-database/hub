@@ -5585,7 +5585,7 @@ function rinaStart(day) { return day >= 0 && day !== 5 ? 16 * 60 : -1; }
 function rinaMorning() { const m = qatarMin(); return rinaStart(qatarDay()) >= 0 && m >= 8 * 60 && m < 9 * 60; }
 // p286: missed 4 PM run (office not open then): from 4:30 PM to midnight she still collects today's entries made
 // before 4:30 PM, so they are on the desk the same day (later entries wait for tomorrow's run / morning catch-up)
-function rinaLate() { const s = rinaStart(qatarDay()), m = qatarMin(); return s >= 0 && m >= s + 30; }
+function rinaLate() { const s = rinaStart(qatarDay()), m = qatarMin(); return s >= 0 && m >= s + 30 && m < 18 * 60; } // p393: catch-up stops at 6:00 PM (no automation after office hours)
 function rinaWindow() { const s = rinaStart(qatarDay()), m = qatarMin(); return rinaMorning() || rinaLate() || (s >= 0 && m >= s && m < s + 30); }
 function nextCollect() {
   if (rinaMorning()) return 'now, collecting earlier New Entry records until 9:00 AM';
@@ -6579,6 +6579,7 @@ window.ibaOfficeData = { officePoCard, irisOrb, guestInformationRows, rows: () =
 let officeBackgroundBusy = false, nextBackgroundRefresh = 0;
 async function backgroundTick() {
   if (!isSuperNow() || officeBackgroundBusy || !mainDb() || !invDb()) return;
+  if (typeof window.ibaOfficeAutomationAllowed === 'function' && !window.ibaOfficeAutomationAllowed()) return; // p393: office PC + 8 AM-6 PM only
   officeBackgroundBusy = true;
   try {
     if (!setLoaded) await loadSet();

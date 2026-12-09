@@ -8,7 +8,7 @@
    the buttons they already have, search and chat. No bots, no setup, no extra Firebase reads. */
 (function () {
     'use strict';
-    var V = '18.0.0-p392', loading = null;
+    var V = '18.0.0-p393', loading = null;
     window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'iba_office', name: 'IBA Office (guest)', group: 'Office',
         desc: 'Who sees the Office menu. They get their own desk only: their tasks and transfers, the buttons they already have, INV / SRV in the side panel. No bots.', built: 'Only the Super Admin' },
         // p176: who may type "PO report N" / "Vendor report X" in the office (no rule = CEO, COO, Managing Director, Finance by Position)
@@ -160,12 +160,26 @@
     window.ibaOfficeOpen = function () { openOffice(); }; // p176: ({ full: true }) from My Desk = the same office
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint); else paint();
     var backgroundAt = 0, backgroundBusy = false;
+    // p393 (martin): the bots work only on Irwin's office PC (the primary session) and only in office hours,
+    // 8:00 AM - 6:00 PM Qatar, Saturday - Thursday. Home PC, phone and dead hours = no automation at all.
+    // One check every 5 minutes (was every minute) to keep the WorkDesk database downloads low.
+    function qatarParts() {
+        try {
+            var p = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Qatar', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
+            var g = function (t) { var x = p.find(function (q) { return q.type === t; }); return x ? x.value : ''; };
+            return { day: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(g('weekday')), min: (+g('hour') % 24) * 60 + (+g('minute')) };
+        } catch (_) { var d = new Date(); return { day: d.getDay(), min: d.getHours() * 60 + d.getMinutes() }; }
+    }
+    function officeHours() { var q = qatarParts(); return q.day !== 5 && q.min >= 8 * 60 && q.min < 18 * 60; }
+    function officePc() { try { return !!(window.ibaSessionLock && window.ibaSessionLock.isPrimary && window.ibaSessionLock.isPrimary()); } catch (_) { return false; } }
+    window.ibaOfficeAutomationAllowed = function () { return isSuper() && officePc() && officeHours(); };
     function runBackground() {
         if (!isSuper() || backgroundBusy || Date.now() < backgroundAt || !window.ibaReceptionBatch) return;
-        backgroundAt = Date.now() + 60000;
+        if (!officePc() || !officeHours()) return;
+        backgroundAt = Date.now() + 300000;
         backgroundBusy = true;
         var tick = function () { return loadCore().then(function () {
-            if (isSuper()) return window.ibaOffice?.backgroundTick?.();
+            if (window.ibaOfficeAutomationAllowed()) return window.ibaOffice?.backgroundTick?.();
         }); };
         var task = navigator.locks ? navigator.locks.request('iba-invoice-office-automation', { ifAvailable: true },
             function (lock) { if (lock) return tick(); }) : tick();
