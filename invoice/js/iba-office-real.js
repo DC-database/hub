@@ -256,6 +256,11 @@ M.leatherDark = std({ color: 0x3b2a1f, roughness: .5 });
 M.fabric = std({ color: 0x7d7468, roughness: .95 });
 M.fabricBlue = std({ color: 0x2c3a55, roughness: .95 });
 M.glass = new THREE.MeshPhysicalMaterial({ color: 0xd4e6ee, roughness: .04, metalness: 0, transparent: true, opacity: .14, envMapIntensity: 1.6, depthWrite: false, side: THREE.DoubleSide });
+// p396 (martin): the building's outside window walls = clear glass with a light blue-grey tint (was milky: 4 see-through layers + strong sky
+// reflection). One face only, soft reflection; a low frosted frit strip hides the floor edge like a real curtain wall. Blinds unchanged.
+M.facadeGlass = new THREE.MeshPhysicalMaterial({ color: 0xb9d0da, roughness: 0, metalness: 0, transparent: true, opacity: .06, envMapIntensity: .35, specularIntensity: .5, depthWrite: false, side: THREE.FrontSide });
+M.facadeFrit = new THREE.MeshPhysicalMaterial({ color: 0xe8edef, roughness: .75, metalness: 0, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide });
+const FRIT_H = .42; // frosted strip height above each floor (m)
 M.frame = std({ color: 0x3a3f45, roughness: .35, metalness: .7 });
 M.pot = std({ color: 0x2c2b29, roughness: .6 });
 M.potWhite = std({ color: 0xd8d3ca, roughness: .4 });
@@ -626,7 +631,7 @@ function buildShell() {
     ['v', BX + C, -BZ, BZ, [[1.0, 2.7], ...exitBays]], ['v', -BX - C, -BZ, BZ, exitBays]];
   for (const [o, c, a, b, gaps] of sides) {
     let parts = [[a, b]]; for (const [g0, g1] of gaps) parts = parts.flatMap(([p, q]) => g1 <= p || g0 >= q ? [[p, q]] : [[p, g0], [g1, q]]);
-    for (const [u0, u1] of parts) { const A = o === 'h' ? [u0, c] : [c, u0], B = o === 'h' ? [u1, c] : [c, u1]; prism(segPoly(A, B, T_OUT), 0, H_PARA, M.white); glassSeg(A, B, M.glass, H_PARA, H_ROOM, 2.2, T_OUT - .14); prism(segPoly(A, B, T_OUT), H_ROOM, H_ROOM + .08, M.frame, M.frame); }
+    for (const [u0, u1] of parts) { const A = o === 'h' ? [u0, c] : [c, u0], B = o === 'h' ? [u1, c] : [c, u1]; prism(segPoly(A, B, T_OUT), 0, H_PARA, M.white); glassSeg(A, B, M.facadeGlass, H_PARA, H_ROOM, 2.2, T_OUT - .14); prism(segPoly(A, B, T_OUT), H_ROOM, H_ROOM + .08, M.frame, M.frame); }
     for (const [g0, g1] of gaps) { const A = o === 'h' ? [g0, c] : [c, g0], B = o === 'h' ? [g1, c] : [c, g1]; prism(segPoly(A, B, T_OUT), H_ROOM - .25, H_ROOM + .08, M.frame, M.frame); }
   }
   for (const [x, z] of [[EX - .2, EZ - .2], [-EX + .2, EZ - .2], [EX - .2, -EZ + .2], [-EX + .2, -EZ + .2]]) new Xf().at(x, 0, z).box(.55, H_ROOM + .08, .55, M.white, 0, 0, 0, .02);
@@ -1518,12 +1523,13 @@ function buildLoftShell() {
       const glass = intoGroup(() => {
         if (door) { // glass either side, steel portal, transom glass over the opening
           const l = [LOFT_ENTRY_X - .85, LZ1], r = [LOFT_ENTRY_X + .85, LZ1];
-          glassSeg(a, l, M.glass, 0, LMZ, 1.85, .13); glassSeg(r, b, M.glass, 0, LMZ, 1.85, .13); glassSeg(l, r, M.glass, 2.45, LMZ, 1.85, .13);
+          glassSeg(a, l, M.facadeGlass, 0, LMZ, 1.85, .13); glassSeg(r, b, M.facadeGlass, 0, LMZ, 1.85, .13); glassSeg(l, r, M.facadeGlass, 2.45, LMZ, 1.85, .13);
+          for (const [p, q] of [[a, l], [r, b]]) prism(segPoly(p, q, .035), .05, FRIT_H, M.facadeFrit, M.facadeFrit);
           for (const sx of [-1, 1]) lbox(.14, 2.45, .2, M.loftBlack, LOFT_ENTRY_X + sx * .85, 0, LZ1);
           lbox(1.84, .14, .2, M.loftBlack, LOFT_ENTRY_X, 2.38, LZ1); lbox(2.6, .1, 1.5, M.loftBlack, LOFT_ENTRY_X, 2.75, LZ1 + .75); // canopy
           lbox(1.6, .015, 1.2, M.loftBlack, LOFT_ENTRY_X, 0, LZ1 - .7); // mat
-        } else if (wcFloor !== 0) glassSeg(a, b, M.glass, 0, LMZ, 1.85, .13);
-        if (wcFloor !== LMZ) glassSeg(a, b, M.glass, LMZ, LHT, 1.85, .13);
+        } else if (wcFloor !== 0) { glassSeg(a, b, M.facadeGlass, 0, LMZ, 1.85, .13); prism(segPoly(a, b, .035), .05, FRIT_H, M.facadeFrit, M.facadeFrit); }
+        if (wcFloor !== LMZ) { glassSeg(a, b, M.facadeGlass, LMZ, LHT, 1.85, .13); prism(segPoly(a, b, .035), LMZ + .05, LMZ + FRIT_H, M.facadeFrit, M.facadeFrit); }
         if (wcFloor !== null) {
           const left = lerp2(a, b, .5 - .34 / length), right = lerp2(a, b, .5 + .34 / length);
           const ceiling = wcFloor ? LHT : LMZ;
@@ -3211,7 +3217,7 @@ function applyTod(s) {
   for (const m of towerMat) m.emissiveIntensity = 1.4 * s.night;
   for (const m of screenMats) m.emissiveIntensity = .75 + .4 * s.night;
   if (bloomRef.pass) { bloomRef.pass.enabled = quality === 'high' && s.night > .2; bloomRef.pass.strength = .55 * s.night; }
-  M.glass.opacity = .14 + .1 * s.night;
+  M.glass.opacity = .14 + .1 * s.night; M.facadeGlass.opacity = .06 + .1 * s.night;
 }
 function setTod(key, instant = false) {
   todKey = key;

@@ -1,3 +1,8 @@
+18.0.0 patch 396 - 10-Dec-2026
+1. AI Office (Loft and Realistic): the outside window walls are clear glass now, with a light blue-grey tint (they looked frosted / milky). A low frosted strip runs along the bottom of each floor's windows, like a real office curtain wall. Blinds unchanged.
+IRIS note: Loft.
+Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 395 - 10-Dec-2026
 1. Download meter for the main database (ibainvoice-3ea51): every PC measures what it reads, per path, and reports it every 10 minutes (system_settings/dl_meter/{day}). Settings > Super Admin > "Firebase downloads" shows today's total, each person / PC and the biggest paths.
 2. Fail-safe: a PC over 100 MB today, or all PCs together over 250 MB today (checked by the Primary office PC every 15 min, flag system_settings/dl_guard/{day}), pauses only background reads until tomorrow: bots (Rina, Sami, Rafi), Ready to Print scan, timed task counts, vacation hand-over, password request count. Clicks still work. "Resume for today" in the window.
