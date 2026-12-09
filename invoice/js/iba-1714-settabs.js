@@ -50,9 +50,21 @@
             state: () => { const a = ($('general-announcement-enabled') || {}).checked, c = ($('celebration-enabled') || {}).checked; return a || c ? [(a && c ? 'Both on' : a ? 'Announcement on' : 'Banner on'), 'g'] : ['None on']; } },
         { id: 'feat', g: 'super', label: 'Feature controls', sub: 'Manual PO / vacation mode', ic: 'sliders', cards: ['#im-admin-controls'],
             state: () => /Normal Mode/i.test(txt('im-admin-controls')) ? ['Normal'] : ['Vacation mode', 'r'] },
+        // p394 (martin): Primary / Secondary office PC, easy to find here (before: only inside AI Office > Ready to Print).
+        // The Primary PC is the only one where the bots (Rina, Sami, Rafi) and ESN printing run, 8 AM - 6 PM.
+        { id: 'primarypc', g: 'super', label: 'Office PC (Primary)', sub: 'The only PC that runs the bots and printing', ic: 'pc',
+            cards: [], available: () => !!(window.ibaSessionLock && document.body.classList.contains('iba-is-super-admin') && !document.body.classList.contains('iba-phone') && !document.body.classList.contains('iba-mobile-ui')),
+            state: () => window.ibaSessionLock?.isPrimary?.() ? ['This PC is Primary', 'g'] : ['This PC is Secondary'],
+            action: () => {
+                const L = window.ibaSessionLock;
+                if (L.isPrimary()) { alert('This PC is the Primary office PC.\n\nThe bots (Rina, Sami, Rafi) and ESN printing run here, 8:00 AM - 6:00 PM, Saturday - Thursday. Every other PC is Secondary and runs no bots.'); return; }
+                if (!confirm('Make THIS PC the Primary office PC?\n\nThe bots (Rina, Sami, Rafi) and ESN printing will run only on this PC, 8:00 AM - 6:00 PM. The PC that is Primary now becomes Secondary and stops running them. The page reloads.')) return;
+                L.setPrimary().catch((e) => alert((e && e.message) || 'Could not set this PC as Primary.'));
+            } },
         { id: 'bgopen', g: 'super', label: 'Backgrounds & opening', sub: 'Photos and sign-in animation for everyone', ic: 'play', cards: ['#iba-shell-bg-settings', '#iba-login-opening-settings'] }
     ];
     const ICON = {
+        pc: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
         office: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h1m4 0h1M9 11h1m4 0h1M9 15h1m4 0h1m-4 6v-3h2v3"/>',
         user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
         info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',

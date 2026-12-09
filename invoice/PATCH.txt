@@ -1,3 +1,8 @@
+18.0.0 patch 394 - 10-Dec-2026
+1. Settings > Super Admin: new tile "Office PC (Primary)". It shows "This PC is Primary" or "This PC is Secondary". Click it on the office PC and confirm to make that PC Primary (page reloads). Only the Primary PC runs the bots (Rina, Sami, Rafi) and ESN printing, 8 AM - 6 PM; every other PC is Secondary. Same button still in AI Office > Ready to Print.
+IRIS note: Firebase download rules.
+Files: index.html, js/iba-1714-settabs.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 393 - 09-Dec-2026
 1. Firebase downloads (main WorkDesk database, 3.94 GB by Dec 8): the bots (Rina, Sami, Rafi) run only on Irwin's office PC (the primary session), 8:00 AM - 6:00 PM Qatar, Saturday - Thursday, checking every 5 minutes (was every minute, on every PC, until midnight). Rina's missed-4 PM catch-up stops at 6:00 PM.
 2. Job Records saved copy: a missing or 24 h old copy is now made / refreshed once (one full read a day) instead of every caller downloading all Invoice job records again. Changes already applied are not downloaded again; callers at the same moment share one load; a repeat call within 30 s uses the copy in memory. This also stops the 10-minute Invoice + IPC download for users who have not opened WorkDesk.
