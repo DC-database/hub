@@ -28,6 +28,20 @@
   "text": "## Office hours (18.0.0 patch 287)\n- The office is open Saturday to Thursday, 6:00 AM to 5:30 PM Qatar time. Friday is the day off: the office is closed all day.\n- From 5:30 PM (and all Friday) everyone except Irwin is signed off from the office automatically: they walk out and are not shown, even if their app or office is still open on mobile or desktop. Their own office stops sending their position.\n- They stay signed in to the invoice app; only the office is closed. Irwin stays in on overtime.\n\n## Setup rooms (patch 287)\n- Office settings > Setup now also has **IT room** and **Draftsman**.\n- Draftsman people share the Site room desks in the classic/realistic office and sit in the DRAFTSMAN cubicles in the Loft.\n- IT room people sit in the IT room (Loft: IT desk by the racks).\n\nRelated: [[Live office and characters]], [[Loft office (new)]]"
  },
  {
+  "id": "srv-releases",
+  "title": "SRV Releases",
+  "who": "super",
+  "status": "ready",
+  "links": [
+   "CEO Approval",
+   "PDF folders and naming",
+   "ESN printing",
+   "Batch Entry and summary notes"
+  ],
+  "words": "srv release releases space f key bypass skip ceo approval with accounts for accounts summary note combined single scan rename nil inv invoice pipeline",
+  "text": "Two scan pipelines. Do not mix them.\n\n**INV (invoice scans) - working, unchanged.** Rina collects Reception entries into Under Review -> you review and Save the set -> Start on Rina's card -> Confirm and start -> scan the invoices into `12 - Tempory scan\\03 - INV` in the list order -> the print helper renames them and moves them to `DC Files\\INVOICE` -> Sami sorts each invoice to For SRV or Report.\n\n**SRV (SRV Releases) - after CEO Approval (18.0.0 patch 392).**\n1. In My Invoice Tasks, when CEO Approval is done, press **Space** to send it to **SRV Releases** (status For Accounts, waiting for the scanned SRV).\n   - **Single invoice:** CEO Approval tab, pick the invoice (or type its PO in the search box) and press Space.\n   - **Combined summary note:** Summary Notes tab, type the summary note name (or any PO in it) and press Enter: the note opens with all its invoices. Space sends the whole note together (one SRV name for the note). A PO typed in the CEO Approval tab that belongs to a summary note says to use the Summary Notes tab, so singles and notes never mix.\n2. AI Office -> Tasks -> Sami · SRV Releases: review the ordered list, Confirm and save list, press Start, then scan the SRVs into `12 - Tempory scan\\05 - SRV` in that order.\n3. The print helper renames the scans to the saved SRV names and moves them to `DC Files\\SRV`. When the exact SRV PDF is found, the invoice (or every invoice of the summary note) moves to **With Accounts**.\n4. **NIL / other options** button: NIL = no SRV scan, straight to With Accounts.\n\n**F key = only to skip CEO Approval.** Super Admin presses F on an open invoice that has NOT been through CEO Approval (In Process, Approved, SRV Done, Report, Other Open Invoices) to send it straight to SRV Releases (Wait for SRV PDF) or NIL. In the CEO Approval and Summary Notes tabs F only says \"press Space\".\n\nFixed in patch 392: Space/F on a single CEO Approval invoice used to fail with \"The invoice changed before the Accounts handoff\" (Firebase first answered \"no local copy\" and the save gave up).\n\nRelated: [[CEO Approval]], [[PDF folders and naming]], [[ESN printing]], [[Batch Entry and summary notes]]"
+ },
+ {
   "id": "system-version",
   "title": "System version and patch notes",
   "who": "all",

@@ -3,7 +3,7 @@
 2. Keys: when CEO Approval is done, Space sends it to SRV Releases (single invoice in the CEO Approval tab or a combined Summary Note in the Summary Notes tab, also from the PO search box). It waits for the scanned SRV, then goes to With Accounts. NIL is the "NIL / other options" button.
 3. Summary Notes tab: type the summary note name (or any PO in it) and press Enter: the note opens with all its invoices; Space sends the whole note to SRV Releases together. Single CEO Approval invoices stay in their own tab (a PO that belongs to a summary note tells you to use the Summary Notes tab).
 4. F is only for skipping CEO Approval (In Process, Approved, SRV Done, Report, Other Open Invoices). In the CEO Approval / Summary Notes tabs F now says "press Space".
-IRIS note: ESN printing, Document previews (SRV Releases keys).
+IRIS note: new "SRV Releases" note (INV vs SRV pipeline, Space vs F); ESN printing and PDF folders and naming updated.
 Files: index.html, js/iba-office.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
 
 18.0.0 patch 391 - 08-Dec-2026
