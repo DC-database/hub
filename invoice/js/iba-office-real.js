@@ -255,7 +255,9 @@ M.leather = std({ color: 0x2c3a55, roughness: .7 });
 M.leatherDark = std({ color: 0x3b2a1f, roughness: .5 });
 M.fabric = std({ color: 0x7d7468, roughness: .95 });
 M.fabricBlue = std({ color: 0x2c3a55, roughness: .95 });
-M.glass = new THREE.MeshPhysicalMaterial({ color: 0xd4e6ee, roughness: .04, metalness: 0, transparent: true, opacity: .14, envMapIntensity: 1.6, depthWrite: false, side: THREE.DoubleSide });
+// p399 (martin): room glass looked frosted / blurry too: each 2 cm pane was drawn DoubleSide (4 milky layers, strong sky
+// reflection), and looking into the office you see through several panes. Now one clear face per pane, soft reflection.
+M.glass = new THREE.MeshPhysicalMaterial({ color: 0xd4e6ee, roughness: 0, metalness: 0, transparent: true, opacity: .07, envMapIntensity: .4, specularIntensity: .5, depthWrite: false, side: THREE.FrontSide });
 // p396 (martin): the building's outside window walls = clear glass with a light blue-grey tint (was milky: 4 see-through layers + strong sky
 // reflection). One face only, soft reflection; a low frosted frit strip hides the floor edge like a real curtain wall. Blinds unchanged.
 M.facadeGlass = new THREE.MeshPhysicalMaterial({ color: 0xb9d0da, roughness: 0, metalness: 0, transparent: true, opacity: .06, envMapIntensity: .35, specularIntensity: .5, depthWrite: false, side: THREE.FrontSide });
@@ -3217,7 +3219,7 @@ function applyTod(s) {
   for (const m of towerMat) m.emissiveIntensity = 1.4 * s.night;
   for (const m of screenMats) m.emissiveIntensity = .75 + .4 * s.night;
   if (bloomRef.pass) { bloomRef.pass.enabled = quality === 'high' && s.night > .2; bloomRef.pass.strength = .55 * s.night; }
-  M.glass.opacity = .14 + .1 * s.night; M.facadeGlass.opacity = .06 + .1 * s.night;
+  M.glass.opacity = .07 + .04 * s.night; M.facadeGlass.opacity = .06 + .04 * s.night;
 }
 function setTod(key, instant = false) {
   todKey = key;

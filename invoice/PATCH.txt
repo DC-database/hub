@@ -1,3 +1,8 @@
+18.0.0 patch 399 - 10-Dec-2026
+1. AI Office: the glass walls of the rooms inside were still milky, so looking into the office from outside (through several glass walls) looked blurry. Every glass pane is now one clear layer with a soft reflection, and the glass no longer gets cloudier at night.
+IRIS note: Loft.
+Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 398 - 10-Dec-2026
 1. Summary Note (manual print screen): Current note suggestions now show ONE note per vendor, that vendor's most recent note, newest first. A note just made with SUM in Batch is suggested straight away (it was missing until the active-notes list was read again, up to 2 minutes). Same list in Invoice Entry's Summary note box.
 2. Previous note: the same vendor's 3 newest earlier notes that are already With Accounts (or Paid); notes not yet With Accounts are never offered. The newest is filled in. Checks are kept 2 minutes so the list shows at once the next time (no repeat reads).
