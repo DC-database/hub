@@ -1,7 +1,8 @@
 18.0.0 patch 403 - 10-Dec-2026
 1. AI Office: the low white frosted strip at the bottom of every window wall is removed (on the upper floor it looked like it overlapped the ceiling below). The glass is clear to the floor.
 2. High quality: LED lights, lamp shades and the night glow are softer (they were too bright).
-3. My home: no name labels on the doors any more. Master bedroom bed moved so the door is clear; guest room door moved away from the bed; bot rooms: nightstand moved to the far side so the door is clear.
+3. My home: real house curtains (linen drapes on a rod with round ends). Closed = two full panels with soft folds meeting in the middle; open = each panel pulled to its side and tied back with a tie (narrow at the tie, full at the top, flared at the floor). Home > Close / Open the curtains.
+4. My home: no name labels on the doors any more. Master bedroom bed moved so the door is clear; guest room door moved away from the bed; bot rooms: nightstand moved to the far side so the door is clear.
 IRIS note: Loft office (new).
 Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
 

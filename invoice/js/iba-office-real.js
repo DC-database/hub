@@ -2447,7 +2447,8 @@ function homeSlate() {
   M.homeRock = std({ color: 0x5b5f62, roughness: .95, flatShading: true });
   M.homeLily = std({ color: 0x5f8f3e, roughness: .7, side: THREE.DoubleSide });
   M.homeLinen = std({ color: 0xf1ede6, roughness: 1 });
-  M.homeCurtain = std({ color: 0xcfc6b8, roughness: 1, side: THREE.DoubleSide });
+  M.homeCurtain = std({ color: 0xd8cdb9, roughness: 1, side: THREE.DoubleSide }); // linen drapes
+  M.homeCurtainTie = std({ color: 0x8a6a45, roughness: .8 });
   M.homeStrip = new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffc070, emissiveIntensity: .6 }); // p403: softer
   M.homeDeck = std({ map: M.oakFloor.map, color: 0x9a6a43, roughness: .75 }); worldUV.add(M.homeDeck);
   return M.homeSlate;
@@ -2484,14 +2485,45 @@ function homeBathroom(xf, w, tub) {
   else { xf.at(w - 1.0, 0, 1.6).box(.9, .03, .9, M.white, 0, 0, 0); xf.at(w - 1.45, 0, 1.6).box(.02, 2.0, .9, M.glass, 0, 0, 0); }
 }
 // curtain pair for one window run (local coords on the glass line, inside); scale.x 1 = closed, .14 = open
+// p403 (martin): real house drapes. Closed = two full panels with soft folds meeting in the middle; open = each panel
+// pulled to its side and TIED BACK (narrow waist at the tie, fuller at the top and a flared hem). Rod with finials.
+const CUR_NU = 28, CUR_NV = 14;
 function homeCurtain(a, b, y0, h, side) {
-  const [x0, z0] = homeLocal(...a), [x1, z1] = homeLocal(...b), alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0), L = Math.hypot(x1 - x0, z1 - z0);
-  for (const end of [0, 1]) {
-    const hx = end ? x1 : x0, hz = end ? z1 : z0, half = L / 2;
-    const g = intoGroup(() => { const ry = alongX ? 0 : PI / 2; const f = XY(hx, y0, hz, ry); for (let i = 0; i < 8; i++) f.box(half / 8 + .01, h, .03, M.homeCurtain, (end ? -1 : 1) * (i + .5) * half / 8, .05, side * (i % 2 ? .035 : 0)); f.box(L * .5, .03, .03, M.metalDark, (end ? -1 : 1) * half / 2, h + .06, 0); });
-    const pivot = new THREE.Vector3(hx, y0, hz); g.children.forEach((c) => c.position.sub(pivot)); g.position.copy(pivot);
-    homeCurtains.push({ g, alongX, k: homeCurtainsClosed ? 1 : .14, up: y0 >= LMZ - .05 });
+  const [x0, z0] = homeLocal(...a), [x1] = homeLocal(...b), L = Math.abs(x1 - x0), half = L / 2 - .02;
+  const grp = new THREE.Group(); grp.position.set(Math.min(x0, x1), y0, z0); scene.add(grp);
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(.016, .016, L + .2, 10), M.metalDark); rod.rotation.z = PI / 2; rod.position.set(L / 2, h + .04, 0); grp.add(rod);
+  for (const x of [-.1, L + .1]) { const f = new THREE.Mesh(new THREE.SphereGeometry(.035, 12, 8), M.metalDark); f.position.set(x, h + .04, 0); grp.add(f); }
+  const panels = [];
+  for (const dir of [1, -1]) { // dir 1 = left panel (hangs from the left end), -1 = right panel
+    const geo = new THREE.PlaneGeometry(1, 1, CUR_NU, CUR_NV);
+    const mesh = new THREE.Mesh(geo, M.homeCurtain); mesh.castShadow = true; mesh.receiveShadow = true;
+    mesh.position.x = dir > 0 ? 0 : L; grp.add(mesh);
+    const tie = new THREE.Mesh(new THREE.TorusGeometry(.07, .012, 6, 16), M.homeCurtainTie); tie.rotation.x = PI / 2; grp.add(tie);
+    panels.push({ mesh, geo, dir, tie });
   }
+  const c = { g: grp, panels, half, h, side, k: homeCurtainsClosed ? 0 : 1, drawn: -1, up: y0 >= LMZ - .05 };
+  homeCurtainShape(c); homeCurtains.push(c);
+}
+function homeCurtainShape(c) {
+  const t = THREE.MathUtils.smoothstep(c.k, 0, 1), { half, h, side } = c, tieY = h * .4;
+  const folds = Math.max(4, Math.round(half / .16));
+  for (const p of c.panels) {
+    const pos = p.geo.attributes.position;
+    for (let j = 0; j <= CUR_NV; j++) {
+      const y = h - j / CUR_NV * (h - .03); // row 0 = top
+      // open width: full at the top, pinched at the tie, flared hem
+      const wOpen = y > tieY ? THREE.MathUtils.lerp(.15, .46, Math.pow((y - tieY) / (h - tieY), .75)) : THREE.MathUtils.lerp(.15, .58, Math.pow((tieY - y) / tieY, 1.3));
+      const w = THREE.MathUtils.lerp(half, wOpen, t);
+      const amp = THREE.MathUtils.lerp(.035, .05 + .04 * Math.min(1, Math.abs(y - tieY) / .6), t);
+      for (let i = 0; i <= CUR_NU; i++) {
+        const u = i / CUR_NU, k = j * (CUR_NU + 1) + i;
+        pos.setXYZ(k, p.dir * u * w, y, side * (.06 + amp * (.5 + .5 * Math.sin(u * folds * TAU))));
+      }
+    }
+    pos.needsUpdate = true; p.geo.computeVertexNormals(); p.geo.computeBoundingSphere();
+    p.tie.visible = t > .6; p.tie.position.set(p.mesh.position.x + p.dir * .07, tieY, side * .08);
+  }
+  c.drawn = c.k;
 }
 function homeLamp(x, y, z, k, d = 8) { const l = new THREE.PointLight(0xffc88a, 0, d, 1.6); l.position.set(x, y, z); scene.add(l); roomLamps.push({ l, k }); }
 function buildLoftHome() {
@@ -2637,7 +2669,7 @@ function homeTick(dt) {
     d.open = THREE.MathUtils.damp(d.open, near ? 1 : 0, 6, dt);
     d.leaf.rotation.y = -d.open * 1.45;
   }
-  for (const c of homeCurtains) { c.k = THREE.MathUtils.damp(c.k, homeCurtainsClosed ? 1 : .14, 4, dt); c.g.scale.x = c.k; }
+  for (const c of homeCurtains) { c.k = THREE.MathUtils.damp(c.k, homeCurtainsClosed ? 0 : 1, 3, dt); if (Math.abs(c.k - c.drawn) > .002) homeCurtainShape(c); }
   if (homeGroups.roof) {
     const distance = camera.position.distanceTo(controls.target), inside = homeArea(me);
     homeGroups.roof.visible = walkingView || distance > 62;
