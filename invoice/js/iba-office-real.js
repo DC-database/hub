@@ -3422,9 +3422,13 @@ function followMyAvatar(dt) {
   controls.target.lerp(walkingTarget, blend);
   camera.lookAt(controls.target);
 }
-function canUseWalkingKeys(target) {
+// p400 (martin): W/A/S/D also move your character in Overview (camera-relative, camera stays put). Arrows stay
+// Walking-in only, so they keep scrolling lists in Overview. Never while typing, in a window or in build mode.
+const OVERVIEW_WALK_KEYS = new Set(['w', 'a', 's', 'd']);
+function canUseWalkingKeys(target, key) {
   const office = document.getElementById('iba-office');
-  return walkingView && office && !office.hidden && office.classList.contains('iba-real') &&
+  if (!walkingView && (realBuild || window.ibaBasementBuild?.active || (key && !OVERVIEW_WALK_KEYS.has(key)))) return false;
+  return office && !office.hidden && office.classList.contains('iba-real') &&
     !office.classList.contains('iba-off-monitor-open') && !document.querySelector('dialog[open]') && !office.querySelector('.iba-off-pop:not([hidden])') &&
     !target?.closest?.('input,textarea,select,[contenteditable]');
 }
@@ -3809,6 +3813,7 @@ function stepClickWalk(dt) {
 function stepWalkingKeys(dt) {
   if (!queuedWalkingKey && !walkingKeys.size) return false;
   if (!canUseWalkingKeys(document.activeElement)) { clearWalkingKeys(); return false; }
+  if (!walkingView) for (const k of walkingKeys) if (!OVERVIEW_WALK_KEYS.has(k)) walkingKeys.delete(k); // arrows held from Walking-in
   const me = myRealAvatar(), avatar = me && ACT.get(me)?.p.root;
   if (!avatar?.visible || me.hidden || me.inside === false || me.path?.length) return false;
   const keys = new Set(walkingKeys);
@@ -3819,8 +3824,13 @@ function stepWalkingKeys(dt) {
   if (!forward && !left) return false;
   clickWalk = null;
   interaction = null;
-  walkingHeading ??= avatar.rotation.y;
-  const angle = walkingHeading + walkingYaw + Math.atan2(left, forward);
+  let angle;
+  if (walkingView) {
+    walkingHeading ??= avatar.rotation.y;
+    angle = walkingHeading + walkingYaw + Math.atan2(left, forward);
+  } else { // Overview: W = away from the camera (up the screen), A/D = screen left/right
+    angle = Math.atan2(controls.target.x - camera.position.x, controls.target.z - camera.position.z) + Math.atan2(left, forward);
+  }
   const distance = 2.6 * dt;
   const dx = Math.sin(angle) * distance, dz = Math.cos(angle) * distance;
   if (LOFT) {
@@ -3846,9 +3856,9 @@ function stepWalkingKeys(dt) {
   return false;
 }
 document.addEventListener('keydown', (event) => {
-  if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || !canUseWalkingKeys(event.target)) return;
+  if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
   const key = event.key.toLowerCase();
-  if (!Object.hasOwn(walkingTurns, key)) return;
+  if (!Object.hasOwn(walkingTurns, key) || !canUseWalkingKeys(event.target, key)) return;
   event.preventDefault();
   if (event.repeat) return;
   walkingKeys.add(key);
@@ -4900,12 +4910,27 @@ function updateLoftCutaway(floor) {
     for (const blind of blinds) blind.visible = glass.visible;
   }
 }
+// p400: in Overview the camera stays still while W/A/S/D walk you, until you reach the screen edge; then it slides along.
+const overviewLastMe = new THREE.Vector3(), overviewNdc = new THREE.Vector3(); let overviewHadMe = false;
+function overviewKeepMeInView(moved) {
+  const avatar = !walkingView && moved && !fly && ACT.get(myRealAvatar())?.p.root;
+  if (!avatar?.visible) { overviewHadMe = false; return; }
+  const p = avatar.position;
+  if (overviewHadMe) {
+    overviewNdc.copy(p).project(camera);
+    if (Math.abs(overviewNdc.x) > .72 || Math.abs(overviewNdc.y) > .7) {
+      const dx = p.x - overviewLastMe.x, dz = p.z - overviewLastMe.z;
+      controls.target.x += dx; controls.target.z += dz; camera.position.x += dx; camera.position.z += dz;
+    }
+  }
+  overviewLastMe.copy(p); overviewHadMe = true;
+}
 function frame(t, state) {
   if (quality === 'performance' && last && t - last < 30) return;
   FPS = FPS * .9 + (last && t > last ? 1000 / (t - last) : 0) * .1; G = state; const dt = last ? Math.min(Math.max(0, (t - last) / 1000), .05) : .016; last = t; tAcc += dt;
   if (fly) { fly.k = Math.min(1, fly.k + dt / 1.1); const e = fly.k < .5 ? 4 * fly.k ** 3 : 1 - (-2 * fly.k + 2) ** 3 / 2; controls.target.lerpVectors(fly.t0, fly.t1, e); camera.position.lerpVectors(fly.c0, fly.c1, e); if (fly.k >= 1) fly = null; }
   followApp(); loftWalking = false;
-  const manual = walkingView && stepWalkingKeys(dt);
+  const manual = stepWalkingKeys(dt);
   if (LOFT && !manual) stepLoftTrip(dt);
   stepPeople(dt, manual || (!LOFT && stepClickWalk(dt))); stepCabs(); liveNumbers(tAcc);
   if (arcadeHideMe) { const a = ACT.get(myRealAvatar()); if (a) { a.p.root.visible = false; a.lab.hidden = true; } } // p351: your own body would block the game view
@@ -4969,6 +4994,7 @@ function frame(t, state) {
   if (!LOFT) stepIrwinDisplays(tAcc);
   for (let i = 0; i < people.length; i++) { const p = people[i]; if (p.pose !== 'walk' && p.pose !== 'stand' && p.root.visible && ((Math.floor(tAcc * 10) + i) % 3 === 0)) pose(p, p.pose, tAcc * .6 + i * 1.7); }
   if (robot) stepInformationRobot(tAcc);
+  overviewKeepMeInView(manual);
   if (walkingView) followMyAvatar(dt);
   else if (loftTrip?.privateCamera) {
     const { x, y, z } = loftPosition, { eye, target } = loftTrip.privateCamera;
