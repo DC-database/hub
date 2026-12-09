@@ -227,13 +227,27 @@
         try { return await activeRun; } finally { activeRun = null; }
     }
     function activeKeys() { return active ? new Set(active.map((t) => t.toLowerCase())) : null; }
-    // current note suggestions: this month and last month, newest first
+    // current note suggestions
+    // 18.0.0 patch 398 (martin): ONE suggestion per vendor = that vendor's most recent note,
+    // newest first. Pool = notes active now (For Summary / CEO Approval / In Process) plus
+    // notes made / used in the last 24 h that are not With Accounts / Paid yet (a note just
+    // made in Batch was missing until the 2-minute active list was read again).
     function currentOptions() {
-        if (active) return active.map((t) => ({ t: t, d: dateOf(t) })).sort((a, b) => (b.d - a.d) || a.t.localeCompare(b.t)).map((x) => x.t);
-        const from = recentFrom();
-        const seen = new Set();
-        return knownNames().map((t) => ({ t: t, d: dateOf(t) })).filter((x) => x.d >= from && !seen.has(x.t.toLowerCase()) && seen.add(x.t.toLowerCase()))
-            .sort((a, b) => (b.d - a.d) || a.t.localeCompare(b.t)).map((x) => x.t);
+        const meta = noteMeta();
+        const seen = new Set(), pool = [];
+        const add = (t) => { const s = String(t || '').replace(/\s+/g, ' ').trim(), k = s.toLowerCase(); if (!s || seen.has(k)) return; seen.add(k); const o = noteObj(s, meta); o.used = usedAt(s); pool.push(o); };
+        if (active) {
+            active.forEach(add);
+            const since = Date.now() - 24 * 3600e3;
+            knownNames().forEach((t) => { const m = meta[t.toLowerCase()] || {}; if (!m.done && usedAt(t) >= since) add(t); });
+        } else {
+            const from = recentFrom();
+            knownNames().forEach((t) => { if (dateOf(t) >= from) add(t); });
+        }
+        pool.sort((a, b) => (b.date - a.date) || (b.used - a.used) || a.text.localeCompare(b.text));
+        const out = [];
+        pool.forEach((n) => { if (!out.some((x) => sameVendor(x, n))) out.push(n); });
+        return out.map((x) => x.text);
     }
     // previous note suggestions: same vendor, before the current note, the newest `limit`
     function previousOptions(cur, limit) {

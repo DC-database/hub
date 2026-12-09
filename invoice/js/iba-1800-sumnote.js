@@ -2,9 +2,9 @@
    js/iba-1800-sumnote.js — 18.0.0 patch 105 (martin)
    The Summary note has its own field (invoice.summaryNote); Note = remarks.
    - Summary Note page: own suggestion lists.
-       Current note  = summary notes dated this month or last month (newest first).
-       Previous note = the same vendor's 3 newest notes before the current one;
-                       the newest is filled in for you (you can change it).
+       Current note  = (p398) one per vendor: its most recent active note, newest first.
+       Previous note = the same vendor's 3 newest earlier notes already With Accounts
+                       (or Paid); the newest is filled in for you (you can change it).
      Any older note can still be typed by its full name.
    - Invoice Entry: "Summary note" box with a SUM button
      (status For Summary + "<vendor 16 letters> <dd-Mon-yyyy>"), same as Batch.
@@ -33,6 +33,18 @@
     // Current list = notes active now (For Summary / CEO Approval / In Process), read when the box is used
 
     function withActive(fn) { try { if (SB().refreshActive) SB().refreshActive().then(fn).catch(() => null); } catch (_) {} }
+    // 18.0.0 patch 398: also pick up notes made since the last check (small read: only notes used
+    // since then, at most once a minute) so a note just made in Batch is suggested right away
+    let notesAt = 0;
+    function withFresh(fn) {
+        if (Date.now() - notesAt < 60000 || typeof window.ibaNotesFresh !== 'function') return;
+        notesAt = Date.now();
+        Promise.resolve().then(() => (typeof loadInvoiceNoteIndex === 'function' ? loadInvoiceNoteIndex(false) : null))
+            .then(() => window.ibaNotesFresh()).then(fn).catch(() => null);
+    }
+    // p398: Previous checks kept 2 minutes, so the 3 With Accounts notes show at once next time
+    let checked = new Map(), checkedAt = 0;
+    function checkedMap() { if (Date.now() - checkedAt > 120000) { checked = new Map(); checkedAt = Date.now(); } return checked; }
 
     // ---- Summary Note page ---------------------------------------------------------
     function wireSummaryPage() {
@@ -43,7 +55,7 @@
         cur.setAttribute('list', 'iba-sn-cur-list');
         prev.setAttribute('list', 'iba-sn-prev-list');
         const fillCur = () => fill(cl, currentOptions());
-        const fillCurFresh = () => { fillCur(); withActive(fillCur); };
+        const fillCurFresh = () => { fillCur(); withActive(fillCur); withFresh(fillCur); };
         let previousRequest = 0;
         const autoPrev = async () => {
             const chosen = cur.value.trim(), request = ++previousRequest;
@@ -52,7 +64,7 @@
             fill(pl, []);
             if (canFill) { prev.value = ''; prev.dataset.ibaAuto = ''; }
             try {
-                const options = await SB().verifiedPrevious?.(chosen) || [];
+                const options = await SB().verifiedPrevious?.(chosen, 3, checkedMap()) || [];
                 if (request !== previousRequest || cur.value.trim() !== chosen) return;
                 fill(pl, options);
                 if (canFill && !prev.value) {
@@ -132,7 +144,7 @@
         if (t && t.id === 'im-sumnote-field') fill(list('iba-ie-sum-list'), currentOptions());
     }, true);
     document.addEventListener('focusin', (e) => {
-        if (e.target && e.target.id === 'im-sumnote-field') { fill(list('iba-ie-sum-list'), currentOptions()); withActive(() => fill(list('iba-ie-sum-list'), currentOptions())); }
+        if (e.target && e.target.id === 'im-sumnote-field') { const f = () => fill(list('iba-ie-sum-list'), currentOptions()); f(); withActive(f); withFresh(f); }
     }, true);
 
     (function boot(n) {

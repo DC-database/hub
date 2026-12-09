@@ -1,3 +1,9 @@
+18.0.0 patch 398 - 10-Dec-2026
+1. Summary Note (manual print screen): Current note suggestions now show ONE note per vendor, that vendor's most recent note, newest first. A note just made with SUM in Batch is suggested straight away (it was missing until the active-notes list was read again, up to 2 minutes). Same list in Invoice Entry's Summary note box.
+2. Previous note: the same vendor's 3 newest earlier notes that are already With Accounts (or Paid); notes not yet With Accounts are never offered. The newest is filled in. Checks are kept 2 minutes so the list shows at once the next time (no repeat reads).
+IRIS note: Batch Entry and summary notes.
+Files: index.html, js/iba-1705-snbatch.js, js/iba-1800-sumnote.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 397 - 10-Dec-2026
 1. Settings > Super Admin > Firebase downloads: day picker (date box + arrows) to open any earlier day, and a Print button that prints that day on A4 (total, fail-safe state, each person / PC with their biggest paths, and the paths for all PCs) so the days of a week can be compared on paper.
 IRIS note: Firebase download rules.
