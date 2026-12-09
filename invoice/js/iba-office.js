@@ -2131,7 +2131,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     q('.iba-invtask-help').textContent = helpFor(k);
   }
   function helpFor(k) {
-    const keys = RECEIPT_TABS.includes(k) ? ['Space = confirm to ' + RECEIPT_NEXT[k], 'A = for approval'] : RELEASE_TABS.includes(k) ? ['Space = SRV Releases'] : [];
+    const keys = RECEIPT_TABS.includes(k) ? ['Space = confirm to ' + RECEIPT_NEXT[k], 'A = for approval'] : RELEASE_TABS.includes(k) ? (k === 'summary' ? ['Type the summary note name or a PO in it, Enter, then Space = whole note to SRV Releases'] : ['Space = SRV Releases (single invoices only)']) : [];
     if (TAB_ORDER.includes(k) && !RELEASE_TABS.includes(k)) keys.push(k === 'for accounts' ? 'F = SRV Releases options' : 'F = skip CEO Approval → SRV Releases');
     return [...keys, '↑/↓ = move'].join(' · ');
   }
@@ -2548,7 +2548,9 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     if (!event.isComposing && event.key === ' ' && !event.ctrlKey && !event.metaKey && !event.altKey && RELEASE_TABS.includes(tab) && /^\d+$/.test(query)) {
       event.preventDefault(); if (busy || event.repeat) return;
       const one = groupsFor(tab, norm(query)).filter(group => group.items.some(row => String(row.po) === query));
+      const inNote = !one.length && tab === 'ceo approval' ? groupsFor('summary', norm(query)).find(g => g.items.some(r => String(r.po) === query)) : null;
       if (one.length === 1) releaseNow(one[0], 0, tab);
+      else if (inNote) setNote('PO ' + query + ' is in summary note ' + inNote.note + '. Use the Summary Notes tab to send the whole note together.', 'err');
       else setNote(one.length ? one.length + ' records match. Pick one with ↓ first.' : 'No CEO Approval record found for PO ' + query + '.', 'err');
       return;
     }
@@ -2559,6 +2561,13 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       const one = groupsFor(tab, norm(search.value));
       if (one.length === 1 && !one[0].note) { event.preventDefault(); if (busy || event.repeat) return; if (event.key === ' ') confirmReceipt(one[0],0); else openSendTo(one[0],0); return; }
       if (event.key === ' ') { event.preventDefault(); setNote(one.length ? one.length + ' invoices match. Pick one with ↓ first.' : 'No invoice found for ' + search.value.trim() + '.', 'err'); return; }
+    }
+    // p392 (martin): Summary Notes tab = search by the summary note name (or any PO in it). Enter on exactly one note
+    // opens it with all its invoices; Space then sends the whole note to SRV Releases.
+    if (!event.isComposing && event.key === 'Enter' && tab === 'summary' && query) {
+      const notes = groupsFor('summary', norm(query));
+      if (notes.length === 1) { event.preventDefault(); if (busy) return; select(notes[0]); list.querySelector('button')?.focus();
+        setNote('Summary ' + notes[0].note + ' · ' + notes[0].items.length + ' invoices. Press Space to send them all to SRV Releases.', 'ok'); return; }
     }
     if (event.isComposing || (event.key !== 'Enter' && event.key !== 'ArrowDown')) return;
     event.preventDefault();
