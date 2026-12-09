@@ -1,3 +1,10 @@
+18.0.0 patch 392 - 09-Dec-2026
+1. Fix: F on a single CEO Approval invoice in My Invoice Tasks said "The invoice changed before the Accounts handoff" and saved nothing. Firebase first answers that save with "no local copy" and the save gave up instead of asking the server (same cause as the p390 pull-out fix).
+2. Keys: when CEO Approval is done, Space sends it to SRV Releases (single invoice in the CEO Approval tab or a combined Summary Note in the Summary Notes tab, also from the PO search box). It waits for the scanned SRV, then goes to With Accounts. NIL is the "NIL / other options" button.
+3. F is only for skipping CEO Approval (In Process, Approved, SRV Done, Report, Other Open Invoices). In the CEO Approval / Summary Notes tabs F now says "press Space".
+IRIS note: ESN printing, Document previews (SRV Releases keys).
+Files: index.html, js/iba-office.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 391 - 08-Dec-2026
 1. PO pull-out: after printing, Sami marks each PO Inactive the same way as the manual pull-out list (read the record, save Status Inactive + release date) and reads it back to check. Any PO that stays Active is named in the log, and the list stays open so the next run only marks it (no reprint).
 IRIS note: PO Pull Out.

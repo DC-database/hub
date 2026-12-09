@@ -2032,7 +2032,10 @@ async function saveOfficeAccounts(group, srvName, target) {
       await database.ref().update(paths);
     } else {
       const { path, current, upd } = resolved[0];
+      // p392: Firebase first calls this with null when the record is not in the local copy; returning nothing then
+      // cancelled the save ("The invoice changed before the Accounts handoff"). Return null so Firebase asks the server.
       const result = await database.ref(path).transaction(record => {
+        if (record === null) return null;
         if (record && norm(record.status) === 'ceo approval' && !window.ibaSumNoteOf?.(record) &&
             record.lastUpdated === current.lastUpdated) return { ...record, ...upd };
       });
@@ -2070,6 +2073,7 @@ async function saveOfficeAccounts(group, srvName, target) {
 
 let invoiceTaskWindow;
 const RECEIPT_TABS = ['report', 'approved', 'srv done', 'in process'];
+const RELEASE_TABS = ['ceo approval', 'summary']; // p392 (martin): CEO Approval done -> Space = SRV Releases; F only skips CEO Approval
 const RECEIPT_NEXT = { report: 'In Process', approved: 'In Process', 'srv done': 'In Process', 'in process': 'CEO Approval' }; // p310: what Space saves in each tab // p308 (martin): Report tab, received Report -> In Process (E.Ali)
 function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front screen first
   if (!isSuperNow() || GUEST || root.hidden) return;
@@ -2127,8 +2131,8 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     q('.iba-invtask-help').textContent = helpFor(k);
   }
   function helpFor(k) {
-    const keys = RECEIPT_TABS.includes(k) ? ['Space = confirm to ' + RECEIPT_NEXT[k], 'A = for approval'] : [];
-    if (TAB_ORDER.includes(k)) keys.push('F = SRV Releases options');
+    const keys = RECEIPT_TABS.includes(k) ? ['Space = confirm to ' + RECEIPT_NEXT[k], 'A = for approval'] : RELEASE_TABS.includes(k) ? ['Space = SRV Releases'] : [];
+    if (TAB_ORDER.includes(k) && !RELEASE_TABS.includes(k)) keys.push(k === 'for accounts' ? 'F = SRV Releases options' : 'F = skip CEO Approval → SRV Releases');
     return [...keys, '↑/↓ = move'].join(' · ');
   }
   function canOpenAccounts(group, k) {
@@ -2137,6 +2141,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   }
   function openAccountsShortcut(group, index, k) {
     if (busy) return;
+    if (RELEASE_TABS.includes(k)) { setNote('CEO Approval is done: press Space to send it to SRV Releases. F is only for skipping CEO Approval.', 'err'); return; }
     if (!canOpenAccounts(group, k)) {
       const row = group.items[0];
       const assignee = row?.attention ? ' · assigned to ' + row.attention : '';
@@ -2151,7 +2156,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     controls.forEach((el,i) => el.onkeydown = event => {
       if (event.key === ' ') {
         event.preventDefault();
-        if (!event.repeat) { const k = tabOf(i); useTab(k); if (RECEIPT_TABS.includes(k)) confirmReceipt(found[i],i); else select(found[i]); }
+        if (!event.repeat) { const k = tabOf(i); useTab(k); if (RECEIPT_TABS.includes(k)) confirmReceipt(found[i],i); else if (RELEASE_TABS.includes(k)) releaseNow(found[i],i,k); else select(found[i]); }
       }
       if ((event.key === 'a' || event.key === 'A') && !event.ctrlKey && !event.metaKey && !event.altKey) { // p317 (martin): A = send for approval
         const k = tabOf(i);
@@ -2327,6 +2332,37 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     box.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === sel) { e.preventDefault(); go.click(); } if (e.key === 'Escape' && !busy) { e.preventDefault(); e.stopPropagation(); done(); } });
     action.append(box); sel.focus();
   }
+  async function releaseSave(group, k, nil) { // p392: shared by Space (CEO Approval done) and the F / options pop-up
+    const row = group.items[0];
+    const target = nil ? 'With Accounts' : 'For Accounts';
+    if (RELEASE_TABS.includes(k)) {
+      await saveOfficeAccounts(group, nil ? 'NIL' : invoiceAccountsName(row, group.note), target);
+    } else {
+      const previous = row.status;
+      const saved = await window.ibaAccountsFlow.action(row, nil ? 'nil' : 'wait');
+      Object.assign(row, saved);
+      byStatus[previous] = (byStatus[previous] || []).filter((entry) => entry !== row);
+      (byStatus[target] ||= []).unshift(row);
+      paintSum();
+    }
+    return target;
+  }
+  async function releaseNow(group, index, k) { // p392 (martin): Space on a CEO-approved invoice / summary note = SRV Releases (waits for the scan)
+    if (busy) return;
+    const row = group.items[0];
+    if (!canOpenAccounts(group, k)) { setNote('SRV Releases is unavailable: ' + (row?.status || 'no invoice status') + '.', 'err'); return; }
+    const what = group.note ? 'Summary ' + group.note : 'PO ' + row.po;
+    busy = true; setNote('Sending ' + what + ' to SRV Releases…', 'busy');
+    try {
+      await releaseSave(group, k, false);
+      setNote('✓ ' + what + ' is in SRV Releases. It goes to With Accounts once the scanned SRV is renamed.', 'ok');
+      readyForNextInvoice();
+    } catch (e) {
+      setNote('✗ ' + what + ' not sent: ' + e.message, 'err');
+      if (selection === group) { selection = null; action.replaceChildren(); window.ibaPdfPanel?.close(); undockTools(); tools.replaceChildren(); paper.textContent = 'Select a record to preview.'; }
+      buildList(index);
+    } finally { busy = false; }
+  }
   function showAccountsOptions(group, index, k) {
     if (busy || !canOpenAccounts(group, k) || dialog.querySelector('.iba-srv-release-choice')) return;
     const row = group.items[0];
@@ -2345,18 +2381,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       choices.querySelectorAll('button').forEach((control) => { control.disabled = true; });
       setNote('Saving PO ' + row.po + '…', 'busy');
       try {
-        const target = nil ? 'With Accounts' : 'For Accounts';
-        if (k === 'summary' || k === 'ceo approval') {
-          const name = nil ? 'NIL' : invoiceAccountsName(row, group.note);
-          await saveOfficeAccounts(group, name, target);
-        } else {
-          const previous = row.status;
-          const saved = await window.ibaAccountsFlow.action(row, nil ? 'nil' : 'wait');
-          Object.assign(row, saved);
-          byStatus[previous] = (byStatus[previous] || []).filter((entry) => entry !== row);
-          (byStatus[target] ||= []).unshift(row);
-          paintSum();
-        }
+        const target = await releaseSave(group, k, nil);
         setNote('✓ Saved as ' + (nil ? target : 'SRV Releases'), 'ok');
         savedChoice = true; popup.close(); popup.remove();
         readyForNextInvoice();
@@ -2406,7 +2431,10 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       if (hasPdf(row.srvName)) button(tools,'SRV',() => showFile(row,'SRV'));
       showFile(row,'INV');
     }
-    if (canOpenAccounts(group, tab)) button(action, 'SRV Releases (F)', () => showAccountsOptions(group, 0, tab));
+    if (canOpenAccounts(group, tab) && RELEASE_TABS.includes(tab)) {
+      button(action, 'SRV Releases (Space)', () => releaseNow(group, 0, tab));
+      button(action, 'NIL / other options', () => showAccountsOptions(group, 0, tab));
+    } else if (canOpenAccounts(group, tab)) button(action, (tab === 'for accounts' ? 'SRV Releases (F)' : 'Skip CEO Approval → SRV Releases (F)'), () => showAccountsOptions(group, 0, tab));
     else if (!group.note && window.ibaAccountsFlow?.canSend(row.status)) {
       const owner = document.createElement('p');
       owner.textContent = row.attention ? 'Currently assigned to ' + row.attention + '.' : 'This invoice has no assignee.';
@@ -2517,6 +2545,13 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
         openAccountsShortcut(group, found.indexOf(group), tab); return;
       }
     }
+    if (!event.isComposing && event.key === ' ' && !event.ctrlKey && !event.metaKey && !event.altKey && RELEASE_TABS.includes(tab) && /^\d+$/.test(query)) {
+      event.preventDefault(); if (busy || event.repeat) return;
+      const one = groupsFor(tab, norm(query)).filter(group => group.items.some(row => String(row.po) === query));
+      if (one.length === 1) releaseNow(one[0], 0, tab);
+      else setNote(one.length ? one.length + ' records match. Pick one with ↓ first.' : 'No CEO Approval record found for PO ' + query + '.', 'err');
+      return;
+    }
     // p317: 67428 stayed In Process because Space was pressed in this box (it typed a space). With a PO typed and
     // exactly one invoice found, Space confirms it and A sends it for approval, straight from here.
     if (!event.isComposing && (event.key === ' ' || event.key === 'a' || event.key === 'A') && !event.ctrlKey && !event.metaKey && !event.altKey &&
@@ -2532,6 +2567,11 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     if (firstMatch) firstMatch.focus();
     else if (event.key === 'Enter' && search.value.trim()) { goIris(); irisIn.value = search.value.trim(); irisLook(irisIn.value); }
   };
+  dialog.addEventListener('keydown', event => { // p392: Space with a CEO-approved record selected (preview focused) = SRV Releases
+    if (event.key !== ' ' || event.defaultPrevented || event.isComposing || event.repeat || event.ctrlKey || event.metaKey || event.altKey || !selection || !RELEASE_TABS.includes(tab) ||
+        event.target.closest('input, textarea, select, button, [contenteditable], .iba-srv-release-choice, .iba-invtask-sendto')) return;
+    event.preventDefault(); releaseNow(selection, 0, tab);
+  });
   dialog.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.isComposing || event.repeat || event.key.toLowerCase() !== 'f' || event.ctrlKey || event.metaKey || event.altKey || !selection ||
         event.target.closest('input, textarea, select, [contenteditable], .iba-srv-release-choice, .iba-invtask-sendto')) return;
