@@ -1,3 +1,10 @@
+18.0.0 patch 403 - 10-Dec-2026
+1. AI Office: the low white frosted strip at the bottom of every window wall is removed (on the upper floor it looked like it overlapped the ceiling below). The glass is clear to the floor.
+2. High quality: LED lights, lamp shades and the night glow are softer (they were too bright).
+3. My home: no name labels on the doors any more. Master bedroom bed moved so the door is clear; guest room door moved away from the bed; bot rooms: nightstand moved to the far side so the door is clear.
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 402 - 10-Dec-2026
 1. AI Office (Loft, Super Admin only, private): MY HOME next to the office. New Home button: Walk home (out of the right-side EXIT door, which now really opens, along the garden path), Look at the house, Close / Open the curtains, and Bots at home.
 2. The house: modern two-floor black-frame glass house, slate walls, warm wood ceilings, Japanese garden with koi pond, lily pads, boulders, bonsai and a ring of trees. Ground floor: front door + foyer + stairs, WC, store, living, dining, kitchen with island, bot wing (own bedroom for Rina, Sami, Rafi, Ana + bot bath, charging room, laundry). Upstairs: master bedroom facing the pond + en-suite, guest room, study, bath, gym, family lounge, full-width balcony with sliding doors. Every room has its own walls and a door that opens when you walk up; furniture blocks walking.

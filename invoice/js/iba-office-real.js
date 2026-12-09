@@ -262,7 +262,7 @@ M.glass = new THREE.MeshPhysicalMaterial({ color: 0xd4e6ee, roughness: 0, metaln
 // reflection). One face only, soft reflection; a low frosted frit strip hides the floor edge like a real curtain wall. Blinds unchanged.
 M.facadeGlass = new THREE.MeshPhysicalMaterial({ color: 0xb9d0da, roughness: 0, metalness: 0, transparent: true, opacity: .06, envMapIntensity: .35, specularIntensity: .5, depthWrite: false, side: THREE.FrontSide });
 M.facadeFrit = new THREE.MeshPhysicalMaterial({ color: 0xe8edef, roughness: .75, metalness: 0, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide });
-const FRIT_H = .42; // frosted strip height above each floor (m)
+// p403 (martin): the low frosted strip is gone, the window walls are clear glass to the floor
 M.frame = std({ color: 0x3a3f45, roughness: .35, metalness: .7 });
 M.pot = std({ color: 0x2c2b29, roughness: .6 });
 M.potWhite = std({ color: 0xd8d3ca, roughness: .4 });
@@ -275,7 +275,7 @@ M.binderNavy = std({ color: 0x253349, roughness: .6 });
 M.binderWhite = std({ color: 0xd9d6cf, roughness: .6 });
 M.box = std({ color: 0xb79a72, roughness: .9 });
 M.shade = std({ color: 0xf3e1c0, emissive: 0xffc985, emissiveIntensity: 1.4, roughness: .9, side: THREE.DoubleSide });
-M.led = new THREE.MeshBasicMaterial({ color: 0xffc27a });
+M.led = new THREE.MeshBasicMaterial({ color: 0xb98c58 }); // p403 (martin): LEDs were too bright on High
 M.screenOff = std({ color: 0x0a0b0d, roughness: .2, metalness: .3 });
 M.rug = std({ map: tex(rugC, .4), roughness: 1 });
 M.ceramic = std({ color: 0x2b2826, roughness: .25 });
@@ -1526,12 +1526,11 @@ function buildLoftShell() {
         if (door) { // glass either side, steel portal, transom glass over the opening
           const l = [LOFT_ENTRY_X - .85, LZ1], r = [LOFT_ENTRY_X + .85, LZ1];
           glassSeg(a, l, M.facadeGlass, 0, LMZ, 1.85, .13); glassSeg(r, b, M.facadeGlass, 0, LMZ, 1.85, .13); glassSeg(l, r, M.facadeGlass, 2.45, LMZ, 1.85, .13);
-          for (const [p, q] of [[a, l], [r, b]]) prism(segPoly(p, q, .035), .05, FRIT_H, M.facadeFrit, M.facadeFrit);
           for (const sx of [-1, 1]) lbox(.14, 2.45, .2, M.loftBlack, LOFT_ENTRY_X + sx * .85, 0, LZ1);
           lbox(1.84, .14, .2, M.loftBlack, LOFT_ENTRY_X, 2.38, LZ1); lbox(2.6, .1, 1.5, M.loftBlack, LOFT_ENTRY_X, 2.75, LZ1 + .75); // canopy
           lbox(1.6, .015, 1.2, M.loftBlack, LOFT_ENTRY_X, 0, LZ1 - .7); // mat
-        } else if (wcFloor !== 0) { glassSeg(a, b, M.facadeGlass, 0, LMZ, 1.85, .13); prism(segPoly(a, b, .035), .05, FRIT_H, M.facadeFrit, M.facadeFrit); }
-        if (wcFloor !== LMZ) { glassSeg(a, b, M.facadeGlass, LMZ, LHT, 1.85, .13); prism(segPoly(a, b, .035), LMZ + .05, LMZ + FRIT_H, M.facadeFrit, M.facadeFrit); }
+        } else if (wcFloor !== 0) { glassSeg(a, b, M.facadeGlass, 0, LMZ, 1.85, .13); }
+        if (wcFloor !== LMZ) { glassSeg(a, b, M.facadeGlass, LMZ, LHT, 1.85, .13); }
         if (wcFloor !== null) {
           const left = lerp2(a, b, .5 - .34 / length), right = lerp2(a, b, .5 + .34 / length);
           const ceiling = wcFloor ? LHT : LMZ;
@@ -2449,7 +2448,7 @@ function homeSlate() {
   M.homeLily = std({ color: 0x5f8f3e, roughness: .7, side: THREE.DoubleSide });
   M.homeLinen = std({ color: 0xf1ede6, roughness: 1 });
   M.homeCurtain = std({ color: 0xcfc6b8, roughness: 1, side: THREE.DoubleSide });
-  M.homeStrip = new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffc070, emissiveIntensity: 1.6 });
+  M.homeStrip = new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffc070, emissiveIntensity: .6 }); // p403: softer
   M.homeDeck = std({ map: M.oakFloor.map, color: 0x9a6a43, roughness: .75 }); worldUV.add(M.homeDeck);
   return M.homeSlate;
 }
@@ -2529,7 +2528,7 @@ function buildLoftHome() {
     lbox(4, .02, 4.6, M.stone, HOX - 5, .012, HOZ + 2.7); // foyer stone
     homeWall([-7.15, -5.15], [19.15, -5.15], 0, FH, M.homeSlate, .3); homeWall([-7.15, -5], [-7.15, 5], 0, FH, M.homeSlate, .3); homeWall([19.15, -5], [19.15, 5], 0, FH, M.homeSlate, .3);
     homeWall([-7.3, 5.15], [-3, 5.15], 0, FH, M.homeSlate, .3, [{ at: -4.9, w: 1.3, h: 2.6, mat: M.loftBlack }]);
-    for (const [a, b] of [[-3, 7], [7, 10], [10, 13], [13, 16], [16, 19]]) { const [x0, z0] = homeLocal(a, 5.15), [x1] = homeLocal(b, 5.15); glassSeg([x0, z0], [x1, z0], M.facadeGlass, 0, FH, 1.7, .12); loftWalls.push({ a: [x0, z0], b: [x1, z0], level: 0 }); prism(segPoly([x0, z0], [x1, z0], .035), .05, .42, M.facadeFrit, M.facadeFrit); }
+    for (const [a, b] of [[-3, 7], [7, 10], [10, 13], [13, 16], [16, 19]]) { const [x0, z0] = homeLocal(a, 5.15), [x1] = homeLocal(b, 5.15); glassSeg([x0, z0], [x1, z0], M.facadeGlass, 0, FH, 1.7, .12); loftWalls.push({ a: [x0, z0], b: [x1, z0], level: 0 }); }
     // stairs (foyer, rising to the back) + walls round the WC / store
     for (let i = 0; i < 20; i++) lbox(1.1, .07, .29, M.oakFloor, HOX - 6.4, (i + 1) * U / 20 - .07, HOZ + 3.6 - (i + .5) * 5.6 / 20);
     { const ln = Math.hypot(5.6, U); new Xf().at(HOX - 5.82, U / 2 - .1, HOZ + .8).rot(Math.atan2(U, 5.6), 0, 0).box(.05, .28, ln, M.loftBlack); new Xf().at(HOX - 5.82, U / 2 + .55, HOZ + .8).rot(Math.atan2(U, 5.6), 0, 0).box(.02, .9, ln, M.glass); }
@@ -2539,8 +2538,7 @@ function buildLoftHome() {
     homeWall([-3, -5], [-3, .4], 0, FH, M.loftWall, .14, [{ at: -3.9, w: .85 }]);
     homeWall([-5.75, -2.6], [-3, -2.6], 0, FH, M.loftWall);
     homeWall([-3, .4], [-3, 5], 0, FH, M.loftWall, .14, [{ at: 2.6, w: 1.7, open: true }]);
-    plaque('WC', HOX - 4.4, 2.45, HOZ + .48, 0, .5); plaque('Store', HOX - 2.92, 2.45, HOZ - 3.9, PI / 2, .6);
-    homeBathroom(HG(-4.9, -2.3), 2.6, false);
+        homeBathroom(HG(-4.9, -2.3), 2.6, false);
     shelf(HG(-4.4, -4.75), 1.6, 2.0, .38);
     // foyer: shoe cabinet, mirror, plant
     { const f = HG(-3.4, 3.4, -PI / 2); loftObstacle(f, 1.4, .45); f.box(1.4, .85, .4, M.walnut, 0, 0, 0, .01); f.box(.8, 1.0, .02, M.chrome, 0, 1.25, -.19); } plant(HG(-3.5, 4.6), 1.2);
@@ -2550,23 +2548,20 @@ function buildLoftHome() {
     homeDining(); homeKitchen();
     // passage to the bot wing + wing walls (corridor z -1.6..-0.4, bot rooms in front, bot bath / charging / laundry at the back)
     homeWall([7, -5], [7, 5], 0, FH, M.loftWall, .14, [{ at: -1.0, w: 1.2, open: true }]);
-    plaque('Bot wing', HOX + 6.92, 2.45, HOZ - 1.0, -PI / 2, .9);
-    const BOT_ROOMS = [['Rina', 8.5, 0xe8a0b4], ['Sami', 11.5, 0x7fb0e0], ['Rafi', 14.5, 0x9ccf8a], ['Ana', 17.5, 0xe6c27a]];
+        const BOT_ROOMS = [['Rina', 8.5, 0xe8a0b4], ['Sami', 11.5, 0x7fb0e0], ['Rafi', 14.5, 0x9ccf8a], ['Ana', 17.5, 0xe6c27a]];
     homeWall([7, -.4], [19, -.4], 0, FH, M.loftWall, .14, BOT_ROOMS.map(([, cx]) => ({ at: cx - .8, w: .85 })));
     for (const x of [10, 13, 16]) homeWall([x, -.4], [x, 5], 0, FH, M.loftWall);
     homeWall([7, -1.6], [19, -1.6], 0, FH, M.loftWall, .14, [{ at: 9, w: .85 }, { at: 13, w: .85 }, { at: 17, w: .85 }]);
     for (const x of [11, 15]) homeWall([x, -5], [x, -1.6], 0, FH, M.loftWall);
     for (const [n, cx, col] of BOT_ROOMS) {
-      plaque(n, HOX + cx - .8, 2.45, HOZ - .32, 0, .6);
-      rug(HG(cx - .1, 2.3), 1.8, 1.6);
-      homeBed(HG(cx + .6, .75), 1.0, col, 1); homeBeds[n] = { x: HOX + cx + .6, z: HOZ + 1.6, y: .7, ry: 0 }; // head at the back wall, feet to the window
-      homeNight(HG(cx - .25, .05));
+            rug(HG(cx - .1, 2.3), 1.8, 1.6);
+      homeBed(HG(cx + .45, .75), 1.0, col, 1); homeBeds[n] = { x: HOX + cx + .45, z: HOZ + 1.6, y: .7, ry: 0 }; // head at the back wall, feet to the window
+      homeNight(HG(cx + 1.22, .05)); // p403: nightstand off the door side
       homeWardrobe(HG(cx - 1.2, 3.2, PI / 2), 1.0);
-      tvUnit(HG(cx + .6, 4.4, PI), 1.0);
+      tvUnit(HG(cx + .45, 4.4, PI), 1.0);
       X(HOX + cx - .75, HOZ + 1.4).cyl(.3, .32, .05, M.homeStrip, 0, 0, 0, 24); // charging pad
     }
-    plaque('Bot bath', HOX + 9, 2.45, HOZ - 1.52, 0, .7); plaque('Charging', HOX + 13, 2.45, HOZ - 1.52, 0, .8); plaque('Laundry', HOX + 15 + 2, 2.45, HOZ - 1.52, 0, .7);
-    homeBathroom(HG(8.2, -4.6), 2.7, false);
+        homeBathroom(HG(8.2, -4.6), 2.7, false);
     for (let i = 0; i < 4; i++) X(HOX + 11.8 + i * .8, HOZ - 4.2).cyl(.3, .32, .05, M.homeStrip, 0, 0, 0, 24);
     tvUnit(HG(13, -4.75), 1.6);
     { const l = HG(17, -4.6); loftObstacle(l, 3.6, .65); l.box(.65, .85, .6, M.white, -1.4, 0, 0, .02); l.box(.65, .85, .6, M.white, -.7, 0, 0, .02); l.box(1.9, .9, .6, M.white, .75, 0, 0, .01); l.box(1.94, .05, .64, M.marble, .75, .9, 0); }
@@ -2596,19 +2591,17 @@ function buildLoftHome() {
     { const [x0, z0] = homeLocal(-10, 8.15), [x1] = homeLocal(10, 8.15); prism(segPoly([x0, z0], [x1, z0], .03), U, U + 1.05, M.glass, M.glass); prism(segPoly([x0, z0], [x1, z0], .07), U + 1.05, U + 1.1, M.loftBlack, M.loftBlack); loftWalls.push({ a: [x0, z0], b: [x1, z0], level: 1 });
       for (const sx of [-10, 10]) { const [x, za] = homeLocal(sx, 6), [, zb] = homeLocal(sx, 8.15); prism(segPoly([x, za], [x, zb], .03), U, U + 1.05, M.glass, M.glass); loftWalls.push({ a: [x, za], b: [x, zb], level: 1 }); } }
     // inner walls: corridor z -2.0..-0.6 from the landing to the east glass; master suite (x 1..10), guest (-4..1)
-    homeWall([-4, -.6], [10, -.6], U, UH, M.loftWall, .14, [{ at: -2.5, w: .9 }, { at: 2.5, w: 1.0 }]);
+    homeWall([-4, -.6], [10, -.6], U, UH, M.loftWall, .14, [{ at: -3.35, w: .85 }, { at: 2.3, w: 1.0 }]);
     homeWall([-4, -.6], [-4, 6], U, UH, M.loftWall); homeWall([1, -.6], [1, 6], U, UH, M.loftWall); homeWall([-4, -5.5], [-4, -2.0], U, UH, M.loftWall);
     homeWall([-4, -2.0], [10, -2.0], U, UH, M.loftWall, .14, [{ at: -1.7, w: .85 }, { at: 2.2, w: .85 }, { at: 7, w: .9 }]);
     homeWall([.5, -5.5], [.5, -2.0], U, UH, M.loftWall); homeWall([4, -5.5], [4, -2.0], U, UH, M.loftWall);
     homeWall([7, -.6], [7, 2.4], U, UH, M.loftWall, .14, [{ at: .9, w: .85 }]); homeWall([7, 2.4], [10, 2.4], U, UH, M.loftWall); // en-suite, door from the bedroom
-    plaque('Master bedroom', HOX + 2.5, U + 2.45, HOZ - .68, PI, 1.3); plaque('Guest room', HOX - 2.5, U + 2.45, HOZ - .68, PI, 1.0);
-    plaque('Gym', HOX - 1.7, U + 2.45, HOZ - 1.92, 0, .5); plaque('Bath', HOX + 2.2, U + 2.45, HOZ - 1.92, 0, .5); plaque('Study', HOX + 7, U + 2.45, HOZ - 1.92, 0, .6);
-    // master bedroom: king bed facing the window over the pond, sitting area at the glass, wardrobe, en-suite
-    rug(HU(4.2, 1.9), 3.6, 3.0); homeBed(HU(4.2, .65), 2.0, 0x55606a, 3); homeNight(HU(2.85, -.25)); homeNight(HU(5.55, -.25));
+            // master bedroom: king bed facing the window over the pond, sitting area at the glass, wardrobe, en-suite
+    rug(HU(4.7, 1.9), 3.6, 3.0); homeBed(HU(4.7, .65), 2.0, 0x55606a, 3); homeNight(HU(3.35, -.25)); homeNight(HU(6.05, -.25)); // p403: bed clear of the door
     homeWardrobe(HU(1.35, 2.2, PI / 2), 2.4); armchair(HU(3.0, 4.9, .5)); armchair(HU(5.4, 4.9, -.5), M.leather); coffeeTable(HU(4.2, 5.2), true, .32); plant(HU(9.4, 5.4), 1.3);
     tvUnit(HU(8.6, 3.9, -PI / 2), 1.4);
     { const e = HU(0, 0); e.box(1.2, .12, .45, M.marble, 7.9, .8, -.32); e.box(.8, .7, .02, M.chrome, 7.9, 1.2, -.52); const wc = HU(9.5, -.15); loftObstacle(wc, .45, .65); wc.box(.4, .42, .6, M.white, 0, 0, 0, .1); wc.box(.42, .5, .16, M.white, 0, 0, -.28, .04);
-      const b = HU(9.0, 1.85); loftObstacle(b, 1.7, .8); b.box(1.7, .55, .8, M.white, 0, 0, 0, .1); b.box(1.5, .02, .6, M.homeWater, 0, .5, 0); plaque('En-suite', HOX + 6.92, U + 2.45, HOZ + .9, -PI / 2, .7); }
+      const b = HU(9.0, 1.85); loftObstacle(b, 1.7, .8); b.box(1.7, .55, .8, M.white, 0, 0, 0, .1); b.box(1.5, .02, .6, M.homeWater, 0, .5, 0); }
     // guest room
     rug(HU(-1.5, 2.4), 2.6, 2.2); homeBed(HU(-1.5, .9), 1.5, 0xb9aa94, 2); homeNight(HU(-2.65, -.15)); homeNight(HU(-.35, -.15)); homeWardrobe(HU(-3.65, 3.4, PI / 2), 1.8); armchair(HU(.2, 5.1, PI + .6));
     // gym / bath / study (back)
@@ -3519,10 +3512,10 @@ function applyTod(s) {
   scene.fog.color.copy(s.fog);
   const g = skyCnv.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#' + s.top.getHexString()); gr.addColorStop(.6, '#' + s.bot.getHexString()); gr.addColorStop(1, '#' + s.fog.getHexString()); g.fillStyle = gr; g.fillRect(0, 0, 16, 256); skyTex.needsUpdate = true;
   for (const r of roomLamps) r.l.intensity = r.k * s.night;
-  M.shade.emissiveIntensity = .4 + 2.4 * s.night;
+  M.shade.emissiveIntensity = .3 + 1.1 * s.night; // p403: softer lamps (was .4 + 2.4)
   for (const m of towerMat) m.emissiveIntensity = 1.4 * s.night;
   for (const m of screenMats) m.emissiveIntensity = .75 + .4 * s.night;
-  if (bloomRef.pass) { bloomRef.pass.enabled = quality === 'high' && s.night > .2; bloomRef.pass.strength = .55 * s.night; }
+  if (bloomRef.pass) { bloomRef.pass.enabled = quality === 'high' && s.night > .2; bloomRef.pass.strength = .3 * s.night; } // p403: less glow (was .55)
   M.glass.opacity = .07 + .04 * s.night; M.facadeGlass.opacity = .06 + .04 * s.night;
 }
 function setTod(key, instant = false) {
