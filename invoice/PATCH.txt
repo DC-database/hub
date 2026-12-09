@@ -1,3 +1,8 @@
+18.0.0 patch 397 - 10-Dec-2026
+1. Settings > Super Admin > Firebase downloads: day picker (date box + arrows) to open any earlier day, and a Print button that prints that day on A4 (total, fail-safe state, each person / PC with their biggest paths, and the paths for all PCs) so the days of a week can be compared on paper.
+IRIS note: Firebase download rules.
+Files: index.html, js/iba-dl-guard.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 396 - 10-Dec-2026
 1. AI Office (Loft and Realistic): the outside window walls are clear glass now, with a light blue-grey tint (they looked frosted / milky). A low frosted strip runs along the bottom of each floor's windows, like a real office curtain wall. Blinds unchanged.
 IRIS note: Loft.

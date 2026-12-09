@@ -188,43 +188,81 @@
 
     // ---- the window (Settings > Super Admin > Firebase downloads) ----
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-    function openWin() {
+    function shiftDay(day, n) { var t = Date.parse(day + 'T12:00:00Z'); if (!t) return day; return new Date(t + n * 864e5).toISOString().slice(0, 10); }
+    function niceDay(day) { var t = Date.parse(day + 'T12:00:00Z'); if (!t) return day; return new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }); }
+    // p397 (martin): pick any day (saved per day) and print it on A4 to compare the days of a week
+    function dayData(day) {
+        var d = mainDb();
+        return Promise.all([oOnce.call(d.ref('system_settings/dl_meter/' + day), 'value'), oOnce.call(d.ref('system_settings/dl_guard/' + day), 'value')]).then(function (r) {
+            count('system_settings/dl_meter', false, sizeOf(r[0]));
+            var v = r[0].val() || {}, g = r[1].val() || {};
+            var rows = Object.keys(v).map(function (k) { return v[k]; }).filter(Boolean).sort(function (a, b) { return (b.total || 0) - (a.total || 0); });
+            var sum = rows.reduce(function (n, x) { return n + (Number(x.total) || 0); }, 0);
+            var paths = {}, pn = {};
+            rows.forEach(function (x) { Object.keys(x.top || {}).forEach(function (p) { paths[p] = (paths[p] || 0) + (Number(x.top[p].b) || 0); pn[p] = (pn[p] || 0) + (Number(x.top[p].n) || 0); }); });
+            var pl = Object.keys(paths).sort(function (a, b) { return paths[b] - paths[a]; }).slice(0, 15);
+            return { day: day, rows: rows, sum: sum, paths: paths, pn: pn, pl: pl, paused: !!g.paused && !g.resumed, tripped: !!g.paused, guard: g };
+        });
+    }
+    function topOf(x) { var t = Object.keys(x.top || {}).sort(function (a, b) { return x.top[b].b - x.top[a].b; }); return t; }
+    function tablesHtml(D, th, td) {
+        return '<table style="width:100%;border-collapse:collapse;margin-bottom:16px"><tr><th ' + th + '>Person</th><th ' + th + '>PC</th><th ' + th + '>Downloaded</th><th ' + th + '>Biggest paths</th></tr>' +
+            D.rows.map(function (x) { var t = topOf(x).slice(0, 3); return '<tr><td ' + td + '>' + esc(x.name) + (x.paused ? ' (paused)' : '') + '</td><td ' + td + '>' + esc(x.pc) + '</td><td ' + td + '><b>' + fmt(x.total) + '</b></td><td ' + td + '>' + t.map(function (p) { return esc(p) + ' · ' + fmt(x.top[p].b) + ' (' + x.top[p].n + 'x)'; }).join('<br>') + '</td></tr>'; }).join('') +
+            (D.rows.length ? '' : '<tr><td ' + td + ' colspan="4">No reports for this day.</td></tr>') + '</table>' +
+            '<b>By path (all PCs)</b><table style="width:100%;border-collapse:collapse;margin-top:6px"><tr><th ' + th + '>Path</th><th ' + th + '>Downloaded</th><th ' + th + '>Reads</th></tr>' +
+            D.pl.map(function (p) { return '<tr><td ' + td + '>' + esc(p) + '</td><td ' + td + '>' + fmt(D.paths[p]) + '</td><td ' + td + '>' + (D.pn[p] || 0) + '</td></tr>'; }).join('') + '</table>';
+    }
+    function printDay(D) {
+        var th = 'style="text-align:left;padding:5px 7px;border-bottom:1.5px solid #333;font-size:11pt"', td = 'style="padding:5px 7px;border-bottom:1px solid #bbb;font-size:10.5pt;vertical-align:top"';
+        var html = '<!doctype html><html><head><meta charset="utf-8"><title>Firebase downloads ' + esc(D.day) + '</title><style>@page{size:A4 portrait;margin:12mm}body{font-family:system-ui,Segoe UI,sans-serif;color:#111}h1{font-size:16pt;margin:0 0 4px}p{margin:2px 0 8px;font-size:10.5pt}</style></head><body>' +
+            '<h1>Main database (ibainvoice-3ea51) downloads · ' + esc(niceDay(D.day)) + '</h1>' +
+            '<p>All PCs together: <b>' + fmt(D.sum) + '</b> (daily fail-safe ' + fmt(GLOBAL_CAP) + '). Fail-safe: ' + (D.tripped ? 'TRIPPED' + (D.guard.resumed ? ', resumed by Super Admin' : '') : 'not tripped') + '. Printed ' + esc(new Date().toLocaleString('en-GB')) + '.</p>' +
+            '<p style="color:#555;font-size:9pt">Measured in each browser and reported every 10 minutes: close to, not exactly, the Firebase console figure.</p>' +
+            tablesHtml(D, th, td) + '</body></html>';
+        var f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
+        document.body.appendChild(f);
+        var doc = f.contentWindow.document; doc.open(); doc.write(html); doc.close();
+        setTimeout(function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (_) {} setTimeout(function () { f.remove(); }, 60000); }, 300);
+    }
+    function openWin(day) {
         var d = mainDb(); if (!d) return;
-        report();
+        var today = qatarDay(); day = (typeof day === 'string' && /^\d{4}-\d\d-\d\d$/.test(day)) ? day : today;
+        if (day > today) day = today;
+        if (day === today) report();
         var host = document.getElementById('iba-dl-win'); if (host) host.remove();
         host = document.createElement('div'); host.id = 'iba-dl-win';
         host.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center';
         var box = document.createElement('div');
-        box.style.cssText = 'width:min(820px,94vw);max-height:86vh;overflow:auto;background:rgba(11,19,29,.96);color:#e9eef3;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:20px 22px;font:14px/1.45 system-ui,sans-serif';
+        box.style.cssText = 'width:min(860px,94vw);max-height:88vh;overflow:auto;background:rgba(11,19,29,.96);color:#e9eef3;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:20px 22px;font:14px/1.45 system-ui,sans-serif';
         host.appendChild(box); document.body.appendChild(host);
+        var btn = 'style="all:unset;cursor:pointer;padding:5px 11px;border-radius:8px;background:rgba(255,255,255,.08)"';
+        box.innerHTML = '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:18px;margin-right:auto">Main database downloads</b>' +
+            '<button data-dl-prev ' + btn + ' title="Day before">&#9664;</button><input data-dl-day type="date" value="' + esc(day) + '" max="' + esc(today) + '" style="background:#0e1822;color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:4px 8px;color-scheme:dark">' +
+            '<button data-dl-next ' + btn + ' title="Next day"' + (day >= today ? ' disabled' : '') + '>&#9654;</button><button data-dl-print ' + btn + '>Print</button><button data-dl-x ' + btn + '>Close</button></div><div data-dl-body style="margin-top:10px;color:#9fb0bf">Reading ' + esc(niceDay(day)) + '…</div>';
         host.addEventListener('click', function (e) { if (e.target === host || (e.target.closest && e.target.closest('[data-dl-x]'))) host.remove(); });
-        box.innerHTML = '<div style="color:#9fb0bf">Reading today\'s report…</div>';
-        var day = qatarDay();
-        Promise.all([oOnce.call(d.ref('system_settings/dl_meter/' + day), 'value'), oOnce.call(d.ref('system_settings/dl_guard/' + day), 'value')]).then(function (r) {
-            var v = r[0].val() || {}, g = r[1].val() || {};
-            var rows = Object.keys(v).map(function (k) { return v[k]; }).filter(Boolean).sort(function (a, b) { return (b.total || 0) - (a.total || 0); });
-            var sum = rows.reduce(function (n, x) { return n + (Number(x.total) || 0); }, 0);
-            var paths = {}; rows.forEach(function (x) { Object.keys(x.top || {}).forEach(function (p) { paths[p] = (paths[p] || 0) + (Number(x.top[p].b) || 0); }); });
-            var pl = Object.keys(paths).sort(function (a, b) { return paths[b] - paths[a]; }).slice(0, 12);
-            var paused = !!g.paused && !g.resumed;
-            var th = 'style="text-align:left;padding:6px 8px;color:#E3C98A;font-weight:600;border-bottom:1px solid rgba(255,255,255,.12)"', td = 'style="padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.06)"';
-            box.innerHTML = '<div style="display:flex;align-items:center;gap:12px"><b style="font-size:18px">Main database downloads today (' + esc(day) + ')</b><button data-dl-x style="margin-left:auto;all:unset;cursor:pointer;padding:4px 10px;border-radius:8px;background:rgba(255,255,255,.08)">Close</button></div>' +
-                '<p style="margin:8px 0 4px">All PCs together: <b>' + fmt(sum) + '</b> of the ' + fmt(GLOBAL_CAP) + ' daily fail-safe. This PC: <b>' + fmt(M.total) + '</b>.</p>' +
-                '<p style="margin:0 0 12px;color:' + (paused ? '#ff9a9d' : '#8fe0b0') + '">' + (paused ? 'Fail-safe ON: background reads are paused on every PC until tomorrow. <button data-dl-resume style="all:unset;cursor:pointer;margin-left:8px;padding:3px 10px;border-radius:8px;background:rgba(235,216,168,.2);color:#EBD8A8">Resume for today</button>' : 'Fail-safe off: background reads run normally.') + '</p>' +
-                '<p style="margin:0 0 12px;color:#9fb0bf;font-size:12.5px">Measured in each browser (size of the data read) and reported every 10 minutes, so it is close to, not exactly, the Firebase console figure. Browsers still on an older page are not counted.</p>' +
-                '<table style="width:100%;border-collapse:collapse;margin-bottom:16px"><tr><th ' + th + '>Person</th><th ' + th + '>PC</th><th ' + th + '>Today</th><th ' + th + '>Biggest path</th></tr>' +
-                rows.map(function (x) { var t = Object.keys(x.top || {}).sort(function (a, b) { return x.top[b].b - x.top[a].b; })[0]; return '<tr><td ' + td + '>' + esc(x.name) + (x.paused ? ' <span style="color:#ff9a9d">(paused)</span>' : '') + '</td><td ' + td + '>' + esc(x.pc) + '</td><td ' + td + '>' + fmt(x.total) + '</td><td ' + td + '>' + (t ? esc(t) + ' · ' + fmt(x.top[t].b) + ' (' + x.top[t].n + 'x)' : '') + '</td></tr>'; }).join('') +
-                (rows.length ? '' : '<tr><td ' + td + ' colspan="4">No reports yet today.</td></tr>') + '</table>' +
-                '<b>By path (all PCs)</b><table style="width:100%;border-collapse:collapse;margin-top:6px">' + pl.map(function (p) { return '<tr><td ' + td + '>' + esc(p) + '</td><td ' + td + '>' + fmt(paths[p]) + '</td></tr>'; }).join('') + '</table>';
-            var rb = box.querySelector('[data-dl-resume]');
-            if (rb) rb.addEventListener('click', function () { d.ref('system_settings/dl_guard/' + day).update({ resumed: true, resumedAt: firebase.database.ServerValue.TIMESTAMP }).then(openWin).catch(function () {}); });
-        }).catch(function (e) { box.innerHTML = 'Could not read the report: ' + esc(e && e.message); });
+        box.querySelector('[data-dl-prev]').addEventListener('click', function () { openWin(shiftDay(day, -1)); });
+        box.querySelector('[data-dl-next]').addEventListener('click', function () { if (day < today) openWin(shiftDay(day, 1)); });
+        box.querySelector('[data-dl-day]').addEventListener('change', function (e) { if (e.target.value) openWin(e.target.value); });
+        var body = box.querySelector('[data-dl-body]'), data = null;
+        box.querySelector('[data-dl-print]').addEventListener('click', function () { if (data) printDay(data); });
+        dayData(day).then(function (D) {
+            data = D;
+            var th = 'style="text-align:left;padding:6px 8px;color:#E3C98A;font-weight:600;border-bottom:1px solid rgba(255,255,255,.12)"', td = 'style="padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.06);vertical-align:top;color:#e9eef3;background:transparent"';
+            var isToday = day === today;
+            body.style.color = '#e9eef3';
+            body.innerHTML = '<p style="margin:4px 0">' + esc(niceDay(day)) + ' · all PCs together: <b>' + fmt(D.sum) + '</b> of the ' + fmt(GLOBAL_CAP) + ' daily fail-safe' + (isToday ? '. This PC: <b>' + fmt(M.total) + '</b>.' : '.') + '</p>' +
+                '<p style="margin:0 0 12px;color:' + (D.paused ? '#ff9a9d' : '#8fe0b0') + '">' + (D.paused ? 'Fail-safe ON: background reads paused on every PC' + (isToday ? ' until tomorrow. <button data-dl-resume style="all:unset;cursor:pointer;margin-left:8px;padding:3px 10px;border-radius:8px;background:rgba(235,216,168,.2);color:#EBD8A8">Resume for today</button>' : '.') : (D.tripped ? 'Fail-safe tripped, then resumed by the Super Admin.' : 'Fail-safe off: background reads ran normally.')) + '</p>' +
+                '<p style="margin:0 0 12px;color:#9fb0bf;font-size:12.5px">Measured in each browser (size of the data read) and reported every 10 minutes: close to, not exactly, the Firebase console figure. Browsers still on an older page are not counted.</p>' +
+                tablesHtml(D, th, td);
+            var rb = body.querySelector('[data-dl-resume]');
+            if (rb) rb.addEventListener('click', function () { d.ref('system_settings/dl_guard/' + day).update({ resumed: true, resumedAt: firebase.database.ServerValue.TIMESTAMP }).then(function () { openWin(day); }).catch(function () {}); });
+        }).catch(function (e) { body.textContent = 'Could not read the report: ' + ((e && e.message) || e); });
     }
 
     window.ibaDlMeter = {
         today: function () { return { day: M.day, total: M.total, paths: Object.assign({}, M.paths), n: Object.assign({}, M.n), paused: M.paused, globalPaused: globalPaused }; },
         fmt: fmt,
-        open: openWin,
+        open: function (day) { openWin(day); },
         // background (timed / automatic) reads ask this first; what a person clicks never does
         backgroundOk: function () { if (M.day !== qatarDay()) M = load(); return !M.paused && !globalPaused; }
     };
