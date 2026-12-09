@@ -1430,7 +1430,7 @@ PO #,Class Description
 26439,Site Consumables
 26440,HSE
 26441,Site Consumables
-26442,0
+26442,
 26443,Water Supply
 26444,Granite & Marble
 26445,Switchgear
@@ -41198,6 +41198,7 @@ PO #,Class Description
 67246,Finishing
 67247,HSE
 67248,Refreshments
+67249,Swimming Pool
 67250,Parts
 67251,Parts
 67252,Administrative Fees
@@ -41211,6 +41212,7 @@ PO #,Class Description
 67260,Site Consumables
 67261,Finishing Sundries
 67262,Vehicle & Equipment
+67263,Swimming Pool
 67264,Other Expenses
 67265,Fees
 67266,
@@ -41388,7 +41390,7 @@ PO #,Class Description
 67438,Epoxy
 67439,Metal Works
 67440,Painting
-67441,Reinforcement Sundries
+67441,Parts
 67442,MEP
 67443,Light Fittings
 67444,HSE
@@ -41418,6 +41420,219 @@ PO #,Class Description
 67469,Diesel & Petrol
 67470,Refreshments
 67471,Finishing Sundries
-67472,
 67473,HSE
 67474,Parts
+67475,Immigration Fees
+67476,Fees
+67477,Electrical Sundries
+67478,Electrical Sundries
+67479,Façade
+67480,Site Consumables
+67481,Charge
+67482,Plaster Work Sundries
+67483,Waterproofing
+67484,Plaster Work Sundries
+67485,Formwork
+67486,Granite & Marble
+67487,Consumables
+67488,Site Consumables
+67489,Paint Material
+67490,Site Consumables
+67491,Charge
+67492,Formwork
+67493,Reinforcement Sundries
+67494,Tyres
+67495,Charge
+67496,Office Consumables
+67497,Site Consumables
+67498,Site Consumables
+67499,Vehicle & Equipment
+67500,Parts
+67501,Granite & Marble
+67502,Painting Sundries
+67503,Façade
+67504,Electrical Sundries
+67505,Painting Sundries
+67506,Refreshments
+67507,Concrete
+67508,Refreshments
+67509,Parts
+67510,Ceramic & Porcelain
+67511,Finishing Sundries
+67512,Tyres
+67513,Diesel & Petrol
+67514,Ceramic & Porcelain
+67515,Charge
+67516,Parts
+67517,Site Consumables
+67518,Finishing
+67519,Metal Works Sundries
+67520,Site Consumables
+67521,Ceramic & Porcelain
+67522,Parts
+67523,Ceramic & Porcelain
+67524,Ceramic & Porcelain
+67525,Tiling Work
+67526,Tiling Work
+67527,Painting Work
+67528,Tiling Work
+67529,Steel Fabrication Work
+67530,Steel Fabrication Work
+67531,Shuttering Carpentry
+67532,Block Work
+67533,Plaster Work
+67534,Plaster Work
+67535,Steel Fabrication Work
+67536,Shuttering Carpentry
+67537,Steel Fabrication Work
+67538,Shuttering Carpentry
+67539,Block Work
+67540,Site Consumables
+67541,HSE
+67542,Block
+67543,HSE
+67544,Parts
+67545,Signage
+67546,Anti termite control
+67547,Tyres
+67548,Diesel & Petrol
+67549,HSE
+67550,Plumbing & Drainage Sundries
+67551,Driver
+67552,Driver
+67553,Driver
+67554,Driver
+67555,Driver
+67556,Driver
+67557,Driver
+67558,Driver
+67559,Driver
+67560,Charge
+67561,Consumables
+67562,Diesel & Petrol
+67563,Parts
+67564,Vehicle & Equipment
+67565,Joinery
+67566,MEP
+67567,Vehicle & Equipment
+67568,Waterproofing Sundries
+67569,Cement
+67570,Office Expenses
+67571,Vehicle & Equipment
+67572,Vehicle & Equipment
+67573,Vehicle & Equipment
+67574,Medical Fees
+67575,Parts
+67576,Parts
+67579,Formwork
+67580,HSE
+67581,Site Consumables
+67582,Electrical Sundries
+67583,Block Work Sundries
+67584,Site Consumables
+67585,Plaster Work Sundries
+67586,Ceramic & Porcelain
+67587,Site Consumables
+67588,Miscellaneous
+67589,Other Expenses
+67590,Site Consumables
+67591,Site Consumables
+67592,Other Expenses
+67593,Charge
+67594,Site Consumables
+67595,Site Consumables
+67597,Parts
+67598,Site Consumables
+67599,Air Condition Material
+67600,Site Consumables
+67601,Shuttering Carpentry Sundries
+67602,Finishing Sundries
+67603,Other Expenses
+67604,Charge
+67605,
+67606,Refreshments
+67607,Waterproofing Sundries
+67608,Shuttering Carpentry Sundries
+67609,Electrical Sundries
+67610,Block Work Sundries
+67611,Site Consumables
+67612,Tanks
+67613,Consumables
+67614,Switchgear
+67615,Parts
+67616,Finishing Sundries
+67617,Concrete
+67618,Reinforcement Sundries
+67619,Paint Material
+67620,Shuttering Carpentry Sundries
+67621,Site Consumables
+67622,HSE
+67623,Plumbing & Drainage Sundries
+67624,Vehicle & Equipment
+67625,Finishing
+67626,Painting Sundries
+67627,Site Consumables
+67628,Medical Fees
+67629,Vehicle & Equipment
+67630,Charge
+67631,Charge
+67632,Parts
+67633,Site Consumables
+67634,Parts
+67635,Charge
+67636,Vehicle & Equipment
+67637,Pumps
+67638,Office Consumables
+67639,Vehicle & Equipment
+67640,Vehicle & Equipment
+67641,Vehicle & Equipment
+67642,Site Consumables
+67643,Site Consumables
+67644,Softscape (Landscape)
+67645,Diesel & Petrol
+67646,Site Consumables
+67647,Laboratory Testing
+67648,Light Fittings
+67649,Refreshments
+67650,Refreshments
+67651,Office Consumables
+67652,Diesel & Petrol
+67653,HSE
+67654,Site Consumables
+67655,Electrical Sundries
+67656,Vehicle & Equipment
+67657,Cables & Wires
+67658,Consumables
+67659,Vehicle & Equipment
+67660,Parts
+67661,Laboratory Testing
+67662,Consumables
+67663,Other Expenses
+67664,Other Expenses
+67665,Site Consumables
+67666,Site Miscellaneous items
+67667,Block Work Sundries
+67668,Formwork
+67669,Charge
+67670,Parts
+67671,Site Consumables
+67672,Parts
+67673,Plumbing & Drainage Sundries
+67674,Plumbing & Drainage Sundries
+67675,Plumbing & Drainage Sundries
+67676,Signage
+67677,Parts
+67678,HSE
+67679,HSE
+67680,HSE
+67681,HSE
+67682,HSE
+67683,Parts
+67684,Parts
+67685,Consumables
+67686,Parts
+67687,HSE
+67688,HSE
+67689,HSE
+67690,HSE
+67691,HSE
