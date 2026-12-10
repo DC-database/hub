@@ -1225,3 +1225,9 @@ dialog.iba-off-invedit{width:min(640px,calc(100% - 24px))}
 .iba-home-tvlive iframe { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; border: 0; background: #000; transform-origin: 0 0; pointer-events: auto; }
 .iba-home-tvlive .iba-tvlive-bar { position: absolute; display: flex; gap: 6px; pointer-events: auto; }
 .iba-home-tvlive .iba-tvlive-bar button { padding: 4px 9px; border: 1px solid #c9a56a88; border-radius: 6px; background: #1b1712e6; color: #fbf4e8; font: 600 12px Manrope, Inter, sans-serif; cursor: pointer; }
+/* p422: basketball on the house court */
+.iba-home-shoot { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid #c9a56a88; border-radius: 10px; background: #1b1712e6; color: #fbf4e8; font: 600 12px Manrope, Inter, sans-serif; }
+.iba-home-shoot b { color: #ff8a3d; }
+.iba-home-shoot .bar { position: relative; width: 140px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #a33 0 35%, #2c8 42% 58%, #a33 65%); overflow: hidden; }
+.iba-home-shoot .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #fff8; border-right: 2px solid #fff; }
+.iba-home-shoot button { padding: 6px 12px; border: 1px solid #ff8a3d; border-radius: 8px; background: #2a1a10; color: #ffd9b8; font: inherit; cursor: pointer; user-select: none; touch-action: none; }

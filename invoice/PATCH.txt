@@ -1,3 +1,11 @@
+18.0.0 patch 422 - 10-Dec-2026
+1. AI Office, My home is one big private compound: a tall fence all round (white piers, low white wall, black horizontal slats) with the small gate and the sliding car gate at the front. Paths, lawns, path lights, trees and plants join the house, the pool garden and the court.
+2. Playable basketball half court on the east side yard (lines, key, 3-point arc, pole, glass backboard, rim and net). Walk onto the court and a Basketball panel appears: hold Shoot (or F), release when the bar is in the green. Real ball flight, backboard and rim bounces, 2 or 3 points.
+3. Basement game room under the house (lift > Basement · game room): LED lighting, TV + L sofa, pool table, bar with stools, 2 arcade cabinets, bean bags. Ready for more games later.
+4. Car model hook: if models/home-car.glb exists it replaces the drawn car (nose to +z, scaled to 4.5 m).
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, css/iba-office.css, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 421 - 10-Dec-2026
 1. AI Office, My home: click a TV and IrwFlix plays on that TV's own screen (live page fitted to the screen). Buttons above it: Big screen, Source (irwflix.online / Tailscale), Turn off.
 2. martin's car is now a low red Italian-style sports car (glass cabin, rear wing, alloy wheels, yellow calipers; no brand badges).

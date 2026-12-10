@@ -1163,7 +1163,7 @@ function withBasementLeds(draw) {
 }
 function loftBasementInView() {
   const position = currentLoftPosition();
-  return !!basementRoom && loftBasementAllowed() && !!position && position.y < -.3 &&
+  return !!basementRoom && loftBasementAllowed() && !!position && position.y < -.3 && !homeArea(position) &&
     (position.floor === -1 || loftTrip?.floor === -1);
 }
 const basementWalls = [];
@@ -2390,7 +2390,7 @@ const HOME_YARD = { x0: -27, x1: 73, z0: -38, z1: 21.5 }; // where you can walk 
 const HFY = [0, LMZ, LHT + .22]; // floor levels of the house (same as the office's Ground / Mezzanine / Rooftop stops)
 const HOME_LANES = [{ fx: 26.25, from: 0, to: 1 }, { fx: 28.75, from: 1, to: 2 }]; // stair flights, both rise toward the back (fy 19 -> 34)
 const HOME_LIFT = { x0: 20, x1: 24, y0: 28, y1: 32 };
-const HPF0 = -12, HPB = 80, HBX0 = -10, HBX1 = 40; // back yard (from fy 47) is wider: fx -10..40 // p420 (martin): plot front / back line in feet (bigger front yard + back yard with pool and garden)
+const HPF0 = -12, HPB = 80, HBX0 = -10, HBX1 = 40, HLX1 = 76; // p422: the whole lot fx -10..76 (fenced), back yard from fy 47 // p420 (martin): plot front / back line in feet (bigger front yard + back yard with pool and garden)
 const HROAD = HOZ + (25 - HPF0) * HK; // z of the plot's front wall; the road runs just outside it
 const HOME_CAR_SPOTS = { home: { x: HOX + 9.8 * HK, z: HOZ + 16.8 * HK }, office: { x: LX1 + 7, z: HROAD + 2.15 - 2.9 } }; // car centres, nose to the road
 // p418 (martin): you always start in the office, so the car starts in the office bay (you drove to work); drive it home from there
@@ -2399,11 +2399,12 @@ function HP(fx, fy) { return [HOX + (fx - 15) * HK, HOZ + (25 - fy) * HK]; }
 function HPF(x, z) { return [(x - HOX) / HK + 15, 25 - (z - HOZ) / HK]; }
 function inHomeBox(b, x, z, pad = 0) { return x >= b.x0 - pad && x <= b.x1 + pad && z >= b.z0 - pad && z <= b.z1 + pad; }
 function inFt(r, fx, fy, pad = 0) { return fx > r[0] - pad && fx < r[2] + pad && fy > r[1] - pad && fy < r[3] + pad; }
-function homeArea(p) { if (!p || !loftOwner()) return false; const [fx, fy] = HPF(p.x, p.z); return fx > HBX0 - 4 && fx < HBX1 + 4 && fy > HPF0 - 4 && fy < HPB + 3; }
+function homeArea(p) { if (!p || !loftOwner()) return false; const [fx, fy] = HPF(p.x, p.z); return fx > HBX0 - 4 && fx < HLX1 + 4 && fy > HPF0 - 4 && fy < HPB + 3; }
 function homeOutside(x, z) { return x < LX0 - .05 || x > LX1 + .05 || z < LZ0 - .05 || z > LZ1 + .05; }
 // outside the office: owner only. Ground = the yard (walls decide the rest); upper floors = the house's own floor area
 function homeCanWalk(x, z, floor) {
   if (!loftOwner()) return false;
+  if (floor === -1) { const [fx, fy] = HPF(x, z); return inFt([0, 17, 30, 47], fx, fy, -.7) && !inFt([HOME_LIFT.x0, HOME_LIFT.y0, HOME_LIFT.x1, HOME_LIFT.y1], fx, fy, .6); } // p422: basement game room
   if (floor === 0) return inHomeBox(HOME_YARD, x, z) && !inFt([HOME_LIFT.x0, HOME_LIFT.y0, HOME_LIFT.x1, HOME_LIFT.y1], ...HPF(x, z), .6);
   const [fx, fy] = HPF(x, z), pad = .8;
   if (!inFt([0, floor === 1 ? -4 : 0, 30, 50], fx, fy, -.6) || inFt([HOME_LIFT.x0, HOME_LIFT.y0, HOME_LIFT.x1, HOME_LIFT.y1], fx, fy, pad)) return false;
@@ -2616,29 +2617,27 @@ function buildLoftHome() {
     flatPoly([[LX1 + 11.8, -22], [HOX + 30, -22], [HOX + 30, 22], [LX1 + 11.8, 22]], -.012, M.lawn);
     const pave = (x0, z0, x1, z1, m = M.paving, y = 0) => lbox(Math.abs(x1 - x0) || 1.6, .03, Math.abs(z1 - z0) || 1.6, m, (x0 + x1) / 2, y, (z0 + z1) / 2);
     const [gx, gz] = HP(16.5, HPF0), [lx] = HP(-1, 0), [rx] = HP(31, 0);
-    pave(LX1 + .2, -2.75, HOX - 9.8, -2.75); pave(HOX - 10.6, -3.55, HOX - 10.6, gz + 1.6);
+    pave(LX1 + .2, -2.75, HOX - 11, -2.75); pave(HOX - 11.8, -3.55, HOX - 11.8, gz + 1.6);
     lbox(rx - lx + 22, .02, 1.8, M.paving, (lx + rx) / 2, .005, gz + 1.25); // sidewalk
     lbox(rx - lx + 22, .015, 6.5, M.asphalt, (lx + rx) / 2, .001, gz + 5.4); // road
     for (let i = -3; i <= 3; i++) lbox(1.6, .02, .12, M.white, (lx + rx) / 2 + i * 4, .01, gz + 5.4);
     { const x0 = LX1 + 1, x1 = (lx + rx) / 2 - (rx - lx + 22) / 2; lbox(x1 - x0, .015, 6.5, M.asphalt, (x0 + x1) / 2, .001, gz + 5.4); for (let x = x0 + 2; x < x1 - 1; x += 4) lbox(1.6, .02, .12, M.white, x, .01, gz + 5.4); // p416: the road runs on to the office
       const O = HOME_CAR_SPOTS.office; lbox(3.0, .02, 5.6, M.paving, O.x, .004, O.z - .3); for (const s of [-1, 1]) lbox(.08, .025, 5.2, M.white, O.x + s * 1.45, .006, O.z - .3); } // the car bay beside the office
     for (const x of [lx - 2.5, rx + 2.5]) { lbox(.12, 4.2, .12, M.metalDark, x, 0, gz + 2.05); lbox(.5, .08, .2, M.homeStrip, x, 4.2, gz + 1.85); }
-    for (const [x, z] of [[LX1 + 4, -2], [LX1 + 10, -2], [HOX - 11.4, 1], [HOX - 11.4, 5]]) { lbox(.1, .55, .1, M.loftBlack, x, 0, z); lbox(.18, .1, .18, M.homeStrip, x, .55, z); }
+    for (const [x, z] of [[LX1 + 4, -2], [LX1 + 10, -2], [HOX - 12.6, 1], [HOX - 12.6, 5]]) { lbox(.1, .55, .1, M.loftBlack, x, 0, z); lbox(.18, .1, .18, M.homeStrip, x, .55, z); }
     // inside the plot: open-space lawn, front strip, parking pavers, wash-area paving
     flatPoly([HP(0, HPF0), HP(18.5, HPF0), HP(18.5, 3), HP(7.5, 3), HP(7.5, 17), HP(0, 17)], .006, std({ color: 0x5f8a45, roughness: 1 }));
     { const [x, z] = HP(24.25, (HPF0 + 17) / 2); lbox(11.5 * HK, .02, (17 - HPF0) * HK, M.paving, x, .004, z); } // driveway + parking
     { const [x0, z0] = HP(16.5, HPF0 + .4), [x1, z1] = HP(18.5, 3); lbox(1.1, .02, Math.abs(z1 - z0), M.paving, x0, .005, (z0 + z1) / 2); } // stepping path from the small gate
     { const [x, z] = HP(15, 48.5); lbox(30 * HK, .02, 3 * HK, M.paving, x, .004, z); }
     // plot walls: front (white with a stone panel and a planter), small gate, car gate; sides + back
-    homeWall([0, HPF0], [15, HPF0], 0, M.white, { th: .22, h: 1.35 });
-    { const [x, z] = HP(7.5, HPF0); lbox(13 * HK * .75, .9, .04, M.homeStone, x - .3, .3, z + .13); lbox(13 * HK * .6, .1, .3, M.walnut, x - .3, 1.2, z + .25); for (let i = 0; i < 9; i++) lbox(.22, .2, .22, M.canopy, x - 2 + i * .45, 1.3, z + .25); }
     { const [x, z] = HP(16.5, HPF0); const g = XY(x, 0, z, 0); for (const s of [-1, 1]) g.box(.14, 1.8, .22, M.white, s * .64, 0, 0); }
     homeDoorGate(HP(16.5, HPF0), 1.1, 1.7);
     { const [x0, z0] = HP(15, HPF0), [x1] = HP(15.6, HPF0); loftWalls.push({ a: [x0, z0], b: [x1, z0], level: 0 }); }
     { const [x0, z0] = HP(17.4, HPF0), [x1] = HP(18.5, HPF0); loftWalls.push({ a: [x0, z0], b: [x1, z0], level: 0 }); }
-    homeWall([0, HPF0], [0, 17], 0, M.white, { th: .22, h: 1.8 }); homeWall([30, HPF0], [30, 17], 0, M.white, { th: .22, h: 1.8 });
-    homeWall([HBX0, 47], [0, 47], 0, M.white, { th: .22, h: 2.2 }); homeWall([30, 47], [HBX1, 47], 0, M.white, { th: .22, h: 2.2 }); // p420: wider back yard
-    homeWall([HBX0, 47], [HBX0, HPB], 0, M.white, { th: .22, h: 2.2 }); homeWall([HBX1, 47], [HBX1, HPB], 0, M.white, { th: .22, h: 2.2 }); homeWall([HBX0, HPB], [HBX1, HPB], 0, M.white, { th: .22, h: 2.2 });
+    homeFence([HBX0, HPF0], [15, HPF0]); homeFence([30, HPF0], [HLX1, HPF0]); homeFence([HLX1, HPF0], [HLX1, HPB]); homeFence([HLX1, HPB], [HBX0, HPB]); homeFence([HBX0, HPB], [HBX0, HPF0]); // p422: the private lot fence (martin's sample)
+    flatPoly([HP(HBX0, HPF0), HP(0, HPF0), HP(0, HPB), HP(HBX0, HPB)], .004, std({ color: 0x5f8a45, roughness: 1 })); flatPoly([HP(30, HPF0), HP(HLX1, HPF0), HP(HLX1, HPB), HP(30, HPB)], .004, std({ color: 0x5f8a45, roughness: 1 })); // side lawns
+    homeCourt(); homeCompound();
     for (const [fx, fy] of [[1.2, HPF0 + 1.2], [1.2, -5], [1.2, 1], [6.5, HPF0 + 1.2], [13.5, HPF0 + 1.2]]) homePlant(HXF(fx, fy), 1.2); // along the walls only (p420: the way stays clear)
     for (const [fx, fy] of [[2, 8], [2, 13], [4, -8]]) tree(HXF(fx, fy), 3.2);
     // p420: BACK YARD: pool with a deck, sun loungers, garden lawn, flower beds and trees
@@ -2655,18 +2654,25 @@ function buildLoftHome() {
     { const bn = HXF(26, 60.5, 0, -PI / 2); bn.box(1.5, .45, .5, M.homeWood, 0, 0, 0, .02); }
     // the private grove all round (path, road and the plot stay clear)
     let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    const [px0, pz0] = HP(HBX0 - 3, HPB + 4), [px1, pz1] = HP(HBX1 + 3, HPF0 - 2);
+    const [px0, pz0] = HP(HBX0 - 3, HPB + 4), [px1, pz1] = HP(HLX1 + 3, HPF0 - 2);
     for (let i = 0; i < 170; i++) {
       const x = LX1 + 13 + r() * (HOX + 29 - LX1 - 13), z = -37 + r() * 58;
       if (x > px0 - 1 && x < px1 + 1 && z > pz0 - 1 && z < pz1 + 1) continue; // plot + road
       if (Math.abs(z - (gz + 5.4)) < 4.6 || (Math.abs(x - HOME_CAR_SPOTS.office.x) < 3 && z > 3)) continue; // the road + the office car bay
-      if (Math.abs(z + 2.75) < 2.4 && x < HOX - 9) continue; if (Math.abs(x - (HOX - 10.6)) < 2.2 && z > -4 && z < gz + 3) continue;
+      if (Math.abs(z + 2.75) < 2.4 && x < HOX - 9) continue; if (Math.abs(x - (HOX - 11.8)) < 2.2 && z > -4 && z < gz + 3) continue;
       tree(X(x, z, r() * TAU), 4.2 + r() * 3.2);
     }
   });
   // ---------- martin's car (drives between the house parking and the bay by the office) + the sliding car gate
   homeCarGate = intoGroup(() => homeGate([18.5, HPF0], [30, HPF0], 1.7));
   homeCarG = intoGroup(() => homeCar(new Xf()));
+  new GLTFLoader().loadAsync('models/home-car.glb').then(({ scene: model }) => { // p422: drop a real car model here and it replaces the drawn one (nose to +z, any size: scaled to 4.5 m long)
+    const box = new THREE.Box3().setFromObject(model), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3()), k = 4.5 / Math.max(size.x, size.z, .01);
+    if (size.x > size.z) model.rotation.y = -PI / 2;
+    model.scale.setScalar(k); model.position.set(-c.x * k, -box.min.y * k, -c.z * k); if (size.x > size.z) model.position.set(c.z * k, -box.min.y * k, -c.x * k);
+    model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    homeCarG.clear(); homeCarG.add(model);
+  }).catch(() => {}); // no file yet: keep the drawn car
   homeCarObs = { inverse: new THREE.Matrix4(), w: .95 + .13, d: 2.3 + .13, y: 0 }; loftFurniture[0].push(homeCarObs);
   loftTravelHit('home car', 0, .8, 0, 2.1, 1.7, 4.7); homeCarHit = loftTravelHits[loftTravelHits.length - 1]; // p419: click the car to drive
   homeCarPark(homeCarAt);
@@ -2808,7 +2814,8 @@ function buildLoftHome() {
   for (const c of homeCurtains) { const y = c.g.position.y, fl = y > HFY[2] - .1 ? 2 : y > HFY[1] - .1 ? 1 : 0; G[fl].add(c.g); }
   homeLamp(...(() => { const [x, z] = HP(9, 26); return [x, 2.6, z]; })(), 8, 14); homeLamp(...(() => { const [x, z] = HP(14, 10); return [x, HFY[1] + 2.6, z]; })(), 7, 12);
   for (const lane of HOME_LANES) { const [x, za] = HP(lane.fx, 19), [, zb] = HP(lane.fx, 34); loftTravelHit('home stairs ' + lane.from, x, (HFY[lane.from] + HFY[lane.to]) / 2, (za + zb) / 2, 1.0, HFY[lane.to] - HFY[lane.from] + .4, Math.abs(za - zb)); }
-  { const L = HOME_LIFT, [x, z] = HP((L.x0 + L.x1) / 2, (L.y0 + L.y1) / 2); loftTravelHit('home lift', x, HFY[2] / 2 + 1.2, z, (L.x1 - L.x0) * HK, HFY[2] + 2.5, (L.y1 - L.y0) * HK); }
+  { const L = HOME_LIFT, [x, z] = HP((L.x0 + L.x1) / 2, (L.y0 + L.y1) / 2); loftTravelHit('home lift', x, (HFY[2] + loftStops[-1].y) / 2 + 1.2, z, (L.x1 - L.x0) * HK, HFY[2] - loftStops[-1].y + 2.5, (L.y1 - L.y0) * HK); }
+  homeBasementBuild(); // p422
   window.ibaOfficeBotHome?.load?.(); // which bots sleep at home (one small read)
 }
 // the small front gate: a black slatted leaf that swings open when you walk up
@@ -2820,7 +2827,7 @@ function homeDoorGate([x, z], w, h) {
 }
 function homeTick(dt) {
   if (!homeDoors.length && !homeCurtains.length) return;
-  homeCarTick(dt); homeSleepTick(); homeTvTick();
+  homeCarTick(dt); homeSleepTick(); homeTvTick(); homeBallsTick(dt);
   const me = currentLoftPosition();
   for (const d of homeDoors) {
     const near = !!me && Math.abs((me.y || 0) - d.y) < 1.2 && Math.hypot(me.x - d.x, me.z - d.z) < 1.6;
@@ -2836,6 +2843,117 @@ function homeTick(dt) {
     if (homeGroups.f2) homeGroups.f2.visible = !(cut && me.floor < 2);
   }
 }
+// p422 (martin): the lot fence, like his photo: white piers + low white wall, black horizontal slats
+function homeFence(f0, f1) {
+  const a = HP(...f0), b = HP(...f1), L = Math.hypot(b[0] - a[0], b[1] - a[1]), alongX = Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1]);
+  const n = Math.max(1, Math.round(L / 3)), slat = std({ color: 0x111214, roughness: .55, metalness: .2 });
+  for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n; lbox(.42, 2.05, .42, M.white, x, 0, z); lbox(.48, .05, .48, M.white, x, 2.05, z); }
+  for (let k = 0; k < n; k++) {
+    const x = a[0] + (b[0] - a[0]) * (k + .5) / n, z = a[1] + (b[1] - a[1]) * (k + .5) / n, seg = L / n - .42, f = XY(x, 0, z, alongX ? 0 : PI / 2);
+    f.box(seg, .6, .28, M.white, 0, 0, 0); for (let s = 0; s < 9; s++) f.box(seg, .1, .05, slat, 0, .66 + s * .14, 0); f.box(.05, 1.3, .07, slat, -seg / 2 + .03, .6, 0); f.box(.05, 1.3, .07, slat, seg / 2 - .03, .6, 0);
+  }
+  loftWalls.push({ a, b, level: 0 });
+}
+// p422 (martin): a real half court in the side yard. Stand anywhere on it, hold Shoot (or F) and let go when the bar is green
+const HCOURT = [34, 4, 74, 38], HHOOP = { fx: 54, fy: HCOURT[3] - 5.25 }; let homeHoop = null, homeBalls = [], homeShootEl = null, homeShootPow = 0, homeShootHold = 0, homeScore = { pts: 0, shots: 0, made: 0 };
+function homeCourt() {
+  const C = HCOURT, [cx, cz] = HP((C[0] + C[2]) / 2, (C[1] + C[3]) / 2), cw = (C[2] - C[0]) * HK, cd = (C[3] - C[1]) * HK, ln = std({ color: 0xffffff, roughness: .6 });
+  lbox(cw + .8, .03, cd + .8, std({ color: 0x1e5a8a, roughness: .75 }), cx, .006, cz); lbox(16 * HK, .035, 19 * HK, std({ color: 0xb5452b, roughness: .75 }), HP(HHOOP.fx, 0)[0], .007, HP(0, C[3] - 9.5)[1]);
+  const line = (p, q) => { const A = HP(...p), B = HP(...q); prism(segPoly(A, B, .06), .012, .042, ln, ln); };
+  line([C[0], C[1]], [C[2], C[1]]); line([C[2], C[1]], [C[2], C[3]]); line([C[2], C[3]], [C[0], C[3]]); line([C[0], C[3]], [C[0], C[1]]);
+  line([HHOOP.fx - 8, C[3]], [HHOOP.fx - 8, C[3] - 19]); line([HHOOP.fx + 8, C[3]], [HHOOP.fx + 8, C[3] - 19]); line([HHOOP.fx - 8, C[3] - 19], [HHOOP.fx + 8, C[3] - 19]);
+  const arc = (ax, ay, r, a0, a1, k = 24) => { for (let i = 0; i < k; i++) { const t0 = a0 + (a1 - a0) * i / k, t1 = a0 + (a1 - a0) * (i + 1) / k; line([ax + r * Math.cos(t0), ay - r * Math.sin(t0)], [ax + r * Math.cos(t1), ay - r * Math.sin(t1)]); } };
+  arc(HHOOP.fx, C[3] - 19, 6, 0, PI); arc(HHOOP.fx, C[1], 6, PI, TAU); arc(HHOOP.fx, HHOOP.fy, 19.75, .1, PI - .1, 36);
+  const [px, pz] = HP(HHOOP.fx, C[3] + 1.4), pole = XY(px, 0, pz); loftObstacle(pole, .35, .35); pole.cyl(.1, .1, 3.25, M.metalDark, 0, 0, 0, 14); pole.box(.12, .12, 1.15, M.metalDark, 0, 3.1, .5);
+  const [, bz] = HP(0, C[3] - 4), board = { x: px, z: bz, y0: 2.75, y1: 3.8, w: 1.8 };
+  lbox(1.8, 1.05, .05, std({ color: 0xffffff, transparent: true, opacity: .7, roughness: .1 }), px, 2.75, bz); lbox(.6, .45, .055, std({ color: 0xc43b1c }), px, 2.92, bz + .005); lbox(.56, .41, .06, std({ color: 0xffffff, transparent: true, opacity: .7 }), px, 2.94, bz + .006);
+  const rim = new THREE.TorusGeometry(.23, .018, 8, 28); rim.rotateX(PI / 2); const rimZ = bz + .3; XY(px, 3.05, rimZ).geo(rim, std({ color: 0xff5a1f, metalness: .4, roughness: .4 }));
+  const net = new THREE.CylinderGeometry(.23, .15, .42, 14, 3, true); XY(px, 2.63, rimZ).geo(net.translate(0, .21, 0), std({ color: 0xffffff, wireframe: true, transparent: true, opacity: .8 }));
+  homeHoop = { x: px, y: 3.05, z: rimZ, board, threeR: 19.75 * HK };
+}
+// p422 (martin): one big compound: garden paths join the gate, house, pool, court and garden, trees all over
+function homeCompound() {
+  const path = (a, b, w = 1.4) => { const A = HP(...a), B = HP(...b); prism(segPoly(A, B, w), .006, .03, M.paving, M.paving); };
+  path([31.6, HPF0 + .5], [31.6, 72]); path([-5.5, -2], [-5.5, 72]); path([-5.5, 72], [74, 72]); path([31.6, 44], [74, 44]); path([30, 8], [31.6, 8]);
+  path([-5.5, -2], [0, -2]); path([5, 47], [5, 51]); path([74, 44], [74, 72]); path([-5.5, 72], [-5.5, 76]);
+  for (const [x, y] of [[31.6, 0], [31.6, 30], [31.6, 60], [-5.5, 20], [-5.5, 50], [50, 72], [10, 72], [52, 44], [74, 58]]) { const [lx, lz] = HP(x, y); lbox(.1, .5, .1, M.loftBlack, lx + .9, 0, lz); lbox(.16, .08, .16, M.homeStrip, lx + .9, .5, lz); } // path lights
+  const keep = [[-1, HPF0 - 1, 31, 48], [HCOURT[0] - 2, HCOURT[1] - 2, HCOURT[2] + 2, HCOURT[3] + 4], [2, 50, 24, 70], [30, HPF0 - 1, 33.4, 76], [-7.4, -4, -3.6, 76], [-10, 70, 76, 74], [30, 42, 76, 46], [72, 42, 76, 74]];
+  let s = 99; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0, n = 0; i < 400 && n < 34; i++) {
+    const fx = HBX0 + 1.5 + r() * (HLX1 - HBX0 - 3), fy = HPF0 + 1.5 + r() * (HPB - HPF0 - 3);
+    if (keep.some((k) => fx > k[0] - 1.5 && fx < k[2] + 1.5 && fy > k[1] - 1.5 && fy < k[3] + 1.5)) continue;
+    n++; if (n % 3) tree(HXF(fx, fy, 0, r() * TAU), 3.4 + r() * 2.4); else homePlant(HXF(fx, fy).scl(1.2), 1.1);
+  }
+}
+// p422 (martin): basement game room under the house (lift only). A ready shell: ChatGPT / Build mode can add more
+let homeBasementG = null, homeBaseLast = false;
+function homeBasementInView() { const p = currentLoftPosition(); return !!homeBasementG && !!p && p.y < -.3 && homeArea(p); }
+function homeBasementBuild() {
+  const y = loftStops[-1].y, base = HFY.slice(); HFY.splice(0, 0); // (floor helpers below take y directly)
+  homeBasementG = intoGroup(() => {
+    const B = [0, 17, 30, 47], [cx, cz] = HP(15, 32), w = 30 * HK, d = 30 * HK, H = 3.2;
+    lbox(w, .1, d, std({ color: 0x1b1626, roughness: .95 }), cx, y - .1, cz); lbox(w - .4, .012, d - .4, std({ color: 0x2b2140, roughness: 1 }), cx, y, cz); // floor + carpet
+    for (const [a, b] of [[[0, 17], [30, 17]], [[30, 17], [30, 47]], [[30, 47], [0, 47]], [[0, 47], [0, 17]]]) { const A = HP(...a), Bq = HP(...b); prism(segPoly(A, Bq, .25), y, y + H, std({ color: 0x241d33, roughness: .9 }), M.wallCap); loftWalls.push({ a: A, b: Bq, level: -1 }); }
+    for (const fx of [3, 27]) { const [x0, z0] = HP(fx, 17.3), [, z1] = HP(fx, 46.7); lbox(.05, .05, Math.abs(z1 - z0), std({ color: 0x8f6bff, emissive: 0x8f6bff, emissiveIntensity: 2 }), x0, y + H - .2, (z0 + z1) / 2); }
+    // lounge: sofa + big TV
+    const tvx = new Xf().at(...(() => { const [x, z] = HP(1.2, 24); return [x, y, z]; })(), PI / 2); homeTv(tvx, 2.4);
+    { const [x, z] = HP(9, 24); lSofa(new Xf().at(x, y, z, -PI / 2), 3.0, 1.8, M.fabric, 1); coffeeTable(new Xf().at(HP(5.5, 24)[0], y, HP(5.5, 24)[1]), true, .4); }
+    // pool table
+    { const [x, z] = HP(15, 38); const p = new Xf().at(x, y, z); loftObstacle(p, 1.4, 2.6); p.box(1.4, .78, 2.6, M.walnut, 0, 0, 0, .04); p.box(1.22, .02, 2.42, std({ color: 0x0f6b3a, roughness: .9 }), 0, .78, 0); }
+    // bar counter + stools
+    { const [x, z] = HP(25, 42); const b = new Xf().at(x, y, z, -PI / 2); loftObstacle(b, 3.2, .7); b.box(3.2, 1.05, .6, M.walnut, 0, 0, 0, .02); b.box(3.3, .05, .7, M.marble, 0, 1.05, 0); for (let i = 0; i < 4; i++) b.cyl(.2, .2, .05, M.leather, -1.2 + i * .8, .75, .65, 16); }
+    // two arcade cabinets + bean bags
+    for (const fx of [5, 9]) { const [x, z] = HP(fx, 45.8); const a = new Xf().at(x, y, z); loftObstacle(a, .8, .8); a.box(.75, 1.8, .7, std({ color: 0x15121f }), 0, 0, 0, .03); a.box(.6, .45, .03, std({ color: 0x3a8cff, emissive: 0x2050ff, emissiveIntensity: 1.2 }), 0, 1.15, .34); a.box(.7, .12, .3, std({ color: 0xff3d7f }), 0, .9, .3); }
+    for (const [fx, fy] of [[19, 22], [21, 24.5]]) { const [x, z] = HP(fx, fy); new Xf().at(x, y, z).box(.8, .45, .8, std({ color: 0xff8a3d, roughness: 1 }), 0, 0, 0, .3); }
+    // lift shaft down here
+    { const L = HOME_LIFT; for (const [a, b] of [[[L.x0, L.y0], [L.x0, L.y1]], [[L.x1, L.y0], [L.x1, L.y1]], [[L.x0, L.y1], [L.x1, L.y1]]]) prism(segPoly(HP(...a), HP(...b), .03), y, y + 3.65, M.glass, M.glass); }
+  });
+  homeBasementG.visible = false;
+  for (const [fx, fy] of [[8, 25], [20, 40]]) { const [x, z] = HP(fx, fy); const l = new THREE.PointLight(0xb8a0ff, 0, 14, 1.4); l.position.set(x, y + 2.6, z); scene.add(l); basementLeds.push(l); }
+}
+function homeOnCourt(p) { if (!p || p.floor !== 0) return false; const [fx, fy] = HPF(p.x, p.z); return fx > HCOURT[0] - 1 && fx < HCOURT[2] + 1 && fy > HCOURT[1] - 1 && fy < HCOURT[3] + 1; }
+function homeShootUi(on) {
+  if (!on) { if (homeShootEl) { homeShootEl.remove(); homeShootEl = null; } homeShootHold = 0; return; }
+  if (homeShootEl) return;
+  const host = canvas.parentElement; if (!host) return;
+  const el = document.createElement('div'); el.className = 'iba-home-shoot';
+  el.innerHTML = '<b>Basketball</b><span data-s></span><div class="bar"><i></i><em></em></div><button type="button">Hold to shoot (F)</button>';
+  const b = el.querySelector('button'), down = (e) => { e.preventDefault(); if (!homeShootHold) { homeShootHold = 1; homeShootPow = 0; } }, up = () => { if (homeShootHold) homeShoot(); };
+  b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointerleave', up);
+  host.appendChild(el); homeShootEl = el; homeShootScore();
+}
+function homeShootScore() { homeShootEl?.querySelector('[data-s]') && (homeShootEl.querySelector('[data-s]').textContent = homeScore.pts + ' pts · ' + homeScore.made + '/' + homeScore.shots); }
+function homeShoot() {
+  homeShootHold = 0; const me = currentLoftPosition(); if (!me || !homeHoop) return;
+  const p = homeShootPow > 1 ? 2 - homeShootPow : homeShootPow, s = .82 + .36 * p, side = (p - .5) * .9 * (Math.random() - .5); // perfect = the middle of the bar
+  const dx = homeHoop.x - me.x, dz = homeHoop.z - me.z, dist = Math.hypot(dx, dz), ux = dx / (dist || 1), uz = dz / (dist || 1);
+  const from = new THREE.Vector3(me.x + ux * .35, (me.y || 0) + 2.05, me.z + uz * .35), T = .75 + dist * .07, g = 9.8;
+  const v = new THREE.Vector3((homeHoop.x - from.x) / T, (homeHoop.y + .05 - from.y) / T + g * T / 2, (homeHoop.z - from.z) / T);
+  v.x *= s; v.z *= s; v.y *= Math.sqrt(s); v.x += -uz * side * 2; v.z += ux * side * 2;
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(.12, 18, 12), std({ color: 0xd8641e, roughness: .8 })); ball.position.copy(from); scene.add(ball);
+  homeBalls.push({ ball, v, age: 0, scored: false, pts: Math.hypot(me.x - homeHoop.x, me.z - homeHoop.z) > homeHoop.threeR ? 3 : 2 });
+  homeScore.shots++; homeShootScore();
+}
+function homeBallsTick(dt) {
+  const me = currentLoftPosition(), on = !!homeHoop && homeOnCourt(me) && !loftTrip;
+  homeShootUi(on);
+  if (homeShootEl && homeShootHold) { homeShootPow = (homeShootPow + dt * 1.1) % 2; const shown = homeShootPow > 1 ? 2 - homeShootPow : homeShootPow; homeShootEl.querySelector('.bar i').style.width = (shown * 100) + '%'; homeShootEl.dataset.pow = shown; }
+  for (const b of homeBalls) {
+    const P = b.ball.position, h = homeHoop, prevY = P.y; b.age += dt;
+    b.v.y -= 9.8 * dt; P.addScaledVector(b.v, dt);
+    if (h) {
+      const bd = h.board; if (Math.abs(P.x - bd.x) < bd.w / 2 && P.y > bd.y0 && P.y < bd.y1 && Math.abs(P.z - bd.z) < .14 && b.v.z < 0) { b.v.z = -b.v.z * .55; P.z = bd.z + .14; } // backboard
+      if (prevY >= h.y && P.y < h.y && b.v.y < 0) { const d = Math.hypot(P.x - h.x, P.z - h.z);
+        if (d < .17 && !b.scored) { b.scored = true; b.v.x *= .2; b.v.z *= .2; homeScore.made++; homeScore.pts += b.pts; homeShootScore(); window.ibaOfficeLog?.(b.pts === 3 ? 'Three points!' : 'Basket! +2'); }
+        else if (d < .36 && !b.scored) { b.v.y = Math.abs(b.v.y) * .45; const k = (d - .23) / (Math.abs(d - .23) || 1); b.v.x += (P.x - h.x) / d * 1.6 * k; b.v.z += (P.z - h.z) / d * 1.6 * k; } } // off the rim
+    }
+    if (P.y < .12) { P.y = .12; b.v.y = -b.v.y * .62; b.v.x *= .82; b.v.z *= .82; if (Math.abs(b.v.y) < .4) b.v.y = 0; }
+    b.ball.rotation.x += dt * 6;
+  }
+  for (let i = homeBalls.length - 1; i >= 0; i--) { const b = homeBalls[i]; if (b.age > 6 || (b.v.lengthSq() < .01 && b.ball.position.y <= .13)) { b.ball.removeFromParent(); b.ball.geometry.dispose(); homeBalls.splice(i, 1); } }
+}
+document.addEventListener('keydown', (e) => { if (homeShootEl && (e.key === 'f' || e.key === 'F') && !e.repeat && !e.target?.closest?.('input,textarea,select,[contenteditable]')) { if (!homeShootHold) { homeShootHold = 1; homeShootPow = 0; } } });
+document.addEventListener('keyup', (e) => { if (homeShootEl && (e.key === 'f' || e.key === 'F') && homeShootHold) homeShoot(); });
 function homeOutsidePlot(p) { const [fx, fy] = HPF(p.x, p.z); return !((fx > 0 && fx < 30 && fy > HPF0 && fy < 47) || (fx > HBX0 && fx < HBX1 && fy >= 47 && fy < HPB)); }
 function setHomeCurtains(closed) { homeCurtainsClosed = !!closed; try { localStorage.setItem('iba-home-curtains', closed ? 'closed' : 'open'); } catch (_) {} }
 // stairs: flight 1 = ground <-> 1st, flight 2 = 1st <-> 2nd; both rise toward the back of the house
@@ -2968,14 +3086,15 @@ function homePicker(title, items) {
   d.onclose = () => d.remove(); office.append(d); d.showModal();
 }
 function openHomeStairPicker(from) { homePicker('Stairs', [['Up to the 2nd floor', () => startHomeStairs(from, true)], ['Down to the ground floor', () => startHomeStairs(from, false)]]); }
-const HOME_FLOOR_NAMES = ['Ground floor', '1st floor', '2nd floor'];
-function openHomeLift(from) { homePicker('Lift', HOME_FLOOR_NAMES.map((n, fl) => [n + (fl === from.floor ? ' · Here' : ''), () => startHomeLift(from, fl), fl === from.floor])); }
+const HOME_FLOOR_NAMES = { '-1': 'Basement · game room', 0: 'Ground floor', 1: '1st floor', 2: '2nd floor' };
+const hfy = (fl) => fl === -1 ? loftStops[-1].y : HFY[fl];
+function openHomeLift(from) { homePicker('Lift', [2, 1, 0, -1].map((fl) => [HOME_FLOOR_NAMES[fl] + (fl === from.floor ? ' · Here' : ''), () => startHomeLift(from, fl), fl === from.floor])); }
 function startHomeLift(from, floor) {
   const L = HOME_LIFT, door = HP((L.x0 + L.x1) / 2, L.y0 - 1.6), cab = HP((L.x0 + L.x1) / 2, (L.y0 + L.y1) / 2);
   const path = routeLoft(from, ...door, from.floor);
   if (!path) { window.ibaOfficeLog?.('No clear route to the lift.'); return; }
-  homeLiftY = HFY[from.floor];
-  const steps = [...path.map(([x, z]) => ({ x, y: from.y, z })), { x: cab[0], y: HFY[from.floor], z: cab[1] }, { x: cab[0], y: HFY[floor], z: cab[1], homeRide: true }, { x: door[0], y: HFY[floor], z: door[1] }];
+  homeLiftY = hfy(from.floor);
+  const steps = [...path.map(([x, z]) => ({ x, y: from.y, z })), { x: cab[0], y: hfy(from.floor), z: cab[1] }, { x: cab[0], y: hfy(floor), z: cab[1], homeRide: true }, { x: door[0], y: hfy(floor), z: door[1] }];
   interaction = null; loftPosition = from; loftTrip = { steps, floor, kind: 'home lift' };
 }
 function homeBotBed(ap) { if (!LOFT || ap.human || !loftOwner() || !window.ibaOfficeBotHome?.has?.(ap.name)) return null; return homeBeds[ap.name] || null; }
@@ -4013,10 +4132,12 @@ function setWalkingView(on) { if (on) loftRoomFocus = false;
 function goView(key) {
   if (walkingView) setWalkingView(false);
   const floor = LOFT ? currentLoftPosition()?.floor : 0;
-  if (floor === -1 || loftBasementInView()) key = 'basement';
+  if ((floor === -1 && !homeArea(currentLoftPosition())) || loftBasementInView()) key = 'basement';
+  else if (floor === -1) key = 'homebase';
   else if (floor === 2) key = homeArea(currentLoftPosition()) ? 'home' : 'rooftop'; // p416: the house's 2nd floor is not the office roof
   let v; if (key === 'basement' && loftBasementAllowed() && (floor === -1 || loftBasementInView())) v = { t: [innerWidth > 1000 ? 6 : 1,-2.6,-1.5], c: [innerWidth > 1000 ? 6 : 1,34,25] };
   else if (key === 'rooftop') v = { t: [0,loftStops[2].y,0], c: [10,loftStops[2].y+25,28] };
+  else if (key === 'homebase' && LOFT && loftOwner()) { const [bx, bz] = HP(15, 32); v = { t: [bx, loftStops[-1].y, bz], c: [bx - 5, loftStops[-1].y + 15, bz + 13] }; }
   else if (key === 'drive' && LOFT && loftOwner()) v = { t: [(LX1 + HOX) / 2 + 2, 1, 6], c: [(LX1 + HOX) / 2 - 4, 30, 42] };
   else if (key === 'home' && LOFT && loftOwner()) v = { t: [HOX, 2, HOZ + 1], c: [HOX - 11, 23, HOZ + 27] };
   else if (key === 'all') v = defaultView(); else if (key === 'info') v = LOFT ? { t: [loftInfoX, 1.4, loftInfoZ], c: [loftInfoX + 4.6, 3.8, loftInfoZ + 1.8] } : { t: [0, .6, HZ], c: [0, 8, HZ + 9] }; else v = roomView(roomById(key));
@@ -4057,7 +4178,7 @@ function canUseWalkingKeys(target, key) {
 function loftCanWalk(x, z, floor) {
   const inBody = x > LX0 + .2 && x < LX1 - .2 && z > LZ0 + .2 && z < LZ1 - .2;
   if (!inBody) { // p402: outside = the owner's garden + home only, through the right EXIT door
-    if (!LOFT || !loftOwner() || (floor !== 0 && floor !== 1 && floor !== 2)) return false; // p416: the house has 3 floors
+    if (!LOFT || !loftOwner() || (floor !== 0 && floor !== 1 && floor !== 2 && floor !== -1)) return false; // p416: the house has 3 floors
     const exitGap = floor === 0 && ((Math.abs(z + 2.75) < .42 && x >= LX1 - .2 && x <= LX1 + .5) || // right EXIT
       (Math.abs(x - LOFT_ENTRY_X) < .62 && z >= LZ1 - .2 && z <= LZ1 + .5) || (Math.abs(x + 9) < .42 && z <= LZ0 + .2 && z >= LZ0 - .5)); // p416: front doors + back EXIT too
     const away = x < LX0 - .5 || x > LX1 + .5 || z < LZ0 - .5 || z > LZ1 + .5;
@@ -5841,7 +5962,16 @@ function frame(t, state) {
   }
   viewingBasementLastFrame = inBasement;
   if (basementRoom) basementRoom.visible = inBasement;
-  if (inBasement) {
+  const homeBase = LOFT && !inBasement && homeBasementInView(); // p422: martin's own game room under the house
+  if (homeBasementG) homeBasementG.visible = homeBase;
+  if (homeBase !== homeBaseLast && !walkingView) goView(homeBase ? 'homebase' : 'home');
+  homeBaseLast = homeBase;
+  if (homeBase) {
+    const avatar = ACT.get(myRealAvatar())?.p.root;
+    const obscuring = scene.children.filter(object => object.visible && !object.isLight && object !== avatar && object !== homeBasementG && (object !== homeLiftCab || homeLiftY > -.3));
+    obscuring.forEach(object => { object.visible = false; });
+    try { withBasementLeds(() => composer.render()); } finally { obscuring.forEach(object => { object.visible = true; }); }
+  } else if (inBasement) {
     for (const { group, facesCamera } of basementWalls) group.visible = !facesCamera(camera.position);
     const avatar = ACT.get(myRealAvatar())?.p.root;
     const platform = privateLift.platform?.position.y < -.3 ? privateLift.platform : null;
