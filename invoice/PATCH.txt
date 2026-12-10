@@ -1,3 +1,8 @@
+18.0.0 patch 408 - 10-Dec-2026
+1. AI Office > My Invoice Tasks: tick several invoices of one PO. X (or click the box at the start of the row, or Ctrl+click) ticks / unticks. One Space then moves every ticked invoice to the tab's next step (In Process / CEO Approval); in the CEO Approval tab every ticked invoice goes to SRV Releases single with its own SRV name. A with ticked invoices = one approver, all sent For Approval (one WhatsApp message lists them all). Unticked invoices stay. After the save the search clears and focuses for the next PO (as before). Ticks clear on tab change.
+IRIS note: Office commands.
+Files: index.html, js/iba-office.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 407 - 10-Dec-2026
 1. AI Office > My Invoice Tasks > Summary Notes: S = send ONE invoice single. Open the note (Enter), pick the invoice (S · send single buttons, or S on the note row), press S and confirm: that invoice leaves the summary note (summary note cleared, noSummary set, its pointer removed from the note index, history "Removed from summary note ... (sent single)") and goes to SRV Releases with a single SRV name (YYYYMMDD-PO-INVID-Site-Vendor). The rest of the note stays together for Space.
 2. A summary note is always "<vendor> <date>": an old invoice without the summary note field now counts as in a note only when its Note has a date AND starts with the invoice's vendor (a remark with a date no longer bundles invoices).

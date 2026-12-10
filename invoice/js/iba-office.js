@@ -2092,6 +2092,10 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   const paper = q('.iba-invtask-paper'), tools = q('.iba-invtask-docs'), action = q('.iba-invtask-action');
   const notice = q('[role=status]');
   let tab = initial, selection, busy = false;
+  const ticked = new Set(); // p408 (martin): ticked invoices (uid) for one Space / A on several invoices of a PO
+  const TICK_TABS = [...RECEIPT_TABS, 'ceo approval'];
+  const canTick = (group, k) => TICK_TABS.includes(k) && !group.note;
+  function tickedGroups(k) { return groupsFor(k, '').filter(g => canTick(g, k) && ticked.has(uid(g.items[0]))); }
   const statusTabs = ['report', 'approved', 'srv done', 'in process', 'ceo approval', 'for accounts'];
   function button(host, label, run) {
     const el = document.createElement('button'); el.type = 'button'; el.textContent = label;
@@ -2131,7 +2135,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     q('.iba-invtask-help').textContent = helpFor(k);
   }
   function helpFor(k) {
-    const keys = RECEIPT_TABS.includes(k) ? ['Space = confirm to ' + RECEIPT_NEXT[k], 'A = for approval'] : RELEASE_TABS.includes(k) ? (k === 'summary' ? ['Type the summary note name or a PO in it, Enter, then Space = whole note to SRV Releases', 'S = one invoice single (out of the note)'] : ['Space = SRV Releases (single invoices only)']) : [];
+    const keys = RECEIPT_TABS.includes(k) ? ['Space = confirm to ' + RECEIPT_NEXT[k], 'A = for approval', 'X = tick several'] : RELEASE_TABS.includes(k) ? (k === 'summary' ? ['Type the summary note name or a PO in it, Enter, then Space = whole note to SRV Releases', 'S = one invoice single (out of the note)'] : ['Space = SRV Releases (single invoices only)', 'X = tick several']) : [];
     if (TAB_ORDER.includes(k) && !RELEASE_TABS.includes(k)) keys.push(k === 'for accounts' ? 'F = SRV Releases options' : 'F = skip CEO Approval → SRV Releases');
     return [...keys, '↑/↓ = move'].join(' · ');
   }
@@ -2154,6 +2158,11 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   }
   function rowsKeys(controls, found, tabOf) {
     controls.forEach((el,i) => el.onkeydown = event => {
+      if ((event.key === 'x' || event.key === 'X') && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat && canTick(found[i], tabOf(i))) { // p408: X = tick / untick
+        event.preventDefault(); useTab(tabOf(i)); toggleTick(found[i], i); return;
+      }
+      if (event.key === ' ' && !event.repeat && ticked.size && tickedGroups(tabOf(i)).length) { event.preventDefault(); useTab(tabOf(i)); runTicked(' '); return; }
+      if ((event.key === 'a' || event.key === 'A') && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat && ticked.size && RECEIPT_TABS.includes(tabOf(i)) && tickedGroups(tabOf(i)).length) { event.preventDefault(); useTab(tabOf(i)); runTicked('a'); return; }
       if (event.key === ' ') {
         event.preventDefault();
         if (!event.repeat) { const k = tabOf(i); useTab(k); if (RECEIPT_TABS.includes(k)) confirmReceipt(found[i],i); else if (RELEASE_TABS.includes(k)) releaseNow(found[i],i,k); else select(found[i]); }
@@ -2187,8 +2196,13 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       return;
     }
     const controls = found.slice(0,150).map((group,index) => {
-      const el = button(list,group.label + (group.note ? ' · ' + group.items.length + ' invoices' : ''),() => select(group));
+      const tickable = canTick(group, tab), on = tickable && ticked.has(uid(group.items[0]));
+      const el = button(list,(tickable ? (on ? '☑ ' : '☐ ') : '') + group.label + (group.note ? ' · ' + group.items.length + ' invoices' : ''),(event) => {
+        if (tickable && (event.offsetX < 26 || event.ctrlKey)) { toggleTick(group, index); return; } // p408: click the box (or Ctrl+click) = tick
+        select(group);
+      });
       el.dataset.index = index;
+      if (on) el.classList.add('is-ticked');
       return el;
     });
     rowsKeys(controls, found, () => tab);
@@ -2264,9 +2278,10 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     }
     return [...score.entries()].sort((a,b) => b[1] - a[1]).map(x => x[0]);
   }
-  async function openSendTo(group, index) {
+  async function openSendTo(group, index, many) {
     if (busy) return;
     const row = group.items[0];
+    const batch = many && many.length > 1 ? many.map(g => g.items[0]) : null; // p408: ticked invoices, one person
     const from = tab;
     selection = group; action.replaceChildren();
     const box = document.createElement('div'); box.className = 'iba-invtask-sendto';
@@ -2277,7 +2292,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     const names = [...new Set([...(tab === 'in process' && cooName ? [cooName] : []), ...learned, ...people.map(p => p.name)].filter(Boolean))];
     const pick = tab === 'in process' ? (cooName || names[0]) : (learned[0] || '');
     const why = n => n === cooName && tab === 'in process' ? 'COO' : learned.includes(n) ? 'IRIS: sent before for site ' + (poInfo(row.po,row).site || '') : (people.find(p => p.name === n)?.pos || '');
-    box.innerHTML = '<b>Send PO ' + esc(row.po) + ' for approval to</b><select aria-label="Send for approval to"></select>' +
+    box.innerHTML = '<b>' + (batch ? 'Send ' + batch.length + ' invoices (' + esc([...new Set(batch.map(r => 'PO ' + r.po))].join(', ')) + ')' : 'Send PO ' + esc(row.po)) + ' for approval to</b><select aria-label="Send for approval to"></select>' +
       '<label><input type="checkbox" class="iba-invtask-urgent"> Urgent</label>' +
       '<label><input type="checkbox" class="iba-invtask-notify"> Notify me when approved</label>' +
       '<button type="button" class="is-go">Send (Enter)</button><button type="button">Cancel (Esc)</button><small></small>';
@@ -2304,13 +2319,14 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       if (watchApproval && !window.ibaWatch?.watchApproval) { setNote('Approval notifications are unavailable. Reload and try again.', 'err'); return; }
       busy = true; go.disabled = true; setNote('Sending PO ' + row.po + ' to ' + to + '…', 'busy');
       try {
-        const pending = await saveReceivedInvoice(row, from, 'For Approval', { attention: to, urgent, note: 'Sent for ' + (urgent ? 'urgent ' : '') + 'approval to ' + to + ' in AI Office by ' + meName() });
-        const sentAt = Number(row.statusChangedAt) || Date.now();
-        const notify = () => window.ibaWatch.watchApproval({ po: row.po, key: row.key, inv: row.invNumber,
-          vendor: poInfo(row.po, row).vendor, site: poInfo(row.po, row).site, value: row.invValue, at: sentAt });
+        let pending = false;
+        for (const r of (batch || [row])) pending = (await saveReceivedInvoice(r, from, 'For Approval', { attention: to, urgent, note: 'Sent for ' + (urgent ? 'urgent ' : '') + 'approval to ' + to + ' in AI Office by ' + meName() })) || pending;
+        if (batch) { batch.forEach(r => ticked.delete(uid(r))); ticked.clear(); }
+        const notify = async () => { for (const r of (batch || [row])) await window.ibaWatch.watchApproval({ po: r.po, key: r.key, inv: r.invNumber,
+          vendor: poInfo(r.po, r).vendor, site: poInfo(r.po, r).site, value: r.invValue, at: Number(r.statusChangedAt) || Date.now() }); };
         let notificationFailed = false;
         if (watchApproval) try { await notify(); } catch (error) { notificationFailed = true; console.warn('[ad hoc approval] notification', error); }
-        setNote('✓ PO ' + row.po + ' sent to ' + to + ' for ' + (urgent ? 'urgent ' : '') + 'approval.' +
+        setNote('✓ ' + (batch ? batch.length + ' invoices' : 'PO ' + row.po) + ' sent to ' + to + ' for ' + (urgent ? 'urgent ' : '') + 'approval.' +
           (notificationFailed ? ' Could not set your return alert. Use Retry alert.' : watchApproval ? ' You’ll be notified when it’s approved.' : '') +
           (pending ? ' Check the office log for a pending follow-up.' : ''), notificationFailed ? 'err' : 'ok');
         readyForNextInvoice();
@@ -2323,7 +2339,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
         }
         // p318 (martin): same WhatsApp as the invoice system's approval reminder ("pending your approval" + the approve link)
         const apv = window.ibaApprovals;
-        if (apv?.whatsAppTo && apv.approvalMessage) button(action, 'WhatsApp ' + to + ' (approval link)', () => apv.whatsAppTo(to, apv.approvalMessage(to, [{ po: row.po, inv: row }]))).className = 'iba-invtask-wa';
+        if (apv?.whatsAppTo && apv.approvalMessage) button(action, 'WhatsApp ' + to + ' (approval link)', () => apv.whatsAppTo(to, apv.approvalMessage(to, (batch || [row]).map(r => ({ po: r.po, inv: r }))))).className = 'iba-invtask-wa';
         else if (window.ibaOfficeShare) button(action, 'WhatsApp ' + to, () => window.ibaOfficeShare(row.po, to)).className = 'iba-invtask-wa';
       } catch (e) {
         if (e.receiptListChanged) {
@@ -2419,6 +2435,38 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     dialog.append(popup); popup.showModal();
     (waitButton || nilButton).focus();
   }
+  // p408 (martin): tick several invoices (X or click the box), then ONE Space / A does all the ticked ones.
+  function toggleTick(group, index) {
+    const id = uid(group.items[0]);
+    if (ticked.has(id)) ticked.delete(id); else ticked.add(id);
+    buildList(index);
+    const n = tickedGroups(tab).length;
+    setNote(n ? n + ' ticked · Space = all to ' + (RECEIPT_NEXT[tab] || 'SRV Releases (single)') + (RECEIPT_TABS.includes(tab) ? ' · A = all for approval' : '') : 'No invoices ticked.', 'ok');
+  }
+  async function runTicked(key) {
+    if (busy) return;
+    const groups = tickedGroups(tab);
+    if (!groups.length) return;
+    if (key === 'a') { openSendTo(groups[0], 0, groups); return; }
+    busy = true;
+    const done = [], failed = [];
+    try {
+      for (const g of groups) {
+        const row = g.items[0];
+        setNote('Saving PO ' + row.po + ' (' + (done.length + 1) + ' of ' + groups.length + ')…', 'busy');
+        try {
+          if (RECEIPT_TABS.includes(tab)) await saveReceivedInvoice(row, tab, RECEIPT_NEXT[tab] || 'In Process');
+          else await releaseSave({ note: '', items: [row] }, tab, false); // CEO Approval: each one single, own SRV name
+          done.push(row); ticked.delete(uid(row));
+        } catch (e) { failed.push('PO ' + row.po + ' ' + (row.invNumber || '') + ': ' + e.message); }
+      }
+    } finally { busy = false; }
+    const to = RECEIPT_TABS.includes(tab) ? RECEIPT_NEXT[tab] || 'In Process' : 'SRV Releases';
+    if (failed.length) { setNote('✓ ' + done.length + ' saved as ' + to + '. ✗ ' + failed.join(' · '), 'err'); buildList(); return; }
+    ticked.clear();
+    setNote('✓ ' + done.length + ' invoices saved as ' + to + '.', 'ok');
+    readyForNextInvoice();
+  }
   // p407 (martin): a summary note that was never meant to combine. S takes ONE invoice out of the note
   // (summaryNote cleared + noSummary so an old dated Note no longer counts) and sends it single to SRV Releases
   // with a single SRV name. The other invoices stay in the note.
@@ -2513,7 +2561,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     const label = TAB_NAME[key];
     const tabButton = button(q('nav'),'',() => {
       if (busy) return;
-      tab = key; selection = null; tools.replaceChildren(); action.replaceChildren(); notice.textContent = ''; if (!keepTerm) search.value = ''; keepTerm = false; // p312/p315: a tab click shows that tab's list (IRIS keeps the searched words)
+      tab = key; selection = null; ticked.clear(); tools.replaceChildren(); action.replaceChildren(); notice.textContent = ''; if (!keepTerm) search.value = ''; keepTerm = false; // p312/p315: a tab click shows that tab's list (IRIS keeps the searched words)
       undockTools(); window.ibaPdfPanel?.close(); paper.textContent = 'Select a record to preview.';
       for (const el of q('nav').children) el.setAttribute('aria-pressed',String(el === tabButton));
       q('.iba-invtask-help').textContent = helpFor(key); // p316/p317: short (martin)
@@ -2625,7 +2673,8 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
         RECEIPT_TABS.includes(tab) && /^\d+$/.test(search.value.trim())) {
       const one = groupsFor(tab, norm(search.value));
       if (one.length === 1 && !one[0].note) { event.preventDefault(); if (busy || event.repeat) return; if (event.key === ' ') confirmReceipt(one[0],0); else openSendTo(one[0],0); return; }
-      if (event.key === ' ') { event.preventDefault(); setNote(one.length ? one.length + ' invoices match. Pick one with ↓ first.' : 'No invoice found for ' + search.value.trim() + '.', 'err'); return; }
+      if (ticked.size && tickedGroups(tab).length) { event.preventDefault(); if (!busy && !event.repeat) runTicked(event.key === ' ' ? ' ' : 'a'); return; } // p408
+      if (event.key === ' ') { event.preventDefault(); setNote(one.length ? one.length + ' invoices match. Press ↓, tick the ones you need with X, then Space (or A).' : 'No invoice found for ' + search.value.trim() + '.', 'err'); return; }
     }
     // p392 (martin): Summary Notes tab = search by the summary note name (or any PO in it). Enter on exactly one note
     // opens it with all its invoices; Space then sends the whole note to SRV Releases.
