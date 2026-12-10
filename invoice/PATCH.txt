@@ -1,7 +1,8 @@
 18.0.0 patch 404 - 10-Dec-2026
 1. IRIS brain: SRV name and INV name are now two separate things in IRIS's notes. The INV name is made when the invoice is entered (Site-PO-INVID-Vendor). The SRV name is made only when the invoice is sent to SRV Releases (Space after CEO Approval, or F): single invoice = YYYYMMDD-PO-INVID-Site-Vendor (date = the day it was sent), summary note = Vendor (23 letters) + DD-Mon-YYYY, one name for the whole note. PDF folders and naming now points to SRV Releases for everything SRV.
+2. FIX (broken since patch 402): after the INV scans were renamed and moved to DC Files\INVOICE, Sami did not send them to For SRV / Report any more. A line in the set watch (setTick) was hidden inside the p402 comment, so the watch stopped with an error. Restored; Sami sorts again as soon as the INV PDF is in DC Files\INVOICE.
 IRIS note: SRV Releases, PDF folders and naming.
-Files: index.html, js/iba-iris-brain.js, PATCH.txt.
+Files: index.html, js/iba-iris-brain.js, js/iba-office.js, js/iba-office-boot.js, PATCH.txt.
 
 18.0.0 patch 403 - 10-Dec-2026
 1. AI Office: the low white frosted strip at the bottom of every window wall is removed (on the upper floor it looked like it overlapped the ceiling below). The glass is clear to the floor.

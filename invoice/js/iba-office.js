@@ -5472,7 +5472,8 @@ async function setStop() {
 let setBusy = false, setNote = '';
 async function setTick(now) {
   if (setBusy || !isSuperNow()) return;
-  if (botAtHome('Sami')) { if (now) log('<b>Sami</b> is at home sleeping. Bring Sami back to work from the Home menu first.'); return; } // p402 const w = runWaiting(); if (!w.length) return finishSet();
+  if (botAtHome('Sami')) { if (now) log('<b>Sami</b> is at home sleeping. Bring Sami back to work from the Home menu first.'); return; } // p402
+  const w = runWaiting(); if (!w.length) return finishSet(); // p404: was swallowed by the p402 comment, so Sami never sorted after the INV scan
   const P = window.ibaOfficePrint; if (!P || !P.findPdf) return;
   setBusy = true; const sent = [];
   try {
