@@ -1,3 +1,8 @@
+18.0.0 patch 406 - 10-Dec-2026
+1. AI Office > My Invoice Tasks: when your search is not in your tabs and IRIS opens to look it up, IRIS now has a "← My Invoice Tasks" button next to the X (Esc does the same). It closes IRIS and opens My Invoice Tasks again on the tab you were on (or its IRIS front screen with your search still typed in). No more closing IRIS and clicking My Invoice Tasks again. The X still only closes IRIS.
+IRIS note: Office commands.
+Files: index.html, css/iba-office.css, js/iba-office.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 405 - 10-Dec-2026
 1. IRIS brain: the INV and SRV pipelines are written as trigger chains (martin confirmed): Start -> count in the scan folder matches the list -> PowerShell helper renames + moves to DC Files -> INV: Sami sends to the confirmed task/person; SRV: With Accounts, no attention. Plus the helper rules (only Scan_<number>.pdf counts, paired by scan number, too many/too few = nothing moved, restart or 8 h = press Start again).
 IRIS note: SRV Releases, PDF folders and naming.

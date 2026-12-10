@@ -2469,7 +2469,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   }
   // ---- p315 (martin): IRIS first. Type a PO -> the orb thinks, the tab cabinets light up, then the tabs where it
   // is show as folders. Click one -> the full view (list + preview) on that tab, filtered to what you typed.
-  let keepTerm = false, irisT = 0, irisRun = 0;
+  let keepTerm = false, irisT = 0, irisRun = 0, backTab = ''; // p406: backTab = the tab you were on before IRIS (for the way back)
   const irisBox = q('.iba-invtask-iris'), say = q('.iba-invtask-say'), irisIn = q('.iba-invtask-ask input'), scanBox = q('.iba-invtask-scan'), foundBox = q('.iba-invtask-found');
   let orb = null; try { orb = irisOrb(q('.iba-invtask-iris canvas')); } catch (_) {}
   function goFull(k, term) {
@@ -2479,7 +2479,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     q('nav [data-task="' + k + '"]')?.click();
     if (term) { notice.textContent = 'IRIS found it here.'; list.querySelector('button')?.classList.add('is-hit'); }
   }
-  function goIris() { dialog.dataset.stage = 'iris'; q('.iba-invtask-toiris').hidden = true; undockTools(); window.ibaPdfPanel?.close(); orb?.set('idle'); irisIn.focus(); irisIn.select(); }
+  function goIris() { backTab = dialog.dataset.stage === 'full' ? tab : ''; dialog.dataset.stage = 'iris'; q('.iba-invtask-toiris').hidden = true; undockTools(); window.ibaPdfPanel?.close(); orb?.set('idle'); irisIn.focus(); irisIn.select(); }
   function irisLook(raw) {
     const term = norm(raw); clearTimeout(irisT); const run = ++irisRun;
     foundBox.replaceChildren(); scanBox.replaceChildren();
@@ -2502,8 +2502,9 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
         say.textContent = where + 'Opening it in IRIS…'; orb?.set('think');
         setTimeout(() => {
           if (run !== irisRun || !dialog.open) return;
+          const back = { tab: backTab, term: raw.trim() }; // p406 (martin): IRIS gets a way back to My Invoice Tasks
           dialog.close();
-          try { irisAsk(irisLookup(raw.trim()) || raw.trim()); }
+          try { irisAsk(irisLookup(raw.trim()) || raw.trim()); irisBackToTasks(back); }
           catch (e) { log('IRIS: ' + esc(e.message || e)); }
         }, 1400);
         return;
@@ -4199,6 +4200,37 @@ function irisLookup(s) {
   if (/^\d{4,7}$/.test(t)) return 'PO ' + t;
   if ((m = t.match(/^(?:please\s+)?(?:find|search(?:\s+for)?|look\s*(?:for|up)|show(?:\s+me)?|where\s+is|check|status\s+of|what\s+happened\s+to)\s+(.+)$/i))) return m[1].replace(/^(?:the\s+)?(?:vendor|supplier)\s+/i, '');
   return '';
+}
+// 18.0.0 patch 406 (martin): My Invoice Tasks hands a search it cannot find to IRIS. IRIS then shows
+// "← My Invoice Tasks" (and Esc does the same): IRIS closes and the task window opens again on the tab you were on
+// (or the IRIS front screen with your search typed in). The X still just closes IRIS.
+function irisBackToTasks(back) {
+  const d = document.getElementById('iba-office-iris-workspace'); if (!d || !back) return;
+  d.__backToTasks = back;
+  let b = d.querySelector('.iris-back-tasks');
+  if (!b) {
+    b = document.createElement('button'); b.type = 'button'; b.className = 'iris-back-tasks';
+    b.textContent = '← My Invoice Tasks'; b.title = 'Back to My Invoice Tasks (Esc)';
+    const top = d.querySelector('.iba-iris-top'); top.insertBefore(b, top.querySelector('[data-close]'));
+    const reopen = () => {
+      const info = d.__backToTasks; d.__backToTasks = null;
+      setTimeout(() => {
+        if (!info || root.hidden || invoiceTaskWindow) return;
+        openMyInvoiceTasks(info.tab || '');
+        const w = invoiceTaskWindow; if (!w) return;
+        if (!info.tab) {
+          const i = w.querySelector('.iba-invtask-ask input'), say = w.querySelector('.iba-invtask-say');
+          if (i) { i.value = info.term || ''; i.focus(); i.select(); }
+          if (say && info.term) say.textContent = 'Back from IRIS. "' + info.term + '" is not in your tabs. Type another PO, invoice no., vendor or site.';
+        } else w.querySelector('.iba-invtask-work input')?.focus();
+      }, 0);
+    };
+    b.addEventListener('click', () => { d.__goBack = true; d.close(); });
+    // Esc: back to the tasks instead of only closing (a popover open inside IRIS closes first by itself).
+    // Chrome may refuse to cancel an Esc close, so the reopen runs from the close event, not from cancel.
+    d.addEventListener('cancel', () => { if (d.__backToTasks) d.__goBack = true; });
+    d.addEventListener('close', () => { if (d.__goBack) reopen(); d.__goBack = false; });
+  }
 }
 function irisMine() { return !GUEST && isSuperNow(); }
 function irisAsk(q) { // IRIS already open: ask in it; else open it with the question
