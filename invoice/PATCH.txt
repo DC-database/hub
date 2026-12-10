@@ -1,3 +1,8 @@
+18.0.0 patch 417 - 10-Dec-2026
+1. AI Office, My home: the house TVs work. Click a TV (or Home menu > Watch TV) to watch martin's IrwFlix in a big window. Source buttons: irwflix.online / Tailscale (irwflix.tailbc4374.ts.net), remembered on this PC; Open in new tab if the site refuses to show inside the app; Close stops the video. (http LAN addresses are blocked inside the https app.)
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, css/iba-office.css, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 416 - 10-Dec-2026
 1. AI Office, My home (Super Admin only): the zen glass house is replaced by a 3-floor modern townhouse from martin's photo + 30x50 ft plan. Ground: open lawn, drawing room, parking, lobby + main door, 2 stair flights + glass lift (all 3 floors), living cum dining + puja corner, kitchen, wash area, bots' bedroom with two double-deck beds (Rina/Sami, Rafi/Ana) + dressing + attached bath. 1st floor: master bedroom at the front (balcony, dressing, toilet), family lounge + skylight, store, guest bedroom. 2nd floor: hall, guest bedroom, terrace garden + pergola. Curtains, doors, furniture as before.
 2. martin's car: Home menu > Drive to the office / Drive home. Walk to the car, gate slides open, drive along the road (now reaching the office), park in the bay by the office or the house parking.

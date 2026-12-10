@@ -2654,7 +2654,7 @@ function buildLoftHome() {
     { const [x, z] = HP(26.25, 26.5); loftFurniture[0].push({ inverse: new THREE.Matrix4().makeTranslation(x, 0, z).invert(), w: .62, d: 7.2 * HK / 2 + .2, y: 0 }); } // under flight 1
     // living cum dining + puja corner
     const LIV = [0, 17, 19, 35];
-    rug(HXF(5, 23), 3.2, 2.6); tvUnit(onWall(0, LIV, 'W', .33, .25), 1.8); lSofa(HXF(8.2, 23, 0, -PI / 2), 2.8, 1.7, M.fabric, 1); coffeeTable(HXF(5, 23), true, .4); armchair(HXF(4.6, 19.4, 0, PI), M.leather);
+    rug(HXF(5, 23), 3.2, 2.6); homeTv(onWall(0, LIV, 'W', .33, .25), 1.8); lSofa(HXF(8.2, 23, 0, -PI / 2), 2.8, 1.7, M.fabric, 1); coffeeTable(HXF(5, 23), true, .4); armchair(HXF(4.6, 19.4, 0, PI), M.leather);
     { const t = HXF(10.5, 30.5); loftObstacle(t, 2.0, 1.0); t.box(2.0, .05, 1.0, M.walnut, 0, .72, 0, .01); for (const s of [-1, 1]) t.box(.08, .72, .8, M.metalDark, s * .9, 0, 0);
       for (const dx of [-.55, .55]) { officeChair(t.at(dx, 0, -.8, 0)); officeChair(t.at(dx, 0, .8, PI)); } t.cyl(.3, .4, .25, M.metalDark, 0, 2.2, 0, 24, true); }
     { const p = onWall(0, LIV, 'S', .08, .25); loftObstacle(p, 1.0, .5); p.box(1.0, .9, .45, M.walnut, 0, 0, 0, .02); p.box(.9, .9, .3, M.homeCeil, 0, .9, -.05); p.box(.12, .2, .12, M.homeStrip, 0, 1.0, .05); for (const s of [-1, 1]) homePlant(p.at(s * .7, 0, .1).scl(.6), .8); }
@@ -2670,7 +2670,7 @@ function buildLoftHome() {
     // BOTS' bedroom: two double-deck beds, TV, 4 charging pads, dressing + attached bathroom
     const BOT = [11, 35, 23, 47];
     homeBunk(0, BOT, .2, ['Rina', 'Sami'], [0xe8a0b4, 0x7fb0e0]); homeBunk(0, BOT, .6, ['Rafi', 'Ana'], [0x9ccf8a, 0xe6c27a]);
-    tvUnit(onWall(0, BOT, 'W', .35, .25), 1.2); rug(HXF(17, 40), 2.4, 1.6);
+    homeTv(onWall(0, BOT, 'W', .35, .25), 1.2); rug(HXF(17, 40), 2.4, 1.6);
     for (let i = 0; i < 4; i++) { const [x, z] = HP(13.6 + i * 2.2, 37.4); X(x, z).cyl(.25, .27, .04, M.homeStrip, 0, 0, 0, 24); }
     homeWardrobe(onWall(0, [23, 35, 30, 42], 'E', .5, .32), 1.8);
     homeBathFix(0, [23, 42, 30, 47], 'E');
@@ -2703,12 +2703,12 @@ function buildLoftHome() {
     rug(HXF(12.5, 11.5, 1), 3.4, 2.8); homeBed(onWall(1, MB, 'N', .42, 1.05), 2.0, 0x55606a, 3);
     { const w = onWall(1, MB, 'N', .42, 1.05).world(0, 0, .85); homeBeds.martin = { x: w.x - .45, z: w.z, y: HFY[1] + .7, ry: 0, side: [w.x + 1.5, w.z - .5] }; } // martin's side of the king bed
     homeNight(onWall(1, MB, 'N', .22, .25)); homeNight(onWall(1, MB, 'N', .62, .25)); homeWardrobe(onWall(1, MB, 'W', .55, .32), 2.4);
-    armchair(HXF(8.2, 6.2, 1, -.5)); coffeeTable(HXF(10, 6.4, 1), true, .3); tvUnit(onWall(1, MB, 'E', .5, .25), 1.4); homePlant(HXF(22, 5, 1), 1.2);
+    armchair(HXF(8.2, 6.2, 1, -.5)); coffeeTable(HXF(10, 6.4, 1), true, .3); homeTv(onWall(1, MB, 'E', .5, .25), 1.4); homePlant(HXF(22, 5, 1), 1.2);
     homeWardrobe(onWall(1, [23, 10, 30, 16], 'E', .5, .32), 1.8); homeBathFix(1, [23, 4, 30, 10], 'E', true);
     armchair(HXF(2.5, 8, 1, 0)); homePlant(HXF(2.5, 14, 1), 1.1); // passage nook
     // family lounge (open to the skylight), lobby, store, landing
     const LNG = [0, 20, 19, 38];
-    rug(HXF(9.5, 29, 1), 3.4, 2.8); lSofa(HXF(9.5, 25, 1, PI), 3.0, 1.8, M.fabric, 1); coffeeTable(HXF(9.5, 29, 1), true, .45); tvUnit(onWall(1, LNG, 'N', .5, .25), 2.0); armchair(HXF(3.5, 30, 1, PI / 2)); homePlant(HXF(1.2, 21, 1), 1.3); homePlant(HXF(18, 37, 1), 1.2);
+    rug(HXF(9.5, 29, 1), 3.4, 2.8); lSofa(HXF(9.5, 25, 1, PI), 3.0, 1.8, M.fabric, 1); coffeeTable(HXF(9.5, 29, 1), true, .45); homeTv(onWall(1, LNG, 'N', .5, .25), 2.0); armchair(HXF(3.5, 30, 1, PI / 2)); homePlant(HXF(1.2, 21, 1), 1.3); homePlant(HXF(18, 37, 1), 1.2);
     homeWall([19, 35], [22.5, 35], 1, M.loftWall, { doors: [{ at: 20.75, w: .95 }] }); homeWall([19, 35], [19, 38], 1, M.loftWall); homeWall([22.5, 35], [22.5, 38], 1, M.loftWall); shelf(HXF(20.75, 37.4, 1, PI), 1.0, 2.0, .38);
     homeRail([25, 19], [27.5, 19], 1); homeRail([25, 19], [25, 34], 1); homeWall([27.5, 19], [27.5, 34], 1, M.loftWall);
     // back guest bedroom + dressing + toilet
@@ -2868,6 +2868,26 @@ function homeSleepTick() {
   const b = homeBeds.martin, p = loftPosition;
   if (homeBedPending && !loftTrip) { homeBedPending = false; if (b && p && Math.hypot(p.x - b.side[0], p.z - b.side[1]) < .3) homeSleep = { ...b, sx: p.x, sz: p.z }; }
   if (homeSleep && (loftTrip || !p || Math.hypot(p.x - homeSleep.sx, p.z - homeSleep.sz) > .2)) homeSleep = null;
+}
+// ---- p416 (martin): the house TVs play his own IrwFlix (https only: a plain http LAN address is blocked inside the https app)
+const HOME_TV_SOURCES = [['irwflix.online', 'https://irwflix.online/'], ['Tailscale', 'https://irwflix.tailbc4374.ts.net/']];
+function homeTv(xf, w) {
+  tvUnit(xf, w); const c = xf.world(0, 1.0 + w * .28, -.12);
+  loftTravelHit('home tv', c.x, c.y, c.z, w + .1, w * .56 + .1, w + .1); // click the screen to watch
+}
+function openHomeTv() {
+  const office = document.getElementById('iba-office');
+  if (!office || !loftOwner() || document.getElementById('iba-home-tv')) return;
+  clearWalkingKeys();
+  let pick = 0; try { pick = Math.max(0, HOME_TV_SOURCES.findIndex(([n]) => n === localStorage.getItem('iba-home-tv-src'))); } catch (_) {}
+  const d = document.createElement('dialog'); d.id = 'iba-home-tv'; d.setAttribute('aria-label', 'TV');
+  d.innerHTML = '<div class="iba-tv-bar"><b>IrwFlix</b><span class="iba-tv-src"></span><a class="iba-tv-tab" target="_blank" rel="noopener">Open in new tab</a><button type="button" class="iba-tv-x">Close</button></div><iframe allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="no-referrer"></iframe><p class="iba-tv-hint">Blank screen? The site may refuse to show inside another page, or this PC is not on your network / Tailscale. Use Open in new tab.</p>';
+  const frame = d.querySelector('iframe'), tab = d.querySelector('.iba-tv-tab'), src = d.querySelector('.iba-tv-src');
+  const show = (i) => { pick = i; frame.src = HOME_TV_SOURCES[i][1]; tab.href = HOME_TV_SOURCES[i][1]; try { localStorage.setItem('iba-home-tv-src', HOME_TV_SOURCES[i][0]); } catch (_) {} src.querySelectorAll('button').forEach((b, k) => b.classList.toggle('on', k === i)); };
+  HOME_TV_SOURCES.forEach(([n], i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.onclick = () => show(i); src.append(b); });
+  d.querySelector('.iba-tv-x').onclick = () => d.close();
+  d.onclose = () => { frame.src = 'about:blank'; d.remove(); }; // stops the video
+  office.append(d); show(pick); d.showModal();
 }
 function homePicker(title, items) {
   const office = document.getElementById('iba-office'); if (!office || document.getElementById('iba-home-menu')) return;
@@ -4067,6 +4087,7 @@ function openHomeMenu() {
     if (at && homeOutside(at.x, at.z)) add('Walk back to the office', () => { d.close(); walkHomeTo([LX1 - 2.2, -2.75], false); });
     else add('Walk home', () => { d.close(); walkHomeTo(HP(21.5, 19.2), true); });
     add('Look at the house', () => { d.close(); goView('home'); });
+    add('Watch TV (IrwFlix)', () => { d.close(); openHomeTv(); });
     if (homeSleep) add('Get up', () => { d.close(); homeSleep = null; if (loftPosition) loftPosition = { ...loftPosition, x: homeBeds.martin.side[0] + .01 }; });
     else add('Go to bed', () => { d.close(); homeGoToBed(); });
     add(homeCarAt === 'home' ? 'Drive to the office' : 'Drive home', () => { d.close(); startHomeDrive(homeCarAt === 'home' ? 'office' : 'home'); });
@@ -5361,6 +5382,7 @@ function onPick(e, wheel = false) {
   if (u.arcade && !wheel) { openLoftArcade(u.arcade); return true; }
   if (u.loftTravel && !wheel) {
     if (u.loftTravel === 'private lift') openPrivateLift();
+    else if (u.loftTravel === 'home tv') openHomeTv(); // p416
     else startLoftTrip(u.loftTravel);
     return true;
   }
