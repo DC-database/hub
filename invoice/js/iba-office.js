@@ -1993,10 +1993,26 @@ function invoiceAccountsName(row, note) {
   const [year, month, date] = todayQ().split('-');
   if (note) return cutText(nameText(po.vendor || row.vendor_name || ''), 23) + ' ' + date + '-' +
     ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(month) - 1] + '-' + year;
-  return String(row.srvName || '').trim() || nameText(
+  return nameText( // p409 (martin): always a fresh SRV name; an old one (sent to Accounts before, pulled back for CEO Approval) made it jump to With Accounts
     (year + month + date) + '-' + row.po + '-' + (row.invEntryID || 'INV-XX') + '-' +
     (po.site || row.site_name || 'N/A') + '-' + (cutText(nameText(po.vendor || row.vendor_name), 21) || 'Vendor'));
 }
+// p409: the SRV name must be new: not an SRV PDF that is already in DC Files\SRV, and not a name another invoice is
+// already waiting for in SRV Releases (two notes of one vendor on one day). Else add -2, -3 ...
+async function freeSrvName(name, own = []) {
+  const base = String(name || '').trim(); if (!base || norm(base) === 'nil') return base;
+  const mine = new Set(own);
+  const waiting = (n) => rows.some((r) => !mine.has(r) && norm(r.status) === 'for accounts' && norm(r.srvName) === norm(n));
+  for (let i = 1; i <= 9; i++) {
+    const cand = i === 1 ? base : base + '-' + i;
+    if (waiting(cand)) continue;
+    let file = null;
+    try { file = window.ibaOfficePrint?.findSrvPdf ? await window.ibaOfficePrint.findSrvPdf(cand) : null; } catch (_) { return cand; } // helper off: cannot check the folder
+    if (!file) return cand;
+  }
+  return base + '-' + Date.now().toString().slice(-4);
+}
+window.ibaFreeSrvName = freeSrvName;
 let accountsHandoffBusy = false;
 async function saveOfficeAccounts(group, srvName, target) {
   if (!isSuperNow() || GUEST || accountsHandoffBusy) throw new Error('Another Accounts handoff is active or access is unavailable.');
@@ -2361,7 +2377,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     const row = group.items[0];
     const target = nil ? 'With Accounts' : 'For Accounts';
     if (RELEASE_TABS.includes(k)) {
-      await saveOfficeAccounts(group, nil ? 'NIL' : invoiceAccountsName(row, group.note), target);
+      await saveOfficeAccounts(group, nil ? 'NIL' : await freeSrvName(invoiceAccountsName(row, group.note), group.items), target);
     } else {
       const previous = row.status;
       const saved = await window.ibaAccountsFlow.action(row, nil ? 'nil' : 'wait');

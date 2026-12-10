@@ -28,8 +28,8 @@
   }
 
   function makeSrv(po, current) {
-    const old = clean(current.srvName);
-    if (old && norm(old) !== 'nil') return old;
+    // p409 (martin): always a fresh SRV name. An invoice sent to Accounts before and pulled back kept its old name and
+    // the old PDF moved it straight to With Accounts.
     const poData = typeof allPOData === 'undefined' ? {} : allPOData?.[po] || {};
     if (clean(window.ibaSumNoteOf?.(current))) {
       const vendor = current.vendor || current.vendor_name || current.vendorName || poData['Supplier Name'] || poData['Supplier Name:'] || poData.Supplier;
@@ -69,7 +69,8 @@
     if (options.scan && (oldStatus !== norm(WAITING) || old.srvName !== options.scan)) return false;
     const assignee = target === CEO ? findPersonByKeyword('hamad', false) : target === WAITING ? user().Name : '';
     if (target === CEO && !assignee) throw new Error('The CEO Approval assignee could not be found.');
-    const srv = options.nil ? 'NIL' : target === WAITING ? makeSrv(po, old) : clean(old.srvName);
+    let srv = options.nil ? 'NIL' : target === WAITING ? makeSrv(po, old) : clean(old.srvName);
+    if (target === WAITING && srv && oldStatus !== norm(WAITING) && window.ibaFreeSrvName) srv = await window.ibaFreeSrvName(srv); // p409: not an existing PDF / waiting name
     if (target === WAITING && !srv) throw new Error('The generated SRV name is missing a site, invoice ID, or Summary Note vendor.');
     if (target === WAITING && oldStatus === norm(WAITING)) return old;
     const at = Date.now(), date = qatarDate(at), by = user().Name;
