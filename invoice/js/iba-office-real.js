@@ -770,7 +770,8 @@ function sofa(xf, w = 2.1, mat = M.fabric) { loftObstacle(xf, w, .9); registerIn
 }
 const SOFA_TURN = PI / 2;
 function lSofa(xf, w = 2.6, d = 1.6, mat = M.fabric, side = 1) {
-  sofa(xf, w, mat); const cz = .45 + (d - .9) / 2, cx = side * (w / 2 - .45);
+  sofa(xf, w, mat);
+  { const t = interactionTargets[interactionTargets.length - 1]; if (t?.xf === xf && w > 1.6 && xf.world(0, 0, 0).x > LX1 + 4) { t.xf = xf.at(-side * .45, 0, 0); t.width = w - .9; } } // p426 (martin: legs inside the cushion): you sit on the straight part, not over the chaise const cz = .45 + (d - .9) / 2, cx = side * (w / 2 - .45);
   xf.box(.9, .36, d - .9, mat, cx, .08, cz, .06); xf.box(.84, .14, d - .95, mat, cx, .44, cz, .05); xf.box(.18, .28, d - .9, mat, side * (w / 2 - .09), .44, cz, .06);
   xf.box(.05, .08, .05, M.metalDark, cx, 0, d - .5);
   for (const [x, m, a] of [[-w / 2 + .45, M.pillow, .2], [-w / 2 + .85, M.pillow2, -.15], [w / 2 - .5, M.pillow2, .1]]) xf.at(side * x, 0, -.18, a).rot(-.28, 0, 0).box(.42, .4, .12, m, 0, .5, 0, .05);
@@ -4179,7 +4180,7 @@ function focusOnMe() {
   const dir = camera.position.clone().sub(controls.target); if (dir.lengthSq() < .01) dir.set(0, 1, 1);
   dir.normalize(); if (dir.y < .5) { dir.y = .5; dir.normalize(); }
   const t = V(p.x, (p.y || 0) + 1, p.z), dist = homeArea(p) ? 16 : 18;
-  loftRoomFocus = false; myRoomBack = null; controls.minDistance = 6; lastView = '';
+  loftRoomFocus = false; myRoomBack = null; controls.minDistance = 6; // p426: no lastView reset (that made the app fly back to the office)
   fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: t, c1: t.clone().addScaledVector(dir, dist), k: 0 };
 }
 document.addEventListener('keydown', (e) => { if ((e.key === 'c' || e.key === 'C') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !e.target?.closest?.('input,textarea,select,[contenteditable]') && !document.querySelector('dialog[open]') && canvas.isConnected) focusOnMe(); });
@@ -4588,8 +4589,9 @@ function startClickWalk(point, target) {
     }
     const item = target?.xf.world(0, 0, 0);
     if (item && loftLevelOfY(item.y) !== from.floor) return false;
+    const gxf = target && target.slotWant != null ? slotXf(target, target.slotWant) : target?.xf; // p426: walk up to the chosen place
     const goals = target ? [[0, target.depth / 2 + .35], [0, -target.depth / 2 - .35],
-      [target.width / 2 + .35, 0], [-target.width / 2 - .35, 0]].map(([x, z]) => target.xf.world(x, 0, z)) : [point];
+      [target.width / 2 + .35, 0], [-target.width / 2 - .35, 0]].map(([x, z]) => (x && target.slotWant != null ? target.xf : gxf).world(x, 0, z)) : [point];
     let path = null;
     for (const goal of goals) { path = routeLoft(from, goal.x, goal.z, from.floor); if (path) break; }
     if (!path) { window.ibaOfficeLog?.('No clear route to that spot.'); return false; }
@@ -4959,7 +4961,7 @@ function stepPeople(dt, movingByKeyboard) {
           }
           if (occupied && a.seat !== occupied) { freeSeat(a); occupied.by = ap; a.seat = occupied; }
           if (a.interactionSeat !== target || a.mode !== 'seat') {
-            const [mx, mz] = TW(ap.x, ap.y), slot = pickSlot(target, ap, null, [mx, mz]);
+            const [mx, mz] = TW(ap.x, ap.y), slot = pickSlot(target, ap, target.slotWant ?? null, [mx, mz]);
             if (slot < 0) { interaction = null; window.ibaOfficeLog?.('This seat is full.'); continue; }
             p.pose = 'sit';
             a.mode = 'seat';
@@ -5603,8 +5605,11 @@ function onPick(e, wheel = false) {
     if (fixture && firstHit) {
       const target = fixture.object.userData.interaction;
       if (target.kind === 'print') { window.ibaOfficeOpenStaffPrint?.(); return true; }
-      showFixtureActions(fixtureActions[target.kind], label => {
-        startClickWalk(null, { ...target, action: label });
+      const n = target.kind === 'seat' ? slotCount(target) : 1; // p426 (martin): pick your place on a sofa (left / middle / right)
+      const SLOT_LABELS = { 2: ['Sit on the right', 'Sit on the left'], 3: ['Sit on the right', 'Sit in the middle', 'Sit on the left'], 4: ['Sit on the right corner', 'Sit right of the middle', 'Sit left of the middle', 'Sit on the left corner'] };
+      showFixtureActions(SLOT_LABELS[n] || fixtureActions[target.kind], label => {
+        const want = SLOT_LABELS[n] ? SLOT_LABELS[n].indexOf(label) : -1;
+        startClickWalk(null, { ...target, action: SLOT_LABELS[n] ? 'Sit here' : label, slotWant: want >= 0 ? want : null });
       });
       return true;
     }

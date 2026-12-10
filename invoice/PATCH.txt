@@ -1,3 +1,9 @@
+18.0.0 patch 426 - 10-Dec-2026
+1. AI Office: Find me (C) now stays on your character. Before, it flew back to your office right after (worst when you were at home).
+2. Sofas: clicking a sofa asks where to sit (Sit on the right / in the middle / on the left; corner places on 4-seat sofas) and you walk up to that place. House L-sofas seat you on the straight part (3 places), not over the chaise, so your legs no longer sink into the cushion.
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 425 - 10-Dec-2026
 1. AI Office: new Find me button (next to Home) and the C key: the camera flies back to your own character from wherever it is, keeping your viewing angle (in the office and at home).
 2. My home: when you zoom in on the house, the floors above you (and the roof) hide much earlier, so on the ground floor you always see your character and the room instead of the 1st floor.
