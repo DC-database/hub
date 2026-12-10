@@ -2391,8 +2391,8 @@ const HFY = [0, LMZ, LHT + .22]; // floor levels of the house (same as the offic
 const HOME_LANES = [{ fx: 26.25, from: 0, to: 1 }, { fx: 28.75, from: 1, to: 2 }]; // stair flights, both rise toward the back (fy 19 -> 34)
 const HOME_LIFT = { x0: 20, x1: 24, y0: 28, y1: 32 };
 const HOME_CAR_SPOTS = { home: { x: HOX + 9.8 * HK, z: HOZ + 16.8 * HK }, office: { x: LX1 + 7, z: 7.0 } }; // car centres, nose to the road
-let homeCarAt = 'home', homeCarG = null, homeCarObs = null, homeCarGate = null, homeCarRy = 0, homeGateOpen = 0;
-try { if (localStorage.getItem('iba-home-car') === 'office') homeCarAt = 'office'; } catch (_) {}
+// p418 (martin): you always start in the office, so the car starts in the office bay (you drove to work); drive it home from there
+let homeCarAt = 'office', homeCarG = null, homeCarObs = null, homeCarGate = null, homeCarRy = 0, homeGateOpen = 0;
 function HP(fx, fy) { return [HOX + (fx - 15) * HK, HOZ + (25 - fy) * HK]; }
 function HPF(x, z) { return [(x - HOX) / HK + 15, 25 - (z - HOZ) / HK]; }
 function inHomeBox(b, x, z, pad = 0) { return x >= b.x0 - pad && x <= b.x1 + pad && z >= b.z0 - pad && z <= b.z1 + pad; }
@@ -2821,7 +2821,6 @@ function homeCarPark(at) {
   const s = HOME_CAR_SPOTS[at]; homeCarAt = at; homeCarRy = 0;
   if (homeCarG) { homeCarG.position.set(s.x, 0, s.z); homeCarG.rotation.y = 0; }
   if (homeCarObs) homeCarObs.inverse.makeTranslation(s.x, 0, s.z).invert();
-  try { localStorage.setItem('iba-home-car', at); } catch (_) {}
 }
 function homeDriving() { return loftTrip?.kind === 'home drive' && !!loftTrip.steps[0]?.drive; }
 function homeDrivePath(to) {
