@@ -2611,6 +2611,127 @@ function homeGate(f0, f1, h, slide = false) { // black slatted gate / screen (bl
   loftWalls.push({ a, b, level: 0 });
 }
 function homeSlats(f0, f1, y0, h) { const a = HP(...f0), b = HP(...f1), L = Math.hypot(b[0] - a[0], b[1] - a[1]), f = XY((a[0] + b[0]) / 2, y0, (a[1] + b[1]) / 2, 0), n = Math.floor(L / .16); for (let i = 0; i <= n; i++) f.box(.06, h, .12, M.loftBlack, -L / 2 + i * L / n, 0, 0); }
+// ---------------------------------------------------------------- p430 (martin): BUILD HOUSE - move, turn, remove and add the house furniture
+// Every piece of furniture in the house is its own group (the furniture helpers are wrapped while the floors are drawn).
+// A piece moves with its walk blockers, its seats, its TV screen and its bed spots. Layout: system_settings/office_home_v1 + this PC.
+const HOME_LAYOUT_PATH = 'system_settings/office_home_v1', HOME_LAYOUT_KEY = 'iba-office-home-v1';
+const homePieces = new Map(); let homeBuildFl = null, homePieceDepth = 0, homePieceSeq = {};
+const HOME_CATALOG = {
+  sofa3: { label: 'Sofa (3 seats)', build: (xf) => sofa(xf, 2.4, M.fabric) },
+  sofa2: { label: 'Sofa (2 seats), leather', build: (xf) => sofa(xf, 1.8, M.leather) },
+  lsofa: { label: 'L-sofa', build: (xf) => lSofa(xf, 3.0, 1.8, M.fabric, 1) },
+  armchair: { label: 'Armchair', build: (xf) => armchair(xf, M.leather) },
+  coffee: { label: 'Coffee table, round', build: (xf) => coffeeTable(xf, true, .45) },
+  coffeelow: { label: 'Coffee table, low', build: (xf) => coffeeTable(xf, false) },
+  tv: { label: 'TV on a cabinet', build: (xf) => homeTv(xf, 1.6) },
+  tvbig: { label: 'TV, big', build: (xf) => homeTv(xf, 2.2) },
+  bedking: { label: 'Bed, king', build: (xf) => homeBed(xf, 2.0, 0x55606a, 3) },
+  bed: { label: 'Bed, double', build: (xf) => homeBed(xf, 1.6, 0xb9aa94, 2) },
+  night: { label: 'Nightstand', build: (xf) => homeNight(xf) },
+  wardrobe: { label: 'Wardrobe', build: (xf) => homeWardrobe(xf, 1.6) },
+  desk: { label: 'Desk', build: (xf) => homeDesk(xf) },
+  dining: { label: 'Dining table (4 chairs)', build: (t) => { loftObstacle(t, 2.0, 1.0); t.box(2.0, .05, 1.0, M.walnut, 0, .72, 0, .01); for (const s of [-1, 1]) t.box(.08, .72, .8, M.metalDark, s * .9, 0, 0); for (const dx of [-.55, .55]) { officeChair(t.at(dx, 0, -.8, 0)); officeChair(t.at(dx, 0, .8, PI)); } } },
+  shelf: { label: 'Shelf', build: (xf) => shelf(xf, 1.4, 2.0, .38) },
+  plant: { label: 'Plant', build: (xf) => homePlant(xf, 1.2) },
+  plantbig: { label: 'Plant, tall', build: (xf) => homePlant(xf, 1.8) },
+  rug: { label: 'Rug, big', build: (xf) => rug(xf, 3.2, 2.4) },
+  rugsmall: { label: 'Rug, small', build: (xf) => rug(xf, 2.0, 1.4) }
+};
+function homePiece(type, fn) {
+  if (homeBuildFl == null || homePieceDepth > 0) return fn();
+  const key = homeBuildFl + '-' + type; homePieceSeq[key] = (homePieceSeq[key] || 0) + 1;
+  return homePieceMake({ id: key + '-' + homePieceSeq[key], type, fl: homeBuildFl, orig: true }, fn);
+}
+function homePieceMake(item, fn) {
+  const before = new Set(scene.children), obs0 = {}; for (const k of [-1, 0, 1, 2]) obs0[k] = loftFurniture[k].length;
+  const int0 = interactionTargets.length, tv0 = homeTvs.length, beds0 = JSON.stringify(homeBeds);
+  const group = new THREE.Group(); group.userData.homePiece = item.id; group.matrixAutoUpdate = false;
+  let ret; homePieceDepth++;
+  try { intoGroup(() => { ret = fn(); }); } finally { homePieceDepth--; }
+  for (const o of [...scene.children]) if (!before.has(o)) group.add(o);
+  const box = new THREE.Box3().setFromObject(group), c = box.isEmpty() ? new THREE.Vector3() : box.getCenter(new THREE.Vector3());
+  const was = JSON.parse(beds0), beds = Object.keys(homeBeds).filter((k) => JSON.stringify(homeBeds[k]) !== JSON.stringify(was[k])).map((k) => ({ key: k, o: { ...homeBeds[k] } }));
+  const piece = { item: { ...item, x: item.x ?? c.x, z: item.z ?? c.z, r: item.r || 0 }, cx: item.orig ? c.x : 0, cz: item.orig ? c.z : 0, group, box,
+    obstacles: [-1, 0, 1, 2].flatMap((k) => loftFurniture[k].slice(obs0[k]).map((e) => ({ e, local: e.inverse.clone().invert() }))),
+    targets: interactionTargets.slice(int0).map((t) => ({ t, local: t.xf.m.clone() })),
+    tvs: homeTvs.slice(tv0).map((tv) => ({ tv, corners: tv.corners.map((v) => v.clone()) })), beds };
+  piece.home = { x: piece.item.x, z: piece.item.z };
+  homePieces.set(item.id, piece);
+  if (homeGroups['f' + item.fl]) homeGroups['f' + item.fl].add(group);
+  if (!item.orig) { // added later: give its seats a click box now (the original ones get theirs in buildInteractionHits)
+    if (interactionHits.length) for (const { t } of piece.targets) { const k = TOUCH ? 1.3 : 1, hit = new THREE.Mesh(new THREE.BoxGeometry(t.width * k, t.height * k, t.depth * k), new THREE.MeshBasicMaterial({ visible: false })); hit.matrixAutoUpdate = false; hit.userData.interaction = t; scene.add(hit); interactionHits.push(hit); }
+    homePiecePlace(piece);
+  }
+  return ret;
+}
+const _hpM = new THREE.Matrix4(), _hpR = new THREE.Matrix4(), _hpT = new THREE.Matrix4();
+function homePiecePlace(piece) {
+  const { item, group } = piece;
+  if (item.gone) _hpM.makeTranslation(1e5, 0, 1e5); // removed: hidden and its blockers / seats sent far away
+  else _hpM.makeTranslation(item.x, 0, item.z).multiply(_hpR.makeRotationY(item.r || 0)).multiply(_hpT.makeTranslation(-piece.cx, 0, -piece.cz));
+  group.matrix.copy(_hpM); group.visible = !item.gone; group.updateMatrixWorld(true);
+  for (const o of piece.obstacles) o.e.inverse.multiplyMatrices(_hpM, o.local).invert();
+  for (const o of piece.targets) { o.t.xf.m.multiplyMatrices(_hpM, o.local); delete o.t._sid; delete o.t._slots; }
+  for (const hit of interactionHits) if (piece.targets.some((o) => o.t === hit.userData.interaction)) { const t = hit.userData.interaction; hit.matrix.copy(t.xf.m).multiply(new THREE.Matrix4().makeTranslation(0, t.height / 2, 0)); hit.updateMatrixWorld(true); }
+  for (const o of piece.tvs) o.tv.corners = o.corners.map((v) => v.clone().applyMatrix4(_hpM));
+  for (const b of piece.beds) { const p = new THREE.Vector3(b.o.x, 0, b.o.z).applyMatrix4(_hpM), n = { ...b.o, x: p.x, z: p.z, ry: (b.o.ry || 0) + (item.r || 0) };
+    if (b.o.side) { const s = new THREE.Vector3(b.o.side[0], 0, b.o.side[1]).applyMatrix4(_hpM); n.side = [s.x, s.z]; } homeBeds[b.key] = n; }
+  if (homeTvOn && piece.tvs.some((o) => o.tv === homeTvOn)) homeTvStop();
+}
+function homePieceRemove(id) {
+  const piece = homePieces.get(id); if (!piece) return;
+  if (piece.item.orig) { piece.item.gone = true; homePiecePlace(piece); return; }
+  piece.group.removeFromParent();
+  const drop = (list, v) => { const i = list.indexOf(v); if (i >= 0) list.splice(i, 1); };
+  for (const o of piece.obstacles) for (const k of [-1, 0, 1, 2]) drop(loftFurniture[k], o.e);
+  for (const o of piece.targets) { drop(interactionTargets, o.t); for (const hit of interactionHits.filter((h) => h.userData.interaction === o.t)) { hit.removeFromParent(); drop(interactionHits, hit); } }
+  for (const o of piece.tvs) { if (homeTvOn === o.tv) homeTvStop(); drop(homeTvs, o.tv); drop(loftTravelHits, o.tv.hit); }
+  homePieces.delete(id);
+}
+function homePieceAdd(type, fl, x, z, r = 0, id) {
+  const def = HOME_CATALOG[type]; if (!def || !homeGroups['f' + fl]) return null;
+  id = id || 'add-' + type + '-' + Date.now().toString(36);
+  homePieceMake({ id, type, fl, x, z, r, orig: false }, () => def.build(XY(0, HFY[fl], 0)));
+  return homePieces.get(id) || null;
+}
+function homeLayout() { return [...homePieces.values()].filter((p) => !p.item.orig || p.item.gone || Math.abs(p.item.x - p.home.x) > .01 || Math.abs(p.item.z - p.home.z) > .01 || p.item.r)
+  .map(({ item }) => ({ id: item.id, type: item.type, fl: item.fl, x: +item.x.toFixed(3), z: +item.z.toFixed(3), r: +(item.r || 0).toFixed(4), ...(item.orig ? { orig: 1 } : {}), ...(item.gone ? { gone: 1 } : {}) })); }
+function homeApplyLayout(list) {
+  if (!Array.isArray(list)) return;
+  const want = new Map(list.filter((i) => i && i.id).map((i) => [String(i.id), i]));
+  for (const [id, p] of [...homePieces]) { const w = want.get(id);
+    if (p.item.orig) { Object.assign(p.item, w ? { x: +w.x, z: +w.z, r: +w.r || 0, gone: !!w.gone } : { x: p.home.x, z: p.home.z, r: 0, gone: false }); homePiecePlace(p); }
+    else if (!w) homePieceRemove(id); }
+  for (const [id, w] of want) { if (homePieces.has(id) || w.orig || !HOME_CATALOG[w.type]) continue; homePieceAdd(w.type, +w.fl || 0, +w.x || 0, +w.z || 0, +w.r || 0, id); }
+  for (const [id, w] of want) { const p = homePieces.get(id); if (p && !p.item.orig) { Object.assign(p.item, { x: +w.x, z: +w.z, r: +w.r || 0 }); homePiecePlace(p); } }
+}
+function homeLayoutLoad() {
+  try { const v = JSON.parse(localStorage.getItem(HOME_LAYOUT_KEY) || 'null'); if (Array.isArray(v?.items)) homeApplyLayout(v.items); } catch (_) {}
+  const d = basementDb(); if (!d) return;
+  d.ref(HOME_LAYOUT_PATH).once('value').then((snap) => { const v = snap.val(); if (!Array.isArray(v?.items)) return;
+    let local = null; try { local = JSON.parse(localStorage.getItem(HOME_LAYOUT_KEY) || 'null'); } catch (_) {}
+    if (local?.at && v.at && local.at >= v.at) return;
+    try { localStorage.setItem(HOME_LAYOUT_KEY, JSON.stringify(v)); } catch (_) {}
+    if (!window.ibaHomeBuild?.active) homeApplyLayout(v.items); }).catch((e) => console.warn('Home layout: could not read the online copy', e));
+}
+async function homeLayoutSave() {
+  const v = { items: homeLayout(), at: Date.now() };
+  try { localStorage.setItem(HOME_LAYOUT_KEY, JSON.stringify(v)); } catch (_) {}
+  const d = basementDb(); if (!d) return 'local';
+  try { await d.ref(HOME_LAYOUT_PATH).set(v); return 'online'; } catch (e) { console.warn('Home layout: not saved online', e); return 'local'; }
+}
+function homeBuildApi() {
+  return { THREE, camera, controls, canvas, scene,
+    catalog: Object.entries(HOME_CATALOG).map(([type, d]) => ({ type, label: d.label })),
+    floor: () => { const p = currentLoftPosition(); return p && LOFT && loftOwner() && homeArea(p) && p.floor >= 0 && p.floor <= 2 && !loftTrip ? p.floor : null; },
+    y: (fl) => HFY[fl], pieces: (fl) => [...homePieces.values()].filter((p) => p.item.fl === fl && !p.item.gone),
+    layout: homeLayout, apply: homeApplyLayout, place: homePiecePlace, add: homePieceAdd, remove: homePieceRemove, save: homeLayoutSave,
+    defaults: () => [],
+    bounds: (fl) => { const [x0, z1] = HP(fl === 0 ? HBX0 : 0, fl === 0 ? HPF0 : fl === 1 ? -4 : 0), [x1, z0] = HP(fl === 0 ? HLX1 : 30, fl === 0 ? HPB : 50); return { left: Math.min(x0, x1), right: Math.max(x0, x1), back: Math.min(z0, z1), front: Math.max(z0, z1) }; },
+    overview: () => { if (walkingView) setWalkingView(false); focusOnMe(20); },
+    busy: () => !!document.querySelector('dialog[open]') };
+}
+window.ibaOfficeHomeApi = homeBuildApi;
 function buildLoftHome() {
   if (!LOFT || !loftOwner()) return;
   homeSlate();
@@ -2680,6 +2801,14 @@ function buildLoftHome() {
   loftTravelHit('home car', 0, .8, 0, 2.1, 1.7, 4.7); homeCarHit = loftTravelHits[loftTravelHits.length - 1]; // p419: click the car to drive
   homeCarPark(homeCarAt);
   // ---------- GROUND FLOOR
+  // p430: every furniture call on the 3 floors becomes its own movable piece (Build house)
+  const HW = { rug, lSofa, sofa, armchair, coffeeTable, homeTv, homePlant, homeBunk, homeWardrobe, homeBed, homeNight, homeDesk, shelf };
+  const wrapHW = (name) => (...a) => homePiece(name, () => HW[name](...a));
+  rug = wrapHW('rug'); lSofa = wrapHW('lSofa'); sofa = wrapHW('sofa'); armchair = wrapHW('armchair'); coffeeTable = wrapHW('coffeeTable'); homeTv = wrapHW('homeTv'); homePlant = wrapHW('homePlant');
+  homeBunk = wrapHW('homeBunk'); homeWardrobe = wrapHW('homeWardrobe'); homeBed = wrapHW('homeBed'); homeNight = wrapHW('homeNight'); homeDesk = wrapHW('homeDesk'); shelf = wrapHW('shelf');
+  homePieceSeq = {};
+  try {
+  homeBuildFl = 0;
   homeGroups.f0 = intoGroup(() => {
     homeSlab(0, [[0, 17, 30, 47], [7.5, 3, 18.5, 17]], [], M.marble, M.white, .02);
     // outside walls
@@ -2702,8 +2831,8 @@ function buildLoftHome() {
     // living cum dining + puja corner
     const LIV = [0, 17, 19, 35];
     rug(HXF(5, 23), 3.2, 2.6); homeTv(onWall(0, LIV, 'W', .33, .25), 1.8); lSofa(HXF(8.2, 23, 0, -PI / 2), 2.8, 1.7, M.fabric, 1); coffeeTable(HXF(5, 23), true, .4); armchair(HXF(4.6, 19.4, 0, PI), M.leather);
-    { const t = HXF(10.5, 30.5); loftObstacle(t, 2.0, 1.0); t.box(2.0, .05, 1.0, M.walnut, 0, .72, 0, .01); for (const s of [-1, 1]) t.box(.08, .72, .8, M.metalDark, s * .9, 0, 0);
-      for (const dx of [-.55, .55]) { officeChair(t.at(dx, 0, -.8, 0)); officeChair(t.at(dx, 0, .8, PI)); } t.cyl(.3, .4, .25, M.metalDark, 0, 2.2, 0, 24, true); }
+    homePiece('dining', () => { const t = HXF(10.5, 30.5); loftObstacle(t, 2.0, 1.0); t.box(2.0, .05, 1.0, M.walnut, 0, .72, 0, .01); for (const s of [-1, 1]) t.box(.08, .72, .8, M.metalDark, s * .9, 0, 0);
+      for (const dx of [-.55, .55]) { officeChair(t.at(dx, 0, -.8, 0)); officeChair(t.at(dx, 0, .8, PI)); } t.cyl(.3, .4, .25, M.metalDark, 0, 2.2, 0, 24, true); });
     { const p = onWall(0, LIV, 'S', .08, .25); loftObstacle(p, 1.0, .5); p.box(1.0, .9, .45, M.walnut, 0, 0, 0, .02); p.box(.9, .9, .3, M.homeCeil, 0, .9, -.05); p.box(.12, .2, .12, M.homeStrip, 0, 1.0, .05); for (const s of [-1, 1]) homePlant(p.at(s * .7, 0, .1).scl(.6), .8); }
     homePlant(HXF(17.8, 18.2), 1.3); homePlant(HXF(1, 34), 1.3);
     // kitchen
@@ -2729,6 +2858,7 @@ function buildLoftHome() {
     // ground ceiling lights under the 1st floor overhang (parking + open space): wood soffit is on the 1st floor slab
   });
   // ---------- 1ST FLOOR (martin's master bedroom at the front)
+  homeBuildFl = 1;
   homeGroups.f1 = intoGroup(() => {
     homeSlab(1, [[0, -4, 30, 50]], [[25, 19, 27.5, 34], [HOME_LIFT.x0, HOME_LIFT.y0, HOME_LIFT.x1, HOME_LIFT.y1]], M.oakFloor, M.white);
     { const [x, z] = HP(15, 6.5); lbox(30 * HK, .02, 21 * HK, M.homeCeil, x, HFY[1] - .32, z); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const [lx, lz] = HP(4 + i * 7.5, 4 + j * 8); lbox(.14, .02, .14, M.homeStrip, lx, HFY[1] - .345, lz); } } // wood soffit + downlights
@@ -2766,6 +2896,7 @@ function buildLoftHome() {
     homeWardrobe(onWall(1, [23, 38, 30, 44], 'E', .5, .32), 1.6); homeBathFix(1, [23, 44, 30, 50], 'E');
   });
   // ---------- 2ND FLOOR (hall, guest bedroom, terrace garden with pergola)
+  homeBuildFl = 2;
   homeGroups.f2 = intoGroup(() => {
     homeSlab(2, [[0, 20, 30, 50]], [[27.5, 20, 30, 34], [HOME_LIFT.x0, HOME_LIFT.y0, HOME_LIFT.x1, HOME_LIFT.y1]], M.oakFloor, M.white);
     homeSlab(2, [[0, 0, 30, 20]], [], M.homeDeck, M.white);
@@ -2793,6 +2924,13 @@ function buildLoftHome() {
     homeWardrobe(onWall(2, [23, 38, 30, 44], 'E', .5, .32), 1.6); homeBathFix(2, [23, 44, 30, 50], 'E');
   });
   // ---------- roof (skylight over the void), lift shaft, stairs
+  } finally {
+    homeBuildFl = null;
+    rug = HW.rug; lSofa = HW.lSofa; sofa = HW.sofa; armchair = HW.armchair; coffeeTable = HW.coffeeTable; homeTv = HW.homeTv; homePlant = HW.homePlant;
+    homeBunk = HW.homeBunk; homeWardrobe = HW.homeWardrobe; homeBed = HW.homeBed; homeNight = HW.homeNight; homeDesk = HW.homeDesk; shelf = HW.shelf;
+  }
+  for (const p of homePieces.values()) { homeGroups['f' + p.item.fl]?.add(p.group); homePiecePlace(p); } // pieces hide / show with their floor
+  { const m = homeBeds.martin, p = m && [...homePieces.values()].find((q) => q.item.type === 'homeBed' && q.item.fl === 1 && q.box.containsPoint(new THREE.Vector3(m.x, q.box.min.y + .01, m.z))); if (p) p.beds.push({ key: 'martin', o: { ...m, side: [...m.side] } }); }
   homeGroups.roof = intoGroup(() => {
     homeSlab('roof', [[0, 20, 30, 50]], [], M.white, M.white); // p423: solid roof (the old skylight opening looked like a hole once the 2nd floor was closed)
     for (const [a, b] of [[[0, 20], [30, 20]], [[0, 50], [30, 50]], [[0, 20], [0, 50]], [[30, 20], [30, 50]]]) { const pa = HP(...a), pb = HP(...b); prism(segPoly(pa, pb, .25), HFY[2] + 3.4, HFY[2] + 3.9, M.white, M.white); }
@@ -2818,6 +2956,7 @@ function buildLoftHome() {
   for (const lane of HOME_LANES) { const [x, za] = HP(lane.fx, 19), [, zb] = HP(lane.fx, 34); loftTravelHit('home stairs ' + lane.from, x, (HFY[lane.from] + HFY[lane.to]) / 2, (za + zb) / 2, 1.0, HFY[lane.to] - HFY[lane.from] + .4, Math.abs(za - zb)); }
   { const L = HOME_LIFT, [x, z] = HP((L.x0 + L.x1) / 2, (L.y0 + L.y1) / 2); loftTravelHit('home lift', x, (HFY[2] + loftStops[-1].y) / 2 + 1.2, z, (L.x1 - L.x0) * HK, HFY[2] - loftStops[-1].y + 2.5, (L.y1 - L.y0) * HK); }
   homeBasementBuild(); // p422
+  homeLayoutLoad(); // p430: martin's own furniture layout
   window.ibaOfficeBotHome?.load?.(); // which bots sleep at home (one small read)
 }
 // the small front gate: a black slatted leaf that swings open when you walk up
@@ -4242,7 +4381,7 @@ function followMyAvatar(dt) {
 const OVERVIEW_WALK_KEYS = new Set(['w', 'a', 's', 'd']);
 function canUseWalkingKeys(target, key) {
   const office = document.getElementById('iba-office');
-  if (!walkingView && (realBuild || window.ibaBasementBuild?.active || (key && !OVERVIEW_WALK_KEYS.has(key)))) return false;
+  if (!walkingView && (realBuild || window.ibaBasementBuild?.active || window.ibaHomeBuild?.active || (key && !OVERVIEW_WALK_KEYS.has(key)))) return false;
   return office && !office.hidden && office.classList.contains('iba-real') &&
     !office.classList.contains('iba-off-monitor-open') && !document.querySelector('dialog[open]') && !office.querySelector('.iba-off-pop:not([hidden])') &&
     !target?.closest?.('input,textarea,select,[contenteditable]');
@@ -5745,7 +5884,7 @@ canvas.addEventListener('pointerup', (e) => {
   const press = pdown; pdown = null;
   canvas.classList.remove('iba-real-walking-look', 'iba-real-walking-pan');
   if (press.moved || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) return;
-  if (window.ibaBasementBuild?.active) return; // basement build mode: clicks pick furniture, they do not walk
+  if (window.ibaBasementBuild?.active || window.ibaHomeBuild?.active) return; // basement / house build mode: clicks pick furniture, they do not walk
   if (press.button === 2) { onPick(e, true); return; }
   if (onPick(e)) return;
   // A short tap sets a destination. Room labels and Overview still control the camera.

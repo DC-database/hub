@@ -1,3 +1,8 @@
+18.0.0 patch 430 - 10-Dec-2026
+1. AI Office, My home: Build house. In the house (any floor) press 🛠 Build house: tap a piece to pick it and drag it to move it, Turn (or R / Shift+R, 15 degrees), Remove (or Delete), Add from the furniture list (sofas, L-sofa, armchair, tables, TVs, beds, nightstand, wardrobe, desk, dining table, shelf, plants, rugs). Save keeps the layout online and on this device, so PC and phone show the same house. Cancel puts it back, Original = the house as built. Every piece moves with its walk blockers, seats, TV screen and bed spots (the bots' bunk beds and your bed included). Build one floor at a time (take the lift or stairs to build another). Super Admin only; nobody else sees the house.
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office-real.js, js/iba-office-homebuild.js (new), js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 429 - 10-Dec-2026
 1. AI Office, My home court: on the phone the Use button shoots (hold, let go). F / Space still work on the PC. The shot meter is now a vertical arc beside your player that shows only while you hold the shot (green part = perfect release), like the basketball games; the big bar in the middle is gone, only a small score chip stays at the top. On the court your player dribbles a ball and lifts it over the head while you hold the shot.
 2. Use button: near a TV it offers Watch TV / Turn the TV off; in the master bedroom it offers Go to bed; otherwise the nearest seat or fixture as before.
