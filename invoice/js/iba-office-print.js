@@ -49,7 +49,9 @@ const placeName = (k) => (PLACES.find((p) => p[0] === k) || [k, k])[1];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 function money(v) { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return Number.isFinite(n) ? n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''; }
 function qatarNow() { try { const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Qatar', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date()); const h = +p.find((x) => x.type === 'hour').value, m = +p.find((x) => x.type === 'minute').value; return h * 60 + m; } catch (_) { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); } }
-function inHours() { const t = qatarNow(); return t >= 8 * 60 + 30 && t < 18 * 60; }
+function inHours() { // p409: Friday off, Thursday until 2 PM (bot work hours)
+  if (typeof window.ibaOfficeWorkHours === 'function' && !window.ibaOfficeWorkHours()) return false;
+  const t = qatarNow(); return t >= 8 * 60 + 30 && t < 18 * 60; }
 function clock(t) { if (!t) return ''; const d = new Date(Number(t)); return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) + ' ' + ((d.getHours() % 12) || 12) + ':' + String(d.getMinutes()).padStart(2, '0') + (d.getHours() < 12 ? ' AM' : ' PM'); }
 
 // ---------------------------------------------------------------- who / which

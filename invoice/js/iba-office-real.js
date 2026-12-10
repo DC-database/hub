@@ -3856,10 +3856,11 @@ function openHomeMenu() {
     else add('Walk home', () => { d.close(); walkHomeTo([HOX - 4.9, HOZ + 3.4], true); });
     add('Look at the house', () => { d.close(); goView('home'); });
     add(homeCurtainsClosed ? 'Open the curtains' : 'Close the curtains', () => { setHomeCurtains(!homeCurtainsClosed); draw(); });
-    const h = document.createElement('p'); h.className = 'iba-home-note'; h.textContent = 'Bots at home sleep in their room and do no work (no database reads).'; d.append(h);
+    const h = document.createElement('p'); h.className = 'iba-home-note'; h.textContent = 'Bots at home sleep in their room and do no work (no database reads). After work hours (Sat-Wed 6 PM, Thursday 2 PM, all Friday) they go home by themselves.'; d.append(h);
     for (const n of ['Rina', 'Sami', 'Rafi', 'Ana']) {
-      const on = !!home?.has?.(n);
-      add(n + (on ? ' · at home, sleeping' : ' · at work'), async (e) => { e.target.disabled = true; try { await home?.set?.(n, !on); } catch (_) {} draw(); }, on ? 'is-home' : '');
+      const manual = home?.manual ? !!home.manual(n) : !!home?.has?.(n), closed = !!home?.afterHours?.(), on = manual || closed;
+      const b = add(n + (manual ? ' · at home, sleeping' : closed ? ' · at home, office closed' : ' · at work'), async (e) => { e.target.disabled = true; try { await home?.set?.(n, !manual); } catch (_) {} draw(); }, on ? 'is-home' : '');
+      if (closed && !manual) { b.disabled = true; b.title = 'Bots work Sat-Wed 8 AM-6 PM, Thursday 8 AM-2 PM; Friday off. They come back by themselves.'; }
     }
     add('Close', () => d.close());
   };

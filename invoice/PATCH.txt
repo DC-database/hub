@@ -1,3 +1,9 @@
+18.0.0 patch 409 - 10-Dec-2026
+1. AI Office bots: work hours are now Saturday to Wednesday 8 AM to 6 PM, Thursday 8 AM to 2 PM, Friday off (Thursday used to run until 6 PM, and the print-queue check ignored Friday).
+2. Outside work hours the bots go home by themselves: they sleep in their own beds in My home and do no background work (no database reads). In the morning they are back at work by themselves. Home menu shows "at home, office closed". A bot sent home by hand still stays home until you bring it back.
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office-boot.js, js/iba-office.js, js/iba-office-print.js, js/iba-office-real.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 408 - 10-Dec-2026
 1. AI Office > My Invoice Tasks: tick several invoices of one PO. X (or click the box at the start of the row, or Ctrl+click) ticks / unticks. One Space then moves every ticked invoice to the tab's next step (In Process / CEO Approval); in the CEO Approval tab every ticked invoice goes to SRV Releases single with its own SRV name. A with ticked invoices = one approver, all sent For Approval (one WhatsApp message lists them all). Unticked invoices stay. After the save the search clears and focuses for the next PO (as before). Ticks clear on tab change.
 2. Edit amounts (CEO Approval and In Process tabs): Edit amounts (E) button or E on the row opens a box with Invoice Value and Amount Paid. Save corrects both (numbers only), writes a history line "Amounts corrected in AI Office: old -> new", updates the task list and the summary note index. Then press Space as usual.

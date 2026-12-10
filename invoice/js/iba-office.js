@@ -6813,7 +6813,10 @@ async function loadBotHome() {
   try { const v = (await mainDb().ref(BOT_HOME_PATH).once('value')).val(); botHome = v && typeof v === 'object' ? v : {}; localStorage.setItem(BOT_HOME_LS, JSON.stringify(botHome)); } catch (e) { console.warn('Bot home read failed', e); }
 }
 window.ibaOfficeBotHome = {
-  has: (name) => !!botHome[name],
+  // p409: also at home outside bot work hours (Sat-Wed 8-6, Thu 8-2, Fri off); manual = sent home from the Home menu
+  has: (name) => !!botHome[name] || botOffHours(),
+  manual: (name) => !!botHome[name],
+  afterHours: () => botOffHours(),
   list: () => Object.keys(botHome).filter((k) => botHome[k]),
   load: loadBotHome,
   async set(name, home) {
@@ -6826,6 +6829,7 @@ window.ibaOfficeBotHome = {
   }
 };
 const botAtHome = (name) => !!botHome[name];
+function botOffHours() { return typeof window.ibaOfficeWorkHours === 'function' && !window.ibaOfficeWorkHours(); }
 let officeBackgroundBusy = false, nextBackgroundRefresh = 0;
 async function backgroundTick() {
   if (!isSuperNow() || officeBackgroundBusy || !mainDb() || !invDb()) return;

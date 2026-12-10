@@ -8,7 +8,7 @@
    the buttons they already have, search and chat. No bots, no setup, no extra Firebase reads. */
 (function () {
     'use strict';
-    var V = '18.0.0-p408', loading = null;
+    var V = '18.0.0-p409', loading = null;
     window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'iba_office', name: 'IBA Office (guest)', group: 'Office',
         desc: 'Who sees the Office menu. They get their own desk only: their tasks and transfers, the buttons they already have, INV / SRV in the side panel. No bots.', built: 'Only the Super Admin' },
         // p176: who may type "PO report N" / "Vendor report X" in the office (no rule = CEO, COO, Managing Director, Finance by Position)
@@ -170,7 +170,9 @@
             return { day: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(g('weekday')), min: (+g('hour') % 24) * 60 + (+g('minute')) };
         } catch (_) { var d = new Date(); return { day: d.getDay(), min: d.getHours() * 60 + d.getMinutes() }; }
     }
-    function officeHours() { var q = qatarParts(); return q.day !== 5 && q.min >= 8 * 60 && q.min < 18 * 60; }
+    // p409 (martin): bot work hours = Sat-Wed 8 AM-6 PM, Thursday 8 AM-2 PM, Friday off. Outside them the bots are at home.
+    function officeHours() { var q = qatarParts(); return q.day !== 5 && q.min >= 8 * 60 && q.min < (q.day === 4 ? 14 : 18) * 60; }
+    window.ibaOfficeWorkHours = officeHours;
     function officePc() { try { return !!(window.ibaSessionLock && window.ibaSessionLock.isPrimary && window.ibaSessionLock.isPrimary()); } catch (_) { return false; } }
     // p395: and the download fail-safe (js/iba-dl-guard.js) has not paused background reads today
     window.ibaOfficeAutomationAllowed = function () { return isSuper() && officePc() && officeHours() && (!window.ibaDlMeter || window.ibaDlMeter.backgroundOk()); };
