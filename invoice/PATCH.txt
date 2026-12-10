@@ -1,3 +1,8 @@
+18.0.0 patch 415 - 10-Dec-2026
+1. AI Office: the outside window tint is now a 20% window film (martin's tint chart): dark blue-black like real office window tinting. It darkens the view through the glass and keeps it sharp (patch 411's grey tint looked blurry / hazy). By day it reflects the outside; in the evening it is a little lighter so the lit inside shows.
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 414 - 10-Dec-2026
 1. AI Office: the hologram screens over Irwin's desk computer come alive and are bigger (about 1.45x, spread round the desk). Each one works like a busy PC: a scan line runs down it, the light flickers a little with a short glitch now and then, rings spin, graphs scroll, bars bounce, the clock ticks and a bot log types new lines. The main screen shows the time and the real tray numbers (Under Review, For Approval, With Accounts, CEO Approval); others show records in the cabinets, people in and bots on duty. Numbers come from the office data already loaded (no extra Firebase reads); the screens only redraw while the camera is near the desk (2 screens a frame).
 IRIS note: Loft office (new).
