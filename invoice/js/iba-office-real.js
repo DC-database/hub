@@ -260,7 +260,7 @@ M.fabricBlue = std({ color: 0x2c3a55, roughness: .95 });
 M.glass = new THREE.MeshPhysicalMaterial({ color: 0xd4e6ee, roughness: 0, metalness: 0, transparent: true, opacity: .07, envMapIntensity: .4, specularIntensity: .5, depthWrite: false, side: THREE.FrontSide });
 // p396 (martin): the building's outside window walls = clear glass with a light blue-grey tint (was milky: 4 see-through layers + strong sky
 // reflection). One face only, soft reflection; a low frosted frit strip hides the floor edge like a real curtain wall. Blinds unchanged.
-M.facadeGlass = new THREE.MeshPhysicalMaterial({ color: 0x2a1d12, roughness: 0, metalness: 0, transparent: true, opacity: .38, envMapIntensity: 1.1, // p413 (martin, photo): dark bronze film that DARKENS the view (the p411 grey washed it out like haze), see applyTod
+M.facadeGlass = new THREE.MeshPhysicalMaterial({ color: 0x0a1016, roughness: 0, metalness: 0, transparent: true, opacity: .75, envMapIntensity: 1.2, // p413 (martin, tint chart): 20% film = dark blue-black that DARKENS the view (the p411 grey washed it out like haze), see applyTod
   specularIntensity: .8, depthWrite: false, side: THREE.FrontSide });
 M.facadeFrit = new THREE.MeshPhysicalMaterial({ color: 0xe8edef, roughness: .75, metalness: 0, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide });
 // p403 (martin): the low frosted strip is gone, the window walls are clear glass to the floor
@@ -3552,7 +3552,7 @@ function applyTod(s) {
   M.glass.opacity = .07 + .04 * s.night; 
   // p411 (martin): privacy tint like a real ~15% window film. By day the bright outside reflects on the tinted glass and the
   // inside is hard to see from the road; in the evening the reflection fades and the lit inside shows through.
-  M.facadeGlass.opacity = THREE.MathUtils.lerp(.38, .2, s.night); M.facadeGlass.envMapIntensity = THREE.MathUtils.lerp(1.1, .25, s.night);
+  M.facadeGlass.opacity = THREE.MathUtils.lerp(.75, .6, s.night); M.facadeGlass.envMapIntensity = THREE.MathUtils.lerp(1.2, .3, s.night);
 }
 function setTod(key, instant = false) {
   todKey = key;

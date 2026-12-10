@@ -1,5 +1,5 @@
 18.0.0 patch 413 - 10-Dec-2026
-1. AI Office: the outside window tint is now a dark bronze film like real office window tinting. It darkens the view through the glass instead of washing it out (patch 411's grey tint looked blurry / hazy). By day it is darker and reflects the outside; in the evening it gets lighter so the lit inside shows.
+1. AI Office: the outside window tint is now a 20% window film (martin's tint chart): dark blue-black like real office window tinting. It darkens the view through the glass instead of washing it out (patch 411's grey tint looked blurry / hazy). By day it is darker and reflects the outside; in the evening it gets lighter so the lit inside shows.
 IRIS note: Loft office (new).
 Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
 
