@@ -379,12 +379,23 @@ function ibaNoteIsDated(t) {
     try { if (typeof imNoteTextDate === 'function') return !!imNoteTextDate(t); } catch (_) {}
     return /(?:^|[^0-9])(19|20)\d{2}(?![0-9])/.test(String(t || ''));
 }
-function ibaSumNoteRaw(inv) { if (!inv) return ''; return ibaNoteText(inv.summaryNote) || ibaNoteText(inv.note); }
+// 18.0.0 patch 407 (martin): noSummary = taken out of a summary note with S (sent single): the old Note no longer counts.
+// A summary note is always "<vendor> <date>", so an old dated Note counts only when it starts with the invoice's vendor
+// (a remark like "received 05 Dec 2026" no longer bundles invoices). Vendor unknown = old rule.
+function ibaNoteStartsWithVendor(inv, n) {
+    let v = '';
+    try { v = inv.vendor_name || inv.vendorName || inv.vendor || ((typeof allPOData !== 'undefined' && allPOData && allPOData[inv.po]) || {})['Supplier Name'] || ''; } catch (_) {}
+    const k = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const vk = k(v).slice(0, 6);
+    return !vk || k(n).startsWith(vk);
+}
+function ibaSumNoteRaw(inv) { if (!inv) return ''; const s = ibaNoteText(inv.summaryNote); if (s) return s; return inv.noSummary ? '' : ibaNoteText(inv.note); }
 function ibaSumNoteOf(inv) {
     if (!inv) return '';
     const s = ibaNoteText(inv.summaryNote);
     if (s) return s;
+    if (inv.noSummary) return '';
     const n = ibaNoteText(inv.note);
-    return n && ibaNoteIsDated(n) ? n : '';
+    return n && ibaNoteIsDated(n) && ibaNoteStartsWithVendor(inv, n) ? n : '';
 }
 try { window.ibaSumNoteRaw = ibaSumNoteRaw; window.ibaSumNoteOf = ibaSumNoteOf; window.ibaNoteIsDated = ibaNoteIsDated; } catch (_) {}

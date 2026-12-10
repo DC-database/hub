@@ -2131,7 +2131,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     q('.iba-invtask-help').textContent = helpFor(k);
   }
   function helpFor(k) {
-    const keys = RECEIPT_TABS.includes(k) ? ['Space = confirm to ' + RECEIPT_NEXT[k], 'A = for approval'] : RELEASE_TABS.includes(k) ? (k === 'summary' ? ['Type the summary note name or a PO in it, Enter, then Space = whole note to SRV Releases'] : ['Space = SRV Releases (single invoices only)']) : [];
+    const keys = RECEIPT_TABS.includes(k) ? ['Space = confirm to ' + RECEIPT_NEXT[k], 'A = for approval'] : RELEASE_TABS.includes(k) ? (k === 'summary' ? ['Type the summary note name or a PO in it, Enter, then Space = whole note to SRV Releases', 'S = one invoice single (out of the note)'] : ['Space = SRV Releases (single invoices only)']) : [];
     if (TAB_ORDER.includes(k) && !RELEASE_TABS.includes(k)) keys.push(k === 'for accounts' ? 'F = SRV Releases options' : 'F = skip CEO Approval → SRV Releases');
     return [...keys, '↑/↓ = move'].join(' · ');
   }
@@ -2164,6 +2164,11 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       }
       if (event.key.toLowerCase() === 'f' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat) {
         event.preventDefault(); openAccountsShortcut(found[i], i, tabOf(i));
+      }
+      if (event.key.toLowerCase() === 's' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat && tabOf(i) === 'summary' && found[i].note) { // p407 (martin): S = take one invoice out of the note, send it single
+        event.preventDefault(); useTab('summary');
+        if (found[i].items.length === 1) askSingle(found[i], found[i].items[0]);
+        else { select(found[i]); action.querySelector('.iba-invtask-single')?.focus(); setNote('Pick the invoice with Tab, then press S to send it single.', 'ok'); }
       }
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
@@ -2414,6 +2419,60 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     dialog.append(popup); popup.showModal();
     (waitButton || nilButton).focus();
   }
+  // p407 (martin): a summary note that was never meant to combine. S takes ONE invoice out of the note
+  // (summaryNote cleared + noSummary so an old dated Note no longer counts) and sends it single to SRV Releases
+  // with a single SRV name. The other invoices stay in the note.
+  function askSingle(group, item) {
+    if (busy || dialog.querySelector('.iba-srv-release-choice')) return;
+    const origin = document.activeElement;
+    const popup = document.createElement('dialog');
+    popup.className = 'iba-srv-release-choice';
+    popup.style.cssText = 'max-width:min(440px,90vw);padding:20px;border-radius:12px';
+    popup.innerHTML = '<h3>Send single</h3><p></p><div class="iba-invtask-action"></div><small>Enter to confirm · Esc to cancel</small>';
+    popup.querySelector('p').textContent = 'Take PO ' + item.po + ' · ' + (item.invNumber || item.invEntryID || 'invoice') + ' out of "' + group.note + '" and send it single to SRV Releases?' + (group.items.length > 1 ? ' The other ' + (group.items.length - 1) + ' stay in the note.' : '');
+    const choices = popup.querySelector('div');
+    let done = false;
+    const go = button(choices, 'Send single to SRV Releases', async () => {
+      go.disabled = true;
+      try { await sendSingle(group, item); done = true; popup.close(); }
+      catch (error) { popup.querySelector('small').textContent = error.message; setNote('✗ PO ' + item.po + ' not sent: ' + error.message, 'err'); go.disabled = false; }
+    });
+    button(choices, 'Cancel', () => popup.close());
+    popup.onkeydown = (event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); if (!busy) popup.close(); } };
+    popup.oncancel = (event) => { if (busy) event.preventDefault(); };
+    popup.onclose = () => { popup.remove(); if (!done && dialog.open) origin?.focus(); };
+    dialog.append(popup); popup.showModal(); go.focus();
+  }
+  async function sendSingle(group, item) {
+    if (busy) throw new Error('Another save is running.');
+    busy = true; setNote('Taking PO ' + item.po + ' out of ' + group.note + '…', 'busy');
+    try {
+      const database = invDb(), path = 'invoice_entries/' + uid(item);
+      const current = (await database.ref(path).once('value')).val();
+      if (!current || norm(current.status) !== 'ceo approval' || norm(window.ibaSumNoteOf?.(current)) !== norm(group.note)) throw new Error('PO ' + item.po + ' changed. Refresh and review the current record.');
+      const upd = { summaryNote: '', noSummary: true, lastUpdated: TS(), updatedAt: TS(), updatedBy: meName() };
+      await database.ref(path).update(upd);
+      Object.assign(item, { summaryNote: '', noSummary: true });
+      try { const local = G('allInvoiceData'); if (local?.[item.po]?.[item.key]) Object.assign(local[item.po][item.key], { summaryNote: '', noSummary: true }); } catch (_) {}
+      try { // its pointer in the note index, so the rest of the note still matches when sent with Space
+        const keyOf = G('imNoteIndexKey'), base = G('IM_NOTE_INDEX_PATH') || 'invoice_note_index';
+        if (typeof keyOf === 'function') {
+          const refsRef = database.ref(base + '/' + keyOf(group.note) + '/refs');
+          const refs = (await refsRef.once('value')).val() || {};
+          for (const [rk, r] of Object.entries(refs)) if (String(r?.po) === String(item.po) && String(r?.invoiceKey || r?.key) === String(item.key)) await refsRef.child(rk).remove();
+          if (window.imPruneEmptyInvoiceNotes) await window.imPruneEmptyInvoiceNotes([group.note]);
+        }
+      } catch (error) { console.warn('[p407] note index', error); }
+      try { await window.logInvoiceHistory?.(item.po, item.key, current.status, 'Removed from summary note ' + group.note + ' in AI Office (sent single)'); } catch (_) {}
+      group.items = group.items.filter((row) => row !== item);
+      busy = false;
+      await releaseSave({ note: '', items: [item] }, 'ceo approval', false);
+      setNote('✓ PO ' + item.po + ' is out of the note and in SRV Releases as a single invoice (' + (item.srvName || 'SRV name saved') + ').', 'ok');
+      selection = null; action.replaceChildren();
+      if (group.items.length) select(group); else { window.ibaPdfPanel?.close(); undockTools(); tools.replaceChildren(); paper.textContent = 'Select a record to preview.'; }
+      buildList(0);
+    } finally { busy = false; }
+  }
   function select(group) {
     if (busy) return;
     selection = group;
@@ -2434,6 +2493,11 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     if (canOpenAccounts(group, tab) && RELEASE_TABS.includes(tab)) {
       button(action, 'SRV Releases (Space)', () => releaseNow(group, 0, tab));
       button(action, 'NIL / other options', () => showAccountsOptions(group, 0, tab));
+      if (group.note && tab === 'summary') for (const item of group.items) { // p407: S = this one invoice single
+        const b = button(action, 'S · send single: PO ' + item.po + ' · ' + (item.invNumber || item.invEntryID || ''), () => askSingle(group, item));
+        b.className = 'iba-invtask-single';
+        b.onkeydown = (event) => { if (event.key.toLowerCase() === 's' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat) { event.preventDefault(); askSingle(group, item); } };
+      }
     } else if (canOpenAccounts(group, tab)) button(action, (tab === 'for accounts' ? 'SRV Releases (F)' : 'Skip CEO Approval → SRV Releases (F)'), () => showAccountsOptions(group, 0, tab));
     else if (!group.note && window.ibaAccountsFlow?.canSend(row.status)) {
       const owner = document.createElement('p');

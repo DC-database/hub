@@ -1,3 +1,9 @@
+18.0.0 patch 407 - 10-Dec-2026
+1. AI Office > My Invoice Tasks > Summary Notes: S = send ONE invoice single. Open the note (Enter), pick the invoice (S · send single buttons, or S on the note row), press S and confirm: that invoice leaves the summary note (summary note cleared, noSummary set, its pointer removed from the note index, history "Removed from summary note ... (sent single)") and goes to SRV Releases with a single SRV name (YYYYMMDD-PO-INVID-Site-Vendor). The rest of the note stays together for Space.
+2. A summary note is always "<vendor> <date>": an old invoice without the summary note field now counts as in a note only when its Note has a date AND starts with the invoice's vendor (a remark with a date no longer bundles invoices).
+IRIS note: SRV Releases.
+Files: index.html, js/app-core.js, js/iba-office.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 406 - 10-Dec-2026
 1. AI Office > My Invoice Tasks: when your search is not in your tabs and IRIS opens to look it up, IRIS now has a "← My Invoice Tasks" button next to the X (Esc does the same). It closes IRIS and opens My Invoice Tasks again on the tab you were on (or its IRIS front screen with your search still typed in). No more closing IRIS and clicking My Invoice Tasks again. The X still only closes IRIS.
 IRIS note: Office commands.
