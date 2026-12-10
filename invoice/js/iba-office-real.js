@@ -2392,7 +2392,7 @@ const HOME_LANES = [{ fx: 26.25, from: 0, to: 1 }, { fx: 28.75, from: 1, to: 2 }
 const HOME_LIFT = { x0: 20, x1: 24, y0: 28, y1: 32 };
 const HOME_CAR_SPOTS = { home: { x: HOX + 9.8 * HK, z: HOZ + 16.8 * HK }, office: { x: LX1 + 7, z: 7.0 } }; // car centres, nose to the road
 // p418 (martin): you always start in the office, so the car starts in the office bay (you drove to work); drive it home from there
-let homeCarAt = 'office', homeCarG = null, homeCarObs = null, homeCarGate = null, homeCarRy = 0, homeGateOpen = 0;
+let homeCarAt = 'office', homeCarHit = null, homeCarG = null, homeCarObs = null, homeCarGate = null, homeCarRy = 0, homeGateOpen = 0;
 function HP(fx, fy) { return [HOX + (fx - 15) * HK, HOZ + (25 - fy) * HK]; }
 function HPF(x, z) { return [(x - HOX) / HK + 15, 25 - (z - HOZ) / HK]; }
 function inHomeBox(b, x, z, pad = 0) { return x >= b.x0 - pad && x <= b.x1 + pad && z >= b.z0 - pad && z <= b.z1 + pad; }
@@ -2631,6 +2631,7 @@ function buildLoftHome() {
   homeCarGate = intoGroup(() => homeGate([18.5, 0], [30, 0], 1.7));
   homeCarG = intoGroup(() => homeCar(new Xf()));
   homeCarObs = { inverse: new THREE.Matrix4(), w: .95 + .13, d: 2.3 + .13, y: 0 }; loftFurniture[0].push(homeCarObs);
+  loftTravelHit('home car', 0, .8, 0, 2.1, 1.7, 4.7); homeCarHit = loftTravelHits[loftTravelHits.length - 1]; // p419: click the car to drive
   homeCarPark(homeCarAt);
   // ---------- GROUND FLOOR
   homeGroups.f0 = intoGroup(() => {
@@ -2820,6 +2821,7 @@ function startHomeStairs(from, up) {
 function homeCarPark(at) {
   const s = HOME_CAR_SPOTS[at]; homeCarAt = at; homeCarRy = 0;
   if (homeCarG) { homeCarG.position.set(s.x, 0, s.z); homeCarG.rotation.y = 0; }
+  if (homeCarHit) homeCarHit.position.set(s.x, .8, s.z);
   if (homeCarObs) homeCarObs.inverse.makeTranslation(s.x, 0, s.z).invert();
 }
 function homeDriving() { return loftTrip?.kind === 'home drive' && !!loftTrip.steps[0]?.drive; }
@@ -2845,7 +2847,7 @@ function homeCarTick(dt) {
   if (to?.drive && loftPosition) {
     const dx = to.x - loftPosition.x, dz = to.z - loftPosition.z;
     if (Math.hypot(dx, dz) > .05) { const want = Math.atan2(dx, dz) + (to.rev ? PI : 0), dd = ((want - homeCarRy + PI) % TAU + TAU) % TAU - PI; homeCarRy += dd * Math.min(1, dt * 5); }
-    homeCarG.position.set(loftPosition.x, 0, loftPosition.z); homeCarG.rotation.y = homeCarRy;
+    homeCarG.position.set(loftPosition.x, 0, loftPosition.z); homeCarG.rotation.y = homeCarRy; if (homeCarHit) homeCarHit.position.set(loftPosition.x, .8, loftPosition.z);
   } else if (to?.alight && homeCarAt !== to.alight) homeCarPark(to.alight);
   if (homeCarGate) { // slides open while the car is near it
     const gx = HOX + 9.25 * HK, gz = HOZ + 25 * HK, near = !!trip && Math.hypot(homeCarG.position.x - gx, homeCarG.position.z - gz) < 7.5;
@@ -5382,6 +5384,7 @@ function onPick(e, wheel = false) {
   if (u.loftTravel && !wheel) {
     if (u.loftTravel === 'private lift') openPrivateLift();
     else if (u.loftTravel === 'home tv') openHomeTv(); // p416
+    else if (u.loftTravel === 'home car') { if (!loftTrip) { const to = homeCarAt === 'home' ? 'office' : 'home'; showFixtureActions([to === 'home' ? 'Drive home' : 'Drive to the office'], (label) => { if (label !== 'Cancel') startHomeDrive(to); }); } } // p419
     else startLoftTrip(u.loftTravel);
     return true;
   }
