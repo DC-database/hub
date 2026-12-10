@@ -771,7 +771,8 @@ function sofa(xf, w = 2.1, mat = M.fabric) { loftObstacle(xf, w, .9); registerIn
 const SOFA_TURN = PI / 2;
 function lSofa(xf, w = 2.6, d = 1.6, mat = M.fabric, side = 1) {
   sofa(xf, w, mat);
-  { const t = interactionTargets[interactionTargets.length - 1]; if (t?.xf === xf && w > 1.6 && xf.world(0, 0, 0).x > LX1 + 4) { t.xf = xf.at(-side * .45, 0, 0); t.width = w - .9; } } // p426 (martin: legs inside the cushion): you sit on the straight part, not over the chaise const cz = .45 + (d - .9) / 2, cx = side * (w / 2 - .45);
+  { const t = interactionTargets[interactionTargets.length - 1]; if (t?.xf === xf && w > 1.6 && xf.world(0, 0, 0).x > LX1 + 4) { t.xf = xf.at(-side * .45, 0, 0); t.width = w - .9; } } // p426 (martin: legs inside the cushion): you sit on the straight part, not over the chaise
+  const cz = .45 + (d - .9) / 2, cx = side * (w / 2 - .45);
   xf.box(.9, .36, d - .9, mat, cx, .08, cz, .06); xf.box(.84, .14, d - .95, mat, cx, .44, cz, .05); xf.box(.18, .28, d - .9, mat, side * (w / 2 - .09), .44, cz, .06);
   xf.box(.05, .08, .05, M.metalDark, cx, 0, d - .5);
   for (const [x, m, a] of [[-w / 2 + .45, M.pillow, .2], [-w / 2 + .85, M.pillow2, -.15], [w / 2 - .5, M.pillow2, .1]]) xf.at(side * x, 0, -.18, a).rot(-.28, 0, 0).box(.42, .4, .12, m, 0, .5, 0, .05);

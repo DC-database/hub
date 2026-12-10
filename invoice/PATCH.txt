@@ -1,3 +1,8 @@
+18.0.0 patch 427 - 10-Dec-2026
+1. FIX AI Office, My home: the house was not drawn in patch 426 (only doors and curtains showed). A line of the new sofa code was hidden behind a comment, so the house stopped building at the first sofa. The house, its sofas and the place picker work again.
+IRIS note: none (fix only).
+Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, PATCH.txt.
+
 18.0.0 patch 426 - 10-Dec-2026
 1. AI Office: Find me (C) now stays on your character. Before, it flew back to your office right after (worst when you were at home).
 2. Sofas: clicking a sofa asks where to sit (Sit on the right / in the middle / on the left; corner places on 4-seat sofas) and you walk up to that place. House L-sofas seat you on the straight part (3 places), not over the chaise, so your legs no longer sink into the cushion.
