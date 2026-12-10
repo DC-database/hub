@@ -1,3 +1,9 @@
+18.0.0 patch 411 - 10-Dec-2026
+1. AI Office: outside glass has a ~15% privacy tint (like window film). In daylight the bright outside reflects on the tinted glass, so the inside is hard to see from the road; in the evening the reflection fades and the lit inside shows through.
+2. High quality: the room lights at night are half as strong and the lamp shades glow softer (they looked exaggerated when switching from Performance to High).
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 409 - 10-Dec-2026
 1. AI Office bots: work hours are now Saturday to Wednesday 8 AM to 6 PM, Thursday 8 AM to 2 PM, Friday off (Thursday used to run until 6 PM, and the print-queue check ignored Friday).
 2. Outside work hours the bots go home by themselves: they sleep in their own beds in My home and do no background work (no database reads). In the morning they are back at work by themselves. Home menu shows "at home, office closed". A bot sent home by hand still stays home until you bring it back.

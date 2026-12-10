@@ -260,7 +260,8 @@ M.fabricBlue = std({ color: 0x2c3a55, roughness: .95 });
 M.glass = new THREE.MeshPhysicalMaterial({ color: 0xd4e6ee, roughness: 0, metalness: 0, transparent: true, opacity: .07, envMapIntensity: .4, specularIntensity: .5, depthWrite: false, side: THREE.FrontSide });
 // p396 (martin): the building's outside window walls = clear glass with a light blue-grey tint (was milky: 4 see-through layers + strong sky
 // reflection). One face only, soft reflection; a low frosted frit strip hides the floor edge like a real curtain wall. Blinds unchanged.
-M.facadeGlass = new THREE.MeshPhysicalMaterial({ color: 0xb9d0da, roughness: 0, metalness: 0, transparent: true, opacity: .06, envMapIntensity: .35, specularIntensity: .5, depthWrite: false, side: THREE.FrontSide });
+M.facadeGlass = new THREE.MeshPhysicalMaterial({ color: 0x5f6c70, roughness: 0, metalness: 0, transparent: true, opacity: .22, envMapIntensity: .9, // p411 (martin): ~15% privacy tint, see applyTod
+  specularIntensity: .5, depthWrite: false, side: THREE.FrontSide });
 M.facadeFrit = new THREE.MeshPhysicalMaterial({ color: 0xe8edef, roughness: .75, metalness: 0, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide });
 // p403 (martin): the low frosted strip is gone, the window walls are clear glass to the floor
 M.frame = std({ color: 0x3a3f45, roughness: .35, metalness: .7 });
@@ -3543,12 +3544,15 @@ function applyTod(s) {
   scene.environmentIntensity = s.env; renderer.toneMappingExposure = s.exp;
   scene.fog.color.copy(s.fog);
   const g = skyCnv.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#' + s.top.getHexString()); gr.addColorStop(.6, '#' + s.bot.getHexString()); gr.addColorStop(1, '#' + s.fog.getHexString()); g.fillStyle = gr; g.fillRect(0, 0, 16, 256); skyTex.needsUpdate = true;
-  for (const r of roomLamps) r.l.intensity = r.k * s.night;
-  M.shade.emissiveIntensity = .3 + 1.1 * s.night; // p403: softer lamps (was .4 + 2.4)
+  for (const r of roomLamps) r.l.intensity = r.k * s.night * (r.performance ? 1 : .5); // p411 (martin): High-quality room lights were exaggerated
+  M.shade.emissiveIntensity = .25 + .7 * s.night; // p411: softer again (p403 .3 + 1.1, before .4 + 2.4)
   for (const m of towerMat) m.emissiveIntensity = 1.4 * s.night;
   for (const m of screenMats) m.emissiveIntensity = .75 + .4 * s.night;
   if (bloomRef.pass) { bloomRef.pass.enabled = quality === 'high' && s.night > .2; bloomRef.pass.strength = .3 * s.night; } // p403: less glow (was .55)
-  M.glass.opacity = .07 + .04 * s.night; M.facadeGlass.opacity = .06 + .04 * s.night;
+  M.glass.opacity = .07 + .04 * s.night; 
+  // p411 (martin): privacy tint like a real ~15% window film. By day the bright outside reflects on the tinted glass and the
+  // inside is hard to see from the road; in the evening the reflection fades and the lit inside shows through.
+  M.facadeGlass.opacity = THREE.MathUtils.lerp(.22, .1, s.night); M.facadeGlass.envMapIntensity = THREE.MathUtils.lerp(.9, .2, s.night);
 }
 function setTod(key, instant = false) {
   todKey = key;
