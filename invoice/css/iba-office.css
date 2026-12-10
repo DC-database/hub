@@ -1258,3 +1258,13 @@ dialog.iba-off-invedit{width:min(640px,calc(100% - 24px))}
 .iba-home-tvctl[hidden] { display: none; }
 .iba-home-tvctl b { color: #ff8a3d; margin-right: 4px; }
 .iba-home-tvctl button { padding: 6px 10px; border: 1px solid #c9a56a88; border-radius: 6px; background: #2a1a10; color: #fbf4e8; font: inherit; cursor: pointer; }
+/* p429: court = small score chip at the top; the shot meter (vertical arc) shows beside your player only while you hold the shot */
+.iba-home-shoot { top: 64px !important; bottom: auto !important; padding: 5px 10px !important; font-size: 12px !important; gap: 8px !important; opacity: .92; }
+.iba-home-shoot small { opacity: .7; font-weight: 500; }
+.iba-home-meter { position: fixed; z-index: 2147483001; pointer-events: none; filter: drop-shadow(0 2px 6px #000a); }
+.iba-home-meter[hidden] { display: none; }
+.iba-home-meter path { fill: none; stroke-linecap: round; stroke-width: 10; }
+.iba-home-meter .bg { stroke: #0009; stroke-width: 14; }
+.iba-home-meter .ok { stroke: #3ddc84; stroke-width: 14; opacity: .55; }
+.iba-home-meter .fill { stroke: #ffffff; }
+.iba-home-meter .fill.good { stroke: #3ddc84; }

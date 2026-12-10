@@ -2806,7 +2806,7 @@ function buildLoftHome() {
   }
   // curtains (front + back windows), per floor
   const cur = (fl, f0, f1, side, inset, h) => homeCurtain(HP(...f0), HP(...f1), HFY[fl] + .05, h, side, inset);
-  cur(0, [11.2, 3], [14.8, 3], -1, .16, 2.25);
+  cur(0, [9.6, 3], [16.4, 3], -1, .16, 2.25); // p429 (martin): the whole drawing-room window, not just the middle
   cur(1, [6, 4], [22.5, 4], -1, .16, 2.55); cur(1, [3, 50], [9, 50], 1, .16, 2.25); cur(1, [14, 50], [20, 50], 1, .16, 2.25);
   cur(2, [1, 20], [26.5, 20], -1, .16, 2.55); cur(2, [3, 50], [9, 50], 1, .16, 2.25); cur(2, [14, 50], [20, 50], 1, .16, 2.25);
   cur(0, [14.5, 47], [19.5, 47], 1, .16, 2.25);
@@ -2917,13 +2917,11 @@ function homeBasementBuild() {
 }
 function homeOnCourt(p) { if (!p || (p.y || 0) > 1 || (p.y || 0) < -.5) return false; const [fx, fy] = HPF(p.x, p.z); return fx > HCOURT[0] - 1 && fx < HCOURT[2] + 1 && fy > HCOURT[1] - 1 && fy < HCOURT[3] + 1; }
 function homeShootUi(on) {
-  if (!on) { if (homeShootEl) { homeShootEl.remove(); homeShootEl = null; } homeShootHold = 0; return; }
+  if (!on) { if (homeShootEl) { homeShootEl.remove(); homeShootEl = null; } homeShootHold = 0; if (homeMeterEl) homeMeterEl.hidden = true; return; }
   if (homeShootEl) return;
   const host = document.body; // p423: fixed on top of everything (it was hidden inside the 3D view)
   const el = document.createElement('div'); el.className = 'iba-home-shoot';
-  el.innerHTML = '<b>Basketball</b><span data-z></span><span data-s></span><div class="bar"><i></i><em></em></div><button type="button">Hold to shoot (F / Space)</button>';
-  const b = el.querySelector('button'), down = (e) => { e.preventDefault(); if (!homeShootHold) { homeShootHold = 1; homeShootPow = 0; } }, up = () => { if (homeShootHold) homeShoot(); };
-  b.addEventListener('pointerdown', (e) => { b.setPointerCapture?.(e.pointerId); down(e); }); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+  el.innerHTML = '<b>🏀</b><span data-z></span><span data-s></span><small>' + (TOUCH ? 'hold Use to shoot' : 'hold F / Space to shoot') + '</small>'; // p429: small score chip at the top, the meter shows only while you shoot
   host.appendChild(el); homeShootEl = el; homeShootScore();
 }
 function homeShootScore() { homeShootEl?.querySelector('[data-s]') && (homeShootEl.querySelector('[data-s]').textContent = homeScore.pts + ' pts · ' + homeScore.made + '/' + homeScore.shots); }
@@ -2943,6 +2941,32 @@ function homeScorePop(pts) {
   el.innerHTML = pts ? '<b>+' + pts + '</b><span>' + (pts === 3 ? 'THREE POINTER!' : 'BASKET!') + '</span><em>' + homeScore.pts + ' pts</em>' : '<b>MISS</b>';
   document.body.appendChild(el); setTimeout(() => el.remove(), pts ? 1700 : 900);
 }
+// p429 (martin): shot meter like the basketball games: a vertical arc beside your player, only while you hold the shot
+let homeMeterEl = null, homeHandBall = null;
+const HM_LEN = 150;
+function homeMeterTick(me) {
+  if (!homeShootHold || !me) { if (homeMeterEl) homeMeterEl.hidden = true; return; }
+  if (!homeMeterEl) { homeMeterEl = document.createElement('div'); homeMeterEl.className = 'iba-home-meter';
+    homeMeterEl.innerHTML = '<svg viewBox="0 0 60 160" width="60" height="160"><path class="bg" d="M38 150 Q8 80 38 10"/><path class="ok" d="M38 150 Q8 80 38 10"/><path class="fill" d="M38 150 Q8 80 38 10"/></svg>';
+    document.body.appendChild(homeMeterEl);
+    const ok = homeMeterEl.querySelector('.ok'); ok.style.strokeDasharray = `0 ${HM_LEN * .42} ${HM_LEN * .16} ${HM_LEN}`; }
+  const p = homeShootPow > 1 ? 2 - homeShootPow : homeShootPow, fill = homeMeterEl.querySelector('.fill');
+  fill.style.strokeDasharray = `${HM_LEN * p} ${HM_LEN}`; fill.classList.toggle('good', Math.abs(p - .5) < .08);
+  const r = canvas.getBoundingClientRect(); _htv.set(me.x, (me.y || 0) + 1.3, me.z).project(camera);
+  homeMeterEl.style.left = (r.left + (_htv.x + 1) / 2 * r.width + 34) + 'px'; homeMeterEl.style.top = (r.top + (1 - _htv.y) / 2 * r.height - 110) + 'px'; homeMeterEl.hidden = false;
+}
+// the ball in your hands on the court: dribbling while you stand or walk, up over your head while you hold the shot
+function homeHandBallTick(me) {
+  const on = !!homeShootEl && !!me;
+  if (!on) { if (homeHandBall) homeHandBall.visible = false; return; }
+  if (!homeHandBall) { homeHandBall = new THREE.Mesh(new THREE.SphereGeometry(.12, 18, 12), std({ color: 0xd8641e, roughness: .8 })); scene.add(homeHandBall); }
+  const av = ACT.get(myRealAvatar())?.p.root, ry = av ? av.rotation.y : 0, fx = Math.sin(ry), fz = Math.cos(ry), rx = -fz, rz = fx;
+  if (homeShootHold) { homeHandBall.position.set(me.x + fx * .25, (me.y || 0) + 2.05, me.z + fz * .25); }
+  else { const b = Math.abs(Math.sin(tAcc * 5.5)); homeHandBall.position.set(me.x + fx * .35 + rx * .28, (me.y || 0) + .12 + b * .78, me.z + fz * .35 + rz * .28); }
+  homeHandBall.rotation.x += .2; homeHandBall.visible = true;
+}
+function homeShootStart() { if (!homeShootEl) return false; if (!homeShootHold) { homeShootHold = 1; homeShootPow = 0; } return true; }
+window.ibaHomeShootStart = homeShootStart;
 function homeShoot() {
   homeShootHold = 0; const me = currentLoftPosition(); if (!me || !homeHoop) return;
   const p = homeShootPow > 1 ? 2 - homeShootPow : homeShootPow, s = .82 + .36 * p, side = (p - .5) * .9 * (Math.random() - .5); // perfect = the middle of the bar
@@ -2952,12 +2976,13 @@ function homeShoot() {
   v.x *= s; v.z *= s; v.y *= Math.sqrt(s); v.x += -uz * side * 2; v.z += ux * side * 2;
   const ball = new THREE.Mesh(new THREE.SphereGeometry(.12, 18, 12), std({ color: 0xd8641e, roughness: .8 })); ball.position.copy(from); scene.add(ball);
   homeBalls.push({ ball, v, age: 0, scored: false, pts: Math.hypot(me.x - homeHoop.x, me.z - homeHoop.z) > homeHoop.threeR ? 3 : 2 });
-  homeScore.shots++; homeShootScore();
+  homeScore.shots++; homeShootScore(); if (homeHandBall) homeHandBall.visible = false;
 }
 function homeBallsTick(dt) {
   const me = currentLoftPosition(), on = !!homeHoop && homeOnCourt(me) && !loftTrip;
   homeShootUi(on);
-  if (homeShootEl && homeShootHold) { homeShootPow = (homeShootPow + dt * 1.1) % 2; const shown = homeShootPow > 1 ? 2 - homeShootPow : homeShootPow; homeShootEl.querySelector('.bar i').style.width = (shown * 100) + '%'; homeShootEl.dataset.pow = shown; }
+  if (homeShootEl && homeShootHold) homeShootPow = (homeShootPow + dt * 1.1) % 2;
+  homeMeterTick(me); homeHandBallTick(me);
   for (const b of homeBalls) {
     const P = b.ball.position, h = homeHoop, prevY = P.y; b.age += dt;
     b.v.y -= 9.8 * dt; P.addScaledVector(b.v, dt);
@@ -5613,7 +5638,16 @@ function useNearest() {
   const p = currentLoftPosition(); if (!p) return;
   let best = null, bd = 2.6;
   for (const t of interactionTargets) { const w = t.xf.world(0, 0, 0); if (Math.abs(w.y - (p.y || 0)) > .9) continue; const d = Math.hypot(w.x - p.x, w.z - p.z) - Math.max(t.width, t.depth) / 2; if (d < bd) { bd = d; best = t; } }
-  if (best) fixtureMenu(best); else window.ibaOfficeLog?.('Nothing to use here. Walk up to a sofa, chair, toilet or fridge first.');
+  // p429 (martin): Use also opens the TV and puts you to bed when you stand near them
+  const extra = [];
+  if (LOFT && homeArea(p)) {
+    const tv = homeTvs.find((t) => { const c = t.corners[0]; return Math.abs(c.y - 1.3 - (p.y || 0)) < 1.6 && Math.hypot(c.x - p.x, c.z - p.z) < 4.5; });
+    if (tv) extra.push([homeTvOn === tv ? 'Turn the TV off' : 'Watch TV', () => (homeTvOn === tv ? homeTvStop() : homeTvPlay(tv.hit))]);
+    const bed = homeBeds.martin; if (bed && p.floor === 1 && Math.hypot(bed.x - p.x, bed.z - p.z) < 4) extra.push(['Go to bed', () => homeGoToBed()]);
+  }
+  if (!extra.length) { if (best) fixtureMenu(best); else window.ibaOfficeLog?.('Nothing to use here. Walk up to a sofa, chair, bed, TV, toilet or fridge first.'); return; }
+  const labels = extra.map((e) => e[0]); if (best) labels.push(best.kind === 'seat' ? 'Sit down' : (fixtureActions[best.kind] || ['Use'])[0]);
+  showFixtureActions(labels, (l) => { const e = extra.find((x) => x[0] === l); if (e) e[1](); else if (best) fixtureMenu(best); });
 }
 function onPick(e, wheel = false) {
   const hits = hitsAt(e);
@@ -5872,7 +5906,9 @@ function buildPhoneControls(host, zoomBar) {
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) st.addEventListener(t, end);
   const acts = document.createElement('div'); acts.className = 'iba-real-acts';
   const add = (label, fn, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (cls) b.className = cls; b.onclick = () => { b.blur(); fn(b); }; acts.append(b); return b; };
-  add('Use', () => useNearest(), 'big');
+  const use = add('Use', () => { if (use.dataset.shot) { delete use.dataset.shot; return; } useNearest(); }, 'big'); // p429: on the court hold Use = shoot
+  use.addEventListener('pointerdown', (e) => { if (homeShootStart()) { e.preventDefault(); use.setPointerCapture?.(e.pointerId); use.dataset.shot = '1'; } });
+  const rel = () => { if (use.dataset.shot && homeShootHold) homeShoot(); }; use.addEventListener('pointerup', rel); use.addEventListener('pointercancel', rel);
   add('Find me', () => focusOnMe());
   if (LOFT && loftOwner()) add('Home', () => openHomeMenu());
   add('Walk-in', (b) => { const on = walkingView; if (on) { setWalkingView(false); focusOnMe(28); } else { const me = (G.people || []).find((x) => x.me); if (me && ACT.get(me)?.p.root.visible) setWalkingView(true); } b.textContent = on ? 'Walk-in' : 'Overview'; });

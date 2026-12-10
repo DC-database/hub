@@ -1,3 +1,10 @@
+18.0.0 patch 429 - 10-Dec-2026
+1. AI Office, My home court: on the phone the Use button shoots (hold, let go). F / Space still work on the PC. The shot meter is now a vertical arc beside your player that shows only while you hold the shot (green part = perfect release), like the basketball games; the big bar in the middle is gone, only a small score chip stays at the top. On the court your player dribbles a ball and lifts it over the head while you hold the shot.
+2. Use button: near a TV it offers Watch TV / Turn the TV off; in the master bedroom it offers Go to bed; otherwise the nearest seat or fixture as before.
+3. The drawing-room front window (by the parking) now has curtains over the whole window, not only the middle.
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, css/iba-office.css, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 428 - 10-Dec-2026
 1. AI Office on the phone, game layout: a joystick under your left thumb (push further = walk faster) and action buttons on the right: Use (sit on / use the nearest thing), Find me, Home, Walk-in / Overview, and the menu (all the view buttons folded into one). Both sit just above the command bar, in portrait and landscape. The old arrow pad at the top is gone.
 2. The Overview now always moves with your character (walking, tap-to-walk, stairs, lift, car): no fixed area. The Overview button centres the overview on you.
