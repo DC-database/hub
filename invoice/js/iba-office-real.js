@@ -2111,7 +2111,7 @@ function loftExitDoor(door, swing = false) {
   else { // p402: the right EXIT really opens for the owner (the way out to the home)
     const g = intoGroup(leaf), hinge = door.world(-.55, 0, 0), mid = door.world(0, 0, 0);
     g.children.forEach((c) => c.position.sub(hinge)); g.position.copy(hinge);
-    homeDoors.push({ leaf: g, x: mid.x, z: mid.z, y: 0, open: 0 });
+    homeDoors.push({ leaf: g, x: mid.x, z: mid.z, y: 0, open: 0, exit: true });
   }
   door.at(0, 2.34, .135).geo(new THREE.PlaneGeometry(.66, .18), sign); door.at(0, 2.34, -.135, PI).geo(new THREE.PlaneGeometry(.66, .18), sign);
   door.box(1.2, .012, .9, M.loftBlack, 0, 0, .55);
@@ -2121,7 +2121,7 @@ function furnishLoft() {
   const G0 = 0, GH = LMZ - .3; // ground room partitions are this high (under the mezzanine)
   // p290 (martin): 2 emergency exits: right side in the Print corner next to IRWIN, and the back wall in the walkway
   // between Accounts and Procurement
-  loftExitDoor(X(LX1 - .12, -2.75, -PI / 2), LOFT && loftOwner()); loftExitDoor(X(-9, LZ0 + .12, 0));
+  loftExitDoor(X(LX1 - .12, -2.75, -PI / 2), LOFT && loftOwner()); loftExitDoor(X(-9, LZ0 + .12, 0), LOFT && loftOwner()); // p416: the back EXIT opens for the owner too
   // ---- left column: Accounts, Designer, HR (manager + 3), IT room, Game room; glass to the corridor at x -10
   const RX = -10; const left = [['Accounts', -10, -6], ['Designer / Architect', -6, -3.5], ['HR', -3.5, 1.5], ['IT room', 1.5, 3.6], ['Lounge', 3.6, 10]];
   // HR door opens to the shared aisle between the staff desks and lounge seating.
@@ -2372,71 +2372,85 @@ function furnishLoft() {
 }
 
 
-// ---------------------------------------------------------------- p402 (martin): private home next to the office
-// Super Admin only (never built for anyone else, never shared live). Walk out of the right-side EXIT door, along the
-// garden path, to a modern two-floor glass house with a zen koi garden. Ground: front door, foyer + stairs, guest WC,
-// store, open living / dining / kitchen, and the BOT WING (Rina, Sami, Rafi, Ana: own bedroom each, bot bath,
-// charging room, laundry). Upstairs: master bedroom over the pond (+ en-suite), guest room, study, bath, gym, family
-// lounge, full-width balcony. Doors open when you walk up, curtains open / close (Home button), a bot sent home
-// sleeps in its bed and does no work (no database reads) until you bring it back.
-const HOX = 44, HOZ = -2; // house origin (local 0,0) in world metres: right of the office, past the lawn
+// ---------------------------------------------------------------- p416 (martin): MY HOME = 3-floor modern house
+// Built from martin's photo + floor plans (30 x 50 ft plot, road in front). Super Admin only, never shared live.
+// Walk out of the office's right-side EXIT, along the path to the road, in by the small gate.
+// Ground: open space (lawn), drawing room, parking + car, lobby with main door, stairs and a lift, living cum dining,
+// puja corner, kitchen, wash area, and the BOTS' bedroom (2 double-deck beds: Rina/Sami, Rafi/Ana) with dressing
+// room + attached bathroom. 1st floor: martin's master bedroom at the front (dressing, toilet, balcony over the road),
+// family lounge (open to the skylight), store, back guest bedroom. 2nd floor: hall, guest bedroom, open terrace garden
+// with pergola. Doors open when you walk up, curtains open / close (Home menu), lift and two stair flights work.
+// Plan coordinates are FEET (fx 0..30 left->right, fy 0 = road .. 50 = back); HP() turns them into world metres.
+const HOX = 44, HOZ = -2; // house centre in world metres: right of the office, past the lawn
+const HK = .381; // metres per plan foot (the plan scaled up 1.25x so the furniture fits)
 const homeDoors = [], homeCurtains = [], homeGroups = {}, homeBeds = {};
-let homeCurtainsClosed = false, homeBroken = false;
+let homeCurtainsClosed = false, homeBroken = false, homeLiftY = 0, homeLiftCab = null;
 try { homeCurtainsClosed = localStorage.getItem('iba-home-curtains') === 'closed'; } catch (_) {}
 const HOME_YARD = { x0: -27, x1: 73, z0: -21.5, z1: 21.5 }; // where you can walk outside (world)
-const HOME_UP = { x0: HOX - 10, x1: HOX + 10, z0: HOZ - 5.5, z1: HOZ + 8 }; // upstairs footprint incl. balcony (world)
-const HOME_VOID = { x0: HOX - 7, x1: HOX - 5.8, z0: HOZ - 2.0, z1: HOZ + 3.6 }; // stair opening upstairs
-const HOME_POND = { cx: HOX + 2.5, cz: HOZ + 13, rx: 8.6, rz: 4.1 };
-const homeStair = { x: HOX - 6.4, foot: HOZ + 3.6, top: HOZ - 2.0 };
+const HFY = [0, LMZ, LHT + .22]; // floor levels of the house (same as the office's Ground / Mezzanine / Rooftop stops)
+const HOME_LANES = [{ fx: 26.25, from: 0, to: 1 }, { fx: 28.75, from: 1, to: 2 }]; // stair flights, both rise toward the back (fy 19 -> 34)
+const HOME_LIFT = { x0: 20, x1: 24, y0: 28, y1: 32 };
+const HOME_CAR_SPOTS = { home: { x: HOX + 9.8 * HK, z: HOZ + 16.8 * HK }, office: { x: LX1 + 7, z: 7.0 } }; // car centres, nose to the road
+let homeCarAt = 'home', homeCarG = null, homeCarObs = null, homeCarGate = null, homeCarRy = 0, homeGateOpen = 0;
+try { if (localStorage.getItem('iba-home-car') === 'office') homeCarAt = 'office'; } catch (_) {}
+function HP(fx, fy) { return [HOX + (fx - 15) * HK, HOZ + (25 - fy) * HK]; }
+function HPF(x, z) { return [(x - HOX) / HK + 15, 25 - (z - HOZ) / HK]; }
 function inHomeBox(b, x, z, pad = 0) { return x >= b.x0 - pad && x <= b.x1 + pad && z >= b.z0 - pad && z <= b.z1 + pad; }
-function homeArea(p) { return !!p && loftOwner() && p.x > LX1 + 1 && inHomeBox({ x0: HOX - 11, x1: HOX + 20, z0: HOZ - 6, z1: HOZ + 9 }, p.x, p.z); }
+function inFt(r, fx, fy, pad = 0) { return fx > r[0] - pad && fx < r[2] + pad && fy > r[1] - pad && fy < r[3] + pad; }
+function homeArea(p) { if (!p || !loftOwner()) return false; const [fx, fy] = HPF(p.x, p.z); return fx > -4 && fx < 34 && fy > -6 && fy < 53; }
 function homeOutside(x, z) { return x < LX0 - .05 || x > LX1 + .05 || z < LZ0 - .05 || z > LZ1 + .05; }
-// outside the office: owner only. Ground = the yard (not the pond); upstairs = the house's upper floor only.
+// outside the office: owner only. Ground = the yard (walls decide the rest); upper floors = the house's own floor area
 function homeCanWalk(x, z, floor) {
   if (!loftOwner()) return false;
-  if (floor === 0) {
-    if (!inHomeBox(HOME_YARD, x, z)) return false;
-    const dx = (x - HOME_POND.cx) / HOME_POND.rx, dz = (z - HOME_POND.cz) / HOME_POND.rz;
-    if (dx * dx + dz * dz < 1 && !(Math.abs(x - (HOX - 4.9)) < .85 && z < HOZ + 9.6)) return false; // pond (the deck crosses its edge)
-    return true;
-  }
-  if (floor === 1) return inHomeBox(HOME_UP, x, z, -.25) && !inHomeBox(HOME_VOID, x, z, .3);
+  if (floor === 0) return inHomeBox(HOME_YARD, x, z) && !inFt([HOME_LIFT.x0, HOME_LIFT.y0, HOME_LIFT.x1, HOME_LIFT.y1], ...HPF(x, z), .6);
+  const [fx, fy] = HPF(x, z), pad = .8;
+  if (!inFt([0, 0, 30, 50], fx, fy, -.6) || inFt([HOME_LIFT.x0, HOME_LIFT.y0, HOME_LIFT.x1, HOME_LIFT.y1], fx, fy, pad)) return false;
+  if (floor === 1) return !(fx < 5 + pad && fy < 4 + pad) && !inFt([25, 19, 27.5, 33.6], fx, fy) && !inFt([27.5, 19, 30, 34], fx, fy, .3); // stair hole (rails on its sides) + under the flight to the 2nd floor
+  if (floor === 2) return !inFt([27.5, 20, 30, 33.6], fx, fy) && !inFt([7, 26, 13, 32], fx, fy, .3); // stair hole + skylight void (rails round both)
   return false;
 }
-function homeLocal(x, z) { return [HOX + x, HOZ + z]; }
-const HG = (x, z, ry = 0) => new Xf().at(HOX + x, 0, HOZ + z, ry);
-const HU = (x, z, ry = 0) => new Xf().at(HOX + x, LMZ, HOZ + z, ry);
-// one straight wall between two local points (axis aligned), with door openings; every solid piece blocks walking
-function homeWall(a, b, y0, h, mat, th = .14, doors = [], opts = {}) {
-  const alongX = Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1]);
-  const lo = alongX ? Math.min(a[0], b[0]) : Math.min(a[1], b[1]), hi = alongX ? Math.max(a[0], b[0]) : Math.max(a[1], b[1]), c = alongX ? a[1] : a[0];
-  const P = (u) => alongX ? [u, c] : [c, u];
-  const piece = (u0, u1, yy, hh) => {
-    if (u1 - u0 < .01 || hh < .01) return;
-    const [x0, z0] = homeLocal(...P(u0)), [x1, z1] = homeLocal(...P(u1));
-    XY((x0 + x1) / 2, yy, (z0 + z1) / 2, alongX ? 0 : PI / 2).box(u1 - u0, hh, th, mat);
-    if (yy === y0 && !opts.noBlock) loftWalls.push({ a: [x0, z0], b: [x1, z1], level: y0 >= LMZ - .05 ? 1 : 0 });
-  };
-  let u = lo;
-  for (const d of [...doors].sort((p, q) => p.at - q.at)) { piece(u, d.at - d.w / 2, y0, h); u = d.at + d.w / 2; }
-  piece(u, hi, y0, h);
-  for (const d of doors) {
-    const dh = d.h || 2.15; piece(d.at - d.w / 2, d.at + d.w / 2, y0 + dh, h - dh);
-    if (d.open) continue; // an open archway
-    homeDoor(P(d.at), d.w, dh, y0, alongX, th, d.mat, d.slide);
-  }
+const HXF = (fx, fy, fl = 0, ry = 0) => { const [x, z] = HP(fx, fy); return new Xf().at(x, HFY[fl], z, ry); };
+// furniture against a wall of a room (feet rect [x0,y0,x1,y1]); t = 0..1 along the wall, d = metres off the wall, facing in
+function onWall(fl, r, wall, t, d) {
+  const [x0, y0, x1, y1] = r, off = d / HK;
+  if (wall === 'N') return HXF(x0 + t * (x1 - x0), y1 - off, fl, 0);
+  if (wall === 'S') return HXF(x0 + t * (x1 - x0), y0 + off, fl, PI);
+  if (wall === 'W') return HXF(x0 + off, y0 + t * (y1 - y0), fl, PI / 2);
+  return HXF(x1 - off, y0 + t * (y1 - y0), fl, -PI / 2);
 }
-// a door leaf that swings (or slides) open when you walk up to it
-function homeDoor([lx, lz], w, dh, y0, alongX, th, mat = M.walnut, slide = false) {
-  const [x, z] = homeLocal(lx, lz), ry = alongX ? 0 : PI / 2;
-  const f = XY(x, y0, z, ry);
-  for (const s of [-1, 1]) f.box(.06, dh, th + .04, M.loftBlack, s * (w / 2 - .03), 0, 0);
-  f.box(w, .06, th + .04, M.loftBlack, 0, dh - .06, 0);
-  const lw = w - .1;
-  const hinge = f.world(-lw / 2, 0, 0);
-  const leaf = intoGroup(() => { const g = XY(x, y0, z, ry); g.box(lw, dh - .08, .045, mat, 0, .01, 0); g.box(.03, .03, .16, M.chrome, lw / 2 - .12, 1.0, 0); g.box(.02, .3, .03, M.chrome, lw / 2 - .12, .87, .08); g.box(.02, .3, .03, M.chrome, lw / 2 - .12, .87, -.08); });
-  leaf.children.forEach((c) => c.position.sub(hinge)); leaf.position.copy(hinge);
-  homeDoors.push({ leaf, x, z, y: y0, open: 0, ry, slide, lw, alongX });
+// one straight wall between two plan points (feet, axis aligned) on a floor, with doors / openings / windows (at = feet)
+// every solid piece at floor level blocks walking
+function homeWall(f0, f1, fl, mat, o = {}) {
+  const th = o.th || .14, y0 = HFY[fl], h = o.h || (fl === 2 ? 3.1 : HFY[fl + 1] - HFY[fl] - .3), level = fl;
+  const alongX = Math.abs(f1[0] - f0[0]) > Math.abs(f1[1] - f0[1]);
+  const A = HP(...f0), B = HP(...f1);
+  const lo = alongX ? Math.min(A[0], B[0]) : Math.min(A[1], B[1]), hi = alongX ? Math.max(A[0], B[0]) : Math.max(A[1], B[1]), c = alongX ? A[1] : A[0];
+  const W = (u) => alongX ? [u, c] : [c, u];
+  const piece = (u0, u1, yy, hh, m = mat, block = yy === y0) => {
+    if (u1 - u0 < .01 || hh < .01) return;
+    const [x0, z0] = W(u0), [x1, z1] = W(u1);
+    XY((x0 + x1) / 2, yy, (z0 + z1) / 2, alongX ? 0 : PI / 2).box(u1 - u0, hh, th, m);
+    if (block && !o.noBlock) loftWalls.push({ a: [x0, z0], b: [x1, z1], level });
+  };
+  const ops = (o.doors || []).map((d) => ({ ...d, u: alongX ? HP(d.at, 0)[0] : HP(0, d.at)[1] })).sort((p, q) => p.u - q.u);
+  let u = lo;
+  for (const d of ops) { piece(u, d.u - d.w / 2, y0, h); u = d.u + d.w / 2; }
+  piece(u, hi, y0, h);
+  for (const d of ops) {
+    const a = d.u - d.w / 2, b = d.u + d.w / 2;
+    if (d.win) { // window: wall under the sill (blocks walking) and over the head, clear glass in a black frame
+      const sill = d.sill ?? .9, top = d.top ?? 2.3;
+      piece(a, b, y0, sill); piece(a, b, y0 + top, h - top, mat, false);
+      const [x, z] = W(d.u), f = XY(x, y0 + sill, z, alongX ? 0 : PI / 2);
+      f.box(d.w, top - sill, .02, M.glass); f.box(d.w, .05, th + .02, M.loftBlack, 0, 0, 0); f.box(d.w, .05, th + .02, M.loftBlack, 0, top - sill - .05, 0);
+      for (const s of [-1, 1]) f.box(.05, top - sill, th + .02, M.loftBlack, s * (d.w / 2 - .025), 0, 0);
+      if (d.w > 1.6) f.box(.04, top - sill, th, M.loftBlack, 0, 0, 0);
+      continue;
+    }
+    const dh = d.h || 2.15; piece(a, b, y0 + dh, h - dh, mat, false);
+    if (d.open) continue; // an open archway / sliding door left open
+    homeDoor(W(d.u), d.w, dh, y0, alongX, th, d.mat, false, true);
+  }
 }
 function homeSlate() {
   if (M.homeSlate) return M.homeSlate;
@@ -2452,6 +2466,11 @@ function homeSlate() {
   M.homeCurtainTie = std({ color: 0x8a6a45, roughness: .8 });
   M.homeStrip = new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffc070, emissiveIntensity: .6 }); // p403: softer
   M.homeDeck = std({ map: M.oakFloor.map, color: 0x9a6a43, roughness: .75 }); worldUV.add(M.homeDeck);
+  // p416: townhouse materials (stone feature walls, warm wood front, road, flowers)
+  M.homeStone = std({ map: M.homeSlate.map, color: 0xc9b9a2, roughness: .9 });
+  M.homeWood = std({ map: M.oakFloor.map, color: 0xa8673c, roughness: .6 }); worldUV.add(M.homeWood);
+  M.asphalt = std({ color: 0x2b2d30, roughness: .95 });
+  M.homeFlower = std({ color: 0xe86a8a, roughness: .8 });
   return M.homeSlate;
 }
 function homeBed(xf, w, color, pillows = 2) {
@@ -2465,32 +2484,9 @@ function homeBed(xf, w, color, pillows = 2) {
 function homeNight(xf) { xf.box(.48, .5, .42, M.walnut, 0, 0, 0, .01); xf.box(.05, .32, .05, M.metalDark, 0, .5, 0); xf.box(.24, .2, .24, M.homeStrip, 0, .82, 0); }
 function homeWardrobe(xf, w) { loftObstacle(xf, w, .6); xf.box(w, 2.25, .6, M.white, 0, 0, 0, .01); for (let i = 1; i < Math.round(w / .6); i++) xf.box(.01, 2.1, .01, M.wallCap, -w / 2 + i * w / Math.round(w / .6), .08, .305); }
 function homeDesk(xf) { loftObstacle(xf, 1.3, .7); xf.box(1.3, .04, .65, M.walnut, 0, .73, 0); for (const s of [-1, 1]) xf.box(.04, .73, .6, M.metalDark, s * .6, 0, 0); xf.box(.55, .34, .03, M.tv, 0, .8, -.2); officeChair(xf.at(0, 0, .55, PI)); }
-function homeKitchen() {
-  const k = HG(4.2, -4.62); loftObstacle(k, 5.2, .7);
-  k.box(5.2, .88, .62, M.white, 0, 0, 0, .01); k.box(5.24, .05, .66, M.marble, 0, .88, 0); k.box(5.2, .7, .36, M.white, 0, 1.65, -.13); k.box(5.2, .04, .06, M.homeStrip, 0, 1.6, .02);
-  k.box(.8, .02, .45, M.chrome, -1.4, .9, .02); k.box(.62, .02, .5, M.tv, 1.2, .91, .02);
-  const t = HG(6.45, -3.2); loftObstacle(t, .9, 1.5); t.box(.9, 2.3, .7, M.chrome, 0, 0, -.38); t.box(.9, 2.3, .7, M.white, 0, 0, .38); t.box(.5, .4, .04, M.tv, 0, 1.2, .74);
-  const i = HG(3.8, -2.1); loftObstacle(i, 2.6, 1.1); i.box(2.6, .88, 1.0, M.tv, 0, 0, 0, .01); i.box(2.8, .05, 1.15, M.marble, 0, .88, 0);
-  for (const dx of [-.8, 0, .8]) { i.cyl(.18, .18, .05, M.walnut, dx, .72, .85); i.cyl(.03, .03, .72, M.metalDark, dx, 0, .85); }
-  for (const dx of [-.7, .7]) i.cyl(.16, .12, .22, M.homeStrip, dx, 1.95, 0);
-}
-function homeDining() {
-  const t = HG(-.9, -1.4); loftObstacle(t, 2.2, 1.0); t.box(2.2, .05, 1.0, M.walnut, 0, .72, 0, .01); for (const s of [-1, 1]) t.box(.08, .72, .8, M.metalDark, s * .95, 0, 0);
-  for (const dx of [-.55, .55]) { officeChair(t.at(dx, 0, -.8, 0)); officeChair(t.at(dx, 0, .8, PI)); }
-  t.cyl(.28, .38, .28, M.metalDark, 0, 2.15, 0, 24, true); t.box(.4, .03, .4, M.homeStrip, 0, 2.12, 0);
-}
-function homeBathroom(xf, w, tub) {
-  xf.box(1.0, .12, .45, M.marble, 0, .8, 0); xf.box(.6, .7, .02, M.chrome, 0, 1.2, -.22);
-  const wc = xf.at(w - 1.2, 0, .1); wc.box(.4, .42, .6, M.white, 0, 0, 0, .1); wc.box(.42, .5, .16, M.white, 0, 0, -.28, .04);
-  if (tub) { const b = xf.at(-.2, 0, 1.9); loftObstacle(b, 1.7, .8); b.box(1.7, .55, .8, M.white, 0, 0, 0, .1); b.box(1.5, .02, .6, M.homeWater, 0, .5, 0); }
-  else { xf.at(w - 1.0, 0, 1.6).box(.9, .03, .9, M.white, 0, 0, 0); xf.at(w - 1.45, 0, 1.6).box(.02, 2.0, .9, M.glass, 0, 0, 0); }
-}
-// curtain pair for one window run (local coords on the glass line, inside); scale.x 1 = closed, .14 = open
-// p403 (martin): real house drapes. Closed = two full panels with soft folds meeting in the middle; open = each panel
-// pulled to its side and TIED BACK (narrow waist at the tie, fuller at the top and a flared hem). Rod with finials.
 const CUR_NU = 28, CUR_NV = 14;
-function homeCurtain(a, b, y0, h, side) {
-  const [x0, z0] = homeLocal(...a), [x1] = homeLocal(...b), L = Math.abs(x1 - x0), half = L / 2 - .02;
+function homeCurtain(a, b, y0, h, side, inset = 0) { // world points on a wall along x; drapes hang inset metres in front of it (side = which way)
+  const x0 = a[0], x1 = b[0], z0 = a[1] + side * inset, L = Math.abs(x1 - x0), half = L / 2 - .02;
   const grp = new THREE.Group(); grp.position.set(Math.min(x0, x1), y0, z0); scene.add(grp);
   const rod = new THREE.Mesh(new THREE.CylinderGeometry(.016, .016, L + .2, 10), M.metalDark); rod.rotation.z = PI / 2; rod.position.set(L / 2, h + .04, 0); grp.add(rod);
   for (const x of [-.1, L + .1]) { const f = new THREE.Mesh(new THREE.SphereGeometry(.035, 12, 8), M.metalDark); f.position.set(x, h + .04, 0); grp.add(f); }
@@ -2527,170 +2523,370 @@ function homeCurtainShape(c) {
   c.drawn = c.k;
 }
 function homeLamp(x, y, z, k, d = 8) { const l = new THREE.PointLight(0xffc88a, 0, d, 1.6); l.position.set(x, y, z); scene.add(l); roomLamps.push({ l, k }); }
+// a door leaf that swings open when you walk up to it (world position on the wall line)
+function homeDoor([x, z], w, dh, y0, alongX, th, mat = M.walnut) {
+  const ry = alongX ? 0 : PI / 2, f = XY(x, y0, z, ry);
+  for (const s of [-1, 1]) f.box(.06, dh, th + .04, M.loftBlack, s * (w / 2 - .03), 0, 0);
+  f.box(w, .06, th + .04, M.loftBlack, 0, dh - .06, 0);
+  const lw = w - .1, hinge = f.world(-lw / 2, 0, 0);
+  const leaf = intoGroup(() => { const g = XY(x, y0, z, ry); g.box(lw, dh - .08, .045, mat, 0, .01, 0); g.box(.03, .03, .16, M.chrome, lw / 2 - .12, 1.0, 0); g.box(.02, .3, .03, M.chrome, lw / 2 - .12, .87, .08); g.box(.02, .3, .03, M.chrome, lw / 2 - .12, .87, -.08); });
+  leaf.children.forEach((c) => c.position.sub(hinge)); leaf.position.copy(hinge);
+  homeDoors.push({ leaf, x, z, y: y0, open: 0 });
+}
+// floor slab (feet rects minus holes), white edge, finish on top
+function homeSlab(fl, rects, holes, top = M.marble, under = M.white, th = .3) {
+  const xs = new Set(), ys = new Set();
+  for (const r of [...rects, ...holes]) { xs.add(r[0]); xs.add(r[2]); ys.add(r[1]); ys.add(r[3]); }
+  const X1 = [...xs].sort((a, b) => a - b), Y1 = [...ys].sort((a, b) => a - b), y = fl === 'roof' ? HFY[2] + 3.1 + th : HFY[fl];
+  for (let i = 0; i < X1.length - 1; i++) for (let j = 0; j < Y1.length - 1; j++) {
+    const cx = (X1[i] + X1[i + 1]) / 2, cy = (Y1[j] + Y1[j + 1]) / 2;
+    if (!rects.some((r) => inFt(r, cx, cy)) || holes.some((r) => inFt(r, cx, cy))) continue;
+    const [x, z] = HP(cx, cy), w = (X1[i + 1] - X1[i]) * HK, d = (Y1[j + 1] - Y1[j]) * HK;
+    lbox(w, th, d, under, x, y - th, z); if (top) lbox(w, .012, d, top, x, y, z);
+  }
+}
+function homeRail(f0, f1, fl, mat = M.glass) { const a = HP(...f0), b = HP(...f1), y = HFY[fl]; prism(segPoly(a, b, .03), y, y + 1.05, mat, mat); prism(segPoly(a, b, .06), y + 1.05, y + 1.1, M.loftBlack, M.loftBlack); loftWalls.push({ a, b, level: fl }); }
+function homeStairFlight({ fx, from, to }) {
+  const y0 = HFY[from], y1 = HFY[to], n = 20;
+  for (let i = 0; i < n; i++) { const [x, z] = HP(fx, 19 + (i + .5) * 15 / n); lbox(.95, .06, 15 * HK / n + .02, M.walnut, x, y0 + (i + 1) * (y1 - y0) / n - .06, z); }
+  const [x, za] = HP(fx, 19), [, zb] = HP(fx, 34), len = Math.hypot(za - zb, y1 - y0), ang = Math.atan2(y1 - y0, za - zb);
+  new Xf().at(x, (y0 + y1) / 2 - .12, (za + zb) / 2).rot(ang, 0, 0).box(.9, .12, len, M.white);
+}
+function homePlant(xf, h = 1.0) { xf.cyl(.2, .15, .45, M.white, 0, 0, 0, 16); xf.cyl(.17, .17, .02, M.soil || M.walnut, 0, .44, 0, 12); const g = new THREE.SphereGeometry(.28, 10, 7); g.scale(1, h, 1); xf.at(0, .45 + .25 * h, 0).geo(g, M.canopy); for (let i = 0; i < 5; i++) xf.box(.06, .06, .06, M.homeFlower, Math.sin(i * 1.3) * .18, .55 + .4 * h, Math.cos(i * 1.3) * .18); }
+function homeBunk(fl, r, t, names, col) { // double-deck bed against the N (back) wall; head at the wall
+  const xf = onWall(fl, r, 'N', t, 1.08); loftObstacle(xf.at(0, 0, .05), 1.12, 2.2);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) xf.box(.06, 1.95, .06, M.walnut, sx * .52, 0, sz * 1.02);
+  for (const [k, y] of [[0, .3], [1, 1.45]]) {
+    xf.box(1.08, .08, 2.08, M.walnut, 0, y, 0); xf.box(1.0, .16, 1.98, M.homeLinen, 0, y + .08, 0);
+    xf.box(1.02, .05, 1.35, std({ color: col[k], roughness: 1 }), 0, y + .24, .3); xf.box(.55, .12, .32, M.homeLinen, 0, y + .24, -.75);
+    const w = xf.world(0, 0, .85); homeBeds[names[k]] = { x: w.x, z: w.z, y: HFY[fl] + y + .36, ry: xf.ry || 0 };
+  }
+  xf.box(1.08, .2, .05, M.walnut, 0, 1.75, 1.0); xf.box(1.08, .2, .05, M.walnut, 0, 1.75, -1.0); // upper guard rails
+  for (let i = 0; i < 5; i++) xf.box(.05, .03, .3, M.metalDark, .56, .3 + i * .3, .75); xf.box(.03, 1.6, .03, M.metalDark, .56, .2, .62); xf.box(.03, 1.6, .03, M.metalDark, .56, .2, .88);
+}
+function homeBathFix(fl, r, wall, tub = false) { // vanity + mirror, WC, shower (or tub) along one wall of a bathroom
+  const v = onWall(fl, r, wall, .25, .25); v.box(.9, .85, .45, M.walnut, 0, 0, 0, .01); v.box(.95, .04, .5, M.marble, 0, .85, 0); v.box(.6, .75, .02, M.chrome, 0, 1.2, -.23);
+  const wc = onWall(fl, r, wall, .55, .35); wc.box(.4, .42, .6, M.white, 0, 0, 0, .1); wc.box(.42, .5, .16, M.white, 0, 0, -.28, .04);
+  const s = onWall(fl, r, wall, .85, tub ? .42 : .5);
+  if (tub) { loftObstacle(s, .8, 1.6); s.box(.8, .55, 1.6, M.white, 0, 0, 0, .1); } else { s.box(.9, .03, .9, M.white, 0, 0, 0); s.box(.02, 2.0, .9, M.glass, -.46, 0, 0); s.box(.04, .04, .3, M.chrome, 0, 1.9, -.3); }
+}
+function homeCar(xf) { // a white saloon (martin's car)
+  const body = std({ color: 0xf2f3f4, roughness: .3, metalness: .4 });
+  xf.box(1.85, .55, 4.5, body, 0, .3, 0, .12); xf.box(1.6, .48, 2.3, body, 0, .85, -.15, .15); xf.box(1.62, .4, 2.0, M.tv, 0, .9, -.15, .1);
+  for (const sx of [-1, 1]) for (const sz of [-1.45, 1.45]) { const w = xf.at(sx * .88, .33, sz); w.rot(0, 0, PI / 2).cyl(.33, .33, .22, M.tv, 0, -.11, 0, 18); }
+  for (const sx of [-.6, .6]) { xf.box(.35, .08, .03, M.homeStrip, sx, .62, 2.26); xf.box(.35, .08, .03, std({ color: 0xaa1010, emissive: 0x550000 }), sx, .65, -2.26); }
+}
+function homeGate(f0, f1, h, slide = false) { // black slatted gate / screen (blocks walking)
+  const a = HP(...f0), b = HP(...f1), alongX = Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1]), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const f = XY((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, alongX ? 0 : PI / 2); const n = Math.floor(L / .12);
+  for (let i = 0; i <= n; i++) f.box(.05, h, .05, M.loftBlack, -L / 2 + i * L / n, 0, 0);
+  f.box(L, .06, .08, M.loftBlack, 0, .1, 0); f.box(L, .06, .08, M.loftBlack, 0, h - .06, 0);
+  loftWalls.push({ a, b, level: 0 });
+}
+function homeSlats(f0, f1, y0, h) { const a = HP(...f0), b = HP(...f1), L = Math.hypot(b[0] - a[0], b[1] - a[1]), f = XY((a[0] + b[0]) / 2, y0, (a[1] + b[1]) / 2, 0), n = Math.floor(L / .16); for (let i = 0; i <= n; i++) f.box(.06, h, .12, M.loftBlack, -L / 2 + i * L / n, 0, 0); }
 function buildLoftHome() {
   if (!LOFT || !loftOwner()) return;
   homeSlate();
-  const FH = LMZ - .3, UH = 3.1, U = LMZ;
-  // ---------- garden, paths, trees (exclusive plot)
-  homeGroups.ground = intoGroup(() => {
+  const H0 = HFY[1] - .3, H1 = HFY[2] - HFY[1] - .3, E = { th: .25 }, I = {};
+  // ---------- site: lawn, path from the office, road + sidewalk, plot walls and gates, trees
+  homeGroups.site = intoGroup(() => {
     flatPoly([[LX1 + 11.8, -22], [HOX + 30, -22], [HOX + 30, 22], [LX1 + 11.8, 22]], -.012, M.lawn);
-    // path: office EXIT (right side) -> east -> round the front -> deck to the front door
-    const pave = (x0, z0, x1, z1) => lbox(Math.abs(x1 - x0) || 1.6, .03, Math.abs(z1 - z0) || 1.6, M.paving, (x0 + x1) / 2, 0, (z0 + z1) / 2);
-    pave(LX1 + .2, -2.75, HOX - 11.2, -2.75); pave(HOX - 12, -3.55, HOX - 12, HOZ + 9.6); lbox(7.2, .03, 1.6, M.paving, HOX - 8.4, 0, HOZ + 9.6);
-    lbox(1.7, .16, 4.8, M.homeDeck, HOX - 4.9, 0, HOZ + 7.3); lbox(2.6, .1, 1.5, M.homeSlate, HOX - 4.9, 0, HOZ + 5.6);
-    for (const [x, z] of [[LX1 + 4, -2], [LX1 + 10, -2], [HOX - 12.8, HOZ + 1], [HOX - 12.8, HOZ + 6], [HOX - 5.9, HOZ + 7], [HOX - 3.9, HOZ + 7], [HOX - 5.9, HOZ + 9.2], [HOX - 3.9, HOZ + 9.2]]) { lbox(.1, .55, .1, M.loftBlack, x, 0, z); lbox(.18, .1, .18, M.homeStrip, x, .55, z); }
-    // koi pond + pebbles + lily pads + boulders + stepping stones
-    const shape = new THREE.Shape(); for (let i = 0; i <= 48; i++) { const a = i / 48 * TAU, r = 1 + .1 * Math.sin(a * 3) + .06 * Math.cos(a * 5); shape[i ? 'lineTo' : 'moveTo'](HOME_POND.cx + Math.cos(a) * HOME_POND.rx * r, -(HOME_POND.cz + Math.sin(a) * HOME_POND.rz * r)); }
-    const pg = new THREE.ShapeGeometry(shape); pg.rotateX(-PI / 2); pg.translate(0, .05, 0); addG(pg, M.homeWater, new THREE.Matrix4());
-    for (let i = 0; i < 64; i++) { const a = i / 64 * TAU, r = 1 + .1 * Math.sin(a * 3) + .06 * Math.cos(a * 5); X(HOME_POND.cx + Math.cos(a) * (HOME_POND.rx * r + .25), HOME_POND.cz + Math.sin(a) * (HOME_POND.rz * r + .25)).box(.32, .1, .26, M.paving, 0, 0, 0, .05); }
-    for (let i = 0; i < 22; i++) { const g = new THREE.CircleGeometry(.24 + rnd() * .18, 14, .4, TAU - .4); g.rotateX(-PI / 2); g.translate(HOME_POND.cx - 6 + rnd() * 12, .07, HOME_POND.cz - 2.6 + rnd() * 5.2); addG(g, M.homeLily, new THREE.Matrix4()); }
-    for (const [x, z, s] of [[-8, 12, 1.2], [-9.4, 15, 1.5], [11.6, 11, 1.3], [12.8, 14.6, 1.1], [4, 18.3, 1.2], [-3, 18.6, .9], [9, 17.6, 1]]) { const g = new THREE.DodecahedronGeometry(s, 1); g.scale(1, .6, 1); g.translate(HOX + x, s * .2, HOZ + z); addG(g, M.homeRock, new THREE.Matrix4()); loftFurniture[0].push({ inverse: new THREE.Matrix4().makeTranslation(HOX + x, 0, HOZ + z).invert(), w: s * .9, d: s * .9, y: 0 }); }
-    // the private grove: trees all round the plot (the path and the pond stay clear)
+    const pave = (x0, z0, x1, z1, m = M.paving, y = 0) => lbox(Math.abs(x1 - x0) || 1.6, .03, Math.abs(z1 - z0) || 1.6, m, (x0 + x1) / 2, y, (z0 + z1) / 2);
+    const [gx, gz] = HP(16.5, 0), [lx] = HP(-1, 0), [rx] = HP(31, 0);
+    pave(LX1 + .2, -2.75, HOX - 9.8, -2.75); pave(HOX - 10.6, -3.55, HOX - 10.6, gz + 1.6);
+    lbox(rx - lx + 22, .02, 1.8, M.paving, (lx + rx) / 2, .005, gz + 1.25); // sidewalk
+    lbox(rx - lx + 22, .015, 6.5, M.asphalt, (lx + rx) / 2, .001, gz + 5.4); // road
+    for (let i = -3; i <= 3; i++) lbox(1.6, .02, .12, M.white, (lx + rx) / 2 + i * 4, .01, gz + 5.4);
+    { const x0 = LX1 + 1, x1 = (lx + rx) / 2 - (rx - lx + 22) / 2; lbox(x1 - x0, .015, 6.5, M.asphalt, (x0 + x1) / 2, .001, gz + 5.4); for (let x = x0 + 2; x < x1 - 1; x += 4) lbox(1.6, .02, .12, M.white, x, .01, gz + 5.4); // p416: the road runs on to the office
+      const O = HOME_CAR_SPOTS.office; lbox(3.0, .02, 5.6, M.paving, O.x, .004, O.z - .3); for (const s of [-1, 1]) lbox(.08, .025, 5.2, M.white, O.x + s * 1.45, .006, O.z - .3); } // the car bay beside the office
+    for (const x of [lx - 2.5, rx + 2.5]) { lbox(.12, 4.2, .12, M.metalDark, x, 0, gz + 2.05); lbox(.5, .08, .2, M.homeStrip, x, 4.2, gz + 1.85); }
+    for (const [x, z] of [[LX1 + 4, -2], [LX1 + 10, -2], [HOX - 11.4, 1], [HOX - 11.4, 5]]) { lbox(.1, .55, .1, M.loftBlack, x, 0, z); lbox(.18, .1, .18, M.homeStrip, x, .55, z); }
+    // inside the plot: open-space lawn, front strip, parking pavers, wash-area paving
+    flatPoly([HP(0, 0), HP(18.5, 0), HP(18.5, 3), HP(7.5, 3), HP(7.5, 17), HP(0, 17)], .006, std({ color: 0x5f8a45, roughness: 1 }));
+    { const [x, z] = HP(24.25, 8.5); lbox(11.5 * HK, .02, 17 * HK, M.paving, x, .004, z); }
+    { const [x, z] = HP(15, 48.5); lbox(30 * HK, .02, 3 * HK, M.paving, x, .004, z); }
+    // plot walls: front (white with a stone panel and a planter), small gate, car gate; sides + back
+    homeWall([0, 0], [15, 0], 0, M.white, { th: .22, h: 1.35 });
+    { const [x, z] = HP(7.5, 0); lbox(13 * HK * .75, .9, .04, M.homeStone, x - .3, .3, z + .13); lbox(13 * HK * .6, .1, .3, M.walnut, x - .3, 1.2, z + .25); for (let i = 0; i < 9; i++) lbox(.22, .2, .22, M.canopy, x - 2 + i * .45, 1.3, z + .25); }
+    { const [x, z] = HP(16.5, 0); const g = XY(x, 0, z, 0); for (const s of [-1, 1]) g.box(.14, 1.8, .22, M.white, s * .64, 0, 0); }
+    homeDoorGate(HP(16.5, 0), 1.1, 1.7);
+    { const [x0, z0] = HP(15, 0), [x1] = HP(15.6, 0); loftWalls.push({ a: [x0, z0], b: [x1, z0], level: 0 }); }
+    { const [x0, z0] = HP(17.4, 0), [x1] = HP(18.5, 0); loftWalls.push({ a: [x0, z0], b: [x1, z0], level: 0 }); }
+    homeWall([0, 0], [0, 17], 0, M.white, { th: .22, h: 1.8 }); homeWall([30, 0], [30, 17], 0, M.white, { th: .22, h: 1.8 });
+    homeWall([0, 47], [0, 50], 0, M.white, { th: .22, h: 2.2 }); homeWall([30, 47], [30, 50], 0, M.white, { th: .22, h: 2.2 }); homeWall([0, 50], [30, 50], 0, M.white, { th: .22, h: 2.2 });
+    for (const [fx, fy] of [[2, 2], [5.5, 2], [2, 14], [5.5, 14.5], [12, 1.5], [14, 1.5]]) homePlant(HXF(fx, fy), 1.2);
+    for (const [fx, fy] of [[1.6, 8], [1.6, 11]]) tree(HXF(fx, fy), 3.2);
+    // the private grove all round (path, road and the plot stay clear)
     let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 150; i++) {
+    const [px0, pz0] = HP(-3, 56), [px1, pz1] = HP(33, -14);
+    for (let i = 0; i < 170; i++) {
       const x = LX1 + 13 + r() * (HOX + 29 - LX1 - 13), z = -21 + r() * 42;
-      const inPlot = x > HOX - 13.5 && x < HOX + 23 && z > HOZ - 9 && z < HOZ + 20.5; if (inPlot) continue;
-      if (Math.abs(z + 2.75) < 2.2 && x < HOX - 10) continue; // path from the office
+      if (x > px0 - 1 && x < px1 + 1 && z > pz0 - 1 && z < pz1 + 1) continue; // plot + road
+      if (Math.abs(z - (gz + 5.4)) < 4.6 || (Math.abs(x - HOME_CAR_SPOTS.office.x) < 3 && z > 3)) continue; // the road + the office car bay
+      if (Math.abs(z + 2.75) < 2.4 && x < HOX - 9) continue; if (Math.abs(x - (HOX - 10.6)) < 2.2 && z > -4 && z < gz + 3) continue;
       tree(X(x, z, r() * TAU), 4.2 + r() * 3.2);
     }
-    for (const [x, z] of [[-12.5, -8], [-12.5, 14], [22, -9], [22, 20], [16, 19.5], [-8, 19.8], [24, 6]]) tree(X(HOX + x, HOZ + z), 6 + r() * 2);
   });
-  // ---------- ground floor (y 0): main house x -7..7, bot wing x 7..19, z -5..5 (local)
-  homeGroups.lower = intoGroup(() => {
-    lbox(26.4, .02, 10.4, M.oakFloor, HOX + 6, .002, HOZ);
-    lbox(4, .02, 4.6, M.stone, HOX - 5, .012, HOZ + 2.7); // foyer stone
-    homeWall([-7.15, -5.15], [19.15, -5.15], 0, FH, M.homeSlate, .3); homeWall([-7.15, -5], [-7.15, 5], 0, FH, M.homeSlate, .3); homeWall([19.15, -5], [19.15, 5], 0, FH, M.homeSlate, .3);
-    homeWall([-7.3, 5.15], [-3, 5.15], 0, FH, M.homeSlate, .3, [{ at: -4.9, w: 1.3, h: 2.6, mat: M.loftBlack }]);
-    for (const [a, b] of [[-3, 7], [7, 10], [10, 13], [13, 16], [16, 19]]) { const [x0, z0] = homeLocal(a, 5.15), [x1] = homeLocal(b, 5.15); glassSeg([x0, z0], [x1, z0], M.facadeGlass, 0, FH, 1.7, .12); loftWalls.push({ a: [x0, z0], b: [x1, z0], level: 0 }); }
-    // stairs (foyer, rising to the back) + walls round the WC / store
-    for (let i = 0; i < 20; i++) lbox(1.1, .07, .29, M.oakFloor, HOX - 6.4, (i + 1) * U / 20 - .07, HOZ + 3.6 - (i + .5) * 5.6 / 20);
-    { const ln = Math.hypot(5.6, U); new Xf().at(HOX - 5.82, U / 2 - .1, HOZ + .8).rot(Math.atan2(U, 5.6), 0, 0).box(.05, .28, ln, M.loftBlack); new Xf().at(HOX - 5.82, U / 2 + .55, HOZ + .8).rot(Math.atan2(U, 5.6), 0, 0).box(.02, .9, ln, M.glass); }
-    loftFurniture[0].push({ inverse: new THREE.Matrix4().makeTranslation(HOX - 6.4, 0, HOZ + .8).invert(), w: .72, d: 2.95, y: 0 });
-    homeWall([-5.75, -5], [-5.75, .4], 0, FH, M.loftWall);
-    homeWall([-5.75, .4], [-3, .4], 0, FH, M.loftWall, .14, [{ at: -4.4, w: .85 }]);
-    homeWall([-3, -5], [-3, .4], 0, FH, M.loftWall, .14, [{ at: -3.9, w: .85 }]);
-    homeWall([-5.75, -2.6], [-3, -2.6], 0, FH, M.loftWall);
-    homeWall([-3, .4], [-3, 5], 0, FH, M.loftWall, .14, [{ at: 2.6, w: 1.7, open: true }]);
-        homeBathroom(HG(-4.9, -2.3), 2.6, false);
-    shelf(HG(-4.4, -4.75), 1.6, 2.0, .38);
-    // foyer: shoe cabinet, mirror, plant
-    { const f = HG(-3.4, 3.4, -PI / 2); loftObstacle(f, 1.4, .45); f.box(1.4, .85, .4, M.walnut, 0, 0, 0, .01); f.box(.8, 1.0, .02, M.chrome, 0, 1.25, -.19); } plant(HG(-3.5, 4.6), 1.2);
-    // living (front glass, pond view)
-    rug(HG(1.6, 2.4), 3.6, 2.6); lSofa(HG(1.6, 1.1, 0), 2.8, 1.7, M.fabric, 1); coffeeTable(HG(1.6, 2.5), false);
-    armchair(HG(-1.6, 2.5, PI / 2)); armchair(HG(4.6, 2.6, -PI / 2), M.leather); tvUnit(HG(1.6, 4.65, PI), 2.0); plant(HG(6.4, 4.4), 1.4); plant(HG(-2.5, 4.5), 1.1);
-    homeDining(); homeKitchen();
-    // passage to the bot wing + wing walls (corridor z -1.6..-0.4, bot rooms in front, bot bath / charging / laundry at the back)
-    homeWall([7, -5], [7, 5], 0, FH, M.loftWall, .14, [{ at: -1.0, w: 1.2, open: true }]);
-        const BOT_ROOMS = [['Rina', 8.5, 0xe8a0b4], ['Sami', 11.5, 0x7fb0e0], ['Rafi', 14.5, 0x9ccf8a], ['Ana', 17.5, 0xe6c27a]];
-    homeWall([7, -.4], [19, -.4], 0, FH, M.loftWall, .14, BOT_ROOMS.map(([, cx]) => ({ at: cx - .8, w: .85 })));
-    for (const x of [10, 13, 16]) homeWall([x, -.4], [x, 5], 0, FH, M.loftWall);
-    homeWall([7, -1.6], [19, -1.6], 0, FH, M.loftWall, .14, [{ at: 9, w: .85 }, { at: 13, w: .85 }, { at: 17, w: .85 }]);
-    for (const x of [11, 15]) homeWall([x, -5], [x, -1.6], 0, FH, M.loftWall);
-    for (const [n, cx, col] of BOT_ROOMS) {
-            rug(HG(cx - .1, 2.3), 1.8, 1.6);
-      homeBed(HG(cx + .45, .75), 1.0, col, 1); homeBeds[n] = { x: HOX + cx + .45, z: HOZ + 1.6, y: .7, ry: 0 }; // head at the back wall, feet to the window
-      homeNight(HG(cx + 1.22, .05)); // p403: nightstand off the door side
-      homeWardrobe(HG(cx - 1.2, 3.2, PI / 2), 1.0);
-      tvUnit(HG(cx + .45, 4.4, PI), 1.0);
-      X(HOX + cx - .75, HOZ + 1.4).cyl(.3, .32, .05, M.homeStrip, 0, 0, 0, 24); // charging pad
-    }
-        homeBathroom(HG(8.2, -4.6), 2.7, false);
-    for (let i = 0; i < 4; i++) X(HOX + 11.8 + i * .8, HOZ - 4.2).cyl(.3, .32, .05, M.homeStrip, 0, 0, 0, 24);
-    tvUnit(HG(13, -4.75), 1.6);
-    { const l = HG(17, -4.6); loftObstacle(l, 3.6, .65); l.box(.65, .85, .6, M.white, -1.4, 0, 0, .02); l.box(.65, .85, .6, M.white, -.7, 0, 0, .02); l.box(1.9, .9, .6, M.white, .75, 0, 0, .01); l.box(1.94, .05, .64, M.marble, .75, .9, 0); }
-    // ground ceilings (glowing wood) + wing roof
-    lbox(26.4, .06, .1, M.homeStrip, HOX + 6, FH - .06, HOZ + 5.32);
+  // ---------- martin's car (drives between the house parking and the bay by the office) + the sliding car gate
+  homeCarGate = intoGroup(() => homeGate([18.5, 0], [30, 0], 1.7));
+  homeCarG = intoGroup(() => homeCar(new Xf()));
+  homeCarObs = { inverse: new THREE.Matrix4(), w: .95 + .13, d: 2.3 + .13, y: 0 }; loftFurniture[0].push(homeCarObs);
+  homeCarPark(homeCarAt);
+  // ---------- GROUND FLOOR
+  homeGroups.f0 = intoGroup(() => {
+    homeSlab(0, [[0, 17, 30, 47], [7.5, 3, 18.5, 17]], [], M.marble, M.white, .02);
+    // outside walls
+    homeWall([0, 47], [30, 47], 0, M.white, { ...E, doors: [{ at: 5, w: .95 }, { at: 17, w: 1.4, win: true }] });
+    homeWall([0, 17], [0, 47], 0, M.white, { ...E, doors: [{ at: 26, w: 1.6, win: true }, { at: 41, w: 1.2, win: true }] });
+    homeWall([30, 17], [30, 47], 0, M.white, E);
+    homeWall([0, 17], [7.5, 17], 0, M.white, { ...E, doors: [{ at: 5.6, w: 1.3, win: true }] });
+    homeWall([7.5, 3], [7.5, 17], 0, M.white, { ...E, doors: [{ at: 10, w: 1.5, win: true }] });
+    homeWall([7.5, 3], [18.5, 3], 0, M.homeStone, { ...E, doors: [{ at: 13, w: 2.4, win: true, sill: .6 }] });
+    homeWall([18.5, 3], [18.5, 17], 0, M.white, E);
+    homeWall([18.5, 17], [30, 17], 0, M.homeWood, { ...E, doors: [{ at: 21.5, w: 1.15, h: 2.4, mat: M.homeWood }] }); // main door from the parking
+    // inside walls
+    homeWall([7.5, 17], [18.5, 17], 0, M.loftWall, { doors: [{ at: 15.5, w: .95 }] }); // drawing room
+    homeWall([0, 35], [23, 35], 0, M.loftWall, { doors: [{ at: 5.5, w: 1.6, open: true }, { at: 15, w: .95 }] }); // kitchen arch, bots' bedroom
+    homeWall([11, 35], [11, 47], 0, M.loftWall);
+    homeWall([23, 35], [23, 47], 0, M.loftWall, { doors: [{ at: 38.5, w: .95 }, { at: 44.5, w: .95 }] });
+    homeWall([23, 42], [30, 42], 0, M.loftWall); homeWall([23, 35], [30, 35], 0, M.loftWall);
+    homeWall([27.5, 19], [27.5, 34], 0, M.loftWall); homeWall([27.5, 19], [30, 19], 0, M.loftWall); // store under the stairs
+    { const [x, z] = HP(26.25, 26.5); loftFurniture[0].push({ inverse: new THREE.Matrix4().makeTranslation(x, 0, z).invert(), w: .62, d: 7.2 * HK / 2 + .2, y: 0 }); } // under flight 1
+    // living cum dining + puja corner
+    const LIV = [0, 17, 19, 35];
+    rug(HXF(5, 23), 3.2, 2.6); tvUnit(onWall(0, LIV, 'W', .33, .25), 1.8); lSofa(HXF(8.2, 23, 0, -PI / 2), 2.8, 1.7, M.fabric, 1); coffeeTable(HXF(5, 23), true, .4); armchair(HXF(4.6, 19.4, 0, PI), M.leather);
+    { const t = HXF(10.5, 30.5); loftObstacle(t, 2.0, 1.0); t.box(2.0, .05, 1.0, M.walnut, 0, .72, 0, .01); for (const s of [-1, 1]) t.box(.08, .72, .8, M.metalDark, s * .9, 0, 0);
+      for (const dx of [-.55, .55]) { officeChair(t.at(dx, 0, -.8, 0)); officeChair(t.at(dx, 0, .8, PI)); } t.cyl(.3, .4, .25, M.metalDark, 0, 2.2, 0, 24, true); }
+    { const p = onWall(0, LIV, 'S', .08, .25); loftObstacle(p, 1.0, .5); p.box(1.0, .9, .45, M.walnut, 0, 0, 0, .02); p.box(.9, .9, .3, M.homeCeil, 0, .9, -.05); p.box(.12, .2, .12, M.homeStrip, 0, 1.0, .05); for (const s of [-1, 1]) homePlant(p.at(s * .7, 0, .1).scl(.6), .8); }
+    homePlant(HXF(17.8, 18.2), 1.3); homePlant(HXF(1, 34), 1.3);
+    // kitchen
+    const KIT = [0, 35, 11, 47];
+    { for (const [t, w] of [[.17, 1.3], [.75, 1.8]]) { const k = onWall(0, KIT, 'N', t, .31); loftObstacle(k, w, .62); k.box(w, .88, .6, M.white, 0, 0, 0, .01); k.box(w + .02, .05, .64, M.marble, 0, .88, 0); k.box(w, .7, .35, M.white, 0, 1.6, -.13); }
+      const s = onWall(0, KIT, 'W', .45, .31); loftObstacle(s, 2.6, .62); s.box(2.6, .88, .6, M.white, 0, 0, 0, .01); s.box(2.62, .05, .64, M.marble, 0, .88, 0); s.box(.8, .02, .45, M.chrome, -.5, .9, .02); s.box(.6, .02, .5, M.tv, .7, .91, .02);
+      const f = onWall(0, KIT, 'E', .85, .38); loftObstacle(f, .9, .75); f.box(.9, 2.1, .7, M.chrome, 0, 0, 0, .02);
+      const i = HXF(6, 40.5); loftObstacle(i, 1.8, .85); i.box(1.8, .88, .8, M.tv, 0, 0, 0, .01); i.box(1.9, .05, .9, M.marble, 0, .88, 0); for (const dx of [-.5, .5]) i.cyl(.15, .12, .2, M.homeStrip, dx, 1.95, 0); }
+    // wash area (outside the back door)
+    { const w = HXF(3, 48.6, 0, PI); w.box(.62, .85, .6, M.white, 0, 0, 0, .03); w.cyl(.2, .2, .02, M.tv, 0, .5, .31); const w2 = HXF(5.2, 48.6, 0, PI); w2.box(.62, .85, .6, M.white, 0, 0, 0, .03); }
+    // BOTS' bedroom: two double-deck beds, TV, 4 charging pads, dressing + attached bathroom
+    const BOT = [11, 35, 23, 47];
+    homeBunk(0, BOT, .2, ['Rina', 'Sami'], [0xe8a0b4, 0x7fb0e0]); homeBunk(0, BOT, .6, ['Rafi', 'Ana'], [0x9ccf8a, 0xe6c27a]);
+    tvUnit(onWall(0, BOT, 'W', .35, .25), 1.2); rug(HXF(17, 40), 2.4, 1.6);
+    for (let i = 0; i < 4; i++) { const [x, z] = HP(13.6 + i * 2.2, 37.4); X(x, z).cyl(.25, .27, .04, M.homeStrip, 0, 0, 0, 24); }
+    homeWardrobe(onWall(0, [23, 35, 30, 42], 'E', .5, .32), 1.8);
+    homeBathFix(0, [23, 42, 30, 47], 'E');
+    // drawing room
+    const DRW = [7.5, 3, 18.5, 17];
+    rug(HXF(13, 10), 3, 2.2); sofa(onWall(0, DRW, 'E', .5, .5), 2.2, M.leather); coffeeTable(HXF(13.5, 10), false); armchair(HXF(10.2, 7.2, 0, PI / 2 - .5)); armchair(HXF(10.2, 12.8, 0, PI / 2 + .5)); shelf(onWall(0, DRW, 'N', .25, .2), 1.6, 2.0, .38); homePlant(HXF(8.3, 3.9), 1.3);
+    // lift lobby
+    homePlant(HXF(19.8, 18.3), 1.0);
+    // ground ceiling lights under the 1st floor overhang (parking + open space): wood soffit is on the 1st floor slab
   });
-  homeGroups.wingRoof = intoGroup(() => { lbox(9.4, .45, 10.6, M.loftBlack, HOX + 14.7, FH, HOZ); lbox(9, .1, 10, M.homeCeil, HOX + 14.5, FH - .1, HOZ); });
-  // ---------- upstairs (y LMZ): x -10..10, z -5.5..6 (cantilevers 3 m each side) + balcony z 6..8
-  homeGroups.upper = intoGroup(() => {
-    // slab with the stair opening
-    // ground floor ceiling (warm wood) goes with the upper floor; open over the stairs
-    lbox(15.8, .1, 10, M.homeCeil, HOX + 2.1, FH - .1, HOZ); lbox(1.2, .1, 3, M.homeCeil, HOX - 6.4, FH - .1, HOZ - 3.5); lbox(1.2, .1, 1.4, M.homeCeil, HOX - 6.4, FH - .1, HOZ + 4.3);
-    const slab = (x0, z0, x1, z1) => { lbox(x1 - x0, .3, z1 - z0, M.loftBlack, HOX + (x0 + x1) / 2, U - .3, HOZ + (z0 + z1) / 2); lbox(x1 - x0, .012, z1 - z0, M.oakFloor, HOX + (x0 + x1) / 2, U, HOZ + (z0 + z1) / 2); };
-    slab(-10, -5.5, 10, -2.0); slab(-10, 3.6, 10, 6); slab(-10, -2.0, -7, 3.6); slab(-5.8, -2.0, 10, 3.6);
-    lbox(20.6, .3, 2.2, M.loftBlack, HOX, U - .3, HOZ + 7.1); lbox(20, .02, 2, M.homeDeck, HOX, U, HOZ + 7.05);
-    // rails round the stair opening
-    for (const [a, b] of [[[-7, -2], [-7, 3.6]], [[-5.8, -2], [-5.8, 3.6]], [[-7, 3.6], [-5.8, 3.6]]]) { const [x0, z0] = homeLocal(...a), [x1, z1] = homeLocal(...b); prism(segPoly([x0, z0], [x1, z1], .03), U, U + 1.0, M.glass, M.glass); prism(segPoly([x0, z0], [x1, z1], .06), U + 1.0, U + 1.05, M.loftBlack, M.loftBlack); loftWalls.push({ a: [x0, z0], b: [x1, z1], level: 1 }); }
-    // outer walls
-    homeWall([-10.15, -5.5], [-10.15, 6], U, UH, M.homeSlate, .3); homeWall([-10, -5.65], [10, -5.65], U, UH, M.loftWall, .3);
-    { const [x0, z0] = homeLocal(10, -5.5), [, z1] = homeLocal(10, 6); glassSeg([x0, z0], [x0, z1], M.facadeGlass, U, U + UH, 1.7, .12); loftWalls.push({ a: [x0, z0], b: [x0, z1], level: 1 }); }
-    for (const [a, b] of [[-10, -8.6], [-7.6, -2.6], [-1.6, 3.4], [4.4, 10]]) { const [x0, z0] = homeLocal(a, 6), [x1] = homeLocal(b, 6); glassSeg([x0, z0], [x1, z0], M.facadeGlass, U, U + UH, 1.0, .12); }
-    // balcony sliding doors (open): the glass panel slid behind the fixed glass, black header over the opening
-    for (const a of [-8.6, -2.6, 3.4]) { const [x, z] = homeLocal(a + .5, 6); lbox(1.04, .08, .14, M.loftBlack, x, U + 2.3, z); lbox(1.0, .06, .14, M.loftBlack, x, U, z); const [px] = homeLocal(a + 1.45, 6); XY(px, U, z - .09).box(.95, 2.28, .02, M.facadeGlass); lbox(.04, 2.28, .05, M.loftBlack, px - .47, U, z - .09); lbox(.04, 2.28, .05, M.loftBlack, px + .47, U, z - .09); }
-    // balcony doors: one sliding opening per room (lounge, guest, master)
-    { const [x0, z0] = homeLocal(-10, 6), [x1] = homeLocal(10, 6); for (const [p, q] of [[-10, -8.6], [-7.6, -2.6], [-1.6, 3.4], [4.4, 10]]) { const [a] = homeLocal(p, 6), [b] = homeLocal(q, 6); loftWalls.push({ a: [a, z0], b: [b, z0], level: 1 }); } }
-    // balcony rail
-    { const [x0, z0] = homeLocal(-10, 8.15), [x1] = homeLocal(10, 8.15); prism(segPoly([x0, z0], [x1, z0], .03), U, U + 1.05, M.glass, M.glass); prism(segPoly([x0, z0], [x1, z0], .07), U + 1.05, U + 1.1, M.loftBlack, M.loftBlack); loftWalls.push({ a: [x0, z0], b: [x1, z0], level: 1 });
-      for (const sx of [-10, 10]) { const [x, za] = homeLocal(sx, 6), [, zb] = homeLocal(sx, 8.15); prism(segPoly([x, za], [x, zb], .03), U, U + 1.05, M.glass, M.glass); loftWalls.push({ a: [x, za], b: [x, zb], level: 1 }); } }
-    // inner walls: corridor z -2.0..-0.6 from the landing to the east glass; master suite (x 1..10), guest (-4..1)
-    homeWall([-4, -.6], [10, -.6], U, UH, M.loftWall, .14, [{ at: -3.35, w: .85 }, { at: 2.3, w: 1.0 }]);
-    homeWall([-4, -.6], [-4, 6], U, UH, M.loftWall); homeWall([1, -.6], [1, 6], U, UH, M.loftWall); homeWall([-4, -5.5], [-4, -2.0], U, UH, M.loftWall);
-    homeWall([-4, -2.0], [10, -2.0], U, UH, M.loftWall, .14, [{ at: -1.7, w: .85 }, { at: 2.2, w: .85 }, { at: 7, w: .9 }]);
-    homeWall([.5, -5.5], [.5, -2.0], U, UH, M.loftWall); homeWall([4, -5.5], [4, -2.0], U, UH, M.loftWall);
-    homeWall([7, -.6], [7, 2.4], U, UH, M.loftWall, .14, [{ at: .9, w: .85 }]); homeWall([7, 2.4], [10, 2.4], U, UH, M.loftWall); // en-suite, door from the bedroom
-            // master bedroom: king bed facing the window over the pond, sitting area at the glass, wardrobe, en-suite
-    rug(HU(4.7, 1.9), 3.6, 3.0); homeBed(HU(4.7, .65), 2.0, 0x55606a, 3); homeNight(HU(3.35, -.25)); homeNight(HU(6.05, -.25)); // p403: bed clear of the door
-    homeWardrobe(HU(1.35, 2.2, PI / 2), 2.4); armchair(HU(3.0, 4.9, .5)); armchair(HU(5.4, 4.9, -.5), M.leather); coffeeTable(HU(4.2, 5.2), true, .32); plant(HU(9.4, 5.4), 1.3);
-    tvUnit(HU(8.6, 3.9, -PI / 2), 1.4);
-    { const e = HU(0, 0); e.box(1.2, .12, .45, M.marble, 7.9, .8, -.32); e.box(.8, .7, .02, M.chrome, 7.9, 1.2, -.52); const wc = HU(9.5, -.15); loftObstacle(wc, .45, .65); wc.box(.4, .42, .6, M.white, 0, 0, 0, .1); wc.box(.42, .5, .16, M.white, 0, 0, -.28, .04);
-      const b = HU(9.0, 1.85); loftObstacle(b, 1.7, .8); b.box(1.7, .55, .8, M.white, 0, 0, 0, .1); b.box(1.5, .02, .6, M.homeWater, 0, .5, 0); }
-    // guest room
-    rug(HU(-1.5, 2.4), 2.6, 2.2); homeBed(HU(-1.5, .9), 1.5, 0xb9aa94, 2); homeNight(HU(-2.65, -.15)); homeNight(HU(-.35, -.15)); homeWardrobe(HU(-3.65, 3.4, PI / 2), 1.8); armchair(HU(.2, 5.1, PI + .6));
-    // gym / bath / study (back)
-    { const g = HU(-1.7, -4.4); loftObstacle(g, .8, 1.8); g.box(.8, 1.2, 1.8, M.tv, 0, 0, 0, .04); g.box(1.8, .03, .8, std({ color: 0x2e4a3a, roughness: 1 }), -1.4, 0, 2.0); }
-    homeBathroom(HU(1.4, -5.0), 2.6, false);
-    homeDesk(HU(7, -4.6, 0)); shelf(HU(5.2, -3.0, PI / 2), 1.6, 2.0, .38); sofa(HU(8.9, -3.6, -PI / 2), 1.8, M.leather);
-    // family lounge (left, by the stairs) + balcony seats + bonsai
-    rug(HU(-8.85, 1.5), 2.2, 3.0); sofa(HU(-7.95, 1.5, -PI / 2), 2.4, M.fabric); coffeeTable(HU(-8.85, 1.5), true, .38); tvUnit(HU(-9.75, 1.5, PI / 2), 1.6);
-    for (const x of [-6, -4.6, 6.2, 7.6]) armchair(HU(x, 7.1)); // balcony seats face the pond
-    { const b = HU(-9.2, 7.1); loftObstacle(b, 1, 1); b.box(.9, .45, .9, M.homeSlate, 0, 0, 0, .02); const pts = []; for (let i = 0; i < 7; i++) pts.push(V(Math.sin(i * .9) * .25, .45 + i * .22, Math.cos(i * .7) * .15)); b.geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, .06, 6), M.bark);
-      for (const [px, py, pz, w] of [[.6, 1.5, .1, .9], [-.5, 1.25, -.1, .75], [.15, 1.9, 0, .85], [.9, 1.15, .2, .6]]) { const g = new THREE.SphereGeometry(.38, 10, 6); g.scale(w * 1.3, .35, w); b.at(px, py, pz).geo(g, M.canopy); } }
-    lbox(20.6, .06, .1, M.homeStrip, HOX, U - .32, HOZ + 8.2);
+  // ---------- 1ST FLOOR (martin's master bedroom at the front)
+  homeGroups.f1 = intoGroup(() => {
+    homeSlab(1, [[0, 4, 30, 50], [5, 0, 30, 4]], [[25, 19, 27.5, 34], [HOME_LIFT.x0, HOME_LIFT.y0, HOME_LIFT.x1, HOME_LIFT.y1]], M.oakFloor, M.white);
+    { const [x, z] = HP(15, 8.5); lbox(30 * HK, .02, 17 * HK, M.homeCeil, x, HFY[1] - .32, z); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const [lx, lz] = HP(4 + i * 7.5, 4 + j * 8); lbox(.14, .02, .14, M.homeStrip, lx, HFY[1] - .345, lz); } } // wood soffit + downlights
+    { const [x, z] = HP(17.5, 2); lbox(25 * HK, .02, 4 * HK, M.homeDeck, x, HFY[1] + .005, z); }
+    homeWall([0, 50], [30, 50], 1, M.white, { ...E, doors: [{ at: 6, w: 1.4, win: true }, { at: 17, w: 1.4, win: true }] });
+    homeWall([0, 4], [0, 50], 1, M.white, { ...E, doors: [{ at: 28, w: 1.6, win: true }] });
+    homeWall([30, 4], [30, 50], 1, M.white, E);
+    homeWall([5, 4], [23, 4], 1, M.homeStone, { ...E, doors: [{ at: 9.5, w: 2.2, win: true, sill: .15, top: 2.6 }, { at: 14.5, w: 1.5, h: 2.5, open: true }, { at: 19.5, w: 2.2, win: true, sill: .15, top: 2.6 }] });
+    homeWall([23, 4], [30, 4], 1, M.homeWood, E);
+    homeWall([0, 4], [5, 4], 1, M.white, { ...E, doors: [{ at: 2.5, w: 1.4, win: true, sill: .4, top: 3.0 }] }); homeSlats([0, 3.6], [5, 3.6], HFY[1], HFY[2] - HFY[1] - .3);
+    // balcony: glass rail, plants, white frame (fins + band)
+    homeRail([5, .3], [30, .3], 1); homeRail([30, .3], [30, 4], 1);
+    for (const fx of [9, 14.5, 20, 26]) homePlant(HXF(fx, 1.1, 1), 1.0);
+    { const [x0, z0] = HP(5, 0), [x1] = HP(30, 0); lbox(x1 - x0 + .5, .55, .35, M.white, (x0 + x1) / 2, HFY[1] - .35, z0 + .05); for (const x of [x0 - .1, x1 + .1]) lbox(.4, HFY[2] - .3, .5, M.white, x, 0, z0 + .1); }
+    // master bedroom
+    const MB = [5, 4, 23, 17];
+    homeWall([5, 4], [5, 17], 1, M.loftWall); homeWall([5, 17], [23, 17], 1, M.loftWall, { doors: [{ at: 20.5, w: .95 }] });
+    homeWall([23, 4], [23, 17], 1, M.loftWall, { doors: [{ at: 7, w: .95 }, { at: 13, w: .95 }] }); homeWall([23, 10], [30, 10], 1, M.loftWall); homeWall([23, 16], [30, 16], 1, M.loftWall); // hall behind it leads to the 2nd flight
+    rug(HXF(12.5, 11.5, 1), 3.4, 2.8); homeBed(onWall(1, MB, 'N', .42, 1.05), 2.0, 0x55606a, 3);
+    { const w = onWall(1, MB, 'N', .42, 1.05).world(0, 0, .85); homeBeds.martin = { x: w.x - .45, z: w.z, y: HFY[1] + .7, ry: 0, side: [w.x + 1.5, w.z - .5] }; } // martin's side of the king bed
+    homeNight(onWall(1, MB, 'N', .22, .25)); homeNight(onWall(1, MB, 'N', .62, .25)); homeWardrobe(onWall(1, MB, 'W', .55, .32), 2.4);
+    armchair(HXF(8.2, 6.2, 1, -.5)); coffeeTable(HXF(10, 6.4, 1), true, .3); tvUnit(onWall(1, MB, 'E', .5, .25), 1.4); homePlant(HXF(22, 5, 1), 1.2);
+    homeWardrobe(onWall(1, [23, 10, 30, 16], 'E', .5, .32), 1.8); homeBathFix(1, [23, 4, 30, 10], 'E', true);
+    armchair(HXF(2.5, 8, 1, 0)); homePlant(HXF(2.5, 14, 1), 1.1); // passage nook
+    // family lounge (open to the skylight), lobby, store, landing
+    const LNG = [0, 20, 19, 38];
+    rug(HXF(9.5, 29, 1), 3.4, 2.8); lSofa(HXF(9.5, 25, 1, PI), 3.0, 1.8, M.fabric, 1); coffeeTable(HXF(9.5, 29, 1), true, .45); tvUnit(onWall(1, LNG, 'N', .5, .25), 2.0); armchair(HXF(3.5, 30, 1, PI / 2)); homePlant(HXF(1.2, 21, 1), 1.3); homePlant(HXF(18, 37, 1), 1.2);
+    homeWall([19, 35], [22.5, 35], 1, M.loftWall, { doors: [{ at: 20.75, w: .95 }] }); homeWall([19, 35], [19, 38], 1, M.loftWall); homeWall([22.5, 35], [22.5, 38], 1, M.loftWall); shelf(HXF(20.75, 37.4, 1, PI), 1.0, 2.0, .38);
+    homeRail([25, 19], [27.5, 19], 1); homeRail([25, 19], [25, 34], 1); homeWall([27.5, 19], [27.5, 34], 1, M.loftWall);
+    // back guest bedroom + dressing + toilet
+    const GB = [0, 38, 23, 50];
+    homeWall([0, 38], [24, 38], 1, M.loftWall, { doors: [{ at: 10, w: .95 }] }); homeWall([23, 38], [30, 38], 1, M.loftWall);
+    homeWall([23, 38], [23, 50], 1, M.loftWall, { doors: [{ at: 41, w: .95 }, { at: 47, w: .95 }] }); homeWall([23, 44], [30, 44], 1, M.loftWall);
+    rug(HXF(11.5, 44, 1), 3, 2.4); homeBed(onWall(1, GB, 'N', .5, 1.05), 1.6, 0xb9aa94, 2); homeNight(onWall(1, GB, 'N', .3, .25)); homeNight(onWall(1, GB, 'N', .7, .25)); homeWardrobe(onWall(1, GB, 'W', .3, .32), 2.0); homeDesk(onWall(1, GB, 'W', .85, .4));
+    homeWardrobe(onWall(1, [23, 38, 30, 44], 'E', .5, .32), 1.6); homeBathFix(1, [23, 44, 30, 50], 'E');
   });
-  homeGroups.roof = intoGroup(() => { lbox(20, .1, 11.5, M.homeCeil, HOX, U + UH - .1, HOZ + .25); lbox(20.8, .5, 11.8, M.loftBlack, HOX, U + UH, HOZ + .25); });
-  // curtains: living front glass, master + guest + lounge front glass, bot bedroom windows
-  homeCurtain([-2.85, 4.95], [6.85, 4.95], .05, FH - .2, -1);
-  for (const [a, b] of [[7.1, 9.9], [10.1, 12.9], [13.1, 15.9], [16.1, 18.9]]) homeCurtain([a, 4.95], [b, 4.95], .05, FH - .2, -1);
-  for (const [a, b] of [[-9.85, -4.15], [-3.85, .85], [1.15, 9.85]]) homeCurtain([a, 5.8], [b, 5.8], U + .05, UH - .2, -1);
-  // upstairs door leaves + curtains hide together with the upper floor (cutaway when you are downstairs)
-  for (const d of homeDoors) if (d.y >= LMZ - .05) homeGroups.upper.add(d.leaf);
-  for (const c of homeCurtains) if (c.up) homeGroups.upper.add(c.g);
-  // lamps (night), the house stairs hit
-  homeLamp(HOX + 4, 2.6, HOZ + 1, 8, 14); homeLamp(HOX + 3.5, U + 2.6, HOZ + 2, 7, 12); // 2 lamps only (every light costs on every PC)
-  loftTravelHit('home stairs', homeStair.x, U / 2, (homeStair.foot + homeStair.top) / 2, 1.2, U + .4, 5.8);
+  // ---------- 2ND FLOOR (hall, guest bedroom, terrace garden with pergola)
+  homeGroups.f2 = intoGroup(() => {
+    homeSlab(2, [[0, 20, 30, 50]], [[27.5, 20, 30, 34], [7, 26, 13, 32], [HOME_LIFT.x0, HOME_LIFT.y0, HOME_LIFT.x1, HOME_LIFT.y1]], M.oakFloor, M.white);
+    homeSlab(2, [[0, 0, 30, 20]], [], M.homeDeck, M.white);
+    { const [x, z] = HP(15, 0); lbox(30 * HK + .2, .45, .3, M.white, x, HFY[2] - .3, z); }
+    homeWall([0, 50], [30, 50], 2, M.white, { ...E, doors: [{ at: 6, w: 1.4, win: true }, { at: 17, w: 1.4, win: true }] });
+    homeWall([0, 20], [0, 50], 2, M.white, E); homeWall([30, 20], [30, 50], 2, M.white, E);
+    homeWall([0, 20], [27.5, 20], 2, M.white, { ...E, doors: [{ at: 4, w: 2.2, win: true, sill: .1, top: 2.6 }, { at: 10, w: 1.5, h: 2.5, open: true }, { at: 16, w: 2.2, win: true, sill: .1, top: 2.6 }, { at: 22.5, w: 2.2, win: true, sill: .1, top: 2.6 }] });
+    homeWall([27.5, 20], [30, 20], 2, M.white, E);
+    // terrace: rails, lawn patch, plants, lounge chairs, pergola with a table
+    homeRail([0, .3], [30, .3], 2); homeRail([.2, 0], [.2, 20], 2); homeRail([29.8, 0], [29.8, 20], 2);
+    flatPoly([HP(.3, .4), HP(9, .4), HP(11, 5), HP(9, 11), HP(.3, 13)], HFY[2] + .02, std({ color: 0x5f8a45, roughness: 1 }));
+    for (const [fx, fy] of [[1.5, 1.5], [4, 1.5], [1.5, 12], [12, 1.2], [16, 1.2], [28.5, 18.5], [.9, 18.5]]) homePlant(HXF(fx, fy, 2), 1.1);
+    armchair(HXF(13, 9, 2, PI - .4)); armchair(HXF(16, 9, 2, PI + .4)); coffeeTable(HXF(14.5, 7, 2), true, .35);
+    { const pg = HXF(23.5, 9, 2); for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const p = pg.at(sx * 1.85, 0, sz * 2.1); loftObstacle(p, .2, .2); p.box(.16, 2.7, .16, M.homeWood, 0, 0, 0); }
+      for (const sx of [-1, 1]) pg.box(.12, .22, 4.8, M.homeWood, sx * 1.85, 2.6, 0); for (let i = 0; i < 12; i++) pg.box(4.2, .12, .08, M.homeWood, 0, 2.82, -2.2 + i * .4);
+      const t = pg.at(0, 0, 0); loftObstacle(t, 1.6, .9); t.box(1.6, .05, .9, M.walnut, 0, .72, 0, .01); t.box(.1, .72, .1, M.metalDark, 0, 0, 0); for (const dx of [-.5, .5]) { officeChair(t.at(dx, 0, -.75, 0)); officeChair(t.at(dx, 0, .75, PI)); } }
+    // hall around the skylight void
+    for (const [a, b] of [[[7, 26], [13, 26]], [[13, 26], [13, 32]], [[13, 32], [7, 32]], [[7, 32], [7, 26]]]) homeRail(a, b, 2);
+    homeRail([27.5, 20], [27.5, 34], 2);
+    sofa(HXF(4, 29, 2, PI / 2), 2.2, M.leather); homePlant(HXF(16, 22, 2), 1.3); homePlant(HXF(1.2, 36, 2), 1.2); shelf(HXF(17, 37.4, 2, PI), 1.6, 2.0, .38);
+    // guest bedroom + dressing + toilet
+    const GB = [0, 38, 23, 50];
+    homeWall([0, 38], [23, 38], 2, M.loftWall, { doors: [{ at: 10, w: .95 }] }); homeWall([23, 38], [30, 38], 2, M.loftWall);
+    homeWall([23, 38], [23, 50], 2, M.loftWall, { doors: [{ at: 41, w: .95 }, { at: 47, w: .95 }] }); homeWall([23, 44], [30, 44], 2, M.loftWall);
+    rug(HXF(11.5, 44, 2), 3, 2.4); homeBed(onWall(2, GB, 'N', .5, 1.05), 1.8, 0x8fa3b5, 2); homeNight(onWall(2, GB, 'N', .28, .25)); homeNight(onWall(2, GB, 'N', .72, .25)); homeWardrobe(onWall(2, GB, 'W', .5, .32), 2.0); armchair(HXF(18, 46.5, 2, -PI / 2 - .4));
+    homeWardrobe(onWall(2, [23, 38, 30, 44], 'E', .5, .32), 1.6); homeBathFix(2, [23, 44, 30, 50], 'E');
+  });
+  // ---------- roof (skylight over the void), lift shaft, stairs
+  homeGroups.roof = intoGroup(() => {
+    homeSlab('roof', [[0, 20, 30, 50]], [[7, 26, 13, 32]], M.white, M.white);
+    { const [x, z] = HP(10, 29); lbox(6 * HK, .05, 6 * HK, M.glass, x, HFY[2] + 3.42, z); }
+    for (const [a, b] of [[[0, 20], [30, 20]], [[0, 50], [30, 50]], [[0, 20], [0, 50]], [[30, 20], [30, 50]]]) { const pa = HP(...a), pb = HP(...b); prism(segPoly(pa, pb, .25), HFY[2] + 3.4, HFY[2] + 3.9, M.white, M.white); }
+  });
+  HOME_LANES.forEach((lane) => { const g = intoGroup(() => homeStairFlight(lane)); homeGroups['f' + lane.from].add(g); }); // each flight hides with the floor it starts on
+  { // lift: glass shaft on all floors + a cab that rides with you
+    const L = HOME_LIFT, [cx, cz] = HP((L.x0 + L.x1) / 2, (L.y0 + L.y1) / 2), w = (L.x1 - L.x0) * HK;
+    for (let fl = 0; fl < 3; fl++) { const y = HFY[fl], h = fl === 2 ? 3.1 : HFY[fl + 1] - y; for (const [a, b] of [[[L.x0, L.y0], [L.x0, L.y1]], [[L.x1, L.y0], [L.x1, L.y1]], [[L.x0, L.y1], [L.x1, L.y1]]]) { const pa = HP(...a), pb = HP(...b); prism(segPoly(pa, pb, .03), y, y + h, M.glass, M.glass); prism(segPoly(pa, pb, .08), y + h - .08, y + h, M.loftBlack, M.loftBlack); } const [fx0, fz] = HP(L.x0, L.y0), [fx1] = HP(L.x1, L.y0); lbox(.08, h, .08, M.loftBlack, fx0, y, fz); lbox(.08, h, .08, M.loftBlack, fx1, y, fz); lbox(w, .12, .1, M.loftBlack, cx, y + 2.3, fz); }
+    homeLiftCab = intoGroup(() => { const c = XY(cx, 0, cz); c.box(w - .1, .08, w - .1, M.loftBlack, 0, -.08, 0); c.box(w - .1, .03, w - .1, M.marble, 0, 0, 0); c.box(w - .1, .06, w - .1, M.homeStrip, 0, 2.3, 0); c.box(.04, 1.0, .5, M.chrome, (w - .1) / 2 - .02, .9, 0); });
+    const pos = new THREE.Vector3(cx, 0, cz); homeLiftCab.children.forEach((c) => c.position.sub(pos)); homeLiftCab.position.copy(pos);
+  }
+  // curtains (front + back windows), per floor
+  const cur = (fl, f0, f1, side, inset, h) => homeCurtain(HP(...f0), HP(...f1), HFY[fl] + .05, h, side, inset);
+  cur(0, [11.2, 3], [14.8, 3], -1, .16, 2.25);
+  cur(1, [6, 4], [22.5, 4], -1, .16, 2.55); cur(1, [3, 50], [9, 50], 1, .16, 2.25); cur(1, [14, 50], [20, 50], 1, .16, 2.25);
+  cur(2, [1, 20], [26.5, 20], -1, .16, 2.55); cur(2, [3, 50], [9, 50], 1, .16, 2.25); cur(2, [14, 50], [20, 50], 1, .16, 2.25);
+  cur(0, [14.5, 47], [19.5, 47], 1, .16, 2.25);
+  // doors + curtains hide with their floor (cutaway when you are on a lower floor)
+  const G = [homeGroups.f0, homeGroups.f1, homeGroups.f2];
+  for (const d of homeDoors) { if (d.exit) continue; const fl = d.y > HFY[2] - .1 ? 2 : d.y > HFY[1] - .1 ? 1 : 0; G[fl].add(d.leaf); }
+  for (const c of homeCurtains) { const y = c.g.position.y, fl = y > HFY[2] - .1 ? 2 : y > HFY[1] - .1 ? 1 : 0; G[fl].add(c.g); }
+  homeLamp(...(() => { const [x, z] = HP(9, 26); return [x, 2.6, z]; })(), 8, 14); homeLamp(...(() => { const [x, z] = HP(14, 10); return [x, HFY[1] + 2.6, z]; })(), 7, 12);
+  for (const lane of HOME_LANES) { const [x, za] = HP(lane.fx, 19), [, zb] = HP(lane.fx, 34); loftTravelHit('home stairs ' + lane.from, x, (HFY[lane.from] + HFY[lane.to]) / 2, (za + zb) / 2, 1.0, HFY[lane.to] - HFY[lane.from] + .4, Math.abs(za - zb)); }
+  { const L = HOME_LIFT, [x, z] = HP((L.x0 + L.x1) / 2, (L.y0 + L.y1) / 2); loftTravelHit('home lift', x, HFY[2] / 2 + 1.2, z, (L.x1 - L.x0) * HK, HFY[2] + 2.5, (L.y1 - L.y0) * HK); }
   window.ibaOfficeBotHome?.load?.(); // which bots sleep at home (one small read)
+}
+// the small front gate: a black slatted leaf that swings open when you walk up
+function homeDoorGate([x, z], w, h) {
+  const f = XY(x, 0, z, 0), lw = w - .06, hinge = f.world(-lw / 2, 0, 0);
+  const leaf = intoGroup(() => { const g = XY(x, 0, z, 0); for (let i = 0; i < 8; i++) g.box(.05, h, .05, M.loftBlack, -lw / 2 + .06 + i * (lw - .12) / 7, 0, 0); g.box(lw, .06, .07, M.loftBlack, 0, .1, 0); g.box(lw, .06, .07, M.loftBlack, 0, h - .06, 0); });
+  leaf.children.forEach((c) => c.position.sub(hinge)); leaf.position.copy(hinge);
+  homeDoors.push({ leaf, x, z, y: 0, open: 0, exit: true });
 }
 function homeTick(dt) {
   if (!homeDoors.length && !homeCurtains.length) return;
+  homeCarTick(dt); homeSleepTick();
   const me = currentLoftPosition();
-  const people = me ? [me] : [];
   for (const d of homeDoors) {
-    const near = people.some((p) => Math.abs((p.y || 0) - d.y) < 1 && Math.hypot(p.x - d.x, p.z - d.z) < 1.6);
+    const near = !!me && Math.abs((me.y || 0) - d.y) < 1.2 && Math.hypot(me.x - d.x, me.z - d.z) < 1.6;
     d.open = THREE.MathUtils.damp(d.open, near ? 1 : 0, 6, dt);
     d.leaf.rotation.y = -d.open * 1.45;
   }
   for (const c of homeCurtains) { c.k = THREE.MathUtils.damp(c.k, homeCurtainsClosed ? 0 : 1, 3, dt); if (Math.abs(c.k - c.drawn) > .002) homeCurtainShape(c); }
+  if (homeLiftCab) { if (loftTrip?.kind === 'home lift' && loftPosition) homeLiftY = loftPosition.y; homeLiftCab.position.y = homeLiftY; }
   if (homeGroups.roof) {
-    const distance = camera.position.distanceTo(controls.target), inside = homeArea(me);
+    const distance = camera.position.distanceTo(controls.target), inside = homeArea(me) && !homeOutsidePlot(me), cut = inside && !walkingView && distance < 45;
     homeGroups.roof.visible = walkingView || distance > 62;
-    if (homeGroups.upper) homeGroups.upper.visible = !(inside && me.floor === 0 && !walkingView && distance < 45);
-    if (homeGroups.wingRoof) homeGroups.wingRoof.visible = walkingView || distance > 62;
+    if (homeGroups.f1) homeGroups.f1.visible = !(cut && me.floor < 1);
+    if (homeGroups.f2) homeGroups.f2.visible = !(cut && me.floor < 2);
   }
 }
+function homeOutsidePlot(p) { const [fx, fy] = HPF(p.x, p.z); return !(fx > 0 && fx < 30 && fy > 0 && fy < 50); }
 function setHomeCurtains(closed) { homeCurtainsClosed = !!closed; try { localStorage.setItem('iba-home-curtains', closed ? 'closed' : 'open'); } catch (_) {} }
-function startHomeStairs(from) {
-  const upper = from.floor === 1, foot = [homeStair.x, homeStair.foot + .55], top = [homeStair.x, homeStair.top - .45];
-  const path = routeLoft(from, ...(upper ? top : foot), from.floor);
+// stairs: flight 1 = ground <-> 1st, flight 2 = 1st <-> 2nd; both rise toward the back of the house
+function startHomeStairs(from, up) {
+  if (from.floor === 0) up = true; else if (from.floor === 2) up = false; else if (up == null) return openHomeStairPicker(from);
+  const lane = HOME_LANES[up ? from.floor : from.floor - 1], [fx] = [lane.fx];
+  const foot = HP(fx, 17.9), top = HP(fx, 35.3), start = up ? foot : top, end = up ? top : foot;
+  const path = routeLoft(from, ...start, from.floor);
   if (!path) { window.ibaOfficeLog?.('No clear route to the stairs.'); return; }
-  const steps = path.map(([x, z]) => ({ x, y: from.y, z }));
-  const treads = Array.from({ length: 20 }, (_, i) => ({ x: homeStair.x, y: (i + 1) * LMZ / 20, z: homeStair.foot - (i + .5) * (homeStair.foot - homeStair.top) / 20 }));
-  steps.push(...(upper ? treads.reverse() : treads));
-  const floor = upper ? 0 : 1, end = upper ? foot : top;
-  steps.push({ x: end[0], y: loftStops[floor].y, z: end[1] });
+  const steps = path.map(([x, z]) => ({ x, y: from.y, z })), y0 = HFY[lane.from], y1 = HFY[lane.to];
+  const treads = Array.from({ length: 20 }, (_, i) => { const [x, z] = HP(fx, 19 + (i + .5) * 15 / 20); return { x, y: y0 + (i + 1) * (y1 - y0) / 20, z }; });
+  steps.push(...(up ? treads : treads.reverse()));
+  const floor = up ? lane.to : lane.from;
+  steps.push({ x: end[0], y: HFY[floor], z: end[1] });
   interaction = null; loftPosition = from; loftTrip = { steps, floor, kind: 'stairs' };
 }
-// the bots that are at home lie in their beds (no work, see window.ibaOfficeBotHome in js/iba-office.js)
+// ---- p416 (martin): drive the car office <-> house. Walk to the driver's door, get in, the gate slides open, drive along
+// the road, reverse into the bay (nose to the road), get out. You are hidden while you drive.
+function homeCarPark(at) {
+  const s = HOME_CAR_SPOTS[at]; homeCarAt = at; homeCarRy = 0;
+  if (homeCarG) { homeCarG.position.set(s.x, 0, s.z); homeCarG.rotation.y = 0; }
+  if (homeCarObs) homeCarObs.inverse.makeTranslation(s.x, 0, s.z).invert();
+  try { localStorage.setItem('iba-home-car', at); } catch (_) {}
+}
+function homeDriving() { return loftTrip?.kind === 'home drive' && !!loftTrip.steps[0]?.drive; }
+function homeDrivePath(to) {
+  const zr = 11.6, H = HOME_CAR_SPOTS.home, O = HOME_CAR_SPOTS.office, d = (x, z, rev) => ({ x, y: 0, z, drive: true, rev: !!rev });
+  if (to === 'office') return [d(H.x, 9.4), d(H.x - 2.6, zr), d(LX1 + 2, zr), d(O.x - 1, 9.8, true), d(O.x, O.z, true)];
+  return [d(O.x, 9.6), d(O.x + 2.6, zr), d(H.x + 4.6, zr), d(H.x + .6, 9.6, true), d(H.x, H.z, true)];
+}
+function startHomeDrive(to) {
+  const from = currentLoftPosition();
+  if (!from || loftTrip || !homeCarG || homeCarAt === to) return;
+  if (from.floor !== 0) { window.ibaOfficeLog?.('Go down to the ground floor first.'); return; }
+  const at = HOME_CAR_SPOTS[homeCarAt], end = HOME_CAR_SPOTS[to], door = [at.x + 1.35, at.z];
+  const path = Math.hypot(from.x - door[0], from.z - door[1]) < .3 ? [] : routeLoft(from, ...door, 0);
+  if (!path) { window.ibaOfficeLog?.('No clear route to the car.'); return; }
+  const steps = [...path.map(([x, z]) => ({ x, y: 0, z })), { x: at.x, y: 0, z: at.z }, ...homeDrivePath(to), { x: end.x + 1.35, y: 0, z: end.z, alight: to }];
+  interaction = null; loftPosition = from; loftTrip = { steps, floor: 0, kind: 'home drive' };
+  clearWalkingKeys(); if (!walkingView) goView('drive');
+}
+function homeCarTick(dt) {
+  if (!homeCarG) return;
+  const trip = loftTrip?.kind === 'home drive' ? loftTrip : null, to = trip?.steps[0];
+  if (to?.drive && loftPosition) {
+    const dx = to.x - loftPosition.x, dz = to.z - loftPosition.z;
+    if (Math.hypot(dx, dz) > .05) { const want = Math.atan2(dx, dz) + (to.rev ? PI : 0), dd = ((want - homeCarRy + PI) % TAU + TAU) % TAU - PI; homeCarRy += dd * Math.min(1, dt * 5); }
+    homeCarG.position.set(loftPosition.x, 0, loftPosition.z); homeCarG.rotation.y = homeCarRy;
+  } else if (to?.alight && homeCarAt !== to.alight) homeCarPark(to.alight);
+  if (homeCarGate) { // slides open while the car is near it
+    const gx = HOX + 9.25 * HK, gz = HOZ + 25 * HK, near = !!trip && Math.hypot(homeCarG.position.x - gx, homeCarG.position.z - gz) < 7.5;
+    homeGateOpen = THREE.MathUtils.damp(homeGateOpen, near ? 1 : 0, 3, dt); homeCarGate.position.x = homeGateOpen * 11 * HK;
+  }
+}
+// ---- p416 (martin): go to bed in the master bedroom (lie down); any step or trip gets you up again
+let homeSleep = null, homeBedPending = false;
+function homeGoToBed() {
+  const from = currentLoftPosition(), b = homeBeds.martin;
+  if (!from || !b || loftTrip) return;
+  if (!homeArea(from) || from.floor !== 1) { window.ibaOfficeLog?.('Go up to your bedroom first (1st floor of the house: stairs or lift).'); return; }
+  const path = routeLoft(from, ...b.side, 1);
+  if (!path) { window.ibaOfficeLog?.('No clear route to the bed.'); return; }
+  interaction = null; loftPosition = from; homeBedPending = true;
+  loftTrip = { steps: path.map(([x, z]) => ({ x, y: from.y, z })), floor: 1, kind: 'home bed' };
+}
+function homeSleepTick() {
+  const b = homeBeds.martin, p = loftPosition;
+  if (homeBedPending && !loftTrip) { homeBedPending = false; if (b && p && Math.hypot(p.x - b.side[0], p.z - b.side[1]) < .3) homeSleep = { ...b, sx: p.x, sz: p.z }; }
+  if (homeSleep && (loftTrip || !p || Math.hypot(p.x - homeSleep.sx, p.z - homeSleep.sz) > .2)) homeSleep = null;
+}
+function homePicker(title, items) {
+  const office = document.getElementById('iba-office'); if (!office || document.getElementById('iba-home-menu')) return;
+  clearWalkingKeys();
+  const d = document.createElement('dialog'); d.id = 'iba-home-menu'; d.innerHTML = '<h3>' + esc(title) + '</h3>';
+  for (const [label, fn, off] of [...items, ['Cancel', () => {}]]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.disabled = !!off; b.onclick = () => { d.close(); fn(); }; d.append(b); }
+  d.onclose = () => d.remove(); office.append(d); d.showModal();
+}
+function openHomeStairPicker(from) { homePicker('Stairs', [['Up to the 2nd floor', () => startHomeStairs(from, true)], ['Down to the ground floor', () => startHomeStairs(from, false)]]); }
+const HOME_FLOOR_NAMES = ['Ground floor', '1st floor', '2nd floor'];
+function openHomeLift(from) { homePicker('Lift', HOME_FLOOR_NAMES.map((n, fl) => [n + (fl === from.floor ? ' · Here' : ''), () => startHomeLift(from, fl), fl === from.floor])); }
+function startHomeLift(from, floor) {
+  const L = HOME_LIFT, door = HP((L.x0 + L.x1) / 2, L.y0 - 1.6), cab = HP((L.x0 + L.x1) / 2, (L.y0 + L.y1) / 2);
+  const path = routeLoft(from, ...door, from.floor);
+  if (!path) { window.ibaOfficeLog?.('No clear route to the lift.'); return; }
+  homeLiftY = HFY[from.floor];
+  const steps = [...path.map(([x, z]) => ({ x, y: from.y, z })), { x: cab[0], y: HFY[from.floor], z: cab[1] }, { x: cab[0], y: HFY[floor], z: cab[1], homeRide: true }, { x: door[0], y: HFY[floor], z: door[1] }];
+  interaction = null; loftPosition = from; loftTrip = { steps, floor, kind: 'home lift' };
+}
 function homeBotBed(ap) { if (!LOFT || ap.human || !loftOwner() || !window.ibaOfficeBotHome?.has?.(ap.name)) return null; return homeBeds[ap.name] || null; }
 
 // p326 (martin): carpet in the private offices, both floors (meeting rooms, pantry, toilets, lounge and the open
@@ -3727,10 +3923,11 @@ function goView(key) {
   if (walkingView) setWalkingView(false);
   const floor = LOFT ? currentLoftPosition()?.floor : 0;
   if (floor === -1 || loftBasementInView()) key = 'basement';
-  else if (floor === 2) key = 'rooftop';
+  else if (floor === 2) key = homeArea(currentLoftPosition()) ? 'home' : 'rooftop'; // p416: the house's 2nd floor is not the office roof
   let v; if (key === 'basement' && loftBasementAllowed() && (floor === -1 || loftBasementInView())) v = { t: [innerWidth > 1000 ? 6 : 1,-2.6,-1.5], c: [innerWidth > 1000 ? 6 : 1,34,25] };
   else if (key === 'rooftop') v = { t: [0,loftStops[2].y,0], c: [10,loftStops[2].y+25,28] };
-  else if (key === 'home' && LOFT && loftOwner()) v = { t: [HOX + 3, 1.5, HOZ + 2], c: [HOX - 9, 24, HOZ + 30] };
+  else if (key === 'drive' && LOFT && loftOwner()) v = { t: [(LX1 + HOX) / 2 + 2, 1, 6], c: [(LX1 + HOX) / 2 - 4, 30, 42] };
+  else if (key === 'home' && LOFT && loftOwner()) v = { t: [HOX, 2, HOZ + 1], c: [HOX - 11, 23, HOZ + 27] };
   else if (key === 'all') v = defaultView(); else if (key === 'info') v = LOFT ? { t: [loftInfoX, 1.4, loftInfoZ], c: [loftInfoX + 4.6, 3.8, loftInfoZ + 1.8] } : { t: [0, .6, HZ], c: [0, 8, HZ + 9] }; else v = roomView(roomById(key));
   controls.minDistance = v.near ? 3 : 6; loftRoomFocus = !!v.near; // p362: the inside-the-office view sits closer than the usual zoom limit
   fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: V(...v.t), c1: V(...v.c), k: 0 };
@@ -3769,8 +3966,9 @@ function canUseWalkingKeys(target, key) {
 function loftCanWalk(x, z, floor) {
   const inBody = x > LX0 + .2 && x < LX1 - .2 && z > LZ0 + .2 && z < LZ1 - .2;
   if (!inBody) { // p402: outside = the owner's garden + home only, through the right EXIT door
-    if (!LOFT || !loftOwner() || (floor !== 0 && floor !== 1)) return false;
-    const exitGap = floor === 0 && Math.abs(z + 2.75) < .42 && x >= LX1 - .2 && x <= LX1 + .5;
+    if (!LOFT || !loftOwner() || (floor !== 0 && floor !== 1 && floor !== 2)) return false; // p416: the house has 3 floors
+    const exitGap = floor === 0 && ((Math.abs(z + 2.75) < .42 && x >= LX1 - .2 && x <= LX1 + .5) || // right EXIT
+      (Math.abs(x - LOFT_ENTRY_X) < .62 && z >= LZ1 - .2 && z <= LZ1 + .5) || (Math.abs(x + 9) < .42 && z <= LZ0 + .2 && z >= LZ0 - .5)); // p416: front doors + back EXIT too
     const away = x < LX0 - .5 || x > LX1 + .5 || z < LZ0 - .5 || z > LZ1 + .5;
     if (!exitGap && !(away && homeCanWalk(x, z, floor))) return false;
   } else if (!loftCanAccess(floor) || (floor === 1 && x > LLW - .2 && z > LME - .2)) return false;
@@ -3808,15 +4006,25 @@ function routeLoft(from, x, z, floor) {
   const inA = !homeOutside(from.x, from.z), inB = !homeOutside(x, z);
   if (inA && inB) return walkRoute(from.x, from.z, [[x, z]], ok);
   // p402: between the office and the garden / home: always through the right EXIT door
-  const box = (a, b) => ({ x0: Math.max(HOME_YARD.x0, Math.min(a[0], b[0]) - 9), x1: Math.min(HOME_YARD.x1, Math.max(a[0], b[0]) + 9), z0: Math.max(HOME_YARD.z0, Math.min(a[1], b[1]) - 9), z1: Math.min(HOME_YARD.z1, Math.max(a[1], b[1]) + 9), side: .5 });
+  const box = (a, b) => ({ x0: Math.max(HOME_YARD.x0, Math.min(a[0], b[0]) - 9), x1: Math.min(HOME_YARD.x1, Math.max(a[0], b[0]) + 9), z0: Math.max(HOME_YARD.z0, Math.min(a[1], b[1]) - 14), z1: Math.min(HOME_YARD.z1, Math.max(a[1], b[1]) + 14), side: .35 }); // p416: room to go round to the house's front gate
   const yard = (a, b) => walkRoute(a[0], a[1], [b], ok, box(a, b));
   if (!inA && !inB) return yard([from.x, from.z], [x, z]);
   if (floor !== 0) return null;
-  let IN = [LX1 - .75, -2.75]; const OUT = [LX1 + 1.0, -2.75];
-  if (!ok(...IN)) IN = escapeSpot(IN[0], IN[1], (wx, wz) => wx < LX1 - .3 && ok(wx, wz)) || IN; // something stands right inside the EXIT
-  if (inA) { const a = walkRoute(from.x, from.z, [IN], ok), b = a && yard(OUT, [x, z]); return a && b ? [...a, OUT, ...b] : null; }
-  const a = yard([from.x, from.z], OUT), b = a && walkRoute(IN[0], IN[1], [[x, z]], ok);
-  return a && b ? [...a, IN, ...b] : null;
+  // p416: three ways out for the owner (right EXIT, front glass doors, back EXIT): try the nearest first
+  const exits = [
+    { IN: [LX1 - .75, -2.75], OUT: [LX1 + 1.0, -2.75], inside: (wx) => wx < LX1 - .3 },
+    { IN: [LOFT_ENTRY_X, LZ1 - .9], OUT: [LOFT_ENTRY_X, LZ1 + 1.1], inside: (wx, wz) => wz < LZ1 - .3 },
+    { IN: [-9, LZ0 + .8], OUT: [-9, LZ0 - 1.0], inside: (wx, wz) => wz > LZ0 + .3 }
+  ], inPt = inA ? [from.x, from.z] : [x, z], outPt = inA ? [x, z] : [from.x, from.z];
+  exits.sort((p, q) => (Math.hypot(p.IN[0] - inPt[0], p.IN[1] - inPt[1]) + Math.hypot(p.OUT[0] - outPt[0], p.OUT[1] - outPt[1])) - (Math.hypot(q.IN[0] - inPt[0], q.IN[1] - inPt[1]) + Math.hypot(q.OUT[0] - outPt[0], q.OUT[1] - outPt[1])));
+  for (const e of exits) {
+    let IN = e.IN; const OUT = e.OUT;
+    if (!ok(...IN)) IN = escapeSpot(IN[0], IN[1], (wx, wz) => e.inside(wx, wz) && ok(wx, wz)) || IN; // something stands right inside the door
+    if (inA) { const a = walkRoute(from.x, from.z, [IN], ok), b = a && yard(OUT, [x, z]); if (a && b) return [...a, OUT, ...b]; continue; }
+    const a = yard([from.x, from.z], OUT), b = a && walkRoute(IN[0], IN[1], [[x, z]], ok);
+    if (a && b) return [...a, IN, ...b];
+  }
+  return null;
 }
 function openPrivateLift() {
   if (currentLoftPosition()?.floor !== 0 || !loftOwner() || loftTrip) return;
@@ -3857,8 +4065,11 @@ function openHomeMenu() {
     d.innerHTML = '<h3>My home</h3>';
     const add = (text, fn, extra) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (extra) b.className = extra; b.onclick = fn; d.append(b); return b; };
     if (at && homeOutside(at.x, at.z)) add('Walk back to the office', () => { d.close(); walkHomeTo([LX1 - 2.2, -2.75], false); });
-    else add('Walk home', () => { d.close(); walkHomeTo([HOX - 4.9, HOZ + 3.4], true); });
+    else add('Walk home', () => { d.close(); walkHomeTo(HP(21.5, 19.2), true); });
     add('Look at the house', () => { d.close(); goView('home'); });
+    if (homeSleep) add('Get up', () => { d.close(); homeSleep = null; if (loftPosition) loftPosition = { ...loftPosition, x: homeBeds.martin.side[0] + .01 }; });
+    else add('Go to bed', () => { d.close(); homeGoToBed(); });
+    add(homeCarAt === 'home' ? 'Drive to the office' : 'Drive home', () => { d.close(); startHomeDrive(homeCarAt === 'home' ? 'office' : 'home'); });
     add(homeCurtainsClosed ? 'Open the curtains' : 'Close the curtains', () => { setHomeCurtains(!homeCurtainsClosed); draw(); });
     const h = document.createElement('p'); h.className = 'iba-home-note'; h.textContent = 'Bots at home sleep in their room and do no work (no database reads). After work hours (Sat-Wed 6 PM, Thursday 2 PM, all Friday) they go home by themselves.'; d.append(h);
     for (const n of ['Rina', 'Sami', 'Rafi', 'Ana']) {
@@ -3875,8 +4086,7 @@ function openHomeMenu() {
 function walkHomeTo([x, z], toHouse) {
   const from = currentLoftPosition();
   if (!from) { window.ibaOfficeLog?.('Your avatar must be in the office first.'); return; }
-  if (from.floor !== 0 && !(from.floor === 1 && homeArea(from))) { window.ibaOfficeLog?.('Go down to the ground floor first.'); return; }
-  if (from.floor === 1) { startHomeStairs(from); return; }
+  if (from.floor !== 0) { window.ibaOfficeLog?.(homeArea(from) ? 'Take the stairs or the lift down to the ground floor first.' : 'Go down to the ground floor first.'); return; }
   if (loftTrip) return;
   if (!startClickWalk(V(x, 0, z))) return;
   if (!walkingView) goView(toHouse ? 'home' : 'all');
@@ -3884,7 +4094,7 @@ function walkHomeTo([x, z], toHouse) {
 function startLoftTrip(kind, destination) {
   const from = currentLoftPosition();
   if (!from || loftTrip) return;
-  if (kind === 'lift' && destination == null) return openLoftLift();
+  if (kind === 'lift' && destination == null && !homeArea(from)) return openLoftLift();
   if (kind === 'private lift') {
     if (from.floor !== 0 || !loftOwner() || !privateLift.platform) return;
     const { x, z } = privateLift;
@@ -3904,7 +4114,11 @@ function startLoftTrip(kind, destination) {
     controls.autoRotate = false;
     return;
   }
-  if (kind === 'home stairs' || (kind === 'stairs' && homeArea(from))) { if (from.floor === 0 || from.floor === 1) startHomeStairs(from); return; }
+  if (String(kind).startsWith('home stairs') || (kind === 'stairs' && homeArea(from))) { // p416: two flights in the house
+    const lane = kind === 'home stairs 0' ? 0 : kind === 'home stairs 1' ? 1 : -1;
+    startHomeStairs(from, lane < 0 ? undefined : from.floor === lane ? true : from.floor === lane + 1 ? false : undefined); return;
+  }
+  if (kind === 'home lift' || (kind === 'lift' && homeArea(from))) { if (destination == null) openHomeLift(from); else startHomeLift(from, destination); return; }
   if (kind === 'stairs' && from.floor !== 0 && from.floor !== 1) {
     window.ibaOfficeLog?.('Use the lift from this floor.');
     return;
@@ -3962,12 +4176,12 @@ function stepLoftTrip(dt) {
     from.y = THREE.MathUtils.lerp(0, to.y, THREE.MathUtils.smoothstep(t, 0, 1));
     privateLift.platform.position.y = from.y;
   } else {
-    const speed = to.lift === 'ride' ? 1.9 : Math.abs(to.y - from.y) > .01 ? 1.25 : 2.35;
+    const speed = to.drive ? (to.rev ? 2.4 : 7) : to.lift === 'ride' || to.homeRide ? 1.9 : Math.abs(to.y - from.y) > .01 ? 1.25 : 2.35;
     t = distance > 0 ? Math.min(1, dt * speed / distance) : 1;
     for (const key of ['x', 'y', 'z']) from[key] += (to[key] - from[key]) * t;
     if (to.lift === 'ride') loftLiftY = from.y;
   }
-  loftWalking = to.lift !== 'ride' && !to.privateRide;
+  loftWalking = to.lift !== 'ride' && !to.privateRide && !to.homeRide && !to.drive;
   if (t === 1) {
     steps.shift();
     if (!steps.length) {
@@ -3982,7 +4196,7 @@ function stepLoftTrip(dt) {
           goView('basement');
           if (fly && loftTrip.kind !== 'private lift') fly.k = 1;
         }
-      } else if (!walkingView && prior !== floor && (prior === -1 || prior === 2 || floor === 2)) {
+      } else if (!walkingView && prior !== floor && !homeArea(from) && (prior === -1 || prior === 2 || floor === 2)) {
         goView(floor === 2 ? 'rooftop' : 'all');
       }
       const { target } = loftTrip, me = myRealAvatar();
@@ -4528,7 +4742,8 @@ function stepPeople(dt, movingByKeyboard) {
       Math.abs(ap.live.lx) <= LX1 && Math.abs(ap.live.lz) <= LZ1 && ap.live.ly >= (basementRoom && loftBasementAllowed() ? loftStops[-1].y - .1 : 0) && ap.live.ly <= loftStops[2].y ? ap.live : null;
     const walking = LOFT ? (ap.me ? loftWalking : !!remoteLoft?.lw) : (ap.me && movingByKeyboard) || !!(ap.path && ap.path.length), atRest = (LOFT && !(ap.path && ap.path.length) && !(ap.me && loftPosition)) || !walking && Math.abs(ap.x - Math.round(ap.x)) < .06 && Math.abs(ap.y - Math.round(ap.y)) < .06;
     const chair = LOFT ? !(ap.me && loftPosition) && !remoteLoft : atRest && (G.chairs || []).some((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y) && !c.hidden);
-    const bed = homeBotBed(ap); // p402: a bot sent home sleeps in its own bed (no work)
+    if (ap.me && LOFT && p.inner) p.inner.visible = !homeDriving(); // p416: in the car
+    const bed = homeBotBed(ap) || (ap.me && LOFT ? homeSleep : null); // p402: a bot sent home sleeps in its own bed (no work)
     if (bed) {
       if (a.seat) freeSeat(a); a.interactionSeat = null; a.mode = 'bed'; p.pose = 'stand';
       if (!p.cute) p.inner.position.set(0, p.foot, 0);
