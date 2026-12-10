@@ -1,3 +1,9 @@
+18.0.0 patch 423 - 10-Dec-2026
+1. AI Office, My home: the roof is solid now. The old skylight opening (left from when the 2nd floor had a hole) looked like a hole in the roof.
+2. Basketball court fixed: the Basketball panel now shows on top of the screen as soon as you stand on the court (it was hidden inside the 3D view). Click the hoop to walk to the free-throw line. Hold Shoot, F or Space and let go in the green. A ball waits at the line; the hoop arm now reaches the backboard.
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, css/iba-office.css, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 422 - 10-Dec-2026
 1. AI Office, My home is one big private compound: a tall fence all round (white piers, low white wall, black horizontal slats) with the small gate and the sliding car gate at the front. Paths, lawns, path lights, trees and plants join the house, the pool garden and the court.
 2. Playable basketball half court on the east side yard (lines, key, 3-point arc, pole, glass backboard, rim and net). Walk onto the court and a Basketball panel appears: hold Shoot (or F), release when the bar is in the green. Real ball flight, backboard and rim bounces, 2 or 3 points.

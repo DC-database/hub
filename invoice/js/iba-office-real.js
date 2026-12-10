@@ -2791,8 +2791,7 @@ function buildLoftHome() {
   });
   // ---------- roof (skylight over the void), lift shaft, stairs
   homeGroups.roof = intoGroup(() => {
-    homeSlab('roof', [[0, 20, 30, 50]], [[7, 26, 13, 32]], M.white, M.white);
-    { const [x, z] = HP(10, 29); lbox(6 * HK, .05, 6 * HK, M.glass, x, HFY[2] + 3.42, z); }
+    homeSlab('roof', [[0, 20, 30, 50]], [], M.white, M.white); // p423: solid roof (the old skylight opening looked like a hole once the 2nd floor was closed)
     for (const [a, b] of [[[0, 20], [30, 20]], [[0, 50], [30, 50]], [[0, 20], [0, 50]], [[30, 20], [30, 50]]]) { const pa = HP(...a), pb = HP(...b); prism(segPoly(pa, pb, .25), HFY[2] + 3.4, HFY[2] + 3.9, M.white, M.white); }
   });
   HOME_LANES.forEach((lane) => { const g = intoGroup(() => homeStairFlight(lane)); homeGroups['f' + lane.from].add(g); }); // each flight hides with the floor it starts on
@@ -2827,7 +2826,7 @@ function homeDoorGate([x, z], w, h) {
 }
 function homeTick(dt) {
   if (!homeDoors.length && !homeCurtains.length) return;
-  homeCarTick(dt); homeSleepTick(); homeTvTick(); homeBallsTick(dt);
+  homeCarTick(dt); homeSleepTick(); homeTvTick(); try { homeBallsTick(dt); } catch (e) { homeShootUi(false); console.warn('IBA Office: court', e); }
   const me = currentLoftPosition();
   for (const d of homeDoors) {
     const near = !!me && Math.abs((me.y || 0) - d.y) < 1.2 && Math.hypot(me.x - d.x, me.z - d.z) < 1.6;
@@ -2864,12 +2863,14 @@ function homeCourt() {
   line([HHOOP.fx - 8, C[3]], [HHOOP.fx - 8, C[3] - 19]); line([HHOOP.fx + 8, C[3]], [HHOOP.fx + 8, C[3] - 19]); line([HHOOP.fx - 8, C[3] - 19], [HHOOP.fx + 8, C[3] - 19]);
   const arc = (ax, ay, r, a0, a1, k = 24) => { for (let i = 0; i < k; i++) { const t0 = a0 + (a1 - a0) * i / k, t1 = a0 + (a1 - a0) * (i + 1) / k; line([ax + r * Math.cos(t0), ay - r * Math.sin(t0)], [ax + r * Math.cos(t1), ay - r * Math.sin(t1)]); } };
   arc(HHOOP.fx, C[3] - 19, 6, 0, PI); arc(HHOOP.fx, C[1], 6, PI, TAU); arc(HHOOP.fx, HHOOP.fy, 19.75, .1, PI - .1, 36);
-  const [px, pz] = HP(HHOOP.fx, C[3] + 1.4), pole = XY(px, 0, pz); loftObstacle(pole, .35, .35); pole.cyl(.1, .1, 3.25, M.metalDark, 0, 0, 0, 14); pole.box(.12, .12, 1.15, M.metalDark, 0, 3.1, .5);
+  const [px, pz] = HP(HHOOP.fx, C[3] + 1.4), pole = XY(px, 0, pz); loftObstacle(pole, .35, .35); pole.cyl(.1, .1, 3.25, M.metalDark, 0, 0, 0, 14); pole.box(.12, .12, Math.abs(HP(0, C[3] - 4)[1] - pz), M.metalDark, 0, 3.1, Math.abs(HP(0, C[3] - 4)[1] - pz) / 2); // p423: arm reaches the board
   const [, bz] = HP(0, C[3] - 4), board = { x: px, z: bz, y0: 2.75, y1: 3.8, w: 1.8 };
   lbox(1.8, 1.05, .05, std({ color: 0xffffff, transparent: true, opacity: .7, roughness: .1 }), px, 2.75, bz); lbox(.6, .45, .055, std({ color: 0xc43b1c }), px, 2.92, bz + .005); lbox(.56, .41, .06, std({ color: 0xffffff, transparent: true, opacity: .7 }), px, 2.94, bz + .006);
   const rim = new THREE.TorusGeometry(.23, .018, 8, 28); rim.rotateX(PI / 2); const rimZ = bz + .3; XY(px, 3.05, rimZ).geo(rim, std({ color: 0xff5a1f, metalness: .4, roughness: .4 }));
   const net = new THREE.CylinderGeometry(.23, .15, .42, 14, 3, true); XY(px, 2.63, rimZ).geo(net.translate(0, .21, 0), std({ color: 0xffffff, wireframe: true, transparent: true, opacity: .8 }));
   homeHoop = { x: px, y: 3.05, z: rimZ, board, threeR: 19.75 * HK };
+  loftTravelHit('home hoop', px, 2.4, bz + .2, 2.2, 2.6, 1.2); // p423: click the hoop to play
+  { const bx = XY(...(() => { const [x, z] = HP(HHOOP.fx + 3, HHOOP.fy - 15); return [x, 0, z]; })()); bx.cyl(.12, .12, .24, std({ color: 0xd8641e, roughness: .8 }), 0, 0, 0, 16); } // a ball waiting at the line
 }
 // p422 (martin): one big compound: garden paths join the gate, house, pool, court and garden, trees all over
 function homeCompound() {
@@ -2911,15 +2912,15 @@ function homeBasementBuild() {
   homeBasementG.visible = false;
   for (const [fx, fy] of [[8, 25], [20, 40]]) { const [x, z] = HP(fx, fy); const l = new THREE.PointLight(0xb8a0ff, 0, 14, 1.4); l.position.set(x, y + 2.6, z); scene.add(l); basementLeds.push(l); }
 }
-function homeOnCourt(p) { if (!p || p.floor !== 0) return false; const [fx, fy] = HPF(p.x, p.z); return fx > HCOURT[0] - 1 && fx < HCOURT[2] + 1 && fy > HCOURT[1] - 1 && fy < HCOURT[3] + 1; }
+function homeOnCourt(p) { if (!p || (p.y || 0) > 1 || (p.y || 0) < -.5) return false; const [fx, fy] = HPF(p.x, p.z); return fx > HCOURT[0] - 1 && fx < HCOURT[2] + 1 && fy > HCOURT[1] - 1 && fy < HCOURT[3] + 1; }
 function homeShootUi(on) {
   if (!on) { if (homeShootEl) { homeShootEl.remove(); homeShootEl = null; } homeShootHold = 0; return; }
   if (homeShootEl) return;
-  const host = canvas.parentElement; if (!host) return;
+  const host = document.body; // p423: fixed on top of everything (it was hidden inside the 3D view)
   const el = document.createElement('div'); el.className = 'iba-home-shoot';
-  el.innerHTML = '<b>Basketball</b><span data-s></span><div class="bar"><i></i><em></em></div><button type="button">Hold to shoot (F)</button>';
+  el.innerHTML = '<b>Basketball</b><span data-s></span><div class="bar"><i></i><em></em></div><button type="button">Hold to shoot (F / Space)</button>';
   const b = el.querySelector('button'), down = (e) => { e.preventDefault(); if (!homeShootHold) { homeShootHold = 1; homeShootPow = 0; } }, up = () => { if (homeShootHold) homeShoot(); };
-  b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointerleave', up);
+  b.addEventListener('pointerdown', (e) => { b.setPointerCapture?.(e.pointerId); down(e); }); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
   host.appendChild(el); homeShootEl = el; homeShootScore();
 }
 function homeShootScore() { homeShootEl?.querySelector('[data-s]') && (homeShootEl.querySelector('[data-s]').textContent = homeScore.pts + ' pts · ' + homeScore.made + '/' + homeScore.shots); }
@@ -2952,8 +2953,18 @@ function homeBallsTick(dt) {
   }
   for (let i = homeBalls.length - 1; i >= 0; i--) { const b = homeBalls[i]; if (b.age > 6 || (b.v.lengthSq() < .01 && b.ball.position.y <= .13)) { b.ball.removeFromParent(); b.ball.geometry.dispose(); homeBalls.splice(i, 1); } }
 }
-document.addEventListener('keydown', (e) => { if (homeShootEl && (e.key === 'f' || e.key === 'F') && !e.repeat && !e.target?.closest?.('input,textarea,select,[contenteditable]')) { if (!homeShootHold) { homeShootHold = 1; homeShootPow = 0; } } });
-document.addEventListener('keyup', (e) => { if (homeShootEl && (e.key === 'f' || e.key === 'F') && homeShootHold) homeShoot(); });
+const homeShootKey = (e) => e.key === 'f' || e.key === 'F' || e.key === ' ';
+document.addEventListener('keydown', (e) => { if (homeShootEl && homeShootKey(e) && !e.repeat && !e.target?.closest?.('input,textarea,select,[contenteditable]')) { e.preventDefault(); if (!homeShootHold) { homeShootHold = 1; homeShootPow = 0; } } });
+document.addEventListener('keyup', (e) => { if (homeShootEl && homeShootKey(e) && homeShootHold) { e.preventDefault(); homeShoot(); } });
+// p423: click the hoop (or the court) = walk to the free-throw line, ball in hand
+function homeGoShoot() {
+  const from = currentLoftPosition(); if (!from || loftTrip || !homeHoop) return;
+  if (!homeArea(from) || (from.y || 0) > 1 || (from.y || 0) < -.5) { window.ibaOfficeLog?.('Go out to the court first (ground floor, east side yard).'); return; }
+  const [x, z] = HP(HHOOP.fx, HHOOP.fy - 15), path = routeLoft(from, x, z, 0);
+  if (!path) { window.ibaOfficeLog?.('No clear route to the court.'); return; }
+  interaction = null; loftPosition = from;
+  loftTrip = { steps: path.map(([px, pz]) => ({ x: px, y: 0, z: pz })), floor: 0, kind: 'home court' };
+}
 function homeOutsidePlot(p) { const [fx, fy] = HPF(p.x, p.z); return !((fx > 0 && fx < 30 && fy > HPF0 && fy < 47) || (fx > HBX0 && fx < HBX1 && fy >= 47 && fy < HPB)); }
 function setHomeCurtains(closed) { homeCurtainsClosed = !!closed; try { localStorage.setItem('iba-home-curtains', closed ? 'closed' : 'open'); } catch (_) {} }
 // stairs: flight 1 = ground <-> 1st, flight 2 = 1st <-> 2nd; both rise toward the back of the house
@@ -5574,6 +5585,7 @@ function onPick(e, wheel = false) {
   if (u.arcade && !wheel) { openLoftArcade(u.arcade); return true; }
   if (u.loftTravel && !wheel) {
     if (u.loftTravel === 'private lift') openPrivateLift();
+    else if (u.loftTravel === 'home hoop') homeGoShoot(); // p423
     else if (u.loftTravel === 'home tv') homeTvPlay(h.object); // p421: plays on that TV
     else if (u.loftTravel === 'home car') { if (!loftTrip) { const to = homeCarAt === 'home' ? 'office' : 'home'; showFixtureActions([to === 'home' ? 'Drive home' : 'Drive to the office'], (label) => { if (label !== 'Cancel') startHomeDrive(to); }); } } // p419
     else startLoftTrip(u.loftTravel);
