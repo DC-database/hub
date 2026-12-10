@@ -2386,27 +2386,29 @@ const HK = .381; // metres per plan foot (the plan scaled up 1.25x so the furnit
 const homeDoors = [], homeCurtains = [], homeGroups = {}, homeBeds = {};
 let homeCurtainsClosed = false, homeBroken = false, homeLiftY = 0, homeLiftCab = null;
 try { homeCurtainsClosed = localStorage.getItem('iba-home-curtains') === 'closed'; } catch (_) {}
-const HOME_YARD = { x0: -27, x1: 73, z0: -21.5, z1: 21.5 }; // where you can walk outside (world)
+const HOME_YARD = { x0: -27, x1: 73, z0: -38, z1: 21.5 }; // where you can walk outside (world)
 const HFY = [0, LMZ, LHT + .22]; // floor levels of the house (same as the office's Ground / Mezzanine / Rooftop stops)
 const HOME_LANES = [{ fx: 26.25, from: 0, to: 1 }, { fx: 28.75, from: 1, to: 2 }]; // stair flights, both rise toward the back (fy 19 -> 34)
 const HOME_LIFT = { x0: 20, x1: 24, y0: 28, y1: 32 };
-const HOME_CAR_SPOTS = { home: { x: HOX + 9.8 * HK, z: HOZ + 16.8 * HK }, office: { x: LX1 + 7, z: 7.0 } }; // car centres, nose to the road
+const HPF0 = -12, HPB = 80, HBX0 = -10, HBX1 = 40; // back yard (from fy 47) is wider: fx -10..40 // p420 (martin): plot front / back line in feet (bigger front yard + back yard with pool and garden)
+const HROAD = HOZ + (25 - HPF0) * HK; // z of the plot's front wall; the road runs just outside it
+const HOME_CAR_SPOTS = { home: { x: HOX + 9.8 * HK, z: HOZ + 16.8 * HK }, office: { x: LX1 + 7, z: HROAD + 2.15 - 2.9 } }; // car centres, nose to the road
 // p418 (martin): you always start in the office, so the car starts in the office bay (you drove to work); drive it home from there
 let homeCarAt = 'office', homeCarHit = null, homeCarG = null, homeCarObs = null, homeCarGate = null, homeCarRy = 0, homeGateOpen = 0;
 function HP(fx, fy) { return [HOX + (fx - 15) * HK, HOZ + (25 - fy) * HK]; }
 function HPF(x, z) { return [(x - HOX) / HK + 15, 25 - (z - HOZ) / HK]; }
 function inHomeBox(b, x, z, pad = 0) { return x >= b.x0 - pad && x <= b.x1 + pad && z >= b.z0 - pad && z <= b.z1 + pad; }
 function inFt(r, fx, fy, pad = 0) { return fx > r[0] - pad && fx < r[2] + pad && fy > r[1] - pad && fy < r[3] + pad; }
-function homeArea(p) { if (!p || !loftOwner()) return false; const [fx, fy] = HPF(p.x, p.z); return fx > -4 && fx < 34 && fy > -6 && fy < 53; }
+function homeArea(p) { if (!p || !loftOwner()) return false; const [fx, fy] = HPF(p.x, p.z); return fx > HBX0 - 4 && fx < HBX1 + 4 && fy > HPF0 - 4 && fy < HPB + 3; }
 function homeOutside(x, z) { return x < LX0 - .05 || x > LX1 + .05 || z < LZ0 - .05 || z > LZ1 + .05; }
 // outside the office: owner only. Ground = the yard (walls decide the rest); upper floors = the house's own floor area
 function homeCanWalk(x, z, floor) {
   if (!loftOwner()) return false;
   if (floor === 0) return inHomeBox(HOME_YARD, x, z) && !inFt([HOME_LIFT.x0, HOME_LIFT.y0, HOME_LIFT.x1, HOME_LIFT.y1], ...HPF(x, z), .6);
   const [fx, fy] = HPF(x, z), pad = .8;
-  if (!inFt([0, 0, 30, 50], fx, fy, -.6) || inFt([HOME_LIFT.x0, HOME_LIFT.y0, HOME_LIFT.x1, HOME_LIFT.y1], fx, fy, pad)) return false;
-  if (floor === 1) return !(fx < 5 + pad && fy < 4 + pad) && !inFt([25, 19, 27.5, 33.6], fx, fy) && !inFt([27.5, 19, 30, 34], fx, fy, .3); // stair hole (rails on its sides) + under the flight to the 2nd floor
-  if (floor === 2) return !inFt([27.5, 20, 30, 33.6], fx, fy) && !inFt([7, 26, 13, 32], fx, fy, .3); // stair hole + skylight void (rails round both)
+  if (!inFt([0, floor === 1 ? -4 : 0, 30, 50], fx, fy, -.6) || inFt([HOME_LIFT.x0, HOME_LIFT.y0, HOME_LIFT.x1, HOME_LIFT.y1], fx, fy, pad)) return false;
+  if (floor === 1) return !inFt([25, 19, 27.5, 33.6], fx, fy) && !inFt([27.5, 19, 30, 34], fx, fy, .3); // stair hole (rails on its sides) + under the flight to the 2nd floor
+  if (floor === 2) return !inFt([27.5, 20, 30, 33.6], fx, fy) ; // stair hole (p420: no more floor void, martin)
   return false;
 }
 const HXF = (fx, fy, fl = 0, ry = 0) => { const [x, z] = HP(fx, fy); return new Xf().at(x, HFY[fl], z, ry); };
@@ -2445,6 +2447,7 @@ function homeWall(f0, f1, fl, mat, o = {}) {
       f.box(d.w, top - sill, .02, M.glass); f.box(d.w, .05, th + .02, M.loftBlack, 0, 0, 0); f.box(d.w, .05, th + .02, M.loftBlack, 0, top - sill - .05, 0);
       for (const s of [-1, 1]) f.box(.05, top - sill, th + .02, M.loftBlack, s * (d.w / 2 - .025), 0, 0);
       if (d.w > 1.6) f.box(.04, top - sill, th, M.loftBlack, 0, 0, 0);
+      if (o.cur) { const [ax, az] = W(d.u - d.w / 2 - .18), [bx, bz] = W(d.u + d.w / 2 + .18); homeCurtain([ax, az], [bx, bz], y0 + .05, Math.min(h - .1, top + .25), o.cur, th / 2 + .035); } // p420: every window gets curtains
       continue;
     }
     const dh = d.h || 2.15; piece(a, b, y0 + dh, h - dh, mat, false);
@@ -2485,9 +2488,11 @@ function homeNight(xf) { xf.box(.48, .5, .42, M.walnut, 0, 0, 0, .01); xf.box(.0
 function homeWardrobe(xf, w) { loftObstacle(xf, w, .6); xf.box(w, 2.25, .6, M.white, 0, 0, 0, .01); for (let i = 1; i < Math.round(w / .6); i++) xf.box(.01, 2.1, .01, M.wallCap, -w / 2 + i * w / Math.round(w / .6), .08, .305); }
 function homeDesk(xf) { loftObstacle(xf, 1.3, .7); xf.box(1.3, .04, .65, M.walnut, 0, .73, 0); for (const s of [-1, 1]) xf.box(.04, .73, .6, M.metalDark, s * .6, 0, 0); xf.box(.55, .34, .03, M.tv, 0, .8, -.2); officeChair(xf.at(0, 0, .55, PI)); }
 const CUR_NU = 28, CUR_NV = 14;
-function homeCurtain(a, b, y0, h, side, inset = 0) { // world points on a wall along x; drapes hang inset metres in front of it (side = which way)
-  const x0 = a[0], x1 = b[0], z0 = a[1] + side * inset, L = Math.abs(x1 - x0), half = L / 2 - .02;
-  const grp = new THREE.Group(); grp.position.set(Math.min(x0, x1), y0, z0); scene.add(grp);
+function homeCurtain(a, b, y0, h, side, inset = 0) { // world points on a wall; drapes hang inset metres in front of it (side = +1 toward +z / +x)
+  const alongX = Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]), grp = new THREE.Group(); let L;
+  if (alongX) { L = Math.abs(b[0] - a[0]); grp.position.set(Math.min(a[0], b[0]), y0, a[1] + side * inset); }
+  else { L = Math.abs(b[1] - a[1]); grp.position.set(a[0] + side * inset, y0, Math.min(a[1], b[1])); grp.rotation.y = -PI / 2; side = -side; } // p420: side walls too
+  const half = L / 2 - .02; scene.add(grp);
   const rod = new THREE.Mesh(new THREE.CylinderGeometry(.016, .016, L + .2, 10), M.metalDark); rod.rotation.z = PI / 2; rod.position.set(L / 2, h + .04, 0); grp.add(rod);
   for (const x of [-.1, L + .1]) { const f = new THREE.Mesh(new THREE.SphereGeometry(.035, 12, 8), M.metalDark); f.position.set(x, h + .04, 0); grp.add(f); }
   const panels = [];
@@ -2592,7 +2597,7 @@ function buildLoftHome() {
   homeGroups.site = intoGroup(() => {
     flatPoly([[LX1 + 11.8, -22], [HOX + 30, -22], [HOX + 30, 22], [LX1 + 11.8, 22]], -.012, M.lawn);
     const pave = (x0, z0, x1, z1, m = M.paving, y = 0) => lbox(Math.abs(x1 - x0) || 1.6, .03, Math.abs(z1 - z0) || 1.6, m, (x0 + x1) / 2, y, (z0 + z1) / 2);
-    const [gx, gz] = HP(16.5, 0), [lx] = HP(-1, 0), [rx] = HP(31, 0);
+    const [gx, gz] = HP(16.5, HPF0), [lx] = HP(-1, 0), [rx] = HP(31, 0);
     pave(LX1 + .2, -2.75, HOX - 9.8, -2.75); pave(HOX - 10.6, -3.55, HOX - 10.6, gz + 1.6);
     lbox(rx - lx + 22, .02, 1.8, M.paving, (lx + rx) / 2, .005, gz + 1.25); // sidewalk
     lbox(rx - lx + 22, .015, 6.5, M.asphalt, (lx + rx) / 2, .001, gz + 5.4); // road
@@ -2602,25 +2607,39 @@ function buildLoftHome() {
     for (const x of [lx - 2.5, rx + 2.5]) { lbox(.12, 4.2, .12, M.metalDark, x, 0, gz + 2.05); lbox(.5, .08, .2, M.homeStrip, x, 4.2, gz + 1.85); }
     for (const [x, z] of [[LX1 + 4, -2], [LX1 + 10, -2], [HOX - 11.4, 1], [HOX - 11.4, 5]]) { lbox(.1, .55, .1, M.loftBlack, x, 0, z); lbox(.18, .1, .18, M.homeStrip, x, .55, z); }
     // inside the plot: open-space lawn, front strip, parking pavers, wash-area paving
-    flatPoly([HP(0, 0), HP(18.5, 0), HP(18.5, 3), HP(7.5, 3), HP(7.5, 17), HP(0, 17)], .006, std({ color: 0x5f8a45, roughness: 1 }));
-    { const [x, z] = HP(24.25, 8.5); lbox(11.5 * HK, .02, 17 * HK, M.paving, x, .004, z); }
+    flatPoly([HP(0, HPF0), HP(18.5, HPF0), HP(18.5, 3), HP(7.5, 3), HP(7.5, 17), HP(0, 17)], .006, std({ color: 0x5f8a45, roughness: 1 }));
+    { const [x, z] = HP(24.25, (HPF0 + 17) / 2); lbox(11.5 * HK, .02, (17 - HPF0) * HK, M.paving, x, .004, z); } // driveway + parking
+    { const [x0, z0] = HP(16.5, HPF0 + .4), [x1, z1] = HP(18.5, 3); lbox(1.1, .02, Math.abs(z1 - z0), M.paving, x0, .005, (z0 + z1) / 2); } // stepping path from the small gate
     { const [x, z] = HP(15, 48.5); lbox(30 * HK, .02, 3 * HK, M.paving, x, .004, z); }
     // plot walls: front (white with a stone panel and a planter), small gate, car gate; sides + back
-    homeWall([0, 0], [15, 0], 0, M.white, { th: .22, h: 1.35 });
-    { const [x, z] = HP(7.5, 0); lbox(13 * HK * .75, .9, .04, M.homeStone, x - .3, .3, z + .13); lbox(13 * HK * .6, .1, .3, M.walnut, x - .3, 1.2, z + .25); for (let i = 0; i < 9; i++) lbox(.22, .2, .22, M.canopy, x - 2 + i * .45, 1.3, z + .25); }
-    { const [x, z] = HP(16.5, 0); const g = XY(x, 0, z, 0); for (const s of [-1, 1]) g.box(.14, 1.8, .22, M.white, s * .64, 0, 0); }
-    homeDoorGate(HP(16.5, 0), 1.1, 1.7);
-    { const [x0, z0] = HP(15, 0), [x1] = HP(15.6, 0); loftWalls.push({ a: [x0, z0], b: [x1, z0], level: 0 }); }
-    { const [x0, z0] = HP(17.4, 0), [x1] = HP(18.5, 0); loftWalls.push({ a: [x0, z0], b: [x1, z0], level: 0 }); }
-    homeWall([0, 0], [0, 17], 0, M.white, { th: .22, h: 1.8 }); homeWall([30, 0], [30, 17], 0, M.white, { th: .22, h: 1.8 });
-    homeWall([0, 47], [0, 50], 0, M.white, { th: .22, h: 2.2 }); homeWall([30, 47], [30, 50], 0, M.white, { th: .22, h: 2.2 }); homeWall([0, 50], [30, 50], 0, M.white, { th: .22, h: 2.2 });
-    for (const [fx, fy] of [[2, 2], [5.5, 2], [2, 14], [5.5, 14.5], [12, 1.5], [14, 1.5]]) homePlant(HXF(fx, fy), 1.2);
-    for (const [fx, fy] of [[1.6, 8], [1.6, 11]]) tree(HXF(fx, fy), 3.2);
+    homeWall([0, HPF0], [15, HPF0], 0, M.white, { th: .22, h: 1.35 });
+    { const [x, z] = HP(7.5, HPF0); lbox(13 * HK * .75, .9, .04, M.homeStone, x - .3, .3, z + .13); lbox(13 * HK * .6, .1, .3, M.walnut, x - .3, 1.2, z + .25); for (let i = 0; i < 9; i++) lbox(.22, .2, .22, M.canopy, x - 2 + i * .45, 1.3, z + .25); }
+    { const [x, z] = HP(16.5, HPF0); const g = XY(x, 0, z, 0); for (const s of [-1, 1]) g.box(.14, 1.8, .22, M.white, s * .64, 0, 0); }
+    homeDoorGate(HP(16.5, HPF0), 1.1, 1.7);
+    { const [x0, z0] = HP(15, HPF0), [x1] = HP(15.6, HPF0); loftWalls.push({ a: [x0, z0], b: [x1, z0], level: 0 }); }
+    { const [x0, z0] = HP(17.4, HPF0), [x1] = HP(18.5, HPF0); loftWalls.push({ a: [x0, z0], b: [x1, z0], level: 0 }); }
+    homeWall([0, HPF0], [0, 17], 0, M.white, { th: .22, h: 1.8 }); homeWall([30, HPF0], [30, 17], 0, M.white, { th: .22, h: 1.8 });
+    homeWall([HBX0, 47], [0, 47], 0, M.white, { th: .22, h: 2.2 }); homeWall([30, 47], [HBX1, 47], 0, M.white, { th: .22, h: 2.2 }); // p420: wider back yard
+    homeWall([HBX0, 47], [HBX0, HPB], 0, M.white, { th: .22, h: 2.2 }); homeWall([HBX1, 47], [HBX1, HPB], 0, M.white, { th: .22, h: 2.2 }); homeWall([HBX0, HPB], [HBX1, HPB], 0, M.white, { th: .22, h: 2.2 });
+    for (const [fx, fy] of [[1.2, HPF0 + 1.2], [1.2, -5], [1.2, 1], [6.5, HPF0 + 1.2], [13.5, HPF0 + 1.2]]) homePlant(HXF(fx, fy), 1.2); // along the walls only (p420: the way stays clear)
+    for (const [fx, fy] of [[2, 8], [2, 13], [4, -8]]) tree(HXF(fx, fy), 3.2);
+    // p420: BACK YARD: pool with a deck, sun loungers, garden lawn, flower beds and trees
+    flatPoly([HP(HBX0, 47), HP(HBX1, 47), HP(HBX1, HPB), HP(HBX0, HPB)], .004, std({ color: 0x5f8a45, roughness: 1 }));
+    { const P0 = [5, 54, 21, 63], [cx, cz] = HP((P0[0] + P0[2]) / 2, (P0[1] + P0[3]) / 2), w = (P0[2] - P0[0]) * HK, dd = (P0[3] - P0[1]) * HK;
+      lbox(w + 2.4, .03, dd + 2.4, M.homeDeck, cx, .008, cz); // deck
+      lbox(w + .5, .1, dd + .5, M.white, cx, 0, cz); lbox(w, .02, dd, std({ color: 0x2f9fc4, roughness: .08, metalness: .1, emissive: 0x06303f, emissiveIntensity: .4 }), cx, .095, cz); // coping + water
+      for (const [a, b] of [[[P0[0], P0[1]], [P0[2], P0[1]]], [[P0[2], P0[1]], [P0[2], P0[3]]], [[P0[2], P0[3]], [P0[0], P0[3]]], [[P0[0], P0[3]], [P0[0], P0[1]]]]) loftWalls.push({ a: HP(...a), b: HP(...b), level: 0 }); // no walking on the water
+      const [lx0, lz0] = HP(P0[2] + 1.2, P0[1] + 1); lbox(.08, 1.0, .08, M.chrome, lx0, 0, lz0); // pool ladder rail
+      for (const fx of [8, 12, 16]) { const sb = HXF(fx, 66.6, 0, 0); loftObstacle(sb, .7, 1.9); sb.box(.7, .3, 1.9, M.white, 0, 0, 0, .04); sb.box(.66, .08, 1.3, M.homeLinen, 0, .3, .25); sb.at(0, .3, -.6).rot(-.6, 0, 0).box(.66, .08, .7, M.homeLinen, 0, 0, 0); }
+      homePlant(HXF(4, 52.5), 1.0); }
+    for (let i = 0; i < 20; i++) { const fx = HBX0 + 1.5 + i * 2.5; homePlant(HXF(fx, HPB - 1.2).scl(.8), .7); } // flower bed along the back wall
+    for (const [fx, fy] of [[26, 56], [27, 64], [2, 68], [24, 69]]) tree(HXF(fx, fy), 3.6);
+    { const bn = HXF(26, 60.5, 0, -PI / 2); bn.box(1.5, .45, .5, M.homeWood, 0, 0, 0, .02); }
     // the private grove all round (path, road and the plot stay clear)
     let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    const [px0, pz0] = HP(-3, 56), [px1, pz1] = HP(33, -14);
+    const [px0, pz0] = HP(HBX0 - 3, HPB + 4), [px1, pz1] = HP(HBX1 + 3, HPF0 - 2);
     for (let i = 0; i < 170; i++) {
-      const x = LX1 + 13 + r() * (HOX + 29 - LX1 - 13), z = -21 + r() * 42;
+      const x = LX1 + 13 + r() * (HOX + 29 - LX1 - 13), z = -37 + r() * 58;
       if (x > px0 - 1 && x < px1 + 1 && z > pz0 - 1 && z < pz1 + 1) continue; // plot + road
       if (Math.abs(z - (gz + 5.4)) < 4.6 || (Math.abs(x - HOME_CAR_SPOTS.office.x) < 3 && z > 3)) continue; // the road + the office car bay
       if (Math.abs(z + 2.75) < 2.4 && x < HOX - 9) continue; if (Math.abs(x - (HOX - 10.6)) < 2.2 && z > -4 && z < gz + 3) continue;
@@ -2628,7 +2647,7 @@ function buildLoftHome() {
     }
   });
   // ---------- martin's car (drives between the house parking and the bay by the office) + the sliding car gate
-  homeCarGate = intoGroup(() => homeGate([18.5, 0], [30, 0], 1.7));
+  homeCarGate = intoGroup(() => homeGate([18.5, HPF0], [30, HPF0], 1.7));
   homeCarG = intoGroup(() => homeCar(new Xf()));
   homeCarObs = { inverse: new THREE.Matrix4(), w: .95 + .13, d: 2.3 + .13, y: 0 }; loftFurniture[0].push(homeCarObs);
   loftTravelHit('home car', 0, .8, 0, 2.1, 1.7, 4.7); homeCarHit = loftTravelHits[loftTravelHits.length - 1]; // p419: click the car to drive
@@ -2638,10 +2657,10 @@ function buildLoftHome() {
     homeSlab(0, [[0, 17, 30, 47], [7.5, 3, 18.5, 17]], [], M.marble, M.white, .02);
     // outside walls
     homeWall([0, 47], [30, 47], 0, M.white, { ...E, doors: [{ at: 5, w: .95 }, { at: 17, w: 1.4, win: true }] });
-    homeWall([0, 17], [0, 47], 0, M.white, { ...E, doors: [{ at: 26, w: 1.6, win: true }, { at: 41, w: 1.2, win: true }] });
+    homeWall([0, 17], [0, 47], 0, M.white, { ...E, cur: 1, doors: [{ at: 30.5, w: 1.6, win: true }, { at: 41, w: 1.2, win: true }] }); // p420: window clear of the living TV
     homeWall([30, 17], [30, 47], 0, M.white, E);
-    homeWall([0, 17], [7.5, 17], 0, M.white, { ...E, doors: [{ at: 5.6, w: 1.3, win: true }] });
-    homeWall([7.5, 3], [7.5, 17], 0, M.white, { ...E, doors: [{ at: 10, w: 1.5, win: true }] });
+    homeWall([0, 17], [7.5, 17], 0, M.white, { ...E, cur: -1, doors: [{ at: 5.6, w: 1.3, win: true }] });
+    homeWall([7.5, 3], [7.5, 17], 0, M.white, { ...E, cur: 1, doors: [{ at: 10, w: 1.5, win: true }] });
     homeWall([7.5, 3], [18.5, 3], 0, M.homeStone, { ...E, doors: [{ at: 13, w: 2.4, win: true, sill: .6 }] });
     homeWall([18.5, 3], [18.5, 17], 0, M.white, E);
     homeWall([18.5, 17], [30, 17], 0, M.homeWood, { ...E, doors: [{ at: 21.5, w: 1.15, h: 2.4, mat: M.homeWood }] }); // main door from the parking
@@ -2684,44 +2703,44 @@ function buildLoftHome() {
   });
   // ---------- 1ST FLOOR (martin's master bedroom at the front)
   homeGroups.f1 = intoGroup(() => {
-    homeSlab(1, [[0, 4, 30, 50], [5, 0, 30, 4]], [[25, 19, 27.5, 34], [HOME_LIFT.x0, HOME_LIFT.y0, HOME_LIFT.x1, HOME_LIFT.y1]], M.oakFloor, M.white);
-    { const [x, z] = HP(15, 8.5); lbox(30 * HK, .02, 17 * HK, M.homeCeil, x, HFY[1] - .32, z); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const [lx, lz] = HP(4 + i * 7.5, 4 + j * 8); lbox(.14, .02, .14, M.homeStrip, lx, HFY[1] - .345, lz); } } // wood soffit + downlights
-    { const [x, z] = HP(17.5, 2); lbox(25 * HK, .02, 4 * HK, M.homeDeck, x, HFY[1] + .005, z); }
+    homeSlab(1, [[0, -4, 30, 50]], [[25, 19, 27.5, 34], [HOME_LIFT.x0, HOME_LIFT.y0, HOME_LIFT.x1, HOME_LIFT.y1]], M.oakFloor, M.white);
+    { const [x, z] = HP(15, 6.5); lbox(30 * HK, .02, 21 * HK, M.homeCeil, x, HFY[1] - .32, z); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const [lx, lz] = HP(4 + i * 7.5, 4 + j * 8); lbox(.14, .02, .14, M.homeStrip, lx, HFY[1] - .345, lz); } } // wood soffit + downlights
+    { const [x, z] = HP(15, 0); lbox(30 * HK, .02, 8 * HK, M.homeDeck, x, HFY[1] + .005, z); } // p420: one deep balcony, full width
     homeWall([0, 50], [30, 50], 1, M.white, { ...E, doors: [{ at: 6, w: 1.4, win: true }, { at: 17, w: 1.4, win: true }] });
-    homeWall([0, 4], [0, 50], 1, M.white, { ...E, doors: [{ at: 28, w: 1.6, win: true }] });
+    homeWall([0, 4], [0, 50], 1, M.white, { ...E, cur: 1, doors: [{ at: 28, w: 1.6, win: true }] });
     homeWall([30, 4], [30, 50], 1, M.white, E);
     homeWall([5, 4], [23, 4], 1, M.homeStone, { ...E, doors: [{ at: 9.5, w: 2.2, win: true, sill: .15, top: 2.6 }, { at: 14.5, w: 1.5, h: 2.5, open: true }, { at: 19.5, w: 2.2, win: true, sill: .15, top: 2.6 }] });
     homeWall([23, 4], [30, 4], 1, M.homeWood, E);
-    homeWall([0, 4], [5, 4], 1, M.white, { ...E, doors: [{ at: 2.5, w: 1.4, win: true, sill: .4, top: 3.0 }] }); homeSlats([0, 3.6], [5, 3.6], HFY[1], HFY[2] - HFY[1] - .3);
+    homeWall([0, 4], [5, 4], 1, M.white, { ...E, cur: -1, doors: [{ at: 2.5, w: 1.4, win: true, sill: .4, top: 3.0 }] });
     // balcony: glass rail, plants, white frame (fins + band)
-    homeRail([5, .3], [30, .3], 1); homeRail([30, .3], [30, 4], 1);
-    for (const fx of [9, 14.5, 20, 26]) homePlant(HXF(fx, 1.1, 1), 1.0);
-    { const [x0, z0] = HP(5, 0), [x1] = HP(30, 0); lbox(x1 - x0 + .5, .55, .35, M.white, (x0 + x1) / 2, HFY[1] - .35, z0 + .05); for (const x of [x0 - .1, x1 + .1]) lbox(.4, HFY[2] - .3, .5, M.white, x, 0, z0 + .1); }
+    homeRail([0, -3.7], [30, -3.7], 1); homeRail([.2, -3.7], [.2, 4], 1); homeRail([29.8, -3.7], [29.8, 4], 1);
+    for (const fx of [2, 9, 14.5, 20, 28]) homePlant(HXF(fx, -2.8, 1), 1.0); armchair(HXF(24, 0, 1, PI)); armchair(HXF(26.5, 0, 1, PI)); coffeeTable(HXF(25.25, -1.6, 1), true, .3);
+    { const [x0, z0] = HP(0, -4), [x1] = HP(30, -4); lbox(x1 - x0 + .5, .55, .35, M.white, (x0 + x1) / 2, HFY[1] - .35, z0 + .05); for (const x of [x0 - .1, x1 + .1]) lbox(.4, HFY[2] - .3, .5, M.white, x, 0, z0 + .1); }
     // master bedroom
     const MB = [5, 4, 23, 17];
     homeWall([5, 4], [5, 17], 1, M.loftWall); homeWall([5, 17], [23, 17], 1, M.loftWall, { doors: [{ at: 20.5, w: .95 }] });
     homeWall([23, 4], [23, 17], 1, M.loftWall, { doors: [{ at: 7, w: .95 }, { at: 13, w: .95 }] }); homeWall([23, 10], [30, 10], 1, M.loftWall); homeWall([23, 16], [30, 16], 1, M.loftWall); // hall behind it leads to the 2nd flight
     rug(HXF(12.5, 11.5, 1), 3.4, 2.8); homeBed(onWall(1, MB, 'N', .42, 1.05), 2.0, 0x55606a, 3);
     { const w = onWall(1, MB, 'N', .42, 1.05).world(0, 0, .85); homeBeds.martin = { x: w.x - .45, z: w.z, y: HFY[1] + .7, ry: 0, side: [w.x + 1.5, w.z - .5] }; } // martin's side of the king bed
-    homeNight(onWall(1, MB, 'N', .22, .25)); homeNight(onWall(1, MB, 'N', .62, .25)); homeWardrobe(onWall(1, MB, 'W', .55, .32), 2.4);
-    armchair(HXF(8.2, 6.2, 1, -.5)); coffeeTable(HXF(10, 6.4, 1), true, .3); homeTv(onWall(1, MB, 'E', .5, .25), 1.4); homePlant(HXF(22, 5, 1), 1.2);
+    homeNight(onWall(1, MB, 'N', .22, .25)); homeNight(onWall(1, MB, 'N', .62, .25)); homeWardrobe(onWall(1, MB, 'W', .7, .32), 1.8);
+    armchair(HXF(8.2, 6.2, 1, -.5)); coffeeTable(HXF(10, 6.4, 1), true, .3); homeTv(onWall(1, MB, 'W', .25, .25), 1.4); homePlant(HXF(22, 5, 1), 1.2); // p420: TV was over the dressing-room door
     homeWardrobe(onWall(1, [23, 10, 30, 16], 'E', .5, .32), 1.8); homeBathFix(1, [23, 4, 30, 10], 'E', true);
     armchair(HXF(2.5, 8, 1, 0)); homePlant(HXF(2.5, 14, 1), 1.1); // passage nook
     // family lounge (open to the skylight), lobby, store, landing
     const LNG = [0, 20, 19, 38];
-    rug(HXF(9.5, 29, 1), 3.4, 2.8); lSofa(HXF(9.5, 25, 1, PI), 3.0, 1.8, M.fabric, 1); coffeeTable(HXF(9.5, 29, 1), true, .45); homeTv(onWall(1, LNG, 'N', .5, .25), 2.0); armchair(HXF(3.5, 30, 1, PI / 2)); homePlant(HXF(1.2, 21, 1), 1.3); homePlant(HXF(18, 37, 1), 1.2);
-    homeWall([19, 35], [22.5, 35], 1, M.loftWall, { doors: [{ at: 20.75, w: .95 }] }); homeWall([19, 35], [19, 38], 1, M.loftWall); homeWall([22.5, 35], [22.5, 38], 1, M.loftWall); shelf(HXF(20.75, 37.4, 1, PI), 1.0, 2.0, .38);
+    rug(HXF(15, 29, 1), 3.4, 2.8); lSofa(HXF(15, 25, 1, PI), 3.0, 1.8, M.fabric, 1); coffeeTable(HXF(15, 29, 1), true, .45); homeTv(onWall(1, LNG, 'N', .79, .25), 2.0); armchair(HXF(3.5, 30, 1, PI / 2)); homePlant(HXF(1.2, 21, 1), 1.3); homePlant(HXF(21, 37, 1), 1.2);
+    // p420 (martin): the store box by the lift is gone
     homeRail([25, 19], [27.5, 19], 1); homeRail([25, 19], [25, 34], 1); homeWall([27.5, 19], [27.5, 34], 1, M.loftWall);
     // back guest bedroom + dressing + toilet
     const GB = [0, 38, 23, 50];
-    homeWall([0, 38], [24, 38], 1, M.loftWall, { doors: [{ at: 10, w: .95 }] }); homeWall([23, 38], [30, 38], 1, M.loftWall);
+    homeWall([0, 38], [23, 38], 1, M.loftWall, { doors: [{ at: 10, w: .95 }] }); homeWall([23, 38], [30, 38], 1, M.loftWall); // p420: store box gone, lounge TV moved off this door
     homeWall([23, 38], [23, 50], 1, M.loftWall, { doors: [{ at: 41, w: .95 }, { at: 47, w: .95 }] }); homeWall([23, 44], [30, 44], 1, M.loftWall);
     rug(HXF(11.5, 44, 1), 3, 2.4); homeBed(onWall(1, GB, 'N', .5, 1.05), 1.6, 0xb9aa94, 2); homeNight(onWall(1, GB, 'N', .3, .25)); homeNight(onWall(1, GB, 'N', .7, .25)); homeWardrobe(onWall(1, GB, 'W', .3, .32), 2.0); homeDesk(onWall(1, GB, 'W', .85, .4));
     homeWardrobe(onWall(1, [23, 38, 30, 44], 'E', .5, .32), 1.6); homeBathFix(1, [23, 44, 30, 50], 'E');
   });
   // ---------- 2ND FLOOR (hall, guest bedroom, terrace garden with pergola)
   homeGroups.f2 = intoGroup(() => {
-    homeSlab(2, [[0, 20, 30, 50]], [[27.5, 20, 30, 34], [7, 26, 13, 32], [HOME_LIFT.x0, HOME_LIFT.y0, HOME_LIFT.x1, HOME_LIFT.y1]], M.oakFloor, M.white);
+    homeSlab(2, [[0, 20, 30, 50]], [[27.5, 20, 30, 34], [HOME_LIFT.x0, HOME_LIFT.y0, HOME_LIFT.x1, HOME_LIFT.y1]], M.oakFloor, M.white);
     homeSlab(2, [[0, 0, 30, 20]], [], M.homeDeck, M.white);
     { const [x, z] = HP(15, 0); lbox(30 * HK + .2, .45, .3, M.white, x, HFY[2] - .3, z); }
     homeWall([0, 50], [30, 50], 2, M.white, { ...E, doors: [{ at: 6, w: 1.4, win: true }, { at: 17, w: 1.4, win: true }] });
@@ -2737,7 +2756,6 @@ function buildLoftHome() {
       for (const sx of [-1, 1]) pg.box(.12, .22, 4.8, M.homeWood, sx * 1.85, 2.6, 0); for (let i = 0; i < 12; i++) pg.box(4.2, .12, .08, M.homeWood, 0, 2.82, -2.2 + i * .4);
       const t = pg.at(0, 0, 0); loftObstacle(t, 1.6, .9); t.box(1.6, .05, .9, M.walnut, 0, .72, 0, .01); t.box(.1, .72, .1, M.metalDark, 0, 0, 0); for (const dx of [-.5, .5]) { officeChair(t.at(dx, 0, -.75, 0)); officeChair(t.at(dx, 0, .75, PI)); } }
     // hall around the skylight void
-    for (const [a, b] of [[[7, 26], [13, 26]], [[13, 26], [13, 32]], [[13, 32], [7, 32]], [[7, 32], [7, 26]]]) homeRail(a, b, 2);
     homeRail([27.5, 20], [27.5, 34], 2);
     sofa(HXF(4, 29, 2, PI / 2), 2.2, M.leather); homePlant(HXF(16, 22, 2), 1.3); homePlant(HXF(1.2, 36, 2), 1.2); shelf(HXF(17, 37.4, 2, PI), 1.6, 2.0, .38);
     // guest bedroom + dressing + toilet
@@ -2800,7 +2818,7 @@ function homeTick(dt) {
     if (homeGroups.f2) homeGroups.f2.visible = !(cut && me.floor < 2);
   }
 }
-function homeOutsidePlot(p) { const [fx, fy] = HPF(p.x, p.z); return !(fx > 0 && fx < 30 && fy > 0 && fy < 50); }
+function homeOutsidePlot(p) { const [fx, fy] = HPF(p.x, p.z); return !((fx > 0 && fx < 30 && fy > HPF0 && fy < 47) || (fx > HBX0 && fx < HBX1 && fy >= 47 && fy < HPB)); }
 function setHomeCurtains(closed) { homeCurtainsClosed = !!closed; try { localStorage.setItem('iba-home-curtains', closed ? 'closed' : 'open'); } catch (_) {} }
 // stairs: flight 1 = ground <-> 1st, flight 2 = 1st <-> 2nd; both rise toward the back of the house
 function startHomeStairs(from, up) {
@@ -2826,9 +2844,9 @@ function homeCarPark(at) {
 }
 function homeDriving() { return loftTrip?.kind === 'home drive' && !!loftTrip.steps[0]?.drive; }
 function homeDrivePath(to) {
-  const zr = 11.6, H = HOME_CAR_SPOTS.home, O = HOME_CAR_SPOTS.office, d = (x, z, rev) => ({ x, y: 0, z, drive: true, rev: !!rev });
-  if (to === 'office') return [d(H.x, 9.4), d(H.x - 2.6, zr), d(LX1 + 2, zr), d(O.x - 1, 9.8, true), d(O.x, O.z, true)];
-  return [d(O.x, 9.6), d(O.x + 2.6, zr), d(H.x + 4.6, zr), d(H.x + .6, 9.6, true), d(H.x, H.z, true)];
+  const zr = HROAD + 5.4 - 1.6, H = HOME_CAR_SPOTS.home, O = HOME_CAR_SPOTS.office, d = (x, z, rev) => ({ x, y: 0, z, drive: true, rev: !!rev });
+  if (to === 'office') return [d(H.x, HROAD + .6), d(H.x - 2.6, zr), d(LX1 + 2, zr), d(O.x - 1, O.z + 2.6, true), d(O.x, O.z, true)];
+  return [d(O.x, O.z + 2.6), d(O.x + 2.6, zr), d(H.x + 4.6, zr), d(H.x + .6, HROAD + .6, true), d(H.x, H.z, true)];
 }
 function startHomeDrive(to) {
   const from = currentLoftPosition();
@@ -2850,7 +2868,7 @@ function homeCarTick(dt) {
     homeCarG.position.set(loftPosition.x, 0, loftPosition.z); homeCarG.rotation.y = homeCarRy; if (homeCarHit) homeCarHit.position.set(loftPosition.x, .8, loftPosition.z);
   } else if (to?.alight && homeCarAt !== to.alight) homeCarPark(to.alight);
   if (homeCarGate) { // slides open while the car is near it
-    const gx = HOX + 9.25 * HK, gz = HOZ + 25 * HK, near = !!trip && Math.hypot(homeCarG.position.x - gx, homeCarG.position.z - gz) < 7.5;
+    const gx = HOX + 9.25 * HK, gz = HROAD, near = !!trip && Math.hypot(homeCarG.position.x - gx, homeCarG.position.z - gz) < 7.5;
     homeGateOpen = THREE.MathUtils.damp(homeGateOpen, near ? 1 : 0, 3, dt); homeCarGate.position.x = homeGateOpen * 11 * HK;
   }
 }

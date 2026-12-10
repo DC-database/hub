@@ -1,3 +1,12 @@
+18.0.0 patch 420 - 10-Dec-2026
+1. AI Office, My home (martin's walk-through fixes): bigger front yard (road and front wall 12 ft further out; front plants moved to the walls so the way is clear); big walled back yard (50 ft wide) with pool + deck, 3 sun loungers, lawn, trees, bench and flower bed.
+2. 1st-floor front balcony: one deep (8 ft) full-width balcony with glass rail and a sitting corner; the odd wood strip and slat screen removed.
+3. 2nd floor: no more open hole in the floor (skylight void closed). 1st floor: small store box by the lift removed.
+4. TVs no longer cover a window or door (living room window moved, master TV on the side wall, lounge TV + sofa moved off the guest-room door). Every window has curtains (side windows too).
+5. Car bay / drive path follow the new road position.
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, css/iba-office.css, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 419 - 10-Dec-2026
 1. AI Office, My home: click martin's car to get a "Drive home" / "Drive to the office" button (same as the Home menu).
 IRIS note: Loft office (new).
