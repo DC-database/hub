@@ -1,3 +1,9 @@
+18.0.0 patch 421 - 10-Dec-2026
+1. AI Office, My home: click a TV and IrwFlix plays on that TV's own screen (live page fitted to the screen). Buttons above it: Big screen, Source (irwflix.online / Tailscale), Turn off.
+2. martin's car is now a low red Italian-style sports car (glass cabin, rear wing, alloy wheels, yellow calipers; no brand badges).
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, css/iba-office.css, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 420 - 10-Dec-2026
 1. AI Office, My home (martin's walk-through fixes): bigger front yard (road and front wall 12 ft further out; front plants moved to the walls so the way is clear); big walled back yard (50 ft wide) with pool + deck, 3 sun loungers, lawn, trees, bench and flower bed.
 2. 1st-floor front balcony: one deep (8 ft) full-width balcony with glass rail and a sitting corner; the odd wood strip and slat screen removed.

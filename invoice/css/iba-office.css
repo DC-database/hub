@@ -1220,3 +1220,8 @@ dialog.iba-off-invedit{width:min(640px,calc(100% - 24px))}
 #iba-home-tv button.on { background: #c9a56a; color: #1b1712; }
 #iba-home-tv iframe { flex: 1; width: 100%; border: 0; background: #000; }
 #iba-home-tv .iba-tv-hint { margin: 0; padding: 6px 12px; font-size: 12px; color: #fbf4e8aa; background: #1b1712; }
+/* p421: a TV in the house playing on its own screen */
+.iba-home-tvlive { position: absolute; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
+.iba-home-tvlive iframe { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; border: 0; background: #000; transform-origin: 0 0; pointer-events: auto; }
+.iba-home-tvlive .iba-tvlive-bar { position: absolute; display: flex; gap: 6px; pointer-events: auto; }
+.iba-home-tvlive .iba-tvlive-bar button { padding: 4px 9px; border: 1px solid #c9a56a88; border-radius: 6px; background: #1b1712e6; color: #fbf4e8; font: 600 12px Manrope, Inter, sans-serif; cursor: pointer; }

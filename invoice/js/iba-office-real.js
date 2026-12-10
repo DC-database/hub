@@ -2575,11 +2575,29 @@ function homeBathFix(fl, r, wall, tub = false) { // vanity + mirror, WC, shower 
   const s = onWall(fl, r, wall, .85, tub ? .42 : .5);
   if (tub) { loftObstacle(s, .8, 1.6); s.box(.8, .55, 1.6, M.white, 0, 0, 0, .1); } else { s.box(.9, .03, .9, M.white, 0, 0, 0); s.box(.02, 2.0, .9, M.glass, -.46, 0, 0); s.box(.04, .04, .3, M.chrome, 0, 1.9, -.3); }
 }
-function homeCar(xf) { // a white saloon (martin's car)
-  const body = std({ color: 0xf2f3f4, roughness: .3, metalness: .4 });
-  xf.box(1.85, .55, 4.5, body, 0, .3, 0, .12); xf.box(1.6, .48, 2.3, body, 0, .85, -.15, .15); xf.box(1.62, .4, 2.0, M.tv, 0, .9, -.15, .1);
-  for (const sx of [-1, 1]) for (const sz of [-1.45, 1.45]) { const w = xf.at(sx * .88, .33, sz); w.rot(0, 0, PI / 2).cyl(.33, .33, .22, M.tv, 0, -.11, 0, 18); }
-  for (const sx of [-.6, .6]) { xf.box(.35, .08, .03, M.homeStrip, sx, .62, 2.26); xf.box(.35, .08, .03, std({ color: 0xaa1010, emissive: 0x550000 }), sx, .65, -2.26); }
+function homeCar(xf) { // p421 (martin): a low red Italian-style sports car (no badges), nose to +z
+  const red = new THREE.MeshPhysicalMaterial({ color: 0xc1100c, roughness: .22, metalness: .55, clearcoat: 1, clearcoatRoughness: .05 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x0b0f14, roughness: .05, metalness: .3, clearcoat: 1, transparent: true, opacity: .85 });
+  const black = std({ color: 0x0d0d0f, roughness: .5 }), rimM = std({ color: 0xcfd2d6, roughness: .25, metalness: .9 });
+  const side = (pts, width, mat, y = 0, bevel = .06) => { // a side profile (z, y) extruded across the car's width
+    const s = new THREE.Shape(); pts.forEach(([z, yy], k) => s[k ? 'lineTo' : 'moveTo'](z, yy));
+    const g = new THREE.ExtrudeGeometry(s, { depth: width - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * .8, bevelSegments: 3, curveSegments: 6 });
+    g.translate(0, y, -(width - 2 * bevel) / 2); g.rotateY(-PI / 2); xf.geo(g, mat);
+  };
+  side([[-2.22, .2], [-2.26, .5], [-2.18, .74], [-1.3, .8], [.95, .78], [1.9, .6], [2.24, .44], [2.22, .2]], 1.95, red); // low body
+  side([[-1.32, .76], [-.75, 1.04], [.05, 1.08], [.98, .76]], 1.66, glass, 0, .08); // the cabin: tinted glass all round
+  side([[-.62, 1.06], [-.55, 1.12], [.05, 1.15], [.12, 1.1]], 1.42, red, 0, .04); // red roof panel
+  xf.box(1.98, .1, 4.2, black, 0, .12, 0); // sill / undertray
+  for (const s of [-1, 1]) { xf.box(.04, .16, .55, black, s * .98, .45, -.35); xf.box(.12, .05, .14, black, s * .96, .88, .55); } // side intakes + mirrors
+  xf.box(1.5, .06, .3, black, 0, .82, -2.1); for (const s of [-.62, .62]) xf.box(.05, .12, .05, black, s, .72, -2.1); // rear wing
+  for (const s of [-.62, .62]) { xf.box(.42, .06, .04, M.homeStrip, s, .5, 2.22); xf.cyl(.07, .07, .03, std({ color: 0xc0100c, emissive: 0x800000, emissiveIntensity: 1 }), s, .62, -2.25, 16); }
+  for (const s of [-.25, .25]) xf.at(s, .3, -2.27).rot(PI / 2, 0, 0).cyl(.05, .05, .08, M.chrome, 0, 0, 0, 12); // exhausts
+  for (const sx of [-1, 1]) for (const sz of [-1.38, 1.4]) {
+    const w = xf.at(sx * .9, .34, sz).rot(0, 0, PI / 2);
+    w.cyl(.34, .34, .26, black, 0, -.13, 0, 28); w.cyl(.24, .24, .02, rimM, 0, sx > 0 ? -.15 : .13, 0, 24);
+    for (let k = 0; k < 5; k++) w.at(0, sx > 0 ? -.165 : .145, 0).rot(0, k * TAU / 5, 0).box(.04, .02, .4, rimM);
+    w.box(.1, .03, .12, std({ color: 0xf2c200 }), .12, sx > 0 ? -.12 : .09, .1); // brake caliper
+  }
 }
 function homeGate(f0, f1, h, slide = false) { // black slatted gate / screen (blocks walking)
   const a = HP(...f0), b = HP(...f1), alongX = Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1]), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -2802,7 +2820,7 @@ function homeDoorGate([x, z], w, h) {
 }
 function homeTick(dt) {
   if (!homeDoors.length && !homeCurtains.length) return;
-  homeCarTick(dt); homeSleepTick();
+  homeCarTick(dt); homeSleepTick(); homeTvTick();
   const me = currentLoftPosition();
   for (const d of homeDoors) {
     const near = !!me && Math.abs((me.y || 0) - d.y) < 1.2 && Math.hypot(me.x - d.x, me.z - d.z) < 1.6;
@@ -2890,9 +2908,43 @@ function homeSleepTick() {
 }
 // ---- p416 (martin): the house TVs play his own IrwFlix (https only: a plain http LAN address is blocked inside the https app)
 const HOME_TV_SOURCES = [['irwflix.online', 'https://irwflix.online/'], ['Tailscale', 'https://irwflix.tailbc4374.ts.net/']];
+const homeTvs = []; let homeTvOn = null, homeTvEl = null;
 function homeTv(xf, w) {
   tvUnit(xf, w); const c = xf.world(0, 1.0 + w * .28, -.12);
   loftTravelHit('home tv', c.x, c.y, c.z, w + .1, w * .56 + .1, w + .1); // click the screen to watch
+  const hw = (w - .06) / 2, hh = (w * .56 - .06) / 2, cy = 1.0 + w * .28, y = xf.world(0, 0, 0).y;
+  homeTvs.push({ hit: loftTravelHits[loftTravelHits.length - 1], fl: y > HFY[2] - .1 ? 2 : y > HFY[1] - .1 ? 1 : 0, corners: [[-hw, hh], [hw, hh], [hw, -hh], [-hw, -hh]].map(([x, yy]) => xf.world(x, cy + yy, -.113)) });
+}
+// p421 (martin): the video plays ON the TV screen (a live page laid exactly over the screen); Big screen only if you want
+function homeTvSrc() { let i = 0; try { i = Math.max(0, HOME_TV_SOURCES.findIndex(([n]) => n === localStorage.getItem('iba-home-tv-src'))); } catch (_) {} return i; }
+function homeTvPlay(hit) {
+  const tv = homeTvs.find((t) => t.hit === hit) || homeTvs[0];
+  if (!tv) return;
+  if (homeTvOn === tv) return; homeTvStop();
+  const host = canvas.parentElement; if (!host) return;
+  const el = document.createElement('div'); el.className = 'iba-home-tvlive';
+  el.innerHTML = '<iframe allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="no-referrer"></iframe><div class="iba-tvlive-bar"><button type="button" data-k="big">Big screen</button><button type="button" data-k="src"></button><button type="button" data-k="stop">Turn off</button></div>';
+  const frame = el.querySelector('iframe'), src = el.querySelector('[data-k="src"]');
+  const load = (i) => { frame.src = HOME_TV_SOURCES[i][1]; src.textContent = 'Source: ' + HOME_TV_SOURCES[i][0]; try { localStorage.setItem('iba-home-tv-src', HOME_TV_SOURCES[i][0]); } catch (_) {} };
+  el.querySelector('[data-k="big"]').onclick = () => { homeTvStop(); openHomeTv(); };
+  el.querySelector('[data-k="stop"]').onclick = () => homeTvStop();
+  src.onclick = () => load((homeTvSrc() + 1) % HOME_TV_SOURCES.length);
+  load(homeTvSrc()); host.appendChild(el); homeTvEl = el; homeTvOn = tv; homeTvTick();
+}
+function homeTvStop() { if (homeTvEl) { const f = homeTvEl.querySelector('iframe'); if (f) f.src = 'about:blank'; homeTvEl.remove(); } homeTvEl = null; homeTvOn = null; }
+const HTV_W = 1280, HTV_H = 720, _htv = new THREE.Vector3();
+function homeTvTick() {
+  if (!homeTvEl || !homeTvOn) return;
+  const frame = homeTvEl.firstChild, bar = homeTvEl.lastChild, w = canvas.clientWidth, h = canvas.clientHeight, g = homeGroups['f' + homeTvOn.fl];
+  const q = []; let ok = !g || g.visible;
+  for (const c of homeTvOn.corners) { _htv.copy(c).project(camera); if (_htv.z > 1 || _htv.z < -1) ok = false; q.push([(_htv.x + 1) / 2 * w, (1 - _htv.y) / 2 * h]); }
+  if (ok) { const xs = q.map((p) => p[0]), ys = q.map((p) => p[1]); if (Math.max(...xs) < 0 || Math.min(...xs) > w || Math.max(...ys) < 0 || Math.min(...ys) > h || Math.max(...xs) - Math.min(...xs) < 24) ok = false; }
+  frame.style.visibility = ok ? 'visible' : 'hidden'; bar.style.visibility = ok ? 'visible' : 'hidden';
+  if (!ok) return;
+  const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q, dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2, sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3, den = dx1 * dy2 - dx2 * dy1 || 1e-9;
+  const G = (sx * dy2 - dx2 * sy) / den, H = (dx1 * sy - sx * dy1) / den, a = x1 - x0 + G * x1, b = x3 - x0 + H * x3, d = y1 - y0 + G * y1, e = y3 - y0 + H * y3;
+  frame.style.transform = `matrix3d(${a / HTV_W},${d / HTV_W},0,${G / HTV_W},${b / HTV_H},${e / HTV_H},0,${H / HTV_H},0,0,1,0,${x0},${y0},0,1)`; // the page mapped onto the screen corners
+  bar.style.left = Math.min(x0, x3) + 'px'; bar.style.top = Math.max(0, Math.min(y0, y1) - 34) + 'px';
 }
 function openHomeTv() {
   const office = document.getElementById('iba-office');
@@ -5401,7 +5453,7 @@ function onPick(e, wheel = false) {
   if (u.arcade && !wheel) { openLoftArcade(u.arcade); return true; }
   if (u.loftTravel && !wheel) {
     if (u.loftTravel === 'private lift') openPrivateLift();
-    else if (u.loftTravel === 'home tv') openHomeTv(); // p416
+    else if (u.loftTravel === 'home tv') homeTvPlay(h.object); // p421: plays on that TV
     else if (u.loftTravel === 'home car') { if (!loftTrip) { const to = homeCarAt === 'home' ? 'office' : 'home'; showFixtureActions([to === 'home' ? 'Drive home' : 'Drive to the office'], (label) => { if (label !== 'Cancel') startHomeDrive(to); }); } } // p419
     else startLoftTrip(u.loftTravel);
     return true;
