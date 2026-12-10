@@ -4681,6 +4681,7 @@ function buildIrwinComputer(xf, fallback) {
     model.position.multiplyScalar(scale).addScaledVector(new THREE.Vector3(center.x, bounds.min.y, center.z), -scale);
     model.position.y += .766;
     model.traverse(object => { if (object.isMesh) object.castShadow = true; });
+    try { deskHoloUpgrade(model, group); } catch (e) { console.warn('IBA Office: desk holograms stay still', e); } // p414
     const hit = new THREE.Mesh(new THREE.BoxGeometry(size.x * scale + .02, size.y * scale, size.z * scale + .04), new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.set(0, .766 + size.y * scale / 2, 0);
     hit.userData.monitorOwner = 'IRWIN';
@@ -4696,6 +4697,116 @@ function buildIrwinComputer(xf, fallback) {
     deskMonitorHits.push(hit);
   }, undefined, error => console.warn('Irwin desk computer could not load', error));
 }
+// ---------------------------------------------------------------- p414 (martin): desk hologram screens come alive
+// The HUD panels that float over Irwin's desk computer were still pictures. Now they are bigger (about 1.45x, spread
+// out round the desk) and they work like a busy PC: a scan line runs down each one, the light flickers a little, a
+// short glitch now and then, and a live layer drawn on a small canvas per panel: spinning rings, scrolling graphs,
+// bouncing bars, a ticking clock, a bot activity log and the real tray numbers (Under Review, For Approval, With
+// Accounts, CEO approval, people and bots in). The numbers come from the office state already loaded (no Firebase
+// reads). The live layer is drawn into the panel's own material (no extra draw calls) and only redraws while the
+// camera is near the desk: 2 panels a frame, so each one runs at about 10 frames a second.
+const DESK_HOLO = { panels: [], T: { value: 0 }, at: null, next: 0 };
+const DESK_HOLO_KINDS = ['main', 'rings', 'graph', 'log', 'bars', 'people', 'rings', 'graph', 'sys', 'bars', 'rings'];
+function deskHoloUpgrade(model, group) {
+  const S = 1.45, anchor = new THREE.Vector3(0, .79, -.1), holo = new THREE.Group();
+  model.updateMatrixWorld(true);
+  const list = [];
+  model.traverse((o) => { if (o.isMesh && o.material && o.material.transparent && o.material.map && o.geometry.attributes.position.count === 4) list.push(o); });
+  const size = (o) => new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()).x;
+  // the big ones (wider than 25 cm) are the screens; the small round ones on the desk (the globe) only get the scan / flicker
+  const screens = list.filter((o) => size(o) > .25).sort((a, b) => size(b) - size(a));
+  list.forEach((o, i) => {
+    holo.attach(o); o.position.sub(anchor); o.castShadow = false; // light does not cast shadows
+    const img = o.material.map.image, k = screens.indexOf(o), kind = k < 0 ? null : DESK_HOLO_KINDS[k % DESK_HOLO_KINDS.length];
+    let c = null, t = null;
+    if (kind) { c = document.createElement('canvas'); c.width = 400; c.height = Math.max(120, Math.round(400 * ((img && img.height) || 1) / ((img && img.width) || 2))); t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }
+    const m = o.material = o.material.clone(), seed = { value: i * .37 + .11 }, over = { value: t || o.material.map }, has = { value: t ? 1 : 0 };
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, { uHoloT: DESK_HOLO.T, uHoloSeed: seed, uHoloOver: over, uHoloHas: has });
+      sh.fragmentShader = 'uniform float uHoloT; uniform float uHoloSeed; uniform sampler2D uHoloOver; uniform float uHoloHas;\n' + sh.fragmentShader
+        .replace('#include <map_fragment>', `
+          vec2 hUv = vMapUv;
+          float hG = step(.965, fract(sin(floor(uHoloT * 7.0) * 12.9898 + uHoloSeed * 78.233) * 43758.5453));
+          hUv.x += hG * .012 * sin(hUv.y * 95.0 + uHoloT * 60.0);
+          vec4 sampledDiffuseColor = texture2D(map, hUv);
+          diffuseColor *= sampledDiffuseColor;
+          float hFlick = .9 + .1 * sin(uHoloT * 21.0 + uHoloSeed * 9.0) * sin(uHoloT * 6.3 + uHoloSeed * 3.0);
+          float hScan = smoothstep(.03, .0, abs(fract(hUv.y - uHoloT * .16 + uHoloSeed) - .5));
+          float hLines = .92 + .08 * sin(hUv.y * 620.0 - uHoloT * 8.0);
+          vec4 hOv = uHoloHas > .5 ? texture2D(uHoloOver, vMapUv) : vec4(0.0);
+          float hHide = 1.0 - hOv.a * .7; // the live cards dim the picture under them so they read clearly
+          diffuseColor.rgb *= hFlick * hLines * hHide;
+          diffuseColor.a = clamp(max(diffuseColor.a * (.9 + hScan * .25), hOv.a * .92), 0.0, 1.0);
+          vec3 hGlow = sampledDiffuseColor.rgb * .28 * hFlick * hHide + vec3(.30, .92, 1.0) * hScan * .14 + hOv.rgb * hOv.a * 1.25;`)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += hGlow;');
+    };
+    m.customProgramCacheKey = () => 'desk-holo-p414';
+    if (c) DESK_HOLO.panels.push({ kind, c, x: c.getContext('2d'), t, seed: i * 1.7, hist: Array.from({ length: 48 }, (_, j) => .5 + .3 * Math.sin(j * .4 + i)), log: [] });
+  });
+  holo.position.copy(anchor); holo.scale.setScalar(S);
+  group.add(holo);
+  DESK_HOLO.at = holo;
+}
+function deskHoloNumbers() {
+  let n = [], cabs = [];
+  try { n = (G && G.counts) || []; cabs = (G && G.cabs) || []; } catch (_) {}
+  const cab = (id) => { const i = cabs.findIndex((c) => c.id === id); return i >= 0 ? (+n[i] || 0) : 0; };
+  let ppl = 0, bots = 0; try { (G.people || []).forEach((p) => { if (p.hidden) return; if (p.human) ppl++; else bots++; }); } catch (_) {}
+  return { tray: cab('tray'), appr: cab('me'), acc: cab('acc'), md: cab('md'), bot: cab('bot'), rec: cab('rec'), ppl, bots, all: n.reduce((a, b) => a + (+b || 0), 0) };
+}
+function deskHoloDraw(p, t, N) {
+  const { x: h, c } = p, W = c.width, H = c.height, C = '#7ff4ff', D = 'rgba(127,244,255,', s = p.seed;
+  h.clearRect(0, 0, W, H); h.lineCap = 'round';
+  const card = (x, y, w, hh) => { h.fillStyle = 'rgba(2,14,22,.72)'; h.fillRect(x, y, w, hh); h.strokeStyle = D + '.75)'; h.lineWidth = 1.5; h.strokeRect(x + .5, y + .5, w - 1, hh - 1); h.fillStyle = C; h.fillRect(x, y, 10, 2); h.fillRect(x + w - 10, y + hh - 2, 10, 2); };
+  const rings = (cx, cy, r, sp) => {
+    for (let k = 0; k < 3; k++) { const rr = r * (1 - k * .24), a0 = t * sp * (k % 2 ? -1.3 : 1) * (1 + k * .4) + s; h.strokeStyle = D + (.95 - k * .2) + ')'; h.lineWidth = 3 - k * .6;
+      for (let q = 0; q < 3; q++) { h.beginPath(); h.arc(cx, cy, rr, a0 + q * TAU / 3, a0 + q * TAU / 3 + TAU / 5); h.stroke(); } }
+    h.strokeStyle = D + '.35)'; h.lineWidth = 1; h.beginPath(); h.arc(cx, cy, r * 1.08, 0, TAU); h.stroke();
+    const sw = t * 2.2 + s, g = h.createConicGradient ? h.createConicGradient(sw - .9, cx, cy) : null;
+    if (g) { g.addColorStop(0, D + '0)'); g.addColorStop(.14, D + '.32)'); g.addColorStop(.15, D + '0)'); h.fillStyle = g; h.beginPath(); h.arc(cx, cy, r * .5, 0, TAU); h.fill(); }
+    h.fillStyle = C; h.beginPath(); h.arc(cx + Math.cos(sw) * r * .5, cy + Math.sin(sw) * r * .5, 3, 0, TAU); h.fill();
+  };
+  const tickHist = () => { if (Math.floor(t * 6) !== p.lastStep) { p.lastStep = Math.floor(t * 6); p.hist.shift(); const last = p.hist[p.hist.length - 1]; p.hist.push(Math.max(.08, Math.min(.95, last + (Math.sin(t * 1.3 + s) * .5 + (Math.random() - .5)) * .18))); } };
+  const graph = (x, y, w, hh, label) => { card(x, y, w, hh); tickHist(); h.strokeStyle = D + '.18)'; h.lineWidth = 1;
+    for (let gx = 0; gx < 8; gx++) { const xx = x + ((gx * w / 8 - (t * 30) % (w / 8)) + w) % w; h.beginPath(); h.moveTo(xx, y + 4); h.lineTo(xx, y + hh - 4); h.stroke(); }
+    h.beginPath(); p.hist.forEach((v, j) => { const xx = x + 6 + j * (w - 12) / (p.hist.length - 1), yy = y + hh - 8 - v * (hh - 26); j ? h.lineTo(xx, yy) : h.moveTo(xx, yy); }); h.strokeStyle = C; h.lineWidth = 2.2; h.stroke();
+    h.lineTo(x + w - 6, y + hh - 6); h.lineTo(x + 6, y + hh - 6); h.closePath(); h.fillStyle = D + '.16)'; h.fill();
+    h.fillStyle = C; h.font = '700 13px Inter, sans-serif'; h.fillText(label, x + 8, y + 16); };
+  const bars = (x, y, w, hh) => { card(x, y, w, hh); const nB = 14, bw = (w - 16) / nB;
+    for (let b = 0; b < nB; b++) { const v = .2 + .75 * Math.abs(Math.sin(t * (1.6 + b * .23) + b * 1.7 + s)); h.fillStyle = b % 4 === 0 ? 'rgba(255,210,122,.9)' : D + '.85)'; h.fillRect(x + 8 + b * bw, y + hh - 6 - v * (hh - 14), bw * .65, v * (hh - 14)); } };
+  const big = (txt, x, y, px, col) => { h.fillStyle = col || '#d8fbff'; h.font = `800 ${px}px Inter, sans-serif`; h.fillText(txt, x, y); };
+  const lab = (txt, x, y) => { h.fillStyle = D + '.85)'; h.font = '600 12px Inter, sans-serif'; h.fillText(txt, x, y); };
+  const now = new Date(), hh2 = (v) => String(v).padStart(2, '0');
+  const clock = `${hh2(now.getHours() % 12 || 12)}:${hh2(now.getMinutes())}:${hh2(now.getSeconds())}`;
+  if (p.kind === 'main') {
+    card(W - 168, 8, 160, 70); big(clock, W - 158, 46, 30); lab(now.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' }).toUpperCase() + (now.getHours() < 12 ? ' · AM' : ' · PM'), W - 158, 68);
+    const cells = [['REVIEW', N.tray], ['APPROVAL', N.appr], ['ACCOUNTS', N.acc], ['CEO', N.md]], cw = (W - 24) / 4, y0 = H - 62;
+    cells.forEach(([k, v], j) => { card(8 + j * cw, y0, cw - 6, 54); big(String(v), 16 + j * cw, y0 + 32, 24, j === 1 && v ? '#ffd27a' : null); lab(k, 16 + j * cw, y0 + 48); });
+    rings(W * .5, (H - 62) * .55, Math.min(W, H) * .2, 1);
+  } else if (p.kind === 'rings') { rings(W * .5, H * .5, Math.min(W, H) * .36, .9); big(String(N.all), W * .5 - (String(N.all).length * 8), H * .5 + 9, 26); lab('IN THE CABINETS', W * .5 - 52, H * .5 + 28); }
+  else if (p.kind === 'graph') graph(8, H * .42, W - 16, H * .54, 'INVOICE FLOW · LIVE');
+  else if (p.kind === 'bars') { bars(8, H * .5, W * .55, H * .46); card(W * .6 + 4, H * .5, W * .4 - 12, H * .46); big(clock.slice(0, 5), W * .6 + 14, H * .5 + 40, 30); lab('DOHA', W * .6 + 14, H * .5 + 58); }
+  else if (p.kind === 'people') { card(8, 8, W * .48, H - 16); big(String(N.ppl), 22, 56, 40, '#7fe3a8'); lab('PEOPLE IN', 22, 76); big(String(N.bots), 22, 124, 40, '#ffd27a'); lab('BOTS ON DUTY', 22, 144); rings(W * .75, H * .5, Math.min(W * .22, H * .4), 1.2); }
+  else if (p.kind === 'sys') { const pc = (a) => Math.round(30 + 60 * Math.abs(Math.sin(t * a + s))); card(8, 8, W - 16, H - 16);
+    [['CPU', pc(.7)], ['NET', pc(1.1)], ['DISK', pc(.35)], ['SYNC', pc(.5)]].forEach(([k, v], j) => { const y = 24 + j * (H - 40) / 4; lab(k, 18, y + 10); h.strokeStyle = D + '.3)'; h.strokeRect(70, y, W - 150, 12); h.fillStyle = C; h.fillRect(71, y + 1, (W - 152) * v / 100, 10); big(v + '%', W - 72, y + 12, 14); }); }
+  else if (p.kind === 'log') {
+    const step = Math.floor(t / 1.6);
+    if (step !== p.logStep) { p.logStep = step; const lines = [`RINA  › reception ${N.rec} new`, `SAMI  › sorting ${N.tray} under review`, `RAFI  › print queue checked`, `ANA   › refresh · ${N.all} records`, `IRIS  › ${N.appr} waiting for approval`, `SYNC  › cabinets up to date`, `ACC   › ${N.acc} with Accounts`];
+      p.log.push(`${hh2(now.getHours())}:${hh2(now.getMinutes())}:${hh2(now.getSeconds())}  ${lines[step % lines.length]}`); if (p.log.length > 7) p.log.shift(); }
+    card(8, 8, W - 16, H - 16); h.font = '600 13px Consolas, monospace'; const lh = (H - 30) / 7;
+    p.log.forEach((ln, j) => { h.fillStyle = j === p.log.length - 1 ? '#d8fbff' : D + (.35 + j * .08) + ')'; h.fillText(ln, 18, 26 + j * lh); });
+    if (Math.floor(t * 2) % 2) { h.fillStyle = C; h.fillRect(18, 26 + Math.min(6, p.log.length) * lh - 11, 8, 13); }
+  }
+  p.t.needsUpdate = true;
+}
+function deskHoloTick(t, cam) {
+  DESK_HOLO.T.value = t;
+  const H = DESK_HOLO; if (!H.at || !H.panels.length) return;
+  H.at.getWorldPosition(_deskHoloV); if (!H.at.visible || cam.position.distanceTo(_deskHoloV) > 16) return;
+  if (!H.N || t > H.nAt) { H.N = deskHoloNumbers(); H.nAt = t + 2; }
+  for (let k = 0; k < 2; k++) { const p = H.panels[H.next++ % H.panels.length]; try { deskHoloDraw(p, t, H.N); } catch (e) { H.panels.length = 0; console.warn('IBA Office: desk hologram stopped', e); return; } }
+}
+const _deskHoloV = new THREE.Vector3();
 function buildIrwinOfficeRobot(xf) {
   const targetScene = scene;
   new GLTFLoader().load('models/office-robot-display.glb', ({ scene: model }) => {
@@ -5396,6 +5507,7 @@ function frame(t, state) {
   irisRotor.rotation.set(Math.sin(tAcc * .26) * .18, tAcc * .24, .12);
   irisParticles.rotation.set(tAcc * .16, -tAcc * .38, .22);
   if (!LOFT) stepIrwinDisplays(tAcc);
+  deskHoloTick(tAcc, camera); // p414
   for (let i = 0; i < people.length; i++) { const p = people[i]; if (p.pose !== 'walk' && p.pose !== 'stand' && p.root.visible && ((Math.floor(tAcc * 10) + i) % 3 === 0)) pose(p, p.pose, tAcc * .6 + i * 1.7); }
   if (robot) stepInformationRobot(tAcc);
   overviewKeepMeInView(manual);
