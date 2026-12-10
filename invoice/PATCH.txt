@@ -1,3 +1,9 @@
+18.0.0 patch 425 - 10-Dec-2026
+1. AI Office: new Find me button (next to Home) and the C key: the camera flies back to your own character from wherever it is, keeping your viewing angle (in the office and at home).
+2. My home: when you zoom in on the house, the floors above you (and the roof) hide much earlier, so on the ground floor you always see your character and the room instead of the 1st floor.
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 424 - 10-Dec-2026
 1. AI Office, My home court: you now see and hear every shot. A basket shows a big +2 (green, BASKET!) or +3 (orange, THREE POINTER!) in the middle of the screen with your total, plus a swish sound; a miss shows MISS with a dull thud. The Basketball panel shows whether you stand in the 2-point zone (green) or the 3-point zone (red, outside the arc) and your points and baskets/shots.
 IRIS note: Loft office (new).

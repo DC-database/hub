@@ -2836,7 +2836,7 @@ function homeTick(dt) {
   for (const c of homeCurtains) { c.k = THREE.MathUtils.damp(c.k, homeCurtainsClosed ? 0 : 1, 3, dt); if (Math.abs(c.k - c.drawn) > .002) homeCurtainShape(c); }
   if (homeLiftCab) { if (loftTrip?.kind === 'home lift' && loftPosition) homeLiftY = loftPosition.y; homeLiftCab.position.y = homeLiftY; }
   if (homeGroups.roof) {
-    const distance = camera.position.distanceTo(controls.target), inside = homeArea(me) && !homeOutsidePlot(me), cut = inside && !walkingView && distance < 45;
+    const distance = camera.position.distanceTo(controls.target), inside = homeArea(me) && !homeOutsidePlot(me), cut = inside && !walkingView && distance < 62; // p425: same distance as the roof, so zoomed in you always see into your floor
     homeGroups.roof.visible = walkingView || distance > 62;
     if (homeGroups.f1) homeGroups.f1.visible = !(cut && me.floor < 1);
     if (homeGroups.f2) homeGroups.f2.visible = !(cut && me.floor < 2);
@@ -4173,6 +4173,16 @@ function goView(key) {
   controls.minDistance = v.near ? 3 : 6; loftRoomFocus = !!v.near; // p362: the inside-the-office view sits closer than the usual zoom limit
   fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: V(...v.t), c1: V(...v.c), k: 0 };
 }
+function focusOnMe() {
+  const p = currentLoftPosition(); if (!p) return;
+  if (walkingView) { snapWalkingView = true; return; }
+  const dir = camera.position.clone().sub(controls.target); if (dir.lengthSq() < .01) dir.set(0, 1, 1);
+  dir.normalize(); if (dir.y < .5) { dir.y = .5; dir.normalize(); }
+  const t = V(p.x, (p.y || 0) + 1, p.z), dist = homeArea(p) ? 16 : 18;
+  loftRoomFocus = false; myRoomBack = null; controls.minDistance = 6; lastView = '';
+  fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: t, c1: t.clone().addScaledVector(dir, dist), k: 0 };
+}
+document.addEventListener('keydown', (e) => { if ((e.key === 'c' || e.key === 'C') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !e.target?.closest?.('input,textarea,select,[contenteditable]') && !document.querySelector('dialog[open]') && canvas.isConnected) focusOnMe(); });
 function defaultView() { if (LOFT) { const ox = innerWidth > 1000 ? 4 : 0; return innerHeight > innerWidth * 1.1 ? { t: [0, 1, 0], c: [0, 34, 26] } : { t: [ox, 1, 0], c: [ox + 12, 34, 38] }; } const portrait = innerHeight > innerWidth * 1.1; const ox = innerWidth > 1000 ? 7.5 : 0; /* p180: side panel is on the right */ return portrait ? { t: [0, 0, 2], c: [0, 96, 54] } : { t: [ox, 0, 1.6], c: [ox, 62, 54] }; }
 function followMyAvatar(dt) {
   const me = (G.people || []).find((person) => person.me);
@@ -5793,6 +5803,13 @@ function buildZoom(host) {
     home.title = 'My home: walk there, curtains, bots at home';
     home.onclick = () => { home.blur(); openHomeMenu(); };
     z.append(home);
+  }
+  if (LOFT) { // p425 (martin): Find me (or the C key): camera back to your own character, wherever you are
+    const me = document.createElement('button');
+    me.type = 'button'; me.className = 'iba-real-camera-mode'; me.textContent = 'Find me';
+    me.title = 'Centre the camera on your character (C)';
+    me.onclick = () => { me.blur(); focusOnMe(); };
+    z.append(me);
   }
   host.appendChild(z);
   touchWalkingPad = document.createElement('div');
