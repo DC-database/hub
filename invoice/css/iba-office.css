@@ -1243,3 +1243,18 @@ dialog.iba-off-invedit{width:min(640px,calc(100% - 24px))}
 .iba-home-pop.p2 b { color: #5dff8f; } .iba-home-pop.p3 b, .iba-home-pop.p3 span { color: #ff9a3d; }
 .iba-home-pop.miss b { font-size: 48px; color: #ddd; opacity: .8; } .iba-home-pop.miss { animation-duration: .9s; }
 @keyframes ibaHomePop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.6); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); } 30% { transform: translate(-50%, -50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -70%) scale(1); } }
+/* p428 (martin): phone = game layout. Joystick under the left thumb, action buttons on the right, view menu folded */
+#iba-office .iba-real-touch .iba-real-walk-pad { display: none !important; }
+#iba-office .iba-real-stick { position: absolute; left: 18px; bottom: calc(var(--iba-cmd-gap, 0px) + 18px); width: 124px; height: 124px; border-radius: 50%; background: radial-gradient(circle, #ffffff14 0 55%, #ffffff26 56%); border: 2px solid #ffffff59; box-shadow: 0 6px 22px #0006; z-index: 7; touch-action: none; user-select: none; -webkit-user-select: none; }
+#iba-office .iba-real-stick i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: #f4f1ecd9; box-shadow: 0 3px 10px #0007; pointer-events: none; }
+#iba-office .iba-real-acts { position: absolute; right: 14px; bottom: calc(var(--iba-cmd-gap, 0px) + 18px); z-index: 7; display: grid; grid-template-columns: repeat(2, auto); gap: 8px; justify-items: end; align-items: end; }
+#iba-office .iba-real-acts button { min-width: 58px; height: 46px; padding: 0 12px; border-radius: 23px; border: 1px solid #ffffff4d; background: #14202cd9; color: #f4f1ec; font: 700 13px Manrope, Inter, sans-serif; box-shadow: 0 4px 14px #0006; touch-action: manipulation; }
+#iba-office .iba-real-acts button.big { grid-column: 1 / -1; width: 76px; height: 76px; border-radius: 50%; font-size: 16px; background: #c9a56aee; color: #1b1712; }
+#iba-office .iba-real-zoom.iba-real-zoom-folded:not(.open) { display: none !important; }
+#iba-office .iba-real-zoom.iba-real-zoom-folded.open { position: absolute !important; top: auto !important; left: auto !important; right: 14px !important; bottom: calc(var(--iba-cmd-gap, 0px) + 200px) !important; max-width: min(78vw, 420px); display: flex !important; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 8px; border-radius: 12px; background: #0d151ee6; z-index: 8; }
+@media (any-pointer: coarse) { .iba-home-shoot { bottom: 230px; } }
+/* p428: TV buttons in a small bar above the command area, only near the TV */
+.iba-home-tvctl { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2147483000; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid #c9a56a88; border-radius: 10px; background: #1b1712e6; color: #fbf4e8; font: 600 12px Manrope, Inter, sans-serif; }
+.iba-home-tvctl[hidden] { display: none; }
+.iba-home-tvctl b { color: #ff8a3d; margin-right: 4px; }
+.iba-home-tvctl button { padding: 6px 10px; border: 1px solid #c9a56a88; border-radius: 6px; background: #2a1a10; color: #fbf4e8; font: inherit; cursor: pointer; }

@@ -6597,14 +6597,16 @@ async function open() {
   if (window.ibaOffice3DInit) { try { window.ibaOffice3DInit(window.ibaOffice3DState()); } catch (e) { console.error('Office 3D could not start', e); log('The 3D office could not start. Check that WebGL is available and the Three.js library loaded.'); } }
   if (!running) { running = true; last = 0; raf = requestAnimationFrame(loop); }
   timers.push(setInterval(idleTick, 3000), setInterval(paintSum, 5000));
-  if (!setLoaded) loadSet().then(() => paintBots(true));
+  if (!setLoaded && !window.ibaOfficeViewOnly?.()) loadSet().then(() => paintBots(true)); // p428: no bot settings read on a phone
   if (!cfg) { await loadCfg(); log('Office opened.'); }
   await loadPresence(true); try { ocPills(); ocWatchPublic(); } catch (_) {}
   liveStart(); // p250
   timers.push(setInterval(() => { if (!document.hidden) loadPresence(false); }, 60000));
   cam = camTarget();
+  if (window.ibaOfficeViewOnly?.()) { if (!viewOnlyTold) { viewOnlyTold = true; log('Phone: walk-around view only. Records, bots and automation stay on the desktop (no downloads here).'); } return; } // p428 (martin)
   if (!loadedAt || Date.now() - loadedAt > 120000) await loadData(); botsReport();
 }
+let viewOnlyTold = false;
 function close() {
   if (invoiceTaskWindow?.open) invoiceTaskWindow.close();
   returnFromInvoiceMonitor();

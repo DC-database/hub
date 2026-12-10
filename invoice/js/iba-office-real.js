@@ -45,6 +45,7 @@ const rnd = (() => { let s = 1234567; return () => (s = (s * 16807) % 2147483647
 
 /* ---------- renderer ---------- */
 const canvas = document.createElement('canvas'); canvas.className = 'iba-real-canvas'; // p180
+const TOUCH = !!window.matchMedia?.('(pointer: coarse)').matches; // p428: phone / tablet = game-style controls, bigger tap areas
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, quality === 'performance' ? 1 : 2));
 renderer.toneMapping = THREE.AgXToneMapping;
@@ -3072,28 +3073,33 @@ function homeTvPlay(hit) {
   if (homeTvOn === tv) return; homeTvStop();
   const host = canvas.parentElement; if (!host) return;
   const el = document.createElement('div'); el.className = 'iba-home-tvlive';
-  el.innerHTML = '<iframe allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="no-referrer"></iframe><div class="iba-tvlive-bar"><button type="button" data-k="big">Big screen</button><button type="button" data-k="src"></button><button type="button" data-k="stop">Turn off</button></div>';
+  el.innerHTML = '<iframe allow="autoplay; encrypted-media" referrerpolicy="no-referrer"></iframe><div class="iba-tvlive-bar"><button type="button" data-k="big">Big screen</button><button type="button" data-k="src"></button><button type="button" data-k="stop">Turn off</button></div>';
   const frame = el.querySelector('iframe'), src = el.querySelector('[data-k="src"]');
   const load = (i) => { frame.src = HOME_TV_SOURCES[i][1]; src.textContent = 'Source: ' + HOME_TV_SOURCES[i][0]; try { localStorage.setItem('iba-home-tv-src', HOME_TV_SOURCES[i][0]); } catch (_) {} };
   el.querySelector('[data-k="big"]').onclick = () => { homeTvStop(); openHomeTv(); };
   el.querySelector('[data-k="stop"]').onclick = () => homeTvStop();
   src.onclick = () => load((homeTvSrc() + 1) % HOME_TV_SOURCES.length);
-  load(homeTvSrc()); host.appendChild(el); homeTvEl = el; homeTvOn = tv; homeTvTick();
+  load(homeTvSrc()); host.appendChild(el); homeTvEl = el; homeTvOn = tv;
+  const bar = el.querySelector('.iba-tvlive-bar'); bar.className = 'iba-home-tvctl'; bar.insertAdjacentHTML('afterbegin', '<b>TV</b>'); document.body.appendChild(bar); homeTvBar = bar; // p428: controls under the screen, never over the picture
+  homeTvTick();
 }
-function homeTvStop() { if (homeTvEl) { const f = homeTvEl.querySelector('iframe'); if (f) f.src = 'about:blank'; homeTvEl.remove(); } homeTvEl = null; homeTvOn = null; }
+let homeTvBar = null;
+function homeTvStop() { if (homeTvEl) { const f = homeTvEl.querySelector('iframe'); if (f) f.src = 'about:blank'; homeTvEl.remove(); } homeTvBar?.remove(); homeTvBar = null; homeTvEl = null; homeTvOn = null; }
 const HTV_W = 1280, HTV_H = 720, _htv = new THREE.Vector3();
 function homeTvTick() {
   if (!homeTvEl || !homeTvOn) return;
-  const frame = homeTvEl.firstChild, bar = homeTvEl.lastChild, w = canvas.clientWidth, h = canvas.clientHeight, g = homeGroups['f' + homeTvOn.fl];
+  const frame = homeTvEl.firstChild, w = canvas.clientWidth, h = canvas.clientHeight, g = homeGroups['f' + homeTvOn.fl];
   const q = []; let ok = !g || g.visible;
   for (const c of homeTvOn.corners) { _htv.copy(c).project(camera); if (_htv.z > 1 || _htv.z < -1) ok = false; q.push([(_htv.x + 1) / 2 * w, (1 - _htv.y) / 2 * h]); }
   if (ok) { const xs = q.map((p) => p[0]), ys = q.map((p) => p[1]); if (Math.max(...xs) < 0 || Math.min(...xs) > w || Math.max(...ys) < 0 || Math.min(...ys) > h || Math.max(...xs) - Math.min(...xs) < 24) ok = false; }
-  frame.style.visibility = ok ? 'visible' : 'hidden'; bar.style.visibility = ok ? 'visible' : 'hidden';
+  frame.style.visibility = ok ? 'visible' : 'hidden';
+  if (homeTvBar) { const me = currentLoftPosition(), c = homeTvOn.corners[0], near = !!me && Math.abs((me.y || 0) - c.y + 1.3) < 2.2 && Math.hypot(me.x - c.x, me.z - c.z) < 8; homeTvBar.hidden = !near; // p428: only when you are near the TV
+    const cmd = document.querySelector('#iba-office .iba-off-cmd'), r = cmd?.getBoundingClientRect(); homeTvBar.style.bottom = (r && r.height ? innerHeight - r.top + 8 : 24) + 'px'; }
   if (!ok) return;
   const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q, dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2, sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3, den = dx1 * dy2 - dx2 * dy1 || 1e-9;
   const G = (sx * dy2 - dx2 * sy) / den, H = (dx1 * sy - sx * dy1) / den, a = x1 - x0 + G * x1, b = x3 - x0 + H * x3, d = y1 - y0 + G * y1, e = y3 - y0 + H * y3;
   frame.style.transform = `matrix3d(${a / HTV_W},${d / HTV_W},0,${G / HTV_W},${b / HTV_H},${e / HTV_H},0,${H / HTV_H},0,0,1,0,${x0},${y0},0,1)`; // the page mapped onto the screen corners
-  bar.style.left = Math.min(x0, x3) + 'px'; bar.style.top = Math.max(0, Math.min(y0, y1) - 34) + 'px';
+  // p428: the TV buttons live in their own bar above the command area (homeTvBar)
 }
 function openHomeTv() {
   const office = document.getElementById('iba-office');
@@ -4175,12 +4181,12 @@ function goView(key) {
   controls.minDistance = v.near ? 3 : 6; loftRoomFocus = !!v.near; // p362: the inside-the-office view sits closer than the usual zoom limit
   fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: V(...v.t), c1: V(...v.c), k: 0 };
 }
-function focusOnMe() {
+function focusOnMe(far) {
   const p = currentLoftPosition(); if (!p) return;
-  if (walkingView) { snapWalkingView = true; return; }
+  if (walkingView && !far) { snapWalkingView = true; return; }
   const dir = camera.position.clone().sub(controls.target); if (dir.lengthSq() < .01) dir.set(0, 1, 1);
   dir.normalize(); if (dir.y < .5) { dir.y = .5; dir.normalize(); }
-  const t = V(p.x, (p.y || 0) + 1, p.z), dist = homeArea(p) ? 16 : 18;
+  const t = V(p.x, (p.y || 0) + 1, p.z), dist = far || (homeArea(p) ? 16 : 18);
   loftRoomFocus = false; myRoomBack = null; controls.minDistance = 6; // p426: no lastView reset (that made the app fly back to the office)
   fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: t, c1: t.clone().addScaledVector(dir, dist), k: 0 };
 }
@@ -4507,7 +4513,8 @@ function showFixtureActions(actions, onSelect) {
 }
 function buildInteractionHits() {
   for (const target of interactionTargets) {
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(target.width, target.height, target.depth),
+    const k = TOUCH ? 1.3 : 1; // p428: easier to tap furniture on a phone
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(target.width * k, target.height * k, target.depth * k),
       new THREE.MeshBasicMaterial({ visible: false }));
     hit.matrixAutoUpdate = false;
     hit.matrix.copy(target.xf.m).multiply(new THREE.Matrix4().makeTranslation(0, target.height / 2, 0));
@@ -4669,8 +4676,9 @@ function stepClickWalk(dt) {
   if (clickWalk.bumps && path.length) clickWalk.bumps = Math.max(0, clickWalk.bumps - .02); // free walking again
   return true;
 }
+const stick = { on: false, x: 0, y: 0 }; // p428: phone joystick (left thumb), -1..1
 function stepWalkingKeys(dt) {
-  if (!queuedWalkingKey && !walkingKeys.size) return false;
+  if (!queuedWalkingKey && !walkingKeys.size && !stick.on) return false;
   if (!canUseWalkingKeys(document.activeElement)) { clearWalkingKeys(); return false; }
   if (!walkingView) for (const k of walkingKeys) if (!OVERVIEW_WALK_KEYS.has(k)) walkingKeys.delete(k); // arrows held from Walking-in
   const me = myRealAvatar(), avatar = me && ACT.get(me)?.p.root;
@@ -4678,8 +4686,9 @@ function stepWalkingKeys(dt) {
   const keys = new Set(walkingKeys);
   if (queuedWalkingKey) keys.add(queuedWalkingKey);
   queuedWalkingKey = null;
-  const forward = Number(keys.has('w') || keys.has('arrowup')) - Number(keys.has('s') || keys.has('arrowdown'));
-  const left = Number(keys.has('a') || keys.has('arrowleft')) - Number(keys.has('d') || keys.has('arrowright'));
+  let forward = Number(keys.has('w') || keys.has('arrowup')) - Number(keys.has('s') || keys.has('arrowdown'));
+  let left = Number(keys.has('a') || keys.has('arrowleft')) - Number(keys.has('d') || keys.has('arrowright'));
+  if (stick.on && Math.hypot(stick.x, stick.y) > .18) { forward = -stick.y; left = -stick.x; }
   if (!forward && !left) return false;
   clickWalk = null;
   interaction = null;
@@ -4690,7 +4699,7 @@ function stepWalkingKeys(dt) {
   } else { // Overview: W = away from the camera (up the screen), A/D = screen left/right
     angle = Math.atan2(controls.target.x - camera.position.x, controls.target.z - camera.position.z) + Math.atan2(left, forward);
   }
-  const distance = 2.6 * dt;
+  const distance = 2.6 * dt * (stick.on ? Math.min(1, Math.max(.35, Math.hypot(stick.x, stick.y))) : 1);
   const dx = Math.sin(angle) * distance, dz = Math.cos(angle) * distance;
   if (LOFT) {
     if (loftTrip && loftTrip.kind !== 'walk') return false;
@@ -5590,6 +5599,22 @@ function selectRealPerson(name, event) {
   const badge = event?.currentTarget?.getBoundingClientRect();
   window.ibaOffice3DSelectPerson?.(name, badge && badge.left + badge.width / 2, badge && badge.top + badge.height / 2);
 }
+function fixtureMenu(target) {
+  if (target.kind === 'print') { window.ibaOfficeOpenStaffPrint?.(); return; }
+  const n = target.kind === 'seat' ? slotCount(target) : 1; // p426 (martin): pick your place on a sofa (left / middle / right)
+  const SLOT_LABELS = { 2: ['Sit on the right', 'Sit on the left'], 3: ['Sit on the right', 'Sit in the middle', 'Sit on the left'], 4: ['Sit on the right corner', 'Sit right of the middle', 'Sit left of the middle', 'Sit on the left corner'] };
+  showFixtureActions(SLOT_LABELS[n] || fixtureActions[target.kind], label => {
+    const want = SLOT_LABELS[n] ? SLOT_LABELS[n].indexOf(label) : -1;
+    startClickWalk(null, { ...target, action: SLOT_LABELS[n] ? 'Sit here' : label, slotWant: want >= 0 ? want : null });
+  });
+}
+// p428: Use (phone button): the nearest thing you can use or sit on, within a few steps on your floor
+function useNearest() {
+  const p = currentLoftPosition(); if (!p) return;
+  let best = null, bd = 2.6;
+  for (const t of interactionTargets) { const w = t.xf.world(0, 0, 0); if (Math.abs(w.y - (p.y || 0)) > .9) continue; const d = Math.hypot(w.x - p.x, w.z - p.z) - Math.max(t.width, t.depth) / 2; if (d < bd) { bd = d; best = t; } }
+  if (best) fixtureMenu(best); else window.ibaOfficeLog?.('Nothing to use here. Walk up to a sofa, chair, toilet or fridge first.');
+}
 function onPick(e, wheel = false) {
   const hits = hitsAt(e);
   const ownMonitor = !wheel && hits.find(({ object }) => ownsMonitor(object.userData));
@@ -5599,21 +5624,11 @@ function onPick(e, wheel = false) {
     if (hit && !wheel) selectRealFurniture(movable.find((item) => item.group === hit.object.parent));
     return true;
   }
-  if (!wheel && h?.object.userData.person === myRealAvatar()?.name && h?.object.userData.person) return true;
+  if (!wheel && h?.object.userData.person === myRealAvatar()?.name && h?.object.userData.person) return false; // p428: a tap on yourself (seated) = walk there, not nothing
   if (!wheel) {
     const fixture = pick.intersectObjects(interactionHits, false)[0];
     const firstHit = !h || (!h.object.userData.monitorOwner && fixture?.distance < h.distance);
-    if (fixture && firstHit) {
-      const target = fixture.object.userData.interaction;
-      if (target.kind === 'print') { window.ibaOfficeOpenStaffPrint?.(); return true; }
-      const n = target.kind === 'seat' ? slotCount(target) : 1; // p426 (martin): pick your place on a sofa (left / middle / right)
-      const SLOT_LABELS = { 2: ['Sit on the right', 'Sit on the left'], 3: ['Sit on the right', 'Sit in the middle', 'Sit on the left'], 4: ['Sit on the right corner', 'Sit right of the middle', 'Sit left of the middle', 'Sit on the left corner'] };
-      showFixtureActions(SLOT_LABELS[n] || fixtureActions[target.kind], label => {
-        const want = SLOT_LABELS[n] ? SLOT_LABELS[n].indexOf(label) : -1;
-        startClickWalk(null, { ...target, action: SLOT_LABELS[n] ? 'Sit here' : label, slotWant: want >= 0 ? want : null });
-      });
-      return true;
-    }
+    if (fixture && firstHit) { fixtureMenu(fixture.object.userData.interaction); return true; }
   }
   if (!h) return false; const u = h.object.userData;
   if (u.arcade && !wheel) { openLoftArcade(u.arcade); return true; }
@@ -5702,7 +5717,7 @@ canvas.addEventListener('pointerup', (e) => {
   // A short tap sets a destination. Room labels and Overview still control the camera.
   const r = canvas.getBoundingClientRect(); pick.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera); const pt = new THREE.Vector3();
   if (pick.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), LOFT ? -loftStops[currentLoftPosition()?.floor || 0].y : 0), pt)) {
-    if (((Math.abs(pt.x) < BX && Math.abs(pt.z) < BZ) || (LOFT && loftOwner() && inHomeBox(HOME_YARD, pt.x, pt.z))) && startClickWalk(pt)) showFloorMarker(e);
+    if (((Math.abs(pt.x) < BX && Math.abs(pt.z) < BZ) || (LOFT && loftOwner() && inHomeBox(HOME_YARD, pt.x, pt.z))) && startClickWalk(pt)) { showFloorMarker(e); showDestRing(pt); }
   } });
 canvas.addEventListener('pointerleave', () => canvas.classList.remove('iba-real-floor-hover'));
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -5753,7 +5768,7 @@ function buildZoom(host) {
   overviewButton = document.createElement('button'); overviewButton.type = 'button';
   overviewButton.className = 'iba-real-camera-mode'; overviewButton.textContent = 'Overview';
   overviewButton.setAttribute('aria-pressed', 'true');
-  overviewButton.addEventListener('click', () => goView('all'));
+  overviewButton.addEventListener('click', () => { if (LOFT && currentLoftPosition()) { if (walkingView) setWalkingView(false); focusOnMe(28); } else goView('all'); }); // p428: overview around you, not a fixed area
   walkingButton = document.createElement('button'); walkingButton.type = 'button';
   walkingButton.className = 'iba-real-camera-mode'; walkingButton.textContent = 'Walking-in';
   walkingButton.title = 'Use WASD or the on-screen arrows to walk. Drag the floor to look around.'; walkingButton.setAttribute('aria-pressed', 'false');
@@ -5842,6 +5857,31 @@ function buildZoom(host) {
     touchWalkingPad.append(button);
   }
   host.append(touchWalkingPad);
+  if (TOUCH) buildPhoneControls(host, z);
+}
+// p428 (martin): phone = game layout. Joystick under the left thumb, action buttons on the right, the view menu folded
+// into one button. Both sit just above the command bar, in portrait and landscape.
+function buildPhoneControls(host, zoomBar) {
+  host.classList.add('iba-real-touch'); zoomBar.classList.add('iba-real-zoom-folded');
+  const st = document.createElement('div'); st.className = 'iba-real-stick'; st.innerHTML = '<i></i>'; st.setAttribute('aria-label', 'Walk (joystick)');
+  const knob = st.firstChild; let sid = null;
+  const move = (e) => { const r = st.getBoundingClientRect(), R0 = r.width / 2; let x = (e.clientX - r.left - R0) / R0, y = (e.clientY - r.top - R0) / R0; const L = Math.hypot(x, y); if (L > 1) { x /= L; y /= L; } stick.x = x; stick.y = y; knob.style.transform = `translate(${x * R0 * .55}px, ${y * R0 * .55}px)`; };
+  st.addEventListener('pointerdown', (e) => { e.preventDefault(); sid = e.pointerId; st.setPointerCapture(e.pointerId); stick.on = true; move(e); });
+  st.addEventListener('pointermove', (e) => { if (e.pointerId === sid) move(e); });
+  const end = (e) => { if (e.pointerId !== sid) return; sid = null; stick.on = false; stick.x = stick.y = 0; knob.style.transform = ''; };
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) st.addEventListener(t, end);
+  const acts = document.createElement('div'); acts.className = 'iba-real-acts';
+  const add = (label, fn, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (cls) b.className = cls; b.onclick = () => { b.blur(); fn(b); }; acts.append(b); return b; };
+  add('Use', () => useNearest(), 'big');
+  add('Find me', () => focusOnMe());
+  if (LOFT && loftOwner()) add('Home', () => openHomeMenu());
+  add('Walk-in', (b) => { const on = walkingView; if (on) { setWalkingView(false); focusOnMe(28); } else { const me = (G.people || []).find((x) => x.me); if (me && ACT.get(me)?.p.root.visible) setWalkingView(true); } b.textContent = on ? 'Walk-in' : 'Overview'; });
+  add('☰', () => zoomBar.classList.toggle('open'));
+  host.append(st, acts);
+  // keep them above the command bar (its height changes with the keyboard and the orientation)
+  const place = () => { if (!host.isConnected) return; const cmd = document.querySelector('#iba-office .iba-off-cmd'), hr = host.getBoundingClientRect(), cr = cmd && !cmd.hidden ? cmd.getBoundingClientRect() : null;
+    const gap = cr && cr.height && cr.top < hr.bottom ? hr.bottom - cr.top : 0; host.style.setProperty('--iba-cmd-gap', Math.max(0, gap) + 'px'); };
+  place(); const timer = setInterval(() => { if (!host.isConnected) clearInterval(timer); else place(); }, 700); addEventListener('resize', place);
 }
 function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); composer && composer.setSize(w, h); }
 let composer = null, gtao = null; let tAcc = 0, last = 0, FPS = 0;
@@ -5910,18 +5950,27 @@ function updateLoftCutaway(floor) {
 }
 // p400: in Overview the camera stays still while W/A/S/D walk you, until you reach the screen edge; then it slides along.
 const overviewLastMe = new THREE.Vector3(), overviewNdc = new THREE.Vector3(); let overviewHadMe = false;
-function overviewKeepMeInView(moved) {
-  const avatar = !walkingView && moved && !fly && ACT.get(myRealAvatar())?.p.root;
+// p428 (martin): the overview always goes with your character (walking, click-walk, stairs, lift, driving): no fixed area
+function overviewKeepMeInView() {
+  const avatar = !walkingView && !fly && !loftRoomFocus && ACT.get(myRealAvatar())?.p.root;
   if (!avatar?.visible) { overviewHadMe = false; return; }
-  const p = avatar.position;
+  const p = LOFT && loftPosition ? loftPosition : avatar.position;
   if (overviewHadMe) {
-    overviewNdc.copy(p).project(camera);
-    if (Math.abs(overviewNdc.x) > .72 || Math.abs(overviewNdc.y) > .7) {
-      const dx = p.x - overviewLastMe.x, dz = p.z - overviewLastMe.z;
-      controls.target.x += dx; controls.target.z += dz; camera.position.x += dx; camera.position.z += dz;
-    }
+    const dx = p.x - overviewLastMe.x, dy = (p.y || 0) - overviewLastMe.y, dz = p.z - overviewLastMe.z;
+    if (Math.abs(dx) + Math.abs(dz) < 6 && Math.abs(dy) < 6 && (dx || dz || dy)) { controls.target.x += dx; controls.target.y += dy; controls.target.z += dz; camera.position.x += dx; camera.position.y += dy; camera.position.z += dz; }
   }
-  overviewLastMe.copy(p); overviewHadMe = true;
+  overviewLastMe.set(p.x, p.y || 0, p.z); overviewHadMe = true;
+}
+let destRing = null;
+function showDestRing(pt) {
+  if (!destRing) { destRing = new THREE.Mesh(new THREE.RingGeometry(.28, .4, 32), new THREE.MeshBasicMaterial({ color: 0x5ee0ff, transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide })); destRing.rotation.x = -PI / 2; destRing.renderOrder = 5; scene.add(destRing); }
+  destRing.position.set(pt.x, (LOFT ? (currentLoftPosition()?.y || 0) : 0) + .03, pt.z); destRing.visible = true; destRing.userData.t = tAcc;
+}
+function destRingTick() {
+  if (!destRing?.visible) return;
+  const walking = LOFT ? loftTrip?.kind === 'walk' : !!clickWalk;
+  if (!walking && tAcc - destRing.userData.t > .4) { destRing.visible = false; return; }
+  const k = 1 + Math.sin(tAcc * 6) * .12; destRing.scale.set(k, k, k);
 }
 function frame(t, state) {
   if (quality === 'performance' && last && t - last < 30) return;
@@ -5993,7 +6042,7 @@ function frame(t, state) {
   deskHoloTick(tAcc, camera); // p414
   for (let i = 0; i < people.length; i++) { const p = people[i]; if (p.pose !== 'walk' && p.pose !== 'stand' && p.root.visible && ((Math.floor(tAcc * 10) + i) % 3 === 0)) pose(p, p.pose, tAcc * .6 + i * 1.7); }
   if (robot) stepInformationRobot(tAcc);
-  overviewKeepMeInView(manual);
+  overviewKeepMeInView(); destRingTick();
   if (walkingView) followMyAvatar(dt);
   else if (loftTrip?.privateCamera) {
     const { x, y, z } = loftPosition, { eye, target } = loftTrip.privateCamera;

@@ -1,3 +1,12 @@
+18.0.0 patch 428 - 10-Dec-2026
+1. AI Office on the phone, game layout: a joystick under your left thumb (push further = walk faster) and action buttons on the right: Use (sit on / use the nearest thing), Find me, Home, Walk-in / Overview, and the menu (all the view buttons folded into one). Both sit just above the command bar, in portrait and landscape. The old arrow pad at the top is gone.
+2. The Overview now always moves with your character (walking, tap-to-walk, stairs, lift, car): no fixed area. The Overview button centres the overview on you.
+3. Walk here: tapping the floor while you sit now stands you up and walks you there (a tap on your own body no longer blocks it). A glowing ring marks where you are going until you arrive. Furniture is easier to tap on a phone (bigger tap area).
+4. House TV: the video can no longer jump to full screen. It plays on the TV itself; Turn off / Big screen / Source sit in a small TV bar just above the command area, shown only while you are near the TV.
+5. Phone = view only: on a phone the office does not download records, bot settings or run any bot or background work. The desktop (office PC) does all of that.
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office-real.js, js/iba-office.js, js/iba-office-boot.js, css/iba-office.css, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 427 - 10-Dec-2026
 1. FIX AI Office, My home: the house was not drawn in patch 426 (only doors and curtains showed). A line of the new sofa code was hidden behind a comment, so the house stopped building at the first sofa. The house, its sofas and the place picker work again.
 IRIS note: none (fix only).

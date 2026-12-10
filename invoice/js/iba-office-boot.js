@@ -8,7 +8,7 @@
    the buttons they already have, search and chat. No bots, no setup, no extra Firebase reads. */
 (function () {
     'use strict';
-    var V = '18.0.0-p427', loading = null;
+    var V = '18.0.0-p428', loading = null;
     window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'iba_office', name: 'IBA Office (guest)', group: 'Office',
         desc: 'Who sees the Office menu. They get their own desk only: their tasks and transfers, the buttons they already have, INV / SRV in the side panel. No bots.', built: 'Only the Super Admin' },
         // p176: who may type "PO report N" / "Vendor report X" in the office (no rule = CEO, COO, Managing Director, Finance by Position)
@@ -175,7 +175,9 @@
     window.ibaOfficeWorkHours = officeHours;
     function officePc() { try { return !!(window.ibaSessionLock && window.ibaSessionLock.isPrimary && window.ibaSessionLock.isPrimary()); } catch (_) { return false; } }
     // p395: and the download fail-safe (js/iba-dl-guard.js) has not paused background reads today
-    window.ibaOfficeAutomationAllowed = function () { return isSuper() && officePc() && officeHours() && (!window.ibaDlMeter || window.ibaDlMeter.backgroundOk()); };
+    // p428 (martin): a phone is for walking around the world only: no bots, no automation, no record downloads there
+    window.ibaOfficeViewOnly = function () { try { return !!(window.matchMedia && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820); } catch (_) { return false; } };
+    window.ibaOfficeAutomationAllowed = function () { return isSuper() && officePc() && officeHours() && !window.ibaOfficeViewOnly() && (!window.ibaDlMeter || window.ibaDlMeter.backgroundOk()); };
     function runBackground() {
         if (!isSuper() || backgroundBusy || Date.now() < backgroundAt || !window.ibaReceptionBatch) return;
         if (!window.ibaOfficeAutomationAllowed()) return;
