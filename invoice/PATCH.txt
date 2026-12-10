@@ -1,3 +1,8 @@
+18.0.0 patch 413 - 10-Dec-2026
+1. AI Office: the outside window tint is now a dark bronze film like real office window tinting. It darkens the view through the glass instead of washing it out (patch 411's grey tint looked blurry / hazy). By day it is darker and reflects the outside; in the evening it gets lighter so the lit inside shows.
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 412 - 10-Dec-2026
 1. FIX SRV Releases: some invoices jumped straight to With Accounts or never showed in Sami's scan list. Cause: an invoice that was marked With Accounts before (SRV name or NIL saved) and pulled back for CEO Approval kept that OLD SRV name / NIL. Now Space / F / S always make a fresh SRV name (today's date). If that name is already used (a PDF in DC Files\SRV, or another invoice waiting in SRV Releases, e.g. two summary notes of one vendor on one day) -2, -3 ... is added. NIL only when you press the NIL button. Invoices that already moved are not changed: pull them back if they still need the signed SRV.
 IRIS note: SRV Releases.
