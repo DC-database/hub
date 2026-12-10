@@ -2918,12 +2918,28 @@ function homeShootUi(on) {
   if (homeShootEl) return;
   const host = document.body; // p423: fixed on top of everything (it was hidden inside the 3D view)
   const el = document.createElement('div'); el.className = 'iba-home-shoot';
-  el.innerHTML = '<b>Basketball</b><span data-s></span><div class="bar"><i></i><em></em></div><button type="button">Hold to shoot (F / Space)</button>';
+  el.innerHTML = '<b>Basketball</b><span data-z></span><span data-s></span><div class="bar"><i></i><em></em></div><button type="button">Hold to shoot (F / Space)</button>';
   const b = el.querySelector('button'), down = (e) => { e.preventDefault(); if (!homeShootHold) { homeShootHold = 1; homeShootPow = 0; } }, up = () => { if (homeShootHold) homeShoot(); };
   b.addEventListener('pointerdown', (e) => { b.setPointerCapture?.(e.pointerId); down(e); }); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
   host.appendChild(el); homeShootEl = el; homeShootScore();
 }
 function homeShootScore() { homeShootEl?.querySelector('[data-s]') && (homeShootEl.querySelector('[data-s]').textContent = homeScore.pts + ' pts · ' + homeScore.made + '/' + homeScore.shots); }
+// p424 (martin): you SEE and HEAR a basket: big +2 / +3 in the middle of the screen, a swish, and the score on the panel
+let homeAudio = null;
+function homeSwish(made) {
+  try {
+    homeAudio ||= new (window.AudioContext || window.webkitAudioContext)(); const a = homeAudio, t = a.currentTime;
+    if (made) { const n = a.createBufferSource(), buf = a.createBuffer(1, a.sampleRate * .35, a.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2); n.buffer = buf; const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2600; const g = a.createGain(); g.gain.value = .5; n.connect(f).connect(g).connect(a.destination); n.start(t);
+      for (const [fr, dt] of [[660, .18], [880, .3]]) { const o = a.createOscillator(), og = a.createGain(); o.frequency.value = fr; og.gain.setValueAtTime(.12, t + dt); og.gain.exponentialRampToValueAtTime(.001, t + dt + .25); o.connect(og).connect(a.destination); o.start(t + dt); o.stop(t + dt + .3); } }
+    else { const o = a.createOscillator(), og = a.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(70, t + .25); og.gain.setValueAtTime(.18, t); og.gain.exponentialRampToValueAtTime(.001, t + .3); o.connect(og).connect(a.destination); o.start(t); o.stop(t + .32); }
+  } catch (_) {}
+}
+function homeScorePop(pts) {
+  homeSwish(pts > 0);
+  const el = document.createElement('div'); el.className = 'iba-home-pop' + (pts === 3 ? ' p3' : pts ? ' p2' : ' miss');
+  el.innerHTML = pts ? '<b>+' + pts + '</b><span>' + (pts === 3 ? 'THREE POINTER!' : 'BASKET!') + '</span><em>' + homeScore.pts + ' pts</em>' : '<b>MISS</b>';
+  document.body.appendChild(el); setTimeout(() => el.remove(), pts ? 1700 : 900);
+}
 function homeShoot() {
   homeShootHold = 0; const me = currentLoftPosition(); if (!me || !homeHoop) return;
   const p = homeShootPow > 1 ? 2 - homeShootPow : homeShootPow, s = .82 + .36 * p, side = (p - .5) * .9 * (Math.random() - .5); // perfect = the middle of the bar
@@ -2945,12 +2961,14 @@ function homeBallsTick(dt) {
     if (h) {
       const bd = h.board; if (Math.abs(P.x - bd.x) < bd.w / 2 && P.y > bd.y0 && P.y < bd.y1 && Math.abs(P.z - bd.z) < .14 && b.v.z < 0) { b.v.z = -b.v.z * .55; P.z = bd.z + .14; } // backboard
       if (prevY >= h.y && P.y < h.y && b.v.y < 0) { const d = Math.hypot(P.x - h.x, P.z - h.z);
-        if (d < .17 && !b.scored) { b.scored = true; b.v.x *= .2; b.v.z *= .2; homeScore.made++; homeScore.pts += b.pts; homeShootScore(); window.ibaOfficeLog?.(b.pts === 3 ? 'Three points!' : 'Basket! +2'); }
+        if (d < .17 && !b.scored) { b.scored = true; b.v.x *= .2; b.v.z *= .2; homeScore.made++; homeScore.pts += b.pts; homeShootScore(); homeScorePop(b.pts); }
         else if (d < .36 && !b.scored) { b.v.y = Math.abs(b.v.y) * .45; const k = (d - .23) / (Math.abs(d - .23) || 1); b.v.x += (P.x - h.x) / d * 1.6 * k; b.v.z += (P.z - h.z) / d * 1.6 * k; } } // off the rim
     }
     if (P.y < .12) { P.y = .12; b.v.y = -b.v.y * .62; b.v.x *= .82; b.v.z *= .82; if (Math.abs(b.v.y) < .4) b.v.y = 0; }
     b.ball.rotation.x += dt * 6;
   }
+  for (const b of homeBalls) if (!b.scored && !b.told && (b.age > 2.6 || (b.v.y <= 0 && b.ball.position.y < 1.2 && b.age > .6))) { b.told = true; homeScorePop(0); }
+  if (homeShootEl && me && homeHoop) { const z = homeShootEl.querySelector('[data-z]'), three = Math.hypot(me.x - homeHoop.x, me.z - homeHoop.z) > homeHoop.threeR, t = three ? '3-point zone' : '2-point zone'; if (z.textContent !== t) { z.textContent = t; z.className = three ? 'z3' : 'z2'; } }
   for (let i = homeBalls.length - 1; i >= 0; i--) { const b = homeBalls[i]; if (b.age > 6 || (b.v.lengthSq() < .01 && b.ball.position.y <= .13)) { b.ball.removeFromParent(); b.ball.geometry.dispose(); homeBalls.splice(i, 1); } }
 }
 const homeShootKey = (e) => e.key === 'f' || e.key === 'F' || e.key === ' ';

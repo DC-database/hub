@@ -1231,3 +1231,15 @@ dialog.iba-off-invedit{width:min(640px,calc(100% - 24px))}
 .iba-home-shoot .bar { position: relative; width: 140px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #a33 0 35%, #2c8 42% 58%, #a33 65%); overflow: hidden; }
 .iba-home-shoot .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #fff8; border-right: 2px solid #fff; }
 .iba-home-shoot button { padding: 6px 12px; border: 1px solid #ff8a3d; border-radius: 8px; background: #2a1a10; color: #ffd9b8; font: inherit; cursor: pointer; user-select: none; touch-action: none; }
+/* p424: basket pop-up (+2 / +3 / MISS) and court zone */
+.iba-home-shoot [data-z] { padding: 2px 8px; border-radius: 6px; font-size: 11px; }
+.iba-home-shoot [data-z].z2 { background: #2c8a4a; color: #fff; }
+.iba-home-shoot [data-z].z3 { background: #c43b1c; color: #fff; }
+.iba-home-shoot [data-s] { font-size: 15px; color: #ffd9b8; }
+.iba-home-pop { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 2147483001; pointer-events: none; display: flex; flex-direction: column; align-items: center; color: #fff; text-shadow: 0 4px 18px #000a; font-family: Manrope, Inter, sans-serif; animation: ibaHomePop 1.7s ease-out forwards; }
+.iba-home-pop b { font-size: 96px; font-weight: 800; line-height: 1; }
+.iba-home-pop span { font-size: 26px; font-weight: 800; letter-spacing: .08em; }
+.iba-home-pop em { margin-top: 6px; font-style: normal; font-size: 18px; opacity: .9; }
+.iba-home-pop.p2 b { color: #5dff8f; } .iba-home-pop.p3 b, .iba-home-pop.p3 span { color: #ff9a3d; }
+.iba-home-pop.miss b { font-size: 48px; color: #ddd; opacity: .8; } .iba-home-pop.miss { animation-duration: .9s; }
+@keyframes ibaHomePop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.6); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); } 30% { transform: translate(-50%, -50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -70%) scale(1); } }
