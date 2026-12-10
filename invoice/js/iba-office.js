@@ -2094,6 +2094,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   let tab = initial, selection, busy = false;
   const ticked = new Set(); // p408 (martin): ticked invoices (uid) for one Space / A on several invoices of a PO
   const TICK_TABS = [...RECEIPT_TABS, 'ceo approval'];
+  const EDIT_TABS = ['ceo approval', 'in process']; // p409 (martin): correct Invoice Value / Amount Paid before sending
   const canTick = (group, k) => TICK_TABS.includes(k) && !group.note;
   function tickedGroups(k) { return groupsFor(k, '').filter(g => canTick(g, k) && ticked.has(uid(g.items[0]))); }
   const statusTabs = ['report', 'approved', 'srv done', 'in process', 'ceo approval', 'for accounts'];
@@ -2135,7 +2136,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     q('.iba-invtask-help').textContent = helpFor(k);
   }
   function helpFor(k) {
-    const keys = RECEIPT_TABS.includes(k) ? ['Space = confirm to ' + RECEIPT_NEXT[k], 'A = for approval', 'X = tick several'] : RELEASE_TABS.includes(k) ? (k === 'summary' ? ['Type the summary note name or a PO in it, Enter, then Space = whole note to SRV Releases', 'S = one invoice single (out of the note)'] : ['Space = SRV Releases (single invoices only)', 'X = tick several']) : [];
+    const keys = RECEIPT_TABS.includes(k) ? ['Space = confirm to ' + RECEIPT_NEXT[k], 'A = for approval', 'X = tick several', ...(k === 'in process' ? ['E = edit amounts'] : [])] : RELEASE_TABS.includes(k) ? (k === 'summary' ? ['Type the summary note name or a PO in it, Enter, then Space = whole note to SRV Releases', 'S = one invoice single (out of the note)'] : ['Space = SRV Releases (single invoices only)', 'X = tick several', 'E = edit amounts']) : [];
     if (TAB_ORDER.includes(k) && !RELEASE_TABS.includes(k)) keys.push(k === 'for accounts' ? 'F = SRV Releases options' : 'F = skip CEO Approval → SRV Releases');
     return [...keys, '↑/↓ = move'].join(' · ');
   }
@@ -2158,6 +2159,9 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   }
   function rowsKeys(controls, found, tabOf) {
     controls.forEach((el,i) => el.onkeydown = event => {
+      if ((event.key === 'e' || event.key === 'E') && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat && EDIT_TABS.includes(tabOf(i)) && !found[i].note) { // p409: E = edit amounts
+        event.preventDefault(); useTab(tabOf(i)); if (selection !== found[i]) select(found[i]); editAmounts(found[i], i); return;
+      }
       if ((event.key === 'x' || event.key === 'X') && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat && canTick(found[i], tabOf(i))) { // p408: X = tick / untick
         event.preventDefault(); useTab(tabOf(i)); toggleTick(found[i], i); return;
       }
@@ -2435,6 +2439,58 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     dialog.append(popup); popup.showModal();
     (waitButton || nilButton).focus();
   }
+  // p409 (martin): Invoice Value and Amount Paid can be wrong. Edit them here (CEO Approval / In Process) before Space.
+  function editAmounts(group, index) {
+    if (busy || dialog.querySelector('.iba-srv-release-choice')) return;
+    const row = group.items[0], origin = document.activeElement;
+    const clean = (v) => { const f = G('imMoneyText'); return typeof f === 'function' ? f(v) : String(v ?? '').replace(/[,\s]/g, ''); };
+    const popup = document.createElement('dialog');
+    popup.className = 'iba-srv-release-choice';
+    popup.style.cssText = 'max-width:min(440px,90vw);padding:20px;border-radius:12px';
+    popup.innerHTML = '<h3>Edit amounts</h3><p></p><form><label>Invoice Value<br><input name="invValue" inputmode="decimal" autocomplete="off"></label><br><label>Amount Paid<br><input name="amountPaid" inputmode="decimal" autocomplete="off"></label>' +
+      '<div class="iba-invtask-action"><button type="submit" class="is-go">Save (Enter)</button><button type="button" data-x>Cancel (Esc)</button></div></form><small></small>';
+    popup.querySelector('p').textContent = 'PO ' + row.po + ' · ' + (row.invNumber || row.invEntryID || '') + ' · ' + (poInfo(row.po, row).vendor || '');
+    const form = popup.querySelector('form'), small = popup.querySelector('small');
+    form.elements.invValue.value = money(row.invValue) || row.invValue || '';
+    form.elements.amountPaid.value = money(row.amountPaid) || row.amountPaid || '';
+    let saved = false;
+    popup.querySelector('[data-x]').onclick = () => popup.close();
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      if (busy) return;
+      const iv = clean(form.elements.invValue.value), ap = clean(form.elements.amountPaid.value);
+      if ([iv, ap].some((v) => v !== '' && !/^-?\d+(\.\d+)?$/.test(v))) { small.textContent = 'Type numbers only, e.g. 12500.50'; return; }
+      busy = true; form.querySelector('.is-go').disabled = true; small.textContent = 'Saving…';
+      try {
+        const database = invDb(), path = 'invoice_entries/' + uid(row);
+        const current = (await database.ref(path).once('value')).val();
+        if (!current || norm(current.status) !== norm(row.status)) throw new Error('PO ' + row.po + ' changed. Refresh and review the current record.');
+        const oldIv = clean(current.invValue), oldAp = clean(current.amountPaid);
+        if (iv === oldIv && ap === oldAp) { saved = true; popup.close(); setNote('No change for PO ' + row.po + '.', 'ok'); return; }
+        const upd = { invValue: iv, amountPaid: ap, lastUpdated: TS(), updatedAt: TS(), updatedBy: meName() };
+        await database.ref(path).update(upd);
+        const after = { ...current, invValue: iv, amountPaid: ap };
+        Object.assign(row, { invValue: iv, amountPaid: ap });
+        try { const local = G('allInvoiceData'); if (local?.[row.po]?.[row.key]) Object.assign(local[row.po][row.key], { invValue: iv, amountPaid: ap }); } catch (_) {}
+        const what = [iv !== oldIv ? 'Invoice Value ' + (money(oldIv) || '—') + ' → ' + (money(iv) || '—') : '', ap !== oldAp ? 'Amount Paid ' + (money(oldAp) || '—') + ' → ' + (money(ap) || '—') : ''].filter(Boolean).join(', ');
+        try { await window.logInvoiceHistory?.(row.po, row.key, current.status, 'Amounts corrected in AI Office: ' + what); } catch (_) {}
+        try { await G('updateInvoiceTaskLookup')?.(row.po, row.key, after, current.attention); } catch (error) { console.warn('[p409] task index', error); }
+        const note = window.ibaSumNoteOf?.(after);
+        if (note) try { await G('saveInvoiceNoteToIndex')?.(note, { po: row.po, invoiceKey: row.key, status: current.status, vendor: poInfo(row.po, row).vendor || after.vendor_name, site: after.site_name, invValue: iv, amountPaid: ap, source: 'office-edit-amounts' }); } catch (_) {}
+        window.__imInvoiceReportingDirty = true;
+        group.label = 'PO ' + row.po + ' · ' + (row.invNumber || row.invEntryID) + ' · ' + (poInfo(row.po, row).vendor || '') + (money(iv) ? ' · QAR ' + money(iv) : '');
+        saved = true; popup.close();
+        setNote('✓ PO ' + row.po + ': ' + what + '. Press Space when ready.', 'ok');
+        buildList(index); select(group);
+        list.querySelectorAll('button')[index]?.focus();
+      } catch (error) { small.textContent = error.message; form.querySelector('.is-go').disabled = false; }
+      finally { busy = false; }
+    };
+    popup.onkeydown = (event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); if (!busy) popup.close(); } };
+    popup.oncancel = (event) => { if (busy) event.preventDefault(); };
+    popup.onclose = () => { popup.remove(); if (!saved && dialog.open) origin?.focus(); };
+    dialog.append(popup); popup.showModal(); form.elements.invValue.select();
+  }
   // p408 (martin): tick several invoices (X or click the box), then ONE Space / A does all the ticked ones.
   function toggleTick(group, index) {
     const id = uid(group.items[0]);
@@ -2538,6 +2594,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       if (hasPdf(row.srvName)) button(tools,'SRV',() => showFile(row,'SRV'));
       showFile(row,'INV');
     }
+    if (!group.note && EDIT_TABS.includes(tab)) button(action, 'Edit amounts (E)', () => editAmounts(group, 0));
     if (canOpenAccounts(group, tab) && RELEASE_TABS.includes(tab)) {
       button(action, 'SRV Releases (Space)', () => releaseNow(group, 0, tab));
       button(action, 'NIL / other options', () => showAccountsOptions(group, 0, tab));
