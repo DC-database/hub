@@ -38,7 +38,8 @@ function pieceAt(e) {
   return null;
 }
 function floorAt(e) { const THREE = api.THREE, pt = new THREE.Vector3(); return ray(e).ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -api.y(fl)), pt) ? pt : null; }
-const NAMES = { rug: 'Rug', lSofa: 'L-sofa', sofa: 'Sofa', armchair: 'Armchair', coffeeTable: 'Coffee table', homeTv: 'TV', homePlant: 'Plant', homeBunk: 'Bunk bed', homeWardrobe: 'Wardrobe', homeBed: 'Bed', homeNight: 'Nightstand', homeDesk: 'Desk', shelf: 'Shelf', dining: 'Dining table' };
+const NAMES = { rug: 'Rug', lSofa: 'L-sofa', sofa: 'Sofa', armchair: 'Armchair', coffeeTable: 'Coffee table', homeTv: 'TV', homePlant: 'Plant', homeBunk: 'Bunk bed', homeWardrobe: 'Wardrobe', homeBed: 'Bed', homeNight: 'Nightstand', homeDesk: 'Desk', shelf: 'Shelf', dining: 'Dining table',
+  workstation: 'Desk + chair (workstation)', desk: 'Desk', officeChair: 'Office chair', guestChair: 'Guest chair', credenza: 'Credenza / drawers', printerBox: 'Printer', waterCooler: 'Water cooler', serverRack: 'Server rack', pantryCounter: 'Pantry counter', roundTable: 'Round table + chairs', loftBeanbag: 'Bean bag', loftCubeBlock: 'Cubicle block (all its desks)', meetingTable: 'Meeting table + chairs', receptionDesk: 'Reception desk', irwinDrawerBox: 'Drawers', deskScreen: 'Desk screen', procScreen: 'Desk screen', whiteboard: 'Whiteboard', floorLamp: 'Floor lamp', tvUnit: 'TV unit', plant: 'Plant' }; // p436
 function label(p) { return api.catalog.find((c) => c.type === p.item.type)?.label || NAMES[p.item.type] || p.item.type; }
 function select(p) {
   sel = p;
@@ -87,8 +88,8 @@ function open() {
   api = make(); const f = api.floor(); if (f == null) return;
   fl = f; css(); snapshot = api.layout(); state.active = true; api.overview();
   panel = document.createElement('section'); panel.id = 'iba-hb'; panel.setAttribute('aria-label', 'Build house');
-  const office = api.zone === 'office'; // p435: the same Build works in the office (sofas, armchairs, guest chairs, tables, TVs, shelves, plants, rugs)
-  panel.innerHTML = '<h3>' + (office ? 'Build office · ' + ['Ground floor', 'Mezzanine'][fl] : 'Build house · ' + ['Ground floor', '1st floor', '2nd floor'][fl]) + '</h3><p class="hb-more">Tap a piece to pick it, drag it to move it. Drag the empty floor to move the camera. Use the lift or stairs first to build another floor.' + (office ? ' Desks and cubicles stay fixed. Everyone sees the office as you save it.' : '') + '</p>' +
+  const office = api.zone === 'office'; // p435: the same Build works in the office; p436: every piece (desks, cubicles, reception, printer too)
+  panel.innerHTML = '<h3>' + (office ? 'Build office · ' + ['Ground floor', 'Mezzanine'][fl] : 'Build house · ' + ['Ground floor', '1st floor', '2nd floor'][fl]) + '</h3><p class="hb-more">Tap a piece to pick it, drag it to move it. Drag the empty floor to move the camera. Use the lift or stairs first to build another floor.' + (office ? ' Everything moves: desks (with their chair and PC), cubicle blocks, meeting tables, reception, printer. ★ = realistic 3D model. Everyone sees the office as you save it.' : '') + '</p>' +
     '<div class="hb-sel"></div>' +
     '<div class="hb-row"><button type="button" data-turn="-1" data-need-sel title="R">⟲ Turn</button><button type="button" data-turn="1" data-need-sel title="Shift+R">⟳ Turn</button><button type="button" class="hb-del" data-del data-need-sel title="Delete">Remove</button></div>' +
     '<div class="hb-row hb-more"><select aria-label="Furniture to add"></select><button type="button" data-add>Add</button></div>' +

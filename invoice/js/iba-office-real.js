@@ -958,11 +958,29 @@ function pod(cx, cz, cols, names, rows = 2) {
   const sc = X(cx, cz); sc.box(cols * w + .06, .45, .04, M.fabricBlue, 0, .76, 0, .01);
   for (let i = 0; i <= cols; i++) for (const s of rows === 2 ? [-1, 1] : [1]) sc.box(.035, .45, .72, M.fabricBlue, (i - cols / 2) * w, .76, s * .37, .01);
 }
-function roundTable(x, z, r, n, mat = M.fabricBlue) {
-  const t = X(x, z); t.cyl(r, r, .04, M.walnut, 0, .72, 0, 32); t.cyl(.05, .05, .72, M.metalDark, 0, 0, 0, 12); t.cyl(.25, .27, .02, M.metalDark, 0, 0, 0, 24);
+function roundTable(x, z, r, n, mat = M.fabricBlue, y = 0) {
+  const t = XY(x, y, z); t.cyl(r, r, .04, M.walnut, 0, .72, 0, 32); t.cyl(.05, .05, .72, M.metalDark, 0, 0, 0, 12); t.cyl(.25, .27, .02, M.metalDark, 0, 0, 0, 24);
   for (let i = 0; i < n; i++) { const a = i * TAU / n + PI / 4; guestChair(t.at(Math.sin(a) * (r + .38), 0, Math.cos(a) * (r + .38), a + PI), mat); }
 }
 function tvUnit(xf, w = 1.7) { xf.box(w + .1, .45, .42, M.walnut, 0, 0, 0, .01); xf.box(w, w * .56, .05, M.tv, 0, 1.0, -.15, .01); addG(new THREE.PlaneGeometry(w - .06, w * .56 - .06), screenMats[1], xf.m.clone().multiply(tmpM.makeTranslation(0, 1.0 + w * .28, -.12))); }
+// p436 (martin): office pieces that were drawn inline, now functions so Build office can move them
+function meetingTable(t, w, d, baseW, baseD, n, step, cz) { loftObstacle(t, w, d); t.box(w, .06, d, M.walnut, 0, .72, 0, .02); t.box(baseW, .72, baseD, M.metalDark);
+  for (let i = 0; i < n; i++) { const dx = -(n - 1) / 2 * step + i * step; officeChair(t.at(dx, 0, -cz, 0), true); officeChair(t.at(dx, 0, cz, PI), true); } }
+let receptionXf = null;
+function receptionDesk(d) { // the front of the counter faces local -z; Hafiz and Rina sit on the +z side
+  receptionXf = d; loftObstacle(d, 3.9, 1.0);
+  d.box(3.8, 1.1, .12, M.white, 0, 0, -.38, .02); d.box(3.9, .05, .4, M.whiteMarble, 0, 1.1, -.4); d.box(3.7, .02, .02, M.led, 0, .05, -.45);
+  d.box(3.6, .04, .75, M.white, 0, .72, .05, .01); for (const sx of [-1, 1]) { d.box(.06, .72, .75, M.white, sx * 1.8, 0, .05); d.box(.2, .42, .45, M.blackPlastic, sx * 1.4, 0, .1, .01); }
+  for (const [sx, k] of [[-.8, 0], [.8, 2]]) { monitor(d.at(sx, 0, -.12), k); keyboard(d.at(sx, 0, .18)); }
+  papers(d.at(0, 0, 0), 2);
+  const c1 = d.at(.8, 0, .85, PI); officeChair(c1, false, 'grey-chair'); SEATS.push({ xf: c1, who: 'Hafiz', pose: 'type' });
+  const c2 = d.at(-.8, 0, .85, PI); officeChair(c2, false, 'grey-chair'); SEATS.push({ xf: c2, who: 'Rina', pose: 'type' });
+  const pl = d.world(0, .42, -.45); lplate('Reception', pl.x, pl.y, pl.z, 0, 1.4);
+}
+function irwinDrawerBox(xf) { xf.box(2.0, .65, .48, M.walnut, 0, 0, 0, .02); for (const y of [.05, .27]) for (const dx of [-.5, .5]) { xf.box(.94, .19, .04, M.batten, dx, y, .245, .01); xf.box(.24, .028, .04, M.chrome, dx, y + .11, .27, .006); } loftObstacle(xf, 2.0, .48); }
+function deskScreen(xf, w) { xf.box(w, .35, .03, M.frosted, 0, .76, 0); }
+function procScreen(xf) { xf.box(.84, .40, .06, M.slat, 0, .74, 0); xf.box(.84, .25, .035, M.loftFrost, 0, 1.14, 0); for (const y of [.74, 1.13, 1.38]) xf.box(.865, .035, .075, M.loftBlack, 0, y, 0); }
+function cubicleDesk(xf) { loftObstacle(xf, 1.8, .7); if (!drawLoftModel('cubicle-desk', xf.at(0, 0, .49), 1.76, .75, 1.65)) desk(xf, 1.8, .7); else loftObstacle(xf.at(-.55, 0, .92), .65, 1.15); }
 function printerBox(xf) { xf.box(.8, .95, .65, M.white, 0, 0, 0, .02); xf.box(.74, .35, .6, M.blackPlastic, 0, .95, 0, .02); xf.box(.4, .01, .3, M.paperW, 0, 1.31, .05); }
 function smallTable(xf, w = 1.4, d = .8) { xf.box(w, .04, d, M.walnut, 0, .74, 0); for (const sx of [-1, 1]) xf.box(.04, .74, d - .1, M.white, sx * (w / 2 - .06), 0, 0); }
 function stall(x0, x1, zFront, zBack, ryPan) { // toilet cubicle: front panel with door, pan at the back
@@ -2222,7 +2240,7 @@ function furnishLoft() {
   // p289 (martin): 2 side by side, facing the other 2 across the desks (the chairs were back to back, people overlapped)
   workstation(X(-13.3, -8.0, PI), 'Accounts 1', { w: 1.4 }); workstation(X(-11.6, -8.0, PI), 'Accounts 2', { w: 1.4, k: 1 });
   workstation(X(-13.3, -7.2, 0), 'Accounts 3', { w: 1.4, k: 2 }); workstation(X(-11.6, -7.2, 0), 'Accounts 4', { w: 1.4 });
-  lbox(3.1, .35, .03, M.frosted, -12.45, .76, -7.6); shelf(X(-14.75, -8.2, PI / 2), 1.6, 2.0, .38);
+  deskScreen(X(-12.45, -7.6), 3.1); shelf(X(-14.75, -8.2, PI / 2), 1.6, 2.0, .38);
   // Designer / Architect: one person + plan table
   // p289 (martin): 2 desks side by side (Designer + Architect)
   workstation(X(-13.5, -4.7, 0), 'Designer', { w: 1.5, two: true, lamp: true }); workstation(X(-11.8, -4.7, 0), 'Architect', { w: 1.5, k: 1, two: true });
@@ -2349,14 +2367,10 @@ function furnishLoft() {
   workstation(X(-5.5, -8.8, PI), 'Procurement Lead', { exec: true, lamp: true, two: true });
   [[-6.35, -6.75, PI], [-4.65, -6.75, PI], [-6.35, -5.95, 0], [-4.65, -5.95, 0]].forEach(([x, z, r], i) => workstation(X(x, z, r), 'Procurement ' + (i + 1), { w: 1.3, k: i }));
   // Each facing pair has one monitor-height screen on the shared desk edge.
-  for (const x of [-6.35, -4.65]) {
-    lbox(.84, .40, .06, M.slat, x, .74, -6.35);
-    lbox(.84, .25, .035, M.loftFrost, x, 1.14, -6.35);
-    for (const y of [.74, 1.13, 1.38]) lbox(.865, .035, .075, M.loftBlack, x, y, -6.35);
-  }
+  for (const x of [-6.35, -4.65]) procScreen(X(x, -6.35));
   shelf(X(-7.75, -8.6, PI / 2), 1.6, 2.0, .38);
   lglass([-3, BZ0], [-3, BZ1], 0, GH, 1.3); doorPlate('Meeting room', loftDoor([-3, BZ1], [4, BZ1], 0, GH, .25), 0, 1.2);
-  { const t = X(.5, -6.9); loftObstacle(t, 5.4, 1.4); t.box(5.4, .06, 1.4, M.walnut, 0, .72, 0, .02); t.box(3.6, .72, .5, M.metalDark, 0, 0, 0); for (let i = 0; i < 5; i++) { const dx = -2.1 + i * 1.05; officeChair(t.at(dx, 0, -1.0, 0), true); officeChair(t.at(dx, 0, 1.0, PI), true); } }
+  meetingTable(X(.5, -6.9), 5.4, 1.4, 3.6, .5, 5, 1.05, 1.0);
   tvUnit(X(.5, -9.6), 2.4);
   const pantryGlass = M.loftFrost.clone();
   pantryGlass.opacity = .94;
@@ -2404,8 +2418,7 @@ function furnishLoft() {
   loftObstacle(irwinDesk, 2.1, .85);
   for (const gx of [11.3, 12.5]) { guestChair(X(gx, -6.9, PI), M.fabricBlue); loftObstacle(X(gx, -6.9), .55, .55); }
   irwinPrinter = X(10.45, -9.4, PI / 2); printerBox(irwinPrinter); loftObstacle(irwinPrinter, .7, .6);
-  irwinDrawer = X(12.1, -9.74, 0); irwinDrawer.box(2.0, .65, .48, M.walnut, 0, 0, 0, .02); for (const y of [.05, .27]) for (const dx of [-.5, .5]) { irwinDrawer.box(.94, .19, .04, M.batten, dx, y, .245, .01); irwinDrawer.box(.24, .028, .04, M.chrome, dx, y + .11, .27, .006); }
-  loftObstacle(irwinDrawer, 2.0, .48);
+  irwinDrawer = X(12.1, -9.74, 0); irwinDrawerBox(irwinDrawer);
   plant(X(10.5, -8.25), 1.4, M.potWhite);
   sofa(X(13.4, -4.0, PI), 2.2, M.fabricWarm, 'sand-sofa');
   buildIrwinOfficeRobot(X(14.25, -5.45, -PI / 2)); buildIrwinArmour(X(14.25, -6.55, -PI / 2));
@@ -2418,14 +2431,7 @@ function furnishLoft() {
   loftCubeBlock(11.2, 2.4, PI / 2, [['WAREHOUSE', 1], ['LOGISTICS', 1], ['DOCUMENT CONTROL', 2], ['PRINT & PAPER', 1]], 1.8, { name: 'WAREHOUSE', depth: 1.8 });
   // p284 (martin): a proper reception desk: high counter + marble ledge for visitors, desk-height work top behind it
   // with 2 PCs (screens were sitting at floor level inside the old block), 2 chairs (Hafiz + Rina)
-  { const d = X(-3, 7.6, PI); loftObstacle(d, 3.9, 1.0);
-    d.box(3.8, 1.1, .12, M.white, 0, 0, -.38, .02); d.box(3.9, .05, .4, M.whiteMarble, 0, 1.1, -.4); d.box(3.7, .02, .02, M.led, 0, .05, -.45);
-    d.box(3.6, .04, .75, M.white, 0, .72, .05, .01); for (const sx of [-1, 1]) { d.box(.06, .72, .75, M.white, sx * 1.8, 0, .05); d.box(.2, .42, .45, M.blackPlastic, sx * 1.4, 0, .1, .01); }
-    for (const [sx, k] of [[-.8, 0], [.8, 2]]) { monitor(d.at(sx, 0, -.12), k); keyboard(d.at(sx, 0, .18)); }
-    papers(d.at(0, 0, 0), 2);
-    const c1 = X(-3.8, 6.75, 0); officeChair(c1, false, 'grey-chair'); SEATS.push({ xf: c1, who: 'Hafiz', pose: 'type' });
-    const c2 = X(-2.2, 6.75, 0); officeChair(c2, false, 'grey-chair'); SEATS.push({ xf: c2, who: 'Rina', pose: 'type' });
-    lplate('Reception', -3, .42, 8.05, 0, 1.4); }
+  receptionDesk(X(-3, 7.6, PI));
   // p283 (martin): Reception is open again (p282's glass box removed); the building has a real front door instead
   // breakout lounge at the front + the jukebox
   rug(X(4.2, 7.3), 4.0, 2.6); lSofa(X(4.2, 9.2, PI), 3.0, 1.48, M.fabricBlue, 1, 'blue-sofa');
@@ -2455,13 +2461,13 @@ function furnishLoft() {
   scene.add(loftPrivateDoor);
   doorPlate('Private WC', privateEntry, PI / 2, .7);
   wcPan(XU(-14.6, -3.75, PI / 2)); basin(XU(-14.6, -4.78, 0)); // p283: single wash basin, both clear of the door swing
-  { const t = XU(-11.9, -1.2); /* p283 (martin): back in the open space between the lounge and the private WC */ loftObstacle(t, 2.8, 1.2); t.box(2.8, .06, 1.2, M.walnut, 0, .72, 0, .02); t.box(1.8, .72, .4, M.metalDark); for (let i = 0; i < 3; i++) { const dx = -.9 + i * .9; officeChair(t.at(dx, 0, -.85, 0), true); officeChair(t.at(dx, 0, .85, PI), true); } }
+  meetingTable(XU(-11.9, -1.2), 2.8, 1.2, 1.8, .4, 3, .9, .85); /* p283 (martin): back in the open space between the lounge and the private WC */
   tvUnit(XU(-14.65, -1.2, PI / 2), 2.2);
   rug(XU(-12.3, 2.6), 3.4, 2.6); sofa(XU(-12.2, 4.3, PI), 2.4, M.leather); sofa(XU(-14.3, 2.6, PI / 2), 1.7, M.leather); armchair(XU(-13.6, .95, .68), M.leather); /* p289 (martin): single sofa out of the door way, in the corner by the long sofa, facing the coffee table */ coffeeTable(XU(-12.3, 2.6), false);
   workstation(XU(-12.6, 8.35, -PI / 2), 'Managing Director', { exec: true, lamp: true, two: true, w: 2.0 }); for (const sz of [-.45, .45]) guestChair(XU(-11.2, 8.35 + sz, -PI / 2), M.leather); credenza(XU(-14.75, 8.35, PI / 2), 1.8);
   sofa(XU(-5.8, -9.4, 0), 2.4, M.fabric); coffeeTable(XU(-5.8, -8.4), false); lplate('Executive floor', -5.8, U + 2.0, LZ0 + .02, 0, 1.6);
   doorPlate('Exclusive meeting', loftDoor([-3.5, OF], [2.5, OF], U, LHT, .2), 0, 1.3); lglass([-3.5, LZ0], [-3.5, OF], U, LHT, 1.53); lglass([2.5, LZ0], [2.5, OF], U, LHT, 1.53);
-  { const t = XU(-.5, -7.6); loftObstacle(t, 4, 1.4); t.box(4.0, .06, 1.4, M.walnut, 0, .72, 0, .02); t.box(2.6, .72, .5, M.metalDark); for (let i = 0; i < 4; i++) { const dx = -1.5 + i; officeChair(t.at(dx, 0, -1.0, 0), true); officeChair(t.at(dx, 0, 1.0, PI), true); } } tvUnit(XU(-.5, -9.6), 2.4);
+  meetingTable(XU(-.5, -7.6), 4.0, 1.4, 2.6, .5, 4, 1, 1.0); tvUnit(XU(-.5, -9.6), 2.4);
   const OW = 12.5 / 3; [['Finance Manager', 2.5], ['Project Manager', 2.5 + OW], ['MEP Manager', 2.5 + 2 * OW]].map(([n, x]) => [ROOMS.find((r) => (r.lv || 0) === 1 && !r.hide && Math.abs(r.x0 - x) < .05 && r.z0 === -10)?.name || n, x]).forEach(([n, x], i) => { // p401: plate follows a swapped room
     const door = loftDoor([x, OF], [x + OW, OF], U, LHT, .25); if (i < 2) lglass([x + OW, LZ0], [x + OW, OF], U, LHT, 1.53);
     workstation(XU(x + OW / 2, -8.2, PI), n, { exec: true, lamp: true, two: i === 2 }); for (const sx of [-.45, .45]) guestChair(XU(x + OW / 2 + sx, -6.9, PI), M.leather); credenza(XU(x + OW / 2, -9.7, PI), 1.6);
@@ -2710,7 +2716,21 @@ function homeSlats(f0, f1, y0, h) { const a = HP(...f0), b = HP(...f1), L = Math
 // A piece moves with its walk blockers, its seats, its TV screen and its bed spots. Layout: system_settings/office_home_v1 + this PC.
 const HOME_LAYOUT_PATH = 'system_settings/office_home_v1', HOME_LAYOUT_KEY = 'iba-office-home-v1';
 const homePieces = new Map(); let homeBuildFl = null, homePieceDepth = 0, homePieceSeq = {};
+// p436 (martin): the realistic 3D models (the ones the office uses) in the Add list of Build office AND Build house
+const REAL3D_CATALOG = {
+  sofaSand: { label: '★ Sofa, sand (3D model)', build: (xf) => sofa(xf, 2.2, M.fabricWarm, 'sand-sofa') },
+  lsofaBlue: { label: '★ L-sofa, blue (3D model)', build: (xf) => lSofa(xf, 3.0, 1.48, M.fabricBlue, 1, 'blue-sofa') },
+  chairVisitor: { label: '★ Visitor chair (3D model)', build: (xf) => { guestChair(xf, M.leather); loftObstacle(xf, .55, .55); } },
+  chairGrey: { label: '★ Office chair, grey (3D model)', build: (xf) => officeChair(xf, false, 'grey-chair') },
+  chairExec: { label: '★ Executive chair (3D model)', build: (xf) => officeChair(xf, true, 'executive-chair') },
+  workstation: { label: '★ Workstation: desk, PC + chair (3D model)', build: (xf) => workstation(xf, null, { w: 1.5 }) },
+  workstationExec: { label: '★ Manager desk: 2 screens + lamp (3D model)', build: (xf) => workstation(xf, null, { exec: true, lamp: true, two: true }) },
+  deskDirector: { label: '★ Director desk (3D model)', build: (xf) => desk(xf, 2.0, .85, true, 'director-desk') },
+  deskStanding: { label: '★ Standing desk (3D model)', build: (xf) => desk(xf, 1.6, .75, false, 'adjustable-desk') },
+  deskCubicle: { label: '★ Cubicle L-desk (3D model)', build: (xf) => cubicleDesk(xf) }
+};
 const HOME_CATALOG = {
+  ...REAL3D_CATALOG,
   sofa3: { label: 'Sofa (3 seats)', build: (xf) => sofa(xf, 2.4, M.fabric) },
   sofa2: { label: 'Sofa (2 seats), leather', build: (xf) => sofa(xf, 1.8, M.leather) },
   lsofa: { label: 'L-sofa', build: (xf) => lSofa(xf, 3.0, 1.8, M.fabric, 1) },
@@ -2731,16 +2751,35 @@ const HOME_CATALOG = {
   rug: { label: 'Rug, big', build: (xf) => rug(xf, 3.2, 2.4) },
   rugsmall: { label: 'Rug, small', build: (xf) => rug(xf, 2.0, 1.4) }
 };
+// p436 (martin): every office piece moves now (desks, workstations, cubicle blocks, meeting tables, reception, printer...).
+// These types became pieces in p436. A piece drawn INSIDE one of them still counts its number, so the ids p435 saved
+// (sofas, guest chairs...) stay the same.
+const OFFICE_NEW_TYPES = new Set(['workstation', 'desk', 'officeChair', 'credenza', 'printerBox', 'waterCooler', 'serverRack', 'pantryCounter',
+  'roundTable', 'loftBeanbag', 'loftCubeBlock', 'meetingTable', 'receptionDesk', 'irwinDrawerBox', 'deskScreen', 'procScreen', 'whiteboard', 'floorLamp']);
+const homePieceStack = []; let homeLastPiece = null;
 function homePiece(type, fn, xf) {
-  if (homeBuildFl == null || homePieceDepth > 0) return fn();
+  if (homeBuildFl == null) return fn();
   let fl = homeBuildFl, zone = 'home';
   if (homeBuildFl === 'o') { const y = xf?.m?.elements?.[13] ?? 0; if (y < -.25) return fn(); fl = loftLevelOfY(y); zone = 'office'; } // p435: office furniture (the basement has its own Build basement)
-  const key = (zone === 'office' ? 'o' : '') + fl + '-' + type; homePieceSeq[key] = (homePieceSeq[key] || 0) + 1;
-  return homePieceMake({ id: key + '-' + homePieceSeq[key], type, fl, zone, orig: true }, fn);
+  const key = (zone === 'office' ? 'o' : '') + fl + '-' + type;
+  if (homePieceDepth > 0) { if (zone === 'office' && OFFICE_NEW_TYPES.has(homePieceStack[homePieceStack.length - 1])) homePieceSeq[key] = (homePieceSeq[key] || 0) + 1; return fn(); }
+  homePieceSeq[key] = (homePieceSeq[key] || 0) + 1;
+  const id = key + '-' + homePieceSeq[key], ret = homePieceMake({ id, type, fl, zone, orig: true }, fn), piece = homePieces.get(id);
+  if (piece && xf?.world) { piece.o = xf.world(); homeLastPiece = piece; }
+  return ret;
 }
 // p435 (martin): Build office - the loose office furniture (sofas, armchairs, guest chairs, tables, TVs, shelves, plants, rugs)
 const OFFICE_LAYOUT_PATH = 'system_settings/office_loft_layout_v1', OFFICE_LAYOUT_KEY = 'iba-office-loft-layout-v1';
 const OFFICE_CATALOG = {
+  ...REAL3D_CATALOG,
+  meeting6: { label: 'Meeting table (6 chairs)', build: (xf) => meetingTable(xf, 2.8, 1.2, 1.8, .4, 3, .9, .85) },
+  meeting10: { label: 'Meeting table, big (10 chairs)', build: (xf) => meetingTable(xf, 5.4, 1.4, 3.6, .5, 5, 1.05, 1.0) },
+  round4: { label: 'Round table (4 chairs)', build: (xf) => { const p = xf.world(); roundTable(p.x, p.z, .6, 4, M.leather, p.y); loftObstacle(xf, 1.3, 1.3); } },
+  credenza: { label: 'Credenza / drawers', build: (xf) => { credenza(xf, 1.6); loftObstacle(xf, 1.6, .45); } },
+  printer: { label: 'Printer', build: (xf) => { printerBox(xf); loftObstacle(xf, .8, .65); } },
+  cooler: { label: 'Water cooler', build: (xf) => { waterCooler(xf); loftObstacle(xf, .35, .35); } },
+  whiteboard: { label: 'Whiteboard', build: (xf) => whiteboard(xf, 1.6) },
+  beanbag: { label: 'Bean bag', build: (xf) => { const p = xf.world(); loftBeanbag(p.x, p.z, 0xf07a1a, 0, p.y); } },
   sofa3: HOME_CATALOG_REF('sofa3'), sofa2: HOME_CATALOG_REF('sofa2'), lsofa: HOME_CATALOG_REF('lsofa'), armchair: HOME_CATALOG_REF('armchair'),
   guest: { label: 'Guest chair', build: (xf) => guestChair(xf) },
   coffee: HOME_CATALOG_REF('coffee'), coffeelow: HOME_CATALOG_REF('coffeelow'),
@@ -2750,30 +2789,50 @@ const OFFICE_CATALOG = {
 };
 function HOME_CATALOG_REF(k) { return { get label() { return HOME_CATALOG[k].label; }, build: (xf) => HOME_CATALOG[k].build(xf) }; }
 function officeFurnitureWrap(fn) { // wrap the furniture helpers while furnishLoft draws the office
-  const HW = { rug, lSofa, sofa, armchair, coffeeTable, shelf, tvUnit, guestChair, plant };
-  const w = (name) => (...a) => homePiece(name, () => HW[name](...a), a[0]);
-  rug = w('rug'); lSofa = w('lSofa'); sofa = w('sofa'); armchair = w('armchair'); coffeeTable = w('coffeeTable'); shelf = w('shelf'); tvUnit = w('tvUnit'); guestChair = w('guestChair'); plant = w('plant');
-  homeBuildFl = 'o';
+  const HW = { rug, lSofa, sofa, armchair, coffeeTable, shelf, tvUnit, guestChair, plant, // p435
+    workstation, desk, officeChair, credenza, printerBox, waterCooler, serverRack, pantryCounter, roundTable, loftBeanbag, loftCubeBlock, // p436
+    meetingTable, receptionDesk, irwinDrawerBox, deskScreen, procScreen, whiteboard, floorLamp, loftObstacle };
+  const SET = { rug: (f) => { rug = f; }, lSofa: (f) => { lSofa = f; }, sofa: (f) => { sofa = f; }, armchair: (f) => { armchair = f; }, coffeeTable: (f) => { coffeeTable = f; },
+    shelf: (f) => { shelf = f; }, tvUnit: (f) => { tvUnit = f; }, guestChair: (f) => { guestChair = f; }, plant: (f) => { plant = f; },
+    workstation: (f) => { workstation = f; }, desk: (f) => { desk = f; }, officeChair: (f) => { officeChair = f; }, credenza: (f) => { credenza = f; }, printerBox: (f) => { printerBox = f; },
+    waterCooler: (f) => { waterCooler = f; }, serverRack: (f) => { serverRack = f; }, pantryCounter: (f) => { pantryCounter = f; }, roundTable: (f) => { roundTable = f; },
+    loftBeanbag: (f) => { loftBeanbag = f; }, loftCubeBlock: (f) => { loftCubeBlock = f; }, meetingTable: (f) => { meetingTable = f; }, receptionDesk: (f) => { receptionDesk = f; },
+    irwinDrawerBox: (f) => { irwinDrawerBox = f; }, deskScreen: (f) => { deskScreen = f; }, procScreen: (f) => { procScreen = f; }, whiteboard: (f) => { whiteboard = f; },
+    floorLamp: (f) => { floorLamp = f; }, loftObstacle: (f) => { loftObstacle = f; } };
+  // helpers that take x, z instead of a frame: where the piece stands (for its floor and its id)
+  const AT = { roundTable: (a) => XY(a[0], a[5] || 0, a[1]), loftBeanbag: (a) => XY(a[0], a[4] || 0, a[1], a[3] || 0), loftCubeBlock: (a) => XY(a[0], 0, a[1], a[2] || 0) };
+  const w = (name) => (...a) => homePiece(name, () => HW[name](...a), AT[name] ? AT[name](a) : a[0]);
+  for (const name of Object.keys(SET)) if (name !== 'loftObstacle') SET[name](w(name));
+  // p436: a walk blocker drawn right after a piece, on the same spot (furnishLoft does that a lot), moves with that piece
+  loftObstacle = (xf, wd, dp) => {
+    HW.loftObstacle(xf, wd, dp); const p = homeLastPiece; if (homePieceDepth > 0 || !LOFT || !p?.o) return;
+    const o = xf.world(); if (Math.hypot(o.x - p.o.x, o.z - p.o.z) > .12 || Math.abs(o.y - p.o.y) > .3) return;
+    const list = loftFurniture[loftLevelOfY(xf.m.elements[13])], e = list[list.length - 1]; if (e) p.obstacles.push({ e, local: e.inverse.clone().invert() });
+  };
+  homeBuildFl = 'o'; homeLastPiece = null;
   try { fn(); } finally {
-    homeBuildFl = null;
-    rug = HW.rug; lSofa = HW.lSofa; sofa = HW.sofa; armchair = HW.armchair; coffeeTable = HW.coffeeTable; shelf = HW.shelf; tvUnit = HW.tvUnit; guestChair = HW.guestChair; plant = HW.plant;
+    homeBuildFl = null; homeLastPiece = null;
+    for (const name of Object.keys(SET)) SET[name](HW[name]);
   }
   for (const p of homePieces.values()) if (p.item.zone === 'office') { scene.add(p.group); homePiecePlace(p); }
   homeLayoutLoad('office');
 }
 function homePieceMake(item, fn) {
   const before = new Set(scene.children), obs0 = {}; for (const k of [-1, 0, 1, 2]) obs0[k] = loftFurniture[k].length;
-  const int0 = interactionTargets.length, tv0 = homeTvs.length, beds0 = JSON.stringify(homeBeds);
+  const int0 = interactionTargets.length, tv0 = homeTvs.length, beds0 = JSON.stringify(homeBeds), seats0 = SEATS.length;
   const group = new THREE.Group(); group.userData.homePiece = item.id; group.matrixAutoUpdate = false;
-  let ret; homePieceDepth++;
-  try { intoGroup(() => { ret = fn(); }); } finally { homePieceDepth--; }
+  let ret; homePieceDepth++; homePieceStack.push(item.type);
+  try { intoGroup(() => { ret = fn(); }); } finally { homePieceDepth--; homePieceStack.pop(); }
   for (const o of [...scene.children]) if (!before.has(o)) group.add(o);
   const box = new THREE.Box3().setFromObject(group), c = box.isEmpty() ? new THREE.Vector3() : box.getCenter(new THREE.Vector3());
   const was = JSON.parse(beds0), beds = Object.keys(homeBeds).filter((k) => JSON.stringify(homeBeds[k]) !== JSON.stringify(was[k])).map((k) => ({ key: k, o: { ...homeBeds[k] } }));
   const piece = { item: { ...item, x: item.x ?? c.x, z: item.z ?? c.z, r: item.r || 0 }, cx: item.orig ? c.x : 0, cz: item.orig ? c.z : 0, group, box,
     obstacles: [-1, 0, 1, 2].flatMap((k) => loftFurniture[k].slice(obs0[k]).map((e) => ({ e, local: e.inverse.clone().invert() }))),
     targets: interactionTargets.slice(int0).map((t) => ({ t, local: t.xf.m.clone() })),
-    tvs: homeTvs.slice(tv0).map((tv) => ({ tv, corners: tv.corners.map((v) => v.clone()) })), beds };
+    tvs: homeTvs.slice(tv0).map((tv) => ({ tv, corners: tv.corners.map((v) => v.clone()) })), beds, follow: new Map() };
+  // p436: the people's seats (desk chairs) move with their desk; a chair that is also a click target moves through it
+  piece.seats = SEATS.slice(seats0).map((s) => ({ s, local: s.xf.m.clone(), shared: piece.targets.some((o) => o.t.xf === s.xf) }));
+  if (!item.orig && SEATP.length) for (const { s } of piece.seats) SEATP.push(seatInfo(s, SEATS.indexOf(s))); // added desk: a free seat for anyone
   piece.home = { x: piece.item.x, z: piece.item.z };
   homePieces.set(item.id, piece);
   if (item.zone === 'office') { if (!item.orig) scene.add(group); } else if (homeGroups['f' + item.fl]) homeGroups['f' + item.fl].add(group);
@@ -2796,7 +2855,28 @@ function homePiecePlace(piece) {
   for (const b of piece.beds) { const p = new THREE.Vector3(b.o.x, 0, b.o.z).applyMatrix4(_hpM), n = { ...b.o, x: p.x, z: p.z, ry: (b.o.ry || 0) + (item.r || 0) };
     if (b.o.side) { const s = new THREE.Vector3(b.o.side[0], 0, b.o.side[1]).applyMatrix4(_hpM); n.side = [s.x, s.z]; } homeBeds[b.key] = n; }
   if (homeTvOn && piece.tvs.some((o) => o.tv === homeTvOn)) homeTvStop();
+  for (const o of piece.seats || []) if (!o.shared) o.s.xf.m.multiplyMatrices(_hpM, o.local);
+  for (const f of piece.follow?.values() || []) f.v.copy(f.local).applyMatrix4(_hpM);
+  if (piece.seats?.length) homeSeatsMoved(piece);
 }
+// p436: a desk moved: its seat list entry follows (room, position) and whoever sits there moves along; removed = they find another chair
+function homeSeatsMoved(piece) {
+  for (const { s } of piece.seats) {
+    const e = SEATP.find((q) => q.s === s); if (!e) continue;
+    const by = e.by; Object.assign(e, seatInfo(s, e.i), { by }); if (piece.item.gone) e.room = 'gone';
+    const a = by && ACT.get(by); if (!a || a.seat !== e) continue;
+    try { if (piece.item.gone) { freeSeat(a); takeSeat(by, a); } else seat(a.p, s.xf); } catch (err) { console.warn('IBA Office: could not move a seated person', err); }
+  }
+}
+// p436: things made later (cabinet click boxes, labels) that stand on a piece: the smallest piece (as built) holding that point
+function homePieceAt(v, pad = .3) {
+  let best = null, bv = Infinity;
+  for (const p of homePieces.values()) { if (p.item.zone !== 'office' || !p.item.orig || p.box.isEmpty()) continue;
+    const b = p.box.clone().expandByScalar(pad); if (!b.containsPoint(v)) continue; const s = p.box.getSize(new THREE.Vector3()), vol = s.x * s.y * s.z; if (vol < bv) { bv = vol; best = p; } }
+  return best;
+}
+function homeFollow(v, key) { const p = homePieceAt(v); if (!p) return v; const f = { v, local: v.clone() }; p.follow.set(key, f); v.copy(f.local).applyMatrix4(p.group.matrix); return v; }
+function homeHitHost(hit) { const p = homePieceAt(hit.position); (p ? p.group : scene).add(hit); hit.updateMatrixWorld(true); return hit; }
 function homePieceRemove(id) {
   const piece = homePieces.get(id); if (!piece) return;
   if (piece.item.orig) { piece.item.gone = true; homePiecePlace(piece); return; }
@@ -2805,6 +2885,8 @@ function homePieceRemove(id) {
   for (const o of piece.obstacles) for (const k of [-1, 0, 1, 2]) drop(loftFurniture[k], o.e);
   for (const o of piece.targets) { drop(interactionTargets, o.t); for (const hit of interactionHits.filter((h) => h.userData.interaction === o.t)) { hit.removeFromParent(); drop(interactionHits, hit); } }
   for (const o of piece.tvs) { if (homeTvOn === o.tv) homeTvStop(); drop(homeTvs, o.tv); drop(loftTravelHits, o.tv.hit); }
+  for (const { s } of piece.seats || []) { const e = SEATP.find((q) => q.s === s); if (!e) continue; const a = e.by && ACT.get(e.by); if (a && a.seat === e) { freeSeat(a); try { takeSeat(e.by, a); } catch (_) {} } drop(SEATP, e); }
+  for (const hit of deskMonitorHits.filter((h) => { let o = h; while (o && o !== piece.group) o = o.parent; return !!o; })) drop(deskMonitorHits, hit);
   homePieces.delete(id);
 }
 function homePieceAdd(type, fl, x, z, r = 0, id, zone = 'home') {
@@ -5052,7 +5134,7 @@ const ROOMMAP = { md: 'md', coo: 'coo', pd: 'pd', meet: 'board', spA: 'mep', fin
 const TW = (x, y) => [x + .5 - BX, y + .5 - BZ]; // app tile (centre) -> world metres (same 42 x 34 m building)
 const inRoom = (r, x, z) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
 // the sample's chairs, grouped by room: real people sit in them (nearest free chair to their own seat in the app)
-let SEATP = []; const seatList = () => SEATS.map((s, i) => { const p = new THREE.Vector3(); s.xf.m.decompose(p, new THREE.Quaternion(), new THREE.Vector3()); const lv = (q) => !LOFT || (q.lv || 0) === (p.y > 2 ? 1 : 0); const r = ROOMS.find((q) => !q.hide && lv(q) && inRoom(q, p.x, p.z)) || ROOMS.find((q) => lv(q) && inRoom(q, p.x, p.z)); return { i, s, x: p.x, z: p.z, room: LOFT && s.dept === 'WAREHOUSE' ? 'wh' : r ? r.id : '', by: null }; });
+let SEATP = []; const seatList = () => SEATS.map(seatInfo); function seatInfo(s, i) { const p = new THREE.Vector3(); s.xf.m.decompose(p, new THREE.Quaternion(), new THREE.Vector3()); const lv = (q) => !LOFT || (q.lv || 0) === (p.y > 2 ? 1 : 0); const r = ROOMS.find((q) => !q.hide && lv(q) && inRoom(q, p.x, p.z)) || ROOMS.find((q) => lv(q) && inRoom(q, p.x, p.z)); return { i, s, x: p.x, z: p.z, room: LOFT && homeOutside(p.x, p.z) ? 'home' : LOFT && s.dept === 'WAREHOUSE' ? 'wh' : r ? r.id : '', by: null }; } // p436: a desk added in the house is never a seat for staff
 const ACT = new Map(); // app person -> { p (sample person), seat, lab, bub, ... }
 let MODELS = null, G = null; // G = the app's state (ibaOffice3DState())
 let informationChair = null, informationAttendant = null;
@@ -5342,14 +5424,14 @@ function stepPeople(dt, movingByKeyboard) {
 // cabinets: a click box + a red number over every records cabinet of the app
 const CABS3 = new Map(); const cabHits = [];
 function buildCabs() {
-  CABS3.forEach((c) => { scene.remove(c.hit); c.lab.remove(); }); CABS3.clear(); cabHits.length = 0;
+  CABS3.forEach((c) => { c.hit.removeFromParent(); c.lab.remove(); }); CABS3.clear(); cabHits.length = 0; // p436: a hit can sit inside a moved piece
   (G.cabs || []).forEach((cab) => {
     if (irwinPrinter && cab.rtp) {
       const hit = new THREE.Mesh(new THREE.BoxGeometry(.8, 1.32, .65), new THREE.MeshBasicMaterial({ visible: false }));
       hit.position.copy(irwinPrinter.world(0, .66, 0));
       hit.quaternion.setFromRotationMatrix(irwinPrinter.m);
       hit.userData.cab = cab.id;
-      scene.add(hit);
+      homeHitHost(hit); // p436: rides with the printer piece
       cabHits.push(hit);
       const lab = document.createElement('button');
       lab.type = 'button';
@@ -5358,7 +5440,7 @@ function buildCabs() {
       lab.setAttribute('aria-label', 'Open Ready to Print');
       lab.addEventListener('click', () => window.ibaOffice3DSelectCab?.(cab.id));
       labelsEl.appendChild(lab);
-      CABS3.set(cab.id, { hit, lab, pos: irwinPrinter.world(0, 1.43, 0), n: -1 });
+      CABS3.set(cab.id, { hit, lab, pos: homeFollow(irwinPrinter.world(0, 1.43, 0), 'cab-' + cab.id), n: -1 });
       return;
     }
     if (irwinDrawer && (cab.id === 'me' || cab.id === 'tray')) {
@@ -5367,7 +5449,7 @@ function buildCabs() {
       hit.position.copy(irwinDrawer.world(offset, .325, 0));
       hit.quaternion.setFromRotationMatrix(irwinDrawer.m);
       hit.userData.cab = cab.id;
-      scene.add(hit);
+      homeHitHost(hit);
       cabHits.push(hit);
       const lab = document.createElement('button');
       lab.type = 'button';
@@ -5375,11 +5457,12 @@ function buildCabs() {
       lab.hidden = true;
       lab.addEventListener('click', () => window.ibaOffice3DSelectCab?.(cab.id));
       labelsEl.appendChild(lab);
-      CABS3.set(cab.id, { hit, lab, pos: irwinDrawer.world(offset, .76, .1), n: -1 });
+      CABS3.set(cab.id, { hit, lab, pos: homeFollow(irwinDrawer.world(offset, .76, .1), 'cab-' + cab.id), n: -1 });
       return;
     }
-    if (LOFT) { const L = LOFT_CABS[cab.id]; if (!L) return; const hit = new THREE.Mesh(new THREE.BoxGeometry(1, 2.2, 1), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(L[0], L[1] + 1.1, L[2]); hit.userData.cab = cab.id; scene.add(hit); cabHits.push(hit);
-      const lab = document.createElement('div'); lab.className = 'cabn'; lab.hidden = true; labelsEl.appendChild(lab); CABS3.set(cab.id, { hit, lab, pos: new THREE.Vector3(L[0], L[1] + 2.35, L[2]), n: -1 }); return; }
+    if (LOFT) { const L = LOFT_CABS[cab.id]; if (!L) return; const hit = new THREE.Mesh(new THREE.BoxGeometry(1, 2.2, 1), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(L[0], L[1] + 1.1, L[2]); hit.userData.cab = cab.id; const on = homePieceAt(hit.position); homeHitHost(hit); cabHits.push(hit);
+      const pos = new THREE.Vector3(L[0], L[1] + 2.35, L[2]); if (on) { const f = { v: pos, local: pos.clone() }; on.follow.set('cab-' + cab.id, f); pos.applyMatrix4(on.group.matrix); } // p436: the cabinet's number follows its furniture
+      const lab = document.createElement('div'); lab.className = 'cabn'; lab.hidden = true; labelsEl.appendChild(lab); CABS3.set(cab.id, { hit, lab, pos, n: -1 }); return; }
     if (!cab.at || cab.at[0] < 0) return; const f = (G.furniture || []).find((o) => Math.floor(o.x) === cab.at[0] && Math.floor(o.y) === cab.at[1]);
     const fx = f ? f.x + f.w / 2 - .5 : cab.at[0], fy = f ? f.y + f.d / 2 - .5 : cab.at[1]; const [x, z] = TW(fx, fy);
     const hit = new THREE.Mesh(new THREE.BoxGeometry(Math.max(1, f ? f.w : 1), 2.2, Math.max(1, f ? f.d : 1)), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(x, 1.1, z); hit.userData.cab = cab.id; scene.add(hit); cabHits.push(hit);
@@ -5400,12 +5483,12 @@ function buildCabs() {
     const hit = new THREE.Mesh(new THREE.BoxGeometry(.68, .88, .72), new THREE.MeshBasicMaterial({ visible: false }));
     if (LOFT) hit.position.set(-4.6, .44, 7.6); else hit.position.set(-4.55, .44, 9.88);
     hit.userData.cab = 'hafiz-drawer';
-    scene.add(hit); cabHits.push(hit);
+    if (LOFT) homeHitHost(hit); else scene.add(hit); cabHits.push(hit);
     const lab = document.createElement('button');
     lab.type = 'button'; lab.className = 'lab iba-real-info'; lab.textContent = 'Hafiz drawer';
     lab.addEventListener('click', () => window.ibaOffice3DSelectCab?.('hafiz-drawer'));
     labelsEl.appendChild(lab);
-    CABS3.set('hafiz-drawer', { hit, lab, pos: LOFT ? V(-4.6, 1.1, 7.6) : V(-4.55, 1.1, 9.85), n: 0, always: true });
+    CABS3.set('hafiz-drawer', { hit, lab, pos: LOFT ? homeFollow(V(-4.6, 1.1, 7.6), 'hafiz-drawer') : V(-4.55, 1.1, 9.85), n: 0, always: true });
   }
 }
 function stepCabs() {
@@ -5465,7 +5548,7 @@ function buildIrwinComputer(xf, fallback) {
     hit.userData.monitorOwner = 'IRWIN';
     hit.userData.monitorPosition = xf.world(0, 0, 0);
     group.add(model, hit);
-    scene.add(group);
+    (fallback.parent || scene).add(group); // p436: inside Irwin's desk piece, so it moves with the desk in Build office
     fallback.removeFromParent();
     for (const old of fallbackHits) {
       const index = deskMonitorHits.indexOf(old);
@@ -5801,7 +5884,7 @@ function buildRoomLabels() {
     button.textContent = 'Print Area';
     button.onclick = () => window.ibaOfficeOpenStaffPrint?.();
     labelsEl.appendChild(button);
-    ROOMLAB.push({ d: button, pos: LOFT_PIECES.printer.world(0, 1.65, 0) });
+    ROOMLAB.push({ d: button, pos: homeFollow(LOFT_PIECES.printer.world(0, 1.65, 0), 'print-area') });
   }
   const irisTarget = document.createElement('button');
   irisTarget.type = 'button'; irisTarget.className = 'iba-real-iris-target';
