@@ -1,3 +1,8 @@
+18.0.0 patch 434 - 11-Dec-2026
+1. AI Office: the realistic 3D furniture (sofas, chairs, desks) and the real car now show in every quality setting and on the phone too (martin: the Galaxy Z Flip can handle it). Performance still saves on shadows, light effects and screen resolution; High adds the full realistic lighting (sharp shadows, soft corner shading, glow). Phones get more time to download the models.
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 433 - 11-Dec-2026
 1. AI Office: the realistic 3D furniture (sofas, chairs, desks) and the real car model load only on High quality on a PC. Performance and phones keep the light drawn furniture and car, so the office stays smooth and the phone downloads no model files. Switching quality says when the furniture changes (the next time the office opens).
 IRIS note: Loft office (new).

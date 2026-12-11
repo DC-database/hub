@@ -723,9 +723,9 @@ const loftFurnitureModels = new Map();
 const FURNITURE_VERSION = '431';
 const furnitureFile = (name) => `models/office-furniture/${name}.glb?v=${FURNITURE_VERSION}`;
 
-// p433 (martin): real 3D furniture only on High quality on a PC. Performance and phones keep the light drawn
-// furniture, so the office stays smooth (the model files are ~11 MB and every copy adds triangles).
-const loftRealFurniture = () => quality === 'high' && !TOUCH;
+// p434 (martin): the real 3D furniture and car show in every quality and on the phone too (his Galaxy Z Flip handles it).
+// Performance saves on shadows, light effects and resolution instead; High adds the full realistic lighting.
+const loftRealFurniture = () => true;
 async function loadLoftFurniture() {
   if (!loftRealFurniture()) return;
   const loader = new GLTFLoader();
@@ -750,7 +750,7 @@ async function loadLoftFurniture() {
           console.warn('IBA Office furniture could not load:', name, error);
         }
       })),
-      new Promise((resolve) => { timer = setTimeout(resolve, 3500); })
+      new Promise((resolve) => { timer = setTimeout(resolve, TOUCH ? 9000 : 3500); }) // p434: phones on mobile data get more time
     ]);
     for (const [name, model] of models) loftFurnitureModels.set(name, model);
   } finally {
@@ -6167,7 +6167,6 @@ function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (!
 let composer = null, gtao = null; let tAcc = 0, last = 0, FPS = 0;
 function setQuality(mode) {
   if (mode !== 'high' && mode !== 'performance') return;
-  if (LOFT && composer && mode !== quality && !TOUCH) window.ibaOfficeLog?.(mode === 'high' ? 'High quality: the realistic furniture comes in the next time you open the office.' : 'Performance: the light furniture comes back the next time you open the office.'); // p433
   quality = mode;
   try { localStorage.setItem(QUALITY_KEY, mode); } catch (_) {}
   if (!composer || !sun) return;
