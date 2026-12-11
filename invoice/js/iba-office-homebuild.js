@@ -87,11 +87,12 @@ function open() {
   api = make(); const f = api.floor(); if (f == null) return;
   fl = f; css(); snapshot = api.layout(); state.active = true; api.overview();
   panel = document.createElement('section'); panel.id = 'iba-hb'; panel.setAttribute('aria-label', 'Build house');
-  panel.innerHTML = '<h3>Build house · ' + ['Ground floor', '1st floor', '2nd floor'][fl] + '</h3><p class="hb-more">Tap a piece to pick it, drag it to move it. Drag the empty floor to move the camera. Use the lift or stairs first to build another floor.</p>' +
+  const office = api.zone === 'office'; // p435: the same Build works in the office (sofas, armchairs, guest chairs, tables, TVs, shelves, plants, rugs)
+  panel.innerHTML = '<h3>' + (office ? 'Build office · ' + ['Ground floor', 'Mezzanine'][fl] : 'Build house · ' + ['Ground floor', '1st floor', '2nd floor'][fl]) + '</h3><p class="hb-more">Tap a piece to pick it, drag it to move it. Drag the empty floor to move the camera. Use the lift or stairs first to build another floor.' + (office ? ' Desks and cubicles stay fixed. Everyone sees the office as you save it.' : '') + '</p>' +
     '<div class="hb-sel"></div>' +
     '<div class="hb-row"><button type="button" data-turn="-1" data-need-sel title="R">⟲ Turn</button><button type="button" data-turn="1" data-need-sel title="Shift+R">⟳ Turn</button><button type="button" class="hb-del" data-del data-need-sel title="Delete">Remove</button></div>' +
     '<div class="hb-row hb-more"><select aria-label="Furniture to add"></select><button type="button" data-add>Add</button></div>' +
-    '<div class="hb-row"><button type="button" class="hb-save" data-save>Save</button><button type="button" data-cancel>Cancel</button><button type="button" class="hb-more" data-reset title="The house as it was built">Original</button><button type="button" data-min title="Smaller panel">▾</button></div><small></small>';
+    '<div class="hb-row"><button type="button" class="hb-save" data-save>Save</button><button type="button" data-cancel>Cancel</button><button type="button" class="hb-more" data-reset title="As it was built">Original</button><button type="button" data-min title="Smaller panel">▾</button></div><small></small>';
   const list = panel.querySelector('select'); for (const c of api.catalog) list.add(new Option(c.label, c.type));
   panel.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
@@ -100,9 +101,10 @@ function open() {
     else if (b.hasAttribute('data-add')) add(list.value);
     else if (b.hasAttribute('data-cancel')) close(false);
     else if (b.hasAttribute('data-min')) { panel.classList.toggle('min'); b.textContent = panel.classList.contains('min') ? '▴' : '▾'; }
-    else if (b.hasAttribute('data-reset')) { select(null); api.apply(api.defaults()); status('Original house. Save keeps it, Cancel goes back.'); }
+    else if (b.hasAttribute('data-reset')) { select(null); api.apply(api.defaults()); status('Original layout. Save keeps it, Cancel goes back.'); }
     else if (b.hasAttribute('data-save')) { b.disabled = true; status('Saving…'); const where = await api.save(); b.disabled = false;
-      window.ibaOfficeLog?.(where === 'online' ? 'House layout saved (PC and phone).' : 'House layout saved on this device only (no connection).'); close(true); }
+      const what = api.zone === 'office' ? 'Office' : 'House';
+      window.ibaOfficeLog?.(where === 'online' ? what + ' layout saved (PC and phone).' : what + ' layout saved on this device only (no connection).'); close(true); }
   });
   (host() || document.body).append(panel); select(null);
   window.addEventListener('pointerdown', onDown, true); window.addEventListener('pointermove', onMove, true);
@@ -119,9 +121,10 @@ function close(saved) {
 }
 setInterval(() => {
   const office = host(), make = window.ibaOfficeHomeApi;
-  let inside = false;
-  if (office && !office.hidden && make && !state.active) { try { const a = make(); inside = a.floor() != null && !a.busy(); } catch (_) {} }
-  if (!openBtn && inside) { css(); openBtn = document.createElement('button'); openBtn.type = 'button'; openBtn.id = 'iba-hb-open'; openBtn.textContent = '🛠 Build house'; openBtn.onclick = open; }
+  let inside = false, zone = 'home';
+  if (office && !office.hidden && make && !state.active) { try { const a = make(); inside = a.floor() != null && !a.busy(); zone = a.zone; } catch (_) {} }
+  if (!openBtn && inside) { css(); openBtn = document.createElement('button'); openBtn.type = 'button'; openBtn.id = 'iba-hb-open'; openBtn.onclick = open; }
+  if (openBtn && inside) openBtn.textContent = zone === 'office' ? '🛠 Build office' : '🛠 Build house';
   if (openBtn) { if (inside && openBtn.parentElement !== office) office.append(openBtn); openBtn.hidden = !inside; }
   if (state.active && (office?.hidden || (api && api.floor() == null && !drag))) close(false);
 }, 600);

@@ -1,3 +1,8 @@
+18.0.0 patch 435 - 11-Dec-2026
+1. AI Office: Build mode now works in the office too (Super Admin only). Press "Build office" while you are inside the office on the ground floor or mezzanine: move, turn, remove or add loose furniture (sofas, armchairs, guest chairs, coffee tables, TV units, shelves, plants, rugs). Desks, cubicles and workstations stay fixed. Save keeps the layout in system_settings/office_loft_layout_v1 and everyone sees the saved office; Original puts it back. Outside, the same button still says "Build house" (house layout unchanged, private).
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office-real.js, js/iba-office-homebuild.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 434 - 11-Dec-2026
 1. AI Office: the realistic 3D furniture (sofas, chairs, desks) and the real car now show in every quality setting and on the phone too (martin: the Galaxy Z Flip can handle it). Performance still saves on shadows, light effects and screen resolution; High adds the full realistic lighting (sharp shadows, soft corner shading, glow). Phones get more time to download the models.
 IRIS note: Loft office (new).

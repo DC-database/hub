@@ -2731,10 +2731,35 @@ const HOME_CATALOG = {
   rug: { label: 'Rug, big', build: (xf) => rug(xf, 3.2, 2.4) },
   rugsmall: { label: 'Rug, small', build: (xf) => rug(xf, 2.0, 1.4) }
 };
-function homePiece(type, fn) {
+function homePiece(type, fn, xf) {
   if (homeBuildFl == null || homePieceDepth > 0) return fn();
-  const key = homeBuildFl + '-' + type; homePieceSeq[key] = (homePieceSeq[key] || 0) + 1;
-  return homePieceMake({ id: key + '-' + homePieceSeq[key], type, fl: homeBuildFl, orig: true }, fn);
+  let fl = homeBuildFl, zone = 'home';
+  if (homeBuildFl === 'o') { const y = xf?.m?.elements?.[13] ?? 0; if (y < -.25) return fn(); fl = loftLevelOfY(y); zone = 'office'; } // p435: office furniture (the basement has its own Build basement)
+  const key = (zone === 'office' ? 'o' : '') + fl + '-' + type; homePieceSeq[key] = (homePieceSeq[key] || 0) + 1;
+  return homePieceMake({ id: key + '-' + homePieceSeq[key], type, fl, zone, orig: true }, fn);
+}
+// p435 (martin): Build office - the loose office furniture (sofas, armchairs, guest chairs, tables, TVs, shelves, plants, rugs)
+const OFFICE_LAYOUT_PATH = 'system_settings/office_loft_layout_v1', OFFICE_LAYOUT_KEY = 'iba-office-loft-layout-v1';
+const OFFICE_CATALOG = {
+  sofa3: HOME_CATALOG_REF('sofa3'), sofa2: HOME_CATALOG_REF('sofa2'), lsofa: HOME_CATALOG_REF('lsofa'), armchair: HOME_CATALOG_REF('armchair'),
+  guest: { label: 'Guest chair', build: (xf) => guestChair(xf) },
+  coffee: HOME_CATALOG_REF('coffee'), coffeelow: HOME_CATALOG_REF('coffeelow'),
+  tv: { label: 'TV on a cabinet', build: (xf) => { tvUnit(xf, 1.8); loftObstacle(xf, 1.9, .45); } },
+  desk: HOME_CATALOG_REF('desk'), shelf: HOME_CATALOG_REF('shelf'), plant: HOME_CATALOG_REF('plant'), plantbig: HOME_CATALOG_REF('plantbig'),
+  rug: HOME_CATALOG_REF('rug'), rugsmall: HOME_CATALOG_REF('rugsmall')
+};
+function HOME_CATALOG_REF(k) { return { get label() { return HOME_CATALOG[k].label; }, build: (xf) => HOME_CATALOG[k].build(xf) }; }
+function officeFurnitureWrap(fn) { // wrap the furniture helpers while furnishLoft draws the office
+  const HW = { rug, lSofa, sofa, armchair, coffeeTable, shelf, tvUnit, guestChair, plant };
+  const w = (name) => (...a) => homePiece(name, () => HW[name](...a), a[0]);
+  rug = w('rug'); lSofa = w('lSofa'); sofa = w('sofa'); armchair = w('armchair'); coffeeTable = w('coffeeTable'); shelf = w('shelf'); tvUnit = w('tvUnit'); guestChair = w('guestChair'); plant = w('plant');
+  homeBuildFl = 'o';
+  try { fn(); } finally {
+    homeBuildFl = null;
+    rug = HW.rug; lSofa = HW.lSofa; sofa = HW.sofa; armchair = HW.armchair; coffeeTable = HW.coffeeTable; shelf = HW.shelf; tvUnit = HW.tvUnit; guestChair = HW.guestChair; plant = HW.plant;
+  }
+  for (const p of homePieces.values()) if (p.item.zone === 'office') { scene.add(p.group); homePiecePlace(p); }
+  homeLayoutLoad('office');
 }
 function homePieceMake(item, fn) {
   const before = new Set(scene.children), obs0 = {}; for (const k of [-1, 0, 1, 2]) obs0[k] = loftFurniture[k].length;
@@ -2751,7 +2776,7 @@ function homePieceMake(item, fn) {
     tvs: homeTvs.slice(tv0).map((tv) => ({ tv, corners: tv.corners.map((v) => v.clone()) })), beds };
   piece.home = { x: piece.item.x, z: piece.item.z };
   homePieces.set(item.id, piece);
-  if (homeGroups['f' + item.fl]) homeGroups['f' + item.fl].add(group);
+  if (item.zone === 'office') { if (!item.orig) scene.add(group); } else if (homeGroups['f' + item.fl]) homeGroups['f' + item.fl].add(group);
   if (!item.orig) { // added later: give its seats a click box now (the original ones get theirs in buildInteractionHits)
     if (interactionHits.length) for (const { t } of piece.targets) { const k = TOUCH ? 1.3 : 1, hit = new THREE.Mesh(new THREE.BoxGeometry(t.width * k, t.height * k, t.depth * k), new THREE.MeshBasicMaterial({ visible: false })); hit.matrixAutoUpdate = false; hit.userData.interaction = t; scene.add(hit); interactionHits.push(hit); }
     homePiecePlace(piece);
@@ -2782,46 +2807,51 @@ function homePieceRemove(id) {
   for (const o of piece.tvs) { if (homeTvOn === o.tv) homeTvStop(); drop(homeTvs, o.tv); drop(loftTravelHits, o.tv.hit); }
   homePieces.delete(id);
 }
-function homePieceAdd(type, fl, x, z, r = 0, id) {
-  const def = HOME_CATALOG[type]; if (!def || !homeGroups['f' + fl]) return null;
-  id = id || 'add-' + type + '-' + Date.now().toString(36);
-  homePieceMake({ id, type, fl, x, z, r, orig: false }, () => def.build(XY(0, HFY[fl], 0)));
+function homePieceAdd(type, fl, x, z, r = 0, id, zone = 'home') {
+  const office = zone === 'office', def = (office ? OFFICE_CATALOG : HOME_CATALOG)[type]; if (!def || (!office && !homeGroups['f' + fl])) return null;
+  id = id || (office ? 'oadd-' : 'add-') + type + '-' + Date.now().toString(36);
+  homePieceMake({ id, type, fl, x, z, r, zone, orig: false }, () => def.build(XY(0, office ? loftStops[fl].y : HFY[fl], 0)));
   return homePieces.get(id) || null;
 }
-function homeLayout() { return [...homePieces.values()].filter((p) => !p.item.orig || p.item.gone || Math.abs(p.item.x - p.home.x) > .01 || Math.abs(p.item.z - p.home.z) > .01 || p.item.r)
+function homeLayout(zone = 'home') { return [...homePieces.values()].filter((p) => (p.item.zone || 'home') === zone).filter((p) => !p.item.orig || p.item.gone || Math.abs(p.item.x - p.home.x) > .01 || Math.abs(p.item.z - p.home.z) > .01 || p.item.r)
   .map(({ item }) => ({ id: item.id, type: item.type, fl: item.fl, x: +item.x.toFixed(3), z: +item.z.toFixed(3), r: +(item.r || 0).toFixed(4), ...(item.orig ? { orig: 1 } : {}), ...(item.gone ? { gone: 1 } : {}) })); }
-function homeApplyLayout(list) {
+function homeApplyLayout(list, zone = 'home') {
   if (!Array.isArray(list)) return;
   const want = new Map(list.filter((i) => i && i.id).map((i) => [String(i.id), i]));
-  for (const [id, p] of [...homePieces]) { const w = want.get(id);
+  for (const [id, p] of [...homePieces]) { if ((p.item.zone || 'home') !== zone) continue; const w = want.get(id);
     if (p.item.orig) { Object.assign(p.item, w ? { x: +w.x, z: +w.z, r: +w.r || 0, gone: !!w.gone } : { x: p.home.x, z: p.home.z, r: 0, gone: false }); homePiecePlace(p); }
     else if (!w) homePieceRemove(id); }
-  for (const [id, w] of want) { if (homePieces.has(id) || w.orig || !HOME_CATALOG[w.type]) continue; homePieceAdd(w.type, +w.fl || 0, +w.x || 0, +w.z || 0, +w.r || 0, id); }
+  for (const [id, w] of want) { if (homePieces.has(id) || w.orig || !(zone === 'office' ? OFFICE_CATALOG : HOME_CATALOG)[w.type]) continue; homePieceAdd(w.type, +w.fl || 0, +w.x || 0, +w.z || 0, +w.r || 0, id, zone); }
   for (const [id, w] of want) { const p = homePieces.get(id); if (p && !p.item.orig) { Object.assign(p.item, { x: +w.x, z: +w.z, r: +w.r || 0 }); homePiecePlace(p); } }
 }
-function homeLayoutLoad() {
-  try { const v = JSON.parse(localStorage.getItem(HOME_LAYOUT_KEY) || 'null'); if (Array.isArray(v?.items)) homeApplyLayout(v.items); } catch (_) {}
+const layoutWhere = (zone) => zone === 'office' ? [OFFICE_LAYOUT_PATH, OFFICE_LAYOUT_KEY] : [HOME_LAYOUT_PATH, HOME_LAYOUT_KEY];
+function homeLayoutLoad(zone = 'home') {
+  const [path, key] = layoutWhere(zone);
+  try { const v = JSON.parse(localStorage.getItem(key) || 'null'); if (Array.isArray(v?.items)) homeApplyLayout(v.items, zone); } catch (_) {}
   const d = basementDb(); if (!d) return;
-  d.ref(HOME_LAYOUT_PATH).once('value').then((snap) => { const v = snap.val(); if (!Array.isArray(v?.items)) return;
-    let local = null; try { local = JSON.parse(localStorage.getItem(HOME_LAYOUT_KEY) || 'null'); } catch (_) {}
+  d.ref(path).once('value').then((snap) => { const v = snap.val(); if (!Array.isArray(v?.items)) return;
+    let local = null; try { local = JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) {}
     if (local?.at && v.at && local.at >= v.at) return;
-    try { localStorage.setItem(HOME_LAYOUT_KEY, JSON.stringify(v)); } catch (_) {}
-    if (!window.ibaHomeBuild?.active) homeApplyLayout(v.items); }).catch((e) => console.warn('Home layout: could not read the online copy', e));
+    try { localStorage.setItem(key, JSON.stringify(v)); } catch (_) {}
+    if (!window.ibaHomeBuild?.active) homeApplyLayout(v.items, zone); }).catch((e) => console.warn('Layout: could not read the online copy', zone, e));
 }
-async function homeLayoutSave() {
-  const v = { items: homeLayout(), at: Date.now() };
-  try { localStorage.setItem(HOME_LAYOUT_KEY, JSON.stringify(v)); } catch (_) {}
+async function homeLayoutSave(zone = 'home') {
+  const [path, key] = layoutWhere(zone), v = { items: homeLayout(zone), at: Date.now() };
+  try { localStorage.setItem(key, JSON.stringify(v)); } catch (_) {}
   const d = basementDb(); if (!d) return 'local';
-  try { await d.ref(HOME_LAYOUT_PATH).set(v); return 'online'; } catch (e) { console.warn('Home layout: not saved online', e); return 'local'; }
+  try { await d.ref(path).set(v); return 'online'; } catch (e) { console.warn('Layout: not saved online', zone, e); return 'local'; }
 }
 function homeBuildApi() {
-  return { THREE, camera, controls, canvas, scene,
-    catalog: Object.entries(HOME_CATALOG).map(([type, d]) => ({ type, label: d.label })),
-    floor: () => { const p = currentLoftPosition(); return p && LOFT && loftOwner() && homeArea(p) && p.floor >= 0 && p.floor <= 2 && !loftTrip ? p.floor : null; },
-    y: (fl) => HFY[fl], pieces: (fl) => [...homePieces.values()].filter((p) => p.item.fl === fl && !p.item.gone),
-    layout: homeLayout, apply: homeApplyLayout, place: homePiecePlace, add: homePieceAdd, remove: homePieceRemove, save: homeLayoutSave,
+  const where = () => { const p = currentLoftPosition(); if (!p || !LOFT || !loftOwner() || loftTrip || p.floor < 0 || p.floor > 2) return null; if (homeArea(p)) return 'home'; return !homeOutside(p.x, p.z) && p.floor <= 1 ? 'office' : null; };
+  const zone = where() || 'home', office = zone === 'office';
+  return { THREE, camera, controls, canvas, scene, zone,
+    catalog: Object.entries(office ? OFFICE_CATALOG : HOME_CATALOG).map(([type, d]) => ({ type, label: d.label })),
+    floor: () => { const z = where(); return z && z === zone ? currentLoftPosition().floor : null; },
+    zoneNow: where,
+    y: (fl) => office ? loftStops[fl].y : HFY[fl], pieces: (fl) => [...homePieces.values()].filter((p) => (p.item.zone || 'home') === zone && p.item.fl === fl && !p.item.gone),
+    layout: () => homeLayout(zone), apply: (l) => homeApplyLayout(l, zone), place: homePiecePlace, add: (type, fl, x, z, r) => homePieceAdd(type, fl, x, z, r, undefined, zone), remove: homePieceRemove, save: () => homeLayoutSave(zone),
     defaults: () => [],
-    bounds: (fl) => { const [x0, z1] = HP(fl === 0 ? HBX0 : 0, fl === 0 ? HPF0 : fl === 1 ? -4 : 0), [x1, z0] = HP(fl === 0 ? HLX1 : 30, fl === 0 ? HPB : 50); return { left: Math.min(x0, x1), right: Math.max(x0, x1), back: Math.min(z0, z1), front: Math.max(z0, z1) }; },
+    bounds: (fl) => { if (office) return { left: LX0, right: LX1, back: LZ0, front: LZ1 }; const [x0, z1] = HP(fl === 0 ? HBX0 : 0, fl === 0 ? HPF0 : fl === 1 ? -4 : 0), [x1, z0] = HP(fl === 0 ? HLX1 : 30, fl === 0 ? HPB : 50); return { left: Math.min(x0, x1), right: Math.max(x0, x1), back: Math.min(z0, z1), front: Math.max(z0, z1) }; },
     overview: () => { if (walkingView) setWalkingView(false); focusOnMe(20); },
     busy: () => !!document.querySelector('dialog[open]') };
 }
@@ -6196,7 +6226,7 @@ async function start(host, state, onP) {
   G = state;
   host.appendChild(canvas); labelsEl.className = 'iba-real-labels'; host.appendChild(labelsEl);
   if (LOFT) await loadLoftFurniture();
-  if (LOFT) { buildLoftShell(); furnishLoft(); loftCarpets(); try { buildLoftHome(); } catch (e) { console.warn('IBA Office: home not built', e); } buildInteractionHits(); buildIrwinIris(); }
+  if (LOFT) { buildLoftShell(); officeFurnitureWrap(furnishLoft); loftCarpets(); try { buildLoftHome(); } catch (e) { console.warn('IBA Office: home not built', e); } buildInteractionHits(); buildIrwinIris(); }
   else { buildShell(); furnish(); buildInteractionHits(); makeRobot(); buildIrwinIris(); buildIrwinDisplays(); }
   SEATP = seatList();
   MODELS = await loadModels(onP);
