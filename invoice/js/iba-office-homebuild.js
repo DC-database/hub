@@ -24,6 +24,7 @@ const CSS = `
 #iba-hb .hb-del{border-color:#a5515a;color:#ffb3b9}
 #iba-hb small{display:block;margin-top:4px;color:#9fb0bf;min-height:1.2em}
 #iba-hb.min .hb-more{display:none}
+#iba-office.iba-hb-on .iba-real-labels,#iba-office.iba-hb-on .iba-real-labels *{pointer-events:none!important}
 `;
 let api = null, panel = null, openBtn = null, sel = null, helper = null, snapshot = null, drag = null, fl = 0;
 const state = { active: false };
@@ -34,12 +35,14 @@ function status(t) { if (panel) panel.querySelector('small').textContent = t || 
 function ray(e) { const r = api.canvas.getBoundingClientRect(), THREE = api.THREE, rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), api.camera); return rc; }
 function pieceAt(e) {
   const list = api.pieces(fl), hits = ray(e).intersectObjects(list.map((p) => p.group), true).filter((h) => h.object.isMesh && h.object.material?.visible !== false);
-  for (const h of hits) { let o = h.object; while (o && !o.userData.homePiece) o = o.parent; if (o) return list.find((p) => p.group === o) || null; }
+  for (const h of hits) { let o = h.object; while (o && !o.userData.homePiece) o = o.parent; if (!o) continue; const p = list.find((q) => q.group === o); if (!p) continue;
+    if (p.kids?.length && h.point.y - api.y(fl) > 1.75) continue; // p437: the cubicle lights / posts over a desk never hide the desk under them
+    return p; }
   return null;
 }
 function floorAt(e) { const THREE = api.THREE, pt = new THREE.Vector3(); return ray(e).ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -api.y(fl)), pt) ? pt : null; }
 const NAMES = { rug: 'Rug', lSofa: 'L-sofa', sofa: 'Sofa', armchair: 'Armchair', coffeeTable: 'Coffee table', homeTv: 'TV', homePlant: 'Plant', homeBunk: 'Bunk bed', homeWardrobe: 'Wardrobe', homeBed: 'Bed', homeNight: 'Nightstand', homeDesk: 'Desk', shelf: 'Shelf', dining: 'Dining table',
-  workstation: 'Desk + chair (workstation)', desk: 'Desk', officeChair: 'Office chair', guestChair: 'Guest chair', credenza: 'Credenza / drawers', printerBox: 'Printer', waterCooler: 'Water cooler', serverRack: 'Server rack', pantryCounter: 'Pantry counter', roundTable: 'Round table + chairs', loftBeanbag: 'Bean bag', loftCubeBlock: 'Cubicle block (all its desks)', meetingTable: 'Meeting table + chairs', receptionDesk: 'Reception desk', irwinDrawerBox: 'Drawers', deskScreen: 'Desk screen', procScreen: 'Desk screen', whiteboard: 'Whiteboard', floorLamp: 'Floor lamp', tvUnit: 'TV unit', plant: 'Plant' }; // p436
+  workstation: 'Desk + chair (workstation)', desk: 'Desk', officeChair: 'Office chair', guestChair: 'Guest chair', credenza: 'Credenza / drawers', printerBox: 'Printer', waterCooler: 'Water cooler', serverRack: 'Server rack', pantryCounter: 'Pantry counter', roundTable: 'Round table + chairs', loftBeanbag: 'Bean bag', loftCubeBlock: 'Cubicle block (all its desks)', meetingTable: 'Meeting table + chairs', receptionDesk: 'Reception desk', irwinDrawerBox: 'Drawers', deskScreen: 'Desk screen', procScreen: 'Desk screen', whiteboard: 'Whiteboard', floorLamp: 'Floor lamp', tvUnit: 'TV unit', plant: 'Plant', cubeDesk: 'Cubicle L-desk', cubeCapDesk: 'Cubicle L-desk', cubePrinter: 'Printer', cubeCabinet: 'File cabinet' }; // p436, p437
 function label(p) { return api.catalog.find((c) => c.type === p.item.type)?.label || NAMES[p.item.type] || p.item.type; }
 function select(p) {
   sel = p;
@@ -89,7 +92,7 @@ function open() {
   fl = f; css(); snapshot = api.layout(); state.active = true; api.overview();
   panel = document.createElement('section'); panel.id = 'iba-hb'; panel.setAttribute('aria-label', 'Build house');
   const office = api.zone === 'office'; // p435: the same Build works in the office; p436: every piece (desks, cubicles, reception, printer too)
-  panel.innerHTML = '<h3>' + (office ? 'Build office · ' + ['Ground floor', 'Mezzanine'][fl] : 'Build house · ' + ['Ground floor', '1st floor', '2nd floor'][fl]) + '</h3><p class="hb-more">Tap a piece to pick it, drag it to move it. Drag the empty floor to move the camera. Use the lift or stairs first to build another floor.' + (office ? ' Everything moves: desks (with their chair and PC), cubicle blocks, meeting tables, reception, printer. ★ = realistic 3D model. Everyone sees the office as you save it.' : '') + '</p>' +
+  panel.innerHTML = '<h3>' + (office ? 'Build office · ' + ['Ground floor', 'Mezzanine'][fl] : 'Build house · ' + ['Ground floor', '1st floor', '2nd floor'][fl]) + '</h3><p class="hb-more">Tap a piece to pick it, drag it to move it. Drag the empty floor to move the camera. Use the lift or stairs first to build another floor.' + (office ? ' Everything moves: pick a chair, a desk or a table on its own; pick a cubicle wall to move the whole block (its desks and chairs come along). ★ = realistic 3D model. Everyone sees the office as you save it.' : '') + '</p>' +
     '<div class="hb-sel"></div>' +
     '<div class="hb-row"><button type="button" data-turn="-1" data-need-sel title="R">⟲ Turn</button><button type="button" data-turn="1" data-need-sel title="Shift+R">⟳ Turn</button><button type="button" class="hb-del" data-del data-need-sel title="Delete">Remove</button></div>' +
     '<div class="hb-row hb-more"><select aria-label="Furniture to add"></select><button type="button" data-add>Add</button></div>' +
@@ -107,7 +110,7 @@ function open() {
       const what = api.zone === 'office' ? 'Office' : 'House';
       window.ibaOfficeLog?.(where === 'online' ? what + ' layout saved (PC and phone).' : what + ' layout saved on this device only (no connection).'); close(true); }
   });
-  (host() || document.body).append(panel); select(null);
+  (host() || document.body).append(panel); select(null); host()?.classList.add('iba-hb-on'); // p437: room names / cabinet numbers never cover a piece while building
   window.addEventListener('pointerdown', onDown, true); window.addEventListener('pointermove', onMove, true);
   window.addEventListener('pointerup', onUp, true); window.addEventListener('pointercancel', onUp, true); window.addEventListener('keydown', onKey, true);
   if (openBtn) openBtn.hidden = true;
@@ -116,7 +119,7 @@ function close(saved) {
   if (!state.active) return;
   if (!saved && snapshot) api.apply(snapshot);
   select(null); state.active = false; drag = null; api.controls.enabled = true;
-  panel?.remove(); panel = null;
+  panel?.remove(); panel = null; host()?.classList.remove('iba-hb-on');
   window.removeEventListener('pointerdown', onDown, true); window.removeEventListener('pointermove', onMove, true);
   window.removeEventListener('pointerup', onUp, true); window.removeEventListener('pointercancel', onUp, true); window.removeEventListener('keydown', onKey, true);
 }
