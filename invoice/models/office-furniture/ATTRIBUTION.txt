@@ -1,0 +1,5 @@
+grey-chair.glb adapts Office Chair 3 by Peter Smolik, copyright 2010.
+The source model and this GLB adaptation are available under Free Art License 1.3.
+License: https://artlibre.org/licence/lal/en/
+Original model: https://sources.debian.org/src/sweethome3d-furniture-nonfree/1.6.2-2/Contributions/contributions/officeChair3/
+Adaptation: mesh cleanup and conversion from OBJ to GLB.

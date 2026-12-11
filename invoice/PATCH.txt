@@ -1,3 +1,9 @@
+18.0.0 patch 431 - 11-Dec-2026
+1. AI Office Loft: new furniture models for the upstairs, downstairs and visitor chairs, Irwin and Managing Director desks, standard workstations, cubicles and the blue and beige sofas.
+2. The supplied Range Rover replaces the exterior of the My Home car and uses the existing car controls and gate.
+3. The desk models are static and use the existing workstation and seat controls.
+Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, js/iba-iris-brain.js, models/office-furniture/, PATCH.txt.
+
 18.0.0 patch 430 - 10-Dec-2026
 1. AI Office, My home: Build house. In the house (any floor) press 🛠 Build house: tap a piece to pick it and drag it to move it, Turn (or R / Shift+R, 15 degrees), Remove (or Delete), Add from the furniture list (sofas, L-sofa, armchair, tables, TVs, beds, nightstand, wardrobe, desk, dining table, shelf, plants, rugs). Save keeps the layout online and on this device, so PC and phone show the same house. Cancel puts it back, Original = the house as built. Every piece moves with its walk blockers, seats, TV screen and bed spots (the bots' bunk beds and your bed included). Build one floor at a time (take the lift or stairs to build another). Super Admin only; nobody else sees the house.
 IRIS note: Loft office (new).
