@@ -34,18 +34,24 @@ function host() { return document.getElementById('iba-office'); }
 function status(t) { if (panel) panel.querySelector('small').textContent = t || ''; }
 function ray(e) { const r = api.canvas.getBoundingClientRect(), THREE = api.THREE, rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), api.camera); return rc; }
 function pieceAt(e) {
-  const list = api.pieces(fl), hits = ray(e).intersectObjects(list.map((p) => p.group), true).filter((h) => h.object.isMesh && h.object.material?.visible !== false);
+  // p438 (martin: "in the MEP Manager office I can't pick the desk or the chair"): pick on ANY floor you can see, not only
+  // the floor you stand on (from the ground floor the mezzanine offices are in view). Hidden floors / pieces never catch a tap.
+  const floors = api.zone === 'office' ? [0, 1] : [0, 1, 2], list = floors.flatMap((f) => api.pieces(f));
+  const shown = (o) => { for (let x = o; x; x = x.parent) if (x.visible === false) return false; return true; };
+  const hits = ray(e).intersectObjects(list.map((p) => p.group), true).filter((h) => h.object.isMesh && h.object.material?.visible !== false && shown(h.object));
   for (const h of hits) { let o = h.object; while (o && !o.userData.homePiece) o = o.parent; if (!o) continue; const p = list.find((q) => q.group === o); if (!p) continue;
-    if (p.kids?.length && h.point.y - api.y(fl) > 1.75) continue; // p437: the cubicle lights / posts over a desk never hide the desk under them
+    if (p.kids?.length && h.point.y - api.y(p.item.fl) > 1.75) continue; // p437: the cubicle lights / posts over a desk never hide the desk under them
     return p; }
   return null;
 }
+function title() { return api.zone === 'office' ? 'Build office · ' + ['Ground floor', 'Mezzanine'][fl] : 'Build house · ' + ['Ground floor', '1st floor', '2nd floor'][fl]; }
 function floorAt(e) { const THREE = api.THREE, pt = new THREE.Vector3(); return ray(e).ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -api.y(fl)), pt) ? pt : null; }
 const NAMES = { rug: 'Rug', lSofa: 'L-sofa', sofa: 'Sofa', armchair: 'Armchair', coffeeTable: 'Coffee table', homeTv: 'TV', homePlant: 'Plant', homeBunk: 'Bunk bed', homeWardrobe: 'Wardrobe', homeBed: 'Bed', homeNight: 'Nightstand', homeDesk: 'Desk', shelf: 'Shelf', dining: 'Dining table',
   workstation: 'Desk + chair (workstation)', desk: 'Desk', officeChair: 'Office chair', guestChair: 'Guest chair', credenza: 'Credenza / drawers', printerBox: 'Printer', waterCooler: 'Water cooler', serverRack: 'Server rack', pantryCounter: 'Pantry counter', roundTable: 'Round table + chairs', loftBeanbag: 'Bean bag', loftCubeBlock: 'Cubicle block (all its desks)', meetingTable: 'Meeting table + chairs', receptionDesk: 'Reception desk', irwinDrawerBox: 'Drawers', deskScreen: 'Desk screen', procScreen: 'Desk screen', whiteboard: 'Whiteboard', floorLamp: 'Floor lamp', tvUnit: 'TV unit', plant: 'Plant', cubeDesk: 'Cubicle L-desk', cubeCapDesk: 'Cubicle L-desk', cubePrinter: 'Printer', cubeCabinet: 'File cabinet' }; // p436, p437
 function label(p) { return api.catalog.find((c) => c.type === p.item.type)?.label || NAMES[p.item.type] || p.item.type; }
 function select(p) {
   sel = p;
+  if (p && p.item.fl !== fl) { fl = p.item.fl; const h = panel?.querySelector('h3'); if (h) h.textContent = title(); } // p438: dragging / Add follow the picked piece's floor
   if (helper) { helper.removeFromParent(); helper = null; }
   if (p) { helper = new api.THREE.BoxHelper(p.group, 0x6af5ce); api.scene.add(helper); }
   panel.querySelector('.hb-sel').textContent = p ? label(p) : 'Nothing picked. Tap a piece.';
@@ -92,7 +98,7 @@ function open() {
   fl = f; css(); snapshot = api.layout(); state.active = true; api.overview();
   panel = document.createElement('section'); panel.id = 'iba-hb'; panel.setAttribute('aria-label', 'Build house');
   const office = api.zone === 'office'; // p435: the same Build works in the office; p436: every piece (desks, cubicles, reception, printer too)
-  panel.innerHTML = '<h3>' + (office ? 'Build office · ' + ['Ground floor', 'Mezzanine'][fl] : 'Build house · ' + ['Ground floor', '1st floor', '2nd floor'][fl]) + '</h3><p class="hb-more">Tap a piece to pick it, drag it to move it. Drag the empty floor to move the camera. Use the lift or stairs first to build another floor.' + (office ? ' Everything moves: pick a chair, a desk or a table on its own; pick a cubicle wall to move the whole block (its desks and chairs come along). ★ = realistic 3D model. Everyone sees the office as you save it.' : '') + '</p>' +
+  panel.innerHTML = '<h3>' + title() + '</h3><p class="hb-more">Tap a piece to pick it, drag it to move it. Drag the empty floor to move the camera. You can pick pieces on any floor you can see.' + (office ? ' Everything moves: pick a chair, a desk or a table on its own; pick a cubicle wall to move the whole block (its desks and chairs come along). ★ = realistic 3D model. Everyone sees the office as you save it.' : '') + '</p>' +
     '<div class="hb-sel"></div>' +
     '<div class="hb-row"><button type="button" data-turn="-1" data-need-sel title="R">⟲ Turn</button><button type="button" data-turn="1" data-need-sel title="Shift+R">⟳ Turn</button><button type="button" class="hb-del" data-del data-need-sel title="Delete">Remove</button></div>' +
     '<div class="hb-row hb-more"><select aria-label="Furniture to add"></select><button type="button" data-add>Add</button></div>' +

@@ -1,3 +1,8 @@
+18.0.0 patch 438 - 11-Dec-2026
+1. AI Office, Build office (martin: "in the MEP Manager office I can't pick the desk or the chair"): Build only picked furniture on the floor you were standing on, so from the ground floor the mezzanine offices (MEP Manager, Finance, Project Manager, COO, Managing Director) could not be picked. Now you can pick a piece on any floor you can see; the panel title switches to that floor (Ground floor / Mezzanine) and dragging follows it. Hidden floors never catch a tap. Same in Build house (any floor).
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office-homebuild.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 437 - 11-Dec-2026
 1. AI Office, Build office (martin: "I can't pick the table, the whole cubicle was picked"): inside a cubicle each L-desk, each chair, the print-area printer and the file cabinet are picked and moved on their own. Picking a cubicle wall still moves the whole block, and its desks and chairs come along. Chairs at workstations, meeting tables, the pantry round table and Reception can also be picked one by one (a desk or table still takes its chairs with it). The person's seat follows their chair.
 2. While Build office is open, room names, cabinet numbers and info buttons no longer sit on top of furniture, so a table under a room name can be picked.
