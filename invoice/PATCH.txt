@@ -1,3 +1,8 @@
+18.0.0 patch 432 - 11-Dec-2026
+1. AI Office Loft: the new sofa models faced the wall (their backs were to the room). The beige sofa and the blue corner sofa now face the room the right way, and the dark visitor chairs no longer stand sideways.
+IRIS note: none (fix only).
+Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, PATCH.txt.
+
 18.0.0 patch 431 - 11-Dec-2026
 1. AI Office Loft: new furniture models for the upstairs, downstairs and visitor chairs, Irwin and Managing Director desks, standard workstations, cubicles and the blue and beige sofas.
 2. The supplied Range Rover replaces the exterior of the My Home car and uses the existing car controls and gate.

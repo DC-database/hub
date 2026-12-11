@@ -824,7 +824,7 @@ function officeChair(xf, leather = false, modelName) {
   for (const sx of [-1, 1]) { xf.box(.03, .2, .03, M.metalDark, sx * .25, .45, -.02); xf.box(.06, .025, .26, M.blackPlastic, sx * .25, .64, 0, .01); }
 }
 function guestChair(xf, mat = M.leather) { registerInteraction('seat', xf, .52, .93, .53);
-  if (LOFT && drawLoftModel('visitor-chair', xf, .54, .93, .54)) return;
+  if (LOFT && drawLoftModel('visitor-chair', xf, .54, .93, .54, PI / 2)) return; // p432: the model faces -x; turn it to face +z like every chair
   xf.box(.5, .07, .5, mat, 0, .42, 0, .03); xf.at(0, 0, -.23).rot(-.1, 0, 0).box(.48, .5, .06, mat, 0, .45, 0, .03);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) xf.box(.025, .42, .025, M.brass, sx * .21, 0, sz * .21);
 }
@@ -834,14 +834,14 @@ function armchair(xf, mat = M.leather) { registerInteraction('seat', xf, .82, .9
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) xf.box(.04, .06, .04, M.walnut, sx * .35, 0, sz * .33);
 }
 function sofa(xf, w = 2.1, mat = M.fabric, modelName) { loftObstacle(xf, w, .9); registerInteraction('seat', xf, w, .94, .9);
-  if (modelName && drawLoftModel(modelName, xf, w, .94, .9)) return;
+  if (modelName && drawLoftModel(modelName, xf, w, .94, .9, PI)) return; // p432 (martin): the sofa models face -z; turn them so the seat faces the room (+z)
   xf.box(w, .36, .9, mat, 0, .08, 0, .06); for (let i = 0; i < 3; i++) xf.box(w / 3 - .06, .14, .7, mat, -w / 3 + i * w / 3, .44, .08, .05);
   xf.box(w, .5, .2, mat, 0, .44, -.35, .07); for (const sx of [-1, 1]) xf.box(.18, .28, .9, mat, sx * (w / 2 - .09), .44, 0, .06);
   for (const sx of [-1, 1]) xf.box(.05, .08, .05, M.metalDark, sx * (w / 2 - .1), 0, .3);
 }
 const SOFA_TURN = PI / 2;
 function lSofa(xf, w = 2.6, d = 1.6, mat = M.fabric, side = 1, modelName) {
-  if (modelName && drawLoftModel(modelName, xf.at(0, 0, (d - .9) / 2), w, .94, d, modelName === 'blue-sofa' ? Math.PI / 2 : 0)) {
+  if (modelName && drawLoftModel(modelName, xf.at(0, 0, (d - .9) / 2), w, .94, d, modelName === 'blue-sofa' ? -Math.PI / 2 : PI)) { // p432: seats face the room, chaise on the +x side
     loftObstacle(xf, w, .9);
     loftObstacle(xf.at(side * (w / 2 - .45), 0, .45 + (d - .9) / 2), .9, d - .9);
     registerInteraction('seat', xf.at(-side * .37, 0, 0), w - .74, .94, .9);
