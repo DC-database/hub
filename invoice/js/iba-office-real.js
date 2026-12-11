@@ -723,7 +723,11 @@ const loftFurnitureModels = new Map();
 const FURNITURE_VERSION = '431';
 const furnitureFile = (name) => `models/office-furniture/${name}.glb?v=${FURNITURE_VERSION}`;
 
+// p433 (martin): real 3D furniture only on High quality on a PC. Performance and phones keep the light drawn
+// furniture, so the office stays smooth (the model files are ~11 MB and every copy adds triangles).
+const loftRealFurniture = () => quality === 'high' && !TOUCH;
 async function loadLoftFurniture() {
+  if (!loftRealFurniture()) return;
   const loader = new GLTFLoader();
   const names = ['executive-chair', 'grey-chair', 'visitor-chair', 'blue-sofa', 'sand-sofa',
     'director-desk', 'adjustable-desk', 'upstairs-desk', 'downstairs-desk', 'cubicle-desk'];
@@ -2882,7 +2886,7 @@ function buildLoftHome() {
   homeCarG = intoGroup(() => homeCar(new Xf()));
   const carGroup = homeCarG;
   const carLoader = new GLTFLoader();
-  carLoader.loadAsync(furnitureFile('home-car')).then(({ scene }) => {
+  if (loftRealFurniture()) carLoader.loadAsync(furnitureFile('home-car')).then(({ scene }) => { // p433: real car on High quality only
     const aligned = new THREE.Group();
     aligned.add(scene);
     // The supplied Range Rover is angled 150 degrees away from the drive path's forward axis.
@@ -6163,6 +6167,7 @@ function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (!
 let composer = null, gtao = null; let tAcc = 0, last = 0, FPS = 0;
 function setQuality(mode) {
   if (mode !== 'high' && mode !== 'performance') return;
+  if (LOFT && composer && mode !== quality && !TOUCH) window.ibaOfficeLog?.(mode === 'high' ? 'High quality: the realistic furniture comes in the next time you open the office.' : 'Performance: the light furniture comes back the next time you open the office.'); // p433
   quality = mode;
   try { localStorage.setItem(QUALITY_KEY, mode); } catch (_) {}
   if (!composer || !sun) return;
