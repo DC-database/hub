@@ -830,8 +830,8 @@ function drawMonitor(xf, k, wide, owner) {
 function keyboard(xf) { xf.box(.42, .018, .14, M.blackPlastic, 0, .765, 0, .004); xf.box(.07, .02, .1, M.blackPlastic, .3, .765, 0, .01); }
 function papers(xf, n = 3) { for (let i = 0; i < n; i++) xf.at((rnd() - .5) * .2, 0, (rnd() - .5) * .1, (rnd() - .5) * .4).box(.21, .01 + i * .004, .297, M.paperW, 0, .765, 0); }
 const interactionTargets = [];
-function registerInteraction(kind, xf, width, height, depth) {
-  interactionTargets.push({ kind, xf, width, height, depth });
+function registerInteraction(kind, xf, width, height, depth, directSit = false) {
+  interactionTargets.push({ kind, xf, width, height, depth, directSit });
 }
 function officeChair(xf, leather = false, modelName, uniform = false) {
   registerInteraction('seat', xf, .57, .88, .55);
@@ -2835,6 +2835,8 @@ function downloadedPiece(label, file, fit, surface) {
   return { label, imported: true, surface, build: (xf) => {
     // Register the blocker synchronously so moving or removing the piece also moves or removes it.
     const blocker = fit.rug ? null : loftObstacle(xf, 0, 0);
+    // Capture the seat with the piece before its GLB loads so saved and new chairs use the same interaction.
+    if (fit.seat) registerInteraction('seat', xf, ...fit.seat, true);
     drawDownloadedFurniture(xf, file, fit, (size) => {
       if (blocker) { blocker.w = size.x / 2 + .13; blocker.d = size.z / 2 + .13; }
       if (surface) { surface.w = size.x; surface.d = size.z; }
@@ -2843,16 +2845,16 @@ function downloadedPiece(label, file, fit, surface) {
 }
 const DOWNLOADED_FURNITURE = {
   importedBeanbag: downloadedPiece('Velvet bean bag', 'beanbag', { axis: 'x', meters: .9 }),
-  importedEllite: downloadedPiece('Ellite chair', 'ellite-chair', { meters: .78 }),
+  importedEllite: downloadedPiece('Ellite chair', 'ellite-chair', { meters: .78, seat: [.79, .78, .76] }),
   importedSofa: downloadedPiece('L-shaped sofa', 'l-shaped-sofa', { axis: 'x', meters: 2.75 }),
   importedManagerDesk: downloadedPiece('Manager desk', 'manager-desk',
     { meters: .765, yaw: PI / 2 }, { w: 1.45, d: .69, height: .765 }),
   importedMesh: downloadedPiece('Mesh input model', 'mesh-input', { meters: .9 }),
-  importedBlackChair: downloadedPiece('Normal Black Chair', 'black-chair', { meters: 1.02 }),
-  importedRattan: downloadedPiece('Rattan chair', 'rattan-chair', { meters: .85 }),
+  importedBlackChair: downloadedPiece('Normal Black Chair', 'black-chair', { meters: 1.02, seat: [.68, 1.02, .69] }),
+  importedRattan: downloadedPiece('Rattan chair', 'rattan-chair', { meters: .85, seat: [.54, .85, .58] }),
   importedTable: downloadedPiece('Table with drawers', 'table', { meters: .75 }),
   importedTv: downloadedPiece('TV', 'tv', { axis: 'x', meters: 1.15, yaw: PI / 2 }),
-  importedWhiteChair: downloadedPiece('White C chair', 'white-c-chair', { meters: .92 }),
+  importedWhiteChair: downloadedPiece('White C chair', 'white-c-chair', { meters: .92, seat: [.54, .92, .73] }),
   importedCarpet: downloadedPiece('Persian carpet', 'karpet', { axis: 'x', meters: 2, rug: true }),
   ...Object.fromEntries(['rug_01', 'rug_02', 'rug_03', 'rug_04', 'round_rug_01', 'round_rug_02', 'round_rug_03'].map((nodeName, i) => {
     const round = i >= 4;
@@ -6317,7 +6319,12 @@ function onPick(e, wheel = false) {
   if (!wheel) {
     const fixture = pick.intersectObjects(interactionHits, false)[0];
     const firstHit = !h || (!h.object.userData.monitorOwner && fixture?.distance < h.distance);
-    if (fixture && firstHit) { fixtureMenu(fixture.object.userData.interaction); return true; }
+    if (fixture && firstHit) {
+      const target = fixture.object.userData.interaction;
+      if (target.directSit) startClickWalk(null, { ...target, action: 'Sit here' });
+      else fixtureMenu(target);
+      return true;
+    }
   }
   if (!h) return false; const u = h.object.userData;
   if (u.arcade && !wheel) { openLoftArcade(u.arcade); return true; }
