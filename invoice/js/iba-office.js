@@ -114,7 +114,7 @@ officeSettings.addEventListener('click', (event) => {
   const action = event.target.closest('[data-office-control]')?.dataset.officeControl;
   if (!action || root.hidden || (!isSuperNow() && !['me', 'looks', 'close'].includes(action))) return;
   if (action === 'build' && root.classList.contains('iba-real')) {
-    if (window.ibaOfficeReal?.api()?.openRealBuild()) setOfficeSettingsOpen(false);
+    if (window.ibaHomeBuild?.open() || window.ibaOfficeReal?.api()?.openRealBuild()) setOfficeSettingsOpen(false);
     else log('Realistic Build is not ready yet.');
     return;
   }

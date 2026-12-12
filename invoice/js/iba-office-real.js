@@ -720,7 +720,7 @@ function plaque(text, x, y, z, ry, w = 1.25) {
 
 /* ---------- furniture ---------- */
 const loftFurnitureModels = new Map();
-const FURNITURE_VERSION = '431';
+const FURNITURE_VERSION = '438-furniture';
 const furnitureFile = (name) => `models/office-furniture/${name}.glb?v=${FURNITURE_VERSION}`;
 
 // p434 (martin): the real 3D furniture and car show in every quality and on the phone too (his Galaxy Z Flip handles it).
@@ -730,14 +730,17 @@ async function loadLoftFurniture() {
   if (!loftRealFurniture()) return;
   const loader = new GLTFLoader();
   const names = ['executive-chair', 'grey-chair', 'visitor-chair', 'blue-sofa', 'sand-sofa',
-    'director-desk', 'adjustable-desk', 'upstairs-desk', 'downstairs-desk', 'cubicle-desk'];
+    'director-desk', 'adjustable-desk', 'upstairs-desk', 'downstairs-desk'];
   const models = new Map();
   let timer;
   try {
     await Promise.race([
       Promise.all(names.map(async (name) => {
         try {
-          const { scene: model } = await loader.loadAsync(furnitureFile(name));
+          const furnitureLoader = name === 'blue-sofa'
+            ? new GLTFLoader().setMeshoptDecoder((await imp('libs/meshopt_decoder.module.js')).MeshoptDecoder)
+            : loader;
+          const { scene: model } = await furnitureLoader.loadAsync(furnitureFile(name));
           if (name === 'visitor-chair') {
             const materials = new Set();
             model.traverse((mesh) => {
@@ -765,7 +768,7 @@ function drawLoftModel(name, xf, width, height, depth, rotation = 0) {
   model.rotation.y = rotation;
   model.add(source.clone(true));
   model.updateMatrixWorld(true);
-  const bounds = new THREE.Box3().setFromObject(model);
+  const bounds = new THREE.Box3().setFromObject(model, name === 'blue-sofa');
   const size = bounds.getSize(new THREE.Vector3());
   if (Math.min(size.x, size.y, size.z) < .001) return false;
   const center = bounds.getCenter(new THREE.Vector3());
@@ -798,8 +801,12 @@ function desk(xf, w = 1.6, d = .75, exec = false, modelName) {
 }
 const deskMonitorHits = [];
 function monitor(xf, k = 0, wide = .56, owner) {
+  captureDeskMonitor(xf, () => drawMonitor(xf, k, wide, owner));
+}
+function drawMonitor(xf, k, wide, owner) {
+  let hit;
   if (owner) {
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(wide, wide * .6, .06), new THREE.MeshBasicMaterial({ visible: false }));
+    hit = new THREE.Mesh(new THREE.BoxGeometry(wide, wide * .6, .06), new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.copy(xf.world(0, .9 + wide * .3, 0));
     hit.quaternion.setFromRotationMatrix(xf.m);
     hit.userData.monitorOwner = owner;
@@ -810,6 +817,7 @@ function monitor(xf, k = 0, wide = .56, owner) {
   xf.box(.22, .015, .16, M.metalDark, 0, .765, 0); xf.box(.04, .2, .03, M.metalDark, 0, .78, -.02);
   xf.box(wide, wide * .6, .025, M.blackPlastic, 0, .9, 0, .006);
   const sc = new THREE.PlaneGeometry(wide - .03, wide * .6 - .03); addG(sc, screenMats[k % 3], xf.m.clone().multiply(tmpM.makeTranslation(0, .9 + wide * .3, .0135)));
+  return hit;
 }
 function keyboard(xf) { xf.box(.42, .018, .14, M.blackPlastic, 0, .765, 0, .004); xf.box(.07, .02, .1, M.blackPlastic, .3, .765, 0, .01); }
 function papers(xf, n = 3) { for (let i = 0; i < n; i++) xf.at((rnd() - .5) * .2, 0, (rnd() - .5) * .1, (rnd() - .5) * .4).box(.21, .01 + i * .004, .297, M.paperW, 0, .765, 0); }
@@ -845,7 +853,7 @@ function sofa(xf, w = 2.1, mat = M.fabric, modelName) { loftObstacle(xf, w, .9);
 }
 const SOFA_TURN = PI / 2;
 function lSofa(xf, w = 2.6, d = 1.6, mat = M.fabric, side = 1, modelName) {
-  if (modelName && drawLoftModel(modelName, xf.at(0, 0, (d - .9) / 2), w, .94, d, modelName === 'blue-sofa' ? -Math.PI / 2 : PI)) { // p432: seats face the room, chaise on the +x side
+  if (modelName && drawLoftModel(modelName, xf.at(0, 0, (d - .9) / 2), w, .94, d, modelName === 'blue-sofa' ? -3 * PI / 4 : PI)) { // p432: seats face the room, chaise on the +x side
     loftObstacle(xf, w, .9);
     loftObstacle(xf.at(side * (w / 2 - .45), 0, .45 + (d - .9) / 2), .9, d - .9);
     registerInteraction('seat', xf.at(-side * .37, 0, 0), w - .74, .94, .9);
@@ -892,7 +900,16 @@ function floorLamp(xf, light = true) {
   xf.cyl(.17, .17, .02, M.brass, 0, 0, 0, 24); xf.cyl(.012, .012, 1.45, M.brass, 0, .02, 0, 8);
   xf.cyl(.2, .24, .3, M.shade, 0, 1.35, 0, 28, true); lampLights.push({ p: xf.world(0, 1.45, 0), big: true, light });
 }
-function deskLamp(xf, x, z) { const l = xf.at(x, .765, z); l.cyl(.07, .07, .015, M.brass, 0, 0, 0, 16); l.cyl(.008, .008, .34, M.brass, 0, 0, 0, 6); l.cyl(.09, .12, .14, M.shade, 0, .3, 0, 20, true); lampLights.push({ p: l.world(0, .37, 0), big: false }); }
+function drawDeskLamp(xf) {
+  xf.cyl(.07, .07, .015, M.brass, 0, 0, 0, 16);
+  xf.cyl(.008, .008, .34, M.brass, 0, 0, 0, 6);
+  xf.cyl(.09, .12, .14, M.shade, 0, .3, 0, 20, true);
+}
+function deskLamp(xf, x, z) {
+  const l = xf.at(x, .765, z);
+  drawDeskLamp(l);
+  lampLights.push({ p: l.world(0, .37, 0), big: false });
+}
 function wcPan(xf) { registerInteraction('toilet', xf, .43, .65, .65); xf.box(.38, .4, .5, M.ceramicW, 0, 0, .05, .12); xf.box(.4, .05, .48, M.ceramicW, 0, .4, .05, .02); xf.box(.42, .38, .17, M.ceramicW, 0, .4, -.25, .04); }
 function basin(xf) { registerInteraction('wash', xf, .55, 1.04, .45); xf.box(.55, .85, .45, M.walnut, 0, 0, 0, .01); xf.cyl(.18, .14, .1, M.ceramicW, 0, .85, 0, 24); xf.box(.5, .7, .02, M.chrome, 0, 1.15, -.22); }
 function rug(xf, w, d) { xf.box(w, .008, d, M.rug, 0, LOFT ? .019 : .002, 0); } // p326: in the loft, on top of the tile/carpet
@@ -913,7 +930,11 @@ function workstation(xf, who, opts = {}) {
     monitor(front.at(opts.two ? -.3 : 0, 0, -.1), opts.k || 0, .56, who); if (opts.two) monitor(front.at(.32, 0, -.1, -.25), (opts.k || 0) + 1, .5, who);
     keyboard(xf.at(0, 0, d / 2 - .12 - .1 + .14));
   };
-  if (opts.customComputer) buildIrwinComputer(xf, intoGroup(computer));
+  if (opts.customComputer) {
+    // Its fallback is replaced by a single imported computer model.
+    homeMonitorStack.push(null);
+    try { buildIrwinComputer(xf, intoGroup(computer)); } finally { homeMonitorStack.pop(); }
+  }
   else computer();
   papers(xf.at(-w / 2 + .3, 0, .05), 3);
   if (opts.lamp) deskLamp(xf, w / 2 - .18, -d / 2 + .18);
@@ -980,7 +1001,18 @@ function receptionDesk(d) { // the front of the counter faces local -z; Hafiz an
 function irwinDrawerBox(xf) { xf.box(2.0, .65, .48, M.walnut, 0, 0, 0, .02); for (const y of [.05, .27]) for (const dx of [-.5, .5]) { xf.box(.94, .19, .04, M.batten, dx, y, .245, .01); xf.box(.24, .028, .04, M.chrome, dx, y + .11, .27, .006); } loftObstacle(xf, 2.0, .48); }
 function deskScreen(xf, w) { xf.box(w, .35, .03, M.frosted, 0, .76, 0); }
 function procScreen(xf) { xf.box(.84, .40, .06, M.slat, 0, .74, 0); xf.box(.84, .25, .035, M.loftFrost, 0, 1.14, 0); for (const y of [.74, 1.13, 1.38]) xf.box(.865, .035, .075, M.loftBlack, 0, y, 0); }
-function cubicleDesk(xf) { loftObstacle(xf, 1.8, .7); if (!drawLoftModel('cubicle-desk', xf.at(0, 0, .49), 1.76, .75, 1.65)) desk(xf, 1.8, .7); else loftObstacle(xf.at(-.55, 0, .92), .65, 1.15); }
+function cubicleDesk(xf, side = -1, returnDepth = 1.12) {
+  const backWidth = 1.68, backDepth = .64, returnWidth = .56;
+  const edge = side * (backWidth - returnWidth) / 2;
+  const arm = xf.at(edge, 0, (backDepth + returnDepth) / 2);
+  loftObstacle(xf, backWidth, backDepth);
+  loftObstacle(arm, returnWidth, returnDepth);
+  xf.box(backWidth, .045, backDepth, M.lightwood, 0, .72, 0);
+  arm.box(returnWidth, .045, returnDepth, M.lightwood, 0, .72, 0);
+  for (const [x, z] of [[-.77, -.25], [.77, -.25], [-edge, .25], [edge, backDepth / 2 + returnDepth - .07]]) {
+    xf.box(.06, .72, .06, M.loftBlack, x, 0, z);
+  }
+}
 function printerBox(xf) { xf.box(.8, .95, .65, M.white, 0, 0, 0, .02); xf.box(.74, .35, .6, M.blackPlastic, 0, .95, 0, .02); xf.box(.4, .01, .3, M.paperW, 0, 1.31, .05); }
 function smallTable(xf, w = 1.4, d = .8) { xf.box(w, .04, d, M.walnut, 0, .74, 0); for (const sx of [-1, 1]) xf.box(.04, .74, d - .1, M.white, sx * (w / 2 - .06), 0, 0); }
 function stall(x0, x1, zFront, zBack, ryPan) { // toilet cubicle: front panel with door, pan at the back
@@ -1756,18 +1788,22 @@ function buildLoftShell() {
         lbox(.045,1.06,.045,M.loftBlack,x+(isLong?offset:0),roofY,z+(isLong?0:offset));
       }
     }
-    for (const [x,z] of [[-11,-6],[-11,6],[8,-7],[8,7]]) {
-      const g = XY(x,roofY,z);
-      g.box(2.0,.4,.65,M.walnut,0,0,0,.035);
-      g.box(2.1,.07,.68,M.lightwood,0,.40,0,.018);
-      loftObstacle(g,2.1,.68);
-      registerInteraction('seat',g,2.1,.52,.68);
+    for (const [i, [x, z]] of [[-11,-6],[-11,6],[8,-7],[8,7]].entries()) {
+      homePieceMake({ id: 'roof-bench-' + i, type: 'roofBench', fl: 2, zone: 'office', orig: true }, () => {
+        const g = XY(x, roofY, z);
+        g.box(2.0,.4,.65,M.walnut,0,0,0,.035);
+        g.box(2.1,.07,.68,M.lightwood,0,.40,0,.018);
+        loftObstacle(g,2.1,.68);
+        registerInteraction('seat',g,2.1,.52,.68);
+      });
     }
-    for (const [x,z] of [[-12,-7.8],[-12,7.8],[0,7.6],[8,-8.2],[12,6],[12,-6]]) {
-      const g = XY(x,roofY,z);
-      g.box(1.45,.55,1.45,M.loftWall,0,0,0,.03);
-      plant(g.at(0,.44,0),1.35,M.potWhite);
-      loftObstacle(g,1.45,1.45);
+    for (const [i, [x, z]] of [[-12,-7.8],[-12,7.8],[0,7.6],[8,-8.2],[12,6],[12,-6]].entries()) {
+      homePieceMake({ id: 'roof-planter-' + i, type: 'roofPlanter', fl: 2, zone: 'office', orig: true }, () => {
+        const g = XY(x, roofY, z);
+        g.box(1.45,.55,1.45,M.loftWall,0,0,0,.03);
+        plant(g.at(0,.44,0),1.35,M.potWhite);
+        loftObstacle(g,1.45,1.45);
+      });
     }
   });
 
@@ -1777,21 +1813,11 @@ function buildLoftShell() {
 const LOFT_CUBICLE_BOTS = ['Rina', 'Sami', 'Rafi', 'Ana'];
 // p437 (martin): the cubicle contents are pieces of their own (first argument = where the piece stands, drawn in the block frame g)
 function cubeDesk(d, g, dx, sd, k) {
-  loftObstacle(d, 1.8, .7); loftObstacle(g.at(dx - .55, 0, sd * 1.3), .65, 1.15);
-  const importedDesk = drawLoftModel('cubicle-desk', d.at(0, 0, .49), 1.76, .75, 1.65);
-  if (!importedDesk) {
-    d.box(1.8, .04, .7, M.lightwood, 0, .72, 0);
-    g.at(dx - .55, 0, sd * 1.3).box(.65, .04, 1.15, M.lightwood, 0, .72, 0);
-    g.box(.04, .72, .65, M.loftBlack, dx + .88, 0, sd * .38);
-    g.at(dx - .6, 0, sd * 1.5).box(.4, .6, .5, M.metalDark, 0, 0, 0, .01);
-  }
+  cubicleDesk(d, -sd);
   monitor(g.at(dx + .2, 0, sd * .2, sd > 0 ? 0 : PI), k, .56); keyboard(g.at(dx + .2, 0, sd * .5, sd > 0 ? 0 : PI));
 }
 function cubeCapDesk(o, g, x0, sd, zc) {
-  loftObstacle(g.at(x0 - .38, 0, zc), .7, 1.8); g.box(.7, .04, 1.84, M.lightwood, x0 - .38, .72, zc);
-  loftObstacle(g.at(x0 - 1.15, 0, sd * .38), .85, .65); g.box(.85, .04, .65, M.lightwood, x0 - 1.15, .72, sd * .38);
-  g.box(.65, .72, .04, M.loftBlack, x0 - 1.55, 0, sd * .38);
-  g.at(x0 - 1.15, 0, sd * .42).box(.45, .6, .5, M.metalDark, 0, 0, 0, .01);
+  cubicleDesk(g.at(x0 - .38, 0, zc, -PI / 2), -sd, 1.04);
   monitor(g.at(x0 - .22, 0, zc, -PI / 2), 1, .56); keyboard(g.at(x0 - .52, 0, zc, -PI / 2));
 }
 function cubePrinter(pr) { printerBox(pr); registerInteraction('print', pr, .8, 1.3, .65); loftObstacle(pr, .8, .65); }
@@ -2597,7 +2623,7 @@ function homeBed(xf, w, color, pillows = 2) {
 }
 function homeNight(xf) { xf.box(.48, .5, .42, M.walnut, 0, 0, 0, .01); xf.box(.05, .32, .05, M.metalDark, 0, .5, 0); xf.box(.24, .2, .24, M.homeStrip, 0, .82, 0); }
 function homeWardrobe(xf, w) { loftObstacle(xf, w, .6); xf.box(w, 2.25, .6, M.white, 0, 0, 0, .01); for (let i = 1; i < Math.round(w / .6); i++) xf.box(.01, 2.1, .01, M.wallCap, -w / 2 + i * w / Math.round(w / .6), .08, .305); }
-function homeDesk(xf) { loftObstacle(xf, 1.3, .7); xf.box(1.3, .04, .65, M.walnut, 0, .73, 0); for (const s of [-1, 1]) xf.box(.04, .73, .6, M.metalDark, s * .6, 0, 0); xf.box(.55, .34, .03, M.tv, 0, .8, -.2); officeChair(xf.at(0, 0, .55, PI)); }
+function homeDesk(xf) { loftObstacle(xf, 1.3, .7); xf.box(1.3, .04, .65, M.walnut, 0, .73, 0); for (const s of [-1, 1]) xf.box(.04, .73, .6, M.metalDark, s * .6, 0, 0); const screen = xf.at(0, 0, -.2); captureDeskMonitor(screen, () => { screen.box(.55, .34, .03, M.tv, 0, .8, 0); }); officeChair(xf.at(0, 0, .55, PI)); }
 const CUR_NU = 28, CUR_NV = 14;
 function homeCurtain(a, b, y0, h, side, inset = 0) { // world points on a wall; drapes hang inset metres in front of it (side = +1 toward +z / +x)
   const alongX = Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]), grp = new THREE.Group(); let L;
@@ -2722,6 +2748,7 @@ function homeSlats(f0, f1, y0, h) { const a = HP(...f0), b = HP(...f1), L = Math
 // Every piece of furniture in the house is its own group (the furniture helpers are wrapped while the floors are drawn).
 // A piece moves with its walk blockers, its seats, its TV screen and its bed spots. Layout: system_settings/office_home_v1 + this PC.
 const HOME_LAYOUT_PATH = 'system_settings/office_home_v1', HOME_LAYOUT_KEY = 'iba-office-home-v1';
+let furnitureBuildView = null;
 const homePieces = new Map(); let homeBuildFl = null, homePieceDepth = 0, homePieceSeq = {};
 // p436 (martin): the realistic 3D models (the ones the office uses) in the Add list of Build office AND Build house
 const REAL3D_CATALOG = {
@@ -2734,10 +2761,84 @@ const REAL3D_CATALOG = {
   workstationExec: { label: '★ Manager desk: 2 screens + lamp (3D model)', build: (xf) => workstation(xf, null, { exec: true, lamp: true, two: true }) },
   deskDirector: { label: '★ Director desk (3D model)', build: (xf) => desk(xf, 2.0, .85, true, 'director-desk') },
   deskStanding: { label: '★ Standing desk (3D model)', build: (xf) => desk(xf, 1.6, .75, false, 'adjustable-desk') },
-  deskCubicle: { label: '★ Cubicle L-desk (3D model)', build: (xf) => cubicleDesk(xf) }
+  deskCubicle: { label: 'Cubicle L-desk (bare)', build: (xf) => cubicleDesk(xf) }
 };
+const downloadedFurnitureLoads = new Map();
+function drawDownloadedFurniture(xf, name, size, nodeName) {
+  const holder = new THREE.Group();
+  holder.matrixAutoUpdate = false;
+  holder.matrix.copy(xf.m);
+  scene.add(holder);
+
+  if (!downloadedFurnitureLoads.has(name)) {
+    const load = new GLTFLoader().loadAsync(furnitureFile('downloaded/' + name))
+      .catch((error) => { downloadedFurnitureLoads.delete(name); throw error; });
+    downloadedFurnitureLoads.set(name, load);
+  }
+  holder.userData.furnitureReady = downloadedFurnitureLoads.get(name).then(({ scene: source }) => {
+    const selected = nodeName ? source.getObjectByName(nodeName) : source;
+    if (!selected) throw new Error('Furniture model part missing: ' + nodeName);
+    const model = selected.clone(true);
+    if (nodeName) model.position.set(0, 0, 0);
+    const bounds = new THREE.Box3().setFromObject(model);
+    const dimensions = bounds.getSize(new THREE.Vector3());
+    if (dimensions.x <= 0 || dimensions.z <= 0) throw new Error('Furniture model has no footprint: ' + name);
+    const center = bounds.getCenter(new THREE.Vector3());
+    const fitted = new THREE.Group();
+    fitted.scale.set(size[0] / dimensions.x, dimensions.y > .0001 ? size[1] / dimensions.y : 1, size[2] / dimensions.z);
+    fitted.position.set(-center.x * fitted.scale.x, -bounds.min.y * fitted.scale.y, -center.z * fitted.scale.z);
+    model.traverse((object) => {
+      if (object.isMesh) { object.castShadow = size[1] > .03; object.receiveShadow = true; }
+    });
+    fitted.add(model);
+    holder.add(fitted);
+    holder.updateWorldMatrix(true, true);
+    return true;
+  }).catch((error) => { console.warn('Furniture import could not load:', name, error); return false; });
+  return holder;
+}
+function downloadedPiece(label, file, size, nodeName) {
+  return { label, imported: true, build: (xf) => {
+    drawDownloadedFurniture(xf, file, size, nodeName);
+    if (size[1] > .03) loftObstacle(xf, size[0], size[2]);
+  } };
+}
+const DOWNLOADED_FURNITURE = {
+  importedBeanbag: downloadedPiece('Velvet bean bag', 'beanbag', [1, .8, 1]),
+  importedEllite: downloadedPiece('Ellite chair', 'ellite-chair', [.63, 1.10, .67]),
+  importedSofa: downloadedPiece('L-shaped sofa', 'l-shaped-sofa', [2.8, .9, 1.75]),
+  importedManagerDesk: {
+    ...downloadedPiece('Manager desk', 'manager-desk', [1.75, .765, .8]),
+    surface: { w: 1.75, d: .8, height: .765 }
+  },
+  importedMesh: downloadedPiece('Mesh input model', 'mesh-input', [1.65, .85, .78]),
+  importedBlackChair: downloadedPiece('Black office chair', 'black-chair', [.65, 1.08, .66]),
+  importedRattan: downloadedPiece('Rattan chair', 'rattan-chair', [.62, .86, .66]),
+  importedTable: downloadedPiece('Table with drawers', 'table', [1.4, .75, .7]),
+  importedTv: downloadedPiece('TV', 'tv', [1.15, .73, .3]),
+  importedWhiteChair: downloadedPiece('White C chair', 'white-c-chair', [.55, .9, .57]),
+  importedCarpet: downloadedPiece('Persian carpet', 'karpet', [2.4, .01, 1.7]),
+  ...Object.fromEntries(['rug_01', 'rug_02', 'rug_03', 'rug_04', 'round_rug_01', 'round_rug_02', 'round_rug_03'].map((name, i) => {
+    const round = i >= 4;
+    return ['importedRug' + (i + 1), downloadedPiece(
+      round ? 'Round rug ' + (i - 3) : 'Rug ' + (i + 1), 'rug-set', round ? [1.65, .01, 1.65] : [2.25, .01, 1.55], name
+    )];
+  }))
+};
+const DESK_ACCESSORIES = {
+  desktopMonitor: { label: 'Desk monitor', margin: .18, build: (xf) => monitor(xf.at(0, -.765, 0)) },
+  importedMonitor: { label: 'Downloaded monitor', imported: true, margin: .2, build: (xf) => {
+    captureDeskMonitor(xf, () => drawDownloadedFurniture(xf, 'monitor', [.52, .42, .20]));
+  } },
+  desktopPC: { label: 'Desktop PC', margin: .16, build: (xf) => xf.box(.16, .33, .26, M.blackPlastic, 0, 0, 0, .012) },
+  desktopKeyboard: { label: 'Keyboard', margin: .23, build: (xf) => xf.box(.42, .018, .14, M.blackPlastic, 0, 0, 0, .004) },
+  desktopMouse: { label: 'Mouse', margin: .065, build: (xf) => xf.box(.07, .02, .1, M.blackPlastic, 0, 0, 0, .01) },
+  desktopLamp: { label: 'Desk lamp', margin: .09, build: (xf) => drawDeskLamp(xf) }
+};
+const BARE_DESK = { label: 'Desk (bare)', surface: { w: 1.6, d: .75, height: .765 }, build: (xf) => desk(xf, 1.6, .75) };
 const HOME_CATALOG = {
   ...REAL3D_CATALOG,
+  ...DOWNLOADED_FURNITURE,
   sofa3: { label: 'Sofa (3 seats)', build: (xf) => sofa(xf, 2.4, M.fabric) },
   sofa2: { label: 'Sofa (2 seats), leather', build: (xf) => sofa(xf, 1.8, M.leather) },
   lsofa: { label: 'L-sofa', build: (xf) => lSofa(xf, 3.0, 1.8, M.fabric, 1) },
@@ -2751,6 +2852,8 @@ const HOME_CATALOG = {
   night: { label: 'Nightstand', build: (xf) => homeNight(xf) },
   wardrobe: { label: 'Wardrobe', build: (xf) => homeWardrobe(xf, 1.6) },
   desk: { label: 'Desk', build: (xf) => homeDesk(xf) },
+  deskBare: BARE_DESK,
+  ...DESK_ACCESSORIES,
   dining: { label: 'Dining table (4 chairs)', build: (t) => { loftObstacle(t, 2.0, 1.0); t.box(2.0, .05, 1.0, M.walnut, 0, .72, 0, .01); for (const s of [-1, 1]) t.box(.08, .72, .8, M.metalDark, s * .9, 0, 0); for (const dx of [-.55, .55]) { officeChair(t.at(dx, 0, -.8, 0)); officeChair(t.at(dx, 0, .8, PI)); } } },
   shelf: { label: 'Shelf', build: (xf) => shelf(xf, 1.4, 2.0, .38) },
   plant: { label: 'Plant', build: (xf) => homePlant(xf, 1.2) },
@@ -2769,7 +2872,7 @@ const homePieceStack = []; let homeLastPiece = null;
 // Moving the parent carries its kids along; a kid can still be moved on its own.
 const OFFICE_KID_TYPES = new Set(['officeChair', 'guestChair', 'cubeDesk', 'cubeCapDesk', 'cubePrinter', 'cubeCabinet']);
 const OFFICE_KID_PARENTS = new Set(['workstation', 'meetingTable', 'roundTable', 'loftCubeBlock', 'receptionDesk']);
-const homeKidStack = [], homeClaimed = new WeakSet(); let homeApplying = false;
+const homeKidStack = [], homeMonitorStack = [], homeClaimed = new WeakSet(); let homeApplying = false;
 function homePiece(type, fn, xf) {
   if (homeBuildFl == null) return fn();
   let fl = homeBuildFl, zone = 'home';
@@ -2788,6 +2891,7 @@ function homePiece(type, fn, xf) {
 const OFFICE_LAYOUT_PATH = 'system_settings/office_loft_layout_v1', OFFICE_LAYOUT_KEY = 'iba-office-loft-layout-v1';
 const OFFICE_CATALOG = {
   ...REAL3D_CATALOG,
+  ...DOWNLOADED_FURNITURE,
   meeting6: { label: 'Meeting table (6 chairs)', build: (xf) => meetingTable(xf, 2.8, 1.2, 1.8, .4, 3, .9, .85) },
   meeting10: { label: 'Meeting table, big (10 chairs)', build: (xf) => meetingTable(xf, 5.4, 1.4, 3.6, .5, 5, 1.05, 1.0) },
   round4: { label: 'Round table (4 chairs)', build: (xf) => { const p = xf.world(); roundTable(p.x, p.z, .6, 4, M.leather, p.y); loftObstacle(xf, 1.3, 1.3); } },
@@ -2800,7 +2904,7 @@ const OFFICE_CATALOG = {
   guest: { label: 'Guest chair', build: (xf) => guestChair(xf) },
   coffee: HOME_CATALOG_REF('coffee'), coffeelow: HOME_CATALOG_REF('coffeelow'),
   tv: { label: 'TV on a cabinet', build: (xf) => { tvUnit(xf, 1.8); loftObstacle(xf, 1.9, .45); } },
-  desk: HOME_CATALOG_REF('desk'), shelf: HOME_CATALOG_REF('shelf'), plant: HOME_CATALOG_REF('plant'), plantbig: HOME_CATALOG_REF('plantbig'),
+  desk: HOME_CATALOG_REF('desk'), deskBare: BARE_DESK, ...DESK_ACCESSORIES, shelf: HOME_CATALOG_REF('shelf'), plant: HOME_CATALOG_REF('plant'), plantbig: HOME_CATALOG_REF('plantbig'),
   rug: HOME_CATALOG_REF('rug'), rugsmall: HOME_CATALOG_REF('rugsmall')
 };
 function HOME_CATALOG_REF(k) { return { get label() { return HOME_CATALOG[k].label; }, build: (xf) => HOME_CATALOG[k].build(xf) }; }
@@ -2835,25 +2939,39 @@ function officeFurnitureWrap(fn) { // wrap the furniture helpers while furnishLo
   for (const p of homePieces.values()) if (p.item.zone === 'office') { scene.add(p.group); homePiecePlace(p); }
   homeLayoutLoad('office');
 }
+function captureDeskMonitor(xf, draw) {
+  const monitors = homeMonitorStack[homeMonitorStack.length - 1];
+  if (!monitors) { draw(); return; }
+  let object;
+  const group = intoGroup(() => { object = draw(); });
+  if (object) group.add(object);
+  group.matrixAutoUpdate = false;
+  const hit = object?.userData.monitorOwner ? object : undefined;
+  monitors.push({ group, pivot: xf.world(), hit });
+}
 function homePieceMake(item, fn) {
   const before = new Set(scene.children), obs0 = {}; for (const k of [-1, 0, 1, 2]) obs0[k] = loftFurniture[k].length;
   const int0 = interactionTargets.length, tv0 = homeTvs.length, beds0 = JSON.stringify(homeBeds), seats0 = SEATS.length;
   const group = new THREE.Group(); group.userData.homePiece = item.id; group.matrixAutoUpdate = false;
-  let ret; const kids = []; homePieceDepth++; homePieceStack.push(item.type); homeKidStack.push(kids);
-  try { intoGroup(() => { ret = fn(); }); } finally { homePieceDepth--; homePieceStack.pop(); homeKidStack.pop(); }
+  let ret; const kids = [], monitors = []; homePieceDepth++; homePieceStack.push(item.type); homeKidStack.push(kids); homeMonitorStack.push(monitors);
+  try { intoGroup(() => { ret = fn(); }); } finally { homePieceDepth--; homePieceStack.pop(); homeKidStack.pop(); homeMonitorStack.pop(); }
   for (const o of [...scene.children]) if (!before.has(o) && !o.userData.homePiece) group.add(o);
   const box = new THREE.Box3().setFromObject(group), c = box.isEmpty() ? new THREE.Vector3() : box.getCenter(new THREE.Vector3());
   const was = JSON.parse(beds0), beds = Object.keys(homeBeds).filter((k) => JSON.stringify(homeBeds[k]) !== JSON.stringify(was[k])).map((k) => ({ key: k, o: { ...homeBeds[k] } }));
-  const piece = { item: { ...item, x: item.x ?? c.x, z: item.z ?? c.z, r: item.r || 0 }, cx: item.orig ? c.x : 0, cz: item.orig ? c.z : 0, group, box,
+  const piece = { item: { ...item, x: item.x ?? c.x, z: item.z ?? c.z, r: item.r || 0 }, cx: item.orig ? c.x : 0, cz: item.orig ? c.z : 0, group, box, monitors,
     obstacles: [-1, 0, 1, 2].flatMap((k) => loftFurniture[k].slice(obs0[k]).filter((e) => !homeClaimed.has(e)).map((e) => ({ e, local: e.inverse.clone().invert() }))),
     targets: interactionTargets.slice(int0).filter((t) => !homeClaimed.has(t)).map((t) => ({ t, local: t.xf.m.clone() })),
     tvs: homeTvs.slice(tv0).map((tv) => ({ tv, corners: tv.corners.map((v) => v.clone()) })), beds, follow: new Map() };
   // p436: the people's seats (desk chairs) move with their desk; a chair that is also a click target moves through it
   for (const s of SEATS.slice(seats0)) { if (homeClaimed.has(s)) continue; const k = kids.find((q) => q.targets.some((o) => o.t.xf === s.xf)); if (k) { k.seats.push({ s, local: s.xf.m.clone(), shared: true }); homeClaimed.add(s); } } // p437: a chair kid carries its person's seat
   piece.seats = SEATS.slice(seats0).filter((s) => !homeClaimed.has(s)).map((s) => ({ s, local: s.xf.m.clone(), shared: piece.targets.some((o) => o.t.xf === s.xf) }));
-  piece.kids = kids; for (const k of kids) k.parent = piece; // p437
+  // Workstation chairs retain their own positions when the desk is edited.
+  piece.kids = kids.filter((k) => item.type !== 'workstation' || k.item.type !== 'officeChair');
   for (const o of piece.obstacles) homeClaimed.add(o.e); for (const o of piece.targets) homeClaimed.add(o.t); for (const o of piece.seats) homeClaimed.add(o.s);
   if (!item.orig && SEATP.length) for (const { s } of piece.seats) SEATP.push(seatInfo(s, SEATS.indexOf(s))); // added desk: a free seat for anyone
+  const loads = [];
+  group.traverse((object) => { if (object.userData.furnitureReady) loads.push(object.userData.furnitureReady); });
+  if (loads.length) piece.ready = Promise.all(loads).then((loaded) => loaded.every(Boolean));
   piece.home = { x: piece.item.x, z: piece.item.z };
   homePieces.set(item.id, piece);
   if (item.zone === 'office') { if (!item.orig) scene.add(group); } else if (homeGroups['f' + item.fl]) homeGroups['f' + item.fl].add(group);
@@ -2864,11 +2982,26 @@ function homePieceMake(item, fn) {
   return ret;
 }
 const _hpM = new THREE.Matrix4(), _hpR = new THREE.Matrix4(), _hpT = new THREE.Matrix4();
+function updateFurnitureVisibility({ item, group }) {
+  const editFloor = furnitureBuildView?.zone === 'office' ? furnitureBuildView.floor : null;
+  group.visible = !item.gone && (item.zone !== 'office' || (editFloor == null
+    ? item.fl !== 2 || LOFT_PIECES.roof?.visible !== false : item.fl <= editFloor));
+}
 function homePiecePlace(piece) {
   const { item, group } = piece;
   if (item.gone) _hpM.makeTranslation(1e5, 0, 1e5); // removed: hidden and its blockers / seats sent far away
   else _hpM.makeTranslation(item.x, 0, item.z).multiply(_hpR.makeRotationY(item.r || 0)).multiply(_hpT.makeTranslation(-piece.cx, 0, -piece.cz));
-  group.matrix.copy(_hpM); group.visible = !item.gone; group.updateMatrixWorld(true);
+  piece.monitors.forEach(({ group: screen, pivot: { x, z } }, index) => {
+    screen.matrix.makeTranslation(x, 0, z)
+      .multiply(_hpR.makeRotationY(item.monitorAngles?.[index] || 0))
+      .multiply(_hpT.makeTranslation(-x, 0, -z));
+  });
+  group.matrix.copy(_hpM);
+  updateFurnitureVisibility(piece);
+  group.updateMatrixWorld(true);
+  for (const { group: screen, pivot, hit } of piece.monitors) {
+    if (hit) hit.userData.monitorPosition.copy(pivot).applyMatrix4(screen.matrixWorld);
+  }
   for (const o of piece.obstacles) o.e.inverse.multiplyMatrices(_hpM, o.local).invert();
   for (const o of piece.targets) { o.t.xf.m.multiplyMatrices(_hpM, o.local); delete o.t._sid; delete o.t._slots; }
   for (const hit of interactionHits) if (piece.targets.some((o) => o.t === hit.userData.interaction)) { const t = hit.userData.interaction; hit.matrix.copy(t.xf.m).multiply(new THREE.Matrix4().makeTranslation(0, t.height / 2, 0)); hit.updateMatrixWorld(true); }
@@ -2911,6 +3044,8 @@ function homeHitHost(hit) { const p = homePieceAt(hit.position); (p ? p.group : 
 function homePieceRemove(id) {
   const piece = homePieces.get(id); if (!piece) return;
   if (piece.item.orig) { piece.item.gone = true; homePiecePlace(piece); return; }
+  for (const child of piece.kids.slice()) if (child.support === piece) homePieceRemove(child.item.id);
+  if (piece.support) piece.support.kids = piece.support.kids.filter((child) => child !== piece);
   piece.group.removeFromParent();
   const drop = (list, v) => { const i = list.indexOf(v); if (i >= 0) list.splice(i, 1); };
   for (const o of piece.obstacles) for (const k of [-1, 0, 1, 2]) drop(loftFurniture[k], o.e);
@@ -2920,25 +3055,58 @@ function homePieceRemove(id) {
   for (const hit of deskMonitorHits.filter((h) => { let o = h; while (o && o !== piece.group) o = o.parent; return !!o; })) drop(deskMonitorHits, hit);
   homePieces.delete(id);
 }
-function homePieceAdd(type, fl, x, z, r = 0, id, zone = 'home') {
-  const office = zone === 'office', def = (office ? OFFICE_CATALOG : HOME_CATALOG)[type]; if (!def || (!office && !homeGroups['f' + fl])) return null;
+function homePieceAdd(type, fl, x, z, r = 0, id, zone = 'home', support) {
+  const office = zone === 'office', def = (office ? OFFICE_CATALOG : HOME_CATALOG)[type];
+  const height = office ? loftStops[fl]?.y : HFY[fl];
+  if (!def || height == null || (!office && !homeGroups['f' + fl])) return null;
+  if (def.margin != null && (!support?.surface || support.item.fl !== fl || support.item.zone !== zone)) return null;
   id = id || (office ? 'oadd-' : 'add-') + type + '-' + Date.now().toString(36);
-  homePieceMake({ id, type, fl, x, z, r, zone, orig: false }, () => def.build(XY(0, office ? loftStops[fl].y : HFY[fl], 0)));
-  return homePieces.get(id) || null;
+  homePieceMake({ id, type, fl, x, z, r, zone, orig: false, deskId: support?.item.id },
+    () => def.build(XY(0, height + (support?.surface.height || 0), 0)));
+  const piece = homePieces.get(id);
+  piece.surface = def.surface;
+  if (support) {
+    piece.support = support;
+    support.kids.push(piece);
+    homePiecePlace(support);
+  }
+  return piece;
 }
-function homeLayout(zone = 'home') { return [...homePieces.values()].filter((p) => (p.item.zone || 'home') === zone).filter((p) => !p.item.orig || p.item.gone || Math.abs(p.item.x - p.home.x) > .01 || Math.abs(p.item.z - p.home.z) > .01 || p.item.r)
-  .map(({ item }) => ({ id: item.id, type: item.type, fl: item.fl, x: +item.x.toFixed(3), z: +item.z.toFixed(3), r: +(item.r || 0).toFixed(4), ...(item.orig ? { orig: 1 } : {}), ...(item.gone ? { gone: 1 } : {}) })); }
+function constrainDeskAccessory(piece) {
+  if (!piece?.support) return;
+  const { item, support } = piece;
+  const matrix = support.group.matrix;
+  const local = new THREE.Vector3(item.x, 0, item.z).applyMatrix4(matrix.clone().invert());
+  const margin = DESK_ACCESSORIES[item.type].margin;
+  const { w, d } = support.surface;
+  local.x = THREE.MathUtils.clamp(local.x, -w / 2 + margin, w / 2 - margin);
+  local.z = THREE.MathUtils.clamp(local.z, -d / 2 + margin, d / 2 - margin);
+  local.applyMatrix4(matrix);
+  item.x = local.x; item.z = local.z;
+}
+function homeLayout(zone = 'home') { return [...homePieces.values()].filter((p) => (p.item.zone || 'home') === zone).filter((p) => !p.item.orig || p.item.gone || Math.abs(p.item.x - p.home.x) > .01 || Math.abs(p.item.z - p.home.z) > .01 || p.item.r || p.item.monitorAngles?.some(Boolean))
+  .map(({ item }) => ({ id: item.id, type: item.type, fl: item.fl, x: +item.x.toFixed(3), z: +item.z.toFixed(3), r: +(item.r || 0).toFixed(4), ...(item.orig ? { orig: 1 } : {}), ...(item.gone ? { gone: 1 } : {}),
+    ...(item.deskId ? { deskId: item.deskId } : {}),
+    ...(item.monitorAngles?.some(Boolean) ? { monitorAngles: item.monitorAngles.map((angle) => +angle.toFixed(4)) } : {}) })); }
 function homeApplyLayout(list, zone = 'home') {
   if (!Array.isArray(list)) return;
   homeApplying = true; try { homeApplyLayout0(list, zone); } finally { homeApplying = false; }
 }
+function savedMonitorAngles(piece, entry) {
+  const angles = entry?.monitorAngles;
+  return piece.monitors.map((_, i) => Number.isFinite(angles?.[i]) ? angles[i] : 0);
+}
 function homeApplyLayout0(list, zone) {
   const want = new Map(list.filter((i) => i && i.id).map((i) => [String(i.id), i]));
   for (const [id, p] of [...homePieces]) { if ((p.item.zone || 'home') !== zone) continue; const w = want.get(id);
-    if (p.item.orig) { Object.assign(p.item, w ? { x: +w.x, z: +w.z, r: +w.r || 0, gone: !!w.gone } : { x: p.home.x, z: p.home.z, r: 0, gone: false }); homePiecePlace(p); }
+    if (p.item.orig) { p.item.monitorAngles = savedMonitorAngles(p, w); Object.assign(p.item, w ? { x: +w.x, z: +w.z, r: +w.r || 0, gone: !!w.gone } : { x: p.home.x, z: p.home.z, r: 0, gone: false }); homePiecePlace(p); }
     else if (!w) homePieceRemove(id); }
-  for (const [id, w] of want) { if (homePieces.has(id) || w.orig || !(zone === 'office' ? OFFICE_CATALOG : HOME_CATALOG)[w.type]) continue; homePieceAdd(w.type, +w.fl || 0, +w.x || 0, +w.z || 0, +w.r || 0, id, zone); }
-  for (const [id, w] of want) { const p = homePieces.get(id); if (p && !p.item.orig) { Object.assign(p.item, { x: +w.x, z: +w.z, r: +w.r || 0 }); homePiecePlace(p); } }
+  const added = [...want].filter(([id, w]) => !w.orig && !homePieces.has(id));
+  const restoreAdded = ([id, w]) => homePieceAdd(w.type, +w.fl || 0, +w.x || 0, +w.z || 0, +w.r || 0, id, zone,
+    DESK_ACCESSORIES[w.type] ? homePieces.get(w.deskId) : undefined);
+  added.filter(([, w]) => !DESK_ACCESSORIES[w.type]).forEach(restoreAdded);
+  added.filter(([, w]) => DESK_ACCESSORIES[w.type]).forEach(restoreAdded);
+  for (const [id, w] of want) { const p = homePieces.get(id); if (p && !p.item.orig) { Object.assign(p.item, { x: +w.x, z: +w.z, r: +w.r || 0, monitorAngles: savedMonitorAngles(p, w) }); homePiecePlace(p); } }
 }
 const layoutWhere = (zone) => zone === 'office' ? [OFFICE_LAYOUT_PATH, OFFICE_LAYOUT_KEY] : [HOME_LAYOUT_PATH, HOME_LAYOUT_KEY];
 function homeLayoutLoad(zone = 'home') {
@@ -2958,17 +3126,37 @@ async function homeLayoutSave(zone = 'home') {
   try { await d.ref(path).set(v); return 'online'; } catch (e) { console.warn('Layout: not saved online', zone, e); return 'local'; }
 }
 function homeBuildApi() {
-  const where = () => { const p = currentLoftPosition(); if (!p || !LOFT || !loftOwner() || loftTrip || p.floor < 0 || p.floor > 2) return null; if (homeArea(p)) return 'home'; return !homeOutside(p.x, p.z) && p.floor <= 1 ? 'office' : null; };
+  const where = () => { const p = currentLoftPosition(); if (!p || !LOFT || !loftOwner() || loftTrip || p.floor < 0 || p.floor > 2) return null; if (homeArea(p)) return 'home'; return !homeOutside(p.x, p.z) ? 'office' : null; };
   const zone = where() || 'home', office = zone === 'office';
   return { THREE, camera, controls, canvas, scene, zone,
-    catalog: Object.entries(office ? OFFICE_CATALOG : HOME_CATALOG).map(([type, d]) => ({ type, label: d.label })),
+    catalog: Object.entries(office ? OFFICE_CATALOG : HOME_CATALOG)
+      .filter(([type]) => !['desk', 'workstation', 'workstationExec'].includes(type))
+      .map(([type, d]) => ({ type, label: d.label, desktop: d.margin != null, imported: d.imported })),
     floor: () => { const z = where(); return z && z === zone ? currentLoftPosition().floor : null; },
     zoneNow: where,
     y: (fl) => office ? loftStops[fl].y : HFY[fl], pieces: (fl) => [...homePieces.values()].filter((p) => (p.item.zone || 'home') === zone && p.item.fl === fl && !p.item.gone),
-    layout: () => homeLayout(zone), apply: (l) => homeApplyLayout(l, zone), place: homePiecePlace, add: (type, fl, x, z, r) => homePieceAdd(type, fl, x, z, r, undefined, zone), remove: homePieceRemove, save: () => homeLayoutSave(zone),
+    layout: () => homeLayout(zone), apply: (l) => homeApplyLayout(l, zone), place: homePiecePlace, constrainDeskAccessory, add: (type, fl, x, z, r, support) => homePieceAdd(type, fl, x, z, r, undefined, zone, support), remove: homePieceRemove, save: () => homeLayoutSave(zone),
     defaults: () => [],
-    bounds: (fl) => { if (office) return { left: LX0, right: LX1, back: LZ0, front: LZ1 }; const [x0, z1] = HP(fl === 0 ? HBX0 : 0, fl === 0 ? HPF0 : fl === 1 ? -4 : 0), [x1, z0] = HP(fl === 0 ? HLX1 : 30, fl === 0 ? HPB : 50); return { left: Math.min(x0, x1), right: Math.max(x0, x1), back: Math.min(z0, z1), front: Math.max(z0, z1) }; },
-    overview: () => { if (walkingView) setWalkingView(false); focusOnMe(20); },
+    bounds: (fl) => { if (office) return { left: LX0, right: LX1, back: LZ0, front: LZ1 }; const [x0, z1] = HP(fl === 0 ? HBX0 : 0, fl === 0 ? HPF0 : fl === 1 ? -4 : 20), [x1, z0] = HP(fl === 0 ? HLX1 : 30, fl === 0 ? HPB : 50); return { left: Math.min(x0, x1), right: Math.max(x0, x1), back: Math.min(z0, z1), front: Math.max(z0, z1) }; },
+    overview: (floor) => {
+      furnitureBuildView = floor == null ? null : { zone, floor };
+      if (office) for (const piece of homePieces.values()) if (piece.item.zone === zone) updateFurnitureVisibility(piece);
+      if (floor == null) return;
+      if (walkingView) setWalkingView(false);
+      focusOnMe(20);
+      if (fly) {
+        const height = (office ? loftStops[floor].y : HFY[floor]) + 1;
+        fly.c1.y += height - fly.t1.y;
+        fly.t1.y = height;
+      }
+    },
+    zoom: (step) => {
+      fly = null;
+      const offset = camera.position.clone().sub(controls.target);
+      const distance = THREE.MathUtils.clamp(offset.length() * (step > 0 ? .8 : 1.25), controls.minDistance, controls.maxDistance);
+      camera.position.copy(controls.target).add(offset.setLength(distance));
+      controls.update();
+    },
     busy: () => !!document.querySelector('dialog[open]') };
 }
 window.ibaOfficeHomeApi = homeBuildApi;
@@ -3180,7 +3368,7 @@ function buildLoftHome() {
     rug = HW.rug; lSofa = HW.lSofa; sofa = HW.sofa; armchair = HW.armchair; coffeeTable = HW.coffeeTable; homeTv = HW.homeTv; homePlant = HW.homePlant;
     homeBunk = HW.homeBunk; homeWardrobe = HW.homeWardrobe; homeBed = HW.homeBed; homeNight = HW.homeNight; homeDesk = HW.homeDesk; shelf = HW.shelf;
   }
-  for (const p of homePieces.values()) { homeGroups['f' + p.item.fl]?.add(p.group); homePiecePlace(p); } // pieces hide / show with their floor
+  for (const p of homePieces.values()) if (p.item.zone === 'home') { homeGroups['f' + p.item.fl]?.add(p.group); homePiecePlace(p); } // pieces hide / show with their floor
   { const m = homeBeds.martin, p = m && [...homePieces.values()].find((q) => q.item.type === 'homeBed' && q.item.fl === 1 && q.box.containsPoint(new THREE.Vector3(m.x, q.box.min.y + .01, m.z))); if (p) p.beds.push({ key: 'martin', o: { ...m, side: [...m.side] } }); }
   homeGroups.roof = intoGroup(() => {
     homeSlab('roof', [[0, 20, 30, 50]], [], M.white, M.white); // p423: solid roof (the old skylight opening looked like a hole once the 2nd floor was closed)
@@ -3230,9 +3418,10 @@ function homeTick(dt) {
   if (homeLiftCab) { if (loftTrip?.kind === 'home lift' && loftPosition) homeLiftY = loftPosition.y; homeLiftCab.position.y = homeLiftY; }
   if (homeGroups.roof) {
     const distance = camera.position.distanceTo(controls.target), inside = homeArea(me) && !homeOutsidePlot(me), cut = inside && !walkingView && distance < 62; // p425: same distance as the roof, so zoomed in you always see into your floor
-    homeGroups.roof.visible = walkingView || distance > 62;
-    if (homeGroups.f1) homeGroups.f1.visible = !(cut && me.floor < 1);
-    if (homeGroups.f2) homeGroups.f2.visible = !(cut && me.floor < 2);
+    const editFloor = furnitureBuildView?.zone === 'home' ? furnitureBuildView.floor : null;
+    homeGroups.roof.visible = editFloor == null && (walkingView || distance > 62);
+    if (homeGroups.f1) homeGroups.f1.visible = editFloor == null ? !(cut && me.floor < 1) : editFloor >= 1;
+    if (homeGroups.f2) homeGroups.f2.visible = editFloor == null ? !(cut && me.floor < 2) : editFloor >= 2;
   }
 }
 // p422 (martin): the lot fence, like his photo: white piers + low white wall, black horizontal slats
@@ -6366,7 +6555,8 @@ function updateLoftCutaway(floor) {
   loftSightRay.direction.subVectors(focus, eye).normalize();
   for (const { group, bounds } of loftViewSlabs) {
     const hit = close && floor === 0 && loftSightRay.intersectBox(bounds, loftSightPoint);
-    group.visible = !hit || eye.distanceTo(hit) >= distance;
+    const editingGround = furnitureBuildView?.zone === 'office' && furnitureBuildView.floor === 0;
+    group.visible = !editingGround && (!hit || eye.distanceTo(hit) >= distance);
   }
   for (const { group, a, b, bottom, top } of loftViewWalls) {
     group.visible = !close || !loftWallBlocksView(a, b, bottom, top, eye, focus);
@@ -6444,7 +6634,12 @@ function frame(t, state) {
       loftPrivateDoor.rotation.y = THREE.MathUtils.damp(loftPrivateDoor.rotation.y, near ? PI / 2 : 0, 12, dt);
     }
     const distance = camera.position.distanceTo(controls.target);
-    LOFT_PIECES.roof.visible = floor === 2 || (!walkingView && distance > 62);
+    const showRoof = furnitureBuildView?.zone === 'office'
+      ? furnitureBuildView.floor === 2 : floor === 2 || (!walkingView && distance > 62);
+    if (LOFT_PIECES.roof.visible !== showRoof) {
+      LOFT_PIECES.roof.visible = showRoof;
+      for (const piece of homePieces.values()) if (piece.item.zone === 'office' && piece.item.fl === 2) updateFurnitureVisibility(piece);
+    }
     for (const { blinds } of loftFacades) {
       for (const blind of blinds) blind.scale.y = THREE.MathUtils.damp(blind.scale.y, loftBlindsDown ? .62 : .02, 8, dt);
     }
