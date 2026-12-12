@@ -956,7 +956,7 @@ function workstation(xf, who, opts = {}) {
   if (opts.lamp) prop('deskLight', xf, () => deskLamp(xf, w / 2 - .18, -d / 2 + .18));
   if (opts.plant) smallPlant(xf.at(-w / 2 + .15, 0, -d / 2 + .15));
   const bin = xf.at(opts.tuckBin ? -w / 2 + .22 : w / 2 + .22, 0, .1);
-  prop('deskBin', bin, () => bin.cyl(.13, .11, .34, M.bin, 0, 0, 0, 18, true));
+  prop('deskBin', bin, () => { bin.cyl(.13, .11, .34, M.bin, 0, 0, 0, 18, true); bin.cyl(.105, .105, .012, M.bin, 0, .004, 0, 18); }); // p439: a bottom, so a click into the bin picks it (it was hollow)
   // chair on the user's side (desk local +z is the user side, user faces -z)
   const chair = xf.at(0, 0, d / 2 + .38, PI); officeChair(chair, exec, LOFT ? (upstairs ? 'executive-chair' : 'grey-chair') : null);
   SEATS.push({ xf: chair, who, pose: 'type' }); // p180: spare desks are seats too
@@ -3074,6 +3074,7 @@ function homePieceMake(item, fn) {
   // Workstation chairs retain their own positions when the desk is edited.
   piece.kids = kids.filter((k) => item.type !== 'workstation' || !['officeChair', 'deskBin'].includes(k.item.type));
   piece.deskBin = kids.find((k) => k.item.type === 'deskBin');
+  piece.allKids = kids; // p439: a pasted workstation copies its chair and bin too
   for (const o of piece.obstacles) homeClaimed.add(o.e); for (const o of piece.targets) homeClaimed.add(o.t); for (const o of piece.seats) homeClaimed.add(o.s);
   if (!item.orig && SEATP.length) for (const { s } of piece.seats) SEATP.push(seatInfo(s, SEATS.indexOf(s))); // added desk: a free seat for anyone
   const loads = [];
@@ -3162,8 +3163,37 @@ function homePieceRemove(id) {
   for (const hit of deskMonitorHits.filter((h) => { let o = h; while (o && o !== piece.group) o = o.parent; return !!o; })) drop(deskMonitorHits, hit);
   homePieces.delete(id);
 }
+// p439 (martin: Ctrl+C / Ctrl+V in Build): a piece that is not in the Add list (an original desk, cubicle, reception...) is
+// pasted as "copy:<its id>": its meshes, walk blockers, seats and click boxes are cloned from the original as it was built.
+function homeCopyDef(srcId) {
+  const S = homePieces.get(srcId); if (!S || !S.item.orig) return null;
+  return { label: 'Copy', margin: ORIGINAL_DESK_PROPS[S.item.type], build: () => homeCloneInto(S) };
+}
+function homeCloneInto(S) {
+  const shift = new THREE.Matrix4().makeTranslation(-S.cx, 0, -S.cz), tmap = new Map();
+  const kidsOf = (p) => (p.allKids || p.kids || []).filter((k) => !k.item.gone).flatMap((k) => [k, ...kidsOf(k)]);
+  for (const P of [S, ...kidsOf(S)]) {
+    P.group.updateMatrixWorld(true); const inv = P.group.matrixWorld.clone().invert();
+    P.group.traverse((m) => { if (!m.isMesh || !m.geometry || m.material?.visible === false || m.userData.interaction) return;
+      const c = new THREE.Mesh(m.geometry, m.material); c.matrixAutoUpdate = false; c.matrix.copy(shift).multiply(inv.clone().multiply(m.matrixWorld));
+      c.castShadow = m.castShadow; c.receiveShadow = m.receiveShadow; scene.add(c); });
+    for (const o of P.obstacles) loftObstacle(new Xf(shift.clone().multiply(o.local)), Math.max(0, (o.e.w - .13) * 2), Math.max(0, (o.e.d - .13) * 2));
+    for (const o of P.targets) { const xf = new Xf(shift.clone().multiply(o.local)); tmap.set(o.t.xf, xf); registerInteraction(o.t.kind, xf, o.t.width, o.t.height, o.t.depth, o.t.directSit); }
+    for (const o of P.seats || []) SEATS.push({ xf: tmap.get(o.s.xf) || new Xf(shift.clone().multiply(o.local)), who: null, pose: o.s.pose || 'type' }); // a pasted desk = a spare seat
+  }
+}
+function homePieceDuplicate(src, dx = .6, dz = .6) {
+  if (!src) return null;
+  const zone = src.item.zone || 'home', cat = zone === 'office' ? OFFICE_CATALOG : HOME_CATALOG, t = String(src.item.type);
+  const type = !src.item.orig && (cat[t] || t.startsWith('copy:')) ? t : 'copy:' + src.item.id;
+  if (src.support) { dx = .12; dz = 0; }
+  const p = homePieceAdd(type, src.item.fl, src.item.x + dx, src.item.z + dz, src.item.r || 0, undefined, zone, src.support);
+  if (p && src.item.monitorAngles?.some(Boolean) && !type.startsWith('copy:')) { p.item.monitorAngles = [...src.item.monitorAngles]; homePiecePlace(p); }
+  if (p?.support) { constrainDeskAccessory(p); homePiecePlace(p); }
+  return p;
+}
 function homePieceAdd(type, fl, x, z, r = 0, id, zone = 'home', support) {
-  const office = zone === 'office', def = (office ? OFFICE_CATALOG : HOME_CATALOG)[type];
+  const office = zone === 'office', def = String(type).startsWith('copy:') ? homeCopyDef(String(type).slice(5)) : (office ? OFFICE_CATALOG : HOME_CATALOG)[type];
   const height = office ? loftStops[fl]?.y : HFY[fl];
   if (!def || height == null || (!office && !homeGroups['f' + fl])) return null;
   if (def.margin != null && (!support?.surface || support.item.fl !== fl || support.item.zone !== zone)) return null;
@@ -3171,7 +3201,7 @@ function homePieceAdd(type, fl, x, z, r = 0, id, zone = 'home', support) {
   homePieceMake({ id, type, fl, x, z, r, zone, orig: false, deskId: support?.item.id },
     () => def.build(XY(0, height + (support?.surface.height || 0), 0)));
   const piece = homePieces.get(id);
-  piece.surface = def.surface;
+  piece.surface = def.surface; if (def.margin != null && String(type).startsWith('copy:')) piece.margin = def.margin;
   if (support) {
     piece.support = support;
     support.kids.push(piece);
@@ -3185,12 +3215,39 @@ function constrainDeskAccessory(piece) {
   const matrix = support.group.matrix.clone();
   if (support.surfaceFrame) matrix.multiply(support.surfaceFrame);
   const local = new THREE.Vector3(item.x, 0, item.z).applyMatrix4(matrix.clone().invert());
-  const margin = DESK_ACCESSORIES[item.type]?.margin ?? ORIGINAL_DESK_PROPS[item.type];
+  const margin = piece.margin ?? DESK_ACCESSORIES[item.type]?.margin ?? ORIGINAL_DESK_PROPS[item.type] ?? .1;
   const { w, d } = support.surface;
   local.x = THREE.MathUtils.clamp(local.x, -w / 2 + margin, w / 2 - margin);
   local.z = THREE.MathUtils.clamp(local.z, -d / 2 + margin, d / 2 - margin);
   local.applyMatrix4(matrix);
   item.x = local.x; item.z = local.z;
+}
+// p439 (martin: "copy the setup I made in the MEP Manager office to the rest of the manager offices on the first floor"):
+// the three same-size manager offices upstairs (Finance, Project Manager, MEP; names follow Exchange rooms).
+function homeManagerRooms() {
+  const OW = 12.5 / 3;
+  return [0, 1, 2].map((i) => { const x0 = 2.5 + i * OW; return { i, x0, x1: x0 + OW, z0: -10, z1: -5.4, name: ROOMS.find((r) => (r.lv || 0) === 1 && !r.hide && Math.abs(r.x0 - x0) < .05 && r.z0 === -10)?.name || ['Finance Manager', 'Project Manager', 'MEP Manager'][i] }; });
+}
+function homeCopyRoom(from) {
+  const rooms = homeManagerRooms(), src = rooms[from]; if (!src) return 0;
+  const office = [...homePieces.values()].filter((p) => p.item.zone === 'office' && p.item.fl === 1);
+  const inside = (r, x, z) => x > r.x0 + .02 && x < r.x1 - .02 && z > r.z0 - .3 && z < r.z1 + .02;
+  let n = 0; homeApplying = true;
+  try {
+    for (const dst of rooms) { if (dst === src) continue; const dx = dst.x0 - src.x0, made = new Map();
+      for (const p of office) if (!p.item.orig && inside(dst, p.item.x, p.item.z)) homePieceRemove(p.item.id); // the target room becomes the same as the source
+      for (const s of office) { if (!s.item.orig || !inside(src, s.home.x, s.home.z)) continue;
+        const d = office.find((q) => q.item.orig && q.item.type === s.item.type && Math.abs(q.home.x - s.home.x - dx) < .06 && Math.abs(q.home.z - s.home.z) < .06); if (!d) continue;
+        Object.assign(d.item, { x: s.item.x + dx, z: s.item.z, r: s.item.r || 0, gone: !!s.item.gone }); if (s.item.monitorAngles) d.item.monitorAngles = [...s.item.monitorAngles];
+        homePiecePlace(d); made.set(s, d); n++; }
+      const adds = office.filter((s) => !s.item.orig && !s.item.gone && inside(src, s.item.x, s.item.z) && homePieces.has(s.item.id));
+      for (const s of [...adds.filter((q) => !q.support), ...adds.filter((q) => q.support)]) {
+        const sup = s.support ? (made.get(s.support) || s.support) : undefined;
+        const c = homePieceAdd(s.item.type, 1, s.item.x + dx, s.item.z, s.item.r || 0, undefined, 'office', sup); if (!c) continue;
+        if (s.item.monitorAngles) c.item.monitorAngles = [...s.item.monitorAngles]; homePiecePlace(c); made.set(s, c); n++; }
+    }
+  } finally { homeApplying = false; }
+  return n;
 }
 function homeLayout(zone = 'home') { return [...homePieces.values()].filter((p) => (p.item.zone || 'home') === zone).filter((p) => !p.item.orig || p.item.gone || Math.abs(p.item.x - p.home.x) > .01 || Math.abs(p.item.z - p.home.z) > .01 || p.item.r || p.item.monitorAngles?.some(Boolean))
   .map(({ item, deskParts }) => ({ id: item.id, type: item.type, fl: item.fl, x: +item.x.toFixed(3), z: +item.z.toFixed(3), r: +(item.r || 0).toFixed(4), ...(item.orig ? { orig: 1 } : {}), ...(item.gone ? { gone: 1 } : {}),
@@ -3221,10 +3278,11 @@ function homeApplyLayout0(list, zone) {
     }
   }
   const added = [...want].filter(([id, w]) => !w.orig && !homePieces.has(id));
+  const onDesk = (w) => !!DESK_ACCESSORIES[w.type] || (!!w.deskId && String(w.type).startsWith('copy:')); // p439: pasted desk props sit on a desk too
   const restoreAdded = ([id, w]) => homePieceAdd(w.type, +w.fl || 0, +w.x || 0, +w.z || 0, +w.r || 0, id, zone,
-    DESK_ACCESSORIES[w.type] ? homePieces.get(w.deskId) : undefined);
-  added.filter(([, w]) => !DESK_ACCESSORIES[w.type]).forEach(restoreAdded);
-  added.filter(([, w]) => DESK_ACCESSORIES[w.type]).forEach(restoreAdded);
+    onDesk(w) ? homePieces.get(w.deskId) : undefined);
+  added.filter(([, w]) => !onDesk(w)).forEach(restoreAdded);
+  added.filter(([, w]) => onDesk(w)).forEach(restoreAdded);
   for (const [id, w] of want) { const p = homePieces.get(id); if (p && !p.item.orig) { Object.assign(p.item, { x: +w.x, z: +w.z, r: +w.r || 0, monitorAngles: savedMonitorAngles(p, w) }); homePiecePlace(p); } }
 }
 const layoutWhere = (zone) => zone === 'office' ? [OFFICE_LAYOUT_PATH, OFFICE_LAYOUT_KEY] : [HOME_LAYOUT_PATH, HOME_LAYOUT_KEY];
@@ -3262,7 +3320,7 @@ function homeBuildApi(fromSettings = false) {
     floor: () => { const location = editLocation(); return location?.zone === zone ? location.floor : null; },
     zoneNow: where,
     y: (fl) => office ? loftStops[fl].y : HFY[fl], pieces: (fl) => [...homePieces.values()].filter((p) => (p.item.zone || 'home') === zone && p.item.fl === fl && !p.item.gone),
-    layout: () => homeLayout(zone), apply: (l) => homeApplyLayout(l, zone), place: homePiecePlace, constrainDeskAccessory, add: (type, fl, x, z, r, support) => homePieceAdd(type, fl, x, z, r, undefined, zone, support), remove: homePieceRemove, save: () => homeLayoutSave(zone),
+    layout: () => homeLayout(zone), apply: (l) => homeApplyLayout(l, zone), place: homePiecePlace, constrainDeskAccessory, duplicate: homePieceDuplicate, managerRooms: office ? homeManagerRooms : () => [], copyRoom: homeCopyRoom, add: (type, fl, x, z, r, support) => homePieceAdd(type, fl, x, z, r, undefined, zone, support), remove: homePieceRemove, save: () => homeLayoutSave(zone),
     defaults: () => [],
     bounds: (fl) => { if (office) return { left: LX0, right: LX1, back: LZ0, front: LZ1 }; const [x0, z1] = HP(fl === 0 ? HBX0 : 0, fl === 0 ? HPF0 : fl === 1 ? -4 : 20), [x1, z0] = HP(fl === 0 ? HLX1 : 30, fl === 0 ? HPB : 50); return { left: Math.min(x0, x1), right: Math.max(x0, x1), back: Math.min(z0, z1), front: Math.max(z0, z1) }; },
     overview: (floor) => {

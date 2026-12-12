@@ -36,7 +36,7 @@ const CSS = `
 #iba-office.iba-hb-on :is(.iba-off-top,.iba-off-side,.iba-off-cmd,.iba-real-labels,.iba-real-tod,.iba-real-panel-tab,.iba-real-floor-marker,.iba-real-zoom,.iba-real-stick,.iba-real-acts,.iba-oc-bar,.iba-oc-win){display:none!important}
 #iba-office.iba-hb-on .iba-off-body{grid-template-columns:minmax(0,1fr)}
 `;
-let api = null, panel = null, openBtn = null, sel = null, helper = null, snapshot = null, drag = null, fl = 0;
+let api = null, panel = null, openBtn = null, sel = null, helper = null, snapshot = null, drag = null, fl = 0, clip = null;
 const state = { active: false };
 window.ibaHomeBuild = state;
 function css() { if (document.getElementById('iba-hb-css')) return; const st = document.createElement('style'); st.id = 'iba-hb-css'; st.textContent = CSS; document.head.append(st); }
@@ -58,7 +58,7 @@ function floorNames() {
 function floorAt(e) { const THREE = api.THREE, pt = new THREE.Vector3(); return ray(e).ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(api.y(fl) + (sel?.support?.surface.height || 0))), pt) ? pt : null; }
 const NAMES = { deskKeys: 'Keyboard', deskMouse: 'Mouse', deskComputer: 'Desk computer and monitors', deskLight: 'Desk lamp', deskPapers: 'Desk papers', deskBin: 'Trash can', roofBench: 'Rooftop bench', roofPlanter: 'Rooftop planter', rug: 'Rug', lSofa: 'L-sofa', sofa: 'Sofa', armchair: 'Armchair', coffeeTable: 'Coffee table', homeTv: 'TV', homePlant: 'Plant', homeBunk: 'Bunk bed', homeWardrobe: 'Wardrobe', homeBed: 'Bed', homeNight: 'Nightstand', homeDesk: 'Desk', shelf: 'Shelf', dining: 'Dining table',
   workstation: 'Desk + chair (workstation)', desk: 'Desk', officeChair: 'Office chair', guestChair: 'Guest chair', credenza: 'Credenza / drawers', printerBox: 'Printer', waterCooler: 'Water cooler', serverRack: 'Server rack', pantryCounter: 'Pantry counter', roundTable: 'Round table + chairs', loftBeanbag: 'Bean bag', loftCubeBlock: 'Cubicle block (all its desks)', meetingTable: 'Meeting table + chairs', receptionDesk: 'Reception desk', irwinDrawerBox: 'Drawers', deskScreen: 'Desk screen', procScreen: 'Desk screen', whiteboard: 'Whiteboard', floorLamp: 'Floor lamp', tvUnit: 'TV unit', plant: 'Plant', cubeDesk: 'Cubicle L-desk', cubeCapDesk: 'Cubicle L-desk', cubePrinter: 'Printer', cubeCabinet: 'File cabinet' }; // p436, p437
-function label(p) { return api.catalog.find((c) => c.type === p.item.type)?.label || NAMES[p.item.type] || p.item.type; }
+function label(p) { const t = String(p.item.type); if (t.startsWith('copy:')) { const src = api.pieces(p.item.fl).find((q) => q.item.id === t.slice(5)); return (src ? label(src) : 'Furniture') + ' (copy)'; } return api.catalog.find((c) => c.type === p.item.type)?.label || NAMES[p.item.type] || p.item.type; }
 function select(p) {
   sel = p;
   if (helper) { helper.removeFromParent(); helper.geometry.dispose(); helper.material.dispose(); helper = null; }
@@ -101,6 +101,14 @@ function onKey(e) {
   if (!state.active) return;
   if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(false); return; }
   if (e.target.closest?.('input,textarea,select')) return;
+  const k = (e.key || '').toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && (k === 'v' || ((k === 'c' || k === 'd') && sel))) { // p439: Ctrl+C / Ctrl+V (and Ctrl+D) duplicate furniture
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (k === 'c') { if (sel) { clip = sel.item.id; status(label(sel) + ' copied. Ctrl+V pastes a copy.'); } }
+    else if (k === 'd') duplicate(sel);
+    else duplicate(api.pieces(fl).find((p) => p.item.id === clip) || null);
+    return;
+  }
   if (!sel) return;
   if (e.key === 'r' || e.key === 'R') { e.preventDefault(); e.stopImmediatePropagation(); turn(e.shiftKey ? 1 : -1); }
   else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); del(); }
@@ -126,6 +134,23 @@ function turnMonitor(dir) {
   const angles = sel.item.monitorAngles ||= sel.monitors.map(() => 0);
   angles[i] = turned(angles[i], dir);
   moved();
+}
+function duplicate(src) {
+  if (!src) { status('Pick a piece first, then Ctrl+C.'); return; }
+  if (src.item.gone) { status('That piece was removed.'); return; }
+  const p = api.duplicate?.(src);
+  if (!p) { status('This piece cannot be copied.'); return; }
+  clip = p.item.id; // the next Ctrl+V copies the copy, a little further on
+  select(p);
+  const done = () => { helper?.update(); status('Copy added next to it. Drag it into place.'); };
+  if (p.ready) { status('Loading copy…'); p.ready.then(() => { if (state.active && sel === p) done(); }); } else done();
+}
+function copyRoom(from) {
+  const rooms = api.managerRooms?.() || [], src = rooms[from]; if (!src) return;
+  const to = rooms.filter((r) => r !== src).map((r) => r.name).join(' and ');
+  select(null);
+  const n = api.copyRoom(from);
+  status(n ? 'Copied ' + src.name + ' to ' + to + ' (' + n + ' pieces). Save keeps it, Cancel goes back.' : 'Nothing to copy.');
 }
 function del() { if (!sel) return; const id = sel.item.id; select(null); api.remove(id); status('Removed. Cancel brings it back.'); }
 function add(type) {
@@ -163,7 +188,9 @@ function open(fromSettings) {
     '<button type="button" data-move="-1,0" data-need-sel aria-label="Move left">←</button><button type="button" data-move="0,-1" data-need-sel aria-label="Move up">↑</button>' +
     '<button type="button" data-move="0,1" data-need-sel aria-label="Move down">↓</button><button type="button" data-move="1,0" data-need-sel aria-label="Move right">→</button>' +
     '<button type="button" data-turn="-1" data-need-sel title="R">Rotate left</button><button type="button" data-turn="1" data-need-sel title="Shift+R">Rotate right</button>' +
+    '<button type="button" data-dup data-need-sel title="Ctrl+C then Ctrl+V">⧉ Duplicate</button>' +
     '<button type="button" class="hb-del" data-del data-need-sel title="Delete">Remove</button></div>' +
+    '<div class="hb-row" data-copy-room hidden><label>Copy room <select></select></label><button type="button" data-copy-room-go title="Makes the other manager offices the same as this one">Copy to other managers</button></div>' +
     '<div class="hb-row" data-desk-accessories hidden><label>Desk accessories <select></select></label></div>' +
     '<div class="hb-row" data-screens hidden><select aria-label="Monitor to turn"></select><button type="button" data-monitor-turn="-1">Monitor left</button><button type="button" data-monitor-turn="1">Monitor right</button></div>' +
     '<div class="hb-footer"><div class="hb-catalog"><select aria-label="Furniture to add"></select><button type="button" data-add>Add</button></div>' +
@@ -193,6 +220,11 @@ function open(fromSettings) {
     else if (c.imported) imports.append(option);
     else list.add(option);
   }
+  const rooms = office ? api.managerRooms?.() || [] : [], roomRow = panel.querySelector('[data-copy-room]');
+  rooms.forEach((r) => roomRow.querySelector('select').add(new Option(r.name, r.i)));
+  if (rooms.length) roomRow.querySelector('select').value = rooms.find((r) => /mep/i.test(r.name))?.i ?? rooms.length - 1;
+  const showRooms = () => { roomRow.hidden = !rooms.length || fl !== 1; };
+  showRooms(); floorPicker.addEventListener('change', showRooms);
   if (storage.children.length) list.append(storage);
   if (imports.children.length) list.append(imports);
   panel.addEventListener('click', async (e) => {
@@ -202,6 +234,8 @@ function open(fromSettings) {
     else if (b.dataset.move) nudge(...b.dataset.move.split(',').map((n) => n * .05));
     else if (b.dataset.zoom) api.zoom(+b.dataset.zoom);
     else if (b.hasAttribute('data-del')) del();
+    else if (b.hasAttribute('data-dup')) duplicate(sel);
+    else if (b.hasAttribute('data-copy-room-go')) copyRoom(+panel.querySelector('[data-copy-room] select').value);
     else if (b.hasAttribute('data-add')) add(list.value);
     else if (b.hasAttribute('data-cancel')) close(false);
     else if (b.hasAttribute('data-reset')) { select(null); api.apply(api.defaults()); status('Original layout. Save keeps it, Cancel goes back.'); }

@@ -1,3 +1,11 @@
+18.0.0 patch 440 - 12-Dec-2026
+1. AI Office, Build (martin): Ctrl+C then Ctrl+V duplicates the picked furniture (Ctrl+D does both at once), and there is a "Duplicate" button for phones. The copy appears next to the original, already picked, so you can drag and turn it straight away; each Ctrl+V adds one more. Works for every piece: added furniture, desk accessories (the copy stays on the same desk), and the built-in desks, workstations, cubicles and chairs (a copied desk is a free seat). Copies are saved with the layout. Same in Build house.
+2. Build office: the trash cans upstairs (Project Manager, MEP Manager and the other manager offices) can now be picked and dragged. They were open tubes with no bottom, so a tap in the middle hit nothing; they now have a bottom.
+3. Build office, 1st floor: new "Copy room" row. Pick a manager office (MEP Manager is preselected) and press "Copy to other managers": Finance Manager and Project Manager get exactly the same setup (every piece's place, turn, removed pieces, monitor angles, and the furniture you added there). Save keeps it, Cancel goes back. The COO and Managing Director offices are bigger with a different plan, so they are not changed.
+Also listed here: ChatGPT's office changes since patch 438 (downloaded GLB furniture, desk accessories on desks, Editing floor picker, office storage) are in this upload too.
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office-real.js, js/iba-office-homebuild.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 439 - 12-Dec-2026
 1. Summary Note: typing in Current note shows ONE suggestion again: the latest note made that is not With Accounts yet. Before, a note older than 24 h that was not in For Summary / CEO Approval / In Process was left out, so often nothing showed. No active-status download any more when the box is used: only the saved note list plus the few notes made since the last check. Same in Invoice Entry's Summary note box.
 IRIS note: Batch Entry and summary notes.
