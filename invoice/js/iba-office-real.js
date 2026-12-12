@@ -1841,6 +1841,17 @@ function cubeCapDesk(o, g, x0, sd, zc) {
 }
 function cubePrinter(pr) { printerBox(pr); registerInteraction('print', pr, .8, 1.3, .65); loftObstacle(pr, .8, .65); }
 function cubeCabinet(cab) { cab.box(.47, 1.36, .62, M.metalDark, 0, 0, 0, .01); for (let i = 0; i < 4; i++) cab.box(.43, .3, .01, M.chrome, 0, .04 + i * .33, .315); loftObstacle(cab, .47, .62); }
+function underDeskDrawers(xf) {
+  const width = .42, height = .59, depth = .50;
+  xf.box(width, height - .04, depth, M.metalDark, 0, .04, 0, .012);
+  for (const side of [-1, 1]) xf.box(.035, .04, depth - .08, M.blackPlastic, side * .16, 0, 0);
+  for (let row = 0; row < 3; row++) {
+    const base = .06 + row * .17;
+    xf.box(width - .025, .16, .022, M.walnut, 0, base, depth / 2 + .011, .004);
+    xf.box(.13, .018, .025, M.chrome, 0, base + .115, depth / 2 + .03, .004);
+  }
+  loftObstacle(xf, width, depth + .05);
+}
 function loftCubeBlock(x, z, ry, sections, CW = 1.9, cap = null) {
   const g = XY(x, 0, z, ry), CD = 2.0, cols = sections.reduce((a, s) => a + s[1], 0), W2 = cols * CW;
   // p283 (martin): a section can be one-sided: [name, columns, -1] keeps only the aisle-side cubicles (sd -1)
@@ -2945,13 +2956,48 @@ function homePiece(type, fn, xf, options) {
 }
 // p435 (martin): Build office - the loose office furniture (sofas, armchairs, guest chairs, tables, TVs, shelves, plants, rugs)
 const OFFICE_LAYOUT_PATH = 'system_settings/office_loft_layout_v1', OFFICE_LAYOUT_KEY = 'iba-office-loft-layout-v1';
+let drawerPortraitMaterial;
+function decoratedOfficeDrawers(xf) {
+  irwinDrawerBox(xf);
+  smallPlant(xf.at(-.62, 0, -.04), .65);
+  if (!drawerPortraitMaterial) {
+    const portrait = cnv(160, 120, (c, w, h) => {
+      const light = c.createLinearGradient(0, 0, 0, h);
+      light.addColorStop(0, '#e9c99d');
+      light.addColorStop(1, '#9da899');
+      c.fillStyle = light;
+      c.fillRect(0, 0, w, h);
+      for (const [x, y, r, clothes, skin, hair] of [
+        [49, 42, 16, '#466073', '#b87859', '#302823'],
+        [111, 38, 17, '#ac7964', '#e0aa7a', '#463429'],
+        [83, 67, 13, '#d0a853', '#cc936c', '#392b24']
+      ]) {
+        c.fillStyle = clothes;
+        c.beginPath(); c.ellipse(x, h + 1, r * 1.5, h - y - r / 2, 0, 0, TAU); c.fill();
+        c.fillStyle = hair;
+        c.beginPath(); c.ellipse(x, y - 2, r + 1.5, r + 1, 0, 0, TAU); c.fill();
+        c.fillStyle = skin;
+        c.beginPath(); c.ellipse(x, y + 3, r * .78, r * .85, 0, 0, TAU); c.fill();
+      }
+    });
+    drawerPortraitMaterial = std({ map: tex(portrait), roughness: .75 });
+  }
+  const frame = xf.at(.58, .65, .03, -.18);
+  frame.box(.21, .026, .072, M.walnut, 0, 0, 0, .004);
+  frame.box(.21, .16, .018, M.walnut, 0, .026, 0, .004);
+  frame.at(0, .106, .010).geo(new THREE.PlaneGeometry(.182, .132), drawerPortraitMaterial);
+}
 const OFFICE_CATALOG = {
   ...REAL3D_CATALOG,
   ...DOWNLOADED_FURNITURE,
   meeting6: { label: 'Meeting table (6 chairs)', build: (xf) => meetingTable(xf, 2.8, 1.2, 1.8, .4, 3, .9, .85) },
   meeting10: { label: 'Meeting table, big (10 chairs)', build: (xf) => meetingTable(xf, 5.4, 1.4, 3.6, .5, 5, 1.05, 1.0) },
   round4: { label: 'Round table (4 chairs)', build: (xf) => { const p = xf.world(); roundTable(p.x, p.z, .6, 4, M.leather, p.y); loftObstacle(xf, 1.3, 1.3); } },
-  credenza: { label: 'Credenza / drawers', build: (xf) => { credenza(xf, 1.6); loftObstacle(xf, 1.6, .45); } },
+  officeDrawerPedestal: { label: 'Under-desk drawers (3 drawers)', storage: true, build: underDeskDrawers },
+  officeWideDrawers: { label: 'Wide office drawers (plain top)', storage: true, build: irwinDrawerBox },
+  officeDecoratedDrawers: { label: 'Wide office drawers (photo and plant)', storage: true, build: decoratedOfficeDrawers },
+  officeFilingCabinet: { label: 'Filing cabinet (4 drawers)', storage: true, build: cubeCabinet },
+  credenza: { label: 'Low office cabinet (credenza)', storage: true, build: (xf) => { credenza(xf, 1.6); loftObstacle(xf, 1.6, .45); } },
   printer: { label: 'Printer', build: (xf) => { printerBox(xf); loftObstacle(xf, .8, .65); } },
   cooler: { label: 'Water cooler', build: (xf) => { waterCooler(xf); loftObstacle(xf, .35, .35); } },
   whiteboard: { label: 'Whiteboard', build: (xf) => whiteboard(xf, 1.6) },
@@ -3212,7 +3258,7 @@ function homeBuildApi(fromSettings = false) {
   return { THREE, camera, controls, canvas, scene, zone,
     catalog: Object.entries(office ? OFFICE_CATALOG : HOME_CATALOG)
       .filter(([type]) => !['desk', 'workstation', 'workstationExec'].includes(type))
-      .map(([type, d]) => ({ type, label: d.label, desktop: d.margin != null, imported: d.imported })),
+      .map(([type, d]) => ({ type, label: d.label, desktop: d.margin != null, imported: d.imported, storage: d.storage })),
     floor: () => { const location = editLocation(); return location?.zone === zone ? location.floor : null; },
     zoneNow: where,
     y: (fl) => office ? loftStops[fl].y : HFY[fl], pieces: (fl) => [...homePieces.values()].filter((p) => (p.item.zone || 'home') === zone && p.item.fl === fl && !p.item.gone),

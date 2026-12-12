@@ -185,11 +185,15 @@ function open(fromSettings) {
   const list = panel.querySelector('[aria-label="Furniture to add"]');
   const imports = document.createElement('optgroup');
   imports.label = 'Downloaded furniture';
+  const storage = document.createElement('optgroup');
+  storage.label = 'Office storage';
   for (const c of api.catalog) {
     const option = new Option(c.label, c.type);
-    if (c.imported) imports.append(option);
+    if (c.storage) storage.append(option);
+    else if (c.imported) imports.append(option);
     else list.add(option);
   }
+  if (storage.children.length) list.append(storage);
   if (imports.children.length) list.append(imports);
   panel.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
