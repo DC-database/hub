@@ -141,9 +141,9 @@ function add(type) {
     else { api.remove(p.item.id); select(null); status('Could not load ' + def.label + '.'); }
   });
 }
-function open() {
+function open(fromSettings) {
   const make = window.ibaOfficeHomeApi; if (!make || state.active) return;
-  api = make(); const f = api.floor(); if (f == null) return;
+  api = make(fromSettings === true); const f = api.floor(); if (f == null) return;
   fl = f; css(); snapshot = api.layout(); state.active = true; api.overview(fl);
   panel = document.createElement('section'); panel.id = 'iba-hb';
   const office = api.zone === 'office'; // p435: the same Build works in the office; p436: every piece (desks, cubicles, reception, printer too)

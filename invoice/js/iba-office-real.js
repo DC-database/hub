@@ -3125,14 +3125,22 @@ async function homeLayoutSave(zone = 'home') {
   const d = basementDb(); if (!d) return 'local';
   try { await d.ref(path).set(v); return 'online'; } catch (e) { console.warn('Layout: not saved online', zone, e); return 'local'; }
 }
-function homeBuildApi() {
-  const where = () => { const p = currentLoftPosition(); if (!p || !LOFT || !loftOwner() || loftTrip || p.floor < 0 || p.floor > 2) return null; if (homeArea(p)) return 'home'; return !homeOutside(p.x, p.z) ? 'office' : null; };
+function homeBuildApi(fromSettings = false) {
+  function editLocation() {
+    if (!LOFT || !loftOwner() || loftTrip || !canvas.parentElement?.querySelector('.iba-real-zoom')) return null;
+    const p = currentLoftPosition();
+    if (p && (p.floor < 0 || p.floor > 2)) return null;
+    if (p && homeArea(p)) return { zone: 'home', floor: p.floor };
+    if (p && !homeOutside(p.x, p.z)) return { zone: 'office', floor: p.floor };
+    return fromSettings ? { zone: 'office', floor: 0 } : null;
+  }
+  const where = () => editLocation()?.zone || null;
   const zone = where() || 'home', office = zone === 'office';
   return { THREE, camera, controls, canvas, scene, zone,
     catalog: Object.entries(office ? OFFICE_CATALOG : HOME_CATALOG)
       .filter(([type]) => !['desk', 'workstation', 'workstationExec'].includes(type))
       .map(([type, d]) => ({ type, label: d.label, desktop: d.margin != null, imported: d.imported })),
-    floor: () => { const z = where(); return z && z === zone ? currentLoftPosition().floor : null; },
+    floor: () => { const location = editLocation(); return location?.zone === zone ? location.floor : null; },
     zoneNow: where,
     y: (fl) => office ? loftStops[fl].y : HFY[fl], pieces: (fl) => [...homePieces.values()].filter((p) => (p.item.zone || 'home') === zone && p.item.fl === fl && !p.item.gone),
     layout: () => homeLayout(zone), apply: (l) => homeApplyLayout(l, zone), place: homePiecePlace, constrainDeskAccessory, add: (type, fl, x, z, r, support) => homePieceAdd(type, fl, x, z, r, undefined, zone, support), remove: homePieceRemove, save: () => homeLayoutSave(zone),
@@ -3143,7 +3151,9 @@ function homeBuildApi() {
       if (office) for (const piece of homePieces.values()) if (piece.item.zone === zone) updateFurnitureVisibility(piece);
       if (floor == null) return;
       if (walkingView) setWalkingView(false);
-      focusOnMe(20);
+      const p = currentLoftPosition();
+      if (office && (!p || homeOutside(p.x, p.z))) goView('all');
+      else focusOnMe(20);
       if (fly) {
         const height = (office ? loftStops[floor].y : HFY[floor]) + 1;
         fly.c1.y += height - fly.t1.y;

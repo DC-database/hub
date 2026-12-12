@@ -114,7 +114,7 @@ officeSettings.addEventListener('click', (event) => {
   const action = event.target.closest('[data-office-control]')?.dataset.officeControl;
   if (!action || root.hidden || (!isSuperNow() && !['me', 'looks', 'close'].includes(action))) return;
   if (action === 'build' && root.classList.contains('iba-real')) {
-    if (window.ibaHomeBuild?.open() || window.ibaOfficeReal?.api()?.openRealBuild()) setOfficeSettingsOpen(false);
+    if (window.ibaHomeBuild?.open(true) || window.ibaOfficeReal?.api()?.openRealBuild()) setOfficeSettingsOpen(false);
     else log('Realistic Build is not ready yet.');
     return;
   }
@@ -655,6 +655,7 @@ function defaultCfg() {
 function buildStaff() {
   staff.forEach((p) => { const i = people.indexOf(p); if (i >= 0) people.splice(i, 1); });
   staff = [];
+  const myKey = String(meUser()?.key || '');
   const rooms = Object.assign({}, (cfg && cfg.rooms) || {});
   { // p254 (martin): an architect / designer saved in another room (e.g. Procurement) sits in the Architect & Designer room
     const posOf = (m) => { const a = approvers().find((x) => x.key === m.key) || {}; return norm(a.Position); };
@@ -669,16 +670,18 @@ function buildStaff() {
   Object.keys(rooms).forEach((rid) => {
     const seats = SEATS[rid] || []; const list = Array.isArray(rooms[rid]) ? rooms[rid] : [];
     list.slice(0, seats.length).forEach((m, i) => {
-      const h = hash(m.name || m.key); const isMe = norm(m.name) === norm(meName());
+      const h = hash(m.name || m.key); const isMe = (myKey && m.key ? String(m.key) === myKey : norm(m.name) === norm(meName()));
       const p = person({ name: isMe ? meName() : String(m.name || '').split(/\s+/).slice(0, 2).join(' '), full: m.name, key: m.key, pos: (approvers().find((x) => x.key === m.key) || {}).Position || '', dept: m.dept || '', human: true, me: isMe, room: rid,
         hair: m.hair || HAIR[h % HAIR.length], skin: m.skin || SKIN[(h >> 3) % SKIN.length], suit: m.suit || (isMe ? '#E3C98A' : SUIT[(h >> 5) % SUIT.length]), beard: m.beard != null ? !!m.beard : !!(h & 1),
         x: seats[i][0], y: seats[i][1], home: seats[i] });
       staff.push(p);
     });
   });
-  // p250 (martin): a guest who is not placed in a room yet still gets their own avatar (in Reception), so they can walk
-  if (GUEST && !staff.some((p) => p.me)) { const u = meUser() || {}; const spot = nearFree(21, 30) || [21, 30];
-    staff.push(livePerson({ key: u.key || 'me', n: meName(), x: spot[0], y: spot[1] }, true)); }
+  // The signed-in user can enter even before they have a saved Office seat.
+  if (!staff.some((p) => p.me)) {
+    const spot = GUEST ? nearFree(21, 30) || [21, 30] : SEATS.me[0];
+    staff.push(livePerson({ key: myKey || 'me', n: meName(), x: spot[0], y: spot[1] }, true));
+  }
   try { Object.keys(liveRecs).forEach(liveApply); } catch (_) {}
 }
 // p250: a person who is not in the office setup (a visitor) - same look rules as buildStaff
@@ -833,6 +836,7 @@ let onlineList = []; // p361: people online in chat (for air hockey challenges)
 let presRaw = null, presRef = null, presCb = null, presOld = null, presOldRef = null, presOldCb = null;
 function presDb() { return window.ibaChatDb || mainDb(); }
 function presApply(quiet) {
+  if (presRaw == null && presOld == null) { applyPresence(quiet); return; }
   const v = Object.assign({}, presOld || {}); Object.keys(presRaw || {}).forEach((k) => { const n = presRaw[k] || {}, o = v[k]; if (!o || (Number(n.lastSeen) || 0) >= (Number(o.lastSeen) || 0)) v[k] = n; }); const now = Date.now(); /* p162: during the switch both lists count, newest wins */ const o = { keys: new Set(), names: new Set() };
   Object.keys(v).forEach((k) => { const x = v[k] || {}; const seen = Number(x.lastSeen) || 0; if (x.status === 'online' && (!seen || now - seen < 10 * 60000)) { o.keys.add(String(k)); if (x.name) o.names.add(norm(x.name)); } });
   onlineList = Object.keys(v).filter((k) => o.keys.has(String(k))).map((k) => ({ key: liveKeyOf(k), name: String((v[k] || {}).name || '') })).filter((x) => x.name);
