@@ -761,29 +761,37 @@ async function loadLoftFurniture() {
   }
 }
 
-function drawLoftModel(name, xf, width, height, depth, rotation = 0) {
+function drawLoftModel(name, xf, width, height, depth, rotation = 0, uniform = false) {
   const source = loftFurnitureModels.get(name);
   if (!source) return false;
   const model = new THREE.Group();
   model.rotation.y = rotation;
   model.add(source.clone(true));
   model.updateMatrixWorld(true);
-  const bounds = new THREE.Box3().setFromObject(model, name === 'blue-sofa');
+  const bounds = new THREE.Box3().setFromObject(model, uniform || name === 'blue-sofa');
   const size = bounds.getSize(new THREE.Vector3());
   if (Math.min(size.x, size.y, size.z) < .001) return false;
   const center = bounds.getCenter(new THREE.Vector3());
+  const yScale = height / size.y;
+  const xScale = uniform ? yScale : width / size.x;
+  const zScale = uniform ? yScale : depth / size.z;
   const matrix = xf.m.clone()
-    .multiply(new THREE.Matrix4().makeScale(width / size.x, height / size.y, depth / size.z))
+    .multiply(new THREE.Matrix4().makeScale(xScale, yScale, zScale))
     .multiply(new THREE.Matrix4().makeTranslation(-center.x, -bounds.min.y, -center.z));
   model.traverse((mesh) => {
     if (mesh.isMesh && !Array.isArray(mesh.material)) {
       addG(mesh.geometry, mesh.material, matrix.clone().multiply(mesh.matrixWorld));
     }
   });
-  return true;
+  return size.multiply(new THREE.Vector3(xScale, yScale, zScale));
 }
 
-function desk(xf, w = 1.6, d = .75, exec = false, modelName) {
+function desk(xf, w = 1.6, d = .75, exec = false, modelName, uniform = false) {
+  if (uniform && modelName) {
+    const size = drawLoftModel(modelName, xf, w, .762, d, Math.PI / 2, true);
+    if (size) { loftObstacle(xf, size.x, size.z); return; }
+    modelName = null;
+  }
   loftObstacle(xf, w, d);
   if (modelName === 'director-desk') {
     const returnDesk = xf.at(-w * .28, 0, d / 2 + .25);
@@ -825,9 +833,9 @@ const interactionTargets = [];
 function registerInteraction(kind, xf, width, height, depth) {
   interactionTargets.push({ kind, xf, width, height, depth });
 }
-function officeChair(xf, leather = false, modelName) {
+function officeChair(xf, leather = false, modelName, uniform = false) {
   registerInteraction('seat', xf, .57, .88, .55);
-  if (modelName && drawLoftModel(modelName, xf, .64, modelName === 'executive-chair' ? 1.18 : 1.02, .64)) return;
+  if (modelName && drawLoftModel(modelName, xf, .64, modelName === 'executive-chair' ? 1.254 : 1.02, .64, 0, uniform || modelName === 'executive-chair')) return;
   const seatM = leather ? M.leatherDark : M.mesh;
   for (let i = 0; i < 5; i++) { const a = i * TAU / 5; const l = xf.at(0, 0, 0, a); l.box(.04, .035, .32, M.chrome, 0, .07, .16); l.cyl(.025, .025, .05, M.blackPlastic, 0, 0, .31, 10); }
   xf.cyl(.025, .025, .34, M.chrome, 0, .09, 0, 12);
@@ -835,8 +843,8 @@ function officeChair(xf, leather = false, modelName) {
   const back = xf.at(0, 0, -.24).rot(-.12, 0, 0); back.box(.46, leather ? .7 : .58, .06, seatM, 0, .5, 0, .03);
   for (const sx of [-1, 1]) { xf.box(.03, .2, .03, M.metalDark, sx * .25, .45, -.02); xf.box(.06, .025, .26, M.blackPlastic, sx * .25, .64, 0, .01); }
 }
-function guestChair(xf, mat = M.leather) { registerInteraction('seat', xf, .52, .93, .53);
-  if (LOFT && drawLoftModel('visitor-chair', xf, .54, .93, .54, PI / 2)) return; // p432: the model faces -x; turn it to face +z like every chair
+function guestChair(xf, mat = M.leather, uniform = false) { registerInteraction('seat', xf, .52, .93, .53);
+  if (LOFT && drawLoftModel('visitor-chair', xf, .54, .93, .54, PI / 2, uniform)) return; // p432: the model faces -x; turn it to face +z like every chair
   xf.box(.5, .07, .5, mat, 0, .42, 0, .03); xf.at(0, 0, -.23).rot(-.1, 0, 0).box(.48, .5, .06, mat, 0, .45, 0, .03);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) xf.box(.025, .42, .025, M.brass, sx * .21, 0, sz * .21);
 }
@@ -930,16 +938,20 @@ function workstation(xf, who, opts = {}) {
     monitor(front.at(opts.two ? -.3 : 0, 0, -.1), opts.k || 0, .56, who); if (opts.two) monitor(front.at(.32, 0, -.1, -.25), (opts.k || 0) + 1, .5, who);
     keyboard(xf.at(0, 0, d / 2 - .12 - .1 + .14));
   };
+  const prop = (type, at, draw) => opts.customComputer ? homePiece(type, draw, at) : draw();
   if (opts.customComputer) {
-    // Its fallback is replaced by a single imported computer model.
-    homeMonitorStack.push(null);
-    try { buildIrwinComputer(xf, intoGroup(computer)); } finally { homeMonitorStack.pop(); }
-  }
-  else computer();
-  papers(xf.at(-w / 2 + .3, 0, .05), 3);
-  if (opts.lamp) deskLamp(xf, w / 2 - .18, -d / 2 + .18);
+    prop('deskComputer', xf, () => {
+      // The fallback and the loaded computer occupy the same editable piece.
+      homeMonitorStack.push(null);
+      try { buildIrwinComputer(xf, intoGroup(computer)); } finally { homeMonitorStack.pop(); }
+    });
+  } else computer();
+  const paperSpot = xf.at(-w / 2 + .3, 0, .05);
+  prop('deskPapers', paperSpot, () => papers(paperSpot, 3));
+  if (opts.lamp) prop('deskLight', xf, () => deskLamp(xf, w / 2 - .18, -d / 2 + .18));
   if (opts.plant) smallPlant(xf.at(-w / 2 + .15, 0, -d / 2 + .15));
-  xf.cyl(.13, .11, .34, M.bin, opts.tuckBin ? -w / 2 + .22 : w / 2 + .22, 0, .1, 18, true);
+  const bin = xf.at(opts.tuckBin ? -w / 2 + .22 : w / 2 + .22, 0, .1);
+  prop('deskBin', bin, () => bin.cyl(.13, .11, .34, M.bin, 0, 0, 0, 18, true));
   // chair on the user's side (desk local +z is the user side, user faces -z)
   const chair = xf.at(0, 0, d / 2 + .38, PI); officeChair(chair, exec, LOFT ? (upstairs ? 'executive-chair' : 'grey-chair') : null);
   SEATS.push({ xf: chair, who, pose: 'type' }); // p180: spare desks are seats too
@@ -1246,7 +1258,9 @@ const loftProbe = new THREE.Vector3();
 function loftObstacle(xf, w, d) {
   if (!LOFT) return;
   const y = xf.m.elements[13];
-  loftFurniture[loftLevelOfY(y)].push({ inverse: xf.m.clone().invert(), w: w / 2 + .13, d: d / 2 + .13, y });
+  const obstacle = { inverse: xf.m.clone().invert(), w: w / 2 + .13, d: d / 2 + .13, y };
+  loftFurniture[loftLevelOfY(y)].push(obstacle);
+  return obstacle;
 }
 let loftBlindsDown = false;
 try { loftBlindsDown = localStorage.getItem('iba-loft-blinds') === 'down'; } catch (_) {}
@@ -2752,19 +2766,32 @@ let furnitureBuildView = null;
 const homePieces = new Map(); let homeBuildFl = null, homePieceDepth = 0, homePieceSeq = {};
 // p436 (martin): the realistic 3D models (the ones the office uses) in the Add list of Build office AND Build house
 const REAL3D_CATALOG = {
-  sofaSand: { label: '★ Sofa, sand (3D model)', build: (xf) => sofa(xf, 2.2, M.fabricWarm, 'sand-sofa') },
-  lsofaBlue: { label: '★ L-sofa, blue (3D model)', build: (xf) => lSofa(xf, 3.0, 1.48, M.fabricBlue, 1, 'blue-sofa') },
-  chairVisitor: { label: '★ Visitor chair (3D model)', build: (xf) => { guestChair(xf, M.leather); loftObstacle(xf, .55, .55); } },
-  chairGrey: { label: '★ Office chair, grey (3D model)', build: (xf) => officeChair(xf, false, 'grey-chair') },
-  chairExec: { label: '★ Executive chair (3D model)', build: (xf) => officeChair(xf, true, 'executive-chair') },
+  sofaSand: { label: '★ Sofa, sand (3D model)', build: (xf) => {
+    const size = drawLoftModel('sand-sofa', xf, 2.2, .94, .9, PI, true);
+    if (!size) return sofa(xf, 2.2, M.fabricWarm);
+    loftObstacle(xf, size.x, size.z);
+    registerInteraction('seat', xf, size.x, size.y, size.z);
+  } },
+  lsofaBlue: { label: '★ L-sofa, blue (3D model)', build: (xf) => {
+    const size = drawLoftModel('blue-sofa', xf, 3, .85, 1.48, -3 * PI / 4, true);
+    if (!size) return lSofa(xf, 3, 1.48, M.fabricBlue);
+    const seatDepth = Math.min(size.z, .9);
+    const back = xf.at(0, 0, (seatDepth - size.z) / 2);
+    loftObstacle(back, size.x, seatDepth);
+    if (size.z > seatDepth) loftObstacle(xf.at(size.x / 2 - .45, 0, seatDepth / 2), .9, size.z - seatDepth);
+    registerInteraction('seat', back.at(-.35, 0, 0), size.x - .7, size.y, seatDepth);
+  } },
+  chairVisitor: { label: '★ Visitor chair (3D model)', build: (xf) => { guestChair(xf, M.leather, true); loftObstacle(xf, .55, .55); } },
+  chairGrey: { label: '★ Office chair, grey (3D model)', build: (xf) => officeChair(xf, false, 'grey-chair', true) },
+  chairExec: { label: '★ Brown Executive Office Chair', build: (xf) => officeChair(xf, true, 'executive-chair', true) },
   workstation: { label: '★ Workstation: desk, PC + chair (3D model)', build: (xf) => workstation(xf, null, { w: 1.5 }) },
   workstationExec: { label: '★ Manager desk: 2 screens + lamp (3D model)', build: (xf) => workstation(xf, null, { exec: true, lamp: true, two: true }) },
-  deskDirector: { label: '★ Director desk (3D model)', build: (xf) => desk(xf, 2.0, .85, true, 'director-desk') },
-  deskStanding: { label: '★ Standing desk (3D model)', build: (xf) => desk(xf, 1.6, .75, false, 'adjustable-desk') },
+  deskDirector: { label: '★ Director desk (3D model)', build: (xf) => desk(xf, 2.0, .85, true, 'director-desk', true) },
+  deskStanding: { label: '★ Standing desk (3D model)', build: (xf) => desk(xf, 1.6, .75, false, 'adjustable-desk', true) },
   deskCubicle: { label: 'Cubicle L-desk (bare)', build: (xf) => cubicleDesk(xf) }
 };
 const downloadedFurnitureLoads = new Map();
-function drawDownloadedFurniture(xf, name, size, nodeName) {
+function drawDownloadedFurniture(xf, name, { meters, axis = 'y', yaw = 0, nodeName, omit }, onSize) {
   const holder = new THREE.Group();
   holder.matrixAutoUpdate = false;
   holder.matrix.copy(xf.m);
@@ -2780,55 +2807,65 @@ function drawDownloadedFurniture(xf, name, size, nodeName) {
     if (!selected) throw new Error('Furniture model part missing: ' + nodeName);
     const model = selected.clone(true);
     if (nodeName) model.position.set(0, 0, 0);
-    const bounds = new THREE.Box3().setFromObject(model);
+    if (omit) model.getObjectByName(omit)?.removeFromParent();
+    const oriented = new THREE.Group();
+    oriented.rotation.y = yaw;
+    oriented.add(model);
+    const bounds = new THREE.Box3().setFromObject(oriented, true);
     const dimensions = bounds.getSize(new THREE.Vector3());
-    if (dimensions.x <= 0 || dimensions.z <= 0) throw new Error('Furniture model has no footprint: ' + name);
+    if (dimensions.x <= 0 || dimensions.z <= 0 || dimensions[axis] <= 0) throw new Error('Furniture model has no usable dimensions: ' + name);
+    const scale = meters / dimensions[axis];
     const center = bounds.getCenter(new THREE.Vector3());
+    const size = dimensions.multiplyScalar(scale);
     const fitted = new THREE.Group();
-    fitted.scale.set(size[0] / dimensions.x, dimensions.y > .0001 ? size[1] / dimensions.y : 1, size[2] / dimensions.z);
-    fitted.position.set(-center.x * fitted.scale.x, -bounds.min.y * fitted.scale.y, -center.z * fitted.scale.z);
+    fitted.scale.setScalar(scale);
+    fitted.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
     model.traverse((object) => {
-      if (object.isMesh) { object.castShadow = size[1] > .03; object.receiveShadow = true; }
+      if (object.isMesh) { object.castShadow = size.y > .03; object.receiveShadow = true; }
     });
-    fitted.add(model);
+    fitted.add(oriented);
+    onSize?.(size);
     holder.add(fitted);
     holder.updateWorldMatrix(true, true);
     return true;
   }).catch((error) => { console.warn('Furniture import could not load:', name, error); return false; });
   return holder;
 }
-function downloadedPiece(label, file, size, nodeName) {
-  return { label, imported: true, build: (xf) => {
-    drawDownloadedFurniture(xf, file, size, nodeName);
-    if (size[1] > .03) loftObstacle(xf, size[0], size[2]);
+function downloadedPiece(label, file, fit, surface) {
+  return { label, imported: true, surface, build: (xf) => {
+    // Register the blocker synchronously so moving or removing the piece also moves or removes it.
+    const blocker = fit.rug ? null : loftObstacle(xf, 0, 0);
+    drawDownloadedFurniture(xf, file, fit, (size) => {
+      if (blocker) { blocker.w = size.x / 2 + .13; blocker.d = size.z / 2 + .13; }
+      if (surface) { surface.w = size.x; surface.d = size.z; }
+    });
   } };
 }
 const DOWNLOADED_FURNITURE = {
-  importedBeanbag: downloadedPiece('Velvet bean bag', 'beanbag', [1, .8, 1]),
-  importedEllite: downloadedPiece('Ellite chair', 'ellite-chair', [.63, 1.10, .67]),
-  importedSofa: downloadedPiece('L-shaped sofa', 'l-shaped-sofa', [2.8, .9, 1.75]),
-  importedManagerDesk: {
-    ...downloadedPiece('Manager desk', 'manager-desk', [1.75, .765, .8]),
-    surface: { w: 1.75, d: .8, height: .765 }
-  },
-  importedMesh: downloadedPiece('Mesh input model', 'mesh-input', [1.65, .85, .78]),
-  importedBlackChair: downloadedPiece('Black office chair', 'black-chair', [.65, 1.08, .66]),
-  importedRattan: downloadedPiece('Rattan chair', 'rattan-chair', [.62, .86, .66]),
-  importedTable: downloadedPiece('Table with drawers', 'table', [1.4, .75, .7]),
-  importedTv: downloadedPiece('TV', 'tv', [1.15, .73, .3]),
-  importedWhiteChair: downloadedPiece('White C chair', 'white-c-chair', [.55, .9, .57]),
-  importedCarpet: downloadedPiece('Persian carpet', 'karpet', [2.4, .01, 1.7]),
-  ...Object.fromEntries(['rug_01', 'rug_02', 'rug_03', 'rug_04', 'round_rug_01', 'round_rug_02', 'round_rug_03'].map((name, i) => {
+  importedBeanbag: downloadedPiece('Velvet bean bag', 'beanbag', { axis: 'x', meters: .9 }),
+  importedEllite: downloadedPiece('Ellite chair', 'ellite-chair', { meters: .78 }),
+  importedSofa: downloadedPiece('L-shaped sofa', 'l-shaped-sofa', { axis: 'x', meters: 2.75 }),
+  importedManagerDesk: downloadedPiece('Manager desk', 'manager-desk',
+    { meters: .765, yaw: PI / 2 }, { w: 1.45, d: .69, height: .765 }),
+  importedMesh: downloadedPiece('Mesh input model', 'mesh-input', { meters: .9 }),
+  importedBlackChair: downloadedPiece('Normal Black Chair', 'black-chair', { meters: 1.02 }),
+  importedRattan: downloadedPiece('Rattan chair', 'rattan-chair', { meters: .85 }),
+  importedTable: downloadedPiece('Table with drawers', 'table', { meters: .75 }),
+  importedTv: downloadedPiece('TV', 'tv', { axis: 'x', meters: 1.15, yaw: PI / 2 }),
+  importedWhiteChair: downloadedPiece('White C chair', 'white-c-chair', { meters: .92 }),
+  importedCarpet: downloadedPiece('Persian carpet', 'karpet', { axis: 'x', meters: 2, rug: true }),
+  ...Object.fromEntries(['rug_01', 'rug_02', 'rug_03', 'rug_04', 'round_rug_01', 'round_rug_02', 'round_rug_03'].map((nodeName, i) => {
     const round = i >= 4;
     return ['importedRug' + (i + 1), downloadedPiece(
-      round ? 'Round rug ' + (i - 3) : 'Rug ' + (i + 1), 'rug-set', round ? [1.65, .01, 1.65] : [2.25, .01, 1.55], name
+      round ? 'Round rug ' + (i - 3) : 'Rug ' + (i + 1), 'rug-set',
+      { axis: 'x', meters: round ? 1.65 : 2, nodeName, rug: true }
     )];
   }))
 };
 const DESK_ACCESSORIES = {
   desktopMonitor: { label: 'Desk monitor', margin: .18, build: (xf) => monitor(xf.at(0, -.765, 0)) },
   importedMonitor: { label: 'Downloaded monitor', imported: true, margin: .2, build: (xf) => {
-    captureDeskMonitor(xf, () => drawDownloadedFurniture(xf, 'monitor', [.52, .42, .20]));
+    captureDeskMonitor(xf, () => drawDownloadedFurniture(xf, 'monitor', { axis: 'x', meters: .52, omit: 'Plane001' }));
   } },
   desktopPC: { label: 'Desktop PC', margin: .16, build: (xf) => xf.box(.16, .33, .26, M.blackPlastic, 0, 0, 0, .012) },
   desktopKeyboard: { label: 'Keyboard', margin: .23, build: (xf) => xf.box(.42, .018, .14, M.blackPlastic, 0, 0, 0, .004) },
@@ -2870,7 +2907,8 @@ const homePieceStack = []; let homeLastPiece = null;
 // p437 (martin: "inside the cubicle I can't pick each L table, the whole cubicle was picked"): chairs, cubicle desks,
 // the print-area printer and cabinet are pieces of their own (kids) inside a desk, table, cubicle block or reception.
 // Moving the parent carries its kids along; a kid can still be moved on its own.
-const OFFICE_KID_TYPES = new Set(['officeChair', 'guestChair', 'cubeDesk', 'cubeCapDesk', 'cubePrinter', 'cubeCabinet']);
+const ORIGINAL_DESK_PROPS = { deskComputer: .2, deskLight: .09, deskPapers: .15 };
+const OFFICE_KID_TYPES = new Set(['deskComputer', 'deskLight', 'deskPapers', 'deskBin', 'officeChair', 'guestChair', 'cubeDesk', 'cubeCapDesk', 'cubePrinter', 'cubeCabinet']);
 const OFFICE_KID_PARENTS = new Set(['workstation', 'meetingTable', 'roundTable', 'loftCubeBlock', 'receptionDesk']);
 const homeKidStack = [], homeMonitorStack = [], homeClaimed = new WeakSet(); let homeApplying = false;
 function homePiece(type, fn, xf) {
@@ -2884,7 +2922,17 @@ function homePiece(type, fn, xf) {
   homePieceSeq[key] = (homePieceSeq[key] || 0) + 1;
   const id = key + '-' + homePieceSeq[key], ret = homePieceMake({ id, type, fl, zone, orig: true }, fn), piece = homePieces.get(id);
   if (piece && kid) { homeKidStack[homeKidStack.length - 1]?.push(piece); return ret; }
-  if (piece && xf?.world) { piece.o = xf.world(); homeLastPiece = piece; }
+  if (piece && xf?.world) {
+    piece.o = xf.world();
+    homeLastPiece = piece;
+    const props = piece.kids.filter((k) => Object.hasOwn(ORIGINAL_DESK_PROPS, k.item.type));
+    if (props.length) {
+      piece.deskParts = [...props, piece.deskBin].filter(Boolean);
+      piece.surface = { w: 2.1, d: .85, height: .765 };
+      piece.surfaceFrame = xf.m.clone();
+      for (const prop of props) prop.support = piece;
+    }
+  }
   return ret;
 }
 // p435 (martin): Build office - the loose office furniture (sofas, armchairs, guest chairs, tables, TVs, shelves, plants, rugs)
@@ -2956,7 +3004,11 @@ function homePieceMake(item, fn) {
   let ret; const kids = [], monitors = []; homePieceDepth++; homePieceStack.push(item.type); homeKidStack.push(kids); homeMonitorStack.push(monitors);
   try { intoGroup(() => { ret = fn(); }); } finally { homePieceDepth--; homePieceStack.pop(); homeKidStack.pop(); homeMonitorStack.pop(); }
   for (const o of [...scene.children]) if (!before.has(o) && !o.userData.homePiece) group.add(o);
-  const box = new THREE.Box3().setFromObject(group), c = box.isEmpty() ? new THREE.Vector3() : box.getCenter(new THREE.Vector3());
+  const box = new THREE.Box3().setFromObject(group);
+  // Keep the desk's original pivot for layouts saved before these props were selectable.
+  const pivotBox = box.clone();
+  for (const k of kids) if (k.item.type === 'deskBin' || Object.hasOwn(ORIGINAL_DESK_PROPS, k.item.type)) pivotBox.union(k.box);
+  const c = pivotBox.isEmpty() ? new THREE.Vector3() : pivotBox.getCenter(new THREE.Vector3());
   const was = JSON.parse(beds0), beds = Object.keys(homeBeds).filter((k) => JSON.stringify(homeBeds[k]) !== JSON.stringify(was[k])).map((k) => ({ key: k, o: { ...homeBeds[k] } }));
   const piece = { item: { ...item, x: item.x ?? c.x, z: item.z ?? c.z, r: item.r || 0 }, cx: item.orig ? c.x : 0, cz: item.orig ? c.z : 0, group, box, monitors,
     obstacles: [-1, 0, 1, 2].flatMap((k) => loftFurniture[k].slice(obs0[k]).filter((e) => !homeClaimed.has(e)).map((e) => ({ e, local: e.inverse.clone().invert() }))),
@@ -2966,7 +3018,8 @@ function homePieceMake(item, fn) {
   for (const s of SEATS.slice(seats0)) { if (homeClaimed.has(s)) continue; const k = kids.find((q) => q.targets.some((o) => o.t.xf === s.xf)); if (k) { k.seats.push({ s, local: s.xf.m.clone(), shared: true }); homeClaimed.add(s); } } // p437: a chair kid carries its person's seat
   piece.seats = SEATS.slice(seats0).filter((s) => !homeClaimed.has(s)).map((s) => ({ s, local: s.xf.m.clone(), shared: piece.targets.some((o) => o.t.xf === s.xf) }));
   // Workstation chairs retain their own positions when the desk is edited.
-  piece.kids = kids.filter((k) => item.type !== 'workstation' || k.item.type !== 'officeChair');
+  piece.kids = kids.filter((k) => item.type !== 'workstation' || !['officeChair', 'deskBin'].includes(k.item.type));
+  piece.deskBin = kids.find((k) => k.item.type === 'deskBin');
   for (const o of piece.obstacles) homeClaimed.add(o.e); for (const o of piece.targets) homeClaimed.add(o.t); for (const o of piece.seats) homeClaimed.add(o.s);
   if (!item.orig && SEATP.length) for (const { s } of piece.seats) SEATP.push(seatInfo(s, SEATS.indexOf(s))); // added desk: a free seat for anyone
   const loads = [];
@@ -3075,9 +3128,10 @@ function homePieceAdd(type, fl, x, z, r = 0, id, zone = 'home', support) {
 function constrainDeskAccessory(piece) {
   if (!piece?.support) return;
   const { item, support } = piece;
-  const matrix = support.group.matrix;
+  const matrix = support.group.matrix.clone();
+  if (support.surfaceFrame) matrix.multiply(support.surfaceFrame);
   const local = new THREE.Vector3(item.x, 0, item.z).applyMatrix4(matrix.clone().invert());
-  const margin = DESK_ACCESSORIES[item.type].margin;
+  const margin = DESK_ACCESSORIES[item.type]?.margin ?? ORIGINAL_DESK_PROPS[item.type];
   const { w, d } = support.surface;
   local.x = THREE.MathUtils.clamp(local.x, -w / 2 + margin, w / 2 - margin);
   local.z = THREE.MathUtils.clamp(local.z, -d / 2 + margin, d / 2 - margin);
@@ -3085,8 +3139,8 @@ function constrainDeskAccessory(piece) {
   item.x = local.x; item.z = local.z;
 }
 function homeLayout(zone = 'home') { return [...homePieces.values()].filter((p) => (p.item.zone || 'home') === zone).filter((p) => !p.item.orig || p.item.gone || Math.abs(p.item.x - p.home.x) > .01 || Math.abs(p.item.z - p.home.z) > .01 || p.item.r || p.item.monitorAngles?.some(Boolean))
-  .map(({ item }) => ({ id: item.id, type: item.type, fl: item.fl, x: +item.x.toFixed(3), z: +item.z.toFixed(3), r: +(item.r || 0).toFixed(4), ...(item.orig ? { orig: 1 } : {}), ...(item.gone ? { gone: 1 } : {}),
-    ...(item.deskId ? { deskId: item.deskId } : {}),
+  .map(({ item, deskParts }) => ({ id: item.id, type: item.type, fl: item.fl, x: +item.x.toFixed(3), z: +item.z.toFixed(3), r: +(item.r || 0).toFixed(4), ...(item.orig ? { orig: 1 } : {}), ...(item.gone ? { gone: 1 } : {}),
+    ...(item.deskId ? { deskId: item.deskId } : {}), ...(deskParts ? { deskParts: 1 } : {}),
     ...(item.monitorAngles?.some(Boolean) ? { monitorAngles: item.monitorAngles.map((angle) => +angle.toFixed(4)) } : {}) })); }
 function homeApplyLayout(list, zone = 'home') {
   if (!Array.isArray(list)) return;
@@ -3101,6 +3155,17 @@ function homeApplyLayout0(list, zone) {
   for (const [id, p] of [...homePieces]) { if ((p.item.zone || 'home') !== zone) continue; const w = want.get(id);
     if (p.item.orig) { p.item.monitorAngles = savedMonitorAngles(p, w); Object.assign(p.item, w ? { x: +w.x, z: +w.z, r: +w.r || 0, gone: !!w.gone } : { x: p.home.x, z: p.home.z, r: 0, gone: false }); homePiecePlace(p); }
     else if (!w) homePieceRemove(id); }
+  for (const [id, entry] of want) {
+    const desk = homePieces.get(id);
+    if (entry.deskParts || !desk?.deskParts || desk.item.zone !== zone) continue;
+    // Older layouts stored the workstation pose with these props built into it.
+    for (const prop of desk.deskParts) {
+      if (want.has(prop.item.id)) continue;
+      const point = new THREE.Vector3(prop.home.x, 0, prop.home.z).applyMatrix4(desk.group.matrix);
+      Object.assign(prop.item, { x: point.x, z: point.z, r: desk.item.r, gone: desk.item.gone });
+      homePiecePlace(prop);
+    }
+  }
   const added = [...want].filter(([id, w]) => !w.orig && !homePieces.has(id));
   const restoreAdded = ([id, w]) => homePieceAdd(w.type, +w.fl || 0, +w.x || 0, +w.z || 0, +w.r || 0, id, zone,
     DESK_ACCESSORIES[w.type] ? homePieces.get(w.deskId) : undefined);
