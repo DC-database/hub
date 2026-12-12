@@ -2,7 +2,7 @@
    js/iba-1800-sumnote.js — 18.0.0 patch 105 (martin)
    The Summary note has its own field (invoice.summaryNote); Note = remarks.
    - Summary Note page: own suggestion lists.
-       Current note  = (p398) one per vendor: its most recent active note, newest first.
+       Current note  = (p439) ONE suggestion: the latest note made that is not With Accounts.
        Previous note = the same vendor's 3 newest earlier notes already With Accounts
                        (or Paid); the newest is filled in for you (you can change it).
      Any older note can still be typed by its full name.
@@ -27,7 +27,7 @@
         const html = (items || []).map((t) => '<option value="' + esc(t) + '"></option>').join('');
         if (dl.__html !== html) { dl.innerHTML = html; dl.__html = html; }
     }
-    function currentOptions() { try { return SB().currentOptions ? SB().currentOptions() : []; } catch (_) { return []; } }
+    function currentOptions() { try { return SB().currentOptions ? SB().currentOptions(1) : []; } catch (_) { return []; } } // p439: one suggestion only
     function previousOptions(cur) { try { return SB().previousOptions ? SB().previousOptions(cur, 3) : []; } catch (_) { return []; } }
     // 18.0.0 patch 160 (martin): Previous = the vendor's newest finished note (With Accounts / Paid);
     // Current list = notes active now (For Summary / CEO Approval / In Process), read when the box is used
@@ -55,7 +55,7 @@
         cur.setAttribute('list', 'iba-sn-cur-list');
         prev.setAttribute('list', 'iba-sn-prev-list');
         const fillCur = () => fill(cl, currentOptions());
-        const fillCurFresh = () => { fillCur(); withActive(fillCur); withFresh(fillCur); };
+        const fillCurFresh = () => { fillCur(); withFresh(fillCur); }; // p439: no active-status download, only the few notes made since the last check
         let previousRequest = 0;
         const autoPrev = async () => {
             const chosen = cur.value.trim(), request = ++previousRequest;
@@ -74,7 +74,7 @@
             } catch (error) { console.warn('[IBA summary] Previous verification failed', error); }
         };
         cur.addEventListener('focus', fillCurFresh);
-        cur.addEventListener('input', fillCur);
+        cur.addEventListener('input', () => { fillCur(); if (!cl.options.length) fillCurFresh(); }); // p439: list still empty = load it now
         cur.addEventListener('change', autoPrev);
         cur.addEventListener('blur', () => { if (String(cur.value || '').trim()) autoPrev(); });
         prev.addEventListener('focus', autoPrev);
@@ -144,7 +144,7 @@
         if (t && t.id === 'im-sumnote-field') fill(list('iba-ie-sum-list'), currentOptions());
     }, true);
     document.addEventListener('focusin', (e) => {
-        if (e.target && e.target.id === 'im-sumnote-field') { const f = () => fill(list('iba-ie-sum-list'), currentOptions()); f(); withActive(f); withFresh(f); }
+        if (e.target && e.target.id === 'im-sumnote-field') { const f = () => fill(list('iba-ie-sum-list'), currentOptions()); f(); withFresh(f); }
     }, true);
 
     (function boot(n) {

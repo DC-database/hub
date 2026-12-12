@@ -1,3 +1,8 @@
+18.0.0 patch 439 - 12-Dec-2026
+1. Summary Note: typing in Current note shows ONE suggestion again: the latest note made that is not With Accounts yet. Before, a note older than 24 h that was not in For Summary / CEO Approval / In Process was left out, so often nothing showed. No active-status download any more when the box is used: only the saved note list plus the few notes made since the last check. Same in Invoice Entry's Summary note box.
+IRIS note: Batch Entry and summary notes.
+Files: index.html, js/iba-1705-snbatch.js, js/iba-1800-sumnote.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 438 - 11-Dec-2026
 1. AI Office, Build office (martin: "in the MEP Manager office I can't pick the desk or the chair"): Build only picked furniture on the floor you were standing on, so from the ground floor the mezzanine offices (MEP Manager, Finance, Project Manager, COO, Managing Director) could not be picked. Now you can pick a piece on any floor you can see; the panel title switches to that floor (Ground floor / Mezzanine) and dragging follows it. Hidden floors never catch a tap. Same in Build house (any floor).
 IRIS note: Loft office (new).

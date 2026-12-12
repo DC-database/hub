@@ -228,26 +228,37 @@
     }
     function activeKeys() { return active ? new Set(active.map((t) => t.toLowerCase())) : null; }
     // current note suggestions
-    // 18.0.0 patch 398 (martin): ONE suggestion per vendor = that vendor's most recent note,
-    // newest first. Pool = notes active now (For Summary / CEO Approval / In Process) plus
-    // notes made / used in the last 24 h that are not With Accounts / Paid yet (a note just
-    // made in Batch was missing until the 2-minute active list was read again).
-    function currentOptions() {
+    // 18.0.0 patch 398 (martin): ONE suggestion per vendor = that vendor's most recent note.
+    // 18.0.0 patch 439 (martin, 12-Dec): typing still showed nothing when the vendor's note was
+    // not in the active list (For Summary / CEO Approval / In Process) and older than 24 h.
+    // Now: the latest notes made (note list, last 21 days) that are NOT With Accounts / Paid,
+    // plus the active notes; newest made first, one per vendor. No extra download.
+    let lastCur = { active: 0, known: 0, out: 0 };
+    // martin (12-Dec): only ONE suggestion = the latest note made that is not With Accounts (limit 1)
+    function currentOptions(limit) {
         const meta = noteMeta();
         const seen = new Set(), pool = [];
-        const add = (t) => { const s = String(t || '').replace(/\s+/g, ' ').trim(), k = s.toLowerCase(); if (!s || seen.has(k)) return; seen.add(k); const o = noteObj(s, meta); o.used = usedAt(s); pool.push(o); };
-        if (active) {
-            active.forEach(add);
-            const since = Date.now() - 24 * 3600e3;
-            knownNames().forEach((t) => { const m = meta[t.toLowerCase()] || {}; if (!m.done && usedAt(t) >= since) add(t); });
-        } else {
-            const from = recentFrom();
-            knownNames().forEach((t) => { if (dateOf(t) >= from) add(t); });
-        }
-        pool.sort((a, b) => (b.date - a.date) || (b.used - a.used) || a.text.localeCompare(b.text));
+        const act = activeKeys();
+        const add = (t, isActive) => {
+            const s = String(t || '').replace(/\s+/g, ' ').trim(), k = s.toLowerCase();
+            if (!s || seen.has(k)) return;
+            seen.add(k);
+            const o = noteObj(s, meta); o.used = usedAt(s); o.when = Math.max(o.used, o.date); o.act = !!isActive;
+            pool.push(o);
+        };
+        (active || []).forEach((t) => add(t, true));
+        const since = Date.now() - 21 * 864e5;
+        const known = knownNames();
+        known.forEach((t) => {
+            const m = meta[t.toLowerCase()] || {};
+            if (m.done && !(act && act.has(t.toLowerCase()))) return; // already With Accounts / Paid
+            if (Math.max(usedAt(t), dateOf(t)) >= since) add(t, false);
+        });
+        pool.sort((a, b) => (b.when - a.when) || (b.act - a.act) || a.text.localeCompare(b.text));
         const out = [];
         pool.forEach((n) => { if (!out.some((x) => sameVendor(x, n))) out.push(n); });
-        return out.map((x) => x.text);
+        lastCur = { active: active ? active.length : -1, known: known.length, out: out.length };
+        return out.slice(0, limit > 0 ? limit : out.length).map((x) => x.text);
     }
     // previous note suggestions: same vendor, before the current note, the newest `limit`
     function previousOptions(cur, limit) {
@@ -656,6 +667,6 @@
         return true;
     }
 
-    window.ibaSummaryBatch = { startRafi, printLockedGroup, rafiSavedCount: () => rafiSaved.length, printReviewed, verifiedPrevious, currentOptions, previousOptions, previousPick, refreshActive, // p105, p160
+    window.ibaSummaryBatch = { startRafi, printLockedGroup, rafiSavedCount: () => rafiSaved.length, printReviewed, verifiedPrevious, currentOptions, previousOptions, previousPick, refreshActive, currentDebug: () => Object.assign({}, lastCur), // p105, p160, p439
         open: open, _plan: plan, _vendorKey: vendorKey, _names: names, _print: printAll };
 })();
