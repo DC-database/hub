@@ -1,3 +1,8 @@
+18.0.0 patch 441 - 12-Dec-2026
+1. Invoice Records: the search also finds the Summary note name (the new Summary note field), not only the Note / remarks. Type a summary note name (e.g. "ABC Company 21-Nov-2026") and every invoice under that note is listed (only those invoices, not the rest of each PO). Each invoice row shows "Summary: ..." under the Note. The POs come from the saved note list, so no big download.
+IRIS note: Batch Entry and summary notes.
+Files: index.html, js/app-invoice-records.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 440 - 12-Dec-2026
 1. AI Office, Build (martin): Ctrl+C then Ctrl+V duplicates the picked furniture (Ctrl+D does both at once), and there is a "Duplicate" button for phones. The copy appears next to the original, already picked, so you can drag and turn it straight away; each Ctrl+V adds one more. Works for every piece: added furniture, desk accessories (the copy stays on the same desk), and the built-in desks, workstations, cubicles and chairs (a copied desk is a free seat). Copies are saved with the layout. Same in Build house.
 2. Build office: the trash cans upstairs (Project Manager, MEP Manager and the other manager offices) can now be picked and dragged. They were open tubes with no bottom, so a tap in the middle hit nothing; they now have a bottom.

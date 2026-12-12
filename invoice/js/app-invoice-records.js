@@ -1110,6 +1110,25 @@ async function imRecReadPOsLive(poList) {
     }
 }
 
+// 18.0.0 patch 441: POs of the summary notes whose name contains `text`, from the saved note list
+function imRecSumNotePOs(text) {
+    const out = new Set();
+    const q = String(text || '').trim().toLowerCase();
+    if (q.length < 3) return out;
+    try {
+        const c = (typeof getCache === 'function') ? getCache(typeof IM_NOTE_INDEX_CACHE_KEY !== 'undefined' ? IM_NOTE_INDEX_CACHE_KEY : 'cached_INVOICE_NOTE_INDEX') : null;
+        const list = c && c.data ? (Array.isArray(c.data) ? c.data : Object.values(c.data)) : [];
+        list.forEach((it) => {
+            if (!it || typeof it !== 'object') return;
+            if (!String(it.text || it.note || '').toLowerCase().includes(q)) return;
+            const add = (po) => { const p = String(po || '').trim().toUpperCase(); if (p) out.add(p); };
+            add(it.lastPO);
+            Object.values(it.refs || {}).forEach((r) => add(r && r.po));
+        });
+    } catch (_) {}
+    return out;
+}
+
 async function imTrySmartInvoiceRecordsSearch(rawSearchTerm, filters, ui = {}) {
     try {
         // Everything already in memory from a full download in this tab: no download needed.
@@ -1136,6 +1155,12 @@ async function imTrySmartInvoiceRecordsSearch(rawSearchTerm, filters, ui = {}) {
             });
             Object.keys(ecommit).forEach((po) => { if (po.toLowerCase().includes(text)) candidates.add(po); });
             Object.keys(live).forEach((po) => { if (po.toLowerCase().includes(text)) candidates.add(po); });
+            // 18.0.0 patch 441 (martin): a Summary note name finds its POs from the saved note list
+            // (refs = PO / invoice of every invoice under the note). No download.
+            imRecSumNotePOs(text).forEach((po) => candidates.add(po));
+            Object.keys(live).forEach((po) => {
+                if (Object.values(live[po] || {}).some((inv) => inv && String(inv.summaryNote || '').toLowerCase().includes(text))) candidates.add(po);
+            });
         }
 
         if (!poVendorOnly) {
@@ -1158,6 +1183,7 @@ async function imTrySmartInvoiceRecordsSearch(rawSearchTerm, filters, ui = {}) {
                     if (!imRecInvoiceMatchesFilters(inv, f)) return false;
                     if (!text) return true;
                     return String(inv.note || '').toLowerCase().includes(text) ||
+                        String(inv.summaryNote || '').toLowerCase().includes(text) || // 18.0.0 patch 441: Summary note field
                         String(inv.invNumber == null ? '' : inv.invNumber).toLowerCase().includes(text);
                 });
                 if (hit) candidates.add(po);
@@ -1238,6 +1264,7 @@ async function populateInvoiceReporting(searchTerm = '', options = {}) {
         // search represents the complete PO/vendor picture. Do not show it when
         // status, month, year, or site filters narrow the dataset, and do not show
         // it for invoice-number/note searches.
+        let sumNoteOnlySearch = false; // p441: set when a PO is found only by its Summary note
         const summaryEligibleSearch = !!rawSearchTerm
             && !siteFilter
             && !monthFilter
@@ -1288,9 +1315,10 @@ async function populateInvoiceReporting(searchTerm = '', options = {}) {
             const site = poDetails['Project ID'] || 'N/A';
             const vendor = poDetails['Supplier Name'] || 'N/A';
 
-            let hasNoteMatch = false;
+            let hasNoteMatch = false, hasSumNoteMatch = false;
+            if (allInvoicesByPO[poNumber] && searchText) hasSumNoteMatch = Object.values(allInvoicesByPO[poNumber]).some(inv => inv && inv.summaryNote && String(inv.summaryNote).toLowerCase().includes(searchText)); // p441
             if (allInvoicesByPO[poNumber]) {
-                hasNoteMatch = Object.values(allInvoicesByPO[poNumber]).some(inv => inv.note && inv.note.toLowerCase().includes(searchText));
+                hasNoteMatch = Object.values(allInvoicesByPO[poNumber]).some(inv => (inv.note && inv.note.toLowerCase().includes(searchText)) || (inv.summaryNote && String(inv.summaryNote).toLowerCase().includes(searchText))); // p441
             }
 
             let hasInvoiceNumberMatch = false;
@@ -1317,7 +1345,9 @@ async function populateInvoiceReporting(searchTerm = '', options = {}) {
             // When the summary is eligible, only PO/vendor matches are allowed
             // into the result set. This prevents an invoice-number/note match
             // from accidentally producing a summary that looks complete.
-            const summarySearchMatch = !summaryEligibleSearch || poMatchBySearch || vendorMatchBySearch;
+            // 18.0.0 patch 441: a Summary note name search is allowed too (it lists only that note's invoices)
+            if (hasSumNoteMatch && !poMatchBySearch && !vendorMatchBySearch) sumNoteOnlySearch = true;
+            const summarySearchMatch = !summaryEligibleSearch || poMatchBySearch || vendorMatchBySearch || hasSumNoteMatch;
             return searchMatch && siteMatch && summarySearchMatch;
         });
 
@@ -1385,8 +1415,11 @@ async function populateInvoiceReporting(searchTerm = '', options = {}) {
             const poMatchBySearch = !!searchText && poNumber.toLowerCase().includes(searchText);
             const vendorMatchBySearch = !!searchText && vendor.toLowerCase().includes(searchText);
             const noteMatchBySearch = !!searchText && invoices.some(i => (i.note || '').toLowerCase().includes(searchText));
+            // 18.0.0 patch 441 (martin): found by its Summary note name = show only the invoices under that note
+            const sumNoteHit = (i) => String((i && i.summaryNote) || '').toLowerCase().includes(searchText);
+            const restrictToSumNote = !!searchText && !poMatchBySearch && !vendorMatchBySearch && invoices.some(sumNoteHit);
             const invNumberMatchBySearch = !!searchText && invoices.some(i => String(i.invNumber || '').toLowerCase().includes(searchText));
-            const restrictToInvoiceNumberMatches = !!searchText && !poMatchBySearch && !vendorMatchBySearch && !noteMatchBySearch && invNumberMatchBySearch;
+            const restrictToInvoiceNumberMatches = !!searchText && !poMatchBySearch && !vendorMatchBySearch && !noteMatchBySearch && !restrictToSumNote && invNumberMatchBySearch;
 
             const filteredInvoices = invoices.filter(inv => {
                 if (statusFilter === 'Negative Balance') {
@@ -1407,7 +1440,8 @@ async function populateInvoiceReporting(searchTerm = '', options = {}) {
 
                 const statusMatch = !statusFilter || inv.status === statusFilter;
                 const invNumMatch = !restrictToInvoiceNumberMatches || String(inv.invNumber || '').toLowerCase().includes(searchText);
-                return dateMatch && statusMatch && invNumMatch;
+                const sumMatch = !restrictToSumNote || sumNoteHit(inv);
+                return dateMatch && statusMatch && invNumMatch && sumMatch;
             });
 
             if (filteredInvoices.length > 0) {
@@ -1624,7 +1658,7 @@ async function populateInvoiceReporting(searchTerm = '', options = {}) {
                         <td style="padding: 10px 5px; text-align: right; font-family: monospace; font-weight: 600; color: #334155;">${amountPaidDisplay}</td>
                         <td style="padding: 10px 5px;">${releaseDateDisplay}</td>
                         <td style="padding: 10px 5px;"><span class="status-badge" style="background: #e2e8f0; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 600; color: #334155;">${inv.status || 'N/A'}</span></td>
-                        <td style="padding: 8px 10px;">${inv.note ? escapeHtml(inv.note) : '–'}</td>
+                        <td style="padding: 8px 10px;">${inv.note ? escapeHtml(inv.note) : (inv.summaryNote ? '' : '–')}${inv.summaryNote ? `<div class="im-rec-sumnote" title="Summary note" style="font-size: 11px; opacity: .75;${inv.note ? ' margin-top: 2px;' : ''}">Summary: ${escapeHtml(inv.summaryNote)}</div>` : ''}</td>
                         <td style="padding: 10px 5px;" class="actions">${actionButtonsHTML}</td>
                     </tr>
                 `;
@@ -1699,7 +1733,7 @@ async function populateInvoiceReporting(searchTerm = '', options = {}) {
                                     <td class="im-entries-total-value im-money-paid">${totalAmountPaidDisplay}</td>
                                     <td colspan="4" class="im-entries-total-spacer"></td>
                                 </tr>
-                                ${summaryEligibleSearch ? `
+                                ${(summaryEligibleSearch && !sumNoteOnlySearch) ? `
                                 <tr class="im-records-summary-row">
                                     <td colspan="9" class="im-records-summary-cell">
                                         <div class="im-records-summary">
