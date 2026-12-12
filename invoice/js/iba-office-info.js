@@ -552,9 +552,9 @@ function selectEntry(index) {
   if (st.entry === row && el.querySelector('.oi-paper #iba-pdfp:not([hidden])')) return;
   window.ibaPdfPanel?.close();
   st.entry = row;
-  el.querySelector('.oi-paper').innerHTML = '<p class="oi-none">Choose INV PDF or SRV PDF.</p>';
+  el.querySelector('.oi-paper').innerHTML = '<p class="oi-none">Choose INV PDF, SRV PDF or LPO PDF.</p>';
   for (const button of el.querySelectorAll('[data-select]')) button.setAttribute('aria-pressed', String(+button.dataset.select === index));
-  controls.innerHTML = [['INV', hasName(row.invName)], ['SRV', hasName(row.srvName)]]
+  controls.innerHTML = [['INV', hasName(row.invName)], ['SRV', hasName(row.srvName)], ['LPO', !!row.po]]
     .map(([kind, available]) => `<button type="button" class="pdf" data-pv="${kind}" data-i="${index}" aria-pressed="false"${available ? '' : ' disabled'}>${kind} PDF</button>`).join('') +
     payButtons(row, index);
   if (hasName(row.invName)) controls.querySelector('[data-pv="INV"]')?.click();
