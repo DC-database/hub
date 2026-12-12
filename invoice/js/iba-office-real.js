@@ -720,7 +720,7 @@ function plaque(text, x, y, z, ry, w = 1.25) {
 
 /* ---------- furniture ---------- */
 const loftFurnitureModels = new Map();
-const FURNITURE_VERSION = '438-furniture';
+const FURNITURE_VERSION = '438-desk-render';
 const furnitureFile = (name) => `models/office-furniture/${name}.glb?v=${FURNITURE_VERSION}`;
 
 // p434 (martin): the real 3D furniture and car show in every quality and on the phone too (his Galaxy Z Flip handles it).
