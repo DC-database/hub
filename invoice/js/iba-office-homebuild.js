@@ -56,7 +56,7 @@ function floorNames() {
   return api.zone === 'office' ? ['Ground floor', '1st floor (Mezzanine)', 'Rooftop garden'] : ['Ground floor', '1st floor', '2nd floor'];
 }
 function floorAt(e) { const THREE = api.THREE, pt = new THREE.Vector3(); return ray(e).ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(api.y(fl) + (sel?.support?.surface.height || 0))), pt) ? pt : null; }
-const NAMES = { deskComputer: 'Desk computer and monitors', deskLight: 'Desk lamp', deskPapers: 'Desk papers', deskBin: 'Trash can', roofBench: 'Rooftop bench', roofPlanter: 'Rooftop planter', rug: 'Rug', lSofa: 'L-sofa', sofa: 'Sofa', armchair: 'Armchair', coffeeTable: 'Coffee table', homeTv: 'TV', homePlant: 'Plant', homeBunk: 'Bunk bed', homeWardrobe: 'Wardrobe', homeBed: 'Bed', homeNight: 'Nightstand', homeDesk: 'Desk', shelf: 'Shelf', dining: 'Dining table',
+const NAMES = { deskKeys: 'Keyboard', deskMouse: 'Mouse', deskComputer: 'Desk computer and monitors', deskLight: 'Desk lamp', deskPapers: 'Desk papers', deskBin: 'Trash can', roofBench: 'Rooftop bench', roofPlanter: 'Rooftop planter', rug: 'Rug', lSofa: 'L-sofa', sofa: 'Sofa', armchair: 'Armchair', coffeeTable: 'Coffee table', homeTv: 'TV', homePlant: 'Plant', homeBunk: 'Bunk bed', homeWardrobe: 'Wardrobe', homeBed: 'Bed', homeNight: 'Nightstand', homeDesk: 'Desk', shelf: 'Shelf', dining: 'Dining table',
   workstation: 'Desk + chair (workstation)', desk: 'Desk', officeChair: 'Office chair', guestChair: 'Guest chair', credenza: 'Credenza / drawers', printerBox: 'Printer', waterCooler: 'Water cooler', serverRack: 'Server rack', pantryCounter: 'Pantry counter', roundTable: 'Round table + chairs', loftBeanbag: 'Bean bag', loftCubeBlock: 'Cubicle block (all its desks)', meetingTable: 'Meeting table + chairs', receptionDesk: 'Reception desk', irwinDrawerBox: 'Drawers', deskScreen: 'Desk screen', procScreen: 'Desk screen', whiteboard: 'Whiteboard', floorLamp: 'Floor lamp', tvUnit: 'TV unit', plant: 'Plant', cubeDesk: 'Cubicle L-desk', cubeCapDesk: 'Cubicle L-desk', cubePrinter: 'Printer', cubeCabinet: 'File cabinet' }; // p436, p437
 function label(p) { return api.catalog.find((c) => c.type === p.item.type)?.label || NAMES[p.item.type] || p.item.type; }
 function select(p) {
@@ -70,6 +70,13 @@ function select(p) {
   picker.replaceChildren(...(p?.monitors || []).map((_, i) => new Option('Monitor ' + (i + 1), i)));
   picker.hidden = picker.options.length < 2;
   screens.hidden = !picker.options.length;
+  const accessories = panel.querySelector('[data-desk-accessories]');
+  const parts = accessories.querySelector('select');
+  const desk = p?.desk || p;
+  const choices = desk?.deskParts?.filter((part) => !part.item.gone) || [];
+  accessories.hidden = !choices.length;
+  parts.replaceChildren(...[desk, ...choices].filter(Boolean).map((piece) => new Option(label(piece), piece.item.id)));
+  if (p) parts.value = p.item.id;
 }
 function moved() { if (sel) { api.constrainDeskAccessory(sel); api.place(sel); helper?.update(); } }
 function clampInside(item) { const b = api.bounds(fl); item.x = Math.min(b.right - .3, Math.max(b.left + .3, item.x)); item.z = Math.min(b.front - .3, Math.max(b.back + .3, item.z)); }
@@ -157,6 +164,7 @@ function open(fromSettings) {
     '<button type="button" data-move="0,1" data-need-sel aria-label="Move down">↓</button><button type="button" data-move="1,0" data-need-sel aria-label="Move right">→</button>' +
     '<button type="button" data-turn="-1" data-need-sel title="R">Rotate left</button><button type="button" data-turn="1" data-need-sel title="Shift+R">Rotate right</button>' +
     '<button type="button" class="hb-del" data-del data-need-sel title="Delete">Remove</button></div>' +
+    '<div class="hb-row" data-desk-accessories hidden><label>Desk accessories <select></select></label></div>' +
     '<div class="hb-row" data-screens hidden><select aria-label="Monitor to turn"></select><button type="button" data-monitor-turn="-1">Monitor left</button><button type="button" data-monitor-turn="1">Monitor right</button></div>' +
     '<div class="hb-footer"><div class="hb-catalog"><select aria-label="Furniture to add"></select><button type="button" data-add>Add</button></div>' +
     '<button type="button" data-reset title="Restore the original layout">Original</button><button type="button" data-cancel>Cancel</button><button type="button" class="hb-save" data-save>Save</button></div><small role="status"></small>';
@@ -169,6 +177,10 @@ function open(fromSettings) {
     select(null);
     status('');
     api.overview(fl);
+  });
+  panel.querySelector('[data-desk-accessories] select').addEventListener('change', (e) => {
+    const part = api.pieces(fl).find((piece) => piece.item.id === e.target.value);
+    if (part) select(part);
   });
   const list = panel.querySelector('[aria-label="Furniture to add"]');
   const imports = document.createElement('optgroup');

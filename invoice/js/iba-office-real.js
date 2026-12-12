@@ -927,8 +927,11 @@ function waterCooler(xf) { xf.box(.32, 1.0, .32, M.robotWhite, 0, 0, 0, .02); xf
 /* ---------- seats ---------- */
 let irwinDrawer = null, irwinPrinter = null;
 const SEATS = []; // {xf, who, pose}
+function workstationSurface(opts = {}) {
+  return { w: opts.w || (opts.exec ? 1.9 : 1.5), d: opts.exec ? .85 : .72, height: .765 };
+}
 function workstation(xf, who, opts = {}) {
-  const exec = !!opts.exec, w = opts.w || (exec ? 1.9 : 1.5), d = exec ? .85 : .72;
+  const exec = !!opts.exec, { w, d } = workstationSurface(opts);
   const upstairs = LOFT && xf.world(0, 0, 0).y >= LMZ - .05;
   const deskModel = LOFT && (who === 'IRWIN' ? 'adjustable-desk' : who === 'Managing Director' ?
     'director-desk' : upstairs ? 'upstairs-desk' : 'downstairs-desk');
@@ -936,16 +939,18 @@ function workstation(xf, who, opts = {}) {
   const front = xf.at(0, 0, d / 2 - .25);
   const computer = () => {
     monitor(front.at(opts.two ? -.3 : 0, 0, -.1), opts.k || 0, .56, who); if (opts.two) monitor(front.at(.32, 0, -.1, -.25), (opts.k || 0) + 1, .5, who);
-    keyboard(xf.at(0, 0, d / 2 - .12 - .1 + .14));
   };
-  const prop = (type, at, draw) => opts.customComputer ? homePiece(type, draw, at) : draw();
+  const prop = (type, at, draw) => homePiece(type, draw, at);
   if (opts.customComputer) {
     prop('deskComputer', xf, () => {
       // The fallback and the loaded computer occupy the same editable piece.
       homeMonitorStack.push(null);
-      try { buildIrwinComputer(xf, intoGroup(computer)); } finally { homeMonitorStack.pop(); }
+      try { buildIrwinComputer(xf, intoGroup(computer), true); } finally { homeMonitorStack.pop(); }
     });
   } else computer();
+  const keys = xf.at(0, 0, d / 2 - .08), mouse = keys.at(.3, 0, 0);
+  prop('deskKeys', keys, () => keys.box(.42, .018, .14, M.blackPlastic, 0, .765, 0, .004));
+  prop('deskMouse', mouse, () => mouse.box(.07, .02, .1, M.blackPlastic, 0, .765, 0, .01));
   const paperSpot = xf.at(-w / 2 + .3, 0, .05);
   prop('deskPapers', paperSpot, () => papers(paperSpot, 3));
   if (opts.lamp) prop('deskLight', xf, () => deskLamp(xf, w / 2 - .18, -d / 2 + .18));
@@ -2909,11 +2914,11 @@ const homePieceStack = []; let homeLastPiece = null;
 // p437 (martin: "inside the cubicle I can't pick each L table, the whole cubicle was picked"): chairs, cubicle desks,
 // the print-area printer and cabinet are pieces of their own (kids) inside a desk, table, cubicle block or reception.
 // Moving the parent carries its kids along; a kid can still be moved on its own.
-const ORIGINAL_DESK_PROPS = { deskComputer: .2, deskLight: .09, deskPapers: .15 };
-const OFFICE_KID_TYPES = new Set(['deskComputer', 'deskLight', 'deskPapers', 'deskBin', 'officeChair', 'guestChair', 'cubeDesk', 'cubeCapDesk', 'cubePrinter', 'cubeCabinet']);
+const ORIGINAL_DESK_PROPS = { deskComputer: .2, deskLight: .09, deskPapers: .15, deskKeys: .22, deskMouse: .065 };
+const OFFICE_KID_TYPES = new Set([...Object.keys(ORIGINAL_DESK_PROPS), 'deskBin', 'officeChair', 'guestChair', 'cubeDesk', 'cubeCapDesk', 'cubePrinter', 'cubeCabinet']);
 const OFFICE_KID_PARENTS = new Set(['workstation', 'meetingTable', 'roundTable', 'loftCubeBlock', 'receptionDesk']);
 const homeKidStack = [], homeMonitorStack = [], homeClaimed = new WeakSet(); let homeApplying = false;
-function homePiece(type, fn, xf) {
+function homePiece(type, fn, xf, options) {
   if (homeBuildFl == null) return fn();
   let fl = homeBuildFl, zone = 'home';
   if (homeBuildFl === 'o') { const y = xf?.m?.elements?.[13] ?? 0; if (y < -.25) return fn(); fl = loftLevelOfY(y); zone = 'office'; } // p435: office furniture (the basement has its own Build basement)
@@ -2930,7 +2935,8 @@ function homePiece(type, fn, xf) {
     const props = piece.kids.filter((k) => Object.hasOwn(ORIGINAL_DESK_PROPS, k.item.type));
     if (props.length) {
       piece.deskParts = [...props, piece.deskBin].filter(Boolean);
-      piece.surface = { w: 2.1, d: .85, height: .765 };
+      piece.surface = workstationSurface(options);
+      for (const part of piece.deskParts) part.desk = piece;
       piece.surfaceFrame = xf.m.clone();
       for (const prop of props) prop.support = piece;
     }
@@ -2971,7 +2977,7 @@ function officeFurnitureWrap(fn) { // wrap the furniture helpers while furnishLo
     floorLamp: (f) => { floorLamp = f; }, loftObstacle: (f) => { loftObstacle = f; } };
   // helpers that take x, z instead of a frame: where the piece stands (for its floor and its id)
   const AT = { roundTable: (a) => XY(a[0], a[5] || 0, a[1]), loftBeanbag: (a) => XY(a[0], a[4] || 0, a[1], a[3] || 0), loftCubeBlock: (a) => XY(a[0], 0, a[1], a[2] || 0) };
-  const w = (name) => (...a) => homePiece(name, () => HW[name](...a), AT[name] ? AT[name](a) : a[0]);
+  const w = (name) => (...a) => homePiece(name, () => HW[name](...a), AT[name] ? AT[name](a) : a[0], name === 'workstation' ? a[2] : undefined);
   HW.cubeDesk = cubeDesk; HW.cubeCapDesk = cubeCapDesk; HW.cubeCabinet = cubeCabinet; HW.cubePrinter = cubePrinter; // p437 (cubicle kids)
   SET.cubeDesk = (f) => { cubeDesk = f; }; SET.cubeCapDesk = (f) => { cubeCapDesk = f; }; SET.cubeCabinet = (f) => { cubeCabinet = f; }; SET.cubePrinter = (f) => { cubePrinter = f; };
   for (const name of Object.keys(SET)) if (name !== 'loftObstacle') SET[name](w(name));
@@ -3142,7 +3148,7 @@ function constrainDeskAccessory(piece) {
 }
 function homeLayout(zone = 'home') { return [...homePieces.values()].filter((p) => (p.item.zone || 'home') === zone).filter((p) => !p.item.orig || p.item.gone || Math.abs(p.item.x - p.home.x) > .01 || Math.abs(p.item.z - p.home.z) > .01 || p.item.r || p.item.monitorAngles?.some(Boolean))
   .map(({ item, deskParts }) => ({ id: item.id, type: item.type, fl: item.fl, x: +item.x.toFixed(3), z: +item.z.toFixed(3), r: +(item.r || 0).toFixed(4), ...(item.orig ? { orig: 1 } : {}), ...(item.gone ? { gone: 1 } : {}),
-    ...(item.deskId ? { deskId: item.deskId } : {}), ...(deskParts ? { deskParts: 1 } : {}),
+    ...(item.deskId ? { deskId: item.deskId } : {}), ...(deskParts ? { deskParts: 2 } : {}),
     ...(item.monitorAngles?.some(Boolean) ? { monitorAngles: item.monitorAngles.map((angle) => +angle.toFixed(4)) } : {}) })); }
 function homeApplyLayout(list, zone = 'home') {
   if (!Array.isArray(list)) return;
@@ -3159,10 +3165,10 @@ function homeApplyLayout0(list, zone) {
     else if (!w) homePieceRemove(id); }
   for (const [id, entry] of want) {
     const desk = homePieces.get(id);
-    if (entry.deskParts || !desk?.deskParts || desk.item.zone !== zone) continue;
-    // Older layouts stored the workstation pose with these props built into it.
+    if (entry.deskParts >= 2 || !desk?.deskParts || desk.item.zone !== zone) continue;
+    // In older layouts the desk pose also positioned any props that were still built in.
     for (const prop of desk.deskParts) {
-      if (want.has(prop.item.id)) continue;
+      if (want.has(prop.item.id) || (entry.deskParts === 1 && !['deskKeys', 'deskMouse'].includes(prop.item.type))) continue;
       const point = new THREE.Vector3(prop.home.x, 0, prop.home.z).applyMatrix4(desk.group.matrix);
       Object.assign(prop.item, { x: point.x, z: point.z, r: desk.item.r, gone: desk.item.gone });
       homePiecePlace(prop);
@@ -5828,7 +5834,7 @@ function toggleArmourCue() {
   cue.addEventListener('error', failed, { once: true });
   cue.play().catch(failed);
 }
-function buildIrwinComputer(xf, fallback) {
+function buildIrwinComputer(xf, fallback, separateInputs = false) {
   const fallbackHits = deskMonitorHits.filter(hit => hit.userData.monitorOwner === 'IRWIN');
   new GLTFLoader().load('models/irwin-desk-computer.glb', ({ scene: model }) => {
     // The source includes its own tabletop and legs. Keep the computer equipment on the existing Loft desk.
@@ -5836,6 +5842,8 @@ function buildIrwinComputer(xf, fallback) {
     const bounds = new THREE.Box3().setFromObject(model), size = bounds.getSize(new THREE.Vector3());
     if (size.x <= 0 || size.y <= 0 || !Number.isFinite(size.x)) return;
     const center = bounds.getCenter(new THREE.Vector3()), scale = 1.56 / size.x;
+    // Keep the authoring frame and size of the holograms while replacing the baked-in input devices.
+    if (separateInputs) for (const name of ['Object_39', 'Object_42', 'Object_45', 'Object_48', 'Object_51', 'Object_54', 'Object_56']) model.getObjectByName(name)?.removeFromParent();
     const group = new THREE.Group();
     group.matrixAutoUpdate = false; group.matrix.copy(xf.m);
     model.scale.multiplyScalar(scale);
