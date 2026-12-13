@@ -5024,7 +5024,7 @@ function deptFocusView() {
   const f = deptFocus; if (!f) return;
   if (walkingView) setWalkingView(false);
   const v = roomView(f.r);
-  controls.minDistance = 3; controls.maxDistance = Math.max(14, Math.max(f.r.w, f.r.d) * 2.4); controls.enablePan = false;
+  controls.minDistance = 3; controls.maxDistance = Math.max(14, Math.max(f.r.w, f.r.d) * 2.4); controls.enablePan = true; // p460 (martin: grab and pan did not work in My office): pan on; deptTick keeps the turning point inside the room
   loftRoomFocus = !!v.near; myRoomBack = null;
   fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: V(...v.t), c1: V(...v.c), k: 0 };
 }

@@ -1,3 +1,9 @@
+18.0.0 patch 460 - 13-Dec-2026
+1. My office (focus view): grab and pan work again (martin). Left-drag pans like Overview; the camera's turning point still stays inside your room.
+2. The new office menu loads right away with the 3D files, so on reload the old menu no longer shows first (martin: "on reload it shows the old style"). Your corner picture appears as soon as your avatar has loaded.
+IRIS note: AI Office ("Office menu": pan in My office).
+Files: index.html, js/iba-office-boot.js, js/iba-office-real.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 459 - 13-Dec-2026
 1. Managing Director's private WC rebuilt (martin's drawings + photos): it runs the full width of the MD office, from the outside window to the lobby side, which is closed with a solid wall. The wall facing the office is floor-to-ceiling walnut slats with a hidden slatted door (no handle, opens when you walk up). Inside, from the window: a WC room with its own door (shower with white tray, glass screen and rain head, and the toilet), two standing urinals with small panels, and a premium basin (floating walnut, white marble top, two bowls, lit mirror). The small high frosted window above the WC stays for air.
 2. The MD's TV moved from the window to the slat wall: a big 2.4 m TV over the cabinet, facing the meeting table.
