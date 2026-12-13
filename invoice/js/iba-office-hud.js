@@ -132,7 +132,7 @@ const CSS = `
 #iba-office.iba-hud .hud-more button:hover{background:rgba(255,255,255,.15)}
 #iba-office.iba-hud .hud-more button[aria-pressed="true"]{background:#3FB8C8;color:#05201C}
 /* mini map (hidden until asked for) */
-#iba-office.iba-hud .hud-map{top:70px;left:12px;width:170px;height:170px;border-radius:50%;overflow:hidden;border:3px solid #3FB8C8;box-shadow:0 0 0 4px rgba(14,22,36,.9),0 8px 26px rgba(0,0,0,.5);background:#141e2b;padding:0}
+#iba-office.iba-hud .hud-map{top:70px;left:12px;width:170px;height:170px;border-radius:50%;overflow:hidden;border:2px solid rgba(63,184,200,.7);background:transparent;padding:0} /* p455 (martin): see-through like a game mini map */
 #iba-office.iba-hud .hud-map canvas{display:block;width:100%;height:100%;cursor:pointer}
 #iba-office.iba-hud .hud-map span{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:800;padding:2px 8px;border-radius:8px;background:rgba(14,22,36,.82);pointer-events:none}
 #iba-office.iba-hud.hud-p-tasks .hud-map{display:none}
@@ -404,7 +404,7 @@ function drawMap(now) {
   const m = R()?.miniMap?.(); const c = els.canvas; if (!c) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1), S = 174; if (c.width !== S * dpr) { c.width = c.height = S * dpr; }
   const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, S, S);
-  g.fillStyle = '#141e2b'; g.fillRect(0, 0, S, S);
+  g.fillStyle = 'rgba(12,21,29,.35)'; g.fillRect(0, 0, S, S); // p455: see-through
   mapHits = [];
   if (!m || !m.rooms.length) { els.mapLabel.textContent = 'Map'; return; }
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
@@ -418,8 +418,8 @@ function drawMap(now) {
     const pts = [P(r.x0, r.z0), P(r.x1, r.z0), P(r.x1, r.z1), P(r.x0, r.z1)];
     g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
     const mine = r.id === mineId, focus = r.id === m.focus;
-    g.fillStyle = mine ? '#ff7a1a' : focus ? '#3FB8C8' : '#34465e'; g.globalAlpha = m.focus && !focus && !mine ? .45 : 1; g.fill();
-    g.globalAlpha = 1; g.strokeStyle = 'rgba(14,22,36,.9)'; g.stroke();
+    g.fillStyle = mine ? 'rgba(255,122,26,.45)' : focus ? 'rgba(63,184,200,.4)' : 'rgba(200,220,240,.12)'; g.fill(); // p455: faint fills, light outlines
+    g.strokeStyle = mine ? '#ffb27a' : 'rgba(220,235,250,.7)'; g.stroke();
     mapHits.push({ id: r.id, name: r.name, pts });
   }
   for (const p of m.people) { const [x, y] = P(p.x, p.z); g.beginPath(); g.arc(x, y, p.human ? 2.6 : 2, 0, 7); g.fillStyle = p.human ? '#bfe9ef' : '#c084fc'; g.fill(); }

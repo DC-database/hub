@@ -1,3 +1,8 @@
+18.0.0 patch 455 - 13-Dec-2026
+1. AI Office mini map is see-through like a game map (martin): light outlines and faint fills for the rooms (your room orange, the room in view teal), a thin border and no dark disc, so the office shows behind it. Dots, N and room clicks unchanged.
+IRIS note: AI Office ("Office menu", mini map line).
+Files: index.html, js/iba-office-boot.js, js/iba-office-hud.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 454 - 13-Dec-2026
 1. AI Office top bar (martin): for people without IRIS, the glowing wand (first icon) opens IBA Information, and the separate IBA Information icon is not shown. With IRIS (Super Admin) nothing changes: wand = IRIS, "i" = IBA Information.
 IRIS note: AI Office ("Office menu" top right line).
