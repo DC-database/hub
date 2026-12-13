@@ -1,3 +1,8 @@
+18.0.0 patch 464 - 13-Dec-2026
+1. IRIS orb looks like Jarvis everywhere (martin: "make IRIS like that too and IBA Information"). The IRIS orb itself now has a HUD around it: a turning tick dial, a dashed ring and sweeping arcs (faster while she thinks, gold when thinking, green when speaking). Same orb in the IRIS workspace, My invoice tasks, IBA Information and the welcome screen.
+IRIS note: AI Office ("Office menu": IRIS orb line).
+Files: index.html, js/iba-office-boot.js, js/iba-office-hud.js, js/iba-office.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 463 - 13-Dec-2026
 1. IRIS welcome looks like IRIS now (martin: "only a sphere, not the actual IRIS with effect like Jarvis"). The welcome uses the real IRIS orb from My invoice tasks (moving rings, thinking while the office loads, speaking when ready) inside a Jarvis-style HUD: spinning rings, a scanning arc and a tick dial. The "Welcome back" text was dark on the dark screen: it is bright now.
 IRIS note: AI Office ("Office menu": welcome line).

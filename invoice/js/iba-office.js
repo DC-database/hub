@@ -3694,6 +3694,17 @@ function irisOrb(canvas) {
       for (let a = 0; a <= Math.PI * 2 + .01; a += Math.PI / 90) { const rr = R * (1.08 + k * .13) + Math.sin(a * (3 + k) + t * (1.2 + k * .4)) * amp * (1 - k * .25), sp = state === 'think' ? t * (k % 2 ? -1 : 1) * .8 : 0;
         const x = c + Math.cos(a + sp) * rr, y = c + Math.sin(a) * rr; a === 0 ? g.moveTo(x, y) : g.lineTo(x, y); }
       g.strokeStyle = `rgba(${r},${gg},${b},${.55 - k * .15})`; g.lineWidth = 3 - k * .7; g.stroke(); }
+    { // p464 (martin: "like Jarvis"): HUD rings around IRIS - tick dial, dashed ring and two sweeping arcs (faster while thinking)
+      const sp = state === 'think' ? 2.4 : state === 'speak' ? 1.5 : 1, col = (a) => `rgba(${r},${gg},${b},${a})`;
+      g.save(); g.translate(c, c);
+      const RT = Math.min(c - 3, R * 1.78); g.rotate(-t * .05 * sp);
+      for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2, L = i % 6 === 0 ? 7 : 3.5; g.beginPath(); g.moveTo(Math.cos(a) * RT, Math.sin(a) * RT); g.lineTo(Math.cos(a) * (RT - L), Math.sin(a) * (RT - L)); g.strokeStyle = col(i % 6 === 0 ? .75 : .38); g.lineWidth = i % 6 === 0 ? 1.6 : 1; g.stroke(); }
+      g.rotate(t * .05 * sp);
+      g.setLineDash([3, 6]); g.beginPath(); g.arc(0, 0, R * 1.62, 0, Math.PI * 2); g.lineDashOffset = -t * 12 * sp; g.strokeStyle = col(.4); g.lineWidth = 1; g.stroke(); g.setLineDash([]);
+      for (const [rad, spd, len, wdt, al] of [[R * 1.5, .9, 1.1, 2.4, .85], [R * 1.5, .9, .5, 2.4, .5], [R * 1.7, -.55, .8, 1.4, .6]]) {
+        const a0 = t * spd * sp + (al === .5 ? Math.PI : 0); g.beginPath(); g.arc(0, 0, rad, a0, a0 + len); g.strokeStyle = col(al); g.lineWidth = wdt; g.lineCap = 'round'; g.stroke(); }
+      g.restore();
+    }
     const core = g.createRadialGradient(c - R * .25, c - R * .3, R * .1, c, c, R); core.addColorStop(0, '#ffffff'); core.addColorStop(.25, `rgb(${r},${gg},${b})`); core.addColorStop(1, '#08202b');
     g.beginPath(); g.arc(c, c, R * (1 + Math.sin(t * 2) * .012), 0, Math.PI * 2); g.fillStyle = core; g.fill();
     if (state === 'think') { const y = c - R + ((t * 160) % (2 * R)); g.save(); g.beginPath(); g.arc(c, c, R, 0, Math.PI * 2); g.clip(); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(c - R, y, 2 * R, 3); g.restore(); }

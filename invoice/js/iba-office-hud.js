@@ -181,7 +181,7 @@ const CSS = `
    a full-screen IRIS welcome covers the office until the realistic office and the new menu are ready */
 #iba-office .hud-welcome{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:radial-gradient(ellipse at 50% 40%,#12303a 0,#0a141c 55%,#05090d 100%);color:#eef2fa;font:600 14px Inter,system-ui,sans-serif;transition:opacity .6s ease}
 #iba-office .hud-welcome.out{opacity:0;pointer-events:none}
-#iba-office .hud-welcome .orb{position:relative;width:300px;height:300px;margin:-40px 0 -50px;transition:transform .7s cubic-bezier(.5,0,.2,1),opacity .7s}
+#iba-office .hud-welcome .orb{position:relative;width:340px;height:340px;margin:-50px 0 -50px;transition:transform .7s cubic-bezier(.5,0,.2,1),opacity .7s}
 #iba-office .hud-welcome .orb canvas{position:absolute;inset:0;width:100%;height:100%}
 #iba-office .hud-welcome .orb i{position:absolute;border-radius:50%;pointer-events:none}
 #iba-office .hud-welcome .orb .r1{inset:14px;border:1px dashed rgba(95,225,242,.45);animation:hudSpin 18s linear infinite}
@@ -552,7 +552,7 @@ function welcomeShow() {
   style();
   const first = String(safe(() => A()?.me()?.name, '') || '').trim().split(/\s+/)[0] || '';
   const nice = first ? first.charAt(0).toUpperCase() + first.slice(1).toLowerCase() : '';
-  const w = el('div', 'hud-welcome', `<div class="orb" aria-hidden="true"><i class="r4"></i><i class="r3"></i><canvas width="300" height="300"></canvas><i class="r2"></i><i class="r1"></i><i class="r5"></i></div><h2></h2><p>Getting your office ready…</p><div class="bar"><i></i></div>
+  const w = el('div', 'hud-welcome', `<div class="orb" aria-hidden="true"><canvas width="340" height="340"></canvas><i class="r3"></i></div><h2></h2><p>Getting your office ready…</p><div class="bar"><i></i></div>
     <div class="go"><button type="button" class="main" disabled>Enter my office<kbd>Enter</kbd></button><button type="button" disabled>See the whole office<kbd>Esc</kbd></button></div>`);
   w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Welcome to the AI Office');
   w.querySelector('h2').textContent = 'Welcome' + (nice ? ' back, ' + nice : '') + '.';
