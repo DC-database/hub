@@ -1,3 +1,8 @@
+18.0.0 patch 470 - 13-Dec-2026
+1. AI Office New invoice entry: tick "No scan needed (Invoice name = nil)" (martin). Saves the Invoice name as nil, same as typing nil in Invoice Entry, so it never waits for an invoice scan.
+IRIS note: AI Office (New invoice entry: nil).
+Files: index.html, js/iba-office-boot.js, js/iba-office.js, css/iba-office.css, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 469 - 13-Dec-2026
 1. QS room (martin): the ground-floor Lounge (left side, next to the IT room) is now the QS room. Senior QS desk by the window (2 screens, lamp, 2 visitor chairs), 4 QS desks in a pod (2 facing 2, glass screen), plans shelf and a plant. The Lounge TV, sofa and bean bags are gone (Breakout by Reception stays).
 2. Office setup has a new room "QS" with 5 seats: the first person in the list sits at the Senior QS desk, the next 4 at QS 1-4. The simple office map has a QS room too (the Lounge there is smaller).

@@ -4567,6 +4567,7 @@ function openNewEntry(opts = {}) {
     '<label>Attention<input name="att" list="iba-ne-people" placeholder="Usual person for the status"></label></div>' +
     '<datalist id="iba-ne-people">' + people.map((p) => '<option value="' + esc(p.value) + '">' + esc(p.position || '') + '</option>').join('') + '</datalist>' +
     '<label>Details<input name="details" placeholder="Optional"></label>' +
+    '<label class="ne-nil"><input type="checkbox" name="nil"> No scan needed (Invoice name = nil)</label>' + // p470 (martin)
     '<p class="ne-msg" role="status"></p><footer><button type="submit" class="ne-save">Save</button><button type="button" data-close>Cancel (Esc)</button></footer></form>';
   const f = dialog.querySelector('form'), F = (n) => f.elements[n], msg = dialog.querySelector('.ne-msg'), vendor = dialog.querySelector('.ne-vendor');
   const note = (t, bad) => { msg.textContent = t || ''; msg.classList.toggle('is-bad', !!bad); };
@@ -4604,7 +4605,7 @@ function openNewEntry(opts = {}) {
   dialog.addEventListener('close', () => dialog.remove());
   f.addEventListener('submit', async (e) => {
     e.preventDefault(); if (newEntryBusy) return;
-    const d = { po: nePo(F('po').value), inv: F('inv').value.trim(), val: F('val').value.trim(), paid: F('paid').value.trim(), date: F('date').value, status: F('status').value, att: F('att').value.trim(), details: F('details').value.trim() };
+    const d = { po: nePo(F('po').value), inv: F('inv').value.trim(), val: F('val').value.trim(), paid: F('paid').value.trim(), date: F('date').value, status: F('status').value, att: F('att').value.trim(), details: F('details').value.trim(), nil: !!F('nil').checked };
     const money = (v) => !v || /^-?[\d,]*\.?\d*$/.test(v.replace(/\s/g, ''));
     if (!d.po) { needPo(); return; }
     if (!nePoRow(d.po)) { note('PO ' + d.po + ' is not in the PO list yet. Add it in Invoice Entry first.', true); return; }
@@ -4650,6 +4651,7 @@ async function saveNewEntry(d, note) {
   await NE_WAIT(700); // the status picks its usual Attention first
   if (d.att && typeof window.ibaWriteAttention === 'function') { window.ibaWriteAttention(d.att); try { window.ibaAttentionPicker?.paintBox?.(); } catch (_) {} }
   if (d.details) setF('im-details', d.details);
+  if (d.nil) setF('im-inv-name', 'nil'); // p470: nil = no invoice scan needed
   const before = new Set(Object.keys((G('allInvoiceData') || {})[d.po] || {}));
   const add = G('handleAddInvoice'); if (typeof add !== 'function') throw new Error('Invoice Entry Add is not loaded on this page.');
   const done = await Promise.race([Promise.resolve(add()).then(() => 'ok'), NE_WAIT(20000).then(() => 'slow')]);
@@ -4657,7 +4659,7 @@ async function saveNewEntry(d, note) {
   const key = Object.keys(after).find((k) => !before.has(k) && neNo(after[k]?.invNumber) === neNo(d.inv));
   if (key) {
     const row = after[key];
-    log(`New entry saved: <b>PO ${esc(d.po)}</b> · ${esc(d.inv)} · ${esc(row.invEntryID || '')} · ${esc(row.status || d.status)}${row.attention ? ' · ' + esc(row.attention) : ''}`);
+    log(`New entry saved: <b>PO ${esc(d.po)}</b> · ${esc(d.inv)} · ${esc(row.invEntryID || '')} · ${esc(row.status || d.status)}${d.nil ? ' · nil (no scan)' : ''}${row.attention ? ' · ' + esc(row.attention) : ''}`);
     irisSay('Saved. PO ' + d.po + ', ' + (row.status || d.status) + '.');
     return 'saved';
   }

@@ -1301,5 +1301,7 @@ dialog.iba-off-invedit{width:min(640px,calc(100% - 24px))}
 #iba-office-newentry footer button,#iba-office-newentry header button{color:#effbff;background:#0d2535;border:1px solid #365e6e;border-radius:8px;padding:8px 14px;cursor:pointer;font:inherit}
 #iba-office-newentry .ne-save{background:#2f9e6b;border-color:#2f9e6b;font-weight:600}
 #iba-office-newentry .ne-save:disabled{opacity:.6}
+#iba-office-newentry label.ne-nil{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:#edfaff;cursor:pointer}
+#iba-office-newentry label.ne-nil input{width:18px;height:18px;margin:0;display:inline-block}
 .iba-ne-offer{margin-left:6px}
 .iba-invtask-newentry b i{margin-right:4px}
