@@ -1,3 +1,9 @@
+18.0.0 patch 465 - 13-Dec-2026
+1. My office view: furniture against the wall facing the camera is whole again (martin: "the plain drawer is broken"). That wall was cut 12 cm into the room, which cut the back off the Wide office drawers (plain top) and showed it hollow. Now the camera-side wall is cut only above knee height (70 cm), like a doll's house: a low wall strip stays and drawers, cabinets and desks against it are whole.
+2. House plants are the same leafy plant (white pot) as the office instead of the blocky ones (martin: "looks like Minecraft").
+IRIS note: AI Office ("Office menu": My office wall cut; house plants).
+Files: index.html, js/iba-office-boot.js, js/iba-office-real.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 464 - 13-Dec-2026
 1. IRIS orb looks like Jarvis everywhere (martin: "make IRIS like that too and IBA Information"). The IRIS orb itself now has a HUD around it: a turning tick dial, a dashed ring and sweeping arcs (faster while she thinks, gold when thinking, green when speaking). Same orb in the IRIS workspace, My invoice tasks, IBA Information and the welcome screen.
 IRIS note: AI Office ("Office menu": IRIS orb line).

@@ -2762,7 +2762,7 @@ function homeStairFlight({ fx, from, to }) {
   const [x, za] = HP(fx, 19), [, zb] = HP(fx, 34), len = Math.hypot(za - zb, y1 - y0), ang = Math.atan2(y1 - y0, za - zb);
   new Xf().at(x, (y0 + y1) / 2 - .12, (za + zb) / 2).rot(ang, 0, 0).box(.9, .12, len, M.white);
 }
-function homePlant(xf, h = 1.0) { xf.cyl(.2, .15, .45, M.white, 0, 0, 0, 16); xf.cyl(.17, .17, .02, M.soil || M.walnut, 0, .44, 0, 12); const g = new THREE.SphereGeometry(.28, 10, 7); g.scale(1, h, 1); xf.at(0, .45 + .25 * h, 0).geo(g, M.canopy); for (let i = 0; i < 5; i++) xf.box(.06, .06, .06, M.homeFlower, Math.sin(i * 1.3) * .18, .55 + .4 * h, Math.cos(i * 1.3) * .18); }
+function homePlant(xf, h = 1.0) { plant(xf, .9 * h + .2, M.potWhite, .2); } // p465 (martin: house plants looked like Minecraft): the same leafy plant as the office
 function homeBunk(fl, r, t, names, col) { // double-deck bed against the N (back) wall; head at the wall
   const xf = onWall(fl, r, 'N', t, 1.08); loftObstacle(xf.at(0, 0, .05), 1.12, 2.2);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) xf.box(.06, 1.95, .06, M.walnut, sx * .52, 0, sz * 1.02);
@@ -5008,6 +5008,21 @@ let loftRoomFocus = false; // p362: an office view is on, so walls/glass are cut
 // straight in. Nothing in the scene is removed or saved, so leaving the focus brings the whole office back as it was.
 // locked = Office setup has "Can view other offices" unticked for that room: no Overview, no walking out of the room.
 const deptPlanes = [0, 1, 2, 3, 4, 5].map(() => new THREE.Plane());
+// p465 (martin: "the plain drawer is broken"): the wall facing the camera used to be cut by one plane for everything, so a
+// drawer or cabinet standing against that wall lost its back 12 cm and looked hollow. Now that cut is on the materials and only
+// above knee height (two planes, clipIntersection): the wall goes, low furniture against it stays whole, like a doll's house.
+const deptFrontPlanes = [new THREE.Plane(), new THREE.Plane()];
+let deptFrontMats = null;
+function deptFrontClip(on) {
+  if (on && !deptFrontMats) {
+    renderer.localClippingEnabled = true; deptFrontMats = new Set();
+    scene.traverse((o) => { if (!o.isMesh || !o.material) return; for (const m of (Array.isArray(o.material) ? o.material : [o.material])) if (m && !m.clippingPlanes) deptFrontMats.add(m); });
+    for (const m of deptFrontMats) { m.clippingPlanes = deptFrontPlanes; m.clipIntersection = true; m.needsUpdate = true; }
+  } else if (!on && deptFrontMats) {
+    for (const m of deptFrontMats) { m.clippingPlanes = null; m.clipIntersection = false; m.needsUpdate = true; }
+    deptFrontMats = null;
+  }
+}
 let deptFocus = null, deptButtonsHidden = [];
 function deptRoomOf(setupId) {
   const map = LOFT ? LOFT_ROOMMAP : ROOMMAP, id = String(setupId || '');
@@ -5035,7 +5050,9 @@ function deptTick() {
   // the wall facing the camera is cut just inside its line; the other three stay (a small margin keeps their full thickness)
   const dx = (camera.position.x - r.cx) / (r.w / 2), dz = (camera.position.z - r.cz) / (r.d / 2);
   const front = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'x1' : 'x0') : (dz > 0 ? 'z1' : 'z0');
-  const edge = (k) => (front === k ? -cut : m);
+  const edge = () => m; // p465: every side keeps its wall here; the camera-side wall is cut by deptFrontPlanes (above knee height)
+  const at = { x0: [V(1, 0, 0), -(r.x0 + cut)], x1: [V(-1, 0, 0), r.x1 - cut], z0: [V(0, 0, 1), -(r.z0 + cut)], z1: [V(0, 0, -1), r.z1 - cut] }[front];
+  deptFrontPlanes[0].set(at[0], at[1]); deptFrontPlanes[1].set(V(0, -1, 0), f.y + .7); deptFrontClip(true);
   deptPlanes[0].set(V(1, 0, 0), -(r.x0 - edge('x0'))); deptPlanes[1].set(V(-1, 0, 0), r.x1 + edge('x1'));
   deptPlanes[2].set(V(0, 0, 1), -(r.z0 - edge('z0'))); deptPlanes[3].set(V(0, 0, -1), r.z1 + edge('z1'));
   deptPlanes[4].set(V(0, 1, 0), -(f.y - .25)); deptPlanes[5].set(V(0, -1, 0), f.y + 2.6); // floor stays, ceiling goes
@@ -5061,7 +5078,7 @@ function setDeptFocus(setupId, locked) {
   const r = setupId ? deptRoomOf(setupId) : null;
   if (!r) { // back to the whole office
     if (!deptFocus) return false;
-    deptFocus = null; renderer.clippingPlanes = []; controls.enablePan = true; controls.maxDistance = 110; controls.minDistance = 6; loftRoomFocus = false;
+    deptFocus = null; renderer.clippingPlanes = []; deptFrontClip(false); controls.enablePan = true; controls.maxDistance = 110; controls.minDistance = 6; loftRoomFocus = false;
     deptButtonsHidden.forEach((b) => { b.hidden = false; }); deptButtonsHidden = [];
     goView('all'); return false;
   }
