@@ -1,3 +1,8 @@
+18.0.0 patch 475 - 13-Dec-2026
+1. AI Office New invoice entry (martin): patch 474 undone. A nil entry stays Under Review and shows in My invoice tasks > Other Open Invoices; press Space there to send it to In Process when you decide.
+IRIS note: AI Office (New invoice entry: nil stays Under Review).
+Files: index.html, js/iba-office-boot.js, js/iba-office.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 474 - 13-Dec-2026
 1. AI Office New invoice entry (martin): ticking "No scan needed (Invoice name = nil)" also sets the Status to In Process (with its usual Attention), so it does not wait in Under Review for Reception. Untick = back to Under Review. You can still change the Status by hand.
 IRIS note: AI Office (New invoice entry: nil = In Process).
