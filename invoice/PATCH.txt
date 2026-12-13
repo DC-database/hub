@@ -1,3 +1,8 @@
+18.0.0 patch 471 - 13-Dec-2026
+1. Add new entry on a found PO (martin): My invoice tasks shows an "Add new entry" folder next to the found tabs, and the PO header in IRIS / IBA Information has a green "New entry" button. It opens the AI Office New invoice entry with the PO filled in (another invoice handed over by hand). Super Admin only.
+IRIS note: AI Office (Add new entry on a found PO).
+Files: index.html, js/iba-office-boot.js, js/iba-office.js, js/iba-office-info.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 470 - 13-Dec-2026
 1. AI Office New invoice entry: tick "No scan needed (Invoice name = nil)" (martin). Saves the Invoice name as nil, same as typing nil in Invoice Entry, so it never waits for an invoice scan.
 IRIS note: AI Office (New invoice entry: nil).

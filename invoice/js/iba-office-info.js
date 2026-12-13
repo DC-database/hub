@@ -31,6 +31,8 @@ const DEPTS = [
   { id: 'acc', name: 'Accounts', sub: 'With Accounts · Paid', col: '#A8E6C4', grp: 'done' },
 ];
 const LPO_DEPT = { id: 'lpo', name: 'LPO only', sub: 'No invoice in the system', col: '#8FB8DE', grp: 'open' }; // p466
+// p471 (martin): a found PO also gets "+ New entry" (invoice handed over by hand); Super Admin only (ibaOfficeCanNewEntry)
+function neBtn(po) { const p = String(po || '').replace(/\D/g, ''); return p && window.ibaOfficeCanNewEntry?.() ? `<button type="button" class="oi-result-back oi-ne-btn" data-ne-po="${p}" title="Add a new invoice entry for PO ${p}"><i class="fa-solid fa-file-circle-plus"></i> New entry</button>` : ''; }
 function lpoOnlyRow(term) { // a PO number with no invoice / entry: a row whose only document is the LPO (Proc - LPO, by PO number)
   const po = String(term || '').trim().replace(/^(?:lpo|po|purchase order)[\s#:-]*/i, '').toUpperCase();
   if (!/^\d{3,8}$/.test(po)) return null;
@@ -120,6 +122,7 @@ const CSS = `
 #iba-oinfo .oi-po-sum>span:last-child b{color:#ffcf71}
 #iba-oinfo .oi-detail-header h3{margin:0;font-size:14px}
 #iba-oinfo .oi-detail-header .oi-result-back{margin:0}
+#iba-oinfo .oi-detail-header .oi-ne-btn{background:#2f9e6b;color:#fff;border-color:#2f9e6b;white-space:nowrap}
 #iba-oinfo .oi-result-tabs{display:flex;flex-wrap:nowrap;gap:6px;flex:1 1 0;min-width:120px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#3f697a transparent;padding-bottom:3px;scroll-behavior:smooth} /* p375: many POs = one sliding row, never pushes the totals / list down */
 #iba-oinfo .oi-result-tabs button{flex:none;white-space:nowrap}
 #iba-oinfo .oi-header-detail:has(.oi-result-tabs){flex-wrap:nowrap}
@@ -431,7 +434,7 @@ function paint() {
     const title = selected.name;
     if (st.po) {
       el.querySelector('.oi-header-detail').innerHTML = `<div class="oi-detail-header"><button type="button" class="oi-folder-back oi-result-back" data-po-back aria-label="${exactPoSearch() ? 'Back to status folders' : 'Back to PO folders'}">‹ Back</button>
-        <h3>PO ${esc(st.po)} · ${esc(info(curList()[0] || { po: st.po }).vendor || title)}</h3></div>
+        <h3>PO ${esc(st.po)} · ${esc(info(curList()[0] || { po: st.po }).vendor || title)}</h3>${neBtn(st.po)}</div>
         <nav class="oi-result-tabs" aria-label="${exactPoSearch() ? 'Statuses for this PO' : 'POs in this status'}">${resultTabs(selected, groups)}</nav>${PO_SUM}`;
       { const nav = el.querySelector('.oi-header-detail .oi-result-tabs'); // p375: mouse wheel slides the PO tabs; the open PO stays in view
         if (nav) { nav.addEventListener('wheel', (e) => { if (nav.scrollWidth > nav.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); nav.scrollLeft += e.deltaY; } }, { passive: false });
@@ -654,6 +657,7 @@ function editEntry(r) {
 function onClick(e) {
   if (e.target === el) { if (!irisHost) close(); return; }
   const b = e.target.closest('button');
+  if (b && b.dataset.nePo) { e.preventDefault(); e.stopPropagation(); window.ibaOfficeNewEntry?.({ po: b.dataset.nePo }); return; } // p471 (martin): Add new entry on a found PO
   if (!b) {
     const row = e.target.closest('[data-entry-row]');
     if (row && !e.target.closest('a, input, textarea, select, label, .oi-form, [contenteditable]')) selectEntry(Number(row.dataset.entryRow));
@@ -778,7 +782,7 @@ function paintGuestFolders(selected, poIndex = null) {
     ).join('') + '</div>';
   } else if (poIndex !== null && folder.pos?.includes(poIndex)) {
     const po = gPos[poIndex];
-    el.querySelector('.oi-header-detail').innerHTML = `<div class="oi-detail-header"><button type="button" class="oi-folder-back oi-result-back" data-g-folder="${esc(folder.id)}" aria-label="Back to PO folders">‹ Back</button><h3>PO ${esc(po.po)} · ${esc(po.vendor || '')}</h3></div>${PO_SUM}`;
+    el.querySelector('.oi-header-detail').innerHTML = `<div class="oi-detail-header"><button type="button" class="oi-folder-back oi-result-back" data-g-folder="${esc(folder.id)}" aria-label="Back to PO folders">‹ Back</button><h3>PO ${esc(po.po)} · ${esc(po.vendor || '')}</h3>${neBtn(po.po)}</div>${PO_SUM}`;
     poSum(po.po);
     left.innerHTML = `
       <div class="oi-po-layout iba-invtask-layout"><div class="oi-g iba-invtask-work"><ul>${po.items.map((item, i) => `<li${item.kind === 'invoice' ? ` data-g-entry-row="${poIndex}:${i}"` : ''}><div><button type="button" data-g-select="${poIndex}:${i}"${item.kind === 'invoice' ? '' : ' disabled'}>${esc(item.invoice_no || item.label || item.status || 'New entry')}</button><small>${esc([item.status, item.with ? 'with ' + item.with : '', item.value ? 'QAR ' + item.value : ''].filter(Boolean).join(' · '))}</small></div></li>`).join('')}</ul></div>

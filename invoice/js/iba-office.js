@@ -2742,6 +2742,14 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
         foundBox.append(f);
       });
       if (hits.length === 1) foundBox.firstChild?.classList.add('is-hit');
+      { // p471 (martin): found PO can still get a new entry (another invoice handed over by hand)
+        const t = raw.trim(), p = nePo(t), asPo = p && (nePoRow(p) || rows.some(r => String(r.po) === p)) ? p : '';
+        const add = document.createElement('button'); add.type = 'button'; add.className = 'iba-invtask-fold iba-invtask-newentry'; add.style.setProperty('--fold', '#2f9e6b'); add.style.animationDelay = hits.length * 120 + 'ms';
+        add.innerHTML = '<b><i class="fa-solid fa-file-circle-plus"></i> Add new entry</b><small>' + (asPo ? 'PO ' + esc(asPo) : 'new invoice') + '</small>';
+        add.addEventListener('click', () => { dialog.close(); openNewEntry(asPo ? { po: asPo } : {}); });
+        add.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); (add.previousElementSibling || irisIn).focus(); } });
+        foundBox.append(add);
+      }
     }, TAB_ORDER.length * 200 + 500);
   }
   irisIn.addEventListener('input', () => {
@@ -3124,6 +3132,8 @@ function irisInvoiceSearch(rows, phrase) {
     return terms.every(word => haystack.includes(word));
   }).sort((a, b) => dateOf(b.row) - dateOf(a.row));
 }
+window.ibaOfficeCanNewEntry = () => isSuperNow() && !GUEST; // p471: IBA Information / IRIS PO header + New entry
+window.ibaOfficeNewEntry = (o) => { if (!isSuperNow() || GUEST) return false; openNewEntry(o || {}); return true; };
 window.ibaReleaseDate = (row) => irisReleaseDate(row); // p467: IBA Information shows it too
 function irisReleaseDate(row) {
   const raw = row.releaseDate;
