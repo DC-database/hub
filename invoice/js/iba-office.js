@@ -212,7 +212,8 @@ const ROOMS=[
   {id:'wh',name:'Warehouse',x:34,y:17,w:8,h:3,floor:'#B7BEC6',kind:'tile',wall:'solid'},
   {id:'hr',name:'Procurement',x:34,y:20,w:8,h:4,floor:'#5A4E3E',kind:'carpet',wall:'glass'},
   {id:'me',name:'IRWIN',x:0,y:26,w:4,h:8,floor:'#2E4C6E',kind:'carpet',wall:'frost'},
-  {id:'break',name:'Lounge',x:4,y:26,w:12,h:8,floor:'#7A5A86',kind:'wood',wall:'glass'},
+  {id:'qs',name:'QS',x:4,y:26,w:5,h:8,floor:'#4A4F5E',kind:'carpet',wall:'glass'}, // p469 (martin): QS room (Senior QS + 4)
+  {id:'break',name:'Lounge',x:9,y:26,w:7,h:8,floor:'#7A5A86',kind:'wood',wall:'glass'},
   {id:'rec',name:'Reception',x:16,y:26,w:10,h:8,floor:'#2F6468',kind:'tile',wall:'glass'},
   {id:'pantry',name:'Pantry',x:26,y:26,w:8,h:8,floor:'#E9E2D2',kind:'wood',wall:'glass'},
   {id:'wc',name:'Men',x:34,y:26,w:3,h:8,floor:'#DCE7EE',kind:'tile',wall:'solid'},
@@ -226,7 +227,7 @@ const ROOM_DOORS={
   meet2:{S:[13,14]}, bot:{S:[17,18]}, it:{S:[22]}, log:{S:[23,24]}, archive:{S:[30,31]},
   acc:{E:[14,15]}, spB:{E:[18]}, hrd:{E:[19,20]},
   site:{W:[10,11]}, wh:{W:[19]}, hr:{W:[20,21]},
-  me:{N:[3]}, break:{N:[4,5,6,10,11,12,13,14]}, rec:{N:[20,21,22]}, pantry:{N:[27,28,29]},
+  me:{N:[3]}, qs:{N:[6,7]}, break:{N:[10,11,12,13,14]}, rec:{N:[20,21,22]}, pantry:{N:[27,28,29]},
   wcl:{N:[37,38]}, wc:{E:[27]}, wcw:{W:[27]}, wca:{N:[37]},
 };
 // Walls between rooms (shared sides once; the outside wall is drawn by the 3D view). g: 1 = solid, 2 = clear glass,
@@ -297,9 +298,11 @@ F({x:39,y:21,w:1,d:3,h:24,col:'#8A5A35',t:'exec'});CAB(41,21,'W');PLANT(41,23);
  // printer (Ready to Print), cabinet, books, rug.
 RUG(1,28,3,5);F({x:2,y:29,w:1,d:3,h:24,col:'#7A4A2A',t:'exec'});CAB(0,27,'E');BOOKS(0,32,1,2,'E');F({x:3,y:33,w:1,d:1,h:30,col:'#2D3550',t:'printer',face:'N'});
  // Lounge: a U of sofas round a coffee table open to the TV, two single chairs, plants.
-RUG(7,27,6,6);F({x:8,y:29,w:1,d:3,h:16,col:'#7C5CB0',t:'sofa',face:'E',block:false});F({x:10,y:28,w:3,d:1,h:16,col:'#7152A3',t:'sofa',face:'S',block:false});F({x:10,y:32,w:3,d:1,h:16,col:'#7152A3',t:'sofa',face:'N',block:false});
-F({x:11,y:30,w:1,d:1,h:12,col:'#E9E2D2',t:'table'});F({x:13,y:30,w:1,d:1,h:40,col:'#2D3550',t:'tv',face:'W'});
+RUG(10,27,5,6);F({x:10,y:29,w:1,d:3,h:16,col:'#7C5CB0',t:'sofa',face:'E',block:false});F({x:11,y:28,w:3,d:1,h:16,col:'#7152A3',t:'sofa',face:'S',block:false});F({x:11,y:32,w:3,d:1,h:16,col:'#7152A3',t:'sofa',face:'N',block:false});
+F({x:12,y:30,w:1,d:1,h:12,col:'#E9E2D2',t:'table'});F({x:14,y:30,w:1,d:1,h:40,col:'#2D3550',t:'tv',face:'W'});
 PLANT(15,33);PLANT(4,33);PLANT(15,30);
+// p469: QS room (Senior QS desk at the back, 4 QS desks in a pod) + plan shelf
+BOOKS(4,26,2,1,'S');
  // Reception: the front desk facing the entrance, the records shelf, a waiting sofa, the IBA welcome screen.
 CAB(16,27,'E','shelf');F({x:24,y:29,w:1,d:3,h:16,col:'#7152A3',t:'sofa',face:'W'});F({x:23,y:30,w:1,d:1,h:12,col:'#E9E2D2',t:'table'});
 F({x:25,y:27,w:1,d:2,h:60,col:'#1E2433',t:'adtv',face:'W',block:false});PLANT(19,33);PLANT(23,33);PLANT(25,33);PLANT(16,33);
@@ -579,6 +582,7 @@ const SEATS = {
   it: [[20, 15, 'N'], [21, 15, 'N']], // p287: IT staff (below the 2 server racks)
   spB: [[2, 17, 'W'], [4, 18, 'N']], // p254: architect + designer (were 0 seats, so they ended up at the Procurement table)
   hrd: [[2, 20, 'S'], [3, 20, 'S'], [2, 22, 'N'], [3, 22, 'N']],
+  qs: [[6, 32, 'N'], [5, 28, 'S'], [6, 28, 'S'], [5, 30, 'N'], [6, 30, 'N']], // p469: first = Senior QS (own desk), then QS 1-4
 };const DIRV = { S: [0, 1], N: [0, -1], W: [-1, 0], E: [1, 0] };
 // every seat = a chair + its own desk and PC in the facing direction (an existing desk/counter/table there is shared)
 const CHAIRS = [];
@@ -588,16 +592,16 @@ function addSeat(x, y, dir, col, opts) {
   if (opts && opts.noDesk) return; const v = DIRV[dir]; const dx = x + v[0], dy = y + v[1];
   if (!deskAt(dx, dy)) F({ x: dx, y: dy, w: 1, d: 1, h: 24, col: '#B07A45', t: 'desk' });
 }
-Object.keys(SEATS).forEach((rid) => SEATS[rid].forEach(([x, y, d], i) => addSeat(x, y, d, ['me', 'md', 'coo', 'pd', 'fin', 'spA', 'spB'].includes(rid) || (rid === 'hr' && i === 0) || (rid === 'site' && i === 12) ? '#3A2A20' : null, { seat: [rid, i] })));
+Object.keys(SEATS).forEach((rid) => SEATS[rid].forEach(([x, y, d], i) => addSeat(x, y, d, ['me', 'md', 'coo', 'pd', 'fin', 'spA', 'spB'].includes(rid) || (rid === 'hr' && i === 0) || (rid === 'qs' && i === 0) || (rid === 'site' && i === 12) ? '#3A2A20' : null, { seat: [rid, i] })));
 BOTS.forEach((b) => addSeat(b.home[0], b.home[1], b.dir || 'S', '#24303F', { bot: b.name }));
  // Pod dividers: glass along the middle of each shared desk row, and between the desks of a row. [x, desk row y, desks]
 const DIV = (x, y, w, d) => F({ x, y, w, d, h: 20, col: '#C9D4DE', t: 'divider', block: false });
-[[2, 12, 3], [2, 21, 2], [24, 12, 2], [16, 12, 2], [36, 12, 2], [39, 12, 2], [36, 15, 2], [37, 18, 2], [36, 22, 2]].forEach(([x, y, n]) => { DIV(x, y + .46, n, .08); for (let i = 1; i < n; i++) DIV(x + i - .04, y, .08, 1); });
+[[2, 12, 3], [2, 21, 2], [5, 29, 2], [24, 12, 2], [16, 12, 2], [36, 12, 2], [39, 12, 2], [36, 15, 2], [37, 18, 2], [36, 22, 2]].forEach(([x, y, n]) => { DIV(x, y + .46, n, .08); for (let i = 1; i < n; i++) DIV(x + i - .04, y, .08, 1); });
  // Visitor chairs: two in front of every private desk; meeting tables; IRWIN's visitors.
 [[4, 5], [6, 5], [10, 4], [12, 4], [16, 4], [18, 4], [32, 4], [34, 4], [38, 4], [40, 4]].forEach(([x, y]) => addSeat(x, y, 'N', '#3A3F4A', { noDesk: true, sprite: 'visitor' }));
 [[3, 29], [3, 31]].forEach(([x, y]) => addSeat(x, y, 'W', '#3A3F4A', { noDesk: true, sprite: 'visitor' }));
 [[38, 22]].forEach(([x, y]) => addSeat(x, y, 'E', '#3A3F4A', { noDesk: true, sprite: 'visitor' })); // Procurement Lead's visitor
-[[5, 29, 'E'], [5, 31, 'E']].forEach(([x, y, d]) => addSeat(x, y, d, '#69528C', { noDesk: true, sprite: 'lounge' })); // Lounge single chairs
+[[13, 29, 'W'], [13, 31, 'W']].forEach(([x, y, d]) => addSeat(x, y, d, '#69528C', { noDesk: true, sprite: 'lounge' })); // Lounge single chairs (p469: Lounge is smaller, QS room next to it)
 MEET_SEATS.forEach(([x, y, d]) => addSeat(x, y, d, '#2E3A4E', { noDesk: true, sprite: 'visitor', spot: 'meet' }));
 [[11, 11, 'S'], [12, 11, 'S'], [13, 11, 'S'], [11, 14, 'N'], [12, 14, 'N'], [13, 14, 'N'], [10, 12, 'E'], [10, 13, 'E'], [14, 12, 'W'], [14, 13, 'W']].forEach(([x, y, d]) => addSeat(x, y, d, '#2E3A4E', { noDesk: true, sprite: 'visitor' })); // Meeting room 2
 PANTRY_SEATS.forEach(([x, y, d]) => addSeat(x, y, d, '#5A4632', { noDesk: true, stool: true, spot: 'pantry' }));
@@ -647,6 +651,7 @@ function defaultCfg() {
     rec: pick((a) => /\bhafiz\b/.test(nm(a)) || /reception/.test(pos(a)), 2),
     acc: pick((a) => /\bgio\b/.test(nm(a)) || /account/.test(pos(a)), 6),
     wh: pick((a) => /store ?keeper|warehouse/.test(pos(a)), 4),
+    qs: pick((a) => /\bqs\b|quantity|surveyor/.test(pos(a)), 5), // p469
     site: pick((a) => /\bdc\b|document control/.test(pos(a)), 7),
     draft: pick((a) => /draft|\bqs\b|quantity/.test(pos(a)), 4),
     it: pick((a) => /\bit\b|information tech/.test(pos(a)), 2),
@@ -4866,10 +4871,10 @@ Q('#iba-off-in').addEventListener('input', () => { const a = ocApi(); if (a && O
 const CFG_PATH = 'system_settings/office_v1';
 // p287 (martin): Setup also has IT room and Draftsman (Draftsman shares the Site room desks in the classic office,
 // in the Loft they sit in the DRAFTSMAN cubicles)
-const ROOM_SETUP = ['me', 'md', 'coo', 'pd', 'fin', 'hr', 'hrd', 'acc', 'log', 'rec', 'site', 'draft', 'wh', 'it', 'spA', 'spB'];
+const ROOM_SETUP = ['me', 'md', 'coo', 'pd', 'fin', 'hr', 'hrd', 'acc', 'log', 'rec', 'site', 'draft', 'qs', 'wh', 'it', 'spA', 'spB']; // p469: QS room
 const setupSeats = (id) => SEATS[id === 'draft' ? 'site' : id] || [];
 const BASE_NAMES = {}; ROOMS.forEach((r) => { BASE_NAMES[r.id] = r.name; });
-const FIXED_ROOM_NAMES={draft:'Draftsman',it:'IT room',meet:'Boardroom',rec:'Reception',me:'IRWIN',md:'Managing Director',spA:'MEP Manager',fin:'Finance Manager',coo:'COO office',pd:'Project Director',hr:'Procurement',hrd:'HR',acc:'Accounts',site:'Site room',break:'Lounge',spB:'Architect & Designer'};
+const FIXED_ROOM_NAMES={draft:'Draftsman',it:'IT room',meet:'Boardroom',rec:'Reception',me:'IRWIN',md:'Managing Director',spA:'MEP Manager',fin:'Finance Manager',coo:'COO office',pd:'Project Director',hr:'Procurement',hrd:'HR',acc:'Accounts',site:'Site room',qs:'QS',break:'Lounge',spB:'Architect & Designer'};
 function applyNames(){const n=(cfg&&cfg.names)||{};ROOMS.forEach((r)=>{r.name=FIXED_ROOM_NAMES[r.id]||n[r.id]||BASE_NAMES[r.id]||'';});}
 
 async function loadCfg() {

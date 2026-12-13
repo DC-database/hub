@@ -1639,7 +1639,7 @@ function doorPlate(text, door, ry, w = 1.1) { loftDoorAt.set(String(text).trim()
 function intoGroup(fn) { const prev = geometryBatches, mine = new Map(); geometryBatches = mine; try { fn(); } finally { geometryBatches = prev; } const g = new THREE.Group(); flushStatic(mine, g); scene.add(g); return g; }
 // p283 (martin): blinds only where a window belongs to a closed room (offices, meeting rooms, pantry...), never on the
 // open office, reception, breakout or the building front by the entrance
-const LOFT_BLIND_ROOMS = new Set(['acc', 'spare', 'hr', 'it', 'game', 'proc', 'board', 'pantry', 'men', 'irwin', 'coo', 'md', 'meet2', 'fin', 'pd', 'mep']);
+const LOFT_BLIND_ROOMS = new Set(['acc', 'spare', 'hr', 'it', 'qs', 'proc', 'board', 'pantry', 'men', 'irwin', 'coo', 'md', 'meet2', 'fin', 'pd', 'mep']);
 function loftBlindBay(x, z, normal, upper) {
   const px = x - normal[0] * .6, pz = z - normal[1] * .6, lv = upper ? 1 : 0;
   // p290 (martin): the cubicle corner too: right-side windows from Print up to Warehouse, and the front windows in
@@ -2307,9 +2307,9 @@ function furnishLoft() {
   // between Accounts and Procurement
   loftExitDoor(X(LX1 - .12, -2.75, -PI / 2), LOFT && loftOwner()); loftExitDoor(X(-9, LZ0 + .12, 0), LOFT && loftOwner()); // p416: the back EXIT opens for the owner too
   // ---- left column: Accounts, Designer, HR (manager + 3), IT room, Game room; glass to the corridor at x -10
-  const RX = -10; const left = [['Accounts', -10, -6], ['Designer / Architect', -6, -3.5], ['HR', -3.5, 1.5], ['IT room', 1.5, 3.6], ['Lounge', 3.6, 10]];
+  const RX = -10; const left = [['Accounts', -10, -6], ['Designer / Architect', -6, -3.5], ['HR', -3.5, 1.5], ['IT room', 1.5, 3.6], ['QS', 3.6, 10]];
   // HR door opens to the shared aisle between the staff desks and lounge seating.
-  for (const [n, za, zb] of left) { const door = loftDoor([RX, za], [RX, zb], 0, GH, n === 'Lounge' ? .18 : n === 'HR' ? .42 : .52); if (za > -10) lwall([LX0, za], [RX, za], 0, GH); doorPlate(n, door, PI / 2, Math.min(1.3, zb - za - .5)); }
+  for (const [n, za, zb] of left) { const door = loftDoor([RX, za], [RX, zb], 0, GH, n === 'QS' ? .18 : n === 'HR' ? .42 : .52); if (za > -10) lwall([LX0, za], [RX, za], 0, GH); doorPlate(n, door, PI / 2, Math.min(1.3, zb - za - .5)); }
   // Accounts: 4 desks (2 x 2) + filing
   // p289 (martin): 2 side by side, facing the other 2 across the desks (the chairs were back to back, people overlapped)
   workstation(X(-13.3, -8.0, PI), 'Accounts 1', { w: 1.4 }); workstation(X(-11.6, -8.0, PI), 'Accounts 2', { w: 1.4, k: 1 });
@@ -2337,11 +2337,17 @@ function furnishLoft() {
   loftObstacle(hrTable, .48, .48);
   // IT room: 2 racks + IT desk
   serverRack(X(-14.5, 2.0, PI / 2)); serverRack(X(-14.5, 2.75, PI / 2)); workstation(X(-12.2, 2.4, -PI / 2), 'IT', { w: 1.3 });
-  // Game room: 2 arcade basketball machines, vending machine facing them, bean bags, sofa, TV
-
-  tvUnit(X(-14.7, 8.2, PI / 2), 1.7); rug(X(-12.8, 8.2), 3.4, 2.6); sofa(X(-10.9, 8.2, -PI / 2), 2.2, M.fabricBlue);
-  for (const [x, z, color, yaw] of [[-13.65, 7.62, 0xf07a1a, .5], [-13.62, 8.65, 0x2a9d8f, 1.05], [-12.65, 9.34, 0x8d939a, 2.2]]) loftBeanbag(x, z, color, yaw);
-  coffeeTable(X(-12.3, 8.2), true, .32);
+  homePieceReserve(0, [['tvUnit', 1], ['rug', 1], ['sofa', 1], ['loftBeanbag', 3], ['coffeeTable', 1]]); // the old Lounge pieces
+  homePieceTag = '@qs';
+  // p469 (martin): the Lounge is now the QS room: Senior QS desk by the window (2 screens, lamp, 2 visitor chairs),
+  // 4 QS desks in a pod (2 facing 2, like Accounts) with a glass screen, a plans shelf and a plant
+  workstation(X(-12.5, 8.6, 0), 'Senior QS', { exec: true, lamp: true, two: true, w: 1.8 });
+  for (const x of [-13.05, -11.95]) { const v = X(x, 7.65, 0); guestChair(v, M.fabricBlue); loftObstacle(v, .52, .53); }
+  workstation(X(-13.3, 5.2, PI), 'QS 1', { w: 1.4 }); workstation(X(-11.6, 5.2, PI), 'QS 2', { w: 1.4, k: 1 });
+  workstation(X(-13.3, 6.0, 0), 'QS 3', { w: 1.4, k: 2 }); workstation(X(-11.6, 6.0, 0), 'QS 4', { w: 1.4 });
+  deskScreen(X(-12.45, 5.6), 3.1); shelf(X(-14.75, 5.6, PI / 2), 1.6, 2.0, .38);
+  { const pl = X(-10.55, 9.45); plant(pl, 1.3, M.potWhite); loftObstacle(pl, .5, .5); }
+  homePieceTag = '';
   if (loftBasementAllowed()) {
     const before = new Set(scene.children);
     const room = new THREE.Group();
@@ -2965,6 +2971,10 @@ const HOME_CATALOG = {
 const OFFICE_NEW_TYPES = new Set(['workstation', 'desk', 'officeChair', 'credenza', 'printerBox', 'waterCooler', 'serverRack', 'pantryCounter',
   'roundTable', 'loftBeanbag', 'loftCubeBlock', 'cubePrinter', 'meetingTable', 'receptionDesk', 'irwinDrawerBox', 'deskScreen', 'procScreen', 'whiteboard', 'floorLamp']);
 const homePieceStack = []; let homeLastPiece = null;
+// p469: pieces added later in the middle of furnishLoft get their own id series (tag), so the saved Build ids of every
+// piece after them stay the same; pieces taken away keep their numbers reserved (homePieceReserve)
+let homePieceTag = '';
+function homePieceReserve(fl, list) { if (homeBuildFl !== 'o') return; for (const [type, n] of list) { const k = 'o' + fl + '-' + type; homePieceSeq[k] = (homePieceSeq[k] || 0) + n; } }
 // p437 (martin: "inside the cubicle I can't pick each L table, the whole cubicle was picked"): chairs, cubicle desks,
 // the print-area printer and cabinet are pieces of their own (kids) inside a desk, table, cubicle block or reception.
 // Moving the parent carries its kids along; a kid can still be moved on its own.
@@ -2976,7 +2986,7 @@ function homePiece(type, fn, xf, options) {
   if (homeBuildFl == null) return fn();
   let fl = homeBuildFl, zone = 'home';
   if (homeBuildFl === 'o') { const y = xf?.m?.elements?.[13] ?? 0; if (y < -.25) return fn(); fl = loftLevelOfY(y); zone = 'office'; } // p435: office furniture (the basement has its own Build basement)
-  const key = (zone === 'office' ? 'o' : '') + fl + '-' + type;
+  const key = (zone === 'office' ? 'o' : '') + fl + '-' + type + homePieceTag;
   const parentT = homePieceStack[homePieceStack.length - 1];
   const kid = homePieceDepth > 0 && zone === 'office' && OFFICE_KID_TYPES.has(type) && OFFICE_KID_PARENTS.has(parentT);
   if (homePieceDepth > 0 && !kid) { if (zone === 'office' && OFFICE_NEW_TYPES.has(parentT)) homePieceSeq[key] = (homePieceSeq[key] || 0) + 1; return fn(); }
@@ -3977,7 +3987,7 @@ function homeBotBed(ap) { if (!LOFT || ap.human || !loftOwner() || !window.ibaOf
 
 // p326 (martin): carpet in the private offices, both floors (meeting rooms, pantry, toilets, lounge and the open
 // floor keep the tiles). Rooms are inset a little so the carpet stops under the glass / wall line.
-const LOFT_CARPET_ROOMS = ['acc', 'spare', 'hr', 'it', 'proc', 'irwin', 'coo', 'md', 'fin', 'pd', 'mep'];
+const LOFT_CARPET_ROOMS = ['acc', 'spare', 'hr', 'it', 'qs', 'proc', 'irwin', 'coo', 'md', 'fin', 'pd', 'mep'];
 function loftCarpets() {
   const lay = (x0, z0, x1, z1, y) => lbox(x1 - x0, .006, z1 - z0, M.loftCarpet, (x0 + x1) / 2, y + .012, (z0 + z1) / 2);
   for (const id of LOFT_CARPET_ROOMS) {
@@ -3991,7 +4001,7 @@ function loftCarpets() {
 }
 // p276: which loft room an app person belongs to (the old Site room is split by job: DC, Draftsman / QS, Site)
 const LOFT_ROOMMAP = { md: 'md', coo: 'coo', pd: 'pd', meet: 'board', spA: 'mep', fin: 'fin', meet2: 'meet2', bot: 'bots', it: 'it', log: 'log', archive: 'it',
-  acc: 'acc', spB: 'spare', hrd: 'hr', site: 'site', wh: 'wh', hr: 'proc', me: 'irwin', break: 'lounge', rec: 'rec', pantry: 'pantry', wc: 'men', wcl: 'men', wca: 'men', wcw: 'men' };
+  acc: 'acc', spB: 'spare', hrd: 'hr', site: 'site', wh: 'wh', hr: 'proc', me: 'irwin', qs: 'qs', break: 'lounge', rec: 'rec', pantry: 'pantry', wc: 'men', wcl: 'men', wca: 'men', wcw: 'men' };
 function loftRoomOf(ap) {
   if (!ap.human && LOFT_CUBICLE_BOTS.includes(ap.name)) return 'bots';
   if (ap.dept === 'draft') return 'draft'; // p287: Setup > Draftsman
@@ -5726,7 +5736,7 @@ async function loadModels(onP) {
    Everything above this line is martin's approved sample (building, furniture, textures, people, bots, sun, hologram).
    Below: the real office's people / bots / cabinets / rooms move it. Office logic stays in js/iba-office.js. */
 const ROOMMAP = { md: 'md', coo: 'coo', pd: 'pd', meet: 'board', spA: 'mep', fin: 'fin', meet2: 'meet2', bot: 'bot', it: 'it', log: 'log', archive: 'archive',
-  acc: 'acc', spB: 'spare', hrd: 'hr', site: 'site', wh: 'wh', hr: 'proc', me: 'irwin', break: 'lounge', rec: 'rec', pantry: 'pantry', wc: 'men', wcl: 'lobby', wca: 'accwc', wcw: 'women' };
+  acc: 'acc', spB: 'spare', hrd: 'hr', site: 'site', wh: 'wh', hr: 'proc', me: 'irwin', qs: 'qs', break: 'lounge', rec: 'rec', pantry: 'pantry', wc: 'men', wcl: 'lobby', wca: 'accwc', wcw: 'women' };
 const TW = (x, y) => [x + .5 - BX, y + .5 - BZ]; // app tile (centre) -> world metres (same 42 x 34 m building)
 const inRoom = (r, x, z) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
 // the sample's chairs, grouped by room: real people sit in them (nearest free chair to their own seat in the app)
@@ -5923,7 +5933,8 @@ function takeSeat(ap, a) {
     const rid = loftRoomOf(ap);
     const shared = ['site', 'wh', 'dc'];
     const rooms = shared.includes(rid) ? [rid, ...shared.filter(room => room !== rid)] : [rid];
-    const free = SEATP.filter(s => !s.by && rooms.includes(s.room));
+    const senior = rid === 'qs' && ap.home && ap.home[0] === 6 && ap.home[1] === 32; // p469: first person of Setup > QS = Senior QS desk
+    const free = SEATP.filter(s => !s.by && rooms.includes(s.room) && (s.s.who !== 'Senior QS' || senior) && (!senior || s.s.who === 'Senior QS' || !SEATP.some((q) => !q.by && q.s.who === 'Senior QS')));
     // p281: workstations carry a label ('Managing Director', 'Accounts 1', 'IRWIN'), not a person's name, so only taking
     // unlabelled seats left 14 people standing. Own seat first (full or first name), then unlabelled, then any free seat
     // that is not named for someone else in the office.
@@ -7311,7 +7322,7 @@ function loftRooms(raw = false) {
   const R = (id, name, x0, z0, x1, z1, lv = 0, extra = {}) => Object.assign({ id, name, x0, z0, x1, z1, lv, type: 'loft', wall: 'glass' }, extra);
   const list = [
     R('acc', 'Accounts', -15, -10, -10, -6), R('spare', 'Designer / Architect', -15, -6, -10, -3.5), R('hr', 'HR', -15, -3.5, -10, 1.5),
-    R('it', 'IT room', -15, 1.5, -10, 3.6), R('game', 'Lounge', -15, 3.6, -10, 10),
+    R('it', 'IT room', -15, 1.5, -10, 3.6), R('qs', 'QS', -15, 3.6, -10, 10),
     R('proc', 'Procurement', -8, -10, -3, -3.5), R('board', 'Meeting room', -3, -10, 4, -3.5), R('pantry', 'Pantry', 4, -10, 7.5, -3.5),
     R('men', 'Toilets', 7.5, -10, 10, -3.5), R('irwin', 'IRWIN', 10, -10, 15, -3.5),
     R('bots', 'Bot cubicles', -1.85, -.4, 1.95, 3.6, 0, { sz: 4.3 }), R('site', 'Site DC', 1.95, -.4, 3.85, 3.6, 0, { sz: 4.3 }), R('draft', 'Draftsman', 3.85, -.4, 7.65, 3.6, 0, { sz: 4.3 }),

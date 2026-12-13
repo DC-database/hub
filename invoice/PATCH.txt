@@ -1,3 +1,10 @@
+18.0.0 patch 469 - 13-Dec-2026
+1. QS room (martin): the ground-floor Lounge (left side, next to the IT room) is now the QS room. Senior QS desk by the window (2 screens, lamp, 2 visitor chairs), 4 QS desks in a pod (2 facing 2, glass screen), plans shelf and a plant. The Lounge TV, sofa and bean bags are gone (Breakout by Reception stays).
+2. Office setup has a new room "QS" with 5 seats: the first person in the list sits at the Senior QS desk, the next 4 at QS 1-4. The simple office map has a QS room too (the Lounge there is smaller).
+3. Build mode: the saved positions of all other office furniture keep their ids (the QS pieces have their own).
+IRIS note: AI Office (QS room), IBA Office rooms and bots.
+Files: index.html, js/iba-office-boot.js, js/iba-office.js, js/iba-office-real.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 468 - 13-Dec-2026
 1. IBA Information rows: vendor and site removed from the small line under each invoice (they are on the PO header already); the release date takes their place: "QAR ... · released DD-MMM-YY · with ...".
 IRIS note: AI Office (IBA Information row line).
