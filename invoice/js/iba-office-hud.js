@@ -536,11 +536,11 @@ function mount() {
     // your character, bottom left
     els.me = el('div', 'hud hud-me');
     els.me.innerHTML = '<div class="pl hud-glass"></div><span class="vt">IN THE OFFICE</span><div class="thought" aria-hidden="true"></div>' +
-      '<button type="button" class="who" title="My panel: work, tasks, bots, prints" aria-label="Open my panel" aria-expanded="false"></button>' +
+      '<button type="button" class="who" title="Find me" aria-label="Find me"></button>' +
       '<div class="info"><b class="nm"></b><small></small><div class="tiles"></div></div><div class="acts"></div>';
     els.who = els.me.querySelector('.who'); els.nm = els.me.querySelector('.nm'); els.where = els.me.querySelector('.info small');
     els.tiles = els.me.querySelector('.tiles'); els.thought = els.me.querySelector('.thought');
-    els.who.addEventListener('click', () => setPanel(panel === 'tasks' ? '' : 'tasks'));
+    els.who.addEventListener('click', () => realBtn('Find me')?.click()); // p459 (martin): click your avatar = Find me
     els.tiles.addEventListener('click', (e) => { const t = e.target.closest('[data-tile]'); if (t) tileClick(t.dataset.tile); });
     els.thought.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-away')) ring(!els.ring.classList.contains('open')); else if (b.hasAttribute('data-inv')) { ring(false); setPanel(''); A()?.openInvoiceTasks?.(); } else { ring(false); openTab(b.dataset.tab); } });
     els.ring = el('div', 'ring'); els.ring.setAttribute('role', 'group'); els.ring.setAttribute('aria-label', 'Character actions'); els.ringName = el('div', 'ringname');

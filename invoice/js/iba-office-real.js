@@ -214,6 +214,7 @@ const towerWinC = cnv(256, 512, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(
 const M = {};
 const std = (o) => new THREE.MeshStandardMaterial(o);
 M.walnut = std({ map: tex(walnutC, .5), roughness: .42, metalness: 0, bumpMap: tex(walnutC, .5, false), bumpScale: .4 });
+M.slatWood = std({ map: tex(walnutC, .5), color: 0xd9b28c, roughness: .5, metalness: 0 }); // p459: MD slat wall
 M.lightwood = std({ map: tex(lightWoodC, .5), roughness: .5 });
 M.slat = std({ map: tex(slatC, .9), roughness: .55, bumpMap: tex(slatBump, .9, false), bumpScale: 2.5 });
 M.wallCap = std({ color: 0xf4f3f0, roughness: .6 });
@@ -1009,6 +1010,7 @@ function roundTable(x, z, r, n, mat = M.fabricBlue, y = 0) {
   const t = XY(x, y, z); t.cyl(r, r, .04, M.walnut, 0, .72, 0, 32); t.cyl(.05, .05, .72, M.metalDark, 0, 0, 0, 12); t.cyl(.25, .27, .02, M.metalDark, 0, 0, 0, 24);
   for (let i = 0; i < n; i++) { const a = i * TAU / n + PI / 4; guestChair(t.at(Math.sin(a) * (r + .38), 0, Math.cos(a) * (r + .38), a + PI), mat); }
 }
+function wallTv(xf, w = 2.0) { const h = w * .56; xf.box(w, h, .04, M.tv, 0, 1.05, .02, .01); addG(new THREE.PlaneGeometry(w - .05, h - .05), screenMats[1], xf.m.clone().multiply(tmpM.makeTranslation(0, 1.05 + h / 2, .042))); } // p459: a TV on the wall (put its back against a wall)
 function tvUnit(xf, w = 1.7) { xf.box(w + .1, .45, .42, M.walnut, 0, 0, 0, .01); xf.box(w, w * .56, .05, M.tv, 0, 1.0, -.15, .01); addG(new THREE.PlaneGeometry(w - .06, w * .56 - .06), screenMats[1], xf.m.clone().multiply(tmpM.makeTranslation(0, 1.0 + w * .28, -.12))); }
 // p436 (martin): office pieces that were drawn inline, now functions so Build office can move them
 function meetingTable(t, w, d, baseW, baseD, n, step, cz) { loftObstacle(t, w, d); t.box(w, .06, d, M.walnut, 0, .72, 0, .02); t.box(baseW, .72, baseD, M.metalDark);
@@ -1265,7 +1267,7 @@ const XY = (x, y, z, ry = 0) => new Xf().at(x, y, z, ry);
 const LOFT_PIECES = { groundSlab: null, roof: null, info: null, screen: null, orb: null };
 let loftLiftCab = null, loftLiftDoors = [], loftDoorOpen = 0, loftLiftButton;
 const loftFacades = [], loftTravelHits = [], loftViewWalls = [], loftViewSlabs = [];
-let loftPantryDoor, loftPrivateDoor, loftReceptionDoor, loftEntryDoors = [];
+let loftInnerDoors = []; let loftPantryDoor, loftPrivateDoor, loftReceptionDoor, loftEntryDoors = [];
 const LOFT_ENTRY_X = -2.5; // p283 (martin): real sliding glass front doors in the facade, in front of Reception
 const loftFurniture = { '-1': [], 0: [], 1: [], 2: [] };
 const loftProbe = new THREE.Vector3();
@@ -2520,22 +2522,48 @@ function furnishLoft() {
   doorPlate('COO', loftDoor([CX, -10], [CX, -5], U, LHT, .76), PI / 2, .9); lwall([LX0, -5], [CX, -5], U, UH);
   workstation(XU(-12.6, -7.6, -PI / 2), 'COO', { exec: true, lamp: true, two: true }); for (const sz of [-.4, .4]) guestChair(XU(-11.3, -7.6 + sz, -PI / 2), M.leather); credenza(XU(-14.75, -7.6, PI / 2), 1.6);
   doorPlate('Managing Director', loftDoor([CX, -5], [CX, 10], U, LHT, .4), PI / 2, 1.4); // p289 (martin): door one panel along, clear of the lounge
-  const privateEntry = loftDoor([-13.4, -5], [-13.4, -3.4], U, LHT - .2, .5, true);
-  lwall([LX0, -3.4], [-13.4, -3.4], U, UH - .2);
-  const privateWidth = privateEntry.right[1] - privateEntry.left[1] - .04;
-  const privatePanel = intoGroup(() => {
-    lbox(.055, privateEntry.top - U - .09, privateWidth, M.walnut, 0, .04, privateWidth / 2);
-    lbox(.12, .035, .15, M.loftSteel, 0, 1, privateWidth - .13);
+  // p459 (martin's sketch + photo): the private WC runs the full width of the MD office (window to lobby), closed with a
+  // solid wall on the lobby side; the wall facing the office is floor-to-ceiling walnut slats with a hidden slatted door
+  const WZ = -3.4, DX0 = CX - 1.27, DX1 = CX - .27; // the door: 1 m, near the lobby end
+  lwall([CX - .08, -5], [CX - .08, WZ], U, UH, M.concrete, .12);
+  lwall([LX0, WZ], [DX0, WZ], U, UH, M.slatBack, .1); lwall([DX1, WZ], [CX - .08, WZ], U, UH, M.slatBack, .1);
+  const slats = (g, x0, x1, z, y0, h) => { for (let x = x0 + .025; x < x1 - .02; x += .055) g.box(.032, h, .03, M.slatWood, x, 0, z); };
+  slats({ box: (w, h, d, m, x, y, z) => lbox(w, h, d, m, x, U + y, z) }, LX0 + .02, DX0, WZ + .065, U, UH);
+  slats({ box: (w, h, d, m, x, y, z) => lbox(w, h, d, m, x, U + y, z) }, DX1, CX - .14, WZ + .065, U, UH);
+  lbox(DX1 - DX0, UH - 2.2, .1, M.slatBack, (DX0 + DX1) / 2, U + 2.2, WZ); // over the door
+  slats({ box: (w, h, d, m, x, y, z) => lbox(w, h, d, m, x, U + 2.2 + y, z) }, DX0, DX1, WZ + .065, U, UH - 2.2);
+  const privatePanel = intoGroup(() => { // the door leaf: slats like the wall, no handle (push door)
+    lbox(DX1 - DX0 - .02, 2.18, .06, M.slatBack, -(DX1 - DX0) / 2, 0, .0);
+    for (let x = -.035; x > -(DX1 - DX0) + .02; x -= .055) lbox(.032, 2.18, .03, M.slatWood, x, 0, .045);
   });
   loftPrivateDoor = new THREE.Group();
-  loftPrivateDoor.position.set(privateEntry.left[0], U, privateEntry.left[1] + .02);
+  loftPrivateDoor.position.set(DX1 - .01, U, WZ + .02);
   loftPrivateDoor.add(privatePanel);
-  loftPrivateDoor.userData.entry = privateEntry.mid;
+  loftPrivateDoor.userData.entry = [(DX0 + DX1) / 2, WZ];
   scene.add(loftPrivateDoor);
-  doorPlate('Private WC', privateEntry, PI / 2, .7);
-  wcPan(XU(-14.6, -3.75, PI / 2)); basin(XU(-14.6, -4.78, 0)); // p283: single wash basin, both clear of the door swing
+  const privateEntry = { left: [DX0, WZ], right: [DX1, WZ], mid: [(DX0 + DX1) / 2, WZ], top: U + 2.2 };
+  // p459 (martin's drawing): inside, from the window: WC room with its own door | 2 standing urinals | premium basin with mirror
+  const WCX = -13.1, WD0 = -4.36, WD1 = -3.47;
+  lwall([WCX, -5], [WCX, WD0], U, UH, M.white, .1);
+  lbox(.1, UH - 2.2, WD1 - WD0, M.white, WCX, U + 2.2, (WD0 + WD1) / 2);
+  wcPan(XU(-13.6, -4.72, 0)); // p459 (martin's drawing): toilet against the back wall, shower by the window
+  { const sx = -14.5, sz = -4.5; // shower: white tray with a chrome drain, clear glass screen, rain head and mixer
+    lbox(.92, .06, .92, M.ceramicW, sx, U + .01, sz); lbox(.8, .005, .8, M.white, sx, U + .072, sz); XU(sx, sz + .25, 0).cyl(.05, .05, .005, M.chrome, 0, .078, 0, 16);
+    lglass([-14.02, -5], [-14.02, -4.0], U, U + 2.0, 2, M.glass); // open at the front to step in
+    lbox(.03, .03, .35, M.chrome, sx, U + 2.1, -4.8); XU(sx, -4.62, 0).cyl(.13, .13, .02, M.chrome, 0, 2.08, 0, 24); lbox(.16, .2, .04, M.chrome, sx, U + 1.0, -4.97); }
+  const wcLeaf = intoGroup(() => { lbox(.05, 2.18, WD1 - WD0 - .02, M.white, 0, 0, -(WD1 - WD0) / 2); lbox(.03, .03, .14, M.chrome, .04, 1.0, -(WD1 - WD0) + .12); });
+  const mdWcDoor = new THREE.Group(); mdWcDoor.position.set(WCX, U, WD1 - .01); mdWcDoor.add(wcLeaf); mdWcDoor.userData.entry = [WCX, (WD0 + WD1) / 2]; mdWcDoor.userData.open = -PI / 2; scene.add(mdWcDoor);
+  loftInnerDoors.push(mdWcDoor);
+  for (const x of [-12.7, -11.95]) { const u = XU(x, -5, 0); u.box(.36, .62, .3, M.ceramicW, 0, .42, .17, .1); u.box(.05, .32, .05, M.chrome, 0, 1.04, .05); } // B, A (standing urinals)
+  for (const x of [-12.33, -11.58]) lbox(.03, 1.25, .55, M.slatBack, x, U + .3, -4.72); // privacy panels
+  { const bx = -10.5, bw = 1.6; // premium basin: floating walnut, white marble top, 2 vessel basins, lit mirror
+    lbox(bw, .3, .5, M.walnut, bx, U + .52, -4.73); lbox(bw + .04, .04, .54, M.whiteMarble, bx, U + .82, -4.73);
+    for (const dx of [-.4, .4]) { XU(bx + dx, -4.72, 0).cyl(.17, .13, .12, M.ceramicW, 0, .86, 0, 24); lbox(.03, .22, .03, M.chrome, bx + dx, U + .86, -4.92); }
+    lbox(bw, .9, .02, M.chrome, bx, U + 1.12, -4.985); lbox(bw + .06, .02, .03, M.led, bx, U + 2.04, -4.97); lbox(bw + .06, .02, .03, M.led, bx, U + 1.1, -4.97);
+    registerInteraction('wash', XU(bx, -4.73, 0), bw, 1.04, .5); }
+  lbox(CX - .14 - LX0, .006, -3.46 - (-4.94), M.whiteMarble, (LX0 + CX - .14) / 2, U + .013, (-4.94 + -3.46) / 2); // p459: tiles for the whole WC
   meetingTable(XU(-11.9, -1.2), 2.8, 1.2, 1.8, .4, 3, .9, .85); /* p283 (martin): back in the open space between the lounge and the private WC */
-  tvUnit(XU(-14.65, -1.2, PI / 2), 2.2);
+  tvUnit(XU(-12.3, WZ + .3, 0), 2.4); // p459 (martin): big TV on the slat wall above a floating cabinet (was by the window)
   rug(XU(-12.3, 2.6), 3.4, 2.6); sofa(XU(-12.2, 4.3, PI), 2.4, M.leather); sofa(XU(-14.3, 2.6, PI / 2), 1.7, M.leather); armchair(XU(-13.6, .95, .68), M.leather); /* p289 (martin): single sofa out of the door way, in the corner by the long sofa, facing the coffee table */ coffeeTable(XU(-12.3, 2.6), false);
   workstation(XU(-12.6, 8.35, -PI / 2), 'Managing Director', { exec: true, lamp: true, two: true, w: 2.0 }); for (const sz of [-.45, .45]) guestChair(XU(-11.2, 8.35 + sz, -PI / 2), M.leather); credenza(XU(-14.75, 8.35, PI / 2), 1.8);
   sofa(XU(-5.8, -9.4, 0), 2.4, M.fabric); coffeeTable(XU(-5.8, -8.4), false); lplate('Executive floor', -5.8, U + 2.0, LZ0 + .02, 0, 1.6);
@@ -3016,6 +3044,8 @@ const OFFICE_CATALOG = {
   printer: { label: 'Printer', build: (xf) => { printerBox(xf); loftObstacle(xf, .8, .65); } },
   cooler: { label: 'Water cooler', build: (xf) => { waterCooler(xf); loftObstacle(xf, .35, .35); } },
   officePlant: { label: 'Office plant (white pot, like the MD office)', build: (xf) => { plant(xf, 1.5, M.potWhite); loftObstacle(xf, .5, .5); } }, // p458 (martin: "the plant in the Managing Director office is the correct plant")
+  wallTv: { label: 'Wall TV (hang it on a wall)', build: (xf) => wallTv(xf, 2.0) }, // p459 (martin: "a TV that can be wall mounted")
+  wallTvBig: { label: 'Wall TV, big 2.6 m', build: (xf) => wallTv(xf, 2.6) },
   officePlantSmall: { label: 'Office plant, small (white pot)', build: (xf) => { plant(xf, 1.2, M.potWhite); loftObstacle(xf, .45, .45); } },
   whiteboard: { label: 'Whiteboard', build: (xf) => whiteboard(xf, 1.6) },
   beanbag: { label: 'Bean bag', build: (xf) => { const p = xf.world(); loftBeanbag(p.x, p.z, 0xf07a1a, 0, p.y); } },
@@ -3953,7 +3983,7 @@ function loftCarpets() {
   for (const id of LOFT_CARPET_ROOMS) {
     const r = ROOMS.find((q) => q.id === id); if (!r) continue;
     const y = r.lv ? LMZ : 0, i = .04, x0 = r.x0 + i, z0 = r.z0 + i, x1 = r.x1 - i, z1 = r.z1 - i;
-    if (id === 'md') { lay(x0, -3.4 + i, x1, z1, y); lay(-13.4 + i, z0, x1, -3.4 + i, y); } // the private WC keeps its tiles
+    if (id === 'md') lay(x0, -3.4 + i, x1, z1, y); // p459: the private WC is the full width now and keeps its tiles
     else if (id === 'irwin') {
       for (const [xa, xb, za, zb] of privateLiftFloorRects(x0, z0, x1, z1)) lay(xa, za, xb, zb, y);
     } else lay(x0, z0, x1, z1, y);
@@ -7002,6 +7032,11 @@ function frame(t, state) {
       const avatar = currentLoftPosition(), [x, z] = loftPrivateDoor.userData.entry;
       const near = avatar?.floor === 1 && Math.abs(avatar.x - x) < .75 && Math.abs(avatar.z - z) < .7;
       loftPrivateDoor.rotation.y = THREE.MathUtils.damp(loftPrivateDoor.rotation.y, near ? PI / 2 : 0, 12, dt);
+    }
+    for (const d of loftInnerDoors) { // p459: the MD WC's own door
+      const avatar = currentLoftPosition(), [x, z] = d.userData.entry;
+      const near = avatar?.floor === 1 && Math.abs(avatar.x - x) < .7 && Math.abs(avatar.z - z) < .75;
+      d.rotation.y = THREE.MathUtils.damp(d.rotation.y, near ? d.userData.open : 0, 12, dt);
     }
     const distance = camera.position.distanceTo(controls.target);
     const showRoof = furnitureBuildView?.zone === 'office'
