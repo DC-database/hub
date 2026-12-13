@@ -1,3 +1,17 @@
+18.0.0 patch 443 - 13-Dec-2026
+1. AI Office, sitting (martin: "legs eaten by the cushions"): every chair and sofa now fits the person sitting on it. The hips sit on the real cushion top (measured on the furniture), the back rests on the backrest, the knees come just past the front edge and the shins hang in front of the sofa base, so legs no longer go inside the cushions. Before, office staff sat at one fixed height (56 cm) on every seat, and low sofas (like the sand sofa) were not measured at all.
+2. Furniture that loads a little later (the downloaded models from Build) is measured again when it arrives, and anyone already sitting on it is seated again on the real model.
+3. AI Office, Build (martin): carpets and rugs added in the office (Persian carpet, Rug 1-4, Round rug 1-3) were hidden under the floor or flickered. They are only a few millimetres thin and were placed at floor level, under the floor's top surface. They now lie just on top of the floor and always show over it.
+Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, PATCH.txt.
+
+18.0.0 patch 442 - 13-Dec-2026
+1. AI Office, My department view (martin): everyone now opens the AI Office straight into their own room, the room they are saved in under Office setup. Every other room, the lift, the stairs and the people there are hidden, and the ceiling and the wall facing you are cut away so you look straight in (the other three walls stay). Overview, Walking-in, Pan, Stairs and Lift are put away and they cannot walk out of the room. Anyone who walks into that room (e.g. Reception) shows there. Office setup has a new tick box on every room, Your office too: "Can view other offices". Tick it and the people in that room see the whole office as before. A person not saved in any room sees the whole office. The Super Admin is never locked: with Your office unticked the office opens on only your office, the My office button switches between your office and the whole office, and Overview / the house button bring the whole office back. Nothing in the office is deleted. Saved in system_settings/office_v1/viewAll.
+2. AI Office: the blue L-sofa (3D model) showed crushed and broken. Its file is stored compressed and was squashed when put in place; it is now unpacked first.
+3. AI Office: the sand sofa (3D model) was too big. Added from Build it came out about 3.6 m wide, and the one in the office was stretched taller and deeper than the model. It now keeps its real proportions and fits a normal 2.2 m sofa space.
+4. Build office / Build house: only the floor you are editing shows. Editing the 1st floor (Mezzanine) hides the ground floor under it and the roof; editing the ground floor hides the floors above. The floor you work on keeps its floor slab. Leaving Build brings every floor back.
+IRIS note: Loft office (new).
+Files: index.html, js/iba-office.js, js/iba-office-real.js, js/iba-office-boot.js, js/iba-iris-brain.js, css/iba-office.css, PATCH.txt.
+
 18.0.0 patch 441 - 12-Dec-2026
 1. Invoice Records: the search also finds the Summary note name (the new Summary note field), not only the Note / remarks. Type a summary note name (e.g. "ABC Company 21-Nov-2026") and every invoice under that note is listed (only those invoices, not the rest of each PO). Each invoice row shows "Summary: ..." under the Note. The POs come from the saved note list, so no big download.
 IRIS note: Batch Entry and summary notes.

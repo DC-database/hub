@@ -76,6 +76,7 @@ body.iba-office-on{overflow:hidden}
 .iba-off-empty{color:#9FB0C2;padding:14px 0}
 .iba-off-room{border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:8px 10px;margin-bottom:8px}
 .iba-off-room h4{margin:0 0 6px;font-size:13px;color:#EEF2F7}.iba-off-room h4 small{color:#8094A8;font-weight:600}
+.iba-off-rview{display:flex;gap:6px;align-items:center;margin:0 0 6px;font-size:12px;color:#B8C4D2;cursor:pointer}.iba-off-rview input{width:16px;height:16px;margin:0;accent-color:#E3C98A} /* p442 */
 .iba-off-ppl{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
 .iba-off-p{display:flex;align-items:center;gap:6px;background:#0B0F15;border:1px solid #2A3646;border-radius:999px;padding:3px 6px 3px 10px;font-size:12.5px}
 .iba-off-p input[type=color]{width:22px;height:22px;border:0;padding:0;background:none;cursor:pointer}

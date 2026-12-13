@@ -304,6 +304,12 @@ const tmpM = new THREE.Matrix4();
 function addG(geo, mat, matrix) {
   let g = geo.index ? geo.toNonIndexed() : geo.clone();
   for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+  // p442: compressed models (KHR_mesh_quantization, e.g. the blue L-sofa) keep positions as small whole numbers; moving them
+  // into place in that form clipped every point to -1..1 (a crushed sofa) and stopped the batch from merging. Plain floats first.
+  for (const k of ['position', 'normal', 'uv']) { const a = g.attributes[k]; if (!a || (!a.normalized && !a.isInterleavedBufferAttribute && a.array instanceof Float32Array)) continue;
+    const n = a.itemSize, f = new Float32Array(a.count * n), get = [a.getX, a.getY, a.getZ, a.getW];
+    for (let i = 0; i < a.count; i++) for (let c = 0; c < n; c++) f[i * n + c] = get[c].call(a, i);
+    g.setAttribute(k, new THREE.BufferAttribute(f, n)); }
   if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
   if (!g.attributes.normal) g.computeVertexNormals();
   g.applyMatrix4(matrix);
@@ -772,7 +778,8 @@ function drawLoftModel(name, xf, width, height, depth, rotation = 0, uniform = f
   const size = bounds.getSize(new THREE.Vector3());
   if (Math.min(size.x, size.y, size.z) < .001) return false;
   const center = bounds.getCenter(new THREE.Vector3());
-  const yScale = height / size.y;
+  // uniform 'fit' (p442): one scale for all three sides, the largest that fits inside width x height x depth (true proportions)
+  const yScale = uniform === 'fit' ? Math.min(width / size.x, height / size.y, depth / size.z) : height / size.y;
   const xScale = uniform ? yScale : width / size.x;
   const zScale = uniform ? yScale : depth / size.z;
   const matrix = xf.m.clone()
@@ -854,7 +861,7 @@ function armchair(xf, mat = M.leather) { registerInteraction('seat', xf, .82, .9
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) xf.box(.04, .06, .04, M.walnut, sx * .35, 0, sz * .33);
 }
 function sofa(xf, w = 2.1, mat = M.fabric, modelName) { loftObstacle(xf, w, .9); registerInteraction('seat', xf, w, .94, .9);
-  if (modelName && drawLoftModel(modelName, xf, w, .94, .9, PI)) return; // p432 (martin): the sofa models face -z; turn them so the seat faces the room (+z)
+  if (modelName && drawLoftModel(modelName, xf, w, .94, .9, PI, modelName === 'sand-sofa' ? 'fit' : false)) return; // p442: the sand sofa keeps its own proportions (it was stretched taller and deeper) // p432 (martin): the sofa models face -z; turn them so the seat faces the room (+z)
   xf.box(w, .36, .9, mat, 0, .08, 0, .06); for (let i = 0; i < 3; i++) xf.box(w / 3 - .06, .14, .7, mat, -w / 3 + i * w / 3, .44, .08, .05);
   xf.box(w, .5, .2, mat, 0, .44, -.35, .07); for (const sx of [-1, 1]) xf.box(.18, .28, .9, mat, sx * (w / 2 - .09), .44, 0, .06);
   for (const sx of [-1, 1]) xf.box(.05, .08, .05, M.metalDark, sx * (w / 2 - .1), 0, .3);
@@ -2783,7 +2790,7 @@ const homePieces = new Map(); let homeBuildFl = null, homePieceDepth = 0, homePi
 // p436 (martin): the realistic 3D models (the ones the office uses) in the Add list of Build office AND Build house
 const REAL3D_CATALOG = {
   sofaSand: { label: '★ Sofa, sand (3D model)', build: (xf) => {
-    const size = drawLoftModel('sand-sofa', xf, 2.2, .94, .9, PI, true);
+    const size = drawLoftModel('sand-sofa', xf, 2.2, .94, .9, PI, 'fit'); // p442: was scaled by its height = 3.6 m wide
     if (!size) return sofa(xf, 2.2, M.fabricWarm);
     loftObstacle(xf, size.x, size.z);
     registerInteraction('seat', xf, size.x, size.y, size.z);
@@ -2807,7 +2814,7 @@ const REAL3D_CATALOG = {
   deskCubicle: { label: 'Cubicle L-desk (bare)', build: (xf) => cubicleDesk(xf) }
 };
 const downloadedFurnitureLoads = new Map();
-function drawDownloadedFurniture(xf, name, { meters, axis = 'y', yaw = 0, nodeName, omit }, onSize) {
+function drawDownloadedFurniture(xf, name, { meters, axis = 'y', yaw = 0, nodeName, omit, rug }, onSize) {
   const holder = new THREE.Group();
   holder.matrixAutoUpdate = false;
   holder.matrix.copy(xf.m);
@@ -2836,13 +2843,18 @@ function drawDownloadedFurniture(xf, name, { meters, axis = 'y', yaw = 0, nodeNa
     const fitted = new THREE.Group();
     fitted.scale.setScalar(scale);
     fitted.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+    // p443 (martin: carpets had issues): a rug is 0-6 mm thin and sat at floor level, under the loft's tile / carpet top (1.9 cm),
+    // so it was hidden or flickered. It now lies just on top of the floor and always draws over it.
+    if (rug) fitted.position.y += LOFT ? .021 : .004;
     model.traverse((object) => {
-      if (object.isMesh) { object.castShadow = size.y > .03; object.receiveShadow = true; }
+      if (object.isMesh) { object.castShadow = size.y > .03; object.receiveShadow = true;
+        if (rug) { object.material = object.material.clone(); object.material.polygonOffset = true; object.material.polygonOffsetFactor = -2; object.material.polygonOffsetUnits = -2; } }
     });
     fitted.add(oriented);
     onSize?.(size);
     holder.add(fitted);
     holder.updateWorldMatrix(true, true);
+    try { reseatAfterLoad(); } catch (_) {} // p443: seats near it are measured on the real model
     return true;
   }).catch((error) => { console.warn('Furniture import could not load:', name, error); return false; });
   return holder;
@@ -4494,7 +4506,7 @@ function seatFit(xf) {
   const fit = { top: .47, back: null };
   try {
     const o = xf.world(0, 1.25, .04), down = xf.world(0, 0, .04).sub(o).normalize(); seatRay.set(o, down); seatRay.far = 1.1;
-    const h = seatRay.intersectObjects(seatSolids, false).find((x) => x.point.y > .25 && x.point.y < .85); if (h) fit.top = h.point.y;
+    const h = seatRay.intersectObjects(seatSolids, false).find((x) => x.point.y > .15 && x.point.y < .85); if (h) fit.top = h.point.y; // p443: low sofas too (was > .25)
     const b0 = xf.world(0, fit.top + .28, .12), dir = xf.world(0, fit.top + .28, -1).sub(b0).normalize(); seatRay.set(b0, dir); seatRay.far = .75;
     const hb = seatRay.intersectObjects(seatSolids, false)[0]; if (hb) fit.back = .12 - hb.distance;
     // the cushion's front edge: step forward until the ray down no longer finds the cushion
@@ -4642,22 +4654,36 @@ function seat(p, xf) {
   if (p.rb) { // p251: hips on the measured cushion, back against the backrest
     xf.m.decompose(p.root.position, p.root.quaternion, new THREE.Vector3()); scene.add(p.root);
     p.inner.position.set(0, 0, 0); rbSet(p, p.pose === 'type' ? 'type' : 'sit', 0); p.mixer.update(0); p.root.updateMatrixWorld(true);
-    const fit = seatFit(xf), h = p.bones.Hips.getWorldPosition(new THREE.Vector3()); p.root.worldToLocal(h);
-    // knees just past the front edge, but never further back than the backrest allows
-    let knee = null; p.inner.traverse((o) => { if (!knee && o.isBone && /^(?:Bip01_L_Calf|calf_l_0293)$/.test(o.name)) knee = o; });
-    const kz = knee ? p.root.worldToLocal(knee.getWorldPosition(new THREE.Vector3())).z - h.z : .42;
-    let wantZ = fit.back != null ? fit.back + .14 : -.02;
-    if (fit.front != null) wantZ = Math.max(wantZ, fit.front + .05 - kz);
-    if (fit.base != null && fit.base > -.1) wantZ = Math.max(wantZ, fit.base + .13 - kz); // shins clear of the base
-    p.inner.position.set(-h.x, fit.top + .1 - h.y, wantZ - h.z); p.root.updateMatrixWorld(true); return;
+    seatOnCushion(p, xf); return;
   }
   if (p.cute) { xf.m.decompose(p.root.position, p.root.quaternion, new THREE.Vector3()); scene.add(p.root); p.inner.position.set(0, .3, .1); return; }
   xf.m.decompose(p.root.position, p.root.quaternion, new THREE.Vector3()); scene.add(p.root); p.root.updateMatrixWorld(true);
   pose(p, p.pose, 0);
-  // put the hip joint on the seat cushion
-  const h = p.bones.Hips.getWorldPosition(new THREE.Vector3()); p.root.worldToLocal(h);
-  p.inner.position.x -= h.x; p.inner.position.z -= h.z + .06; p.inner.position.y += .56 - h.y;
-  p.root.updateMatrixWorld(true); pose(p, p.pose, 0);
+  seatOnCushion(p, xf); pose(p, p.pose, 0); // p443: measured cushion, not a fixed 56 cm hip height
+}
+// p254 / p443 (martin: "legs eaten by the cushions"): hips on the measured cushion, back against the backrest, knees just past
+// the front edge, shins in front of the sofa base, and the thighs never below the cushion top. Same for every chair and sofa.
+const KNEE_BONE = /^(?:Bip01_L_Calf|calf_l_0293|LeftLeg|mixamorig:?LeftLeg)$/;
+function seatOnCushion(p, xf) {
+  const fit = seatFit(xf), local = (o) => p.root.worldToLocal(o.getWorldPosition(new THREE.Vector3()));
+  const h = local(p.bones.Hips);
+  let knee = null; p.inner.traverse((o) => { if (!knee && o.isBone && KNEE_BONE.test(o.name)) knee = o; });
+  const k = knee && local(knee), kz = k ? k.z - h.z : .42;
+  let wantZ = fit.back != null ? fit.back + .14 : -.02;
+  if (fit.front != null) wantZ = Math.max(wantZ, fit.front + .05 - kz); // knees past the front edge
+  if (fit.base != null && fit.base > -.1) wantZ = Math.max(wantZ, fit.base + .13 - kz); // shins clear of the base
+  let lift = fit.top + .1 - h.y;
+  if (k) lift = Math.max(lift, fit.top + .09 - k.y); // a knee lower than the hip (sit pose) stays on top of the cushion edge
+  p.inner.position.x -= h.x; p.inner.position.y += lift; p.inner.position.z += wantZ - h.z;
+  p.root.updateMatrixWorld(true);
+}
+// p443: a furniture model that finished loading after people sat down: measure every seat again and sit them again
+function reseatAfterLoad() {
+  seatSolids = null;
+  for (const t of interactionTargets) { delete t.xf._fit; (t._slots || []).forEach((x) => { if (x) delete x._fit; }); }
+  for (const e of SEATP) if (e.s?.xf) delete e.s.xf._fit;
+  for (const [, a] of ACT) { if (a.mode !== 'seat') continue;
+    try { const xf = a.interactionSeat ? slotXf(a.interactionSeat, a.slotI || 0) : a.seat?.s?.xf; if (xf) seat(a.p, xf); } catch (_) {} }
 }
 const walkers = []; let youSeat = null; const youStart = new THREE.Vector3(); let youStartRy = 0;
 function makeWalker(p, path, speed, offset = 0) {
@@ -4910,6 +4936,77 @@ function loftRoomInside(r, y) {
 }
 let fly = null;
 let loftRoomFocus = false; // p362: an office view is on, so walls/glass are cut away toward that office, not toward my avatar
+// p442 (martin): My department focus view. Only the person's own room is drawn: six clipping planes cut away everything
+// outside it (other rooms, lift, stairs, the people there), the ceiling, and the wall nearest the camera so you look
+// straight in. Nothing in the scene is removed or saved, so leaving the focus brings the whole office back as it was.
+// locked = Office setup has "Can view other offices" unticked for that room: no Overview, no walking out of the room.
+const deptPlanes = [0, 1, 2, 3, 4, 5].map(() => new THREE.Plane());
+let deptFocus = null, deptButtonsHidden = [];
+function deptRoomOf(setupId) {
+  const map = LOFT ? LOFT_ROOMMAP : ROOMMAP, id = String(setupId || '');
+  const rid = map[id] || (id === 'draft' && !LOFT ? 'site' : id), r = roomById(rid);
+  return r && !r.hide && r.w > 1 && r.d > 1 ? r : null;
+}
+function deptLeave() { if (!deptFocus || deptFocus.locked) return false; window.ibaOfficeReal?.focusDept?.(null); return true; } // p442: Super Admin back to the whole office
+function deptFocusHas(x, z, margin = .2, y) {
+  const f = deptFocus; if (!f) return true; const r = f.r;
+  if (y != null && (y < f.y - .5 || y > f.y + 3.5)) return false;
+  return x >= r.x0 - margin && x <= r.x1 + margin && z >= r.z0 - margin && z <= r.z1 + margin;
+}
+function deptFocusView() {
+  const f = deptFocus; if (!f) return;
+  if (walkingView) setWalkingView(false);
+  const v = roomView(f.r);
+  controls.minDistance = 3; controls.maxDistance = Math.max(14, Math.max(f.r.w, f.r.d) * 2.4); controls.enablePan = false;
+  loftRoomFocus = !!v.near; myRoomBack = null;
+  fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: V(...v.t), c1: V(...v.c), k: 0 };
+}
+function deptTick() {
+  const f = deptFocus; if (!f) return; const r = f.r, m = .2, cut = .12;
+  // keep the camera's turning point inside the room (zoom / spin cannot drift it away)
+  if (!fly) { controls.target.x = THREE.MathUtils.clamp(controls.target.x, r.x0, r.x1); controls.target.z = THREE.MathUtils.clamp(controls.target.z, r.z0, r.z1); }
+  // the wall facing the camera is cut just inside its line; the other three stay (a small margin keeps their full thickness)
+  const dx = (camera.position.x - r.cx) / (r.w / 2), dz = (camera.position.z - r.cz) / (r.d / 2);
+  const front = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'x1' : 'x0') : (dz > 0 ? 'z1' : 'z0');
+  const edge = (k) => (front === k ? -cut : m);
+  deptPlanes[0].set(V(1, 0, 0), -(r.x0 - edge('x0'))); deptPlanes[1].set(V(-1, 0, 0), r.x1 + edge('x1'));
+  deptPlanes[2].set(V(0, 0, 1), -(r.z0 - edge('z0'))); deptPlanes[3].set(V(0, 0, -1), r.z1 + edge('z1'));
+  deptPlanes[4].set(V(0, 1, 0), -(f.y - .25)); deptPlanes[5].set(V(0, -1, 0), f.y + 2.6); // floor stays, ceiling goes
+  if (renderer.clippingPlanes !== deptPlanes) renderer.clippingPlanes = deptPlanes;
+}
+// p442 (martin): Build office / Build house shows ONLY the floor being edited: everything below it and above it is cut away
+// (two clipping planes, nothing removed). The floor slab you stand on stays.
+const buildPlanes = [new THREE.Plane(), new THREE.Plane()];
+function clipTick() {
+  const b = furnitureBuildView;
+  if (b && b.floor != null) {
+    const ys = b.zone === 'office' ? (f) => loftStops[f]?.y : (f) => HFY[f], y = ys(b.floor), up = ys(b.floor + 1);
+    if (y != null) {
+      buildPlanes[0].set(V(0, 1, 0), -(y - .2)); buildPlanes[1].set(V(0, -1, 0), up != null ? up - .3 : 1e6);
+      if (renderer.clippingPlanes !== buildPlanes) renderer.clippingPlanes = buildPlanes;
+      return;
+    }
+  }
+  if (deptFocus) { deptTick(); return; }
+  if (renderer.clippingPlanes.length) renderer.clippingPlanes = [];
+}
+function setDeptFocus(setupId, locked) {
+  const r = setupId ? deptRoomOf(setupId) : null;
+  if (!r) { // back to the whole office
+    if (!deptFocus) return false;
+    deptFocus = null; renderer.clippingPlanes = []; controls.enablePan = true; controls.maxDistance = 110; controls.minDistance = 6; loftRoomFocus = false;
+    deptButtonsHidden.forEach((b) => { b.hidden = false; }); deptButtonsHidden = [];
+    goView('all'); return false;
+  }
+  deptFocus = { r, y: r.lv ? LMZ : 0, locked: !!locked, id: setupId };
+  deptButtonsHidden.forEach((b) => { b.hidden = false; }); deptButtonsHidden = [];
+  if (locked) { // only your own office: Overview, Walking-in, Pan, Stairs and Lift are put away
+    const strip = overviewButton?.parentElement;
+    deptButtonsHidden = [...(strip?.querySelectorAll('.iba-real-camera-mode') || []), overviewPanButton, strip?.querySelector('[data-z="home"]')].filter((b) => b && !b.hidden);
+    deptButtonsHidden.forEach((b) => { b.hidden = true; });
+  }
+  deptTick(); deptFocusView(); return true;
+}
 let walkingView = false, snapWalkingView = false, overviewButton = null, walkingButton = null, overviewPanButton = null;
 let walkingHeading = null, touchWalkingPad = null;
 const walkingTurns = { w: 0, arrowup: 0, a: PI / 2, arrowleft: PI / 2,
@@ -4930,7 +5027,7 @@ function resetWalkingCamera() {
   walkingPanX = walkingPanY = 0;
   snapWalkingView = true;
 }
-function setWalkingView(on) { if (on) loftRoomFocus = false;
+function setWalkingView(on) { if (on && deptFocus?.locked) { window.ibaOfficeLog?.('Walking-in is off: your office is set to show only your department.'); return; } if (on) loftRoomFocus = false;
   walkingView = on;
   if (touchWalkingPad) touchWalkingPad.hidden = !on;
   clearWalkingKeys();
@@ -4958,6 +5055,7 @@ function setWalkingView(on) { if (on) loftRoomFocus = false;
   });
 }
 function goView(key) {
+  if (deptFocus?.locked && key !== deptFocus.r.id) { deptFocusView(); return; } // p442: a locked department stays in its own room
   if (walkingView) setWalkingView(false);
   const floor = LOFT ? currentLoftPosition()?.floor : 0;
   if ((floor === -1 && !homeArea(currentLoftPosition())) || loftBasementInView()) key = 'basement';
@@ -4973,6 +5071,7 @@ function goView(key) {
   fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: V(...v.t), c1: V(...v.c), k: 0 };
 }
 function focusOnMe(far) {
+  if (deptFocus) { deptFocusView(); return; } // p442
   const p = currentLoftPosition(); if (!p) return;
   if (walkingView && !far) { snapWalkingView = true; return; }
   const dir = camera.position.clone().sub(controls.target); if (dir.lengthSq() < .01) dir.set(0, 1, 1);
@@ -5375,6 +5474,7 @@ function walkRoute(x, z, goals, walkable = canWalkReal, box = null) {
   return null;
 }
 function startClickWalk(point, target) {
+  if (deptFocus?.locked) { const p = point || target?.xf.world(0, 0, 0); if (p && !deptFocusHas(p.x, p.z, -.2)) { window.ibaOfficeLog?.('That spot is outside your department.'); return false; } } // p442
   if (LOFT) {
     const from = currentLoftPosition();
     if (!from || (loftTrip && loftTrip.kind !== 'walk') || (!point && !target)) return false;
@@ -5498,12 +5598,14 @@ function stepWalkingKeys(dt) {
     if (!from) return false;
     loftTrip = null;
     const nx = from.x + dx, nz = from.z + dz;
+    if (deptFocus?.locked && !deptFocusHas(nx, nz, -.3) && deptFocusHas(from.x, from.z, -.3)) return false; // p442: stay in your room
     if (!loftCanWalk(nx, nz, from.floor) && loftCanWalk(from.x, from.z, from.floor)) return false;
     loftPosition = { ...from, x: nx, z: nz };
     loftWalking = true;
     return true;
   }
   const [x, z] = TW(me.x, me.y);
+  if (deptFocus?.locked && !deptFocusHas(x + dx, z + dz, -.3) && deptFocusHas(x, z, -.3)) return false; // p442: stay in your room
   if (canWalkReal(x + dx, z + dz) || !canWalkReal(x, z)) { // p250: from a chair you can always step out
     me.x += dx;
     me.y += dz;
@@ -6319,7 +6421,7 @@ function updateLabs() {
   const w = canvas.clientWidth, h = canvas.clientHeight, dist = camera.position.distanceTo(controls.target);
   const viewingFloor = LOFT ? (loftBasementInView() ? -1 : currentLoftPosition()?.floor) : 0;
   const upOnly = LOFT && controls.target.y > 2; // p276: looking at the upper floor: hide ground floor names (they show through the floor)
-  const put = (d, v) => { if ((LOFT && (viewingFloor === -1 ? v.y >= -.15 : v.y < -.15)) || (viewingFloor === 2 && v.y < LHT) || (upOnly && v.y < LMZ - .4)) { d.hidden = true; return false; } v.project(camera); if (v.z > 1 || v.x < -1.2 || v.x > 1.2 || v.y < -1.2 || v.y > 1.2) { d.hidden = true; return false; } d.hidden = false; d.style.left = ((v.x + 1) / 2 * w) + 'px'; d.style.top = ((1 - v.y) / 2 * h) + 'px'; return true; };
+  const put = (d, v) => { if (deptFocus && !deptFocusHas(v.x, v.z, .2, v.y)) { d.hidden = true; return false; } if ((LOFT && (viewingFloor === -1 ? v.y >= -.15 : v.y < -.15)) || (viewingFloor === 2 && v.y < LHT) || (upOnly && v.y < LMZ - .4)) { d.hidden = true; return false; } v.project(camera); if (v.z > 1 || v.x < -1.2 || v.x > 1.2 || v.y < -1.2 || v.y > 1.2) { d.hidden = true; return false; } d.hidden = false; d.style.left = ((v.x + 1) / 2 * w) + 'px'; d.style.top = ((1 - v.y) / 2 * h) + 'px'; return true; };
   for (const l of ROOMLAB) {
     const avatar = l.privateHatch && currentLoftPosition();
     if (l.privateHatch && (!loftOwner() || avatar?.floor !== 0 ||
@@ -6340,6 +6442,7 @@ let lastView = '';
 // p366 (martin): the My office button (next to Character actions) is a toggle: in = behind your desk, out = back to the view you had (your character)
 let myRoomBack = null;
 window.addEventListener('iba-office-focus-me', () => {
+  if (deptFocus) { deptFocusView(); return; } // p442: in My department the My office button just looks into your room again
   if (loftRoomFocus && myRoomBack) { const back = myRoomBack; myRoomBack = null; loftRoomFocus = false; controls.minDistance = 6;
     if (back.walking) setWalkingView(true); else fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: back.t, c1: back.c, k: 0 };
   } else { myRoomBack = { walking: walkingView, c: camera.position.clone(), t: controls.target.clone() }; lastView = ''; }
@@ -6370,7 +6473,7 @@ function showFloorMarker(event) {
   floorMarkerTimer = setTimeout(() => { floorMarker.hidden = true; }, 850);
 }
 function hitsAt(e) { const r = canvas.getBoundingClientRect(); pick.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
-  const objs = [...people.filter((p) => p.root.visible).map((p) => p.hit), robot && robot.hit, informationAttendant?.hit, irisHit, armourHit, ...loftTravelHits, ...loftArcadeHits, ...deskMonitorHits, ...cabHits].filter(Boolean); const hits = pick.intersectObjects(objs, false);
+  const objs = [...people.filter((p) => p.root.visible).map((p) => p.hit), robot && robot.hit, informationAttendant?.hit, irisHit, armourHit, ...loftTravelHits, ...loftArcadeHits, ...deskMonitorHits, ...cabHits].filter(Boolean); const hits = pick.intersectObjects(objs, false).filter(({point}) => deptFocusHas(point.x, point.z, .2, point.y)); // p442: hidden rooms never catch a click
   if (!LOFT) return hits;
   const floor = currentLoftPosition()?.floor || 0;
   return hits.filter(({point}) => (floor === -1 ? point.y < -.16 : point.y >= -.16) && (floor !== 2 || point.y >= LHT));
@@ -6429,7 +6532,7 @@ function onPick(e, wheel = false) {
   }
   if (!wheel && h?.object.userData.person === myRealAvatar()?.name && h?.object.userData.person) return false; // p428: a tap on yourself (seated) = walk there, not nothing
   if (!wheel) {
-    const fixture = pick.intersectObjects(interactionHits, false)[0];
+    const fixture = pick.intersectObjects(interactionHits, false).find(({point}) => deptFocusHas(point.x, point.z, .2, point.y));
     const firstHit = !h || (!h.object.userData.monitorOwner && fixture?.distance < h.distance);
     if (fixture && firstHit) {
       const target = fixture.object.userData.interaction;
@@ -6572,11 +6675,11 @@ function buildZoom(host) {
     if (k === 'in' || k === 'out') { const d = camera.position.clone().sub(controls.target); const L = THREE.MathUtils.clamp(d.length() * (k === 'in' ? .72 : 1.38), controls.minDistance, controls.maxDistance); fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: controls.target.clone(), c1: controls.target.clone().add(d.setLength(L)), k: 0 }; }
     else if (k === 'spin') { controls.autoRotate = !controls.autoRotate; controls.autoRotateSpeed = .6; b.setAttribute('aria-pressed', String(controls.autoRotate)); }
     else if (walkingView) resetWalkingCamera();
-    else goView('all'); });
+    else if (!deptLeave()) goView('all'); });
   overviewButton = document.createElement('button'); overviewButton.type = 'button';
   overviewButton.className = 'iba-real-camera-mode'; overviewButton.textContent = 'Overview';
   overviewButton.setAttribute('aria-pressed', 'true');
-  overviewButton.addEventListener('click', () => { if (LOFT && currentLoftPosition()) { if (walkingView) setWalkingView(false); focusOnMe(28); } else goView('all'); }); // p428: overview around you, not a fixed area
+  overviewButton.addEventListener('click', () => { if (deptLeave()) return; if (LOFT && currentLoftPosition()) { if (walkingView) setWalkingView(false); focusOnMe(28); } else goView('all'); }); // p428: overview around you, not a fixed area
   walkingButton = document.createElement('button'); walkingButton.type = 'button';
   walkingButton.className = 'iba-real-camera-mode'; walkingButton.textContent = 'Walking-in';
   walkingButton.title = 'Use WASD or the on-screen arrows to walk. Drag the floor to look around.'; walkingButton.setAttribute('aria-pressed', 'false');
@@ -6788,7 +6891,7 @@ function frame(t, state) {
   if (quality === 'performance' && last && t - last < 30) return;
   FPS = FPS * .9 + (last && t > last ? 1000 / (t - last) : 0) * .1; G = state; const dt = last ? Math.min(Math.max(0, (t - last) / 1000), .05) : .016; last = t; tAcc += dt;
   if (fly) { fly.k = Math.min(1, fly.k + dt / 1.1); const e = fly.k < .5 ? 4 * fly.k ** 3 : 1 - (-2 * fly.k + 2) ** 3 / 2; controls.target.lerpVectors(fly.t0, fly.t1, e); camera.position.lerpVectors(fly.c0, fly.c1, e); if (fly.k >= 1) fly = null; }
-  followApp(); loftWalking = false;
+  followApp(); clipTick(); loftWalking = false;
   const manual = stepWalkingKeys(dt);
   if (LOFT && !manual) stepLoftTrip(dt);
   stepPeople(dt, manual || (!LOFT && stepClickWalk(dt))); stepCabs(); liveNumbers(tAcc);
@@ -6902,7 +7005,7 @@ function frame(t, state) {
   } else composer.render();
   updateLabs();
 }
-return { loftLive: () => LOFT && loftPosition && !homeOutside(loftPosition.x, loftPosition.z) && (loftPosition.floor !== -1 && loftTrip?.floor !== -1 || !!window.ibaBasementVisit?.sharing?.()) ? { x: loftPosition.x, y: loftPosition.y, z: loftPosition.z, walking: loftWalking } : null, dispose: () => { if (arcadeDialog?.open) arcadeDialog.close(); if (loftFloorDialog?.open) loftFloorDialog.close(); for (const hit of loftArcadeHits) window.ibaOfficeArcade?.detach?.(hit.userData.arcade); try { RB.mixers.clear(); renderer.dispose(); renderer.forceContextLoss?.(); } catch (_) {} canvas.remove(); labelsEl.remove(); }, loft: LOFT, sitAt: (x, z) => { const me = myRealAvatar(); let best = null, bd = 1e9; for (const t of interactionTargets) { if (t.kind !== 'seat') continue; const w = t.xf.world(0, 0, 0), d = (w.x - x) ** 2 + (w.z - z) ** 2; if (d < bd) { bd = d; best = t; } } if (!me || !best) return null; const w = best.xf.world(0, 0, .6); me.x = w.x - .5 + BX; me.y = w.z - .5 + BZ; me.path = []; interaction = { me, target: best, until: tAcc + 9999 }; return [w.x, w.z]; }, cam: (t, c) => { fly = null; controls.target.set(...t); camera.position.set(...c); controls.update(); }, rbInfo: () => people.filter((p) => p.rb).map((p) => [p.name, p.rb, p.rbCur, +p.root.position.x.toFixed(2), +p.root.position.z.toFixed(2)]), dbg: () => [...ACT.entries()].slice(0, 40).map(([ap, a]) => [ap.name, ap.room, ap.x, ap.y, a.mode, a.seat && a.seat.room, (G.chairs || []).filter((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y)).length, (ap.path || []).length]), start, frame, resize, openRealBuild, closeRealBuild, blocksRealFurniture, profilePortrait, editProfile, canvas, labels: labelsEl, goView: (k, now) => { goView(k); if (now && fly) fly.k = .999; }, exitWalkingView: () => { if (walkingView) setWalkingView(false); }, fps: () => FPS, setQuality, quality: () => quality, rebuildNames: () => { buildRoomLabels(); }, setTod: (k) => { todPick = k; setTod(k === 'now' ? todNowDoha() : k, true); todUI(); } };
+return { deptFocus: (id, locked) => setDeptFocus(id, locked), deptFocusOn: () => (deptFocus ? deptFocus.id : null), loftLive: () => LOFT && loftPosition && !homeOutside(loftPosition.x, loftPosition.z) && (loftPosition.floor !== -1 && loftTrip?.floor !== -1 || !!window.ibaBasementVisit?.sharing?.()) ? { x: loftPosition.x, y: loftPosition.y, z: loftPosition.z, walking: loftWalking } : null, dispose: () => { if (arcadeDialog?.open) arcadeDialog.close(); if (loftFloorDialog?.open) loftFloorDialog.close(); for (const hit of loftArcadeHits) window.ibaOfficeArcade?.detach?.(hit.userData.arcade); try { RB.mixers.clear(); renderer.dispose(); renderer.forceContextLoss?.(); } catch (_) {} canvas.remove(); labelsEl.remove(); }, loft: LOFT, sitAt: (x, z) => { const me = myRealAvatar(); let best = null, bd = 1e9; for (const t of interactionTargets) { if (t.kind !== 'seat') continue; const w = t.xf.world(0, 0, 0), d = (w.x - x) ** 2 + (w.z - z) ** 2; if (d < bd) { bd = d; best = t; } } if (!me || !best) return null; const w = best.xf.world(0, 0, .6); me.x = w.x - .5 + BX; me.y = w.z - .5 + BZ; me.path = []; interaction = { me, target: best, until: tAcc + 9999 }; return [w.x, w.z]; }, cam: (t, c) => { fly = null; controls.target.set(...t); camera.position.set(...c); controls.update(); }, rbInfo: () => people.filter((p) => p.rb).map((p) => [p.name, p.rb, p.rbCur, +p.root.position.x.toFixed(2), +p.root.position.z.toFixed(2)]), dbg: () => [...ACT.entries()].slice(0, 40).map(([ap, a]) => [ap.name, ap.room, ap.x, ap.y, a.mode, a.seat && a.seat.room, (G.chairs || []).filter((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y)).length, (ap.path || []).length]), start, frame, resize, openRealBuild, closeRealBuild, blocksRealFurniture, profilePortrait, editProfile, canvas, labels: labelsEl, goView: (k, now) => { goView(k); if (now && fly) fly.k = .999; }, exitWalkingView: () => { if (walkingView) setWalkingView(false); }, fps: () => FPS, setQuality, quality: () => quality, rebuildNames: () => { buildRoomLabels(); }, setTod: (k) => { todPick = k; setTod(k === 'now' ? todNowDoha() : k, true); todUI(); } };
 }
 
 // ---------------------------------------------------------------- switch between the realistic office and the classic drawing
@@ -7183,6 +7286,8 @@ try { localStorage.removeItem('iba-office-real-v1'); } catch (_) {}
 // p276: switch Realistic <-> Loft without reloading the page: drop the scene and build the other one
 function restart() { try { api?.dispose?.(); } catch (_) {} host?.remove(); host = null; msg = null; shown = false; api = null; loading = null; ready = false; failed = false; const r = rootEl(); r?.classList.remove('iba-real'); r?.querySelectorAll('.iba-real-panel-tab').forEach((t) => t.remove()); const s = window.ibaOffice3DState && window.ibaOffice3DState(); if (s) begin(s); }
 let ready = false; function loading_pending() { return !ready; }
-const _begin = begin; begin = function (s) { _begin(s); if (loading && !loading.__r) { loading.__r = 1; loading.then(() => { ready = true; }); } };
-window.ibaOfficeReal = { visit() { restart(); }, swappable: () => loftSwappableRooms(), isLoft: () => !!api?.loft, on() { try { localStorage.removeItem('iba-office-real-v1'); } catch (_) {} if (failed) { host?.remove(); host = null; msg = null; shown = false; api = null; loading = null; ready = false; failed = false; } const s = window.ibaOffice3DState && window.ibaOffice3DState(); if (s && !api) begin(s); }, off() { try { localStorage.setItem('iba-office-real-v1', 'off'); } catch (_) {} setShown(false); }, api: () => api, profilePortrait: () => api?.profilePortrait(), editProfile: (who) => { if (shown) api?.editProfile(who); }, view: () => (loftWanted() ? 'loft' : 'realistic'), setView(v) { if (!isSuper()) return; try { localStorage.removeItem('iba-office-real-v1'); localStorage.setItem(VIEW_KEY, v === 'loft' ? 'loft' : 'realistic'); } catch (_) {} restart(); }, quality: () => api?.quality(), setQuality(mode) { if (isSuper()) api?.setQuality(mode); } };
+const _begin = begin; begin = function (s) { _begin(s); if (loading && !loading.__r) { loading.__r = 1; loading.then(() => { ready = true; deptApply(); }); } };
+let deptWant = null; // p442: { id, locked } from the office setup, applied as soon as the scene is ready
+function deptApply() { if (!api?.deptFocus) return; try { const w = deptWant; if (w) api.deptFocus(w.id, w.locked); else if (api.deptFocusOn()) api.deptFocus(null); } catch (e) { console.warn('My department view', e); } }
+window.ibaOfficeReal = { focusDept(id, locked) { deptWant = id ? { id, locked: !!locked } : null; if (ready) deptApply(); }, deptOn: () => api?.deptFocusOn?.() || null, visit() { restart(); }, swappable: () => loftSwappableRooms(), isLoft: () => !!api?.loft, on() { try { localStorage.removeItem('iba-office-real-v1'); } catch (_) {} if (failed) { host?.remove(); host = null; msg = null; shown = false; api = null; loading = null; ready = false; failed = false; } const s = window.ibaOffice3DState && window.ibaOffice3DState(); if (s && !api) begin(s); }, off() { try { localStorage.setItem('iba-office-real-v1', 'off'); } catch (_) {} setShown(false); }, api: () => api, profilePortrait: () => api?.profilePortrait(), editProfile: (who) => { if (shown) api?.editProfile(who); }, view: () => (loftWanted() ? 'loft' : 'realistic'), setView(v) { if (!isSuper()) return; try { localStorage.removeItem('iba-office-real-v1'); localStorage.setItem(VIEW_KEY, v === 'loft' ? 'loft' : 'realistic'); } catch (_) {} restart(); }, quality: () => api?.quality(), setQuality(mode) { if (isSuper()) api?.setQuality(mode); } };
 })();

@@ -863,6 +863,15 @@ async function loadPresence(quiet) {
   const m = mainDb(); if (m) { try { const a = (await m.ref(AWAY_ROOT).once('value')).val() || {}; awayAll = a; applyAway(); } catch (_) {} }
   presApply(quiet);
 }
+// p442 (martin): everyone opens straight into My department (their own room); Office setup > "Can view other offices" ticked = whole office
+// (only their own room is drawn, js/iba-office-real.js). The Super Admin always sees the whole office.
+function mySetupRoom() { const m = staff.find((p) => p.me && !p.visitor); return m ? (m.dept === 'draft' ? 'draft' : m.room) : isSuperNow() ? 'me' : null; }
+function deptOnly() { const id = mySetupRoom(); return id && cfg && !(cfg.viewAll && cfg.viewAll[id]) ? id : null; } // default = only your own room; ticked = whole office
+// Super Admin: Your office unticked = opens on your office, not locked (My office / Overview switch back). Staff: locked.
+function deptFocusApply() { const id = deptOnly(), locked = !!id && !isSuperNow();
+  try { window.ibaOfficeReal?.focusDept?.(id, locked); } catch (_) {}
+  if (locked && !deptToldAt) { deptToldAt = Date.now(); log('Your office opens on <b>your own room</b> (My department). Ask the Super Admin if you need to see the other offices.'); } }
+let deptToldAt = 0;
 function myRoom() { const m = staff.find((p) => p.me); return m ? m.room : 'me'; }
 // ---------- real data ----------
 const CLOSED = /^(with accounts|cancelled|paid|closed|original po|report approved)$/i;
@@ -4682,15 +4691,15 @@ async function loadCfg() {
   const d = mainDb(); let v = null;
   if (d) { try { const s = await d.ref(CFG_PATH).once('value'); v = s.val(); } catch (e) { console.warn('Office setup read failed', e); } }
   if (v && v.rooms) { const r = v.rooms; if (r.imran && !r.log) { r.log = r.imran; delete r.imran; } if (r.ceo && !r.md) { r.md = r.ceo; delete r.ceo; } delete r.sort; delete r.meet; }
-  cfg = (v && v.rooms) ? v : defaultCfg(); cfg.names = cfg.names || {}; cfg.swaps = Array.isArray(v && v.swaps) ? v.swaps : []; /* p401 room exchange */ if (!cfg.rooms.hrd) { const d = defaultCfg().rooms.hrd || []; if (d.length) cfg.rooms.hrd = d; } /* p157: new HR room */ applyNames(); buildStaff();
+  cfg = (v && v.rooms) ? v : defaultCfg(); cfg.names = cfg.names || {}; cfg.viewAll = (v && v.viewAll && typeof v.viewAll === 'object') ? v.viewAll : {}; cfg.swaps = Array.isArray(v && v.swaps) ? v.swaps : []; /* p401 room exchange */ if (!cfg.rooms.hrd) { const d = defaultCfg().rooms.hrd || []; if (d.length) cfg.rooms.hrd = d; } /* p157: new HR room */ applyNames(); buildStaff();
 }
 function openSetup() {
   const list = approvers().sort((a, b) => String(a.Name).localeCompare(String(b.Name)));
   const opts = list.map((a) => `<option value="${esc(a.key)}">${esc(a.Name)}${a.Position ? ' · ' + esc(a.Position) : ''}${a.Site ? ' · ' + esc(a.Site) : ''}</option>`).join('');
   const rooms = (cfg && cfg.rooms) || {};
   Q('.iba-off-pop h3').textContent = 'Office setup';
-  Q('.iba-off-pop p').textContent = 'Put people in rooms, pick a suit colour, and rename a room (Office A / Office B are spare rooms for a new department). Same-name users stay separate (picked by their user record). Saved for the office only.';
-  Q('.iba-off-popb').innerHTML = swapSetupHtml() + ROOM_SETUP.map((id) => { const label = id === 'me' ? 'Your office' : (FIXED_ROOM_NAMES[id] || (cfg.names || {})[id] || BASE_NAMES[id] || 'Support / expansion'); return `<div class="iba-off-room" data-room="${id}"><h4>${id === 'me' ? 'Your office' : `<input class="iba-off-rname" value="${esc(label)}" aria-label="Room name" maxlength="28">`} <small>${id === 'draft' ? 'shares the Site room desks' : setupSeats(id).length + ' desks'}</small></h4><div class="iba-off-ppl">${(rooms[id] || []).map((m) => pplRow(m)).join('')}</div><div class="iba-off-add"><select aria-label="Add a person to ${esc(label)}"><option value="">+ Add person…</option>${opts}</select></div></div>`; }).join('')
+  Q('.iba-off-pop p').textContent = 'Put people in rooms, pick a suit colour, and rename a room (Office A / Office B are spare rooms for a new department). Same-name users stay separate (picked by their user record). Everyone sees only their own room (My department view); tick "Can view other offices" to let the people in that room see the whole office. Saved for the office only.';
+  Q('.iba-off-popb').innerHTML = swapSetupHtml() + ROOM_SETUP.map((id) => { const label = id === 'me' ? 'Your office' : (FIXED_ROOM_NAMES[id] || (cfg.names || {})[id] || BASE_NAMES[id] || 'Support / expansion'); return `<div class="iba-off-room" data-room="${id}"><h4>${id === 'me' ? 'Your office' : `<input class="iba-off-rname" value="${esc(label)}" aria-label="Room name" maxlength="28">`} <small>${id === 'draft' ? 'shares the Site room desks' : setupSeats(id).length + ' desks'}</small></h4>${`<label class="iba-off-rview" title="Ticked: people in this room can see the whole office. Unticked (default): they only see their own room"><input type="checkbox" ${(cfg.viewAll || {})[id] ? 'checked' : ''}> Can view other offices</label>`}<div class="iba-off-ppl">${(rooms[id] || []).map((m) => pplRow(m)).join('')}</div><div class="iba-off-add"><select aria-label="Add a person to ${esc(label)}"><option value="">+ Add person…</option>${opts}</select></div></div>`; }).join('')
     + '<div class="iba-off-actions"><button type="button" class="iba-off-save">Save</button><button type="button" class="iba-off-reset">Reset to suggested</button></div>';
   Q('.iba-off-pop').hidden = false;
 }
@@ -4720,9 +4729,10 @@ async function saveSetup() {
     rooms[id] = Array.from(el.querySelectorAll('.iba-off-p')).slice(0, max).map((p) => ({ key: p.dataset.key, name: p.dataset.name, suit: p.querySelector('input[type=color]').value, beard: p.querySelector('input[type=checkbox]').checked })); });
   const names = {}; root.querySelectorAll('.iba-off-room').forEach((el) => { const i = el.querySelector('.iba-off-rname'); if (i && i.value.trim() && i.value.trim() !== BASE_NAMES[el.dataset.room]) names[el.dataset.room] = i.value.trim().slice(0, 28); });
   const swaps = (cfg && Array.isArray(cfg.swaps)) ? cfg.swaps : [];
-  cfg = { rooms, names, swaps }; applyNames(); buildStaff(); applyPresence(true);
+  const viewAll = {}; root.querySelectorAll('.iba-off-room').forEach((el) => { const c = el.querySelector('.iba-off-rview input'); if (c && c.checked) viewAll[el.dataset.room] = true; }); // p442
+  cfg = { rooms, names, swaps, viewAll }; applyNames(); buildStaff(); applyPresence(true);
   const d = mainDb();
-  if (d) { try { await d.ref(CFG_PATH).set({ rooms, names, swaps, by: meName(), at: firebase.database.ServerValue.TIMESTAMP }); log('Office setup saved.'); } catch (e) { console.warn(e); log('Could not save the setup (kept for now).'); } }
+  if (d) { try { await d.ref(CFG_PATH).set({ rooms, names, swaps, viewAll: Object.keys(viewAll).length ? viewAll : null, by: meName(), at: firebase.database.ServerValue.TIMESTAMP }); log('Office setup saved.'); } catch (e) { console.warn(e); log('Could not save the setup (kept for now).'); } }
   hidePop();
 }
 root.addEventListener('change', (e) => {
@@ -4750,7 +4760,7 @@ root.addEventListener('click', (e) => {
   else if (act === 'zin') zoom = Math.min(1, zoom + .25);
   else if (act === 'zout') zoom = Math.max(0, zoom - .25);
   else if (act === 'me' || act === 'all') { zoom = act === 'me' ? 1 : 0; try { localStorage.setItem(START_KEY, act); } catch (_) {} log(act === 'me' ? 'Opens on your office from now on.' : 'Opens on the whole office from now on.'); }
-  else if (act === 'myroom') { zoom = 1; window.dispatchEvent(new Event('iba-office-focus-me')); } // p366: camera to your own office, every press
+  else if (act === 'myroom') { zoom = 1; const id = deptOnly(); if (id) { const locked = !isSuperNow(); try { window.ibaOfficeReal?.focusDept?.(locked || !window.ibaOfficeReal?.deptOn?.() ? id : null, locked); } catch (_) {} return; } /* p442: room unticked = My office switches My department view on / off */ window.dispatchEvent(new Event('iba-office-focus-me')); } // p366: camera to your own office, every press
   else if (act === 'mydesk') openMyDesk();
   else if (act === 'iris') window.ibaOfficeOpenIris();
   else if (act === 'refresh') { if (GUEST) loadMyWork(false); else loadData().then(botsReport); }
@@ -6585,6 +6595,7 @@ async function openGuest() {
   timers.push(setInterval(() => { if (!document.hidden) { try { presApply(true); } catch (_) {} } }, 60000), setInterval(() => { if (!document.hidden) loadMyWork(true); }, 60000));
   if (!staff.some((p) => p.me)) zoom = 0; // not placed in a room yet (Irwin's Setup): the whole office
   cam = camTarget(); Q('.iba-off-load').hidden = true;
+  deptFocusApply();
   await loadMyWork(false);
   if (!guestLogged) { guestLogged = true; log(`Welcome, <b>${esc(meName().split(/\s+/)[0])}</b>. Your desk on the right shows only your own tasks. A cabinet shows your tasks in that step. Right-click a person to chat.`); }
 }
@@ -6603,6 +6614,7 @@ async function open() {
   timers.push(setInterval(idleTick, 3000), setInterval(paintSum, 5000));
   if (!setLoaded && !window.ibaOfficeViewOnly?.()) loadSet().then(() => paintBots(true)); // p428: no bot settings read on a phone
   if (!cfg) { await loadCfg(); log('Office opened.'); }
+  deptFocusApply(); // p442: Super Admin = whole office, or only your office when Your office is unticked (never locked)
   await loadPresence(true); try { ocPills(); ocWatchPublic(); } catch (_) {}
   liveStart(); // p250
   timers.push(setInterval(() => { if (!document.hidden) loadPresence(false); }, 60000));
