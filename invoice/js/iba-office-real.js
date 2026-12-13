@@ -843,7 +843,7 @@ function registerInteraction(kind, xf, width, height, depth, directSit = false) 
 }
 function officeChair(xf, leather = false, modelName, uniform = false) {
   registerInteraction('seat', xf, .57, .88, .55);
-  if (modelName && uniform === 'tall' && drawLoftModel(modelName, xf, .7, 1.22, .7, 0, true)) return; // p451 (martin: his chair was too small for him): true shape, 1.22 m like the executive chair
+  if (modelName && uniform === 'tall' && drawLoftModel(modelName, xf, .7, 1.22, .7, 0, true)) { xf.snug = true; return; } // p451 (martin: his chair was too small for him): true shape, 1.22 m like the executive chair; p452: sit back in it (snug)
   if (modelName && drawLoftModel(modelName, xf, .64, modelName === 'executive-chair' ? 1.254 : 1.02, .64, 0, uniform || modelName === 'executive-chair')) return;
   const seatM = leather ? M.leatherDark : M.mesh;
   for (let i = 0; i < 5; i++) { const a = i * TAU / 5; const l = xf.at(0, 0, 0, a); l.box(.04, .035, .32, M.chrome, 0, .07, .16); l.cyl(.025, .025, .05, M.blackPlastic, 0, 0, .31, 10); }
@@ -4674,8 +4674,10 @@ function seatOnCushion(p, xf) {
   let knee = null; p.inner.traverse((o) => { if (!knee && o.isBone && KNEE_BONE.test(o.name)) knee = o; });
   const k = knee && local(knee), kz = k ? k.z - h.z : .42;
   let wantZ = fit.back != null ? fit.back + .14 : -.02;
-  if (fit.front != null) wantZ = Math.max(wantZ, fit.front + .05 - kz); // knees past the front edge
-  if (fit.base != null && fit.base > -.1) wantZ = Math.max(wantZ, fit.base + .13 - kz); // shins clear of the base
+  if (!xf.snug) { // p452 (martin: sat on the front edge, away from the backrest): a snug chair keeps the back against the backrest
+    if (fit.front != null) wantZ = Math.max(wantZ, fit.front + .05 - kz); // knees past the front edge
+    if (fit.base != null && fit.base > -.1) wantZ = Math.max(wantZ, fit.base + .13 - kz); // shins clear of the base
+  }
   let lift = fit.top + .1 - h.y;
   if (k) lift = Math.max(lift, fit.top + .09 - k.y); // a knee lower than the hip (sit pose) stays on top of the cushion edge
   p.inner.position.x -= h.x; p.inner.position.y += lift; p.inner.position.z += wantZ - h.z;

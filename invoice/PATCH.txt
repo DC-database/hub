@@ -1,3 +1,8 @@
+18.0.0 patch 452 - 13-Dec-2026
+1. Irwin's desk chair (martin: sat on the front edge, looked wrong): you now sit back in the chair, against the backrest, instead of being pushed to the front edge. Only that chair.
+IRIS note: none (fix only).
+Files: index.html, js/iba-office-boot.js, js/iba-office-real.js, PATCH.txt.
+
 18.0.0 patch 451 - 13-Dec-2026
 1. Cleaner AI Office menu (martin: the patch 448 menu was congested; Sims-like sample "AI Office: clean menu sample"). On a PC in the 3D office:
    - Bottom left: your own 3D character standing in front of a glass panel (head above it), your name, where you are, and three tiles: Tasks · Printing · Bots busy (Super Admin) or Tasks · Online · In my room (others). Click the character = My panel (My work, Tasks, Bots, Prints) just above it; a tile opens its list. Find me · Walk · Home on the panel.
