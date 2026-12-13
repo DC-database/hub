@@ -4762,6 +4762,9 @@ async function command(txt) {
   if (staffPrint || printPO) { openStaffPrintDesk(printPO?.[1] || ''); return; }
   { const cm = s.match(COPY_INV) || s.match(COPY_INV_ANY); if (cm) { await copyInvNo(cm[1]); return; } }
   { const ne = s.match(NEW_ENTRY_CMD); if (ne && !GUEST && isSuperNow()) { openNewEntry({ po: ne[1] || '' }); return; } } // p462
+  { const lp = s.match(/^(?:open\s+|show\s+)?lpo\s*(?:for\s+)?(?:po\s*)?#?(\d{3,8})[.!?]*$/i); // p466: "lpo 4471" = the LPO scan, even with no invoice on the PO
+    if (lp && window.ibaPdfPanel?.open) { const po = lp[1]; let site = ''; try { site = String((G('allPOData') || {})[po]?.['Project ID'] || ''); } catch (_) {}
+      window.ibaPdfPanel.open({ kind: 'LPO', name: '', po, site, invEntryID: '', title: 'LPO · PO ' + po }); log(`LPO · <b>PO ${esc(po)}</b>`); return; } }
   if (UNDER_REVIEW_CMD.test(s)) { await openUnderReview(); return; } // p307
   const receiptTab = invoiceReceiptCommand(s);
   if (invoiceTaskCommand.test(s) || receiptTab) { openMyInvoiceTasks(receiptTab || ''); return; }

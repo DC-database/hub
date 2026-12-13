@@ -1,3 +1,8 @@
+18.0.0 patch 466 - 13-Dec-2026
+1. LPO scan for a PO with no invoice (martin: old POs before mid-2025 were cleared, or a new PO). In IBA Information, searching a PO number that has no invoice or entry now shows one row in an "LPO only" folder: INV PDF and SRV PDF are greyed, LPO PDF opens in the preview pane (same Proc - LPO folder, found by PO number). Works for everyone with AI Office access (QS, draftsman...). Command: "lpo 4471" opens the LPO scan straight away.
+IRIS note: AI Office (IBA Information: LPO only), Office commands ("lpo 4471").
+Files: index.html, js/iba-office-boot.js, js/iba-office-info.js, js/iba-office.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 465 - 13-Dec-2026
 1. My office view: furniture against the wall facing the camera is whole again (martin: "the plain drawer is broken"). That wall was cut 12 cm into the room, which cut the back off the Wide office drawers (plain top) and showed it hollow. Now the camera-side wall is cut only above knee height (70 cm), like a doll's house: a low wall strip stays and drawers, cabinets and desks against it are whole.
 2. House plants are the same leafy plant (white pot) as the office instead of the blocky ones (martin: "looks like Minecraft").

@@ -30,6 +30,14 @@ const DEPTS = [
   { id: 'me', name: 'IRWIN', sub: 'Under Review · SRV Releases', col: '#CFD3F3', grp: 'open' },
   { id: 'acc', name: 'Accounts', sub: 'With Accounts · Paid', col: '#A8E6C4', grp: 'done' },
 ];
+const LPO_DEPT = { id: 'lpo', name: 'LPO only', sub: 'No invoice in the system', col: '#8FB8DE', grp: 'open' }; // p466
+function lpoOnlyRow(term) { // a PO number with no invoice / entry: a row whose only document is the LPO (Proc - LPO, by PO number)
+  const po = String(term || '').trim().replace(/^(?:lpo|po|purchase order)[\s#:-]*/i, '').toUpperCase();
+  if (!/^\d{3,8}$/.test(po)) return null;
+  let p = null; try { p = ((0, eval)('typeof allPOData !== "undefined" && allPOData ? allPOData : null') || {})[po] || null; } catch (_) {}
+  return { po, key: 'lpo-only-' + po, lpoOnly: true, status: 'LPO only', invNumber: 'No invoice in the system', invEntryID: '',
+    vendorName: p ? (p['Supplier Name'] || '') : '', site: p ? (p['Project ID'] || '') : '', invValue: '' };
+}
 const ACC_ST = /^(with accounts|paid|epicore close|epicor closed)$/i;
 const SKIP_ST = /^(cancelled|canceled|closed|original po|retention)$/i;
 const APPROVAL_ST = /^(for approval|ceo approval|approved|rejected)$/i;
@@ -156,6 +164,9 @@ const CSS = `
 @keyframes oiDrop{from{opacity:0;transform:translateY(-22px) rotate(-6deg)}to{opacity:1;transform:none}}
 #iba-oinfo .oi-grp{font:800 11px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#9DA8BD;display:flex;justify-content:space-between;gap:8px;align-items:center}
 #iba-oinfo .oi-older{border:1px dashed rgba(255,255,255,.22);background:none;color:#C7CFDD;border-radius:9px;padding:5px 10px;cursor:pointer;font:700 12px Inter,sans-serif;text-transform:none;letter-spacing:0}
+#iba-oinfo .oi-lpo-only{border:1px solid rgba(127,138,160,.35);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+#iba-oinfo .oi-lpo-only p{margin:0;font-size:13px}
+#iba-oinfo .oi-lpo-only button{padding:8px 14px;border-radius:8px;border:1px solid rgba(63,184,200,.6);background:rgba(63,184,200,.12);color:#9FE8F0;font:inherit;font-weight:600;cursor:pointer}
 #iba-oinfo .oi-none{color:#7F8AA0;font-size:12.5px;padding:2px 0 4px}
 #iba-oinfo .oi-list{display:flex;flex-direction:column;gap:6px}
 #iba-oinfo .oi-lh{display:flex;justify-content:space-between;align-items:center;gap:8px;font:800 12px Inter,sans-serif;color:#E0B04F;margin-top:2px}
@@ -286,8 +297,25 @@ function openTrFix(cid) {
   const d = D(); if (d && d.log) d.log(cid ? `Info robot opened <b>Fix transfer</b> for ${esc(cid)}.` : 'Info robot opened <b>Fix transfer</b>.');
   window.ibaTrFix.open(cid || '');
 }
+// p466 (martin): a PO with no invoice in the system (old POs before mid-2025 were cleared, or a new PO) still has its LPO scan:
+// "No matching records" for a PO number offers LPO PDF straight from Proc - LPO (same viewer as the LPO button on a row).
+let lastTerm = '';
+function lpoOffer(term) {
+  const po = String(term || '').trim().replace(/^(?:lpo|po)[\s#:-]*/i, '').toUpperCase();
+  const left = el && el.querySelector('.oi-left');
+  if (!left || !/^\d{3,8}$/.test(po) || !window.ibaPdfPanel?.open) return false;
+  left.querySelector('.oi-lpo-only')?.remove();
+  const card = document.createElement('div'); card.className = 'oi-lpo-only';
+  card.innerHTML = '<p>No invoices for <b>PO ' + esc(po) + '</b> in the system. The LPO scan can still be opened.</p><button type="button" class="pdf"><i class="fa-solid fa-file-pdf"></i> LPO PDF</button>';
+  card.querySelector('button').addEventListener('click', () => {
+    let site = ''; try { site = String(((0, eval)('typeof allPOData !== "undefined" && allPOData ? allPOData : null') || {})[po]?.['Project ID'] || ''); } catch (_) {}
+    window.ibaPdfPanel.open({ kind: 'LPO', name: '', po, site, invEntryID: '', title: 'LPO · PO ' + po });
+  });
+  left.append(card); return true;
+}
 async function search(q, scope = st.scope) {
   if (searching) return;
+  lastTerm = String(q || '');
   if (!scope) { setStatus('Choose Invoice or Material Stock first.'); return; }
   if (scope === 'invoice' && isGuest()) {
     const request = referenceRequest;
@@ -336,6 +364,7 @@ async function search(q, scope = st.scope) {
   if (req !== referenceRequest || el.hidden) return;
   bot.classList.remove('look'); try { window.ibaOfficeKioskBusy = false; } catch (_) {}
   orb?.set('idle');
+  if (!hits.length) { const lp = lpoOnlyRow(q); if (lp) hits = [lp]; } // p466 (martin): PO with no invoice -> one row with only the LPO scan
   st.hits = hits; st.source = source;
   const cnt = {}; hits.forEach((r) => { const v = info(r).vendor || '(no vendor)'; cnt[v] = (cnt[v] || 0) + 1; });
   st.vendors = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).map((v) => [v, cnt[v]]);
@@ -369,7 +398,7 @@ function resultGroups() {
   const groups = new Map(), exact = exactPoSearch();
   const labels = { 'for srv': 'For SRV · Site', 'srv done': 'SRV Done', 'ceo approval': 'CEO Approval', 'for approval': 'For Approval', approved: 'Approved', 'in process': 'In Process', 'for accounts': 'SRV Releases', 'under review': 'Under Review', 'on hold': 'On Hold' };
   for (const row of shown()) {
-    const dept = DEPTS.find((item) => item.id === deptOf(row));
+    const dept = row.lpoOnly ? LPO_DEPT : DEPTS.find((item) => item.id === deptOf(row));
     if (!dept) continue;
     const status = norm(row.status), label = row.job ? 'Reception / WorkDesk' : labels[status] || (/^(ipc application|ipc processed|report)$/.test(status) ? 'WorkDesk · QS' : dept.name);
     const older = !exact && dept.id === 'acc' && when(row) > 0 && when(row) < Date.now() - ACC_DAYS * DAY;
@@ -515,7 +544,7 @@ function rowHtml(r, i) {
   const pays = !r.job && window.ibaPayEmail?.canSee?.() ? window.ibaPayEmail.forInvoice(r) : []; // p378: paid rows stand out
   return `<div class="oi-row${pays.length ? ' oi-has-pay' : ''}" data-entry-row="${i}"><div class="l"><button type="button" class="oi-entry" data-select="${i}" aria-pressed="${st.entry === r}"><b>${esc([invoiceSerial(r), r.invNumber || (r.job ? 'new entry' : '')].filter(Boolean).join(' · ') || 'Invoice record')}</b></button><span class="oi-pill">${esc(r.job ? 'Reception' : norm(r.status) === 'for accounts' ? 'SRV Releases' : r.status || '')}</span>${askPill(r)}
       ${pays.map((p) => `<span class="oi-paid" title="${esc(p.subject || 'Payment')}">✓ PAID · ${esc(window.ibaPayEmail.label(p))}</span>`).join('')}
-      <small>QAR ${esc(money(r.invValue))} · ${esc(pi.vendor || '')}${pi.site ? ' · site ' + esc(pi.site) : ''} · with ${esc(who || 'nobody')}${r.job && r.job.enteredBy ? ' · entered by <b>' + esc(r.job.enteredBy) + '</b>' : ''} · ${esc(fmt(when(r)))}</small></div>
+      <small>${r.lpoOnly ? esc([pi.vendor, pi.site ? 'site ' + pi.site : '', 'LPO scan only'].filter(Boolean).join(' · ')) + '</small>' : ''}${r.lpoOnly ? '<small hidden>' : ''}QAR ${esc(money(r.invValue))} · ${esc(pi.vendor || '')}${pi.site ? ' · site ' + esc(pi.site) : ''} · with ${esc(who || 'nobody')}${r.job && r.job.enteredBy ? ' · entered by <b>' + esc(r.job.enteredBy) + '</b>' : ''} · ${esc(fmt(when(r)))}</small></div>
     <div class="oi-acts">
       ${isGuest() ? '' : `      <button type="button" class="ask" data-ask="remind" data-i="${i}"${canAsk ? '' : ` disabled title="${esc(noAsk)}"`}>Remind</button><button type="button" class="now" data-ask="now" data-i="${i}"${canAsk ? '' : ` disabled title="${esc(noAsk)}"`}>Do this now</button>
       ${r.job ? '' : `<button type="button" data-edit="${i}" title="Edit this invoice here, without leaving the office">Edit</button>`}`}</div>${form}</div>`;
@@ -558,6 +587,7 @@ function selectEntry(index) {
     .map(([kind, available]) => `<button type="button" class="pdf" data-pv="${kind}" data-i="${index}" aria-pressed="false"${available ? '' : ' disabled'}>${kind} PDF</button>`).join('') +
     payButtons(row, index);
   if (hasName(row.invName)) controls.querySelector('[data-pv="INV"]')?.click();
+  else if (row.lpoOnly) controls.querySelector('[data-pv="LPO"]')?.click(); // p466
 }
 
 // ---------------------------------------------------------------- requests (js/iba-asks.js)
@@ -810,6 +840,7 @@ async function guestSearch(q) {
     setStatus(count + ' matching records.' + (track?.more ? ' Search by PO number to narrow the results.' : ''));
   } else {
     setStatus(suggestions.length ? '' : (track?.mode === 'error' ? 'Search unavailable. Try again.' : 'No matching records found.'));
+    if (!suggestions.length && track?.mode !== 'error') lpoOffer(q);
   }
 }
 function guestDocumentButtons(item, poIndex, itemIndex) {
