@@ -158,9 +158,9 @@ const safe = (f, d) => { try { const v = f(); return v == null ? d : v; } catch 
 
 // ---------- top right tools ----------
 const TOOLS = [
-  ['iris', 'fa-wand-magic-sparkles', 'Ask IRIS', () => can('iris'), 'iris'],
+  ['iris', 'fa-wand-magic-sparkles', 'Ask IRIS', () => can('iris') || !!window.ibaOfficeInfo, 'iris'], // p454: without IRIS the wand opens IBA Information
   ['build', 'fa-hammer', 'Build (the office pauses)', () => can('build')],
-  ['info', 'fa-circle-info', 'IBA Information', () => !!window.ibaOfficeInfo],
+  ['info', 'fa-circle-info', 'IBA Information', () => !!window.ibaOfficeInfo && can('iris')],
   ['reports', 'fa-chart-column', 'Reports', () => can('reports')],
   ['team', 'fa-users', 'Team', () => true],
   ['log', 'fa-bell', 'Office log', () => true],
@@ -168,10 +168,10 @@ const TOOLS = [
 ];
 let logUnread = 0;
 function paintTools() {
-  const t = els.tools, want = TOOLS.filter((x) => x[3]()).map((x) => x[0]).join(',');
+  const t = els.tools, want = TOOLS.filter((x) => x[3]()).map((x) => x[0]).join(',') + (can('iris') ? '+iris' : '');
   if (t.dataset.set !== want) {
     t.dataset.set = want; t.replaceChildren();
-    for (const [k, icon, label, ok, cls] of TOOLS) { if (!ok()) continue; const b = ib(icon, label, () => toolClick(k), cls); b.dataset.k = k; if (k === 'log') b.appendChild(el('b')); t.appendChild(b); if (k === 'iris') t.appendChild(el('i', 'sep')); }
+    for (const [k, icon, label0, ok, cls] of TOOLS) { if (!ok()) continue; const label = k === 'iris' && !can('iris') ? 'IBA Information' : label0; const b = ib(icon, label, () => toolClick(k), cls); b.dataset.k = k; if (k === 'log') b.appendChild(el('b')); t.appendChild(b); if (k === 'iris') t.appendChild(el('i', 'sep')); }
     t.appendChild(el('i', 'sep'));
     t.append(els.full, els.close);
   }
@@ -180,7 +180,7 @@ function paintTools() {
 }
 function toolClick(k) {
   if (k === 'info') { window.ibaOfficeInfo?.open?.(); return; }
-  if (k === 'iris') { window.ibaOfficeOpenIris?.(); return; }
+  if (k === 'iris') { if (can('iris')) window.ibaOfficeOpenIris?.(); else window.ibaOfficeInfo?.open?.(); return; }
   if (k === 'build') { setPanel(''); try { window.ibaHomeBuild?.open?.(); } catch (_) {} if (!window.ibaHomeBuild?.active) click('[data-office-control="build"]'); return; }
   setPanel(panel === k ? '' : k);
 }
