@@ -778,6 +778,57 @@ async function handleSRVDone(btn, key) {
 }
 
 // ==========================================================================
+// 18.0.0 patch 445 (martin): RE-IPC / Waiting Invoice quick steps in Active Task.
+// An invoice on Irwin's Under Review desk that still needs its certificate is set to
+// RE-IPC (back to Reception; For IPC stays the QS status) with an Attention he picks (e.g. Reception). That person gets it as a task:
+//   RE-IPC          -> [Cert Received]   = back to Under Review on Irwin's desk (not through Rina)
+//                   -> [Waiting Invoice] = stays with them as Waiting Invoice
+//   Waiting Invoice -> [Invoice Received] = back to Under Review on Irwin's desk
+// Same invoice record all the way (no new entry); each step is in its history.
+// ==========================================================================
+const IBA_IPC_STEPS = {
+    cert: { status: 'Under Review', keep: false, label: 'Cert Received', note: 'Certificate received - back to Under Review (Active Task)' },
+    wait: { status: 'Waiting Invoice', keep: true, label: 'Waiting Invoice', note: 'Certificate issued, waiting for the invoice (Active Task)' },
+    inv: { status: 'Under Review', keep: false, label: 'Invoice Received', note: 'Invoice received - back to Under Review (Active Task)' }
+};
+async function ibaInvoiceQuickStep(btn, key, stepId) {
+    const step = IBA_IPC_STEPS[stepId]; if (!step) return false;
+    const keyStr = String(key || '').trim();
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+    let finished = false;
+    try {
+        const task = (Array.isArray(userActiveTasks) ? (userActiveTasks.find(t => t && String(t.key || '').trim() === keyStr) || {}) : {});
+        let poNumber = String(task.originalPO || '').trim(), invoiceKey = String(task.originalKey || '').trim();
+        if ((!poNumber || !invoiceKey) && keyStr.includes('_')) { const i = keyStr.indexOf('_'); poNumber = poNumber || keyStr.slice(0, i); invoiceKey = invoiceKey || keyStr.slice(i + 1); }
+        poNumber = poNumber.toUpperCase();
+        if (!poNumber || !invoiceKey) throw new Error('Invoice entry not found.');
+        let bucket = await imReadPOInvoicesFresh(poNumber);
+        if (!bucket) bucket = (allInvoiceData && allInvoiceData[poNumber]) ? allInvoiceData[poNumber] : {};
+        const inv = bucket[invoiceKey];
+        if (!inv) throw new Error(`Invoice entry not found for PO ${poNumber}.`);
+        const now = String(inv.status || '').trim(), want = stepId === 'inv' ? 'Waiting Invoice' : 'RE-IPC';
+        if (now !== want) throw new Error(`This invoice is now ${now || 'without a status'}, not ${want}. Refresh Active Task.`);
+        const oldAttention = String(task.attention || inv.attention || '');
+        const updates = { status: step.status, attention: step.keep ? oldAttention : '', lastUpdated: firebase.database.ServerValue.TIMESTAMP };
+        const saved = { ...inv, ...updates };
+        const saves = [invoiceDb.ref(`invoice_entries/${poNumber}/${invoiceKey}`).update(updates)];
+        if (typeof updateInvoiceTaskLookup === 'function') saves.push(updateInvoiceTaskLookup(poNumber, invoiceKey, saved, oldAttention));
+        if (window.logInvoiceHistory) saves.push(window.logInvoiceHistory(poNumber, invoiceKey, step.status, step.note + ' by ' + (currentApprover?.Name || '')));
+        updateLocalInvoiceCache(poNumber, invoiceKey, updates);
+        await Promise.all(saves);
+        finished = true;
+        ibaFinishTaskAction(keyStr, step.status === 'Under Review' ? `${step.label}: back to Under Review on Irwin's desk.` : `${step.label}: kept in your tasks until the invoice comes.`);
+    } catch (error) {
+        console.error('IPC step failed:', error);
+        ibaToast(error && error.message ? error.message : 'Error updating status. Please try again.', 'error');
+    } finally {
+        if (btn && !finished) { btn.disabled = false; btn.textContent = step.label; }
+    }
+    return finished;
+}
+window.ibaInvoiceQuickStep = ibaInvoiceQuickStep;
+
+// ==========================================================================
 // AUTO-RECONCILE PR JOBS (Universal Date Fixer)
 // ==========================================================================
 async function reconcilePendingPRs() {
@@ -8422,6 +8473,13 @@ try {
                 const btnKey = e.target.getAttribute('data-key');
                 const effectiveKey = btnKey || key;
                 await handleSRVDone(e.target, effectiveKey);
+                return;
+            }
+
+            // 18.0.0 patch 445: RE-IPC / Waiting Invoice quick steps
+            if (e.target.classList.contains('ipc-step-btn')) {
+                e.stopPropagation();
+                await ibaInvoiceQuickStep(e.target, e.target.getAttribute('data-key') || key, e.target.getAttribute('data-step'));
                 return;
             }
 

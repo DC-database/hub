@@ -8,12 +8,12 @@
    the buttons they already have, search and chat. No bots, no setup, no extra Firebase reads. */
 (function () {
     'use strict';
-    var V = '18.0.0-p443', layoutV = V + '-office-copy', loading = null;
+    var V = '18.0.0-p449', layoutV = V + '-office-copy', loading = null;
     window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'iba_office', name: 'IBA Office (guest)', group: 'Office',
         desc: 'Who sees the Office menu. They get their own desk only: their tasks and transfers, the buttons they already have, INV / SRV in the side panel. No bots.', built: 'Only the Super Admin' },
         // p176: who may type "PO report N" / "Vendor report X" in the office (no rule = CEO, COO, Managing Director, Finance by Position)
         { id: 'office_report', name: 'Office: PO / Vendor report', group: 'Office',
-        desc: 'PO and vendor reports inside the office (A4, history, totals). Each report reads only the POs asked for.', built: 'Super Admin, CEO, COO, Managing Director, Finance' }]);
+        desc: 'PO and vendor reports inside the office (A4, history, totals). Each report reads only the POs asked for. Also shows the Reports button in the office dock.', built: 'Super Admin, CEO, COO, Managing Director, Finance' }]);
     function isSuper() {
         try { if (window.ibaTestAs) return false; return typeof imIsCurrentUserSuperAdmin === 'function' && !!imIsCurrentUserSuperAdmin(); } catch (_) { return false; }
     }
@@ -63,6 +63,7 @@
               .then(function () { return script('js/iba-office-basement.js?v=' + V).catch(function () {}); }) // Build basement (move / add furniture)
               .then(function () { return script('js/iba-office-homebuild.js?v=' + layoutV).catch(function () {}); }) // p430: Build house (martin's private house)
               .then(function () { return script('js/iba-office-info.js?v=' + V + '-lpo-preview'); }) // p163: info robot search window (p181: transfers)
+              .then(function () { return script('js/iba-office-hud.js?v=' + V).catch(function (e) { console.warn('IBA Office: new menu not loaded, old menu kept', e); }); }) // p448: new menu (dock, mini map)
               .then(function () { visualsLoaded = true; res(); }).catch(function (e) { loading = null; rej(e); });
         });
         return loading;

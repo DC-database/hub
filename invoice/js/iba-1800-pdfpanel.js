@@ -42,6 +42,7 @@ const CSS = `
 #iba-pdfp .h b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:700 14px "Space Grotesk",Inter,sans-serif}
 #iba-pdfp .h button{border:0;border-radius:9px;padding:7px 12px;font:800 12px Inter,sans-serif;cursor:pointer;background:rgba(255,255,255,.1);color:#EEF2FA}
 #iba-pdfp .h button.pr{background:#3FB8C8;color:#05201C}
+#iba-pdfp .h button.wa{background:#25D366;color:#05201C}
 #iba-pdfp .h button:disabled{opacity:.4;cursor:default}
 #iba-pdfp .h .x{width:32px;padding:7px 0}
 #iba-pdfp .b{flex:1;min-height:0;overflow:auto;padding:14px;display:flex;flex-direction:column;align-items:center;gap:12px;background:#2A3040}
@@ -179,7 +180,7 @@ function build() {
   if (el && el.isConnected) return el;
   if (!document.getElementById('iba-pdfp-css')) { const s = document.createElement('style'); s.id = 'iba-pdfp-css'; s.textContent = CSS; document.head.appendChild(s); }
   el = document.createElement('aside'); el.id = 'iba-pdfp'; el.hidden = true; el.setAttribute('aria-label', 'PDF preview');
-  el.innerHTML = '<div class="h"><b></b><button type="button" class="pr" disabled>Print</button><button type="button" class="full" title="Open full size">Full size</button><button type="button" class="x" aria-label="Close preview">✕</button></div><div class="pdf-zoom" hidden aria-label="PDF zoom"><button type="button" data-zoom-step="-1" aria-label="Zoom out">−</button><button type="button" data-zoom-step="0" aria-label="Reset PDF zoom">100%</button><button type="button" data-zoom-step="1" aria-label="Zoom in">+</button></div><div class="b" tabindex="0" aria-label="PDF pages"></div><div class="f"></div>';
+  el.innerHTML = '<div class="h"><b></b><button type="button" class="pr" disabled>Print</button><button type="button" class="wa" disabled title="Send this PDF on WhatsApp">WhatsApp</button><button type="button" class="full" title="Open full size">Full size</button><button type="button" class="x" aria-label="Close preview">✕</button></div><div class="pdf-zoom" hidden aria-label="PDF zoom"><button type="button" data-zoom-step="-1" aria-label="Zoom out">−</button><button type="button" data-zoom-step="0" aria-label="Reset PDF zoom">100%</button><button type="button" data-zoom-step="1" aria-label="Zoom in">+</button></div><div class="b" tabindex="0" aria-label="PDF pages"></div><div class="f"></div>';
   document.body.appendChild(el);
   el.querySelector('.h .pr').before(el.querySelector('.pdf-zoom')); // p316: zoom on the title line too
   el.querySelector('.x').addEventListener('click', close);
@@ -192,6 +193,7 @@ function build() {
     } else if (cur.url) outside(cur.url);
   });
   el.querySelector('.pr').addEventListener('click', print);
+  el.querySelector('.wa').addEventListener('click', sharePdf); // p447
   const viewport = el.querySelector('.b');
   const zoomBar = el.querySelector('.pdf-zoom');
   zoomBar.addEventListener('click', event => {
@@ -242,6 +244,7 @@ function startPreview(me, where) {
   document.body.classList.toggle('iba-pdfp-on', host === document.body);
   el.querySelector('.h b').textContent = host !== document.body ? String(me.title || '').replace(/^(?:INV|SRV|LPO)\s*·\s*/i, '') : me.title; // p316: the INV/SRV tab above already says which
   el.querySelector('.pr').disabled = true;
+  el.querySelector('.wa').disabled = true;
   el.querySelector('.pdf-zoom').hidden = true;
   setPreviewZoom(0);
   el.querySelector('.full').disabled = !me.url;
@@ -281,6 +284,7 @@ async function drawPdf(me, bytes, where) {
     el.querySelector('.pdf-zoom').hidden = false;
     el.querySelector('.f').textContent = where;
     el.querySelector('.pr').disabled = false;
+    el.querySelector('.wa').disabled = false;
     el.querySelector('.full').disabled = false;
   } finally { await task.destroy().catch(() => {}); }
 }
@@ -334,6 +338,7 @@ async function drawIrisPages(me, bytes, where) {
     el.querySelector('.pdf-zoom').hidden = false;
     el.querySelector('.f').textContent = where;
     el.querySelector('.pr').disabled = false;
+    el.querySelector('.wa').disabled = false;
     el.querySelector('.full').disabled = false;
     function update() {
       book.setAttribute('aria-pressed', String(mode === 'book'));
@@ -713,6 +718,28 @@ function print() {
   f = document.createElement('iframe'); f.id = 'iba-pdfp-print'; f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
   f.onload = () => { setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { console.warn('[pdf panel] print', e); window.open(blobUrl, '_blank'); } }, 250); };
   f.src = blobUrl; document.body.appendChild(f);
+}
+// 18.0.0 patch 447 (martin): WhatsApp button = send the PDF itself (IBA information + IRIS + Invoice Records use this panel).
+// PC Chrome/Edge and phones: the system Share window opens with the PDF attached; pick WhatsApp, then the person.
+// Where the browser cannot share files: the PDF is saved to Downloads and WhatsApp opens; attach it there (drag it in).
+function pdfFileName() {
+  const t = String((cur && (cur.title || cur.o?.title)) || 'Invoice').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s*·\s*/g, ' - ').replace(/\s+/g, ' ').trim();
+  return (t || 'Invoice').slice(0, 120) + '.pdf';
+}
+async function sharePdf() {
+  if (!cur || !cur.bytes) return;
+  const name = pdfFileName(), text = name.replace(/\.pdf$/, '');
+  let file = null;
+  try { file = new File([cur.bytes], name, { type: 'application/pdf' }); } catch (_) {}
+  if (file && navigator.canShare && navigator.share) {
+    try { if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: text, text }); return; } }
+    catch (e) { if (e && e.name === 'AbortError') return; console.warn('[pdf panel] share', e); }
+  }
+  const url = URL.createObjectURL(new Blob([cur.bytes], { type: 'application/pdf' }));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+  try { window.ibaToast?.(name + ' saved to Downloads. In WhatsApp pick the person, then attach it (drag it in).'); } catch (_) {}
 }
 function close() {
   cur?.disposePages?.();

@@ -267,7 +267,9 @@
                             if (!cur) throw new Error('not in Progress-PO');
                             if (normPO(field(cur, 'PO')) !== item.po) throw new Error('record is now another PO');
                             if (isActive(cur)) {
-                                await recRef.update({ [keyOf(cur, 'Status')]: 'Inactive', [keyOf(cur, 'DateReleased')]: legacy, DailyPullOutBatch: day });
+                                // p446: only Status + DateReleased, like the manual list. Progress-PO rules refuse any other field
+                                // (DailyPullOutBatch made every daily write PERMISSION_DENIED); the day is kept in po_pullout_daily.
+                                await recRef.update({ [keyOf(cur, 'Status')]: 'Inactive', [keyOf(cur, 'DateReleased')]: legacy });
                                 const after = (await recRef.once('value')).val();
                                 if (isActive(after)) throw new Error('still Active after saving');
                             }

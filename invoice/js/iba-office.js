@@ -4634,7 +4634,7 @@ async function command(txt) {
     await openOfficeReport(report ? { po: report[1] } : { vendor: vendorReport[1].trim() });
     return;
   }
-  if (GUEST) { mwQ = s; mwCab = null; paintMyWork(true); return; } // p172: guests search their own work
+  if (GUEST) { if (window.ibaOfficeInfo?.open) { window.ibaOfficeInfo.open(s); return; } mwQ = s; mwCab = null; paintMyWork(true); return; } // p448 (martin): staff searches open IBA Information (Invoice / Material); p172 fallback: their own work
   log(`You: "${esc(s)}"`); const low = s.toLowerCase(); let m;
   if (irisMine() && (m = s.match(/^(?:please\s+)?(?:send|share|whatsapp|wa)\s+(?:the\s+)?(?:status\s+of\s+)?(.+?)(?:\s+(?:to|with)\s+(.+?))?(?:\s+(?:on|by|via)\s+whatsapp)?[.!?]*$/i)) && /\d/.test(m[1])) { if (/\b(?:TRF|STK|USE|RET|transfer)\b/i.test(m[1])) { log('Sharing a transfer picture is not ready yet. Invoices and POs can be shared now.'); return; } openShare(shareRowsFor(m[1]), m[2] || ''); return; } // p260: WhatsApp picture
   if (irisMine() && /^\s*(?:\d{4,7}|(?:TRF|STK|USE|RET)[-\s#]*X?\d+)\s*$/i.test(s)) { irisAsk(irisLookup(s)); return; } // p258
@@ -4837,6 +4837,10 @@ async function makeInvoice(j) {
   // claim the entry first: two open offices (or Batch Entry at the same time) never make it twice
   const now = (await mainDb().ref('job_entries/' + j.key).once('value')).val();
   if (!now || now.convertedToInvoice || /converted/i.test(String(now.remarks || ''))) return { skip: true };
+  // p444 (martin): Rina's list can be a saved copy a few minutes old. Re-check the LIVE entry: only an Invoice entry that is still
+  // New Entry is collected. An entry Reception changed to IPC Application / IPC Processed (or that moved on) is left alone.
+  { const nowFor = String(now.for || '').trim(), nowSt = String(now.remarks || now.status || 'New Entry').trim() || 'New Entry';
+    if (now.archived || nowFor !== 'Invoice' || !/^new entry(?: \(with .+\))?$/i.test(nowSt)) return { skip: true, left: `${nowFor || 'no type'} · ${nowSt}` }; }
   const claim = await mainDb().ref('job_entries/' + j.key + '/ibaOfficeClaim').transaction((cur) => (cur ? undefined : Date.now()));
   if (!claim || !claim.committed) return { skip: true };
   const used = (G('imUsedInvEntryNumbers') || (() => ({ max: 0 })))(fresh);
@@ -5001,7 +5005,7 @@ async function rinaCollect(force, onePo) {
   try {
     b.idleCancel = true;
     for (let i = 0; i < 40 && (b.busy || b.idleBusy); i++) await wait(500);
-    const made = [], unsure = [];
+    const made = [], unsure = [], left = []; // p444: left = no longer an Invoice New Entry, not collected
     await busy(b, async () => {
       await ensurePOList();
       if (visual && running) { status(b, `Collecting ${todo.length} from Reception`); b.hidden = false; await go(b, b.cab); say(b, `${todo.length} new at Reception, taking them`, 2600); await wait(900); b.carry = true; }
@@ -5009,7 +5013,7 @@ async function rinaCollect(force, onePo) {
         const j = r.job; let why = '';
         if (!r.po) why = 'no PO on the entry'; else if (!String(j.ref || '').trim()) why = 'no invoice no.'; else if (!amountOk(j.amount)) why = 'no amount';
         else if (!(G('allPOData') || {})[r.po] && !(await poFromFile(r.po))) why = 'PO not in the PO list or Progress-PO yet';
-        if (!why) { try { const out = await makeInvoice(j); if (out.ok) { made.push(out); continue; } if (out.skip) continue; why = out.unsure; } catch (e) { console.warn('Office: Rina could not collect', r.po, e); why = 'could not save (' + ((e && e.message) || 'error') + ')'; } }
+        if (!why) { try { const out = await makeInvoice(j); if (out.ok) { made.push(out); continue; } if (out.skip) { if (out.left) left.push(`PO ${esc(r.po || '—')} ${esc(j.ref || '')}: now ${esc(out.left)}`); continue; } why = out.unsure; } catch (e) { console.warn('Office: Rina could not collect', r.po, e); why = 'could not save (' + ((e && e.message) || 'error') + ')'; } }
         jobUnsure[r.key] = why; jobUnsureAt[r.key] = Date.now(); unsure.push(`PO ${esc(r.po || '—')} ${esc(j.ref || '')}: ${esc(why)}`);
       }
       if (!visual || !running) { b.carry = false; return; }
@@ -5018,6 +5022,7 @@ async function rinaCollect(force, onePo) {
       say(b, made.length ? `${made.length} on your desk for review` + (unsure.length ? `, ${unsure.length} need you` : '') : `${unsure.length} need you at Reception`, 4200);
       status(b, made.length ? `Put ${made.length} on your desk` : 'Some need you'); await wait(1800); await go(b, b.home);
     });
+    if (left.length) { log(`<b>Rina</b>: left at Reception (no longer an Invoice New Entry): ${left.join('; ')}.`); try { await loadJobs(); } catch (_) {} }
     if (made.length) log(`<b>Rina</b> collected <b>${made.length}</b> from Reception into Under Review on your desk: ${made.map((m) => esc(m.po + ' ' + m.inv.invNumber)).join(', ')}.`);
     if (unsure.length) log(`<b>Rina</b> left ${unsure.length} at Reception for you: ${unsure.join('; ')}.`);
     if (isSuperNow()) {
@@ -5522,11 +5527,22 @@ function scanBatchWorkflow(kind) {
         groups.set(key, group);
       }
       const seen = new Set();
+      // p449 (martin): what page 1 of each SRV scan shows, so the print helper's OCR can name scans in any order:
+      // single = P.O. Number (+ amount), combined summary = its POs + vendor + total
+      const amt = (v) => { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null; };
+      const matchOf = (file) => {
+        const key = norm(String(file).replace(/\.pdf$/i, '')), all = waiting.filter((r) => norm(String(r.srvName).replace(/\.pdf$/i, '')) === key);
+        const summary = all.some((r) => norm(window.ibaSumNoteOf?.(r)));
+        const sum = (f) => { const v = all.reduce((t, r) => t + (amt(r[f]) || 0), 0); return v > 0 ? Math.round(v * 100) / 100 : null; };
+        const amounts = summary ? [sum('invValue'), sum('amountPaid')] : all.flatMap((r) => [amt(r.invValue), amt(r.amountPaid)]);
+        const vendor = all.map((r) => poInfo(r.po, r).vendor || r.vendor_name || '').find(Boolean) || '';
+        return { type: summary ? 'summary' : 'single', pos: [...new Set(all.map((r) => String(r.po || '').trim()).filter(Boolean))], vendor: String(vendor).slice(0, 120), amounts: [...new Set(amounts.filter((v) => v != null))] };
+      };
       return summaryRows(waiting, (row) => row.srvName, 'For Accounts').filter((row) => {
         const key = norm(row.file.replace(/\.pdf$/i, ''));
         if (seen.has(key)) return false;
         seen.add(key); return true;
-      }).map((row) => ({ name: row.file, po: row.po, ref: row.no }));
+      }).map((row) => ({ name: row.file, po: row.po, ref: row.no, match: matchOf(row.file) }));
     },
     started: kind === 'inv' ? setStart : null,
     saved: kind === 'srv' ? () => {
@@ -6835,6 +6851,31 @@ window.ibaOffice3DSetZoom = (value) => { zoom = Math.max(0, Math.min(1, Number(v
 // 18.0.0 patch 155: a short summary for the phone "My office" card (filled once the office has been opened)
 function summary() { return { at: loadedAt || 0, open: !root.hidden, cabs: CABS.map((c, i) => ({ id: c.id, title: c.title, n: (cabN && cabN[i]) || 0 })), bots: BOTS.map((b) => ({ name: b.name, status: b.status || b.role })) }; }
 // 18.0.0 patch 163: what the info robot search window (js/iba-office-info.js) reads: the same saved copy, no new reads
+// p448 (martin): what the new office menu (js/iba-office-hud.js) needs to know about this person.
+// Every button is decided per account: Tasks + IBA Information for everyone, the rest by Super Admin / Skill access.
+function hudSkill(id) { try { const a = window.ibaSkillAccess; const d = a && a.decide ? a.decide(id) : null; return d === true || d === false ? d : null; } catch (_) { return null; } }
+window.ibaOfficeHudApi = {
+  guest: () => GUEST, isSuper: () => isSuperNow() && !GUEST, myRoom: () => mySetupRoom(),
+  locked: () => !isSuperNow() && !!deptOnly(),
+  can: (what) => { const sup = isSuperNow() && !GUEST;
+    if (what === 'iris') return irisMine();
+    if (what === 'reports') return reportAllowed();
+    if (what === 'build' || what === 'refresh' || what === 'bots') return sup;
+    return true; },
+  me: () => { const p = staff.find((q) => q.me) || {}; let pos = p.pos || ''; try { pos = pos || String((typeof currentApprover !== 'undefined' && currentApprover && currentApprover.Position) || ''); } catch (_) {}
+    return { name: meName(), pos, face: faceUrl('@me') || '' }; },
+  taskCount: () => GUEST ? ((myWork?.tasks?.length || 0) + (myWork?.jobs?.length || 0)) : (byAtt[norm(meName())] || []).length,
+  // Team (everyone): the people of my room + everyone online now in the office (from the chat presence already watched)
+  team: () => { const id = mySetupRoom(), row = (p) => ({ key: p.key, name: p.full || p.name, pos: p.pos || '', me: !!p.me, visitor: !!p.visitor, online: isOnline(p), room: p.room || '' });
+    const mine = id ? staff.filter((p) => p.room === id).map(row) : [];
+    const seen = new Set(mine.map((p) => String(p.key)));
+    const others = staff.filter((p) => !p.me && !seen.has(String(p.key)) && online && isOnline(p)).map(row);
+    others.forEach((p) => { p.roomName = FIXED_ROOM_NAMES[p.room] || (cfg && cfg.names && cfg.names[p.room]) || BASE_NAMES[p.room] || ''; });
+    return { mine, online: others }; },
+  chat: (key) => { const p = staff.find((q) => q.key != null && String(q.key) === String(key)); if (p && !p.me) ocOpen(p); },
+  roomName: () => { const id = mySetupRoom(); if (!id) return ''; return FIXED_ROOM_NAMES[id] || (cfg && cfg.names && cfg.names[id]) || BASE_NAMES[id] || id; },
+  log
+};
 window.ibaOfficeData = { officePoCard, irisOrb, guestInformationRows, rows: () => rows, jobs: () => jobRows, searchReceptionRecords, poInfo, dateOf, me: meName, log, money, openRecords: (po) => openRecords(po) };
 // p402 (martin): bots can be sent to the private home (Home menu in the Loft). A bot at home sleeps and does NO work:
 // Rina no collecting, Sami no sorting / set checks, Rafi no print-queue scan, Ana no background refresh = no database

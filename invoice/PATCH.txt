@@ -1,7 +1,62 @@
+18.0.0 patch 450 - 13-Dec-2026
+1. SRV scans: choose how they are named, per batch (martin). The Sami · SRV Releases review window has "Name the scans by":
+   - OCR, any order (patch 449): the print helper reads page 1 of each scan.
+   - List order (backup, as before): scan exactly in the order of the list; OCR is not used.
+   The choice is saved with the list (change it any time before Start) and the last choice is remembered on this PC. Default: OCR.
+Files: index.html, js/iba-scan-batches.js, PATCH.txt.
+
+18.0.0 patch 449 - 13-Dec-2026
+1. SRV scans in any order (martin). The print helper reads page 1 of each new scan in 05 - SRV with Windows' own OCR (built into Windows, nothing installed, nothing uploaded, no Firebase reads) and gives each scan its name from the list:
+   - single SRV (Stock Receipt Voucher): the P.O. Number; the amount (Sub Total / Amount to be paid) and vendor are checked too.
+   - combined summary (Payment Summary, SUMMARY FOR <vendor>): the POs of the summary note, the vendor and the total.
+   Pages 2 and 3 (report, PO with the CEO's note) are not read; the whole PDF is renamed and moved as one file, as before.
+   If a page cannot be read: when every other scan agrees with the list order, the list order is used (as before); one scan left = the one name left; otherwise nothing is moved and Sami says which scan could not be read (rescan it clearly, or scan in list order).
+   Tested on 20 real SRVs from DC Files\SRV in mixed order: 20 of 20 named correctly (about 0.3 s per scan).
+   The rest is unchanged: count match, 90 s quiet, all-or-nothing move to DC Files\SRV, With Accounts when the SRV PDF is found.
+   Print helper (D:\IBA OFFICE\print-helper, outside this project): iba-scan-batch.ps1 and iba-print-helper.ps1 updated to 18.0.0-p449 (backups *.before-p449). Run "Install print helper.bat" once so the helper restarts with the new version. An older helper ignores the new details and keeps using the list order.
+   Note: an SRV list saved before this patch must be discarded and reviewed again once.
+Files: index.html, js/iba-office.js, js/iba-office-boot.js, js/iba-scan-batches.js, js/iba-iris-brain.js, PATCH.txt (+ print helper files above).
+
+18.0.0 patch 448 - 13-Dec-2026
+1. New AI Office menu (martin, picture: D:\IBA OFFICE\sample ai office\new-menu-mockup.png). On a PC in the 3D office:
+   - Round mini map, top left: the rooms of the floor you are looking at, your room in orange, you as a white dot, others as small dots; it turns with the camera (N = north). Click a room to look at it (not for staff locked to their own office).
+   - View switch, top centre: Overview · My office · Build. Each button shows only when the account may use it (Overview hidden for staff locked to their office, Build for the Super Admin).
+   - Top right: time of day, full screen (hides the menu; the ☰ in the command bar brings it back), Close.
+   - Dock, bottom centre: Tasks (with the count) · IBA Info · IRIS · Reports · Team · Log · Settings. Tasks, IBA Info, Team, Log and Settings are for everyone; IRIS for the Super Admin; Reports for whoever may make PO / Vendor reports (Skill access "Office: PO / Vendor report").
+   - Tasks opens the side panel with the profile card on top (same tasks and buttons as before). Log = the office log. Settings = the office settings, with "New menu" to go back to the old menu on this PC.
+   - Team (everyone): the people of your room and everyone online now in the office, with a Find box and a Chat button, so staff locked to their own office can still chat with anyone.
+   - Reports: PO report and Vendor report (fills the command bar). Department reports come next.
+   Phones and touch screens keep the current menu.
+2. Staff: typing a search in the command bar now opens IBA Information (Invoice / Material) with what they typed, instead of filtering their own task list.
+3. Refresh (Settings) works once a minute. Note: Refresh never re-downloads the whole invoice list; it reads only the POs that changed (staff: nothing from Firebase).
+No new Firebase reads.
+Files: index.html, js/iba-office-boot.js, js/iba-office.js, js/iba-office-real.js, js/iba-office-hud.js (new), PATCH.txt.
+
+18.0.0 patch 447 - 13-Dec-2026
+1. Share the INV / SRV PDF on WhatsApp (martin): the PDF viewer (used by IBA information in the AI Office, IRIS and Invoice Records) has a green WhatsApp button next to Print. It sends the PDF file itself, named like "INV - PO 12345 - GH-2026-0184.pdf". On a PC (Chrome/Edge) and on phones the Share window opens with the PDF attached: pick WhatsApp, then the person. Where the browser cannot share files, the PDF is saved to Downloads and WhatsApp opens: pick the person and attach it (drag it in). Nothing is sent until you press Send in WhatsApp.
+Files: index.html, js/iba-1800-pdfpanel.js, PATCH.txt.
+
+18.0.0 patch 446 - 13-Dec-2026
+1. Daily PO Pull-out now marks the POs Inactive (martin): the list printed, but every PO stayed Active ("Printed, but not marked Inactive: ... PERMISSION_DENIED"). The daily write also saved an extra field (DailyPullOutBatch) that the Progress-PO rules do not allow, so the whole save was refused. It now writes only Status = Inactive and DateReleased, the same as the manual pull-out list. A list still pending (e.g. 12-Dec-2026: 52992, 65486) is finished by itself the next time Sami runs, without printing again.
+Files: index.html, js/iba-1705-release.js, PATCH.txt.
+
+18.0.0 patch 445 - 13-Dec-2026
+1. New status RE-IPC (martin): an invoice on your Under Review desk that still needs its IPC certificate goes back to Reception without Rina. Set its status to RE-IPC and pick the Attention yourself (e.g. Hafiz). That person gets it in Active Task with two new buttons:
+   - Cert Received: the invoice goes straight back to Under Review on Irwin's desk, ready to confirm and scan (no Rina collection).
+   - Waiting Invoice: the invoice stays in their tasks as Waiting Invoice. When the invoice arrives they press Invoice Received and it goes back to Under Review on Irwin's desk.
+   Same invoice record the whole way (nothing is created twice) and every step is written in its history. The Process button is still there for anything else. If the invoice was already changed by someone else, the button says so and changes nothing. For IPC is not changed: it still goes to the site QS as before.
+   RE-IPC is in the status list of Invoice Entry, Batch Entry and Process (Active Task), and in the Invoice Records status filters.
+Files: index.html, app.js, js/app-active-tasks.js, PATCH.txt.
+
+18.0.0 patch 444 - 13-Dec-2026
+1. Rina (Reception -> Under Review), safety check (martin: an IPC Application record ended up Under Review): Rina's list of Reception entries can be a saved copy a few minutes old. Before she collects an entry she now reads the live entry again and only collects it if it is still an Invoice entry with status New Entry. An entry that Reception changed to IPC Application or IPC Processed (or that moved on to another status) is left at Reception, and Rina says which ones she left and why. The normal flow is unchanged: IPC Application -> QS certificate -> Reception changes it to IPC Processed (waiting for the invoice) or straight to Invoice New Entry -> Rina collects only then.
+Files: index.html, js/iba-office.js, js/iba-office-boot.js, PATCH.txt.
+
 18.0.0 patch 443 - 13-Dec-2026
 1. AI Office, sitting (martin: "legs eaten by the cushions"): every chair and sofa now fits the person sitting on it. The hips sit on the real cushion top (measured on the furniture), the back rests on the backrest, the knees come just past the front edge and the shins hang in front of the sofa base, so legs no longer go inside the cushions. Before, office staff sat at one fixed height (56 cm) on every seat, and low sofas (like the sand sofa) were not measured at all.
 2. Furniture that loads a little later (the downloaded models from Build) is measured again when it arrives, and anyone already sitting on it is seated again on the real model.
 3. AI Office, Build (martin): carpets and rugs added in the office (Persian carpet, Rug 1-4, Round rug 1-3) were hidden under the floor or flickered. They are only a few millimetres thin and were placed at floor level, under the floor's top surface. They now lie just on top of the floor and always show over it.
+4. AI Office (martin: the sand sofa got too low in patch 442): the sand sofa is a normal sofa height again, back about 85 cm (it was 57 cm). Its length stays: about 3.15 m added from Build, 2.7 m in the IRWIN office (as long as fits between the door and the side wall, moved slightly to stay clear of both).
 Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, PATCH.txt.
 
 18.0.0 patch 442 - 13-Dec-2026

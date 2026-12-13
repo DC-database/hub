@@ -372,6 +372,9 @@ const WD_ACTIVE_EXACT_INVOICE_STATUS_MAP = {
     'pending': 'Pending',
     'unresolved': 'Unresolved',
     'ipc application': 'IPC Application',
+    // 18.0.0 patch 445: RE-IPC (back to Reception for the certificate) and its Waiting Invoice step
+    're ipc': 'RE-IPC',
+    'waiting invoice': 'Waiting Invoice',
     'report': 'Report',
     // 12.5.0: For Approval is a live personal approval queue.
     // It must be collected from invoice_tasks_by_user, shown in My Active Tasks,
@@ -945,6 +948,13 @@ function renderWorkdeskActiveTaskTable(tasks) {
                 actionsHTML += `<button class="srv-done-btn wd-row-action wd-action-srv" data-key="${wdUiEscape(task.key)}">SRV Done</button>`;
                 if (window.ibaEsnFlow) actionsHTML += window.ibaEsnFlow.approvalBtnHtml(task);
                 actionsHTML += `<button class="modify-btn wd-row-action wd-action-process" data-key="${wdUiEscape(task.key)}">Process</button>`;
+            } else if ((task.remarks === 'RE-IPC' || task.remarks === 'Waiting Invoice') && task.source === 'invoice') {
+                // 18.0.0 patch 445 (martin): RE-IPC = certificate / invoice follow-up at Reception, back to Irwin's Under Review
+                const k = wdUiEscape(task.key);
+                actionsHTML += task.remarks === 'RE-IPC'
+                    ? `<button class="ipc-step-btn wd-row-action wd-action-srv" data-step="cert" data-key="${k}">Cert Received</button><button class="ipc-step-btn wd-row-action wd-action-process" data-step="wait" data-key="${k}">Waiting Invoice</button>`
+                    : `<button class="ipc-step-btn wd-row-action wd-action-srv" data-step="inv" data-key="${k}">Invoice Received</button>`;
+                actionsHTML += `<button class="modify-btn wd-row-action wd-action-process" data-key="${k}">Process</button>`;
             } else {
                 actionsHTML = `<button class="modify-btn wd-row-action wd-action-process" data-key="${wdUiEscape(task.key)}">Process</button>`;
             }
