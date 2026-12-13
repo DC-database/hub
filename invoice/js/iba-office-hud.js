@@ -151,6 +151,8 @@ const CSS = `
 @media (min-width:1301px){#iba-office.iba-hud.hud-drawer-on :is(.hud-ctl,.hud-more){left:max(50%,1000px)}}
 #iba-office.iba-hud .hud-me .thought button.inv{background:#ffe7a8;color:#5a3d00}
 #iba-office.iba-hud .hud-me .thought button.inv:hover{background:#ffd978}
+#iba-office.iba-hud .hud-me .thought button.newinv{background:#2f9e6b;color:#fff}
+#iba-office.iba-hud .hud-me .thought button.newinv:hover{background:#38b77c}
 #iba-office.iba-hud .hud-me .thought button{transition:transform .2s,opacity .2s}
 #iba-office.iba-hud .hud-me.ringon .thought button:not([data-away]){opacity:0;pointer-events:none;transform:scale(.4)}
 #iba-office.iba-hud .hud-me .ring{position:absolute;left:128px;bottom:176px;width:0;height:0}
@@ -398,7 +400,8 @@ function paintBubbles(tasks, prints, bots) {
   const inv = safe(() => !!A()?.invoiceTasksOk?.(), false), invN = inv ? (safe(() => A()?.taskCount(), 0) || 0) : 0;
   const key = JSON.stringify([tabs, n, panel === 'tasks' ? curTab() : '', !!root()?.querySelector('[data-act="away"]'), inv, invN, !!els.ring?.classList.contains('open')]);
   if (els.thought.dataset.k === key) return; els.thought.dataset.k = key;
-  els.thought.innerHTML = (inv ? `<button type="button" class="inv" data-inv title="My invoice tasks" aria-label="My invoice tasks"><i class="fa-solid fa-file-invoice" aria-hidden="true"></i><b>${invN ? esc(invN > 99 ? '99+' : invN) : ''}</b></button>` : '') + tabs.map(([t, label]) => `<button type="button" data-tab="${esc(t)}" class="${panel === 'tasks' && curTab() === t ? 'on' : ''}" title="${esc(label)}" aria-label="${esc(label)}"><i class="fa-solid ${TAB_ICON[t] || 'fa-circle'}" aria-hidden="true"></i><b>${n[t] ? esc(n[t] > 99 ? '99+' : n[t]) : ''}</b></button>`).join('')
+  els.thought.innerHTML = (inv ? `<button type="button" class="inv" data-inv title="My invoice tasks" aria-label="My invoice tasks"><i class="fa-solid fa-file-invoice" aria-hidden="true"></i><b>${invN ? esc(invN > 99 ? '99+' : invN) : ''}</b></button>` : '') +
+    (inv && A()?.newEntry ? '<button type="button" class="newinv" data-newinv title="New invoice entry" aria-label="New invoice entry"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>' : '') + tabs.map(([t, label]) => `<button type="button" data-tab="${esc(t)}" class="${panel === 'tasks' && curTab() === t ? 'on' : ''}" title="${esc(label)}" aria-label="${esc(label)}"><i class="fa-solid ${TAB_ICON[t] || 'fa-circle'}" aria-hidden="true"></i><b>${n[t] ? esc(n[t] > 99 ? '99+' : n[t]) : ''}</b></button>`).join('')
     + (root()?.querySelector('[data-act="away"]') ? `<button type="button" data-away class="${els.ring?.classList.contains('open') ? 'on' : ''}" title="Character actions" aria-label="Character actions"><i class="fa-solid ${els.ring?.classList.contains('open') ? 'fa-xmark' : 'fa-person-running'}" aria-hidden="true"></i></button>` : '');
 }
 function tileClick(k) {
@@ -600,7 +603,7 @@ function mount() {
     els.tiles = els.me.querySelector('.tiles'); els.thought = els.me.querySelector('.thought');
     els.who.addEventListener('click', () => realBtn('Find me')?.click()); // p459 (martin): click your avatar = Find me
     els.tiles.addEventListener('click', (e) => { const t = e.target.closest('[data-tile]'); if (t) tileClick(t.dataset.tile); });
-    els.thought.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-away')) ring(!els.ring.classList.contains('open')); else if (b.hasAttribute('data-inv')) { ring(false); setPanel(''); A()?.openInvoiceTasks?.(); } else { ring(false); openTab(b.dataset.tab); } });
+    els.thought.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-away')) ring(!els.ring.classList.contains('open')); else if (b.hasAttribute('data-inv')) { ring(false); setPanel(''); A()?.openInvoiceTasks?.(); } else if (b.hasAttribute('data-newinv')) { ring(false); setPanel(''); A()?.newEntry?.({}); } else { ring(false); openTab(b.dataset.tab); } });
     els.ring = el('div', 'ring'); els.ring.setAttribute('role', 'group'); els.ring.setAttribute('aria-label', 'Character actions'); els.ringName = el('div', 'ringname');
     els.me.append(els.ring, els.ringName);
     els.desk = ib('fa-computer', 'My Desk', () => click('[data-act="mydesk"]'));

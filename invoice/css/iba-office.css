@@ -1278,3 +1278,28 @@ dialog.iba-off-invedit{width:min(640px,calc(100% - 24px))}
 .iba-invtask-results button.is-ticked .iba-invtask-tick{background:#3FB8C8;border-color:#3FB8C8}
 @media(prefers-reduced-motion:reduce){.iba-invtask-tick{transition:none}}
 .iba-invtask-tickgo{margin-left:8px;padding:5px 12px;border-radius:8px;border:0;background:#3FB8C8;color:#05201c;font-weight:800;cursor:pointer}
+/* p462 (martin): New invoice entry pop-up (light dim, no blur) */
+#iba-office-newentry{width:min(520px,calc(100vw - 26px));padding:16px 18px;color:#edfaff;background:#081723f2;border:1px solid #4b9cab;border-radius:16px;animation:ibaNeIn .22s ease-out}
+#iba-office-newentry::backdrop{background:#02111b55}
+@keyframes ibaNeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+#iba-office-newentry header{display:flex;align-items:center;justify-content:space-between}
+#iba-office-newentry h2{margin:0;font-size:1.15rem}
+#iba-office-newentry h2 i{color:#5fd39a;margin-right:6px}
+#iba-office-newentry .ne-help{margin:4px 0 10px;font-size:12px;opacity:.72}
+#iba-office-newentry label{display:block;flex:1;font-size:12px;color:#b9d3dd;margin:6px 0 0}
+#iba-office-newentry .ne-row{display:flex;gap:10px}
+#iba-office-newentry input,#iba-office-newentry select{display:block;width:100%;margin-top:3px;color:#effbff;background:#0d2535;border:1px solid #365e6e;border-radius:8px;padding:8px 10px;font:inherit;font-size:14px;box-sizing:border-box}
+#iba-office-newentry input:focus,#iba-office-newentry select:focus{outline:none;border-color:#6de9fa}
+#iba-office-newentry input.is-bad{border-color:#e0533d}
+#iba-office-newentry .ne-inv{display:flex;gap:4px;align-items:stretch}
+#iba-office-newentry .ne-inv input{flex:1}
+#iba-office-newentry [data-q]{flex:0 0 36px;margin-top:3px;border:0;border-radius:8px;background:#00748c;color:#fff;font-weight:800;cursor:pointer}
+#iba-office-newentry .ne-vendor{margin:6px 0 0;font-size:12.5px;color:#9fe3c0;min-height:1em}
+#iba-office-newentry .ne-vendor.is-bad,#iba-office-newentry .ne-msg.is-bad{color:#ffb4a6}
+#iba-office-newentry .ne-msg{margin:10px 0 0;font-size:12.5px;min-height:1em}
+#iba-office-newentry footer{display:flex;gap:8px;margin-top:10px}
+#iba-office-newentry footer button,#iba-office-newentry header button{color:#effbff;background:#0d2535;border:1px solid #365e6e;border-radius:8px;padding:8px 14px;cursor:pointer;font:inherit}
+#iba-office-newentry .ne-save{background:#2f9e6b;border-color:#2f9e6b;font-weight:600}
+#iba-office-newentry .ne-save:disabled{opacity:.6}
+.iba-ne-offer{margin-left:6px}
+.iba-invtask-newentry b i{margin-right:4px}

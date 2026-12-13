@@ -2703,6 +2703,18 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
         orb?.set('idle');
         const else_ = rows.filter(r => String(r.po) === raw.trim() || norm(r.invNumber) === term).slice(0, 4);
         const where = else_.length ? 'It is not in your tabs now. ' + else_.map(r => 'PO ' + r.po + ((r.invNumber || r.invEntryID) ? ' · ' + (r.invNumber || r.invEntryID) : '') + ' is ' + (r.status || 'no status') + (r.attention ? ' with ' + r.attention : '')).join('; ') + '. ' : 'It is not in your tabs. ';
+        if (!else_.length) { // p462 (martin): not found at all -> it may have been handed over by hand: offer a new entry (or the IRIS search)
+          const t = raw.trim(), asPo = nePoRow(nePo(t)) ? nePo(t) : '';
+          say.textContent = 'I can’t find "' + t + '" in your invoices. Was it handed to you directly?';
+          const add = document.createElement('button'); add.type = 'button'; add.className = 'iba-invtask-fold iba-invtask-newentry'; add.style.setProperty('--fold', '#2f9e6b');
+          add.innerHTML = '<b><i class="fa-solid fa-file-circle-plus"></i> Add new entry</b><small>' + (asPo ? 'PO ' + esc(asPo) : 'Invoice no. ' + esc(t)) + '</small>';
+          add.addEventListener('click', () => { dialog.close(); openNewEntry(asPo ? { po: asPo } : { inv: t }); });
+          const ask = document.createElement('button'); ask.type = 'button'; ask.className = 'iba-invtask-fold'; ask.style.setProperty('--fold', '#3880a4');
+          ask.innerHTML = '<b>Search in IRIS</b><small>all records</small>';
+          ask.addEventListener('click', () => { const back = { tab: backTab, term: t }; dialog.close(); try { irisAsk(irisLookup(t) || t); irisBackToTasks(back); } catch (e) { log('IRIS: ' + esc(e.message || e)); } });
+          foundBox.append(add, ask); add.focus();
+          return;
+        }
         // p321/p323 (martin): not in a tab -> the AI Office IRIS workspace looks it up (not the Invoice System panel)
         say.textContent = where + 'Opening it in IRIS…'; orb?.set('think');
         setTimeout(() => {
@@ -3374,9 +3386,10 @@ async function showIrisInvoiceSearch(phrase, workspace, dialog) {
 function answerOfficeQuestion(question, answer, dialog) {
   answer.replaceChildren();
   if (UNDER_REVIEW_CMD.test(String(question || '').trim()) && !GUEST && isSuperNow()) { dialog.close(); openUnderReview(); return; } // p307
+  { const ne = String(question || '').trim().match(NEW_ENTRY_CMD); if (ne && !GUEST && isSuperNow()) { dialog.close(); openNewEntry({ po: ne[1] || '' }); return; } } // p462
   { const cm = String(question || '').trim().match(COPY_INV) || String(question || '').trim().match(COPY_INV_ANY); // p306: copy the invoice no. here too
     if (cm && !GUEST && isSuperNow()) return (async () => { answer.textContent = 'Looking up PO ' + cm[1] + '…'; const r = await invNosFor(cm[1]);
-      if (!r.list.length) { answer.textContent = 'No invoice no. found for PO ' + cm[1] + ' (Reception or invoices).'; return; }
+      if (!r.list.length) { answer.textContent = 'No invoice no. found for PO ' + cm[1] + ' (Reception or invoices). '; neOffer(answer, { po: cm[1] }, dialog); return; }
       copyText(r.list[0].no); answer.innerHTML = invNosHtml(r) + ` <button type="button" class="iba-off-sm" data-copytext="${esc(r.list[0].no)}">Copy again</button>`;
       answer.querySelectorAll('[data-copytext]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); copyText(b.getAttribute('data-copytext'), b); }));
       try { log(invNosHtml(r)); } catch (_) {} })(); }
@@ -4503,12 +4516,138 @@ async function copyInvNo(po) {
 }
 // p307 (martin): "under review" opens the Under Review invoices (Rina's set); each row has Open = the invoice in
 // Invoice Entry (fill in details, Update), "Back to Office" returns
+const NEW_ENTRY_CMD = /^(?:new|add)\s+(?:invoice\s+)?entry(?:\s+(?:for\s+)?(?:po\s*)?([A-Z0-9_-]+))?[.!?]*$/i; // p462: "new entry 4471"
 const UNDER_REVIEW_CMD = /^(?:(?:open|show(?:\s+me)?|my|review)\s+)*(?:the\s+)?(?:under\s*review|ur)(?:\s+(?:set|invoices?|tray))?[.!?]*$/i;
 async function openUnderReview() {
   if (!isSuperNow() || GUEST) { log('Under Review is Irwin’s desk.'); return; }
   if (!rows.length) await loadData(true);
   if (!setRows().length) { log(runWaiting().length ? `Nothing new in Under Review. ${runWaiting().length} already started (see Rina’s card).` : 'Nothing in Under Review right now.'); return; }
   await openTray();
+}
+// p462 (martin): New invoice entry inside the AI Office - for an invoice / SRV handed over by hand (not through Reception).
+// The pop-up only collects the fields; saving fills the real Invoice Entry form behind the office and presses its own Add,
+// so every Invoice Entry rule (Entry ID, invoice name, duplicate check, history, task list) stays the same.
+let newEntryBusy = false;
+const NE_WAIT = (ms) => new Promise((r) => setTimeout(r, ms));
+function neToday() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function nePo(v) { return String(v == null ? '' : v).trim().toUpperCase().replace(/^PO[\s#:-]*/i, ''); }
+function neNo(v) { const n = String(v == null ? '' : v); try { if (window.ibaReception?.normNo) return window.ibaReception.normNo(n); } catch (_) {} return n.trim().toLowerCase(); }
+function nePoRow(po) { const all = G('allPOData'); return (all && po && all[po]) || null; }
+function openNewEntry(opts = {}) {
+  if (!isSuperNow() || GUEST || root.hidden) return;
+  document.getElementById('iba-office-newentry')?.remove();
+  const statuses = [...(document.querySelectorAll('#im-status option') || [])].map((o) => o.value).filter(Boolean);
+  if (!statuses.length) statuses.push('Under Review');
+  let people = []; try { const f = G('ibaAllAttentionNames'); people = (typeof f === 'function' ? f() : []) || []; } catch (_) {}
+  const dialog = document.createElement('dialog'); dialog.id = 'iba-office-newentry';
+  dialog.innerHTML = '<header><h2><i class="fa-solid fa-file-circle-plus"></i> New invoice entry</h2><button type="button" data-close aria-label="Close">×</button></header>' +
+    '<p class="ne-help">For an invoice or SRV handed to you directly. Saves the same way as Invoice Entry.</p>' +
+    '<form autocomplete="off"><div class="ne-row"><label>PO<input name="po" required></label><label>Invoice date<input name="date" type="date" required></label></div>' +
+    '<p class="ne-vendor"></p>' +
+    '<label>Invoice no.<span class="ne-inv"><input name="inv" required><button type="button" data-q="i" title="I = IPC (next IPC number for this PO)">I</button><button type="button" data-q="f" title="F = Final (adds .Final to the IPC)">F</button><button type="button" data-q="5" title="5 = Five (puts the PO in front)">5</button></span></label>' +
+    '<div class="ne-row"><label>Value (invoice amount)<input name="val" inputmode="decimal" placeholder="0.00" required></label><label>Amt Paid (amount to pay)<input name="paid" inputmode="decimal" placeholder="0.00"></label></div>' +
+    '<div class="ne-row"><label>Status<select name="status">' + statuses.map((s) => '<option' + (s === 'Under Review' ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select></label>' +
+    '<label>Attention<input name="att" list="iba-ne-people" placeholder="Usual person for the status"></label></div>' +
+    '<datalist id="iba-ne-people">' + people.map((p) => '<option value="' + esc(p.value) + '">' + esc(p.position || '') + '</option>').join('') + '</datalist>' +
+    '<label>Details<input name="details" placeholder="Optional"></label>' +
+    '<p class="ne-msg" role="status"></p><footer><button type="submit" class="ne-save">Save</button><button type="button" data-close>Cancel (Esc)</button></footer></form>';
+  const f = dialog.querySelector('form'), F = (n) => f.elements[n], msg = dialog.querySelector('.ne-msg'), vendor = dialog.querySelector('.ne-vendor');
+  const note = (t, bad) => { msg.textContent = t || ''; msg.classList.toggle('is-bad', !!bad); };
+  let paidTouched = false;
+  F('date').value = neToday();
+  F('po').value = nePo(opts.po || ''); F('inv').value = String(opts.inv || '').trim();
+  function showVendor() {
+    const po = nePo(F('po').value), p = nePoRow(po);
+    F('po').classList.remove('is-bad');
+    if (!po) { vendor.textContent = ''; return; }
+    const info = poInfo(po);
+    vendor.textContent = p ? (info.vendor || 'Vendor not on the PO') + (info.site ? ' · Site ' + info.site : '') : 'PO ' + po + ' is not in the PO list yet. Add it in Invoice Entry first.';
+    vendor.classList.toggle('is-bad', !p);
+  }
+  function needPo() { const po = nePo(F('po').value); if (po) return po; F('po').classList.add('is-bad'); F('po').placeholder = 'Type the PO first'; F('po').focus(); return ''; }
+  F('po').addEventListener('input', showVendor);
+  F('val').addEventListener('input', () => { if (!paidTouched) F('paid').value = F('val').value; });
+  F('paid').addEventListener('input', () => { paidTouched = true; });
+  dialog.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', async () => {
+    const inv = F('inv'), v = inv.value.trim(), q = b.dataset.q;
+    if (q === 'f') {
+      if (/\.Final$/i.test(v)) { inv.focus(); return; }
+      if (/\.IPC\/\d+$/i.test(v)) inv.value = v + '.Final'; else note('F works on an IPC number such as 12345.IPC/05. Press I first.', true);
+      inv.focus(); return;
+    }
+    const po = needPo(); if (!po) return;
+    if (q === '5') { if (!v.startsWith(po + '.')) inv.value = po + '.' + v; inv.focus(); return; }
+    let count = 0; // I: same count as Invoice Entry (invoices already on this PO + 1)
+    try { const fresh = G('imReadPOInvoicesFresh'); const bucket = typeof fresh === 'function' ? await fresh(po) : null; const all = G('allInvoiceData');
+      count = Object.keys(bucket || (all && all[po]) || {}).length; } catch (_) {}
+    inv.value = po + '.IPC/' + String(count + 1).padStart(2, '0'); inv.focus();
+  }));
+  dialog.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => { if (!newEntryBusy) dialog.close(); }));
+  dialog.addEventListener('cancel', (e) => { if (newEntryBusy) e.preventDefault(); });
+  dialog.addEventListener('close', () => dialog.remove());
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault(); if (newEntryBusy) return;
+    const d = { po: nePo(F('po').value), inv: F('inv').value.trim(), val: F('val').value.trim(), paid: F('paid').value.trim(), date: F('date').value, status: F('status').value, att: F('att').value.trim(), details: F('details').value.trim() };
+    const money = (v) => !v || /^-?[\d,]*\.?\d*$/.test(v.replace(/\s/g, ''));
+    if (!d.po) { needPo(); return; }
+    if (!nePoRow(d.po)) { note('PO ' + d.po + ' is not in the PO list yet. Add it in Invoice Entry first.', true); return; }
+    if (!d.inv || !d.val || !d.date) { note('Please fill in Invoice no., Value and Invoice date.', true); return; }
+    if (!money(d.val) || !money(d.paid)) { note('Value and Amt Paid must be numbers.', true); return; }
+    if (d.att && people.length && !people.some((p) => norm(p.value) === norm(d.att))) { note('Attention "' + d.att + '" is not a person in the list. Pick one from the list.', true); return; }
+    const save = dialog.querySelector('.ne-save'); newEntryBusy = true; save.disabled = true; save.textContent = 'Saving…'; note('Checking PO ' + d.po + '…');
+    try { const r = await saveNewEntry(d, note); if (r === 'saved') dialog.close(); }
+    catch (err) { note('Not saved: ' + ((err && err.message) || err), true); }
+    finally { newEntryBusy = false; save.disabled = false; save.textContent = 'Save'; }
+  });
+  dialog.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
+  root.append(dialog); dialog.showModal(); showVendor();
+  (F('po').value ? (F('inv').value ? F('val') : F('inv')) : F('po')).focus();
+}
+function neOffer(host, o, dlg) { // p462: "Add new entry" button under an IRIS answer that found no invoice
+  if (!isSuperNow() || GUEST || !host) return;
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'iba-off-sm iba-ne-offer'; b.innerHTML = '<i class="fa-solid fa-file-circle-plus"></i> Add new entry';
+  b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); try { dlg?.close?.(); } catch (_) {} openNewEntry(o); });
+  host.append(b);
+}
+async function saveNewEntry(d, note) {
+  const fresh = G('imReadPOInvoicesFresh');
+  const bucket = (typeof fresh === 'function' ? await fresh(d.po) : null) || (G('allInvoiceData') || {})[d.po] || {};
+  const twin = Object.values(bucket).find((i) => i && neNo(i.invNumber) && neNo(i.invNumber) === neNo(d.inv));
+  if (twin) { note('Invoice no. ' + d.inv + ' is already on PO ' + d.po + ' (' + (twin.invEntryID || '') + ', ' + (twin.status || 'no status') + '). Not saved.', true); return 'dup'; }
+  note('Saving PO ' + d.po + ' · ' + d.inv + '…');
+  const setF = (id, v) => { const el = document.getElementById(id); if (!el || v == null) return; el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+  if (typeof window.ibaOpenShellPage === 'function') { try { await window.ibaOpenShellPage('im-invoice-entry'); } catch (_) {} }
+  await NE_WAIT(300);
+  const top = document.getElementById('im-po-search-input'); if (top) top.value = d.po;
+  const ps = G('handlePOSearch'); if (typeof ps !== 'function') throw new Error('Invoice Entry is not loaded on this page.');
+  await ps(d.po);
+  for (let i = 0; i < 40 && norm(G('currentPO')) !== norm(d.po); i++) await NE_WAIT(200);
+  if (norm(G('currentPO')) !== norm(d.po)) throw new Error('PO ' + d.po + ' could not be opened in Invoice Entry.');
+  const modal = document.getElementById('im-invoice-entry-modal'), openM = G('openIMInvoiceEntryModal');
+  if (modal && modal.classList.contains('hidden') && typeof openM === 'function') { openM(); await NE_WAIT(350); }
+  if (G('currentlyEditingInvoiceKey')) { const rf = G('resetInvoiceForm'); if (typeof rf === 'function') rf(); await NE_WAIT(300); }
+  window.importedJobHistory = null;
+  setF('im-inv-no', d.inv); setF('im-inv-value', d.val.replace(/[,\s]/g, '')); setF('im-amount-paid', (d.paid || d.val).replace(/[,\s]/g, ''));
+  setF('im-invoice-date', d.date);
+  if (typeof window.imApplyQuickStatus === 'function') window.imApplyQuickStatus(d.status); else setF('im-status', d.status);
+  await NE_WAIT(700); // the status picks its usual Attention first
+  if (d.att && typeof window.ibaWriteAttention === 'function') { window.ibaWriteAttention(d.att); try { window.ibaAttentionPicker?.paintBox?.(); } catch (_) {} }
+  if (d.details) setF('im-details', d.details);
+  const before = new Set(Object.keys((G('allInvoiceData') || {})[d.po] || {}));
+  const add = G('handleAddInvoice'); if (typeof add !== 'function') throw new Error('Invoice Entry Add is not loaded on this page.');
+  const done = await Promise.race([Promise.resolve(add()).then(() => 'ok'), NE_WAIT(20000).then(() => 'slow')]);
+  const after = (G('allInvoiceData') || {})[d.po] || {};
+  const key = Object.keys(after).find((k) => !before.has(k) && neNo(after[k]?.invNumber) === neNo(d.inv));
+  if (key) {
+    const row = after[key];
+    log(`New entry saved: <b>PO ${esc(d.po)}</b> · ${esc(d.inv)} · ${esc(row.invEntryID || '')} · ${esc(row.status || d.status)}${row.attention ? ' · ' + esc(row.attention) : ''}`);
+    irisSay('Saved. PO ' + d.po + ', ' + (row.status || d.status) + '.');
+    return 'saved';
+  }
+  // not saved: Invoice Entry said why (a message box), or is waiting for an answer - show it, never leave him stuck
+  note(done === 'slow' ? 'Invoice Entry is waiting for an answer. Opening it so you can finish there.' : 'Not saved. Invoice Entry is open with your details so you can see why.', true);
+  setTimeout(() => { document.getElementById('iba-office-newentry')?.close(); openInvoiceMonitor(); }, 1800);
+  return 'open';
 }
 async function openInvoiceInApp(po, key) {
   hidePop(); tray = null;
@@ -4611,6 +4750,7 @@ async function command(txt) {
   const printPO = s.match(/^(?:(?:print bot|rafi)[,: ]+)?print (?:po|invoice|inv|srv|lpo)\s+(\S+)[.!?]?$/i);
   if (staffPrint || printPO) { openStaffPrintDesk(printPO?.[1] || ''); return; }
   { const cm = s.match(COPY_INV) || s.match(COPY_INV_ANY); if (cm) { await copyInvNo(cm[1]); return; } }
+  { const ne = s.match(NEW_ENTRY_CMD); if (ne && !GUEST && isSuperNow()) { openNewEntry({ po: ne[1] || '' }); return; } } // p462
   if (UNDER_REVIEW_CMD.test(s)) { await openUnderReview(); return; } // p307
   const receiptTab = invoiceReceiptCommand(s);
   if (invoiceTaskCommand.test(s) || receiptTab) { openMyInvoiceTasks(receiptTab || ''); return; }
@@ -6895,6 +7035,7 @@ window.ibaOfficeHudApi = {
   me: () => { const p = staff.find((q) => q.me) || {}; let pos = p.pos || ''; try { pos = pos || String((typeof currentApprover !== 'undefined' && currentApprover && currentApprover.Position) || ''); } catch (_) {}
     return { name: meName(), pos, face: faceUrl('@me') || '' }; },
   say: (t) => irisSay(t), // p461: IRIS welcome
+  newEntry: (o) => openNewEntry(o || {}), // p462: + New invoice entry bubble above your head
   openInvoiceTasks: () => openMyInvoiceTasks(), // p457: the My invoice tasks bubble above your head
   invoiceTasksOk: () => isSuperNow() && !GUEST,
   taskCount: () => GUEST ? ((myWork?.tasks?.length || 0) + (myWork?.jobs?.length || 0)) : (byAtt[norm(meName())] || []).length,
