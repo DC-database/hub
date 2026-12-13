@@ -6894,6 +6894,7 @@ window.ibaOfficeHudApi = {
     return true; },
   me: () => { const p = staff.find((q) => q.me) || {}; let pos = p.pos || ''; try { pos = pos || String((typeof currentApprover !== 'undefined' && currentApprover && currentApprover.Position) || ''); } catch (_) {}
     return { name: meName(), pos, face: faceUrl('@me') || '' }; },
+  say: (t) => irisSay(t), // p461: IRIS welcome
   openInvoiceTasks: () => openMyInvoiceTasks(), // p457: the My invoice tasks bubble above your head
   invoiceTasksOk: () => isSuperNow() && !GUEST,
   taskCount: () => GUEST ? ((myWork?.tasks?.length || 0) + (myWork?.jobs?.length || 0)) : (byAtt[norm(meName())] || []).length,

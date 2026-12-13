@@ -1,3 +1,8 @@
+18.0.0 patch 461 - 13-Dec-2026
+1. IRIS welcome when you enter the AI Office (martin: "where is the welcome, IRIS welcomes me"; the old menu and the simple polygon people showed while the realistic office loaded). A full-screen IRIS orb says "Welcome back, (first name)." with "Getting your office ready..." and covers the office until the realistic office and the new menu are ready. Then IRIS says it out loud (when her voice is on) and you pick: Enter my office (Enter) or See the whole office (Esc); the orb flies to the top right and the office fades in. If loading takes over 25 s the buttons work anyway. PC with the new menu only; phones unchanged.
+IRIS note: AI Office ("Office menu": welcome line).
+Files: index.html, js/iba-office-boot.js, js/iba-office-hud.js, js/iba-office.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 460 - 13-Dec-2026
 1. My office (focus view): grab and pan work again (martin). Left-drag pans like Overview; the camera's turning point still stays inside your room.
 2. The new office menu loads right away with the 3D files, so on reload the old menu no longer shows first (martin: "on reload it shows the old style"). Your corner picture appears as soon as your avatar has loaded.

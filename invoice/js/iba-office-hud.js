@@ -175,6 +175,24 @@ const CSS = `
 #iba-office.iba-hud.hud-p-log .iba-off-feed li{grid-template-columns:minmax(0,1fr) auto;padding:6px 4px 6px 14px;margin-left:8px;border-left:2px solid rgba(120,202,207,.25);position:relative;color:#dfe8f2}
 #iba-office.iba-hud.hud-p-log .iba-off-feed li::before{content:"";position:absolute;left:-6px;top:10px;width:10px;height:10px;border-radius:50%;background:#3FB8C8}
 #iba-office.iba-hud.hud-p-log .iba-off-feed li time{order:2}
+/* p461 (martin: "where is the welcome, IRIS welcomes me"; the old menu and polygon people showed while the office loaded):
+   a full-screen IRIS welcome covers the office until the realistic office and the new menu are ready */
+#iba-office .hud-welcome{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:radial-gradient(ellipse at 50% 40%,#12303a 0,#0a141c 55%,#05090d 100%);color:#eef2fa;font:600 14px Inter,system-ui,sans-serif;transition:opacity .6s ease}
+#iba-office .hud-welcome.out{opacity:0;pointer-events:none}
+#iba-office .hud-welcome .orb{width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 35% 32%,#e6fdff 0,#7fe3f0 22%,#3FB8C8 48%,#0f4d57 78%);box-shadow:0 0 60px rgba(63,184,200,.55),0 0 140px rgba(63,184,200,.25);animation:hudOrb 2.4s ease-in-out infinite alternate;transition:transform .7s cubic-bezier(.5,0,.2,1)}
+#iba-office .hud-welcome.out .orb{transform:translate(calc(50vw - 120px),calc(-50vh + 60px)) scale(.2)}
+@keyframes hudOrb{to{transform:scale(1.06);box-shadow:0 0 80px rgba(63,184,200,.75),0 0 170px rgba(63,184,200,.35)}}
+#iba-office .hud-welcome h2{margin:6px 0 0;font:800 30px Inter,system-ui,sans-serif;letter-spacing:.01em}
+#iba-office .hud-welcome p{margin:0;color:#9fb3c8;font-weight:500;min-height:20px}
+#iba-office .hud-welcome .bar{width:220px;height:4px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden}
+#iba-office .hud-welcome .bar i{display:block;height:100%;width:40%;background:#3FB8C8;animation:hudLoad 1.2s ease-in-out infinite}
+@keyframes hudLoad{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+#iba-office .hud-welcome .go{display:flex;gap:12px;margin-top:6px}
+#iba-office .hud-welcome .go button{border:0;border-radius:999px;padding:12px 22px;font:800 14px Inter,system-ui,sans-serif;cursor:pointer;background:rgba(255,255,255,.1);color:#eef2fa}
+#iba-office .hud-welcome .go button.main{background:#3FB8C8;color:#05201C}
+#iba-office .hud-welcome .go button:disabled{opacity:.35;cursor:default}
+#iba-office .hud-welcome kbd{font:700 11px Inter,sans-serif;opacity:.7;margin-left:6px}
+@media (prefers-reduced-motion:reduce){#iba-office .hud-welcome,#iba-office .hud-welcome *{animation:none!important;transition:none!important}}
 @media (prefers-reduced-motion:reduce){#iba-office.iba-hud .hud *{transition:none!important;animation:none!important}}
 `;
 
@@ -513,6 +531,46 @@ function guardRefresh(e) {
   refreshAt = Date.now();
 }
 
+// ---------- p461: IRIS welcome on entering the office ----------
+let welcome = null, wasHidden = true;
+function welcomeShow() {
+  const r = root(); if (!r || welcome) return;
+  style();
+  const first = String(safe(() => A()?.me()?.name, '') || '').trim().split(/\s+/)[0] || '';
+  const nice = first ? first.charAt(0).toUpperCase() + first.slice(1).toLowerCase() : '';
+  const w = el('div', 'hud-welcome', `<div class="orb" aria-hidden="true"></div><h2></h2><p>Getting your office ready…</p><div class="bar"><i></i></div>
+    <div class="go"><button type="button" class="main" disabled>Enter my office<kbd>Enter</kbd></button><button type="button" disabled>See the whole office<kbd>Esc</kbd></button></div>`);
+  w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Welcome to the AI Office');
+  w.querySelector('h2').textContent = 'Welcome' + (nice ? ' back, ' + nice : '') + '.';
+  const [mine, all] = w.querySelectorAll('.go button');
+  mine.addEventListener('click', () => welcomeGo('mine')); all.addEventListener('click', () => welcomeGo('all'));
+  welcome = { el: w, ready: false, said: false, t0: performance.now(), key: (e) => {
+    if (!welcome?.ready) { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); } return; }
+    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); welcomeGo('mine'); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); welcomeGo('all'); } } };
+  document.addEventListener('keydown', welcome.key, true);
+  r.appendChild(w);
+}
+function welcomeTick(r) {
+  if (!welcome) return;
+  const ready = r.classList.contains('iba-hud') || (r.classList.contains('iba-real') && !!r.querySelector('.iba-real-zoom') && !fits(r));
+  const late = performance.now() - welcome.t0 > 25000; // never trap anyone: after 25 s the buttons work anyway
+  if ((ready || late) && !welcome.ready) {
+    welcome.ready = true;
+    welcome.el.querySelectorAll('.go button').forEach((b) => { b.disabled = false; });
+    welcome.el.querySelector('p').textContent = 'Your office is ready. Where do you want to go?';
+    welcome.el.querySelector('.bar').hidden = true;
+    welcome.el.querySelector('.go .main')?.focus({ preventScroll: true });
+    if (!welcome.said) { welcome.said = true; try { A()?.say?.(welcome.el.querySelector('h2').textContent + ' Your office is ready.'); } catch (_) {} }
+  }
+}
+function welcomeGo(where) {
+  if (!welcome) return; const w = welcome; welcome = null;
+  document.removeEventListener('keydown', w.key, true);
+  try { if (where === 'mine') { if (!R()?.deptOn?.()) click('[data-act="myroom"]'); } else if (R()?.deptOn?.()) click('[data-act="myroom"]'); } catch (_) {}
+  w.el.classList.add('out'); setTimeout(() => w.el.remove(), 750);
+}
+function welcomeDrop() { if (!welcome) return; document.removeEventListener('keydown', welcome.key, true); welcome.el.remove(); welcome = null; }
+
 // ---------- mount ----------
 function mount() {
   const r = root(); if (!r) return;
@@ -587,6 +645,10 @@ function fits(r) {
 }
 function tick(now) {
   const r = root();
+  if (r) { // p461: the welcome shows each time the office opens (PC, new menu on)
+    if (r.hidden) { if (!wasHidden) welcomeDrop(); wasHidden = true; }
+    else { if (wasHidden && window.innerWidth >= 900 && wanted() && !r.querySelector('.iba-real-touch')) welcomeShow(); wasHidden = false; welcomeTick(r); }
+  }
   if (r && !r.hidden) {
     const on = r.classList.contains('iba-hud');
     if (fits(r)) { if (!on) mount(); else { if (!els.tools.isConnected) mount(); drawMap(now); if (!tick.slow || now - tick.slow > 1000) { tick.slow = now; watchFeed(); paintTools(); paintSeg(); paintMe(); } } }
