@@ -50,8 +50,23 @@ const CSS = `
 #iba-office.iba-hud .hud-toast button{border:0;background:none;color:#9fb3c8;padding:2px 4px}
 @keyframes hudIn{from{opacity:0;transform:translateX(18px)}}
 /* top centre: command bar + what a bot is doing */
-#iba-office.iba-hud.iba-real .iba-off-cmd{left:50%;right:auto;top:12px;bottom:auto;transform:translateX(-50%);width:min(520px,calc(100% - 1010px))!important;min-width:300px}
-#iba-office.iba-hud .hud-act{top:68px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;padding:5px 14px 5px 6px;border-radius:999px;max-width:440px;font-weight:600}
+/* p452: the command bar sits in the character panel, with a › drawer of commands (F2 = all my commands) */
+#iba-office.iba-hud.iba-real .iba-off-cmd{left:176px;right:auto;top:auto;bottom:14px;transform:none;width:256px!important;min-width:0;padding:0;background:none;border:0;box-shadow:none;flex-wrap:nowrap;z-index:7}
+#iba-office.iba-hud.iba-real .iba-off-cmd>:not(input){display:none!important}
+#iba-office.iba-hud.iba-real .iba-off-cmd input{flex:1 1 auto;font:500 14px Inter,system-ui,sans-serif;padding:8px 10px;border-radius:10px;border:1px solid rgba(120,202,207,.34);background:rgba(255,255,255,.06);color:#eef2fa}
+#iba-office.iba-hud .hud-slide{left:440px;bottom:14px;width:36px;height:37px;border-radius:10px;border:0;background:rgba(255,255,255,.1);font-size:16px;z-index:7}
+#iba-office.iba-hud .hud-slide.on{background:#3FB8C8;color:#05201C}
+#iba-office.iba-hud .hud-drawer{left:480px;bottom:0;width:290px;height:132px;padding:10px;border-radius:0 18px 0 0;border-left:0;border-bottom:0;display:flex;flex-direction:column;gap:4px;overflow:auto;transform-origin:left;animation:hudSlide .25s ease}
+#iba-office.iba-hud .hud-drawer button{border:0;text-align:left;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,.05);display:flex;justify-content:space-between;gap:8px;font-weight:600}
+#iba-office.iba-hud .hud-drawer button:hover{background:rgba(255,255,255,.13)}
+#iba-office.iba-hud .hud-drawer kbd{font:700 11px Inter,sans-serif;color:#9fb3c8}
+@keyframes hudSlide{from{transform:scaleX(.2);opacity:0}}
+/* p452: the side panel has no profile header (name, picture and buttons live in the corner); its own title instead */
+#iba-office.iba-hud .iba-off-side :is(.iba-off-panel-profile,.iba-off-bt-tabs){display:none!important}
+#iba-office.iba-hud .iba-off-side .hud-side-h{display:flex;justify-content:space-between;align-items:center;margin:0 0 4px;font:800 16px Inter,system-ui,sans-serif;color:#eef2fa}
+#iba-office.iba-hud .iba-off-side .hud-side-h button{border:0;background:rgba(255,255,255,.08);border-radius:10px;width:32px;height:32px;color:inherit;cursor:pointer}
+#iba-office.iba-hud .iba-off-settings-actions :is([data-office-control="me"],[data-office-control="mydesk"],[data-office-control="all"],[data-office-control="iris"],[data-office-control="build"]){display:none!important}
+#iba-office.iba-hud .hud-act{top:12px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;padding:5px 14px 5px 6px;border-radius:999px;max-width:440px;font-weight:600}
 #iba-office.iba-hud .hud-act i.fa-solid{width:26px;height:26px;border-radius:50%;background:#22313f;color:#7fe3f0;display:grid;place-items:center;font-size:12px;flex:none}
 #iba-office.iba-hud .hud-act span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* right panels: Team, Reports (own) and Log, Settings (office side panel) */
@@ -67,7 +82,8 @@ const CSS = `
 #iba-office.iba-hud .hud-row button{border:0;border-radius:9px;padding:6px 12px;background:#3FB8C8;color:#05201C;font-weight:800}
 #iba-office.iba-hud .hud-tag{font-size:11px;padding:1px 7px;border-radius:7px;background:rgba(255,255,255,.1);margin-left:6px}
 #iba-office.iba-hud.iba-real .iba-off-side{top:70px!important;right:12px!important;left:auto!important;bottom:84px!important;width:360px!important;max-height:none!important}
-#iba-office.iba-hud.iba-real.hud-p-tasks .iba-off-side{top:70px!important;left:12px!important;right:auto!important;bottom:236px!important}
+#iba-office.iba-hud.iba-real.hud-p-tasks .iba-off-side{top:70px!important;left:12px!important;right:auto!important;bottom:262px!important}
+#iba-office.iba-hud.iba-real.hud-p-settings .iba-off-side{bottom:auto!important;max-height:calc(100% - 160px)!important}
 #iba-office.iba-hud.hud-p-tasks .iba-off-side>section:last-of-type{display:none}
 #iba-office.iba-hud.hud-p-log .iba-off-side>:is(.iba-off-bt,.iba-off-cabs,.iba-off-profile){display:none}
 #iba-office.iba-hud.hud-p-settings .iba-off-side>:is(.iba-off-cabs,section:last-of-type,.iba-off-profile){display:none}
@@ -75,29 +91,33 @@ const CSS = `
 #iba-office.iba-hud.hud-p-settings .iba-off-side .iba-off-settings[hidden]{display:block}
 #iba-office.iba-hud .hud-switch{display:flex;gap:8px;align-items:center;margin-top:8px;font-weight:700;cursor:pointer}
 /* bottom left: your character */
-#iba-office.iba-hud .hud-me{left:0;bottom:0;width:440px;height:226px;pointer-events:none}
+#iba-office.iba-hud .hud-me{left:0;bottom:0;width:480px;height:226px;pointer-events:none}
 #iba-office.iba-hud .hud-me>*{pointer-events:auto}
-#iba-office.iba-hud .hud-me .pl{position:absolute;left:0;bottom:0;width:440px;height:132px;border-radius:0 22px 0 0;border-left:0;border-bottom:0}
+#iba-office.iba-hud .hud-me .pl{position:absolute;left:0;bottom:0;width:480px;height:132px;border-radius:0 22px 0 0;border-left:0;border-bottom:0}
 #iba-office.iba-hud .hud-me .vt{position:absolute;left:7px;bottom:14px;writing-mode:vertical-rl;transform:rotate(180deg);font-size:10px;font-weight:800;letter-spacing:.04em;color:#7fe3f0;pointer-events:none}
 #iba-office.iba-hud .hud-me .who{position:absolute;left:22px;bottom:0;width:150px;height:200px;border:0;padding:0;background:none;display:flex;align-items:flex-end;justify-content:center}
 #iba-office.iba-hud .hud-me .who img{width:150px;height:188px;object-fit:cover;object-position:top;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45));transition:transform .2s}
 #iba-office.iba-hud .hud-me .who:hover img{transform:translateY(-3px)}
 #iba-office.iba-hud .hud-me .who .ini{width:96px;height:96px;margin-bottom:22px;border-radius:50%;background:#2a4256;border:3px solid #3FB8C8;display:grid;place-items:center;font-size:36px;font-weight:800}
-#iba-office.iba-hud .hud-me .info{position:absolute;left:176px;right:14px;bottom:14px;display:flex;flex-direction:column;gap:2px}
-#iba-office.iba-hud .hud-me .nm{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
-#iba-office.iba-hud .hud-me small{color:#9fb3c8;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#iba-office.iba-hud .hud-me .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+#iba-office.iba-hud .hud-me .info{position:absolute;left:176px;right:14px;bottom:62px;display:flex;flex-direction:column;gap:2px}
+#iba-office.iba-hud .hud-me .nm{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+#iba-office.iba-hud .hud-me small{color:#9fb3c8;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+#iba-office.iba-hud .hud-me .tiles{display:none;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;max-width:290px}
 #iba-office.iba-hud .hud-me .tiles button{border:0;padding:5px 4px;border-radius:10px;background:rgba(255,255,255,.07);font-size:11px;font-weight:500;color:#9fb3c8;line-height:1.2;text-align:center}
 #iba-office.iba-hud .hud-me .tiles button b{display:block;font-size:16px;color:#eef2fa}
 #iba-office.iba-hud .hud-me .tiles button.hot{background:#ff7a1a;color:#fff}
 #iba-office.iba-hud .hud-me .tiles button.hot b{color:#fff}
-#iba-office.iba-hud .hud-me .acts{position:absolute;right:12px;bottom:86px;display:flex;gap:6px}
-#iba-office.iba-hud .hud-me .acts .hud-ib{width:34px;height:34px;border-radius:50%}
-#iba-office.iba-hud .hud-me .thought{position:absolute;left:150px;bottom:164px;display:flex;gap:8px;pointer-events:none}
-#iba-office.iba-hud .hud-me .thought i{width:36px;height:36px;border-radius:50%;background:#f4f7fb;color:#24384b;display:grid;place-items:center;font-size:14px;box-shadow:0 3px 8px rgba(0,0,0,.4)}
-#iba-office.iba-hud .hud-me .thought i:nth-child(2){margin-top:-14px}
+#iba-office.iba-hud .hud-me .acts{position:absolute;left:328px;bottom:68px;display:flex;gap:6px}
+#iba-office.iba-hud .hud-me .acts .hud-ib{width:30px;height:30px;border-radius:50%;font-size:13px}
+#iba-office.iba-hud .hud-me .thought{position:absolute;left:30px;bottom:194px;display:flex;gap:8px;align-items:flex-end}
+#iba-office.iba-hud .hud-me .thought button{position:relative;width:42px;height:42px;border:0;border-radius:50%;background:#f4f7fb;color:#24384b;display:grid;place-items:center;font-size:16px;box-shadow:0 3px 8px rgba(0,0,0,.4);padding:0}
+#iba-office.iba-hud .hud-me .thought button:nth-child(odd){margin-bottom:12px}
+#iba-office.iba-hud .hud-me .thought button:hover{background:#fff}
+#iba-office.iba-hud .hud-me .thought button.on{background:#3FB8C8;color:#05201C}
+#iba-office.iba-hud .hud-me .thought button b{position:absolute;top:-5px;right:-5px;min-width:18px;padding:0 4px;border-radius:9px;background:#ff7a1a;color:#fff;font-size:10px;line-height:18px}
+#iba-office.iba-hud .hud-me .thought button b:empty{display:none}
 /* bottom centre: view controls */
-#iba-office.iba-hud .hud-ctl{bottom:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:999px}
+#iba-office.iba-hud .hud-ctl{bottom:12px;left:calc(50% + 300px);transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:999px}
 #iba-office.iba-hud .hud-seg{display:flex;gap:2px}
 #iba-office.iba-hud .hud-seg button{border:0;background:none;padding:8px 16px;border-radius:999px;color:#b9c6d8;font-weight:800;white-space:nowrap}
 #iba-office.iba-hud .hud-seg button.on{background:#3FB8C8;color:#05201C}
@@ -107,7 +127,7 @@ const CSS = `
 #iba-office.iba-hud .hud-ctl .iba-real-tod>summary{list-style:none;cursor:pointer;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.07);display:grid;place-items:center}
 #iba-office.iba-hud .hud-ctl .iba-real-tod>summary::-webkit-details-marker{display:none}
 #iba-office.iba-hud .hud-ctl .iba-real-tod-menu{top:auto;bottom:46px;left:auto;right:0}
-#iba-office.iba-hud .hud-more{bottom:66px;left:50%;transform:translateX(-50%);padding:6px;display:flex;gap:4px;flex-wrap:wrap;justify-content:center;max-width:560px}
+#iba-office.iba-hud .hud-more{bottom:66px;left:calc(50% + 300px);transform:translateX(-50%);padding:6px;display:flex;gap:4px;flex-wrap:wrap;justify-content:center;max-width:560px}
 #iba-office.iba-hud .hud-more button{border:0;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.07);white-space:nowrap}
 #iba-office.iba-hud .hud-more button:hover{background:rgba(255,255,255,.15)}
 #iba-office.iba-hud .hud-more button[aria-pressed="true"]{background:#3FB8C8;color:#05201C}
@@ -117,8 +137,8 @@ const CSS = `
 #iba-office.iba-hud .hud-map span{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:800;padding:2px 8px;border-radius:8px;background:rgba(14,22,36,.82);pointer-events:none}
 #iba-office.iba-hud.hud-p-tasks .hud-map{display:none}
 @media (max-width:1300px){
- #iba-office.iba-hud.iba-real .iba-off-cmd{top:70px;width:min(420px,calc(100% - 840px))!important}
- #iba-office.iba-hud .hud-act{top:126px}
+ #iba-office.iba-hud .hud-act{top:70px;left:auto;right:330px;transform:none}
+ #iba-office.iba-hud .hud-ctl,#iba-office.iba-hud .hud-more{left:auto;right:12px;transform:none}
  #iba-office.iba-hud .hud-seg button{padding:8px 11px}
 }
 #iba-office.iba-hud.iba-real-fold .hud{display:none!important}
@@ -183,6 +203,8 @@ function setPanel(k) {
   if (k === 'team') { paintTeam(); teamTimer = setInterval(() => { if (document.activeElement?.matches?.('[data-team-q]')) return; paintTeam(); }, 5000); }
   if (k === 'reports') paintReports();
   els.who?.setAttribute('aria-expanded', String(k === 'tasks'));
+  if (side) paintSideHead();
+  if (els.thought) { delete els.thought.dataset.k; paintMe(); }
   paintTools();
 }
 function addSwitch() {
@@ -298,16 +320,58 @@ function paintMe() {
   if (els.tiles.dataset.k !== key) {
     els.tiles.dataset.k = key;
     els.tiles.innerHTML = tiles.map(([k, n, label, hot]) => `<button type="button" data-tile="${k}" class="${hot ? 'hot' : ''}"><b>${esc(n > 99 ? '99+' : n)}</b>${esc(label)}</button>`).join('');
-    els.thought.innerHTML = (tasks ? '<i class="fa-solid fa-file-invoice" title="Tasks waiting"></i>' : '') + (sup && tiles[1][1] ? '<i class="fa-solid fa-print" title="Printing"></i>' : '');
   }
+  paintBubbles(tasks, sup ? tiles[1][1] : 0, sup ? tiles[2][1] : 0);
   els.walk.hidden = !realBtn('Walking-in'); els.home.hidden = !realBtn('Home'); els.find.hidden = !realBtn('Find me');
   els.walk.classList.toggle('on', realBtn('Walking-in')?.getAttribute('aria-pressed') === 'true');
 }
+// p452 (martin): the panel tabs (My work / Tasks / Bots / Prints) are bubbles above your head, with Character actions
+const TAB_ICON = { mw: 'fa-briefcase', tasks: 'fa-list-check', bots: 'fa-robot', me: 'fa-print' };
+function tabButtons() { return [...(root()?.querySelectorAll('.iba-off-bt-tabs [data-bt-tab]') || [])]; }
+function curTab() { return root()?.querySelector('.iba-off-bt-tabs [data-bt-tab].on')?.dataset.btTab || ''; }
+function openTab(t) {
+  if (panel === 'tasks' && curTab() === t) { setPanel(''); return; }
+  root()?.querySelector(`.iba-off-bt-tabs [data-bt-tab="${t}"]`)?.click();
+  if (panel !== 'tasks') setPanel('tasks'); else { paintSideHead(); paintMe(); }
+}
+function paintBubbles(tasks, prints, bots) {
+  const n = { mw: tasks, tasks, bots, me: prints };
+  const tabs = tabButtons().map((b) => [b.dataset.btTab, b.textContent.trim()]);
+  const key = JSON.stringify([tabs, n, panel === 'tasks' ? curTab() : '', !!root()?.querySelector('[data-act="away"]')]);
+  if (els.thought.dataset.k === key) return; els.thought.dataset.k = key;
+  els.thought.innerHTML = tabs.map(([t, label]) => `<button type="button" data-tab="${esc(t)}" class="${panel === 'tasks' && curTab() === t ? 'on' : ''}" title="${esc(label)}" aria-label="${esc(label)}"><i class="fa-solid ${TAB_ICON[t] || 'fa-circle'}" aria-hidden="true"></i><b>${n[t] ? esc(n[t] > 99 ? '99+' : n[t]) : ''}</b></button>`).join('')
+    + (root()?.querySelector('[data-act="away"]') ? '<button type="button" data-away title="Character actions" aria-label="Character actions"><i class="fa-solid fa-person-running" aria-hidden="true"></i></button>' : '');
+}
 function tileClick(k) {
-  if (k === 'tasks') { setPanel('tasks'); root()?.querySelector('.iba-off-bt-tabs [data-bt-tab="mw"],.iba-off-bt-tabs [data-bt-tab="tasks"]')?.click(); return; }
-  if (k === 'prints') { setPanel('tasks'); root()?.querySelector('.iba-off-bt-tabs [data-bt-tab="me"]')?.click(); return; }
-  if (k === 'bots') { setPanel('tasks'); root()?.querySelector('.iba-off-bt-tabs [data-bt-tab="bots"]')?.click(); return; }
+  if (k === 'tasks') { openTab(tabButtons().some((b) => b.dataset.btTab === 'tasks') ? 'tasks' : 'mw'); return; }
+  if (k === 'prints') { openTab('me'); return; }
+  if (k === 'bots') { openTab('bots'); return; }
   if (k === 'team') setPanel('team');
+}
+// the side panel's own title (its profile header is hidden in this menu)
+function paintSideHead() {
+  const side = root()?.querySelector('.iba-off-side'); if (!side) return;
+  let h = side.querySelector(':scope > .hud-side-h');
+  if (!h) { h = el('div', 'hud-side-h', '<span></span><button type="button" aria-label="Close">✕</button>'); h.querySelector('button').addEventListener('click', () => setPanel('')); side.prepend(h); }
+  const tab = tabButtons().find((b) => b.classList.contains('on'));
+  h.querySelector('span').textContent = panel === 'log' ? 'Office log' : panel === 'settings' ? 'Settings' : (tab?.textContent.trim() || 'My panel');
+}
+// the › drawer next to the command bar
+function paintDrawer() {
+  const d = els.drawer, items = [];
+  const fill = (t) => () => { const i = root()?.querySelector('#iba-off-in'); if (i) { i.value = t; i.focus(); } };
+  if (can('reports')) items.push(['PO report', 'type a PO', fill('PO report ')], ['Vendor report', 'type a vendor', fill('Vendor report ')]);
+  if (can('iris')) items.push(['Ask IRIS', '', () => window.ibaOfficeOpenIris?.()]);
+  items.push(['My Desk', '', () => click('[data-act="mydesk"]')]);
+  if (can('refresh')) items.push(['Refresh the office', '1 a minute', () => click('[data-act="refresh"]')]);
+  if (safe(() => A()?.isSuper(), false)) items.push(['Office setup', 'rooms', () => click('[data-act="setup"]')]);
+  items.push(['All my commands', 'F2', () => click('.iba-off-cmdlist')]);
+  d.replaceChildren(...items.map(([label, hint, fn]) => { const b = btn(`${esc(label)}${hint ? `<kbd>${esc(hint)}</kbd>` : ''}`, label, () => { toggleDrawer(false); fn(); }); return b; }));
+}
+function toggleDrawer(open) {
+  const on = open == null ? els.drawer.hidden : open;
+  if (on) paintDrawer();
+  els.drawer.hidden = !on; els.slide.classList.toggle('on', on); els.slide.textContent = on ? '‹' : '›'; els.slide.setAttribute('aria-expanded', String(on));
 }
 
 // ---------- notification cards: new office log lines ----------
@@ -411,10 +475,14 @@ function mount() {
     els.tiles = els.me.querySelector('.tiles'); els.thought = els.me.querySelector('.thought');
     els.who.addEventListener('click', () => setPanel(panel === 'tasks' ? '' : 'tasks'));
     els.tiles.addEventListener('click', (e) => { const t = e.target.closest('[data-tile]'); if (t) tileClick(t.dataset.tile); });
+    els.thought.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-away')) click('[data-act="away"]'); else openTab(b.dataset.tab); });
+    els.desk = ib('fa-computer', 'My Desk', () => click('[data-act="mydesk"]'));
+    els.slide = btn('›', 'More commands (F2)', () => toggleDrawer(), 'hud hud-slide'); els.slide.setAttribute('aria-expanded', 'false');
+    els.drawer = el('div', 'hud hud-glass hud-drawer'); els.drawer.setAttribute('role', 'menu'); els.drawer.setAttribute('aria-label', 'Commands'); els.drawer.hidden = true;
     els.find = ib('fa-crosshairs', 'Find me (C)', () => realBtn('Find me')?.click());
     els.walk = ib('fa-person-walking', 'Walk (W A S D)', () => { const w = realBtn('Walking-in'); if (w?.getAttribute('aria-pressed') === 'true') realBtn('Overview')?.click(); else w?.click(); setTimeout(paintMe, 80); });
     els.home = ib('fa-house', 'My home', () => realBtn('Home')?.click());
-    els.me.querySelector('.acts').append(els.find, els.walk, els.home);
+    els.me.querySelector('.acts').append(els.desk, els.find, els.walk, els.home);
     // view controls, bottom centre
     els.ctl = el('div', 'hud hud-glass hud-ctl'); els.ctl.setAttribute('role', 'toolbar'); els.ctl.setAttribute('aria-label', 'View');
     els.seg = el('div', 'hud-seg'); els.seg.setAttribute('role', 'group');
@@ -422,9 +490,9 @@ function mount() {
     els.ctl.append(els.seg, ib('fa-minus', 'Zoom out', () => click('.iba-real-zoom [data-z="out"]')), ib('fa-plus', 'Zoom in', () => click('.iba-real-zoom [data-z="in"]')), els.moreBtn);
     els.more = el('div', 'hud hud-glass hud-more'); els.more.setAttribute('role', 'group'); els.more.setAttribute('aria-label', 'More view options'); els.more.hidden = true;
     document.addEventListener('click', guardRefresh, true);
-    document.addEventListener('pointerdown', (e) => { if (els && !els.more.hidden && !e.target.closest?.('.hud-more,.hud-ctl')) toggleMore(false); }, true);
+    document.addEventListener('pointerdown', (e) => { if (els && !els.more.hidden && !e.target.closest?.('.hud-more,.hud-ctl')) toggleMore(false); if (els && !els.drawer.hidden && !e.target.closest?.('.hud-drawer,.hud-slide')) toggleDrawer(false); }, true);
   }
-  r.append(els.map, els.tools, els.toasts, els.act, els.panel, els.me, els.ctl, els.more);
+  r.append(els.map, els.tools, els.toasts, els.act, els.panel, els.me, els.ctl, els.more, els.slide, els.drawer);
   const tod = r.querySelector('.iba-real-tod'); if (tod && tod.parentNode !== els.ctl) els.ctl.appendChild(tod);
   r.classList.add('iba-hud');
   watchFeed(); paintTools(); paintSeg(); paintMe();
@@ -437,7 +505,8 @@ function unmount() {
   r.querySelectorAll('.iba-hud-hide').forEach((b) => b.classList.remove('iba-hud-hide'));
   ['hud-p-tasks', 'hud-p-log', 'hud-p-settings', 'iba-hud', 'iba-real-tuck'].forEach((c) => r.classList.remove(c));
   const sp = r.querySelector('.iba-off-side'); if (sp) sp.inert = false;
-  if (els) [els.map, els.tools, els.toasts, els.act, els.panel, els.me, els.ctl, els.more].forEach((e) => e.remove());
+  if (els) [els.map, els.tools, els.toasts, els.act, els.panel, els.me, els.ctl, els.more, els.slide, els.drawer].forEach((e) => e.remove());
+  r.querySelector('.iba-off-side > .hud-side-h')?.remove();
   feedObs?.disconnect(); feedObs = null;
   panel = '';
 }

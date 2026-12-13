@@ -1,3 +1,13 @@
+18.0.0 patch 453 - 13-Dec-2026
+1. AI Office corner panel, round 2 (martin, sample "AI Office: clean menu sample"):
+   - My panel no longer repeats your profile (picture, name, status, My Desk / office / actions / settings / ✕ row) or its tabs: just a title and ✕.
+   - Bubbles above your character's head open the lists (My work or Tasks, Bots, Prints, each with its count) and Character actions.
+   - The three tiles are gone; the command bar (search / commands) sits in their place on the panel, with a › button that slides out a drawer of commands: PO report, Vendor report, Ask IRIS, My Desk, Refresh, Office setup, All my commands (F2).
+   - My Desk joins Find me, Walk and Home on the panel. The view controls moved right of centre to make room.
+2. Settings (gear) is clean: Graphics, View, Refresh, Setup and New menu only (My office, My Desk, Whole office, IRIS and Build are already on the menu), no profile header.
+IRIS note: AI Office ("Office menu" section updated).
+Files: index.html, js/iba-office-boot.js, js/iba-office-hud.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 452 - 13-Dec-2026
 1. Irwin's desk chair (martin: sat on the front edge, looked wrong): you now sit back in the chair, against the backrest, instead of being pushed to the front edge. Only that chair.
 IRIS note: none (fix only).
