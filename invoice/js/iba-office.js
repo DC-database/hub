@@ -4629,6 +4629,10 @@ function openNewEntry(opts = {}) {
     catch (err) { note('Not saved: ' + ((err && err.message) || err), true); }
     finally { newEntryBusy = false; save.disabled = false; save.textContent = 'Save'; }
   });
+  { // p474 (martin): nil = no scan, so Rina has nothing to collect -> status In Process (untick = back to Under Review)
+    const nil = F('nil'), stSel = F('status'), hasIP = [...stSel.options].some((o) => o.value === 'In Process');
+    nil.addEventListener('change', () => { if (!hasIP) return; if (nil.checked) { stSel.dataset.preNil = stSel.value; stSel.value = 'In Process'; } else if (stSel.value === 'In Process') stSel.value = stSel.dataset.preNil || 'Under Review'; stSel.dispatchEvent(new Event('change', { bubbles: true })); });
+  }
   dialog.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
   root.append(dialog); dialog.showModal(); showVendor();
   (F('po').value ? (F('inv').value ? F('val') : F('inv')) : F('po')).focus();
