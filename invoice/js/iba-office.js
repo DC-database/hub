@@ -3213,6 +3213,7 @@ async function showIrisInvoiceSearch(phrase, workspace, dialog) {
   window.ibaPdfPanel?.close();
   summary.textContent = loadedAt ? matches.length + (matches.length === 1 ? ' matching record' : ' matching records') :
     'Invoice data is still loading. Try again after AI Office refreshes.';
+  if (loadedAt) irisSay(irisFoundLine(matches.length, phrase)); // p451
   const groups = new Map(), counts = new Map();
   function folder(map, key) {
     if (!map.has(key)) map.set(key, new Map());
@@ -3674,6 +3675,16 @@ function irisOrb(canvas) {
   raf = requestAnimationFrame(draw);
   return { set(s) { state = s; if (reduce) requestAnimationFrame(draw); }, stop() { live = false; cancelAnimationFrame(raf); } };
 }
+// p451 (martin): office IRIS says what she found out loud ("I found 3 records for ...") with the app's voice (the natural
+// voice when it is switched on in Assistant settings). Speaker button in the IRIS dock turns it off/on on this PC.
+const IRIS_VOICE_KEY = 'iba-office-iris-voice';
+function irisVoiceOn() { try { return localStorage.getItem(IRIS_VOICE_KEY) !== 'off'; } catch (_) { return true; } }
+function irisSay(text) { if (!text || !irisVoiceOn()) return; try { window.ibaAssistant?.stopSpeak?.(); window.ibaAssistant?.speak?.(text); } catch (_) {} }
+function irisFoundLine(n, phrase) {
+  const what = String(phrase || '').replace(/^\s*(?:iris[,\s]+)?(?:please\s+)?(?:find|search|show(?:\s+me)?|look\s*up|open)\s+/i, '').trim().slice(0, 60);
+  if (!what) return '';
+  return n ? `I found ${n} ${n === 1 ? 'record' : 'records'} for ${what}.` : `I found nothing for ${what}.`;
+}
 function irisV2(dialog) {
   dialog.classList.add('iris-v2');
   const left = dialog.querySelector('.iba-iris-left');
@@ -3688,6 +3699,10 @@ function irisV2(dialog) {
   dock.className = 'iris-dock';
   dock.innerHTML = '<button type="button" data-iris-history aria-label="Recent IRIS requests" aria-controls="iba-iris-history" aria-expanded="false">&#x1F552;</button><div id="iba-iris-history" popover="auto"><strong>Recent requests</strong><ul class="iris-acts"></ul></div>';
   left.append(top, content, dock);
+  { const v = document.createElement('button'); v.type = 'button'; v.dataset.irisVoice = ''; // p451
+    const paintV = () => { const on = irisVoiceOn(); v.innerHTML = on ? '&#x1F50A;' : '&#x1F507;'; v.title = on ? 'IRIS says her answers out loud (click to mute)' : 'IRIS is muted (click to hear her answers)'; v.setAttribute('aria-label', v.title); v.setAttribute('aria-pressed', String(on)); };
+    v.addEventListener('click', () => { const on = !irisVoiceOn(); try { localStorage.setItem(IRIS_VOICE_KEY, on ? 'on' : 'off'); } catch (_) {} if (!on) { try { window.ibaAssistant?.stopSpeak?.(); } catch (_) {} } paintV(); });
+    paintV(); dock.prepend(v); }
   const said = stage.querySelector('.iris-said');
   said.textContent = 'Ask about a PO, invoice, vendor, site or transfer.';
   const history = dock.querySelector('#iba-iris-history');
@@ -3737,6 +3752,7 @@ function irisV2(dialog) {
   dialog.addEventListener('close', () => {
     observer.disconnect();
     clearTimeout(speakT);
+    try { window.ibaAssistant?.stopSpeak?.(); } catch (_) {} // p451: IRIS stops talking when her window closes
     orb.stop();
   }, { once: true });
 }
@@ -6874,6 +6890,9 @@ window.ibaOfficeHudApi = {
     return { mine, online: others }; },
   chat: (key) => { const p = staff.find((q) => q.key != null && String(q.key) === String(key)); if (p && !p.me) ocOpen(p); },
   roomName: () => { const id = mySetupRoom(); if (!id) return ''; return FIXED_ROOM_NAMES[id] || (cfg && cfg.names && cfg.names[id]) || BASE_NAMES[id] || id; },
+  // p451: the character corner (Super Admin): prints waiting or printing, and what each bot is doing now
+  printing: () => prints().filter((x) => x.state === 'printing' || x.state === 'staged').length,
+  bots: () => (isSuperNow() && !GUEST ? BOTS.map((b) => ({ name: b.name, status: btStatus(b.name), home: !!botHome[b.name] })) : []),
   log
 };
 window.ibaOfficeData = { officePoCard, irisOrb, guestInformationRows, rows: () => rows, jobs: () => jobRows, searchReceptionRecords, poInfo, dateOf, me: meName, log, money, openRecords: (po) => openRecords(po) };

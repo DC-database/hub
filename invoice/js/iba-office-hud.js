@@ -1,16 +1,17 @@
 /* ==========================================================================
-   js/iba-office-hud.js — 18.0.0 patch 448 (martin, mock-up D:\IBA OFFICE\sample ai office\new-menu-mockup.png)
-   The new AI Office menu (game style) over the realistic / Loft 3D office, on a PC:
-     - round mini map, top left (rooms of the floor in view, you = white dot, others = small dots,
-       your room orange; it turns with the camera; click a room to look at it when you may move around)
-     - view switch, top centre: Overview · My office · Build (each only when this account may use it)
-     - top right: time of day, full screen, Close
-     - dock, bottom centre: Tasks · IBA Information · IRIS · Reports · Team · Log · Settings
-       Tasks and IBA Information are for everyone; the rest follow the account (Super Admin / Skill access:
-       "Office: PO / Vendor report" = Reports, "Office: Team button" = Team, IRIS / Build / Bots = Super Admin)
-     - the side panel opens from the dock (profile card on top of My tasks), command bar bottom left
-   Nothing new is read from Firebase: it only shows what the office already has. Refresh (Settings) waits
-   1 minute between presses. Settings > "New menu" off = the old menu (kept in this browser).
+   js/iba-office-hud.js — 18.0.0 patch 451 (martin: the p448 menu was congested; sample "AI Office: clean menu sample",
+   Sims-like: you know where to look, everything else hidden until clicked). The AI Office menu on a PC in the 3D office:
+     - bottom left: your own 3D character standing in front of a glass panel (head above it), name, room, three tiles
+       (Tasks · Printing · Bots busy for the Super Admin; Tasks · Online · My room for others), Find me · Walk · Home.
+       Click the character = My panel (the office side panel: My work, Tasks, Bots, Prints) just above it.
+     - bottom centre: Overview · My office, zoom out / in, "…" (every other view button: Walking-in, Pan, Turn, Stairs,
+       Lift, Blinds, mini map) and the time of day
+     - top right: small icons IRIS · Build · IBA Information · Reports · Team · Log · Settings | Full screen · Close;
+       office log lines pop up under them as small cards that fade away
+     - top centre: the command bar, and under it one line saying what a bot is doing now
+     - Build (hammer) opens Build mode: the menu hides and the office pauses (people and bots stand still)
+     - mini map hidden until asked for ("…" > Mini map)
+   Nothing new is read from Firebase. Settings > "New menu" off = the old menu (kept in this browser).
    Phones / touch screens keep the current menu.
    ========================================================================== */
 (function () {
@@ -25,47 +26,37 @@ const can = (w) => { try { return !!A()?.can(w); } catch (_) { return false; } }
 const wanted = () => { try { return localStorage.getItem(KEY) !== 'off'; } catch (_) { return true; } };
 
 const CSS = `
-#iba-office.iba-hud .iba-real-panel-tab,#iba-office.iba-hud .iba-hud-hide{display:none!important}
+#iba-office.iba-hud :is(.iba-real-panel-tab,.iba-hud-hide,.iba-real-zoom,#iba-hb-open){display:none!important}
+#iba-office.iba-hud.iba-hb-on .hud{display:none!important}
 #iba-office.iba-hud .hud{position:absolute;z-index:6;font:600 13px Inter,system-ui,sans-serif;color:#eef2fa}
-#iba-office.iba-hud .hud-glass{background:rgba(12,21,29,.88);border:1px solid rgba(120,202,207,.34);border-radius:16px;box-shadow:0 8px 26px rgba(0,0,0,.4)}
+#iba-office.iba-hud .hud[hidden]{display:none!important}
+#iba-office.iba-hud .hud-glass{background:rgba(12,21,29,.9);border:1px solid rgba(120,202,207,.34);border-radius:16px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 #iba-office.iba-hud .hud button{font:inherit;color:inherit;cursor:pointer}
 #iba-office.iba-hud .hud button:focus-visible{outline:2px solid #7fe3f0;outline-offset:2px}
-/* mini map */
-#iba-office.iba-hud .hud-map{top:14px;left:16px;width:180px;height:180px;border-radius:50%;overflow:hidden;border:3px solid #3FB8C8;box-shadow:0 0 0 4px rgba(14,22,36,.9),0 8px 26px rgba(0,0,0,.5);background:#141e2b;padding:0}
-#iba-office.iba-hud .hud-map canvas{display:block;width:100%;height:100%;cursor:pointer}
-#iba-office.iba-hud .hud-map span{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:800;padding:2px 8px;border-radius:8px;background:rgba(14,22,36,.82);pointer-events:none}
-/* view switch */
-#iba-office.iba-hud .hud-seg{top:14px;left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:5px;border-radius:999px}
-#iba-office.iba-hud .hud-seg button{border:0;background:none;padding:9px 20px;border-radius:999px;color:#b9c6d8;font-weight:800;white-space:nowrap}
-#iba-office.iba-hud .hud-seg button.on{background:#3FB8C8;color:#05201C}
-#iba-office.iba-hud .hud-seg button:not(.on):hover{background:rgba(255,255,255,.08)}
-/* top right */
-#iba-office.iba-hud .hud-corner{top:14px;right:16px;display:flex;gap:8px;padding:6px;align-items:center}
-#iba-office.iba-hud .hud-corner>button,#iba-office.iba-hud .hud-corner .iba-real-tod>summary{width:40px;height:40px;border-radius:12px;border:0;background:rgba(255,255,255,.08);display:grid;place-items:center;font-size:17px;list-style:none;cursor:pointer}
-#iba-office.iba-hud .hud-corner>button:hover{background:rgba(255,255,255,.16)}
-#iba-office.iba-hud .hud-corner .iba-real-tod{position:relative;left:auto;top:auto}
-#iba-office.iba-hud .hud-corner .iba-real-tod>summary::-webkit-details-marker{display:none}
-#iba-office.iba-hud .hud-corner .iba-real-tod-menu{position:absolute;right:0;top:48px;left:auto}
-/* dock */
-#iba-office.iba-hud .hud-dock{bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:7px;border-radius:22px}
-#iba-office.iba-hud .hud-dock button{position:relative;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:74px;padding:7px 10px;border-radius:14px;color:#c8d4e4;font-size:12px}
-#iba-office.iba-hud .hud-dock button i{font-size:20px}
-#iba-office.iba-hud .hud-dock button:hover{background:rgba(255,255,255,.07)}
-#iba-office.iba-hud .hud-dock button.on{background:rgba(63,184,200,.22);color:#7fe3f0}
-#iba-office.iba-hud .hud-dock b{position:absolute;top:2px;right:12px;min-width:18px;padding:0 5px;border-radius:9px;background:#ff7a1a;color:#fff;font-size:11px;line-height:17px}
-#iba-office.iba-hud .hud-dock b:empty{display:none}
-/* side panel = the office side panel, opened from the dock */
-#iba-office.iba-hud.iba-real .iba-off-side{top:68px!important;right:16px;bottom:96px;width:380px}
-#iba-office.iba-hud.hud-p-tasks .iba-off-side>section:last-of-type{display:none}
-#iba-office.iba-hud.hud-p-log .iba-off-side>:is(.iba-off-bt,.iba-off-cabs){display:none}
-#iba-office.iba-hud.hud-p-settings .iba-off-side>:is(.iba-off-cabs,section:last-of-type){display:none}
-#iba-office.iba-hud.hud-p-settings .iba-off-side :is(.iba-off-bt-tabs,.iba-off-bt-body){display:none}
-#iba-office.iba-hud.hud-p-settings .iba-off-side .iba-off-settings[hidden]{display:block}
-#iba-office.iba-hud .hud-switch{display:flex;gap:8px;align-items:center;margin-top:8px;font-weight:700;cursor:pointer}
-/* own panel (Team, Reports) */
-#iba-office.iba-hud .hud-panel{top:68px;right:16px;bottom:96px;width:380px;padding:14px;display:flex;flex-direction:column;gap:10px;overflow:auto}
-#iba-office.iba-hud .hud-panel[hidden]{display:none}
-#iba-office.iba-hud .hud-panel h3{margin:0;font-size:17px;display:flex;justify-content:space-between;align-items:center}
+#iba-office.iba-hud .hud-ib{position:relative;width:40px;height:40px;border-radius:12px;border:0;background:rgba(255,255,255,.07);display:grid;place-items:center;font-size:16px;padding:0}
+#iba-office.iba-hud .hud-ib:hover{background:rgba(255,255,255,.15)}
+#iba-office.iba-hud .hud-ib.on{background:#3FB8C8;color:#05201C}
+#iba-office.iba-hud .hud-ib b{position:absolute;top:-4px;right:-4px;min-width:17px;padding:0 4px;border-radius:9px;background:#ff7a1a;color:#fff;font-size:10px;line-height:17px}
+#iba-office.iba-hud .hud-ib b:empty{display:none}
+#iba-office.iba-hud .hud-ib.iris{background:radial-gradient(circle at 35% 35%,#9ff4ff,#3FB8C8 55%,#1a6d7a);color:#05201C}
+/* top right tools */
+#iba-office.iba-hud .hud-tools{top:12px;right:12px;display:flex;gap:6px;padding:6px;align-items:center}
+#iba-office.iba-hud .hud-tools i.sep{width:1px;height:26px;background:rgba(120,202,207,.34);margin:0 2px}
+/* notification cards */
+#iba-office.iba-hud .hud-toasts{top:70px;right:12px;width:300px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+#iba-office.iba-hud .hud-toast{pointer-events:auto;display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;font-weight:500;animation:hudIn .35s ease}
+#iba-office.iba-hud .hud-toast i.fa-solid{width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;background:#22313f;color:#7fe3f0}
+#iba-office.iba-hud .hud-toast span{flex:1;min-width:0}
+#iba-office.iba-hud .hud-toast button{border:0;background:none;color:#9fb3c8;padding:2px 4px}
+@keyframes hudIn{from{opacity:0;transform:translateX(18px)}}
+/* top centre: command bar + what a bot is doing */
+#iba-office.iba-hud.iba-real .iba-off-cmd{left:50%;right:auto;top:12px;bottom:auto;transform:translateX(-50%);width:min(520px,calc(100% - 1010px))!important;min-width:300px}
+#iba-office.iba-hud .hud-act{top:68px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;padding:5px 14px 5px 6px;border-radius:999px;max-width:440px;font-weight:600}
+#iba-office.iba-hud .hud-act i.fa-solid{width:26px;height:26px;border-radius:50%;background:#22313f;color:#7fe3f0;display:grid;place-items:center;font-size:12px;flex:none}
+#iba-office.iba-hud .hud-act span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* right panels: Team, Reports (own) and Log, Settings (office side panel) */
+#iba-office.iba-hud .hud-panel{top:70px;right:12px;bottom:84px;width:360px;padding:14px;display:flex;flex-direction:column;gap:10px;overflow:auto}
+#iba-office.iba-hud .hud-panel h3{margin:0;font-size:16px;display:flex;justify-content:space-between;align-items:center}
 #iba-office.iba-hud .hud-panel h3 button{border:0;background:rgba(255,255,255,.08);border-radius:10px;width:32px;height:32px}
 #iba-office.iba-hud .hud-panel p{margin:0;color:#b9c6d8;font-weight:500}
 #iba-office.iba-hud .hud-row{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:12px;background:rgba(255,255,255,.05)}
@@ -73,53 +64,104 @@ const CSS = `
 #iba-office.iba-hud .hud-row i.dot.on{background:#22c55e}
 #iba-office.iba-hud .hud-row div{flex:1;min-width:0}
 #iba-office.iba-hud .hud-row small{display:block;color:#9fb3c8;font-weight:500}
-#iba-office.iba-hud .hud-row button,#iba-office.iba-hud .hud-act{border:0;border-radius:9px;padding:6px 12px;background:#3FB8C8;color:#05201C;font-weight:800}
+#iba-office.iba-hud .hud-row button{border:0;border-radius:9px;padding:6px 12px;background:#3FB8C8;color:#05201C;font-weight:800}
 #iba-office.iba-hud .hud-tag{font-size:11px;padding:1px 7px;border-radius:7px;background:rgba(255,255,255,.1);margin-left:6px}
-/* command bar + the 3D view buttons */
-#iba-office.iba-hud.iba-real .iba-off-cmd{left:16px;bottom:14px;width:max(300px,calc(50% - 330px))}
-#iba-office.iba-hud .iba-real-zoom{left:16px;top:212px;bottom:auto;flex-direction:column;align-items:flex-start;max-height:calc(100% - 300px);flex-wrap:wrap;align-content:flex-start}
-@media (max-width:1250px){
- #iba-office.iba-hud .hud-dock{bottom:76px}
- #iba-office.iba-hud.iba-real .iba-off-cmd{width:calc(100% - 32px)}
- #iba-office.iba-hud.iba-real .iba-off-side,#iba-office.iba-hud .hud-panel{bottom:156px}
- #iba-office.iba-hud .hud-dock button{min-width:60px;padding:6px 6px}
+#iba-office.iba-hud.iba-real .iba-off-side{top:70px!important;right:12px!important;left:auto!important;bottom:84px!important;width:360px!important;max-height:none!important}
+#iba-office.iba-hud.iba-real.hud-p-tasks .iba-off-side{top:70px!important;left:12px!important;right:auto!important;bottom:236px!important}
+#iba-office.iba-hud.hud-p-tasks .iba-off-side>section:last-of-type{display:none}
+#iba-office.iba-hud.hud-p-log .iba-off-side>:is(.iba-off-bt,.iba-off-cabs,.iba-off-profile){display:none}
+#iba-office.iba-hud.hud-p-settings .iba-off-side>:is(.iba-off-cabs,section:last-of-type,.iba-off-profile){display:none}
+#iba-office.iba-hud.hud-p-settings .iba-off-side :is(.iba-off-bt-tabs,.iba-off-bt-body){display:none}
+#iba-office.iba-hud.hud-p-settings .iba-off-side .iba-off-settings[hidden]{display:block}
+#iba-office.iba-hud .hud-switch{display:flex;gap:8px;align-items:center;margin-top:8px;font-weight:700;cursor:pointer}
+/* bottom left: your character */
+#iba-office.iba-hud .hud-me{left:0;bottom:0;width:440px;height:226px;pointer-events:none}
+#iba-office.iba-hud .hud-me>*{pointer-events:auto}
+#iba-office.iba-hud .hud-me .pl{position:absolute;left:0;bottom:0;width:440px;height:132px;border-radius:0 22px 0 0;border-left:0;border-bottom:0}
+#iba-office.iba-hud .hud-me .vt{position:absolute;left:7px;bottom:14px;writing-mode:vertical-rl;transform:rotate(180deg);font-size:10px;font-weight:800;letter-spacing:.04em;color:#7fe3f0;pointer-events:none}
+#iba-office.iba-hud .hud-me .who{position:absolute;left:22px;bottom:0;width:150px;height:200px;border:0;padding:0;background:none;display:flex;align-items:flex-end;justify-content:center}
+#iba-office.iba-hud .hud-me .who img{width:150px;height:188px;object-fit:cover;object-position:top;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45));transition:transform .2s}
+#iba-office.iba-hud .hud-me .who:hover img{transform:translateY(-3px)}
+#iba-office.iba-hud .hud-me .who .ini{width:96px;height:96px;margin-bottom:22px;border-radius:50%;background:#2a4256;border:3px solid #3FB8C8;display:grid;place-items:center;font-size:36px;font-weight:800}
+#iba-office.iba-hud .hud-me .info{position:absolute;left:176px;right:14px;bottom:14px;display:flex;flex-direction:column;gap:2px}
+#iba-office.iba-hud .hud-me .nm{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
+#iba-office.iba-hud .hud-me small{color:#9fb3c8;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#iba-office.iba-hud .hud-me .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+#iba-office.iba-hud .hud-me .tiles button{border:0;padding:5px 4px;border-radius:10px;background:rgba(255,255,255,.07);font-size:11px;font-weight:500;color:#9fb3c8;line-height:1.2;text-align:center}
+#iba-office.iba-hud .hud-me .tiles button b{display:block;font-size:16px;color:#eef2fa}
+#iba-office.iba-hud .hud-me .tiles button.hot{background:#ff7a1a;color:#fff}
+#iba-office.iba-hud .hud-me .tiles button.hot b{color:#fff}
+#iba-office.iba-hud .hud-me .acts{position:absolute;right:12px;bottom:86px;display:flex;gap:6px}
+#iba-office.iba-hud .hud-me .acts .hud-ib{width:34px;height:34px;border-radius:50%}
+#iba-office.iba-hud .hud-me .thought{position:absolute;left:150px;bottom:164px;display:flex;gap:8px;pointer-events:none}
+#iba-office.iba-hud .hud-me .thought i{width:36px;height:36px;border-radius:50%;background:#f4f7fb;color:#24384b;display:grid;place-items:center;font-size:14px;box-shadow:0 3px 8px rgba(0,0,0,.4)}
+#iba-office.iba-hud .hud-me .thought i:nth-child(2){margin-top:-14px}
+/* bottom centre: view controls */
+#iba-office.iba-hud .hud-ctl{bottom:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:999px}
+#iba-office.iba-hud .hud-seg{display:flex;gap:2px}
+#iba-office.iba-hud .hud-seg button{border:0;background:none;padding:8px 16px;border-radius:999px;color:#b9c6d8;font-weight:800;white-space:nowrap}
+#iba-office.iba-hud .hud-seg button.on{background:#3FB8C8;color:#05201C}
+#iba-office.iba-hud .hud-seg button:not(.on):hover{background:rgba(255,255,255,.08)}
+#iba-office.iba-hud .hud-ctl .hud-ib{width:34px;height:34px;border-radius:50%}
+#iba-office.iba-hud .hud-ctl .iba-real-tod{position:relative;left:auto;top:auto}
+#iba-office.iba-hud .hud-ctl .iba-real-tod>summary{list-style:none;cursor:pointer;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.07);display:grid;place-items:center}
+#iba-office.iba-hud .hud-ctl .iba-real-tod>summary::-webkit-details-marker{display:none}
+#iba-office.iba-hud .hud-ctl .iba-real-tod-menu{top:auto;bottom:46px;left:auto;right:0}
+#iba-office.iba-hud .hud-more{bottom:66px;left:50%;transform:translateX(-50%);padding:6px;display:flex;gap:4px;flex-wrap:wrap;justify-content:center;max-width:560px}
+#iba-office.iba-hud .hud-more button{border:0;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.07);white-space:nowrap}
+#iba-office.iba-hud .hud-more button:hover{background:rgba(255,255,255,.15)}
+#iba-office.iba-hud .hud-more button[aria-pressed="true"]{background:#3FB8C8;color:#05201C}
+/* mini map (hidden until asked for) */
+#iba-office.iba-hud .hud-map{top:70px;left:12px;width:170px;height:170px;border-radius:50%;overflow:hidden;border:3px solid #3FB8C8;box-shadow:0 0 0 4px rgba(14,22,36,.9),0 8px 26px rgba(0,0,0,.5);background:#141e2b;padding:0}
+#iba-office.iba-hud .hud-map canvas{display:block;width:100%;height:100%;cursor:pointer}
+#iba-office.iba-hud .hud-map span{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:800;padding:2px 8px;border-radius:8px;background:rgba(14,22,36,.82);pointer-events:none}
+#iba-office.iba-hud.hud-p-tasks .hud-map{display:none}
+@media (max-width:1300px){
+ #iba-office.iba-hud.iba-real .iba-off-cmd{top:70px;width:min(420px,calc(100% - 840px))!important}
+ #iba-office.iba-hud .hud-act{top:126px}
+ #iba-office.iba-hud .hud-seg button{padding:8px 11px}
 }
 #iba-office.iba-hud.iba-real-fold .hud{display:none!important}
-@media (prefers-reduced-motion:reduce){#iba-office.iba-hud .hud *{transition:none!important}}
+@media (prefers-reduced-motion:reduce){#iba-office.iba-hud .hud *{transition:none!important;animation:none!important}}
 `;
 
-let els = null, panel = '', lastPaint = 0, mapHits = [], refreshAt = 0, teamTimer = 0;
+let els = null, panel = '', lastPaint = 0, mapHits = [], refreshAt = 0, teamTimer = 0, feedSeen = null, feedObs = null, mapOn = false;
+try { mapOn = localStorage.getItem(KEY + '-map') === 'on'; } catch (_) {}
 
 function style() { if (document.getElementById('iba-hud-css')) return; const s = document.createElement('style'); s.id = 'iba-hud-css'; s.textContent = CSS; document.head.appendChild(s); }
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
-function btn(html, title, on) { const b = el('button', '', html); b.type = 'button'; if (title) { b.title = title; b.setAttribute('aria-label', title); } if (on) b.addEventListener('click', on); return b; }
+function btn(html, title, on, cls) { const b = el('button', cls || '', html); b.type = 'button'; if (title) { b.title = title; b.setAttribute('aria-label', title); } if (on) b.addEventListener('click', on); return b; }
+function ib(icon, title, on, cls) { return btn(`<i class="fa-solid ${icon}" aria-hidden="true"></i>`, title, on, 'hud-ib' + (cls ? ' ' + cls : '')); }
 function click(sel) { const b = root()?.querySelector(sel); if (b) { b.click(); return true; } return false; }
 function realBtn(text) { return [...(root()?.querySelectorAll('.iba-real-zoom .iba-real-camera-mode') || [])].find((b) => b.textContent.trim() === text) || null; }
+const safe = (f, d) => { try { const v = f(); return v == null ? d : v; } catch (_) { return d; } };
 
-// ---------- dock ----------
-const DOCK = [
-  ['tasks', 'fa-list-check', 'Tasks', () => true],
-  ['info', 'fa-circle-info', 'IBA Info', () => !!window.ibaOfficeInfo],
-  ['iris', 'fa-wand-magic-sparkles', 'IRIS', () => can('iris')],
+// ---------- top right tools ----------
+const TOOLS = [
+  ['iris', 'fa-wand-magic-sparkles', 'Ask IRIS', () => can('iris'), 'iris'],
+  ['build', 'fa-hammer', 'Build (the office pauses)', () => can('build')],
+  ['info', 'fa-circle-info', 'IBA Information', () => !!window.ibaOfficeInfo],
   ['reports', 'fa-chart-column', 'Reports', () => can('reports')],
   ['team', 'fa-users', 'Team', () => true],
-  ['log', 'fa-scroll', 'Log', () => true],
+  ['log', 'fa-bell', 'Office log', () => true],
   ['settings', 'fa-gear', 'Settings', () => true],
 ];
-function paintDock() {
-  const d = els.dock; const want = DOCK.filter((x) => x[3]()).map((x) => x[0]).join(',');
-  if (d.dataset.set !== want) {
-    d.dataset.set = want; d.replaceChildren();
-    for (const [k, icon, label, ok] of DOCK) { if (!ok()) continue;
-      const b = btn(`<i class="fa-solid ${icon}" aria-hidden="true"></i>${label}${k === 'tasks' ? '<b></b>' : ''}`, label, () => dockClick(k)); b.dataset.k = k; d.appendChild(b); }
+let logUnread = 0;
+function paintTools() {
+  const t = els.tools, want = TOOLS.filter((x) => x[3]()).map((x) => x[0]).join(',');
+  if (t.dataset.set !== want) {
+    t.dataset.set = want; t.replaceChildren();
+    for (const [k, icon, label, ok, cls] of TOOLS) { if (!ok()) continue; const b = ib(icon, label, () => toolClick(k), cls); b.dataset.k = k; if (k === 'log') b.appendChild(el('b')); t.appendChild(b); if (k === 'iris') t.appendChild(el('i', 'sep')); }
+    t.appendChild(el('i', 'sep'));
+    t.append(els.full, els.close);
   }
-  d.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.k === panel));
-  const n = (() => { try { return A()?.taskCount() || 0; } catch (_) { return 0; } })();
-  const badge = d.querySelector('[data-k="tasks"] b'); if (badge) badge.textContent = n ? String(n > 99 ? '99+' : n) : '';
+  t.querySelectorAll('[data-k]').forEach((b) => b.classList.toggle('on', b.dataset.k === panel));
+  const badge = t.querySelector('[data-k="log"] b'); if (badge) badge.textContent = logUnread ? String(logUnread > 9 ? '9+' : logUnread) : '';
 }
-function dockClick(k) {
+function toolClick(k) {
   if (k === 'info') { window.ibaOfficeInfo?.open?.(); return; }
   if (k === 'iris') { window.ibaOfficeOpenIris?.(); return; }
+  if (k === 'build') { setPanel(''); try { window.ibaHomeBuild?.open?.(); } catch (_) {} if (!window.ibaHomeBuild?.active) click('[data-office-control="build"]'); return; }
   setPanel(panel === k ? '' : k);
 }
 function setPanel(k) {
@@ -133,13 +175,15 @@ function setPanel(k) {
   const settings = r.querySelector('.iba-off-settings'), toggle = r.querySelector('.iba-off-settings-toggle');
   if (k === 'settings' && settings?.hidden) toggle?.click();
   if (wasSettings && k !== 'settings' && settings && !settings.hidden) toggle?.click();
-  if (k === 'tasks') r.querySelector('.iba-off-bt-tabs [data-bt-tab="tasks"]')?.click();
   if (k === 'settings') addSwitch();
+  if (k === 'log') logUnread = 0;
+  if (k && k !== 'tasks') els.toasts.replaceChildren();
   els.panel.hidden = !(k === 'team' || k === 'reports');
   clearInterval(teamTimer); teamTimer = 0;
   if (k === 'team') { paintTeam(); teamTimer = setInterval(() => { if (document.activeElement?.matches?.('[data-team-q]')) return; paintTeam(); }, 5000); }
   if (k === 'reports') paintReports();
-  paintDock();
+  els.who?.setAttribute('aria-expanded', String(k === 'tasks'));
+  paintTools();
 }
 function addSwitch() {
   const box = root()?.querySelector('.iba-off-settings-actions'); if (!box || box.querySelector('.hud-switch')) return;
@@ -173,16 +217,14 @@ function paintReports() {
     '<p>Department reports come next, one department at a time.</p>';
 }
 
-// ---------- view switch ----------
+// ---------- bottom centre: view switch, zoom, "…" ----------
 function paintSeg() {
-  const s = els.seg, locked = (() => { try { return !!A()?.locked(); } catch (_) { return true; } })();
-  const mine = (() => { try { return !!A()?.myRoom(); } catch (_) { return false; } })();
-  const want = [!locked ? 'over' : '', mine ? 'mine' : '', can('build') ? 'build' : ''].filter(Boolean).join(',');
+  const s = els.seg, locked = safe(() => !!A()?.locked(), true), mine = safe(() => !!A()?.myRoom(), false);
+  const want = [!locked ? 'over' : '', mine ? 'mine' : ''].filter(Boolean).join(',');
   if (s.dataset.set !== want) {
     s.dataset.set = want; s.replaceChildren();
     if (!locked) s.appendChild(segBtn('over', 'Overview'));
     if (mine) s.appendChild(segBtn('mine', 'My office'));
-    if (can('build')) s.appendChild(segBtn('build', 'Build'));
   }
   s.hidden = !s.children.length;
   const focus = R()?.deptOn?.();
@@ -192,15 +234,109 @@ function segBtn(v, label) {
   const b = btn(label, label, () => {
     if (v === 'over') { if (R()?.deptOn?.()) click('[data-act="myroom"]'); else realBtn('Overview')?.click(); }
     else if (v === 'mine') { if (!R()?.deptOn?.()) click('[data-act="myroom"]'); }
-    else if (v === 'build') click('[data-office-control="build"]');
     setTimeout(paintSeg, 60);
   });
   b.dataset.v = v; return b;
 }
+// "…": every other view button of the 3D office (Walking-in, Pan, Turn, Stairs, Lift, Blinds...), mirrored, plus the mini map
+const MORE_SKIP = new Set(['Overview', 'Find me', 'Home']);
+function realViewButtons() {
+  return [...(root()?.querySelectorAll('.iba-real-zoom > button') || [])].filter((b) => {
+    if (b.hidden || b.classList.contains('iba-real-side') || b.textContent.trim() === '×') return false;
+    const z = b.dataset.z; if (z === 'in' || z === 'out') return false;
+    return !MORE_SKIP.has(b.textContent.trim());
+  });
+}
+function paintMore() {
+  const m = els.more; m.replaceChildren();
+  for (const real of realViewButtons()) {
+    const label = real.textContent.trim() || real.getAttribute('aria-label') || real.title || '';
+    if (!label) continue;
+    const b = btn(esc(label), real.title || label, () => { real.click(); setTimeout(paintMore, 80); });
+    if (real.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', real.getAttribute('aria-pressed'));
+    if (real.disabled) b.disabled = true;
+    m.appendChild(b);
+  }
+  const map = btn('<i class="fa-solid fa-map" aria-hidden="true"></i> Mini map', 'Mini map', () => { setMap(!mapOn); paintMore(); });
+  map.setAttribute('aria-pressed', String(mapOn)); m.appendChild(map);
+}
+function toggleMore(open) {
+  const on = open == null ? els.more.hidden : open;
+  if (on) paintMore();
+  els.more.hidden = !on; els.moreBtn.classList.toggle('on', on); els.moreBtn.setAttribute('aria-expanded', String(on));
+}
+function setMap(on) { mapOn = on; els.map.hidden = !on; try { localStorage.setItem(KEY + '-map', on ? 'on' : 'off'); } catch (_) {} }
+
+// ---------- bottom left: your character ----------
+function idle(st) { return /^(All clear|Idle|Ready)\b/i.test(String(st || '')); }
+function paintMe() {
+  const me = safe(() => A()?.me(), {}) || {}, sup = safe(() => !!A()?.isSuper(), false);
+  const pic = safe(() => R()?.profileBust?.(), '') || '';
+  const who = els.who;
+  if (who.dataset.pic !== pic || (!pic && who.dataset.nm !== me.name)) {
+    who.dataset.pic = pic; who.dataset.nm = me.name || '';
+    who.innerHTML = pic ? `<img src="${pic}" alt="">` : `<span class="ini">${esc(String(me.name || '?').trim().charAt(0).toUpperCase())}</span>`;
+  }
+  const room = safe(() => A()?.roomName(), '') || '';
+  els.nm.textContent = me.name || 'You';
+  const live = root()?.querySelector('.iba-off-profile-slot .iba-off-live')?.textContent?.trim() || ''; // "At your desk · room", "Not in yet", away...
+  els.where.textContent = live || [room, me.pos].filter(Boolean).join(' · ') || 'In the office';
+  const tasks = safe(() => A()?.taskCount(), 0) || 0;
+  let tiles;
+  if (sup) {
+    const bots = safe(() => A()?.bots(), []) || [], busy = bots.filter((b) => !b.home && !idle(b.status));
+    tiles = [['tasks', tasks, 'Tasks', tasks > 0], ['prints', safe(() => A()?.printing(), 0) || 0, 'Printing'], ['bots', busy.length, 'Bots busy']];
+    const first = busy[0];
+    els.act.hidden = !first || panel === 'settings';
+    if (first) els.actT.textContent = first.name + ' · ' + first.status;
+  } else {
+    const t = safe(() => A()?.team(), { mine: [], online: [] }) || { mine: [], online: [] };
+    tiles = [['tasks', tasks, 'Tasks', tasks > 0], ['team', t.online.length, 'Online'], ['team', t.mine.filter((p) => p.online && !p.me).length, 'In my room']];
+    els.act.hidden = true;
+  }
+  const key = JSON.stringify(tiles);
+  if (els.tiles.dataset.k !== key) {
+    els.tiles.dataset.k = key;
+    els.tiles.innerHTML = tiles.map(([k, n, label, hot]) => `<button type="button" data-tile="${k}" class="${hot ? 'hot' : ''}"><b>${esc(n > 99 ? '99+' : n)}</b>${esc(label)}</button>`).join('');
+    els.thought.innerHTML = (tasks ? '<i class="fa-solid fa-file-invoice" title="Tasks waiting"></i>' : '') + (sup && tiles[1][1] ? '<i class="fa-solid fa-print" title="Printing"></i>' : '');
+  }
+  els.walk.hidden = !realBtn('Walking-in'); els.home.hidden = !realBtn('Home'); els.find.hidden = !realBtn('Find me');
+  els.walk.classList.toggle('on', realBtn('Walking-in')?.getAttribute('aria-pressed') === 'true');
+}
+function tileClick(k) {
+  if (k === 'tasks') { setPanel('tasks'); root()?.querySelector('.iba-off-bt-tabs [data-bt-tab="mw"],.iba-off-bt-tabs [data-bt-tab="tasks"]')?.click(); return; }
+  if (k === 'prints') { setPanel('tasks'); root()?.querySelector('.iba-off-bt-tabs [data-bt-tab="me"]')?.click(); return; }
+  if (k === 'bots') { setPanel('tasks'); root()?.querySelector('.iba-off-bt-tabs [data-bt-tab="bots"]')?.click(); return; }
+  if (k === 'team') setPanel('team');
+}
+
+// ---------- notification cards: new office log lines ----------
+function watchFeed() {
+  const feed = root()?.querySelector('.iba-off-feed'); if (!feed || feedObs?.feed === feed) return;
+  feedObs?.disconnect(); feedSeen = feed.firstElementChild;
+  feedObs = new MutationObserver(() => {
+    const top = feed.firstElementChild; if (!top || top === feedSeen) return; feedSeen = top;
+    if (panel !== 'log') logUnread++;
+    paintTools(); toast(top.textContent);
+  });
+  feedObs.feed = feed; feedObs.observe(feed, { childList: true });
+}
+function toast(text) {
+  text = String(text || '').replace(/\s+/g, ' ').trim(); if (!text || !els) return;
+  if (panel && panel !== 'tasks') return; // a panel on the right is open: the log is there
+  const r = root(); if (!r || r.classList.contains('iba-hb-on')) return;
+  const icon = /print/i.test(text) ? 'fa-print' : /rina|sami|rafi|ana|bot/i.test(text) ? 'fa-robot' : 'fa-bell';
+  const t = el('div', 'hud-toast hud-glass', `<i class="fa-solid ${icon}" aria-hidden="true"></i><span></span><button type="button" aria-label="Dismiss">✕</button>`);
+  t.querySelector('span').textContent = text.length > 140 ? text.slice(0, 137) + '…' : text;
+  t.querySelector('button').addEventListener('click', () => t.remove());
+  t.addEventListener('click', (e) => { if (!e.target.closest('button')) { t.remove(); setPanel('log'); } });
+  els.toasts.prepend(t); while (els.toasts.children.length > 2) els.toasts.lastElementChild.remove();
+  setTimeout(() => t.remove(), 7000);
+}
 
 // ---------- mini map ----------
 function drawMap(now) {
-  if (now - lastPaint < 120) return; lastPaint = now;
+  if (!mapOn || now - lastPaint < 120) return; lastPaint = now;
   const m = R()?.miniMap?.(); const c = els.canvas; if (!c) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1), S = 174; if (c.width !== S * dpr) { c.width = c.height = S * dpr; }
   const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, S, S);
@@ -253,13 +389,12 @@ function mount() {
   if (!els) {
     els = {};
     els.map = el('div', 'hud hud-map'); els.canvas = el('canvas'); els.canvas.setAttribute('aria-label', 'Mini map: click a room to look at it'); els.mapLabel = el('span');
-    els.canvas.addEventListener('click', mapClick); els.map.append(els.canvas, els.mapLabel);
-    els.seg = el('div', 'hud hud-glass hud-seg'); els.seg.setAttribute('role', 'group'); els.seg.setAttribute('aria-label', 'View');
-    els.corner = el('div', 'hud hud-glass hud-corner');
-    els.full = btn('<i class="fa-solid fa-expand" aria-hidden="true"></i>', 'Full screen (hide the menu)', () => click('.iba-real-zoom .iba-real-side'));
-    els.close = btn('<i class="fa-solid fa-xmark" aria-hidden="true"></i>', 'Close the AI Office', () => click('[data-act="close"]'));
-    els.corner.append(els.full, els.close);
-    els.dock = el('nav', 'hud hud-glass hud-dock'); els.dock.setAttribute('aria-label', 'Office menu');
+    els.canvas.addEventListener('click', mapClick); els.map.append(els.canvas, els.mapLabel); els.map.hidden = !mapOn;
+    els.tools = el('div', 'hud hud-glass hud-tools'); els.tools.setAttribute('role', 'toolbar'); els.tools.setAttribute('aria-label', 'Office tools');
+    els.full = ib('fa-expand', 'Full screen (hide the menu)', () => click('.iba-real-zoom .iba-real-side'));
+    els.close = ib('fa-xmark', 'Close the AI Office', () => click('[data-act="close"]'));
+    els.toasts = el('div', 'hud hud-toasts'); els.toasts.setAttribute('aria-live', 'polite');
+    els.act = el('div', 'hud hud-glass hud-act', '<i class="fa-solid fa-robot" aria-hidden="true"></i><span></span>'); els.act.setAttribute('role', 'status'); els.actT = els.act.querySelector('span'); els.act.hidden = true;
     els.panel = el('section', 'hud hud-glass hud-panel'); els.panel.hidden = true;
     els.panel.addEventListener('click', (e) => {
       if (e.target.closest('[data-hud-x]')) { setPanel(''); return; }
@@ -267,24 +402,43 @@ function mount() {
       const rep = e.target.closest('[data-rep]'); if (rep) { const i = root()?.querySelector('#iba-off-in'); if (i) { i.value = rep.dataset.rep; i.focus(); } }
     });
     els.panel.addEventListener('input', (e) => { if (e.target.matches('[data-team-q]')) paintTeam(); });
+    // your character, bottom left
+    els.me = el('div', 'hud hud-me');
+    els.me.innerHTML = '<div class="pl hud-glass"></div><span class="vt">IN THE OFFICE</span><div class="thought" aria-hidden="true"></div>' +
+      '<button type="button" class="who" title="My panel: work, tasks, bots, prints" aria-label="Open my panel" aria-expanded="false"></button>' +
+      '<div class="info"><b class="nm"></b><small></small><div class="tiles"></div></div><div class="acts"></div>';
+    els.who = els.me.querySelector('.who'); els.nm = els.me.querySelector('.nm'); els.where = els.me.querySelector('.info small');
+    els.tiles = els.me.querySelector('.tiles'); els.thought = els.me.querySelector('.thought');
+    els.who.addEventListener('click', () => setPanel(panel === 'tasks' ? '' : 'tasks'));
+    els.tiles.addEventListener('click', (e) => { const t = e.target.closest('[data-tile]'); if (t) tileClick(t.dataset.tile); });
+    els.find = ib('fa-crosshairs', 'Find me (C)', () => realBtn('Find me')?.click());
+    els.walk = ib('fa-person-walking', 'Walk (W A S D)', () => { const w = realBtn('Walking-in'); if (w?.getAttribute('aria-pressed') === 'true') realBtn('Overview')?.click(); else w?.click(); setTimeout(paintMe, 80); });
+    els.home = ib('fa-house', 'My home', () => realBtn('Home')?.click());
+    els.me.querySelector('.acts').append(els.find, els.walk, els.home);
+    // view controls, bottom centre
+    els.ctl = el('div', 'hud hud-glass hud-ctl'); els.ctl.setAttribute('role', 'toolbar'); els.ctl.setAttribute('aria-label', 'View');
+    els.seg = el('div', 'hud-seg'); els.seg.setAttribute('role', 'group');
+    els.moreBtn = ib('fa-ellipsis', 'More view options', () => toggleMore()); els.moreBtn.setAttribute('aria-expanded', 'false');
+    els.ctl.append(els.seg, ib('fa-minus', 'Zoom out', () => click('.iba-real-zoom [data-z="out"]')), ib('fa-plus', 'Zoom in', () => click('.iba-real-zoom [data-z="in"]')), els.moreBtn);
+    els.more = el('div', 'hud hud-glass hud-more'); els.more.setAttribute('role', 'group'); els.more.setAttribute('aria-label', 'More view options'); els.more.hidden = true;
     document.addEventListener('click', guardRefresh, true);
+    document.addEventListener('pointerdown', (e) => { if (els && !els.more.hidden && !e.target.closest?.('.hud-more,.hud-ctl')) toggleMore(false); }, true);
   }
-  r.append(els.map, els.seg, els.corner, els.dock, els.panel);
-  const tod = r.querySelector('.iba-real-tod'); if (tod && tod.parentNode !== els.corner) els.corner.prepend(tod);
-  realBtn('Overview')?.classList.add('iba-hud-hide');
-  r.querySelectorAll('.iba-real-zoom > button:not(.iba-real-camera-mode)').forEach((b) => { if (b.textContent.trim() === '×' || b.classList.contains('iba-real-side')) b.classList.add('iba-hud-hide'); });
+  r.append(els.map, els.tools, els.toasts, els.act, els.panel, els.me, els.ctl, els.more);
+  const tod = r.querySelector('.iba-real-tod'); if (tod && tod.parentNode !== els.ctl) els.ctl.appendChild(tod);
   r.classList.add('iba-hud');
-  paintDock(); paintSeg();
-  setPanel('tasks');
+  watchFeed(); paintTools(); paintSeg(); paintMe();
+  setPanel('');
 }
 function unmount() {
   const r = root(); if (!r || !r.classList.contains('iba-hud')) return;
   clearInterval(teamTimer); teamTimer = 0;
-  const tod = els?.corner?.querySelector('.iba-real-tod'), host = r.querySelector('.iba-real-host'); if (tod && host) host.appendChild(tod);
+  const tod = els?.ctl?.querySelector('.iba-real-tod'), host = r.querySelector('.iba-real-host'); if (tod && host) host.appendChild(tod);
   r.querySelectorAll('.iba-hud-hide').forEach((b) => b.classList.remove('iba-hud-hide'));
   ['hud-p-tasks', 'hud-p-log', 'hud-p-settings', 'iba-hud', 'iba-real-tuck'].forEach((c) => r.classList.remove(c));
   const sp = r.querySelector('.iba-off-side'); if (sp) sp.inert = false;
-  if (els) [els.map, els.seg, els.corner, els.dock, els.panel].forEach((e) => e.remove());
+  if (els) [els.map, els.tools, els.toasts, els.act, els.panel, els.me, els.ctl, els.more].forEach((e) => e.remove());
+  feedObs?.disconnect(); feedObs = null;
   panel = '';
 }
 function fits(r) {
@@ -295,7 +449,7 @@ function tick(now) {
   const r = root();
   if (r && !r.hidden) {
     const on = r.classList.contains('iba-hud');
-    if (fits(r)) { if (!on) mount(); else { if (!els.map.isConnected) mount(); drawMap(now); if (!tick.slow || now - tick.slow > 1000) { tick.slow = now; paintDock(); paintSeg(); } } }
+    if (fits(r)) { if (!on) mount(); else { if (!els.tools.isConnected) mount(); drawMap(now); if (!tick.slow || now - tick.slow > 1000) { tick.slow = now; watchFeed(); paintTools(); paintSeg(); paintMe(); } } }
     else if (on) unmount();
   }
   requestAnimationFrame(tick);

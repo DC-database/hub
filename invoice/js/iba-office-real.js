@@ -843,6 +843,7 @@ function registerInteraction(kind, xf, width, height, depth, directSit = false) 
 }
 function officeChair(xf, leather = false, modelName, uniform = false) {
   registerInteraction('seat', xf, .57, .88, .55);
+  if (modelName && uniform === 'tall' && drawLoftModel(modelName, xf, .7, 1.22, .7, 0, true)) return; // p451 (martin: his chair was too small for him): true shape, 1.22 m like the executive chair
   if (modelName && drawLoftModel(modelName, xf, .64, modelName === 'executive-chair' ? 1.254 : 1.02, .64, 0, uniform || modelName === 'executive-chair')) return;
   const seatM = leather ? M.leatherDark : M.mesh;
   for (let i = 0; i < 5; i++) { const a = i * TAU / 5; const l = xf.at(0, 0, 0, a); l.box(.04, .035, .32, M.chrome, 0, .07, .16); l.cyl(.025, .025, .05, M.blackPlastic, 0, 0, .31, 10); }
@@ -862,7 +863,7 @@ function armchair(xf, mat = M.leather) { registerInteraction('seat', xf, .82, .9
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) xf.box(.04, .06, .04, M.walnut, sx * .35, 0, sz * .33);
 }
 function sofa(xf, w = 2.1, mat = M.fabric, modelName) { loftObstacle(xf, w, .9); registerInteraction('seat', xf, w, .94, .9);
-  if (modelName && (modelName === 'sand-sofa' ? drawLoftModel(modelName, xf, w, .85, 1.2, PI, 'width') : drawLoftModel(modelName, xf, w, .94, .9, PI))) return; // p442/p443: the sand sofa keeps its own proportions, sized by the width it is given (back up to 82 cm) // p432 (martin): the sofa models face -z; turn them so the seat faces the room (+z)
+  if (modelName && (modelName === 'sand-sofa' ? drawLoftModel(modelName, xf, w, .97, 1.2, PI, 'width') : drawLoftModel(modelName, xf, w, .94, .9, PI))) return; // p442/p443: the sand sofa keeps its own proportions, sized by the width it is given (back up to 82 cm) // p432 (martin): the sofa models face -z; turn them so the seat faces the room (+z)
   xf.box(w, .36, .9, mat, 0, .08, 0, .06); for (let i = 0; i < 3; i++) xf.box(w / 3 - .06, .14, .7, mat, -w / 3 + i * w / 3, .44, .08, .05);
   xf.box(w, .5, .2, mat, 0, .44, -.35, .07); for (const sx of [-1, 1]) xf.box(.18, .28, .9, mat, sx * (w / 2 - .09), .44, 0, .06);
   for (const sx of [-1, 1]) xf.box(.05, .08, .05, M.metalDark, sx * (w / 2 - .1), 0, .3);
@@ -966,7 +967,7 @@ function workstation(xf, who, opts = {}) {
   const bin = xf.at(opts.tuckBin ? -w / 2 + .22 : w / 2 + .22, 0, .1);
   prop('deskBin', bin, () => { bin.cyl(.13, .11, .34, M.bin, 0, 0, 0, 18, true); bin.cyl(.105, .105, .012, M.bin, 0, .004, 0, 18); }); // p439: a bottom, so a click into the bin picks it (it was hollow)
   // chair on the user's side (desk local +z is the user side, user faces -z)
-  const chair = xf.at(0, 0, d / 2 + .38, PI); officeChair(chair, exec, LOFT ? (upstairs ? 'executive-chair' : 'grey-chair') : null);
+  const chair = xf.at(0, 0, d / 2 + .38, PI); officeChair(chair, exec, LOFT ? (upstairs ? 'executive-chair' : 'grey-chair') : null, opts.bigChair ? 'tall' : false);
   SEATS.push({ xf: chair, who, pose: 'type' }); // p180: spare desks are seats too
 }
 // room frame kept for helpers that still use a side + radius
@@ -2485,15 +2486,16 @@ function furnishLoft() {
     loftTravelHit('private lift', x, .15, z, 1.23, .32, 1.23);
   }
   const irwinDesk = X(11.9, -8.0, PI) /* p289 (martin): .4 m forward, chair clear of the drawer */;
-  workstation(irwinDesk, 'IRWIN', { exec: true, two: true, lamp: true, w: 2.1, k: 1, customComputer: true, tuckBin: true });
+  workstation(irwinDesk, 'IRWIN', { exec: true, two: true, lamp: true, w: 2.1, k: 1, customComputer: true, tuckBin: true, bigChair: true });
   loftObstacle(irwinDesk, 2.1, .85);
   for (const gx of [11.3, 12.5]) { guestChair(X(gx, -6.9, PI), M.fabricBlue); loftObstacle(X(gx, -6.9), .55, .55); }
   irwinPrinter = X(10.45, -9.4, PI / 2); printerBox(irwinPrinter); loftObstacle(irwinPrinter, .7, .6);
   irwinDrawer = X(12.1, -9.74, 0); irwinDrawerBox(irwinDrawer);
   plant(X(10.5, -8.25), 1.4, M.potWhite);
-  sofa(X(13.5, -4.05, PI), 2.7, M.fabricWarm, 'sand-sofa'); // p443 (martin: too low): 2.7 m long = as big as fits between the door and the side wall, back 85 cm
-  buildIrwinOfficeRobot(X(14.25, -5.45, -PI / 2)); buildIrwinArmour(X(14.25, -6.55, -PI / 2));
-  loftObstacle(X(14.25, -5.45), .8, .8); loftObstacle(X(14.25, -6.55), .8, .8);
+  sofa(X(13.5, -4.05, PI), 2.7, M.fabricWarm, 'sand-sofa'); // p451 (martin: still too low to sit): 97 cm high, cushion ~46 cm like a chair. p443 (martin: too low): 2.7 m long = as big as fits between the door and the side wall, back 85 cm
+  // p451 (martin: the robot could not be moved): robot and armour are Build pieces now, each with its own walk blocker right after it
+  buildIrwinOfficeRobot(X(14.25, -5.45, -PI / 2)); loftObstacle(X(14.25, -5.45), .8, .8);
+  buildIrwinArmour(X(14.25, -6.55, -PI / 2)); loftObstacle(X(14.25, -6.55), .8, .8);
   // ---- open floor: cubicle blocks A and B, reception, breakout with the jukebox, bot desks, Information pod
   // p283 (martin): blocks A and B moved apart: the aisle between them was ~0.5 m, now ~1.55 m
   loftCubeBlock(2.9, 1.6, 0, [['BOTS', 2], ['SITE DC', 1], ['DRAFTSMAN', 2]]);
@@ -3026,14 +3028,15 @@ function HOME_CATALOG_REF(k) { return { get label() { return HOME_CATALOG[k].lab
 function officeFurnitureWrap(fn) { // wrap the furniture helpers while furnishLoft draws the office
   const HW = { rug, lSofa, sofa, armchair, coffeeTable, shelf, tvUnit, guestChair, plant, // p435
     workstation, desk, officeChair, credenza, printerBox, waterCooler, serverRack, pantryCounter, roundTable, loftBeanbag, loftCubeBlock, // p436
-    meetingTable, receptionDesk, irwinDrawerBox, deskScreen, procScreen, whiteboard, floorLamp, loftObstacle };
+    meetingTable, receptionDesk, irwinDrawerBox, deskScreen, procScreen, whiteboard, floorLamp, buildIrwinOfficeRobot, buildIrwinArmour, loftObstacle };
   const SET = { rug: (f) => { rug = f; }, lSofa: (f) => { lSofa = f; }, sofa: (f) => { sofa = f; }, armchair: (f) => { armchair = f; }, coffeeTable: (f) => { coffeeTable = f; },
     shelf: (f) => { shelf = f; }, tvUnit: (f) => { tvUnit = f; }, guestChair: (f) => { guestChair = f; }, plant: (f) => { plant = f; },
     workstation: (f) => { workstation = f; }, desk: (f) => { desk = f; }, officeChair: (f) => { officeChair = f; }, credenza: (f) => { credenza = f; }, printerBox: (f) => { printerBox = f; },
     waterCooler: (f) => { waterCooler = f; }, serverRack: (f) => { serverRack = f; }, pantryCounter: (f) => { pantryCounter = f; }, roundTable: (f) => { roundTable = f; },
     loftBeanbag: (f) => { loftBeanbag = f; }, loftCubeBlock: (f) => { loftCubeBlock = f; }, meetingTable: (f) => { meetingTable = f; }, receptionDesk: (f) => { receptionDesk = f; },
     irwinDrawerBox: (f) => { irwinDrawerBox = f; }, deskScreen: (f) => { deskScreen = f; }, procScreen: (f) => { procScreen = f; }, whiteboard: (f) => { whiteboard = f; },
-    floorLamp: (f) => { floorLamp = f; }, loftObstacle: (f) => { loftObstacle = f; } };
+    floorLamp: (f) => { floorLamp = f; }, buildIrwinOfficeRobot: (f) => { buildIrwinOfficeRobot = f; }, buildIrwinArmour: (f) => { buildIrwinArmour = f; }, // p451
+    loftObstacle: (f) => { loftObstacle = f; } };
   // helpers that take x, z instead of a frame: where the piece stands (for its floor and its id)
   const AT = { roundTable: (a) => XY(a[0], a[5] || 0, a[1]), loftBeanbag: (a) => XY(a[0], a[4] || 0, a[1], a[3] || 0), loftCubeBlock: (a) => XY(a[0], 0, a[1], a[2] || 0) };
   const w = (name) => (...a) => homePiece(name, () => HW[name](...a), AT[name] ? AT[name](a) : a[0], name === 'workstation' ? a[2] : undefined);
@@ -5718,6 +5721,36 @@ function profilePortrait(style) {
     portraitCache.set(key, image); return image;
   } catch (error) { console.warn('Office: realistic portrait unavailable', error); return ''; }
 }
+// p451 (martin: the character in the corner like Sims): head-to-chest picture of your own 3D character, see-through background
+const bustCache = new Map(); let bustSetup = null;
+function profileBust() {
+  const me = myRealAvatar();
+  if (!MODELS || !me) return '';
+  try {
+    const look = lookFor(me), g = look.g === 'f' ? 'f' : 'm', style = outfitFor(me, look), rbl = style.rb || rbLookFor(me, look);
+    const rb = !!(RB.avs[rbl] && RB.clips[rbClipKey(rbl)]);
+    if (!rb && style.rb) { rbEnsure(style.rb).catch(() => {}); return ''; }
+    const key = rb ? 'rb:' + rbl : g + ':' + JSON.stringify(style);
+    if (bustCache.has(key)) return bustCache.get(key);
+    if (!bustSetup) {
+      const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+      r.setSize(240, 300, false); r.outputColorSpace = THREE.SRGBColorSpace;
+      const s = new THREE.Scene();
+      s.add(new THREE.HemisphereLight(0xffffff, 0xa6a6a6, 1.9));
+      const light = new THREE.DirectionalLight(0xffffff, 1.8); light.position.set(.6, 2.4, 3); s.add(light);
+      bustSetup = { r, s, c: new THREE.PerspectiveCamera(26, 240 / 300, .05, 10) };
+    }
+    const { r, s, c } = bustSetup;
+    let av, done;
+    if (rb) { av = makeRBPerson(me.name || 'Profile', { rb: rbl }); av.mixer.update(0); done = () => { av.mixer.stopAllAction(); RB.mixers.delete(av.mixer); }; }
+    else { av = makePerson(me.name || 'Profile', MODELS, { g, ...style }); av.inner.position.y = -MODELS[g].foot * MODELS[g].scale; done = () => disposeProfilePieces(av); }
+    av.root.rotation.y = -.2; s.add(av.root); av.root.updateMatrixWorld(true);
+    const hy = av.bones.HeadTop_End.getWorldPosition(new THREE.Vector3()).y;
+    c.position.set(.2, hy - .3, 2.25); c.lookAt(0, hy - .42, 0); r.render(s, c);
+    const img = r.domElement.toDataURL('image/png'); s.remove(av.root); done();
+    bustCache.set(key, img); return img;
+  } catch (error) { console.warn('Office: corner picture unavailable', error); return ''; }
+}
 // p252 (martin): one Characters window for the realistic office. Only what really works: the look (29, from pictures),
 // a Main and a Second clothes colour. Saved online (system_settings/office_look_v1/{key}), so everyone sees it on every PC.
 // IRWIN's own look is locked for everyone else, the gold colours are his only, and he gets a gold ring + gold name tag.
@@ -6185,6 +6218,14 @@ function deskHoloTick(t, cam) {
 const _deskHoloV = new THREE.Vector3();
 function buildIrwinOfficeRobot(xf) {
   const targetScene = scene;
+  const display = new THREE.Group(); // p451: made now, so Build mode picks it up; the model goes in when it has loaded
+  display.matrixAutoUpdate = false;
+  display.matrix.copy(xf.m);
+  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(.34, .38, .08, 32), M.metalDark);
+  pedestal.position.y = .04; pedestal.castShadow = pedestal.receiveShadow = true;
+  const room = new THREE.Mesh(new THREE.BoxGeometry(.76, 1.65, .76), new THREE.MeshBasicMaterial({ visible: false })); // its size for Build before the model is in
+  room.position.y = .83; display.add(pedestal, room);
+  targetScene.add(display); display.updateMatrixWorld(true);
   new GLTFLoader().load('models/office-robot-display.glb', ({ scene: model }) => {
     if (scene !== targetScene) return;
     const bounds = new THREE.Box3().setFromObject(model);
@@ -6194,25 +6235,25 @@ function buildIrwinOfficeRobot(xf) {
     const scale = 1.57 / size.y;
     const pedestalHeight = .08;
     const radius = Math.max(.38, Math.max(size.x, size.z) * scale / 2);
-    xf.cyl(radius - .04, radius, pedestalHeight, M.metalDark);
-    const display = new THREE.Group();
-    display.matrixAutoUpdate = false;
-    display.matrix.copy(xf.m);
+    pedestal.geometry.dispose(); pedestal.geometry = new THREE.CylinderGeometry(radius - .04, radius, pedestalHeight, 32);
     model.scale.multiplyScalar(scale);
     model.position.multiplyScalar(scale).addScaledVector(new THREE.Vector3(center.x, bounds.min.y, center.z), -scale);
     model.position.y += pedestalHeight;
     model.traverse((object) => { if (object.isMesh) object.castShadow = true; });
-    display.add(model);
-    targetScene.add(display);
+    display.add(model); display.updateMatrixWorld(true);
   }, undefined, (error) => console.warn('Office robot display could not load', error));
 }
 function buildIrwinArmour(xf) {
   armourHit = new THREE.Mesh(new THREE.BoxGeometry(.76, 1.65, .59),
     new THREE.MeshBasicMaterial({ visible: false }));
-  armourHit.position.copy(xf.world(0, .83, 0));
-  armourHit.quaternion.setFromRotationMatrix(xf.m);
+  // p451: the armour, its click box and its pedestal sit in one group made now, so Build mode can move it
+  const display = new THREE.Group();
+  display.matrixAutoUpdate = false;
+  display.matrix.copy(xf.m);
+  scene.add(display);
+  armourHit.position.set(0, .83, 0);
   armourHit.userData.armour = true;
-  scene.add(armourHit);
+  display.add(armourHit); display.updateMatrixWorld(true);
   const pedestalHeight = .08;
   xf.cyl(.34, .38, pedestalHeight, M.metalDark);
 
@@ -6227,19 +6268,15 @@ function buildIrwinArmour(xf) {
     }
     const center = bounds.getCenter(new THREE.Vector3());
     const scale = 1.57 / size.y;
-    const display = new THREE.Group();
-    display.matrixAutoUpdate = false;
-    display.matrix.copy(xf.m);
     model.scale.multiplyScalar(scale);
     model.position.multiplyScalar(scale).addScaledVector(new THREE.Vector3(center.x, bounds.min.y, center.z), -scale);
     model.position.y += pedestalHeight;
     display.add(model);
-    scene.add(display);
 
     // Keep the sound target aligned with the actual asset instead of the former figure.
-    const hitCenter = xf.world(0, pedestalHeight + size.y * scale / 2, 0);
-    armourHit.position.copy(hitCenter);
+    armourHit.position.set(0, pedestalHeight + size.y * scale / 2, 0);
     armourHit.scale.set(Math.max(.76, size.x * scale) / .76, (size.y * scale) / 1.65, Math.max(.59, size.z * scale) / .59);
+    display.updateMatrixWorld(true);
   }, undefined, (error) => {
     console.warn('The Mark 85 display could not load', error);
     window.ibaOfficeLog?.('The Mark 85 display could not load.');
@@ -6890,8 +6927,10 @@ function destRingTick() {
 }
 function frame(t, state) {
   if (quality === 'performance' && last && t - last < 30) return;
-  FPS = FPS * .9 + (last && t > last ? 1000 / (t - last) : 0) * .1; G = state; const dt = last ? Math.min(Math.max(0, (t - last) / 1000), .05) : .016; last = t; tAcc += dt;
-  if (fly) { fly.k = Math.min(1, fly.k + dt / 1.1); const e = fly.k < .5 ? 4 * fly.k ** 3 : 1 - (-2 * fly.k + 2) ** 3 / 2; controls.target.lerpVectors(fly.t0, fly.t1, e); camera.position.lerpVectors(fly.c0, fly.c1, e); if (fly.k >= 1) fly = null; }
+  FPS = FPS * .9 + (last && t > last ? 1000 / (t - last) : 0) * .1; G = state; const rawDt = last ? Math.min(Math.max(0, (t - last) / 1000), .05) : .016; last = t;
+  // p451 (martin): Build mode pauses the office: people, bots and their animations stand still; the camera still moves
+  const dt = (realBuild || window.ibaHomeBuild?.active || window.ibaBasementBuild?.active) ? 0 : rawDt; tAcc += dt;
+  if (fly) { fly.k = Math.min(1, fly.k + rawDt / 1.1); const e = fly.k < .5 ? 4 * fly.k ** 3 : 1 - (-2 * fly.k + 2) ** 3 / 2; controls.target.lerpVectors(fly.t0, fly.t1, e); camera.position.lerpVectors(fly.c0, fly.c1, e); if (fly.k >= 1) fly = null; }
   followApp(); clipTick(); loftWalking = false;
   const manual = stepWalkingKeys(dt);
   if (LOFT && !manual) stepLoftTrip(dt);
@@ -7021,7 +7060,7 @@ function miniMap() {
   const me = meP && (!LOFT || meP.floor === floor) ? { x: meP.x, z: meP.z } : null;
   return { loft: LOFT, floor, az, rooms, people, me, focus: deptFocus ? deptFocus.r.id : null, target: { x: controls.target.x, z: controls.target.z } };
 }
-return { miniMap, roomOf: (id) => deptRoomOf(id)?.id || null, deptFocus: (id, locked) => setDeptFocus(id, locked), deptFocusOn: () => (deptFocus ? deptFocus.id : null), loftLive: () => LOFT && loftPosition && !homeOutside(loftPosition.x, loftPosition.z) && (loftPosition.floor !== -1 && loftTrip?.floor !== -1 || !!window.ibaBasementVisit?.sharing?.()) ? { x: loftPosition.x, y: loftPosition.y, z: loftPosition.z, walking: loftWalking } : null, dispose: () => { if (arcadeDialog?.open) arcadeDialog.close(); if (loftFloorDialog?.open) loftFloorDialog.close(); for (const hit of loftArcadeHits) window.ibaOfficeArcade?.detach?.(hit.userData.arcade); try { RB.mixers.clear(); renderer.dispose(); renderer.forceContextLoss?.(); } catch (_) {} canvas.remove(); labelsEl.remove(); }, loft: LOFT, sitAt: (x, z) => { const me = myRealAvatar(); let best = null, bd = 1e9; for (const t of interactionTargets) { if (t.kind !== 'seat') continue; const w = t.xf.world(0, 0, 0), d = (w.x - x) ** 2 + (w.z - z) ** 2; if (d < bd) { bd = d; best = t; } } if (!me || !best) return null; const w = best.xf.world(0, 0, .6); me.x = w.x - .5 + BX; me.y = w.z - .5 + BZ; me.path = []; interaction = { me, target: best, until: tAcc + 9999 }; return [w.x, w.z]; }, cam: (t, c) => { fly = null; controls.target.set(...t); camera.position.set(...c); controls.update(); }, rbInfo: () => people.filter((p) => p.rb).map((p) => [p.name, p.rb, p.rbCur, +p.root.position.x.toFixed(2), +p.root.position.z.toFixed(2)]), dbg: () => [...ACT.entries()].slice(0, 40).map(([ap, a]) => [ap.name, ap.room, ap.x, ap.y, a.mode, a.seat && a.seat.room, (G.chairs || []).filter((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y)).length, (ap.path || []).length]), start, frame, resize, openRealBuild, closeRealBuild, blocksRealFurniture, profilePortrait, editProfile, canvas, labels: labelsEl, goView: (k, now) => { goView(k); if (now && fly) fly.k = .999; }, exitWalkingView: () => { if (walkingView) setWalkingView(false); }, fps: () => FPS, setQuality, quality: () => quality, rebuildNames: () => { buildRoomLabels(); }, setTod: (k) => { todPick = k; setTod(k === 'now' ? todNowDoha() : k, true); todUI(); } };
+return { miniMap, roomOf: (id) => deptRoomOf(id)?.id || null, deptFocus: (id, locked) => setDeptFocus(id, locked), deptFocusOn: () => (deptFocus ? deptFocus.id : null), loftLive: () => LOFT && loftPosition && !homeOutside(loftPosition.x, loftPosition.z) && (loftPosition.floor !== -1 && loftTrip?.floor !== -1 || !!window.ibaBasementVisit?.sharing?.()) ? { x: loftPosition.x, y: loftPosition.y, z: loftPosition.z, walking: loftWalking } : null, dispose: () => { if (arcadeDialog?.open) arcadeDialog.close(); if (loftFloorDialog?.open) loftFloorDialog.close(); for (const hit of loftArcadeHits) window.ibaOfficeArcade?.detach?.(hit.userData.arcade); try { RB.mixers.clear(); renderer.dispose(); renderer.forceContextLoss?.(); } catch (_) {} canvas.remove(); labelsEl.remove(); }, loft: LOFT, sitAt: (x, z) => { const me = myRealAvatar(); let best = null, bd = 1e9; for (const t of interactionTargets) { if (t.kind !== 'seat') continue; const w = t.xf.world(0, 0, 0), d = (w.x - x) ** 2 + (w.z - z) ** 2; if (d < bd) { bd = d; best = t; } } if (!me || !best) return null; const w = best.xf.world(0, 0, .6); me.x = w.x - .5 + BX; me.y = w.z - .5 + BZ; me.path = []; interaction = { me, target: best, until: tAcc + 9999 }; return [w.x, w.z]; }, cam: (t, c) => { fly = null; controls.target.set(...t); camera.position.set(...c); controls.update(); }, rbInfo: () => people.filter((p) => p.rb).map((p) => [p.name, p.rb, p.rbCur, +p.root.position.x.toFixed(2), +p.root.position.z.toFixed(2)]), dbg: () => [...ACT.entries()].slice(0, 40).map(([ap, a]) => [ap.name, ap.room, ap.x, ap.y, a.mode, a.seat && a.seat.room, (G.chairs || []).filter((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y)).length, (ap.path || []).length]), start, frame, resize, openRealBuild, closeRealBuild, blocksRealFurniture, profilePortrait, profileBust, editProfile, canvas, labels: labelsEl, goView: (k, now) => { goView(k); if (now && fly) fly.k = .999; }, exitWalkingView: () => { if (walkingView) setWalkingView(false); }, fps: () => FPS, setQuality, quality: () => quality, rebuildNames: () => { buildRoomLabels(); }, setTod: (k) => { todPick = k; setTod(k === 'now' ? todNowDoha() : k, true); todUI(); } };
 }
 
 // ---------------------------------------------------------------- switch between the realistic office and the classic drawing
@@ -7307,5 +7346,5 @@ let deptWant = null; // p442: { id, locked } from the office setup, applied as s
 function deptApply() { if (!api?.deptFocus) return; try { const w = deptWant; if (w) api.deptFocus(w.id, w.locked); else if (api.deptFocusOn()) api.deptFocus(null); } catch (e) { console.warn('My department view', e); } }
 window.ibaOfficeReal = { focusDept(id, locked) { deptWant = id ? { id, locked: !!locked } : null; if (ready) deptApply(); }, deptOn: () => api?.deptFocusOn?.() || null, miniMap: () => (ready && api?.miniMap ? api.miniMap() : null), // p448
  roomOf: (id) => (api?.roomOf ? api.roomOf(id) : null),
- visit() { restart(); }, swappable: () => loftSwappableRooms(), isLoft: () => !!api?.loft, on() { try { localStorage.removeItem('iba-office-real-v1'); } catch (_) {} if (failed) { host?.remove(); host = null; msg = null; shown = false; api = null; loading = null; ready = false; failed = false; } const s = window.ibaOffice3DState && window.ibaOffice3DState(); if (s && !api) begin(s); }, off() { try { localStorage.setItem('iba-office-real-v1', 'off'); } catch (_) {} setShown(false); }, api: () => api, profilePortrait: () => api?.profilePortrait(), editProfile: (who) => { if (shown) api?.editProfile(who); }, view: () => (loftWanted() ? 'loft' : 'realistic'), setView(v) { if (!isSuper()) return; try { localStorage.removeItem('iba-office-real-v1'); localStorage.setItem(VIEW_KEY, v === 'loft' ? 'loft' : 'realistic'); } catch (_) {} restart(); }, quality: () => api?.quality(), setQuality(mode) { if (isSuper()) api?.setQuality(mode); } };
+ visit() { restart(); }, swappable: () => loftSwappableRooms(), isLoft: () => !!api?.loft, on() { try { localStorage.removeItem('iba-office-real-v1'); } catch (_) {} if (failed) { host?.remove(); host = null; msg = null; shown = false; api = null; loading = null; ready = false; failed = false; } const s = window.ibaOffice3DState && window.ibaOffice3DState(); if (s && !api) begin(s); }, off() { try { localStorage.setItem('iba-office-real-v1', 'off'); } catch (_) {} setShown(false); }, api: () => api, profilePortrait: () => api?.profilePortrait(), profileBust: () => api?.profileBust?.() || '', editProfile: (who) => { if (shown) api?.editProfile(who); }, view: () => (loftWanted() ? 'loft' : 'realistic'), setView(v) { if (!isSuper()) return; try { localStorage.removeItem('iba-office-real-v1'); localStorage.setItem(VIEW_KEY, v === 'loft' ? 'loft' : 'realistic'); } catch (_) {} restart(); }, quality: () => api?.quality(), setQuality(mode) { if (isSuper()) api?.setQuality(mode); } };
 })();

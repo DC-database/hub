@@ -1,3 +1,16 @@
+18.0.0 patch 451 - 13-Dec-2026
+1. Cleaner AI Office menu (martin: the patch 448 menu was congested; Sims-like sample "AI Office: clean menu sample"). On a PC in the 3D office:
+   - Bottom left: your own 3D character standing in front of a glass panel (head above it), your name, where you are, and three tiles: Tasks · Printing · Bots busy (Super Admin) or Tasks · Online · In my room (others). Click the character = My panel (My work, Tasks, Bots, Prints) just above it; a tile opens its list. Find me · Walk · Home on the panel.
+   - Bottom centre: Overview · My office, zoom out / in, "…" (Walking-in, Pan, Turn, Stairs, Lift, Blinds, Mini map) and the time of day. The left column of view buttons and the always-on mini map are gone (mini map: "…" > Mini map).
+   - Top right: small icons IRIS · Build · IBA Information · Reports · Team · Office log (bell, counts new lines) · Settings | Full screen · Close. New office log lines pop up under them as small cards for 7 s.
+   - Top centre: the command bar, and under it one line with what a bot is doing now (Super Admin).
+   - One panel at a time; the office stays clear when nothing is open.
+2. Build has its own hammer icon. In Build mode the menu hides and the office pauses: people, bots and their animations stand still until Save or Cancel (the camera still moves).
+3. Office IRIS speaks: after a search she says "I found 3 records for <what you asked>" (natural voice when it is on in Assistant settings, else the normal voice). Speaker button in the IRIS bar mutes / unmutes her on this PC; she stops when IRIS closes.
+4. Irwin's office: desk chair taller (1.22 m, true shape); sand sofa higher (97 cm, cushion ~46 cm); the display robot and the Mark 85 can be moved, turned and removed in Build (new pieces: a saved layout keeps everything else where it is).
+IRIS note: AI Office (new section "Office menu (patch 451)").
+Files: index.html, js/iba-office-boot.js, js/iba-office-hud.js, js/iba-office.js, js/iba-office-real.js, css/iba-office.css, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 450 - 13-Dec-2026
 1. SRV scans: choose how they are named, per batch (martin). The Sami · SRV Releases review window has "Name the scans by":
    - OCR, any order (patch 449): the print helper reads page 1 of each scan.
