@@ -1,3 +1,8 @@
+18.0.0 patch 468 - 13-Dec-2026
+1. IBA Information rows: vendor and site removed from the small line under each invoice (they are on the PO header already); the release date takes their place: "QAR ... · released DD-MMM-YY · with ...".
+IRIS note: AI Office (IBA Information row line).
+Files: index.html, js/iba-office-boot.js, js/iba-office-info.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 467 - 13-Dec-2026
 1. Dates as DD-MMM-YY (martin). IRIS invoice rows say "Released 05-Mar-25" (was 2025-Mar-05). IBA Information rows now show "released DD-MMM-YY" too.
 2. LPO date: the LPO preview title shows "LPO date DD-MMM-YY" = the scan's saved (modified) date in the Proc - LPO folder (own PC folder or SharePoint). Handy for old POs with no invoice.
