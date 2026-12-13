@@ -181,8 +181,19 @@ const CSS = `
    a full-screen IRIS welcome covers the office until the realistic office and the new menu are ready */
 #iba-office .hud-welcome{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:radial-gradient(ellipse at 50% 40%,#12303a 0,#0a141c 55%,#05090d 100%);color:#eef2fa;font:600 14px Inter,system-ui,sans-serif;transition:opacity .6s ease}
 #iba-office .hud-welcome.out{opacity:0;pointer-events:none}
-#iba-office .hud-welcome .orb{width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 35% 32%,#e6fdff 0,#7fe3f0 22%,#3FB8C8 48%,#0f4d57 78%);box-shadow:0 0 60px rgba(63,184,200,.55),0 0 140px rgba(63,184,200,.25);animation:hudOrb 2.4s ease-in-out infinite alternate;transition:transform .7s cubic-bezier(.5,0,.2,1)}
-#iba-office .hud-welcome.out .orb{transform:translate(calc(50vw - 120px),calc(-50vh + 60px)) scale(.2)}
+#iba-office .hud-welcome .orb{position:relative;width:300px;height:300px;margin:-40px 0 -50px;transition:transform .7s cubic-bezier(.5,0,.2,1),opacity .7s}
+#iba-office .hud-welcome .orb canvas{position:absolute;inset:0;width:100%;height:100%}
+#iba-office .hud-welcome .orb i{position:absolute;border-radius:50%;pointer-events:none}
+#iba-office .hud-welcome .orb .r1{inset:14px;border:1px dashed rgba(95,225,242,.45);animation:hudSpin 18s linear infinite}
+#iba-office .hud-welcome .orb .r2{inset:2px;border:2px solid transparent;border-top-color:rgba(95,225,242,.85);border-bottom-color:rgba(95,225,242,.35);animation:hudSpin 3.2s linear infinite reverse}
+#iba-office .hud-welcome .orb .r3{inset:-14px;border:1px solid rgba(95,225,242,.18);border-left-color:rgba(95,225,242,.7);animation:hudSpin 7s linear infinite}
+#iba-office .hud-welcome .orb .r4{inset:-30px;background:repeating-conic-gradient(rgba(95,225,242,.55) 0 1deg,transparent 1deg 6deg);-webkit-mask:radial-gradient(circle,transparent 66%,#000 67%,#000 69%,transparent 70%);mask:radial-gradient(circle,transparent 66%,#000 67%,#000 69%,transparent 70%);animation:hudSpin 40s linear infinite reverse}
+#iba-office .hud-welcome .orb .r5{inset:40px;border:1px solid rgba(95,225,242,.25);box-shadow:0 0 30px rgba(95,225,242,.25) inset;animation:hudPulse 2.4s ease-in-out infinite}
+#iba-office .hud-welcome.ready .orb .r2{animation-duration:9s}
+#iba-office .hud-welcome.out .orb{transform:translate(calc(50vw - 120px),calc(-50vh + 60px)) scale(.2);opacity:.2}
+#iba-office .hud-welcome h2{color:#eef6ff!important;opacity:1;text-shadow:0 0 18px rgba(95,225,242,.45)}
+@keyframes hudSpin{to{transform:rotate(360deg)}}
+@keyframes hudPulse{50%{transform:scale(1.04);opacity:.6}}
 @keyframes hudOrb{to{transform:scale(1.06);box-shadow:0 0 80px rgba(63,184,200,.75),0 0 170px rgba(63,184,200,.35)}}
 #iba-office .hud-welcome h2{margin:6px 0 0;font:800 30px Inter,system-ui,sans-serif;letter-spacing:.01em}
 #iba-office .hud-welcome p{margin:0;color:#9fb3c8;font-weight:500;min-height:20px}
@@ -541,7 +552,7 @@ function welcomeShow() {
   style();
   const first = String(safe(() => A()?.me()?.name, '') || '').trim().split(/\s+/)[0] || '';
   const nice = first ? first.charAt(0).toUpperCase() + first.slice(1).toLowerCase() : '';
-  const w = el('div', 'hud-welcome', `<div class="orb" aria-hidden="true"></div><h2></h2><p>Getting your office ready…</p><div class="bar"><i></i></div>
+  const w = el('div', 'hud-welcome', `<div class="orb" aria-hidden="true"><i class="r4"></i><i class="r3"></i><canvas width="300" height="300"></canvas><i class="r2"></i><i class="r1"></i><i class="r5"></i></div><h2></h2><p>Getting your office ready…</p><div class="bar"><i></i></div>
     <div class="go"><button type="button" class="main" disabled>Enter my office<kbd>Enter</kbd></button><button type="button" disabled>See the whole office<kbd>Esc</kbd></button></div>`);
   w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Welcome to the AI Office');
   w.querySelector('h2').textContent = 'Welcome' + (nice ? ' back, ' + nice : '') + '.';
@@ -552,13 +563,14 @@ function welcomeShow() {
     if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); welcomeGo('mine'); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); welcomeGo('all'); } } };
   document.addEventListener('keydown', welcome.key, true);
   r.appendChild(w);
+  try { welcome.orb = A()?.irisOrb?.(w.querySelector('canvas')); welcome.orb?.set('think'); } catch (_) {} // p463: the real IRIS orb (the one in My invoice tasks), thinking while it loads
 }
 function welcomeTick(r) {
   if (!welcome) return;
   const ready = r.classList.contains('iba-hud') || (r.classList.contains('iba-real') && !!r.querySelector('.iba-real-zoom') && !fits(r));
   const late = performance.now() - welcome.t0 > 25000; // never trap anyone: after 25 s the buttons work anyway
   if ((ready || late) && !welcome.ready) {
-    welcome.ready = true;
+    welcome.ready = true; welcome.el.classList.add('ready'); try { welcome.orb?.set('speak'); setTimeout(() => welcome?.orb?.set('idle'), 2600); } catch (_) {}
     welcome.el.querySelectorAll('.go button').forEach((b) => { b.disabled = false; });
     welcome.el.querySelector('p').textContent = 'Your office is ready. Where do you want to go?';
     welcome.el.querySelector('.bar').hidden = true;
@@ -570,9 +582,9 @@ function welcomeGo(where) {
   if (!welcome) return; const w = welcome; welcome = null;
   document.removeEventListener('keydown', w.key, true);
   try { if (where === 'mine') { if (!R()?.deptOn?.()) click('[data-act="myroom"]'); } else if (R()?.deptOn?.()) click('[data-act="myroom"]'); } catch (_) {}
-  w.el.classList.add('out'); setTimeout(() => w.el.remove(), 750);
+  w.el.classList.add('out'); setTimeout(() => { try { w.orb?.stop(); } catch (_) {} w.el.remove(); }, 750);
 }
-function welcomeDrop() { if (!welcome) return; document.removeEventListener('keydown', welcome.key, true); welcome.el.remove(); welcome = null; }
+function welcomeDrop() { if (!welcome) return; document.removeEventListener('keydown', welcome.key, true); try { welcome.orb?.stop(); } catch (_) {} welcome.el.remove(); welcome = null; }
 
 // ---------- mount ----------
 function mount() {

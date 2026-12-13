@@ -7035,6 +7035,7 @@ window.ibaOfficeHudApi = {
   me: () => { const p = staff.find((q) => q.me) || {}; let pos = p.pos || ''; try { pos = pos || String((typeof currentApprover !== 'undefined' && currentApprover && currentApprover.Position) || ''); } catch (_) {}
     return { name: meName(), pos, face: faceUrl('@me') || '' }; },
   say: (t) => irisSay(t), // p461: IRIS welcome
+  irisOrb: (c) => irisOrb(c), // p463: the welcome screen uses the real IRIS orb
   newEntry: (o) => openNewEntry(o || {}), // p462: + New invoice entry bubble above your head
   openInvoiceTasks: () => openMyInvoiceTasks(), // p457: the My invoice tasks bubble above your head
   invoiceTasksOk: () => isSuperNow() && !GUEST,
