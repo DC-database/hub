@@ -1,3 +1,8 @@
+18.0.0 patch 473 - 13-Dec-2026
+1. My invoice tasks, Other Open Invoices tab (martin): Space now sends the invoice (for example Under Review) to In Process, like the Report / Approved / SRV Done tabs. Typing the PO and pressing Space works too. F still skips CEO Approval to SRV Releases.
+IRIS note: SRV Releases (Other Open Invoices Space = In Process).
+Files: index.html, js/iba-office-boot.js, js/iba-office.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 472 - 13-Dec-2026
 1. IBA Information row line (martin): the release date is bold (DD-MMM-YY). "with ..." shows only while the invoice has not reached With Accounts / Paid. The second date at the end of invoice rows is gone (Reception entries keep their entry date).
 IRIS note: AI Office (IBA Information row line).

@@ -2108,7 +2108,7 @@ async function saveOfficeAccounts(group, srvName, target) {
 let invoiceTaskWindow;
 const RECEIPT_TABS = ['report', 'approved', 'srv done', 'in process'];
 const RELEASE_TABS = ['ceo approval', 'summary']; // p392 (martin): CEO Approval done -> Space = SRV Releases; F only skips CEO Approval
-const RECEIPT_NEXT = { report: 'In Process', approved: 'In Process', 'srv done': 'In Process', 'in process': 'CEO Approval' }; // p310: what Space saves in each tab // p308 (martin): Report tab, received Report -> In Process (E.Ali)
+const RECEIPT_NEXT = { report: 'In Process', approved: 'In Process', 'srv done': 'In Process', 'in process': 'CEO Approval', other: 'In Process' }; // p473 (martin): Other Open Invoices (e.g. Under Review) Space -> In Process // p310: what Space saves in each tab // p308 (martin): Report tab, received Report -> In Process (E.Ali)
 function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front screen first
   if (!isSuperNow() || GUEST || root.hidden) return;
   if (invoiceTaskWindow?.open) return;
@@ -2171,6 +2171,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   }
   function helpFor(k) {
     const keys = RECEIPT_TABS.includes(k) ? ['Space = confirm to ' + RECEIPT_NEXT[k], 'A = for approval', 'X = tick several', 'E = edit amounts'] : RELEASE_TABS.includes(k) ? (k === 'summary' ? ['Type the summary note name or a PO in it, Enter, then Space = whole note to SRV Releases', 'S = one invoice single (out of the note)'] : ['Space = SRV Releases (single invoices only)', 'X = tick several', 'E = edit amounts']) : [];
+    if (k === 'other') keys.push('Space = In Process');
     if (TAB_ORDER.includes(k) && !RELEASE_TABS.includes(k)) keys.push(k === 'for accounts' ? 'F = SRV Releases options' : 'F = skip CEO Approval → SRV Releases');
     return [...keys, '↑/↓ = move'].join(' · ');
   }
@@ -2203,7 +2204,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       if ((event.key === 'a' || event.key === 'A') && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat && ticked.size && RECEIPT_TABS.includes(tabOf(i)) && tickedGroups(tabOf(i)).length) { event.preventDefault(); useTab(tabOf(i)); runTicked('a'); return; }
       if (event.key === ' ') {
         event.preventDefault();
-        if (!event.repeat) { const k = tabOf(i); useTab(k); if (RECEIPT_TABS.includes(k)) confirmReceipt(found[i],i); else if (RELEASE_TABS.includes(k)) releaseNow(found[i],i,k); else select(found[i]); }
+        if (!event.repeat) { const k = tabOf(i); useTab(k); if (RECEIPT_TABS.includes(k) || k === 'other') confirmReceipt(found[i],i); else if (RELEASE_TABS.includes(k)) releaseNow(found[i],i,k); else select(found[i]); }
       }
       if ((event.key === 'a' || event.key === 'A') && !event.ctrlKey && !event.metaKey && !event.altKey) { // p317 (martin): A = send for approval
         const k = tabOf(i);
@@ -2284,7 +2285,8 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     const target = RECEIPT_NEXT[tab] || 'In Process'; // p310
     setNote('Saving PO ' + group.items[0].po + '…', 'busy');
     try {
-      const pending = await saveReceivedInvoice(group.items[0],tab,target);
+      const from = tab === 'other' ? norm(group.items[0].status) : tab; // p473: Other Open Invoices moves from its own status
+      const pending = await saveReceivedInvoice(group.items[0],from,target, tab === 'other' ? { note: 'Moved ' + (group.items[0].status || '') + ' -> In Process in AI Office (Other Open Invoices) by ' + meName() } : {});
       setNote('✓ PO ' + group.items[0].po + ' saved as ' + target + (pending ? '. Check the office log for a pending follow-up.' : '.'), 'ok');
       readyForNextInvoice();
     } catch (e) {
@@ -2790,7 +2792,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     // p317: 67428 stayed In Process because Space was pressed in this box (it typed a space). With a PO typed and
     // exactly one invoice found, Space confirms it and A sends it for approval, straight from here.
     if (!event.isComposing && (event.key === ' ' || event.key === 'a' || event.key === 'A') && !event.ctrlKey && !event.metaKey && !event.altKey &&
-        RECEIPT_TABS.includes(tab) && /^\d+$/.test(search.value.trim())) {
+        (RECEIPT_TABS.includes(tab) || (tab === 'other' && event.key === ' ')) && /^\d+$/.test(search.value.trim())) {
       const one = groupsFor(tab, norm(search.value));
       if (one.length === 1 && !one[0].note) { event.preventDefault(); if (busy || event.repeat) return; if (event.key === ' ') confirmReceipt(one[0],0); else openSendTo(one[0],0); return; }
       if (ticked.size && tickedGroups(tab).length) { event.preventDefault(); if (!busy && !event.repeat) runTicked(event.key === ' ' ? ' ' : 'a'); return; } // p408
