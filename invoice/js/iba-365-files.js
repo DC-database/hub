@@ -93,7 +93,7 @@ async function searchIn(folderUrl, q) {
   const p = split(folderUrl.replace(/\/+$/, '')); const d = await driveOf(p);
   const path = p.path ? ':/' + enc(p.path) + ':' : '';
   const safe = String(q || '').replace(/'/g, "''").slice(0, 120);
-  const out = []; let next = '/drives/' + d + '/root' + path + "/search(q='" + encodeURIComponent(safe) + "')?$top=200&$select=id,name,file,parentReference,webUrl";
+  const out = []; let next = '/drives/' + d + '/root' + path + "/search(q='" + encodeURIComponent(safe) + "')?$top=200&$select=id,name,file,parentReference,webUrl,lastModifiedDateTime";
   while (next && out.length < 200) { const r = await graph(next); if (!r) break; (r.value || []).forEach((x) => { if (x.file) { x.parentReference = x.parentReference || {}; x.parentReference.driveId ||= d; out.push(x); } }); next = r['@odata.nextLink'] || ''; }
   return out;
 }

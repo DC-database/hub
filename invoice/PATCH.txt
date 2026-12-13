@@ -1,3 +1,9 @@
+18.0.0 patch 467 - 13-Dec-2026
+1. Dates as DD-MMM-YY (martin). IRIS invoice rows say "Released 05-Mar-25" (was 2025-Mar-05). IBA Information rows now show "released DD-MMM-YY" too.
+2. LPO date: the LPO preview title shows "LPO date DD-MMM-YY" = the scan's saved (modified) date in the Proc - LPO folder (own PC folder or SharePoint). Handy for old POs with no invoice.
+IRIS note: AI Office (IBA Information: release date, LPO date).
+Files: index.html, js/iba-office-boot.js, js/iba-office.js, js/iba-office-info.js, js/iba-1800-pdfpanel.js, js/iba-1800-lpo.js, js/iba-365-files.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 466 - 13-Dec-2026
 1. LPO scan for a PO with no invoice (martin: old POs before mid-2025 were cleared, or a new PO). In IBA Information, searching a PO number that has no invoice or entry now shows one row in an "LPO only" folder: INV PDF and SRV PDF are greyed, LPO PDF opens in the preview pane (same Proc - LPO folder, found by PO number). Works for everyone with AI Office access (QS, draftsman...). Command: "lpo 4471" opens the LPO scan straight away.
 IRIS note: AI Office (IBA Information: LPO only), Office commands ("lpo 4471").

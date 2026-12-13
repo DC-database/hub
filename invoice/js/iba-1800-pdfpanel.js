@@ -488,10 +488,12 @@ async function supportsLegacySrv() {
   const match = String(health.version || '').match(/-p(\d+)/i);
   return !!match && Number(match[1]) >= 163;
 }
+function ibaDdMmmYy(t) { const d = new Date(t); if (isNaN(d)) return ''; return String(d.getDate()).padStart(2, '0') + '-' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()] + '-' + String(d.getFullYear()).slice(-2); }
+window.ibaDdMmmYy = window.ibaDdMmmYy || ibaDdMmmYy;
 async function lpoFrom365(po) {
   const M = window.ibaM365; const all = await M.searchIn(LPO_BASE, po);
   return all.filter((x) => /\.pdf$/i.test(x.name) && (String(x.name).match(/(\d{5,6})\s*-/) || [])[1] === po)
-    .map((x) => ({ label: x.name, url: x.webUrl || '', read: () => M.download(x) }));
+    .map((x) => ({ label: x.name, url: x.webUrl || '', read: () => M.download(x), when: async () => Date.parse(x.lastModifiedDateTime || '') || 0 }));
 }
 async function openOfficeLpo(o) {
   const po = String(o.po || '').trim();
@@ -527,8 +529,10 @@ async function openOfficeLpo(o) {
     }
     addButton('Pick Proc - LPO folder', () => find(true));
   }
-  function show(file) {
-    return previewLocal({ host: me.host, title: me.title, url: file.url, where: 'Proc - LPO · ' + file.label }, file.read);
+  async function show(file) {
+    let title = me.title; // p467 (martin): LPO date = the scan's saved date in the folder, DD-MMM-YY
+    try { const t = file.when ? await file.when() : 0; if (t) title += ' · LPO date ' + ibaDdMmmYy(t); } catch (_) {}
+    return previewLocal({ host: me.host, title, url: file.url, where: 'Proc - LPO · ' + file.label }, file.read);
   }
   if (!window.pdfjsLib || !window.ibaFindLpo?.officeMatches) msg('PDF preview could not load. Reload the page and try again.', true);
   else await find(false);

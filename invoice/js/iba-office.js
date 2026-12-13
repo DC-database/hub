@@ -3119,6 +3119,7 @@ function irisInvoiceSearch(rows, phrase) {
     return terms.every(word => haystack.includes(word));
   }).sort((a, b) => dateOf(b.row) - dateOf(a.row));
 }
+window.ibaReleaseDate = (row) => irisReleaseDate(row); // p467: IBA Information shows it too
 function irisReleaseDate(row) {
   const raw = row.releaseDate;
   const value = String(raw ?? '').trim();
@@ -3129,13 +3130,13 @@ function irisReleaseDate(row) {
   const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   if (formatted) {
     const month = months.find(name => name.toLowerCase() === formatted[2].toLowerCase());
-    return month ? formatted[1] + '-' + month + '-' + formatted[3] : '';
+    return month ? formatted[3] + '-' + month + '-' + formatted[1].slice(-2) : ''; // p467 (martin): DD-MMM-YY
   }
   if (iso || local) {
     const [year, month, day] = iso ? iso.slice(1) : [local[3], local[2], local[1]];
     const calendarMonth = months[Number(month) - 1];
     return calendarMonth && Number(day) > 0 && Number(day) <= 31
-      ? year + '-' + calendarMonth + '-' + day.padStart(2, '0') : '';
+      ? day.padStart(2, '0') + '-' + calendarMonth + '-' + String(year).slice(-2) : '';
   }
   if (/^(?:nil|n\/a|—|-)$/i.test(value)) return '';
   const date = new Date(typeof raw === 'number' ? raw : value);
@@ -3143,7 +3144,7 @@ function irisReleaseDate(row) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Qatar', year: 'numeric', month: 'short', day: '2-digit'
   }).formatToParts(date).map(part => [part.type, part.value]));
-  return [parts.year, parts.month.slice(0, 3), parts.day].join('-');
+  return [parts.day, parts.month.slice(0, 3), String(parts.year).slice(-2)].join('-');
 }
 function irisDepartment(row) {
   const status = norm(row.status);

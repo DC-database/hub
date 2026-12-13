@@ -166,6 +166,14 @@
 
   // ---------- links and messages ----------
   function urlOf(p) { return BASE + String(p.path || p.name).split('/').map(encodeURIComponent).join('/'); }
+  async function lpoFileTime(p) { // p467 (martin): the LPO's saved (modified) date, shown DD-MMM-YY next to the preview title
+    try {
+      const selected = S.inputFiles?.get(p.path); if (selected) return selected.lastModified || 0;
+      if (!S.handle) return 0; let folder = S.handle; const seg = String(p.path).split('/');
+      for (const x of seg.slice(0, -1)) folder = await folder.getDirectoryHandle(x);
+      return (await (await folder.getFileHandle(seg[seg.length - 1])).getFile()).lastModified || 0;
+    } catch (_) { return 0; }
+  }
   async function readSelectedLpo(p) {
     const selected = S.inputFiles?.get(p.path);
     if (selected) return new Uint8Array(await selected.arrayBuffer());
@@ -375,7 +383,7 @@
       return null;
     }
     return parsedAll().filter(p => p.po === po).map(p => ({
-      label: p.path, url: urlOf(p), read: () => readSelectedLpo(p)
+      label: p.path, url: urlOf(p), read: () => readSelectedLpo(p), when: () => lpoFileTime(p) // p467: saved date of the scan
     }));
   }
   window.ibaFindLpo = { officeMatches, open: open, close: close, _parse: parse, _search: search, _url: urlOf, _state: S };
