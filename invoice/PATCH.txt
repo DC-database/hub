@@ -1,3 +1,8 @@
+18.0.0 patch 458 - 13-Dec-2026
+1. Build (office): two new pieces, the same plant as in the Managing Director's office (white pot, broad leaves): "Office plant (white pot, like the MD office)" 1.5 m and "Office plant, small (white pot)" 1.2 m (martin: "the plant in the Managing Director is the correct plant, why can't I pick those"). The old Plant / Plant, tall (house plants) stay.
+IRIS note: AI Office ("Office menu", Build line).
+Files: index.html, js/iba-office-boot.js, js/iba-office-real.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 457 - 13-Dec-2026
 1. Sitting looks right on any chair or sofa (martin: "the way I sit is still weird", Normal Black Chair). The sit clips held the thighs sloping down about 20 degrees, which only fits a tall stool, so on a normal chair the hips floated above the cushion. Each thigh is now levelled (the shin turns back so the foot stays put) and the hips go onto the cushion; the thigh only has to clear the cushion where it leaves the front edge (was: the knee joint 9 cm up, even past the edge). Checked with Irwin's own avatar on the Normal Black Chair, the mesh desk chair, the Ellite chair and the sand sofa.
 2. AI Office menu, clean like Sims (sample "AI Office: clean panels sample", martin OK): Character actions = a ring of icons above your head (Lunch, Toilet, Meeting, Out of office, Back at my desk; name on hover, Esc closes), no text box. My invoice tasks = its own yellow bubble above your head with the count (opens the My invoice tasks window), no longer in the Tasks panel. Tasks, Bots, Prints and Office log: short cards, no help text. The command slide = icon tiles; the ... menu = icons only. The view bar sits in the middle at the bottom (moves right while the slide is open).

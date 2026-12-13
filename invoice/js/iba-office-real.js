@@ -3015,6 +3015,8 @@ const OFFICE_CATALOG = {
   credenza: { label: 'Low office cabinet (credenza)', storage: true, build: (xf) => { credenza(xf, 1.6); loftObstacle(xf, 1.6, .45); } },
   printer: { label: 'Printer', build: (xf) => { printerBox(xf); loftObstacle(xf, .8, .65); } },
   cooler: { label: 'Water cooler', build: (xf) => { waterCooler(xf); loftObstacle(xf, .35, .35); } },
+  officePlant: { label: 'Office plant (white pot, like the MD office)', build: (xf) => { plant(xf, 1.5, M.potWhite); loftObstacle(xf, .5, .5); } }, // p458 (martin: "the plant in the Managing Director office is the correct plant")
+  officePlantSmall: { label: 'Office plant, small (white pot)', build: (xf) => { plant(xf, 1.2, M.potWhite); loftObstacle(xf, .45, .45); } },
   whiteboard: { label: 'Whiteboard', build: (xf) => whiteboard(xf, 1.6) },
   beanbag: { label: 'Bean bag', build: (xf) => { const p = xf.world(); loftBeanbag(p.x, p.z, 0xf07a1a, 0, p.y); } },
   sofa3: HOME_CATALOG_REF('sofa3'), sofa2: HOME_CATALOG_REF('sofa2'), lsofa: HOME_CATALOG_REF('lsofa'), armchair: HOME_CATALOG_REF('armchair'),
