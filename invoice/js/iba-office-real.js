@@ -843,7 +843,7 @@ function registerInteraction(kind, xf, width, height, depth, directSit = false) 
 }
 function officeChair(xf, leather = false, modelName, uniform = false) {
   registerInteraction('seat', xf, .57, .88, .55);
-  if (modelName && uniform === 'tall' && drawLoftModel(modelName, xf, .7, 1.22, .7, 0, true)) { xf.snug = true; return; } // p451 (martin: his chair was too small for him): true shape, 1.22 m like the executive chair; p452: sit back in it (snug)
+  if (modelName && uniform === 'tall' && drawLoftModel(modelName, xf, .7, 1.22, .7, 0, true)) return; // p451 (martin: his chair was too small for him): true shape, 1.22 m like the executive chair
   if (modelName && drawLoftModel(modelName, xf, .64, modelName === 'executive-chair' ? 1.254 : 1.02, .64, 0, uniform || modelName === 'executive-chair')) return;
   const seatM = leather ? M.leatherDark : M.mesh;
   for (let i = 0; i < 5; i++) { const a = i * TAU / 5; const l = xf.at(0, 0, 0, a); l.box(.04, .035, .32, M.chrome, 0, .07, .16); l.cyl(.025, .025, .05, M.blackPlastic, 0, 0, .31, 10); }
@@ -4509,14 +4509,22 @@ function seatFit(xf) {
   if (!seatSolids || seatSolids.n !== scene.children.length) { seatSolids = []; scene.traverse((o) => { if ((o.isMesh || o.isInstancedMesh || o.isBatchedMesh) && !o.isSkinnedMesh && o.material && o.material.visible !== false && !o.userData.person && !o.userData.cab && !o.userData.interaction && !o.userData.ownRing) { let v = true; for (let q = o; q; q = q.parent) if (!q.visible) { v = false; break; } if (v) seatSolids.push(o); } }); seatSolids.n = scene.children.length; } // p254: every piece of furniture, also inside groups (was: only top level = nothing found)
   const fit = { top: .47, back: null };
   try {
-    const o = xf.world(0, 1.25, .04), down = xf.world(0, 0, .04).sub(o).normalize(); seatRay.set(o, down); seatRay.far = 1.1;
-    const h = seatRay.intersectObjects(seatSolids, false).find((x) => x.point.y > .15 && x.point.y < .85); if (h) fit.top = h.point.y; // p443: low sofas too (was > .25)
-    const b0 = xf.world(0, fit.top + .28, .12), dir = xf.world(0, fit.top + .28, -1).sub(b0).normalize(); seatRay.set(b0, dir); seatRay.far = .75;
-    const hb = seatRay.intersectObjects(seatSolids, false)[0]; if (hb) fit.back = .12 - hb.distance;
+    // p456 (martin: "how I sit should adapt to any sofa or chair"): several rays, not one, so mesh / slatted seats and backs
+    // (gaps between the strips) are measured right: the cushion = the middle of the heights found, the back = the nearest hit
+    const tops = [];
+    for (const sx of [-.12, 0, .12]) for (const sz of [.04, .14]) {
+      const o = xf.world(sx, 1.25, sz), down = xf.world(sx, 0, sz).sub(o).normalize(); seatRay.set(o, down); seatRay.far = 1.1;
+      const h = seatRay.intersectObjects(seatSolids, false).find((x) => x.point.y > .15 && x.point.y < .85); if (h) tops.push(h.point.y); } // p443: low sofas too (was > .25)
+    if (tops.length) { tops.sort((a, b) => a - b); fit.top = tops[Math.floor(tops.length / 2)]; }
+    for (const sx of [-.1, 0, .1]) for (const up of [.2, .28, .36]) {
+      const b0 = xf.world(sx, fit.top + up, .12), dir = xf.world(sx, fit.top + up, -1).sub(b0).normalize(); seatRay.set(b0, dir); seatRay.far = .75;
+      const hb = seatRay.intersectObjects(seatSolids, false)[0]; if (hb) fit.back = Math.max(fit.back ?? -9, .12 - hb.distance); }
     // the cushion's front edge: step forward until the ray down no longer finds the cushion
     fit.front = null;
-    for (let z = .04; z <= .9; z += .04) { const a = xf.world(0, fit.top + .2, z); seatRay.set(a, V(0, -1, 0)); seatRay.far = .35;
-      const hf = seatRay.intersectObjects(seatSolids, false)[0]; if (hf && Math.abs(hf.point.y - fit.top) < .07) fit.front = z; else if (fit.front != null) break; }
+    for (let z = .04; z <= .9; z += .04) { let on = false;
+      for (const sx of [-.12, 0, .12]) { const a = xf.world(sx, fit.top + .2, z); seatRay.set(a, V(0, -1, 0)); seatRay.far = .35;
+        const hf = seatRay.intersectObjects(seatSolids, false)[0]; if (hf && Math.abs(hf.point.y - fit.top) < .07) { on = true; break; } }
+      if (on) fit.front = z; else if (fit.front != null) break; }
     // p254 (martin: "their legs are inside the sofa"): the solid base under the cushion (sofa, armchair) - the shins must hang in front of it
     const f0 = (fit.front ?? .3) + .32, s0 = xf.world(0, .22, f0), sd = xf.world(0, .22, -1).sub(s0).normalize(); seatRay.set(s0, sd); seatRay.far = f0 + .2;
     const hs = seatRay.intersectObjects(seatSolids, false)[0]; fit.base = hs ? f0 - hs.distance : null;
@@ -4674,10 +4682,9 @@ function seatOnCushion(p, xf) {
   let knee = null; p.inner.traverse((o) => { if (!knee && o.isBone && KNEE_BONE.test(o.name)) knee = o; });
   const k = knee && local(knee), kz = k ? k.z - h.z : .42;
   let wantZ = fit.back != null ? fit.back + .14 : -.02;
-  if (!xf.snug) { // p452 (martin: sat on the front edge, away from the backrest): a snug chair keeps the back against the backrest
-    if (fit.front != null) wantZ = Math.max(wantZ, fit.front + .05 - kz); // knees past the front edge
-    if (fit.base != null && fit.base > -.1) wantZ = Math.max(wantZ, fit.base + .13 - kz); // shins clear of the base
-  }
+  if (fit.front != null) wantZ = Math.max(wantZ, fit.front + .05 - kz); // knees past the front edge
+  if (fit.base != null && fit.base > -.1) wantZ = Math.max(wantZ, fit.base + .13 - kz); // shins clear of the base
+  if (fit.back != null) wantZ = Math.min(wantZ, fit.back + .24); // p456 (martin: sat on the front edge): never more than 10 cm off the backrest, any seat
   let lift = fit.top + .1 - h.y;
   if (k) lift = Math.max(lift, fit.top + .09 - k.y); // a knee lower than the hip (sit pose) stays on top of the cushion edge
   p.inner.position.x -= h.x; p.inner.position.y += lift; p.inner.position.z += wantZ - h.z;
