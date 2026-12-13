@@ -1270,3 +1270,11 @@ dialog.iba-off-invedit{width:min(640px,calc(100% - 24px))}
 .iba-home-meter .ok { stroke: #3ddc84; stroke-width: 14; opacity: .55; }
 .iba-home-meter .fill { stroke: #ffffff; }
 .iba-home-meter .fill.good { stroke: #3ddc84; }
+
+/* p457 (martin: "the tick box is so small"): a real tick box in My invoice tasks */
+.iba-invtask-results button:has(.iba-invtask-tick){display:flex;align-items:center;gap:10px}
+.iba-invtask-tick{flex:none;width:22px;height:22px;border-radius:6px;border:2px solid #7fd3e6;background:#0a1b2b;display:grid;place-items:center;font-size:13px;color:#05201c;cursor:pointer;transition:background .15s,transform .15s}
+.iba-invtask-tick:hover{transform:scale(1.1);border-color:#c9f6ff}
+.iba-invtask-results button.is-ticked .iba-invtask-tick{background:#3FB8C8;border-color:#3FB8C8}
+@media(prefers-reduced-motion:reduce){.iba-invtask-tick{transition:none}}
+.iba-invtask-tickgo{margin-left:8px;padding:5px 12px;border-radius:8px;border:0;background:#3FB8C8;color:#05201c;font-weight:800;cursor:pointer}

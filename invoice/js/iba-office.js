@@ -2123,7 +2123,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   let tab = initial, selection, busy = false;
   const ticked = new Set(); // p408 (martin): ticked invoices (uid) for one Space / A on several invoices of a PO
   const TICK_TABS = [...RECEIPT_TABS, 'ceo approval'];
-  const EDIT_TABS = ['ceo approval', 'in process']; // p409 (martin): correct Invoice Value / Amount Paid before sending
+  const EDIT_TABS = ['report', 'approved', 'srv done', 'in process', 'ceo approval']; // p457 (martin: site cut the amount before In Process): Report, Approved and SRV Done too // p409 (martin): correct Invoice Value / Amount Paid before sending
   const canTick = (group, k) => TICK_TABS.includes(k) && !group.note;
   function tickedGroups(k) { return groupsFor(k, '').filter(g => canTick(g, k) && ticked.has(uid(g.items[0]))); }
   const statusTabs = ['report', 'approved', 'srv done', 'in process', 'ceo approval', 'for accounts'];
@@ -2165,7 +2165,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     q('.iba-invtask-help').textContent = helpFor(k);
   }
   function helpFor(k) {
-    const keys = RECEIPT_TABS.includes(k) ? ['Space = confirm to ' + RECEIPT_NEXT[k], 'A = for approval', 'X = tick several', ...(k === 'in process' ? ['E = edit amounts'] : [])] : RELEASE_TABS.includes(k) ? (k === 'summary' ? ['Type the summary note name or a PO in it, Enter, then Space = whole note to SRV Releases', 'S = one invoice single (out of the note)'] : ['Space = SRV Releases (single invoices only)', 'X = tick several', 'E = edit amounts']) : [];
+    const keys = RECEIPT_TABS.includes(k) ? ['Space = confirm to ' + RECEIPT_NEXT[k], 'A = for approval', 'X = tick several', 'E = edit amounts'] : RELEASE_TABS.includes(k) ? (k === 'summary' ? ['Type the summary note name or a PO in it, Enter, then Space = whole note to SRV Releases', 'S = one invoice single (out of the note)'] : ['Space = SRV Releases (single invoices only)', 'X = tick several', 'E = edit amounts']) : [];
     if (TAB_ORDER.includes(k) && !RELEASE_TABS.includes(k)) keys.push(k === 'for accounts' ? 'F = SRV Releases options' : 'F = skip CEO Approval → SRV Releases');
     return [...keys, '↑/↓ = move'].join(' · ');
   }
@@ -2230,11 +2230,14 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     }
     const controls = found.slice(0,150).map((group,index) => {
       const tickable = canTick(group, tab), on = tickable && ticked.has(uid(group.items[0]));
-      const el = button(list,(tickable ? (on ? '☑ ' : '☐ ') : '') + group.label + (group.note ? ' · ' + group.items.length + ' invoices' : ''),(event) => {
-        if (tickable && (event.offsetX < 26 || event.ctrlKey)) { toggleTick(group, index); return; } // p408: click the box (or Ctrl+click) = tick
+      const el = button(list, group.label + (group.note ? ' · ' + group.items.length + ' invoices' : ''),(event) => {
+        if (tickable && (event.target.closest?.('.iba-invtask-tick') || event.ctrlKey)) { toggleTick(group, index); return; } // p408: click the box (or Ctrl+click) = tick
         select(group);
       });
       el.dataset.index = index;
+      if (tickable) { // p457 (martin: "the tick box is so small"): a real 20 px box, not a text character
+        const box = document.createElement('span'); box.className = 'iba-invtask-tick'; box.setAttribute('aria-hidden', 'true');
+        box.innerHTML = on ? '<i class="fa-solid fa-check"></i>' : ''; el.prepend(box); el.setAttribute('aria-pressed', String(on)); }
       if (on) el.classList.add('is-ticked');
       return el;
     });
@@ -2524,9 +2527,13 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   function toggleTick(group, index) {
     const id = uid(group.items[0]);
     if (ticked.has(id)) ticked.delete(id); else ticked.add(id);
-    buildList(index);
+    buildList(index + 1); // p457 (martin): after X or a click on the box, go to the next entry
     const n = tickedGroups(tab).length;
     setNote(n ? n + ' ticked · Space = all to ' + (RECEIPT_NEXT[tab] || 'SRV Releases (single)') + (RECEIPT_TABS.includes(tab) ? ' · A = all for approval' : '') : 'No invoices ticked.', 'ok');
+    if (n) { // p457 (martin): a button too, so the ticked ones go without picking one of them first
+      const go = document.createElement('button'); go.type = 'button'; go.className = 'iba-invtask-tickgo';
+      go.textContent = 'Send ' + n + ' to ' + (RECEIPT_NEXT[tab] || 'SRV Releases') + ' (Space)';
+      go.onclick = () => runTicked(' '); notice.append(' ', go); }
   }
   async function runTicked(key) {
     if (busy) return;
@@ -2733,6 +2740,8 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   search.oninput = () => buildList();
   search.onkeydown = event => {
     const query = search.value.trim();
+    if (!event.isComposing && event.key === ' ' && !query && !event.ctrlKey && !event.metaKey && !event.altKey && ticked.size && tickedGroups(tab).length) { // p457: Space with ticks, from the empty search box too
+      event.preventDefault(); if (!busy && !event.repeat) runTicked(' '); return; }
     if (!event.isComposing && event.key.toLowerCase() === 'f' && !event.ctrlKey && !event.metaKey && !event.altKey && /^\d+$/.test(query)) {
       const found = groupsFor(tab, norm(query));
       const matches = found.filter(group => group.items.some(row => String(row.po) === query));
@@ -2776,6 +2785,11 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     if (firstMatch) firstMatch.focus();
     else if (event.key === 'Enter' && search.value.trim()) { goIris(); irisIn.value = search.value.trim(); irisLook(irisIn.value); }
   };
+  dialog.addEventListener('keydown', event => { // p457 (martin): ticked invoices + Space anywhere in the window (not while typing) = send them all
+    if (event.key !== ' ' || event.defaultPrevented || event.isComposing || event.repeat || event.ctrlKey || event.metaKey || event.altKey || !ticked.size || !tickedGroups(tab).length ||
+        event.target.closest('input, textarea, select, [contenteditable], .iba-srv-release-choice, .iba-invtask-sendto')) return;
+    event.preventDefault(); runTicked(' ');
+  });
   dialog.addEventListener('keydown', event => { // p392: Space with a CEO-approved record selected (preview focused) = SRV Releases
     if (event.key !== ' ' || event.defaultPrevented || event.isComposing || event.repeat || event.ctrlKey || event.metaKey || event.altKey || !selection || !RELEASE_TABS.includes(tab) ||
         event.target.closest('input, textarea, select, button, [contenteditable], .iba-srv-release-choice, .iba-invtask-sendto')) return;
@@ -6880,6 +6894,8 @@ window.ibaOfficeHudApi = {
     return true; },
   me: () => { const p = staff.find((q) => q.me) || {}; let pos = p.pos || ''; try { pos = pos || String((typeof currentApprover !== 'undefined' && currentApprover && currentApprover.Position) || ''); } catch (_) {}
     return { name: meName(), pos, face: faceUrl('@me') || '' }; },
+  openInvoiceTasks: () => openMyInvoiceTasks(), // p457: the My invoice tasks bubble above your head
+  invoiceTasksOk: () => isSuperNow() && !GUEST,
   taskCount: () => GUEST ? ((myWork?.tasks?.length || 0) + (myWork?.jobs?.length || 0)) : (byAtt[norm(meName())] || []).length,
   // Team (everyone): the people of my room + everyone online now in the office (from the chat presence already watched)
   team: () => { const id = mySetupRoom(), row = (p) => ({ key: p.key, name: p.full || p.name, pos: p.pos || '', me: !!p.me, visitor: !!p.visitor, online: isOnline(p), room: p.room || '' });

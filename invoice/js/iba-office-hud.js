@@ -117,7 +117,7 @@ const CSS = `
 #iba-office.iba-hud .hud-me .thought button b{position:absolute;top:-5px;right:-5px;min-width:18px;padding:0 4px;border-radius:9px;background:#ff7a1a;color:#fff;font-size:10px;line-height:18px}
 #iba-office.iba-hud .hud-me .thought button b:empty{display:none}
 /* bottom centre: view controls */
-#iba-office.iba-hud .hud-ctl{bottom:12px;left:calc(50% + 300px);transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:999px}
+#iba-office.iba-hud .hud-ctl{bottom:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:999px}
 #iba-office.iba-hud .hud-seg{display:flex;gap:2px}
 #iba-office.iba-hud .hud-seg button{border:0;background:none;padding:8px 16px;border-radius:999px;color:#b9c6d8;font-weight:800;white-space:nowrap}
 #iba-office.iba-hud .hud-seg button.on{background:#3FB8C8;color:#05201C}
@@ -127,7 +127,7 @@ const CSS = `
 #iba-office.iba-hud .hud-ctl .iba-real-tod>summary{list-style:none;cursor:pointer;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.07);display:grid;place-items:center}
 #iba-office.iba-hud .hud-ctl .iba-real-tod>summary::-webkit-details-marker{display:none}
 #iba-office.iba-hud .hud-ctl .iba-real-tod-menu{top:auto;bottom:46px;left:auto;right:0}
-#iba-office.iba-hud .hud-more{bottom:66px;left:calc(50% + 300px);transform:translateX(-50%);padding:6px;display:flex;gap:4px;flex-wrap:wrap;justify-content:center;max-width:560px}
+#iba-office.iba-hud .hud-more{bottom:66px;left:50%;transform:translateX(-50%);padding:6px;display:flex;gap:4px;flex-wrap:wrap;justify-content:center;max-width:560px}
 #iba-office.iba-hud .hud-more button{border:0;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.07);white-space:nowrap}
 #iba-office.iba-hud .hud-more button:hover{background:rgba(255,255,255,.15)}
 #iba-office.iba-hud .hud-more button[aria-pressed="true"]{background:#3FB8C8;color:#05201C}
@@ -142,6 +142,39 @@ const CSS = `
  #iba-office.iba-hud .hud-seg button{padding:8px 11px}
 }
 #iba-office.iba-hud.iba-real-fold .hud{display:none!important}
+/* p457 (martin: "like Sims, no need for too much details"): icon slide, icon "…" menu, Sims ring for character actions, short panels */
+#iba-office.iba-hud .hud-drawer{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;gap:6px;width:300px}
+#iba-office.iba-hud .hud-drawer button{flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;padding:4px;font-size:10.5px;color:#cdd8e6;border-radius:12px}
+#iba-office.iba-hud .hud-drawer button i{font-size:17px;color:#7fe3f0}
+#iba-office.iba-hud .hud-more{border-radius:999px;gap:6px}
+#iba-office.iba-hud .hud-more button{width:38px;height:38px;padding:0;border-radius:50%;display:grid;place-items:center;font-size:15px}
+@media (min-width:1301px){#iba-office.iba-hud.hud-drawer-on :is(.hud-ctl,.hud-more){left:max(50%,1000px)}}
+#iba-office.iba-hud .hud-me .thought button.inv{background:#ffe7a8;color:#5a3d00}
+#iba-office.iba-hud .hud-me .thought button.inv:hover{background:#ffd978}
+#iba-office.iba-hud .hud-me .thought button{transition:transform .2s,opacity .2s}
+#iba-office.iba-hud .hud-me.ringon .thought button:not([data-away]){opacity:0;pointer-events:none;transform:scale(.4)}
+#iba-office.iba-hud .hud-me .ring{position:absolute;left:128px;bottom:176px;width:0;height:0}
+#iba-office.iba-hud .hud-me .ring button{position:absolute;width:48px;height:48px;margin:-24px;border:0;padding:0;border-radius:50%;background:rgba(244,247,251,.96);color:#24384b;display:grid;place-items:center;font-size:18px;box-shadow:0 4px 10px rgba(0,0,0,.45);opacity:0;transform:scale(.3);transition:transform .28s cubic-bezier(.2,1.4,.4,1),opacity .2s}
+#iba-office.iba-hud .hud-me .ring.open button{opacity:1;transform:translate(var(--x),var(--y)) scale(1)}
+#iba-office.iba-hud .hud-me .ring button:hover,#iba-office.iba-hud .hud-me .ring button:focus-visible{background:#fff;box-shadow:0 0 0 3px #3FB8C8,0 4px 10px rgba(0,0,0,.45)}
+#iba-office.iba-hud .hud-me .ring button.on{background:#22c55e;color:#04220f}
+#iba-office.iba-hud .hud-me .ring button.back{background:#3FB8C8;color:#05201C}
+#iba-office.iba-hud .hud-me .ringname{position:absolute;left:150px;bottom:300px;transform:translateX(-50%);background:rgba(0,0,0,.8);padding:4px 10px;border-radius:8px;font-size:12px;white-space:nowrap;opacity:0;transition:opacity .15s;pointer-events:none}
+#iba-office.iba-hud .hud-me .ringname.show{opacity:1}
+#iba-office.iba-hud.hud-ring .iba-off-pop{display:none!important}
+#iba-office.iba-hud .iba-off-side .iba-off-invoice-launch{display:none!important}
+#iba-office.iba-hud .iba-off-side .iba-off-ask{border-radius:12px;border:0;border-left:0;background:rgba(255,255,255,.05);padding:8px 10px;gap:5px}
+#iba-office.iba-hud .iba-off-side .iba-off-ask p{font-size:12.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#iba-office.iba-hud .iba-off-side .iba-off-ask .iba-off-room{display:none}
+#iba-office.iba-hud .iba-off-side .iba-off-who2 .iba-off-av,#iba-office.iba-hud .iba-off-side .iba-off-who2 img{width:24px;height:24px}
+#iba-office.iba-hud .iba-off-side .iba-off-attention h3,#iba-office.iba-hud .iba-off-side .iba-off-panel-tools h3{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:#9fb3c8;margin:4px 2px}
+#iba-office.iba-hud .iba-off-side :is(.iba-off-btsub>span,.iba-off-nm small,.iba-off-btrow .st:empty){display:none}
+#iba-office.iba-hud .iba-off-side .iba-off-btrow{border:0;border-radius:12px;background:rgba(255,255,255,.05)}
+#iba-office.iba-hud .iba-off-side .iba-off-card{border:0;background:none;padding:0}
+#iba-office.iba-hud.hud-p-log .iba-off-feed{max-height:none;gap:2px}
+#iba-office.iba-hud.hud-p-log .iba-off-feed li{grid-template-columns:minmax(0,1fr) auto;padding:6px 4px 6px 14px;margin-left:8px;border-left:2px solid rgba(120,202,207,.25);position:relative;color:#dfe8f2}
+#iba-office.iba-hud.hud-p-log .iba-off-feed li::before{content:"";position:absolute;left:-6px;top:10px;width:10px;height:10px;border-radius:50%;background:#3FB8C8}
+#iba-office.iba-hud.hud-p-log .iba-off-feed li time{order:2}
 @media (prefers-reduced-motion:reduce){#iba-office.iba-hud .hud *{transition:none!important;animation:none!important}}
 `;
 
@@ -274,13 +307,19 @@ function paintMore() {
   for (const real of realViewButtons()) {
     const label = real.textContent.trim() || real.getAttribute('aria-label') || real.title || '';
     if (!label) continue;
-    const b = btn(esc(label), real.title || label, () => { real.click(); setTimeout(paintMore, 80); });
+    const b = btn(`<i class="fa-solid ${moreIcon(label + ' ' + (real.getAttribute('aria-label') || '') + ' ' + (real.title || ''))}" aria-hidden="true"></i>`, real.title || label, () => { real.click(); setTimeout(paintMore, 80); }); // p457: icons only, name on hover
     if (real.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', real.getAttribute('aria-pressed'));
     if (real.disabled) b.disabled = true;
     m.appendChild(b);
   }
-  const map = btn('<i class="fa-solid fa-map" aria-hidden="true"></i> Mini map', 'Mini map', () => { setMap(!mapOn); paintMore(); });
+  const map = btn('<i class="fa-solid fa-map" aria-hidden="true"></i>', 'Mini map', () => { setMap(!mapOn); paintMore(); });
   map.setAttribute('aria-pressed', String(mapOn)); m.appendChild(map);
+}
+function moreIcon(label) {
+  const l = String(label).toLowerCase();
+  return /reset/.test(l) ? 'fa-arrows-to-dot' : /walk/.test(l) ? 'fa-person-walking' : /pan/.test(l) ? 'fa-hand' : /turn|rotat/.test(l) ? 'fa-rotate' : /stair/.test(l) ? 'fa-stairs' : /lift|elevator/.test(l) ? 'fa-elevator'
+    : /blind/.test(l) ? 'fa-table-columns' : /floor|mezz|upstairs|ground/.test(l) ? 'fa-layer-group' : /office/.test(l) ? 'fa-building' : /room|dept|depart/.test(l) ? 'fa-door-open'
+    : /home|house/.test(l) ? 'fa-house' : /camera|view/.test(l) ? 'fa-video' : /light|night|day/.test(l) ? 'fa-sun' : 'fa-circle-dot';
 }
 function toggleMore(open) {
   const on = open == null ? els.more.hidden : open;
@@ -335,12 +374,14 @@ function openTab(t) {
   if (panel !== 'tasks') setPanel('tasks'); else { paintSideHead(); paintMe(); }
 }
 function paintBubbles(tasks, prints, bots) {
-  const n = { mw: tasks, tasks, bots, me: prints };
+  const att = Number(root()?.querySelector('.iba-off-attention h3 span')?.textContent) || 0; // p457: Tasks = what the bots need from you (invoice tasks have their own bubble)
+  const n = { mw: tasks, tasks: safe(() => A()?.invoiceTasksOk?.(), false) ? att : tasks, bots, me: prints };
   const tabs = tabButtons().map((b) => [b.dataset.btTab, b.textContent.trim()]);
-  const key = JSON.stringify([tabs, n, panel === 'tasks' ? curTab() : '', !!root()?.querySelector('[data-act="away"]')]);
+  const inv = safe(() => !!A()?.invoiceTasksOk?.(), false), invN = inv ? (safe(() => A()?.taskCount(), 0) || 0) : 0;
+  const key = JSON.stringify([tabs, n, panel === 'tasks' ? curTab() : '', !!root()?.querySelector('[data-act="away"]'), inv, invN, !!els.ring?.classList.contains('open')]);
   if (els.thought.dataset.k === key) return; els.thought.dataset.k = key;
-  els.thought.innerHTML = tabs.map(([t, label]) => `<button type="button" data-tab="${esc(t)}" class="${panel === 'tasks' && curTab() === t ? 'on' : ''}" title="${esc(label)}" aria-label="${esc(label)}"><i class="fa-solid ${TAB_ICON[t] || 'fa-circle'}" aria-hidden="true"></i><b>${n[t] ? esc(n[t] > 99 ? '99+' : n[t]) : ''}</b></button>`).join('')
-    + (root()?.querySelector('[data-act="away"]') ? '<button type="button" data-away title="Character actions" aria-label="Character actions"><i class="fa-solid fa-person-running" aria-hidden="true"></i></button>' : '');
+  els.thought.innerHTML = (inv ? `<button type="button" class="inv" data-inv title="My invoice tasks" aria-label="My invoice tasks"><i class="fa-solid fa-file-invoice" aria-hidden="true"></i><b>${invN ? esc(invN > 99 ? '99+' : invN) : ''}</b></button>` : '') + tabs.map(([t, label]) => `<button type="button" data-tab="${esc(t)}" class="${panel === 'tasks' && curTab() === t ? 'on' : ''}" title="${esc(label)}" aria-label="${esc(label)}"><i class="fa-solid ${TAB_ICON[t] || 'fa-circle'}" aria-hidden="true"></i><b>${n[t] ? esc(n[t] > 99 ? '99+' : n[t]) : ''}</b></button>`).join('')
+    + (root()?.querySelector('[data-act="away"]') ? `<button type="button" data-away class="${els.ring?.classList.contains('open') ? 'on' : ''}" title="Character actions" aria-label="Character actions"><i class="fa-solid ${els.ring?.classList.contains('open') ? 'fa-xmark' : 'fa-person-running'}" aria-hidden="true"></i></button>` : '');
 }
 function tileClick(k) {
   if (k === 'tasks') { openTab(tabButtons().some((b) => b.dataset.btTab === 'tasks') ? 'tasks' : 'mw'); return; }
@@ -348,6 +389,32 @@ function tileClick(k) {
   if (k === 'bots') { openTab('bots'); return; }
   if (k === 'team') setPanel('team');
 }
+// p457 (martin: "when I click the action it only shows icons, like Sims"): Character actions = a ring of icons above your head.
+// It uses the office's own away buttons (Lunch, Toilet, Meeting, Out of office, Back at my desk): the text pop-up stays hidden.
+const AWAY_ICON = { lunch: 'fa-utensils', toilet: 'fa-restroom', meeting: 'fa-users', out: 'fa-door-open', '': 'fa-chair' };
+function ring(open) {
+  const r = root(); if (!r || !els?.ring) return;
+  if (!open) {
+    if (!els.ring.classList.contains('open')) return;
+    els.ring.classList.remove('open'); els.ringName.classList.remove('show'); els.me.classList.remove('ringon');
+    const pop = r.querySelector('.iba-off-pop'); if (pop && !pop.hidden && pop.querySelector('[data-away]')) r.querySelector('.iba-off-popx')?.click();
+    setTimeout(() => r.classList.remove('hud-ring'), 50); paintAwayBubble(false); return;
+  }
+  r.classList.add('hud-ring'); click('[data-act="away"]');
+  const opts = [...(r.querySelectorAll('.iba-off-pop [data-away]') || [])]; if (!opts.length) { r.classList.remove('hud-ring'); return; }
+  const n = opts.length;
+  els.ring.replaceChildren(...opts.map((o, i) => {
+    const k = o.dataset.away || '', label = o.textContent.trim(), a = Math.PI * (.85 - .75 * i / Math.max(1, n - 1));
+    const b = btn(`<i class="fa-solid ${AWAY_ICON[k] || 'fa-location-dot'}" aria-hidden="true"></i>`, label, () => { o.click(); r.classList.remove('hud-ring'); els.ring.classList.remove('open'); els.me.classList.remove('ringon'); els.ringName.classList.remove('show'); paintAwayBubble(false); setTimeout(paintMe, 200); });
+    b.style.setProperty('--x', (Math.cos(a) * 112).toFixed(0) + 'px'); b.style.setProperty('--y', (-Math.sin(a) * 100).toFixed(0) + 'px'); b.style.transitionDelay = i * 35 + 'ms';
+    if (o.classList.contains('on')) b.classList.add('on'); if (!k) b.classList.add('back');
+    const show = () => { els.ringName.textContent = label; els.ringName.classList.add('show'); }, hide = () => els.ringName.classList.remove('show');
+    b.addEventListener('mouseenter', show); b.addEventListener('focus', show); b.addEventListener('mouseleave', hide); b.addEventListener('blur', hide);
+    return b; }));
+  els.me.classList.add('ringon'); paintAwayBubble(true);
+  requestAnimationFrame(() => requestAnimationFrame(() => els.ring.classList.add('open')));
+}
+function paintAwayBubble(on) { const b = els?.thought?.querySelector('[data-away]'); if (b) { b.innerHTML = `<i class="fa-solid ${on ? 'fa-xmark' : 'fa-person-running'}" aria-hidden="true"></i>`; b.classList.toggle('on', on); } }
 // the side panel's own title (its profile header is hidden in this menu)
 function paintSideHead() {
   const side = root()?.querySelector('.iba-off-side'); if (!side) return;
@@ -360,18 +427,18 @@ function paintSideHead() {
 function paintDrawer() {
   const d = els.drawer, items = [];
   const fill = (t) => () => { const i = root()?.querySelector('#iba-off-in'); if (i) { i.value = t; i.focus(); } };
-  if (can('reports')) items.push(['PO report', 'type a PO', fill('PO report ')], ['Vendor report', 'type a vendor', fill('Vendor report ')]);
-  if (can('iris')) items.push(['Ask IRIS', '', () => window.ibaOfficeOpenIris?.()]);
-  items.push(['My Desk', '', () => click('[data-act="mydesk"]')]);
-  if (can('refresh')) items.push(['Refresh the office', '1 a minute', () => click('[data-act="refresh"]')]);
-  if (safe(() => A()?.isSuper(), false)) items.push(['Office setup', 'rooms', () => click('[data-act="setup"]')]);
-  items.push(['All my commands', 'F2', () => click('.iba-off-cmdlist')]);
-  d.replaceChildren(...items.map(([label, hint, fn]) => { const b = btn(`${esc(label)}${hint ? `<kbd>${esc(hint)}</kbd>` : ''}`, label, () => { toggleDrawer(false); fn(); }); return b; }));
+  if (can('reports')) items.push(['PO report', 'fa-file-lines', 'PO report: type a PO', fill('PO report ')], ['Vendor', 'fa-store', 'Vendor report: type a vendor', fill('Vendor report ')]);
+  if (can('iris')) items.push(['Ask IRIS', 'fa-wand-magic-sparkles', 'Ask IRIS', () => window.ibaOfficeOpenIris?.()]);
+  items.push(['My Desk', 'fa-computer', 'My Desk', () => click('[data-act="mydesk"]')]);
+  if (can('refresh')) items.push(['Refresh', 'fa-rotate-right', 'Refresh the office (1 a minute)', () => click('[data-act="refresh"]')]);
+  if (safe(() => A()?.isSuper(), false)) items.push(['Setup', 'fa-sliders', 'Office setup: rooms', () => click('[data-act="setup"]')]);
+  items.push(['All (F2)', 'fa-keyboard', 'All my commands (F2)', () => click('.iba-off-cmdlist')]);
+  d.replaceChildren(...items.map(([label, icon, tip, fn]) => btn(`<i class="fa-solid ${icon}" aria-hidden="true"></i>${esc(label)}`, tip, () => { toggleDrawer(false); fn(); }))); // p457: icon tiles
 }
 function toggleDrawer(open) {
   const on = open == null ? els.drawer.hidden : open;
   if (on) paintDrawer();
-  els.drawer.hidden = !on; els.slide.classList.toggle('on', on); els.slide.textContent = on ? '‹' : '›'; els.slide.setAttribute('aria-expanded', String(on));
+  els.drawer.hidden = !on; root()?.classList.toggle('hud-drawer-on', on); els.slide.classList.toggle('on', on); els.slide.textContent = on ? '‹' : '›'; els.slide.setAttribute('aria-expanded', String(on));
 }
 
 // ---------- notification cards: new office log lines ----------
@@ -475,7 +542,9 @@ function mount() {
     els.tiles = els.me.querySelector('.tiles'); els.thought = els.me.querySelector('.thought');
     els.who.addEventListener('click', () => setPanel(panel === 'tasks' ? '' : 'tasks'));
     els.tiles.addEventListener('click', (e) => { const t = e.target.closest('[data-tile]'); if (t) tileClick(t.dataset.tile); });
-    els.thought.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-away')) click('[data-act="away"]'); else openTab(b.dataset.tab); });
+    els.thought.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-away')) ring(!els.ring.classList.contains('open')); else if (b.hasAttribute('data-inv')) { ring(false); setPanel(''); A()?.openInvoiceTasks?.(); } else { ring(false); openTab(b.dataset.tab); } });
+    els.ring = el('div', 'ring'); els.ring.setAttribute('role', 'group'); els.ring.setAttribute('aria-label', 'Character actions'); els.ringName = el('div', 'ringname');
+    els.me.append(els.ring, els.ringName);
     els.desk = ib('fa-computer', 'My Desk', () => click('[data-act="mydesk"]'));
     els.slide = btn('›', 'More commands (F2)', () => toggleDrawer(), 'hud hud-slide'); els.slide.setAttribute('aria-expanded', 'false');
     els.drawer = el('div', 'hud hud-glass hud-drawer'); els.drawer.setAttribute('role', 'menu'); els.drawer.setAttribute('aria-label', 'Commands'); els.drawer.hidden = true;
@@ -490,6 +559,8 @@ function mount() {
     els.ctl.append(els.seg, ib('fa-minus', 'Zoom out', () => click('.iba-real-zoom [data-z="out"]')), ib('fa-plus', 'Zoom in', () => click('.iba-real-zoom [data-z="in"]')), els.moreBtn);
     els.more = el('div', 'hud hud-glass hud-more'); els.more.setAttribute('role', 'group'); els.more.setAttribute('aria-label', 'More view options'); els.more.hidden = true;
     document.addEventListener('click', guardRefresh, true);
+    document.addEventListener('pointerdown', (e) => { if (els?.ring?.classList.contains('open') && !e.target.closest?.('.hud-me .ring,.hud-me .thought')) ring(false); }, true);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && els?.ring?.classList.contains('open')) { e.stopPropagation(); ring(false); } }, true);
     document.addEventListener('pointerdown', (e) => { if (els && !els.more.hidden && !e.target.closest?.('.hud-more,.hud-ctl')) toggleMore(false); if (els && !els.drawer.hidden && !e.target.closest?.('.hud-drawer,.hud-slide')) toggleDrawer(false); }, true);
   }
   r.append(els.map, els.tools, els.toasts, els.act, els.panel, els.me, els.ctl, els.more, els.slide, els.drawer);
@@ -503,7 +574,7 @@ function unmount() {
   clearInterval(teamTimer); teamTimer = 0;
   const tod = els?.ctl?.querySelector('.iba-real-tod'), host = r.querySelector('.iba-real-host'); if (tod && host) host.appendChild(tod);
   r.querySelectorAll('.iba-hud-hide').forEach((b) => b.classList.remove('iba-hud-hide'));
-  ['hud-p-tasks', 'hud-p-log', 'hud-p-settings', 'iba-hud', 'iba-real-tuck'].forEach((c) => r.classList.remove(c));
+  ['hud-p-tasks', 'hud-p-log', 'hud-p-settings', 'iba-hud', 'iba-real-tuck', 'hud-drawer-on', 'hud-ring'].forEach((c) => r.classList.remove(c));
   const sp = r.querySelector('.iba-off-side'); if (sp) sp.inert = false;
   if (els) [els.map, els.tools, els.toasts, els.act, els.panel, els.me, els.ctl, els.more, els.slide, els.drawer].forEach((e) => e.remove());
   r.querySelector('.iba-off-side > .hud-side-h')?.remove();

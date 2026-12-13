@@ -4499,7 +4499,7 @@ function rbTick(dt) {
   rbFrame++; const cam = camera.position, fast = quality === 'performance';
   for (let i = 0; i < people.length; i++) { const p = people[i]; if (!p.rb) continue; p.acc += dt; if (!p.root.visible) continue;
     const d = p.root.position.distanceTo(cam), every = p.rbCur === 'walk' || p.rbCur === 'wave' ? 1 : fast ? (d > 40 ? 6 : d > 22 ? 3 : 2) : (d > 45 ? 2 : 1);
-    if ((rbFrame + i) % every) continue; p.mixer.update(p.acc); p.acc = 0; }
+    if ((rbFrame + i) % every) continue; p.mixer.update(p.acc); p.acc = 0; rbSeatLegs(p); }
 }
 // p251 (martin: "sitting is weird"): every seat is measured once: the cushion top under it (ray down) and the backrest
 // behind it (ray back), so the hips sit ON the cushion, against the backrest, whatever the chair, sofa or armchair.
@@ -4665,7 +4665,7 @@ function cuteTick(t) {
 function seat(p, xf) {
   if (p.rb) { // p251: hips on the measured cushion, back against the backrest
     xf.m.decompose(p.root.position, p.root.quaternion, new THREE.Vector3()); scene.add(p.root);
-    p.inner.position.set(0, 0, 0); rbSet(p, p.pose === 'type' ? 'type' : 'sit', 0); p.mixer.update(0); p.root.updateMatrixWorld(true);
+    p.inner.position.set(0, 0, 0); rbSet(p, p.pose === 'type' ? 'type' : 'sit', 0); p.mixer.update(0); rbSeatLegs(p); p.root.updateMatrixWorld(true);
     seatOnCushion(p, xf); return;
   }
   if (p.cute) { xf.m.decompose(p.root.position, p.root.quaternion, new THREE.Vector3()); scene.add(p.root); p.inner.position.set(0, .3, .1); return; }
@@ -4675,6 +4675,25 @@ function seat(p, xf) {
 }
 // p254 / p443 (martin: "legs eaten by the cushions"): hips on the measured cushion, back against the backrest, knees just past
 // the front edge, shins in front of the sofa base, and the thighs never below the cushion top. Same for every chair and sofa.
+// p457 (martin: "the way I sit is still weird"): the sit clips hold the thighs sloping down ~20 degrees, which only fits a
+// tall stool, so on a normal chair the hips float above the cushion. Level each thigh (and turn the shin back so the foot
+// stays where it was) before the hips are put on the cushion, on every chair and sofa.
+const RB_CALF = /^(?:Bip01_[LR]_Calf|calf_[lr]_\d+|(?:mixamorig:?)?(?:Left|Right)Leg)$/;
+function rbSeatLegs(p) {
+  if (!p?.rb || (p.rbCur !== 'sit' && p.rbCur !== 'desk')) return;
+  if (!p.calves) { p.calves = []; p.inner.traverse((o) => { if (o.isBone && RB_CALF.test(o.name) && o.parent?.isBone) p.calves.push(o); }); }
+  if (!p.calves.length) return;
+  p.root.updateMatrixWorld(true);
+  const side = new THREE.Vector3(1, 0, 0).transformDirection(p.root.matrixWorld), q = new THREE.Quaternion(), pq = new THREE.Quaternion();
+  const turn = (bone, a) => { bone.parent.getWorldQuaternion(pq); const ax = side.clone().applyQuaternion(pq.invert()); bone.quaternion.premultiply(q.setFromAxisAngle(ax, a)); bone.updateMatrixWorld(true); };
+  for (const calf of p.calves) {
+    const thigh = calf.parent, h = p.root.worldToLocal(thigh.getWorldPosition(new THREE.Vector3())), k = p.root.worldToLocal(calf.getWorldPosition(new THREE.Vector3()));
+    const fwd = k.z - h.z, drop = h.y - k.y; if (fwd < .15) continue;
+    const a = Math.atan2(drop, fwd) - .06; if (a < .08) continue; // leave a small natural slope; only fix the clearly sloping thigh
+    const b = Math.min(a, .45);
+    turn(thigh, -b); turn(calf, b);
+  }
+}
 const KNEE_BONE = /^(?:Bip01_L_Calf|calf_l_0293|LeftLeg|mixamorig:?LeftLeg)$/;
 function seatOnCushion(p, xf) {
   const fit = seatFit(xf), local = (o) => p.root.worldToLocal(o.getWorldPosition(new THREE.Vector3()));
@@ -4686,7 +4705,10 @@ function seatOnCushion(p, xf) {
   if (fit.base != null && fit.base > -.1) wantZ = Math.max(wantZ, fit.base + .13 - kz); // shins clear of the base
   if (fit.back != null) wantZ = Math.min(wantZ, fit.back + .24); // p456 (martin: sat on the front edge): never more than 10 cm off the backrest, any seat
   let lift = fit.top + .1 - h.y;
-  if (k) lift = Math.max(lift, fit.top + .09 - k.y); // a knee lower than the hip (sit pose) stays on top of the cushion edge
+  if (k) { // p457: the thigh stays on top of the cushion where it leaves the front edge (was: the knee joint 9 cm up, even past the edge = hips floating)
+    const kz2 = k.z + wantZ - h.z, hz2 = wantZ, ez = fit.front != null ? Math.min(fit.front, kz2) : kz2;
+    const ey = kz2 - hz2 > .05 ? h.y + (k.y - h.y) * Math.max(0, Math.min(1, (ez - hz2) / (kz2 - hz2))) : k.y;
+    lift = Math.max(lift, fit.top + .065 - ey); }
   p.inner.position.x -= h.x; p.inner.position.y += lift; p.inner.position.z += wantZ - h.z;
   p.root.updateMatrixWorld(true);
 }
