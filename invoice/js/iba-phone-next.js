@@ -972,10 +972,10 @@ async function remind(i) {
   catch (e) { toast('Not sent: ' + ((e && e.message) || e)); }
 }
 async function menu() {
-  const v = await sheet(`<h4>${esc(myName())}</h4><p>${esc((me() || {}).Position || '')}</p><div class="menu"><small>Screen</small><div class="scr"><button type="button" data-y="dark" aria-pressed="${theme() === 'dark'}">Dark</button><button type="button" data-y="light" aria-pressed="${theme() === 'light'}">Light</button></div><button type="button" data-y="refresh">Refresh</button><button type="button" data-y="sound">Sounds on / off</button>${isSuper() ? '<button type="button" data-y="old">Old phone view (until the app is closed)</button>' : ''}<button type="button" data-y="logout">Logout</button><button type="button" data-x>Close</button></div>`);
+  const v = await sheet(`<h4>${esc(myName())}</h4><p>${esc((me() || {}).Position || '')}</p><div class="menu"><small>Screen</small><div class="scr"><button type="button" data-y="dark" aria-pressed="${theme() === 'dark'}">Dark</button><button type="button" data-y="light" aria-pressed="${theme() === 'light'}">Light</button></div><button type="button" data-y="refresh">Refresh</button><small>Sounds (clicks and alerts in the app)</small><div class="scr"><button type="button" data-y="snd-on" aria-pressed="${!window.isAudioMuted}">On</button><button type="button" data-y="snd-off" aria-pressed="${!!window.isAudioMuted}">Off</button></div>${isSuper() ? '<button type="button" data-y="old">Old phone view (until the app is closed)</button>' : ''}<button type="button" data-y="logout">Logout</button><button type="button" data-x>Close</button></div>`);
   if (v === 'dark' || v === 'light') { try { localStorage.setItem(THEME_LS, v); } catch (_) {} applyTheme(); toast(v === 'light' ? 'Light screen on' : 'Dark screen on'); return; }
   if (v === 'refresh') { refresh(); toast('Refreshing…'); }
-  if (v === 'sound') { try { if (typeof window.toggleSystemAudio === 'function') window.toggleSystemAudio(); } catch (_) {} toast('Sounds switched'); }
+  if (v === 'snd-on' || v === 'snd-off') { const off = v === 'snd-off'; try { if (!!window.isAudioMuted !== off && typeof window.toggleSystemAudio === 'function') window.toggleSystemAudio(); } catch (_) {} toast(off ? 'Sounds off' : 'Sounds on'); }
   if (v === 'old') { try { sessionStorage.setItem(OFF_LS, '1'); } catch (_) {} location.reload(); }
   if (v === 'logout') { try { if (typeof handleLogout === 'function') { handleLogout(); return; } } catch (_) {} try { localStorage.removeItem('approverKey'); } catch (_) {} location.reload(); }
 }
