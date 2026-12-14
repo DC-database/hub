@@ -313,6 +313,9 @@ body.iba-phx #iba-phx{display:flex}
 #iba-phx .menu .scr button{margin:0;text-align:center}
 #iba-phx .menu .scr button[aria-pressed=true]{background:#3FB8C8;color:#06151a}
 #iba-phx.light .menu .scr button[aria-pressed=true]{background:#1FA3B5;color:#FFFFFF}
+#iba-phx.light canvas.orb{border-radius:50%;background:radial-gradient(circle closest-side,#12303F 0,#0E2533 86%,rgba(14,37,51,.55) 95%,rgba(14,37,51,0) 100%);box-shadow:0 6px 18px rgba(15,34,48,.25)}
+#iba-phx.light canvas[data-head]{filter:grayscale(.6)}
+#iba-phx.light.iris-in-header canvas[data-head]{filter:none}
 #iba-phx .menu small{display:block;margin:2px 2px 6px;font-size:12px;opacity:.75}
 @media (prefers-reduced-motion:reduce){#iba-phx .view,#iba-phx .sheet{animation:none!important}}
 `;
