@@ -3111,7 +3111,7 @@ function captureDeskMonitor(xf, draw) {
   if (object) group.add(object);
   group.matrixAutoUpdate = false;
   const hit = object?.userData.monitorOwner ? object : undefined;
-  monitors.push({ group, pivot: xf.world(), hit });
+  monitors.push({ group, pivot: xf.world(), frame: xf.m.clone(), hit });
 }
 function homePieceMake(item, fn) {
   const before = new Set(scene.children), obs0 = {}; for (const k of [-1, 0, 1, 2]) obs0[k] = loftFurniture[k].length;
@@ -3160,12 +3160,38 @@ function updateFurnitureVisibility({ item, group }) {
   group.visible = !item.gone && (item.zone !== 'office' || (editFloor == null
     ? item.fl !== 2 || LOFT_PIECES.roof?.visible !== false : item.fl <= editFloor));
 }
+function moveDeskMonitor(piece, index, dx, dz) {
+  const monitor = piece.monitors[index];
+  if (!monitor) return;
+  const desk = piece.desk || piece, frame = desk.surfaceFrame || monitor.frame;
+  const inverse = frame.clone().invert();
+  const offsets = piece.item.monitorOffsets ||= savedMonitorOffsets(piece);
+  const [x, z] = offsets[index];
+  const anchor = monitor.pivot.clone().applyMatrix4(inverse);
+  const point = monitor.pivot.clone().add(new THREE.Vector3(x, 0, z)).applyMatrix4(inverse);
+  point.x += dx;
+  point.z += dz;
+  const clamp = THREE.MathUtils.clamp;
+  if (desk.surface) {
+    const { w, d, top } = desk.surface;
+    const margin = .14; // clears the stand even when the monitor is turned
+    point.x = clamp(point.x, -w / 2 + margin, w / 2 - margin);
+    point.z = clamp(point.z, (top?.back ?? -d / 2) + margin, (top?.front ?? d / 2) - margin);
+  } else {
+    point.x = clamp(point.x, anchor.x - .25, anchor.x + .25);
+    point.z = clamp(point.z, anchor.z - .25, anchor.z + .25);
+  }
+  point.applyMatrix4(frame).sub(monitor.pivot);
+  offsets[index] = [point.x, point.z];
+  homePiecePlace(piece);
+}
 function homePiecePlace(piece) {
   const { item, group } = piece;
   if (item.gone) _hpM.makeTranslation(1e5, 0, 1e5); // removed: hidden and its blockers / seats sent far away
   else _hpM.makeTranslation(item.x, 0, item.z).multiply(_hpR.makeRotationY(item.r || 0)).multiply(_hpT.makeTranslation(-piece.cx, 0, -piece.cz));
   piece.monitors.forEach(({ group: screen, pivot: { x, z } }, index) => {
-    screen.matrix.makeTranslation(x, 0, z)
+    const [dx, dz] = item.monitorOffsets?.[index] || [0, 0];
+    screen.matrix.makeTranslation(x + dx, 0, z + dz)
       .multiply(_hpR.makeRotationY(item.monitorAngles?.[index] || 0))
       .multiply(_hpT.makeTranslation(-x, 0, -z));
   });
@@ -3275,9 +3301,20 @@ function homeCloneInto(S) {
   const kidsOf = (p) => (p.allKids || p.kids || []).filter((k) => !k.item.gone).flatMap((k) => [k, ...kidsOf(k)]);
   for (const P of [S, ...kidsOf(S)]) {
     P.group.updateMatrixWorld(true); const inv = P.group.matrixWorld.clone().invert();
-    P.group.traverse((m) => { if (!m.isMesh || !m.geometry || m.material?.visible === false || m.userData.interaction) return;
+    const screens = new Set(P.monitors.map((monitor) => monitor.group));
+    const copyMesh = (m) => {
+      if (!m.isMesh || !m.geometry || m.material?.visible === false || m.userData.interaction) return;
       const c = new THREE.Mesh(m.geometry, m.material); c.matrixAutoUpdate = false; c.matrix.copy(shift).multiply(inv.clone().multiply(m.matrixWorld));
-      c.castShadow = m.castShadow; c.receiveShadow = m.receiveShadow; scene.add(c); });
+      c.castShadow = m.castShadow; c.receiveShadow = m.receiveShadow; scene.add(c);
+    };
+    P.group.traverse((m) => {
+      for (let parent = m.parent; parent && parent !== P.group; parent = parent.parent) if (screens.has(parent)) return;
+      copyMesh(m);
+    });
+    for (const { group, frame } of P.monitors) {
+      const xf = new Xf(shift.clone().multiply(group.matrix).multiply(frame));
+      captureDeskMonitor(xf, () => group.traverse(copyMesh));
+    }
     for (const o of P.obstacles) loftObstacle(new Xf(shift.clone().multiply(o.local)), Math.max(0, (o.e.w - .13) * 2), Math.max(0, (o.e.d - .13) * 2));
     for (const o of P.targets) { const xf = new Xf(shift.clone().multiply(o.local)); tmap.set(o.t.xf, xf); registerInteraction(o.t.kind, xf, o.t.width, o.t.height, o.t.depth, o.t.directSit); }
     for (const o of P.seats || []) SEATS.push({ xf: tmap.get(o.s.xf) || new Xf(shift.clone().multiply(o.local)), who: null, pose: o.s.pose || 'type' }); // a pasted desk = a spare seat
@@ -3289,7 +3326,11 @@ function homePieceDuplicate(src, dx = .6, dz = .6) {
   const type = !src.item.orig && (cat[t] || t.startsWith('copy:')) ? t : 'copy:' + src.item.id;
   if (src.support) { dx = .12; dz = 0; }
   const p = homePieceAdd(type, src.item.fl, src.item.x + dx, src.item.z + dz, src.item.r || 0, undefined, zone, src.support);
-  if (p && src.item.monitorAngles?.some(Boolean) && !type.startsWith('copy:')) { p.item.monitorAngles = [...src.item.monitorAngles]; homePiecePlace(p); }
+  if (p && !type.startsWith('copy:')) {
+    p.item.monitorAngles = savedMonitorAngles(p, src.item);
+    p.item.monitorOffsets = savedMonitorOffsets(p, src.item);
+    homePiecePlace(p);
+  }
   if (p?.support) { constrainDeskAccessory(p); homePiecePlace(p); }
   return p;
 }
@@ -3353,21 +3394,22 @@ function homeCopyRoom(from) {
       for (const p of office) if (!p.item.orig && inside(dst, p.item.x, p.item.z)) homePieceRemove(p.item.id); // the target room becomes the same as the source
       for (const s of office) { if (!s.item.orig || !inside(src, s.home.x, s.home.z)) continue;
         const d = office.find((q) => q.item.orig && q.item.type === s.item.type && Math.abs(q.home.x - s.home.x - dx) < .06 && Math.abs(q.home.z - s.home.z) < .06); if (!d) continue;
-        Object.assign(d.item, { x: s.item.x + dx, z: s.item.z, r: s.item.r || 0, gone: !!s.item.gone }); if (s.item.monitorAngles) d.item.monitorAngles = [...s.item.monitorAngles];
+        Object.assign(d.item, { x: s.item.x + dx, z: s.item.z, r: s.item.r || 0, gone: !!s.item.gone }); d.item.monitorAngles = savedMonitorAngles(d, s.item); d.item.monitorOffsets = savedMonitorOffsets(d, s.item);
         homePiecePlace(d); made.set(s, d); n++; }
       const adds = office.filter((s) => !s.item.orig && !s.item.gone && inside(src, s.item.x, s.item.z) && homePieces.has(s.item.id));
       for (const s of [...adds.filter((q) => !q.support), ...adds.filter((q) => q.support)]) {
         const sup = s.support ? (made.get(s.support) || s.support) : undefined;
         const c = homePieceAdd(s.item.type, 1, s.item.x + dx, s.item.z, s.item.r || 0, undefined, 'office', sup); if (!c) continue;
-        if (s.item.monitorAngles) c.item.monitorAngles = [...s.item.monitorAngles]; homePiecePlace(c); made.set(s, c); n++; }
+        c.item.monitorAngles = savedMonitorAngles(c, s.item); c.item.monitorOffsets = savedMonitorOffsets(c, s.item); homePiecePlace(c); made.set(s, c); n++; }
     }
   } finally { homeApplying = false; }
   return n;
 }
-function homeLayout(zone = 'home') { return [...homePieces.values()].filter((p) => (p.item.zone || 'home') === zone).filter((p) => !p.item.orig || p.item.gone || Math.abs(p.item.x - p.home.x) > .01 || Math.abs(p.item.z - p.home.z) > .01 || p.item.r || p.item.monitorAngles?.some(Boolean))
+function homeLayout(zone = 'home') { return [...homePieces.values()].filter((p) => (p.item.zone || 'home') === zone).filter((p) => !p.item.orig || p.item.gone || Math.abs(p.item.x - p.home.x) > .01 || Math.abs(p.item.z - p.home.z) > .01 || p.item.r || p.item.monitorAngles?.some(Boolean) || p.item.monitorOffsets?.some(([x, z]) => x || z))
   .map(({ item, deskParts }) => ({ id: item.id, type: item.type, fl: item.fl, x: +item.x.toFixed(3), z: +item.z.toFixed(3), r: +(item.r || 0).toFixed(4), ...(item.orig ? { orig: 1 } : {}), ...(item.gone ? { gone: 1 } : {}),
     ...(item.deskId ? { deskId: item.deskId } : {}), ...(deskParts ? { deskParts: 2 } : {}),
-    ...(item.monitorAngles?.some(Boolean) ? { monitorAngles: item.monitorAngles.map((angle) => +angle.toFixed(4)) } : {}) })); }
+    ...(item.monitorAngles?.some(Boolean) ? { monitorAngles: item.monitorAngles.map((angle) => +angle.toFixed(4)) } : {}),
+    ...(item.monitorOffsets?.some(([x, z]) => x || z) ? { monitorOffsets: item.monitorOffsets.map(([x, z]) => [+x.toFixed(4), +z.toFixed(4)]) } : {}) })); }
 function homeApplyLayout(list, zone = 'home') {
   if (!Array.isArray(list)) return;
   homeApplying = true; try { homeApplyLayout0(list, zone); } finally { homeApplying = false; }
@@ -3376,10 +3418,16 @@ function savedMonitorAngles(piece, entry) {
   const angles = entry?.monitorAngles;
   return piece.monitors.map((_, i) => Number.isFinite(angles?.[i]) ? angles[i] : 0);
 }
+function savedMonitorOffsets(piece, entry) {
+  return piece.monitors.map((_, i) => {
+    const offset = entry?.monitorOffsets?.[i];
+    return [Number.isFinite(offset?.[0]) ? offset[0] : 0, Number.isFinite(offset?.[1]) ? offset[1] : 0];
+  });
+}
 function homeApplyLayout0(list, zone) {
   const want = new Map(list.filter((i) => i && i.id).map((i) => [String(i.id), i]));
   for (const [id, p] of [...homePieces]) { if ((p.item.zone || 'home') !== zone) continue; const w = want.get(id);
-    if (p.item.orig) { p.item.monitorAngles = savedMonitorAngles(p, w); Object.assign(p.item, w ? { x: +w.x, z: +w.z, r: +w.r || 0, gone: !!w.gone } : { x: p.home.x, z: p.home.z, r: 0, gone: false }); homePiecePlace(p); }
+    if (p.item.orig) { p.item.monitorAngles = savedMonitorAngles(p, w); p.item.monitorOffsets = savedMonitorOffsets(p, w); Object.assign(p.item, w ? { x: +w.x, z: +w.z, r: +w.r || 0, gone: !!w.gone } : { x: p.home.x, z: p.home.z, r: 0, gone: false }); homePiecePlace(p); }
     else if (!w) homePieceRemove(id); }
   for (const [id, entry] of want) {
     const desk = homePieces.get(id);
@@ -3411,7 +3459,7 @@ function homeApplyLayout0(list, zone) {
     onDesk(w) ? homePieces.get(w.deskId) : undefined);
   added.filter(([, w]) => !onDesk(w)).forEach(restoreAdded);
   added.filter(([, w]) => onDesk(w)).forEach(restoreAdded);
-  for (const [id, w] of want) { const p = homePieces.get(id); if (p && !p.item.orig) { Object.assign(p.item, { x: +w.x, z: +w.z, r: +w.r || 0, monitorAngles: savedMonitorAngles(p, w) }); homePiecePlace(p); } }
+  for (const [id, w] of want) { const p = homePieces.get(id); if (p && !p.item.orig) { Object.assign(p.item, { x: +w.x, z: +w.z, r: +w.r || 0, monitorAngles: savedMonitorAngles(p, w), monitorOffsets: savedMonitorOffsets(p, w) }); homePiecePlace(p); } }
 }
 const layoutWhere = (zone) => zone === 'office' ? [OFFICE_LAYOUT_PATH, OFFICE_LAYOUT_KEY] : [HOME_LAYOUT_PATH, HOME_LAYOUT_KEY];
 function homeLayoutLoad(zone = 'home') {
@@ -3448,7 +3496,7 @@ function homeBuildApi(fromSettings = false) {
     floor: () => { const location = editLocation(); return location?.zone === zone ? location.floor : null; },
     zoneNow: where,
     y: (fl) => office ? loftStops[fl].y : HFY[fl], pieces: (fl) => [...homePieces.values()].filter((p) => (p.item.zone || 'home') === zone && p.item.fl === fl && !p.item.gone),
-    layout: () => homeLayout(zone), apply: (l) => homeApplyLayout(l, zone), place: homePiecePlace, constrainDeskAccessory, duplicate: homePieceDuplicate, managerRooms: office ? homeManagerRooms : () => [], copyRoom: homeCopyRoom, add: (type, fl, x, z, r, support) => homePieceAdd(type, fl, x, z, r, undefined, zone, support), remove: homePieceRemove, save: () => homeLayoutSave(zone),
+    layout: () => homeLayout(zone), apply: (l) => homeApplyLayout(l, zone), place: homePiecePlace, moveMonitor: moveDeskMonitor, constrainDeskAccessory, duplicate: homePieceDuplicate, managerRooms: office ? homeManagerRooms : () => [], copyRoom: homeCopyRoom, add: (type, fl, x, z, r, support) => homePieceAdd(type, fl, x, z, r, undefined, zone, support), remove: homePieceRemove, save: () => homeLayoutSave(zone),
     defaults: () => [],
     bounds: (fl) => { if (office) return { left: LX0, right: LX1, back: LZ0, front: LZ1 }; const [x0, z1] = HP(fl === 0 ? HBX0 : 0, fl === 0 ? HPF0 : fl === 1 ? -4 : 20), [x1, z0] = HP(fl === 0 ? HLX1 : 30, fl === 0 ? HPB : 50); return { left: Math.min(x0, x1), right: Math.max(x0, x1), back: Math.min(z0, z1), front: Math.max(z0, z1) }; },
     overview: (floor) => {

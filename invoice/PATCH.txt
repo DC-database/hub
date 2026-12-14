@@ -1,3 +1,8 @@
+18.0.0 patch 504 - 14-Dec-2026
+1. Realistic AI Office Build: choose a desk monitor and move it in 5 cm steps in four directions. Monitor positions save with the layout and follow the desk.
+IRIS note: Office commands.
+Files: index.html, js/iba-office-boot.js, js/iba-office-real.js, js/iba-office-homebuild.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 503 - 14-Dec-2026
 1. Realistic AI Office: the Senior QS and four QS workstations place monitors, keyboards and mice on the upper desktop. Saved QS keyboard and mouse positions are fitted to the upper surface.
 IRIS note: furniture placement fix.

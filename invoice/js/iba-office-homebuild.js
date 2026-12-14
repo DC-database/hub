@@ -2,7 +2,7 @@
    js/iba-office-homebuild.js - Build house (martin 2026-12-10: "make it build available so I can save it properly,
    add furniture or remove or position it correctly"). Super Admin only, inside his private house (floors 0-2).
    - Tap / click a piece to pick it, drag it to move it (snaps to 5 cm), Turn left / right (R / Shift+R, 15 degrees).
-   - Choose a floor before selecting or adding furniture. Desk monitors can turn independently.
+   - Choose a floor before selecting or adding furniture. Desk monitors can move and turn independently.
    - Save keeps the layout online (system_settings/office_home_v1) and on this PC, so PC and phone match. Cancel puts it back.
    The pieces, their walk blockers, seats, TV screens and bed spots live in js/iba-office-real.js (window.ibaOfficeHomeApi).
    ========================================================================== */
@@ -135,6 +135,12 @@ function turnMonitor(dir) {
   angles[i] = turned(angles[i], dir);
   moved();
 }
+function nudgeMonitor(dx, dz) {
+  if (!sel?.monitors?.length) return;
+  const i = Number(panel.querySelector('[data-screens] select').value);
+  api.moveMonitor(sel, i, dx, dz);
+  helper?.update();
+}
 function duplicate(src) {
   if (!src) { status('Pick a piece first, then Ctrl+C.'); return; }
   if (src.item.gone) { status('That piece was removed.'); return; }
@@ -192,7 +198,12 @@ function open(fromSettings) {
     '<button type="button" class="hb-del" data-del data-need-sel title="Delete">Remove</button></div>' +
     '<div class="hb-row" data-copy-room hidden><label>Copy room <select></select></label><button type="button" data-copy-room-go title="Makes the other manager offices the same as this one">Copy to other managers</button></div>' +
     '<div class="hb-row" data-desk-accessories hidden><label>Desk accessories <select></select></label></div>' +
-    '<div class="hb-row" data-screens hidden><select aria-label="Monitor to turn"></select><button type="button" data-monitor-turn="-1">Monitor left</button><button type="button" data-monitor-turn="1">Monitor right</button></div>' +
+    '<div class="hb-row" data-screens hidden role="group" aria-label="Move and rotate monitor"><select aria-label="Monitor to adjust"></select>' +
+    '<button type="button" data-monitor-move="-1,0" aria-label="Move monitor left" title="Move monitor left">←</button>' +
+    '<button type="button" data-monitor-move="0,-1" aria-label="Move monitor back" title="Move monitor back">↑</button>' +
+    '<button type="button" data-monitor-move="0,1" aria-label="Move monitor forward" title="Move monitor forward">↓</button>' +
+    '<button type="button" data-monitor-move="1,0" aria-label="Move monitor right" title="Move monitor right">→</button>' +
+    '<button type="button" data-monitor-turn="-1">Turn monitor left</button><button type="button" data-monitor-turn="1">Turn monitor right</button></div>' +
     '<div class="hb-footer"><div class="hb-catalog"><select aria-label="Furniture to add"></select><button type="button" data-add>Add</button></div>' +
     '<button type="button" data-reset title="Restore the original layout">Original</button><button type="button" data-cancel>Cancel</button><button type="button" class="hb-save" data-save>Save</button></div><small role="status"></small>';
   const floorPicker = panel.querySelector('[data-edit-floor]');
@@ -231,6 +242,7 @@ function open(fromSettings) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.turn) turn(+b.dataset.turn);
     else if (b.dataset.monitorTurn) turnMonitor(+b.dataset.monitorTurn);
+    else if (b.dataset.monitorMove) nudgeMonitor(...b.dataset.monitorMove.split(',').map((n) => n * .05));
     else if (b.dataset.move) nudge(...b.dataset.move.split(',').map((n) => n * .05));
     else if (b.dataset.zoom) api.zoom(+b.dataset.zoom);
     else if (b.hasAttribute('data-del')) del();
