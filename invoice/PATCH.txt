@@ -1,3 +1,8 @@
+18.0.0 patch 497 - 14-Dec-2026
+1. New phone view: a small More… text link below the Up next preview opens the full list.
+IRIS note: Phone view (new).
+Files: index.html, js/iba-phone-next.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 496 - 14-Dec-2026
 1. New phone view: keep the original vivid text, icons and accents from patch 494 with a brighter blue backdrop and lighter surface backgrounds.
 IRIS note: no workflow change.

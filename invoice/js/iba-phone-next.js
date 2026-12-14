@@ -23,7 +23,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p496';
+const VERSION = '18.0.0-p497';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -131,6 +131,7 @@ body.iba-phx #iba-phx{display:flex}
 #iba-phx .side button{position:relative}
 #iba-phx .side-count{position:absolute;top:-7px;right:0;min-width:21px;height:21px;padding:0 4px;border:2px solid #132634;border-radius:99px;background:#F2C14E;color:#182330;font:800 11px/17px Inter,sans-serif}
 #iba-phx .up-count{color:#F2C14E}
+#iba-phx button.up-more{display:block;margin-left:auto;padding:0 6px;min-height:44px;color:#3FB8C8;font-size:13px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 #iba-phx .hello h2{font:700 22px/1.15 "Space Grotesk",Inter,sans-serif}
 #iba-phx .hello p{margin:2px 0 0;color:#A7B6C4;font-size:13px}
 #iba-phx .sec{display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 8px;gap:8px}
@@ -571,7 +572,7 @@ function upNext(full) {
   return `${full ? '<button type="button" class="back" data-go="home">‹ Home</button>' : ''}
     <div class="sec"><h3>Up next</h3><span class="up-count">${count}</span></div>
     ${rows || '<div class="empty">Nothing is waiting for you.</div>'}
-    ${!full && count ? `<button type="button" class="row" data-go="next"><span class="m"><b>View all ${count}</b></span><span class="r" aria-hidden="true">›</span></button>` : ''}`;
+    ${!full && count ? `<button type="button" class="up-more" data-go="next" aria-label="More… Show all ${count} Up next items">More…</button>` : ''}`;
 }
 function vNextDetail() {
   const { kind, key, from } = st.detail;
