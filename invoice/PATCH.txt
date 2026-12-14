@@ -1,3 +1,8 @@
+18.0.0 patch 510 - 14-Dec-2026
+1. Phone view (martin): the new IBA Information phone view is now the default for everyone. Settings > Phone view has two choices: New view (default) / Go back to the old view (for everyone). The old view will be removed completely later.
+IRIS note: Phone view (new).
+Files: index.html, js/iba-phone-next.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 509 - 14-Dec-2026
 1. New phone view (martin): removed the "Old phone view" button from the initials menu. The old view can still be chosen in Settings > Phone view on the PC.
 IRIS note: Phone view (new).

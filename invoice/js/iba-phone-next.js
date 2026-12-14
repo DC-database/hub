@@ -16,8 +16,9 @@
                        Active task / Active job (window.ibaLiveCounts, memory only). SRV Done, Send items and
                        usage confirm are shown with "do it on your desktop"; Confirm received opens the
                        existing receive screen (js/iba-1705-receive.js).
-   Switch: Settings > Phone view (Super Admin). system_settings/phone_view_v1 = 'beta' (Super Admin only)
-           or 'all' (everyone); empty = old phone view for everyone. Cached in localStorage for a fast start.
+   Switch: Settings > Phone view (Super Admin). Since p510 the new view is the default for everyone;
+           system_settings/phone_view_v1 = 'old' brings back the old phone view for everyone (any other
+           value, e.g. empty / 'beta' / 'all' from before, = new). Cached in localStorage for a fast start.
    js/iba-phone.js calls ibaPhoneNext.enter() instead of building the old phone screen when wanted().
    ========================================================================== */
 (function () {
@@ -54,18 +55,18 @@ const P = () => window.ibaPhone || null;
 const $ = (s, r) => (r || document).querySelector(s);
 
 // ---------------------------------------------------------------- the switch
-function cachedMode() { try { return localStorage.getItem(LS) || ''; } catch (_) { return ''; } }
+function cachedMode() { try { return localStorage.getItem(LS) === 'old' ? 'old' : 'new'; } catch (_) { return 'new'; } }
+function saveMode(v) { try { localStorage.setItem(LS, v === 'old' ? 'old' : 'new'); } catch (_) {} }
 function localOff() { try { return sessionStorage.getItem(OFF_LS) === '1'; } catch (_) { return false; } }
 function wanted() {
-  const m = cachedMode();
   if (isSuper() && localOff()) return false;
-  return m === 'all' || (m === 'beta' && isSuper());
+  return cachedMode() !== 'old'; // p510: new view is the default; 'old' = old view for everyone
 }
 async function ready(ms) { // read the switch once (a few bytes); the cached value is used if Firebase is slow
   const d = mainDb(); if (!d) return cachedMode();
   try {
     const v = await Promise.race([d.ref(PATH).once('value').then((s) => s.val()), new Promise((ok) => setTimeout(() => ok(undefined), ms || 2500))]);
-    if (v !== undefined) { try { localStorage.setItem(LS, v === 'beta' || v === 'all' ? v : ''); } catch (_) {} }
+    if (v !== undefined) saveMode(v);
   } catch (_) {}
   return cachedMode();
 }
@@ -1084,17 +1085,17 @@ function paintSettings() {
   if (!isSuper()) { if (card) card.remove(); return; }
   if (!card) {
     card = document.createElement('div'); card.id = 'iba-phx-settings-card'; card.className = 'settings-card';
-    card.innerHTML = '<div class="settings-card-header"><div class="settings-card-icon"><i class="fa-solid fa-mobile-screen"></i></div><div><h2>Phone view</h2><p>The new phone view is IBA Information as the phone app. Try it yourself first, then turn it on for everyone.</p></div></div>' +
-      '<div class="settings-action-row" style="flex-wrap:wrap;gap:14px"><label><input type="radio" name="iba-phx-mode" value=""> Old view for everyone</label><label><input type="radio" name="iba-phx-mode" value="beta"> New view for me only (beta)</label><label><input type="radio" name="iba-phx-mode" value="all"> New view for everyone</label><span class="iba-phx-msg"></span></div>';
+    card.innerHTML = '<div class="settings-card-header"><div class="settings-card-icon"><i class="fa-solid fa-mobile-screen"></i></div><div><h2>Phone view</h2><p>The phone app is the new IBA Information view. Go back to the old view only if something is wrong.</p></div></div>' +
+      '<div class="settings-action-row" style="flex-wrap:wrap;gap:14px"><label><input type="radio" name="iba-phx-mode" value="new"> New view (default)</label><label><input type="radio" name="iba-phx-mode" value="old"> Go back to the old view</label><span class="iba-phx-msg"></span></div>';
     const after = document.getElementById('iba-d2-settings-card') || document.getElementById('iba-sa-settings-card');
     if (after && after.parentElement) after.insertAdjacentElement('afterend', card); else (sec.querySelector('#settings-form') || sec).appendChild(card);
     card.addEventListener('change', (e) => {
       if (!e.target.matches('input[name=iba-phx-mode]')) return;
       const d = mainDb(), v = e.target.value, msg = card.querySelector('.iba-phx-msg');
       if (!d) { msg.textContent = 'Firebase not ready.'; return; }
-      d.ref(PATH).set(v || null).then(() => {
-        try { localStorage.setItem(LS, v); } catch (_) {}
-        msg.textContent = v === 'all' ? 'New phone view is on for everyone.' : v === 'beta' ? 'New phone view is on for you only. Open the app on your phone (refresh once).' : 'Everyone has the old phone view.';
+      d.ref(PATH).set(v === 'old' ? 'old' : null).then(() => {
+        saveMode(v);
+        msg.textContent = v === 'old' ? 'Everyone has the old phone view (phones pick it up on next open).' : 'Everyone has the new phone view.';
       }, () => { msg.textContent = 'Could not save.'; });
     });
   }
@@ -1105,7 +1106,7 @@ let watching = false;
 function watch() {
   if (watching) return; const d = mainDb(); if (!d || !isSuper()) return;
   watching = true;
-  d.ref(PATH).on('value', (s) => { const v = s.val(); try { localStorage.setItem(LS, v === 'beta' || v === 'all' ? v : ''); } catch (_) {} paintSettings(); });
+  d.ref(PATH).on('value', (s) => { saveMode(s.val()); paintSettings(); });
 }
 setInterval(() => {
   if (!myName()) return;
