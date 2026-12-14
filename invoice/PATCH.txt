@@ -1,3 +1,8 @@
+18.0.0 patch 499 - 14-Dec-2026
+1. New phone view: the workspace switch visibly identifies the active side. Amber highlights Invoice, pink highlights Material, and the highlight slides when you switch.
+IRIS note: Phone view (new).
+Files: index.html, js/iba-phone-next.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 498 - 14-Dec-2026
 1. New phone view: IRIS is centered on Home and Folders and travels to and from the header as you switch pages. Folders shows the centered orb thinking during a search.
 IRIS note: Phone view (new).

@@ -23,7 +23,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p498';
+const VERSION = '18.0.0-p499';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -111,9 +111,13 @@ body.iba-phx #iba-phx{display:flex}
 #iba-phx canvas.orb{width:56px;height:56px;flex:none;display:block;margin:-6px -4px -6px -8px}
 #iba-phx canvas.orb.big{width:104px;height:104px;margin:-10px -10px -10px -14px}
 #iba-phx .empty canvas.orb{margin:0 auto 6px}
-#iba-phx .side{display:flex;margin:0 16px 6px;background:#223F53;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:3px}
-#iba-phx .side button{flex:1;text-align:center;padding:7px;border-radius:9px;font-size:13px;font-weight:700;color:#A7B6C4;min-height:36px;line-height:22px}
-#iba-phx .side button[aria-pressed=true]{background:#294A5E;color:#3FB8C8}
+#iba-phx .side{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0 16px 6px;background:#223F53;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:3px}
+#iba-phx .side::before{content:"";position:absolute;z-index:-1;inset:3px auto 3px 3px;width:calc(50% - 3px);border-radius:9px;background:#F5A524;transition:transform .2s ease,background-color .2s ease}
+#iba-phx .side[data-active="mat"]::before{transform:translateX(100%);background:#FF6F8E}
+#iba-phx .side button{display:flex;align-items:center;justify-content:center;gap:7px;padding:7px;border-radius:9px;font-size:13px;font-weight:700;color:#D2E1EA;min-height:40px;line-height:22px}
+#iba-phx .side button[aria-pressed=true]{color:#1A1206}
+#iba-phx .side[data-active="mat"] button[aria-pressed=true]{color:#2A0610}
+@media (prefers-reduced-motion:reduce){#iba-phx .side::before{transition:none}}
 #iba-phx .body{flex:1;overflow-y:auto;padding:4px 16px 18px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 #iba-phx .body::-webkit-scrollbar{display:none}
 #iba-phx .view{animation:phxIn .22s ease-out}
@@ -362,7 +366,10 @@ function build() {
   root = document.createElement('div');
   root.id = 'iba-phx';
   root.innerHTML = `<div class="top"><canvas class="orb" data-head></canvas><div style="flex:1"><b>IBA Information</b><small data-who></small></div><button type="button" class="av" data-menu aria-label="Menu"></button></div>
-    <div class="side" role="group" aria-label="Invoice or Material"><button type="button" data-side="inv" aria-pressed="true">Invoice<span class="side-count" hidden></span></button><button type="button" data-side="mat" aria-pressed="false">Material<span class="side-count" hidden></span></button></div>
+    <div class="side" data-active="inv" role="group" aria-label="Invoice or Material">
+      <button type="button" data-side="inv" aria-pressed="true"><i class="fa-solid fa-file-invoice" aria-hidden="true"></i> Invoice<span class="side-count" hidden></span></button>
+      <button type="button" data-side="mat" aria-pressed="false"><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i> Material<span class="side-count" hidden></span></button>
+    </div>
     <div class="body" data-body></div>
     <nav class="nav" aria-label="Phone menu">
       <button type="button" data-v="home">${ICON.home}Home</button>
@@ -767,6 +774,7 @@ function paint() {
   const u = me() || {};
   root.querySelector('[data-who]').textContent = u.Position || myName();
   root.querySelector('[data-menu]').textContent = initials();
+  root.querySelector('.side').dataset.active = st.side;
   root.querySelectorAll('[data-side]').forEach((b) => {
     const mat = b.dataset.side === 'mat', badge = b.querySelector('.side-count');
     b.setAttribute('aria-pressed', String(b.dataset.side === st.side));
