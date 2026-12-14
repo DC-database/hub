@@ -1,3 +1,8 @@
+18.0.0 patch 505 - 14-Dec-2026
+1. New phone view (martin): Screen choice Dark / Light in the initials menu (top right), saved on each phone. Light = white cards on a pale background. Dark redone: brighter blue-grey, cards lighter than the background, white text, brighter teal and orange.
+IRIS note: Phone view (new).
+Files: index.html, js/iba-phone-next.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 504 - 14-Dec-2026
 1. Realistic AI Office Build: choose a desk monitor and move it in 5 cm steps in four directions. Monitor positions save with the layout and follow the desk.
 IRIS note: Office commands.
