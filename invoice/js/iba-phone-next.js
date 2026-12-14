@@ -95,8 +95,8 @@ const st = {
 
 // ---------------------------------------------------------------- styles
 const STYLE = `
-body.iba-phx #iba-phone,body.iba-phx #iba-ask-pill{display:none!important}
-#iba-phx{position:fixed;inset:0;z-index:2000;display:none;flex-direction:column;background:linear-gradient(180deg,#0b1a24 0,#071119 55%,#060d14);color:#EAF4F7;font:15px/1.5 Inter,"Segoe UI",Arial,sans-serif;-webkit-text-size-adjust:100%;padding-top:env(safe-area-inset-top,0px)}
+body.iba-phx #iba-phone,body.iba-phx #iba-ask-pill,body.iba-phx #iba-ai-fab,body.iba-phx #iba-irisph-fab{display:none!important}
+#iba-phx{position:fixed;inset:0;z-index:2000;display:none;flex-direction:column;background:linear-gradient(180deg,#16303f 0,#102431 55%,#0d1e2a);color:#EAF4F7;font:15px/1.5 Inter,"Segoe UI",Arial,sans-serif;-webkit-text-size-adjust:100%;padding-top:env(safe-area-inset-top,0px)}
 body.iba-phx #iba-phx{display:flex}
 #iba-phx *{box-sizing:border-box;min-width:0;-webkit-text-fill-color:currentColor}
 #iba-phx button{all:unset;box-sizing:border-box;cursor:pointer;font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
@@ -105,76 +105,73 @@ body.iba-phx #iba-phx{display:flex}
 #iba-phx h2,#iba-phx h3,#iba-phx h4,#iba-phx p{margin:0;color:inherit}
 #iba-phx .top{display:flex;align-items:center;gap:11px;padding:12px 18px 8px}
 #iba-phx .top b{display:block;font:700 17px "Space Grotesk",Inter,sans-serif}
-#iba-phx .top small{color:#8C9AAA;font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#iba-phx .av{margin-left:auto;width:36px;height:36px;border-radius:50%;background:#1a2a36;border:1px solid rgba(255,255,255,.09);display:grid;place-items:center;font-weight:700;font-size:13px;color:#3FB8C8;flex:none}
-#iba-phx .orb{width:40px;height:40px;flex:none;border-radius:50%;position:relative;background:radial-gradient(circle at 38% 35%,#bff3fa 0,#3FB8C8 30%,#0d4651 70%,#06222a);box-shadow:0 0 18px rgba(63,184,200,.55)}
-#iba-phx .orb::before,#iba-phx .orb::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:1px solid rgba(63,184,200,.45);border-left-color:transparent;border-bottom-color:transparent;animation:phxSpin 6s linear infinite}
-#iba-phx .orb::after{inset:-9px;border-color:rgba(247,165,49,.35);border-right-color:transparent;border-top-color:transparent;animation-duration:9s;animation-direction:reverse}
-#iba-phx .orb.big{width:74px;height:74px}
-#iba-phx .orb.think::before{animation-duration:1.2s}
-@keyframes phxSpin{to{transform:rotate(360deg)}}
-#iba-phx .side{display:flex;margin:0 16px 6px;background:#0d1820;border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:3px}
-#iba-phx .side button{flex:1;text-align:center;padding:7px;border-radius:9px;font-size:13px;font-weight:700;color:#8C9AAA;min-height:36px;line-height:22px}
-#iba-phx .side button[aria-pressed=true]{background:#1d2e3a;color:#3FB8C8}
+#iba-phx .top small{color:#A7B6C4;font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#iba-phx .av{margin-left:auto;width:36px;height:36px;border-radius:50%;background:#22384a;border:1px solid rgba(255,255,255,.14);display:grid;place-items:center;font-weight:700;font-size:13px;color:#3FB8C8;flex:none}
+#iba-phx canvas.orb{width:56px;height:56px;flex:none;display:block;margin:-6px -4px -6px -8px}
+#iba-phx canvas.orb.big{width:104px;height:104px;margin:-10px -10px -10px -14px}
+#iba-phx .empty canvas.orb{margin:0 auto 6px}
+#iba-phx .side{display:flex;margin:0 16px 6px;background:#132634;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:3px}
+#iba-phx .side button{flex:1;text-align:center;padding:7px;border-radius:9px;font-size:13px;font-weight:700;color:#A7B6C4;min-height:36px;line-height:22px}
+#iba-phx .side button[aria-pressed=true]{background:#2a4252;color:#3FB8C8}
 #iba-phx .body{flex:1;overflow-y:auto;padding:4px 16px 18px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 #iba-phx .body::-webkit-scrollbar{display:none}
 #iba-phx .view{animation:phxIn .22s ease-out}
 @keyframes phxIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-#iba-phx .ask{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.35);border:1px solid rgba(63,184,200,.35);border-radius:16px;padding:6px 6px 6px 14px;margin:6px 0 16px}
+#iba-phx .ask{display:flex;align-items:center;gap:8px;background:#0f212c;border:1px solid rgba(63,184,200,.5);border-radius:16px;padding:6px 6px 6px 14px;margin:6px 0 16px}
 #iba-phx .ask input{flex:1;background:none;border:0;font:500 16px Inter,sans-serif;outline:none;padding:8px 0;width:auto}
 #iba-phx .ask input::placeholder{color:#6f8090;-webkit-text-fill-color:#6f8090}
 #iba-phx .ask button{background:#3FB8C8;color:#06151a;font-weight:800;border-radius:11px;padding:0 14px;height:40px;line-height:40px}
 #iba-phx .chips{display:flex;gap:6px;flex-wrap:wrap;margin:-8px 0 16px}
-#iba-phx .chips button{background:#0f1c26;border:1px solid rgba(255,255,255,.09);border-radius:999px;padding:6px 11px;font-size:13px;color:#cfe3ea}
+#iba-phx .chips button{background:#1a2e3c;border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:6px 11px;font-size:13px;color:#cfe3ea}
 #iba-phx .hello{display:flex;gap:14px;align-items:center;margin:4px 0 14px}
 #iba-phx .hello h2{font:700 22px/1.15 "Space Grotesk",Inter,sans-serif}
-#iba-phx .hello p{margin:2px 0 0;color:#8C9AAA;font-size:13px}
+#iba-phx .hello p{margin:2px 0 0;color:#A7B6C4;font-size:13px}
 #iba-phx .sec{display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 8px;gap:8px}
 #iba-phx .sec h3{font-size:13px;font-weight:700;color:#b9c8d3}
 #iba-phx .sec button{color:#3FB8C8;font-size:13px;font-weight:600;padding:4px}
 #iba-phx .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-#iba-phx .tile{background:#111c27;border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:12px 10px;text-align:left;min-height:92px;display:flex;flex-direction:column;justify-content:space-between}
+#iba-phx .tile{background:#1c2f3e;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:12px 10px;text-align:left;min-height:92px;display:flex;flex-direction:column;justify-content:space-between}
 #iba-phx .tile .n{font:700 26px/1 "Space Grotesk",Inter,sans-serif}
 #iba-phx .tile .n.o{color:#F7A531}#iba-phx .tile .n.t{color:#3FB8C8}
-#iba-phx .tile small{color:#8C9AAA;font-size:12px;line-height:1.25}
+#iba-phx .tile small{color:#A7B6C4;font-size:12px;line-height:1.25}
 #iba-phx .tile.off{opacity:.45}
-#iba-phx .row{display:flex;gap:12px;align-items:center;background:#111c27;border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:11px 12px;margin-bottom:8px;width:100%;text-align:left}
+#iba-phx .row{display:flex;gap:12px;align-items:center;background:#1c2f3e;border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:11px 12px;margin-bottom:8px;width:100%;text-align:left}
 #iba-phx .ic{width:36px;height:36px;border-radius:11px;background:#0b2a31;display:grid;place-items:center;flex:none;color:#3FB8C8;font-weight:800;font-size:12px}
 #iba-phx .ic.o{background:#2c210e;color:#F7A531}
 #iba-phx .row .m{flex:1}
 #iba-phx .row .m b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#iba-phx .row .m small{color:#8C9AAA;font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#iba-phx .row .r{text-align:right;font-size:12px;color:#8C9AAA;white-space:nowrap}
+#iba-phx .row .m small{color:#A7B6C4;font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#iba-phx .row .r{text-align:right;font-size:12px;color:#A7B6C4;white-space:nowrap}
 #iba-phx .row .r b{display:block;color:#EAF4F7;font-size:14px}
-#iba-phx .seg{display:flex;background:#0d1820;border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:3px;margin:4px 0 12px}
-#iba-phx .seg button{flex:1;text-align:center;padding:8px;border-radius:9px;font-size:13px;font-weight:700;color:#8C9AAA;min-height:38px;line-height:22px}
-#iba-phx .seg button[aria-pressed=true]{background:#1d2e3a;color:#EAF4F7}
+#iba-phx .seg{display:flex;background:#132634;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:3px;margin:4px 0 12px}
+#iba-phx .seg button{flex:1;text-align:center;padding:8px;border-radius:9px;font-size:13px;font-weight:700;color:#A7B6C4;min-height:38px;line-height:22px}
+#iba-phx .seg button[aria-pressed=true]{background:#2a4252;color:#EAF4F7}
 #iba-phx .seg button.u[aria-pressed=true]{color:#F7A531}
 #iba-phx .seg em{font-style:normal;color:#F7A531;margin-left:4px}
 #iba-phx .seg em.t{color:#3FB8C8}
-#iba-phx .ac{background:#111c27;border:1px solid rgba(255,255,255,.09);border-radius:18px;padding:14px;margin-bottom:10px;transition:transform .25s,opacity .25s}
+#iba-phx .ac{background:#1c2f3e;border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:14px;margin-bottom:10px;transition:transform .25s,opacity .25s}
 #iba-phx .ac.gone{transform:translateX(40px);opacity:0}
 #iba-phx .ac.sel{border-color:rgba(63,184,200,.6)}
 #iba-phx .ac .h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 #iba-phx .ac .amt{font:700 24px/1.05 "Space Grotesk",Inter,sans-serif;white-space:nowrap}
-#iba-phx .ac .amt small{font:600 12px Inter,sans-serif;color:#8C9AAA;margin-left:4px}
+#iba-phx .ac .amt small{font:600 12px Inter,sans-serif;color:#A7B6C4;margin-left:4px}
 #iba-phx .tag{font-size:11px;font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap;border:1px solid rgba(255,255,255,.14);color:#cfe3ea}
 #iba-phx .tag.u{color:#F7A531;border-color:rgba(247,165,49,.5)}
 #iba-phx .tag.t{color:#3FB8C8;border-color:rgba(63,184,200,.5)}
 #iba-phx .ac h4{margin:6px 0 2px;font-size:15px;font-weight:700}
-#iba-phx .muted{color:#8C9AAA;font-size:12px}
+#iba-phx .muted{color:#A7B6C4;font-size:12px}
 #iba-phx .meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0 12px}
 #iba-phx .meta.two{grid-template-columns:1fr 1fr}
-#iba-phx .meta div,#iba-phx .meta label{background:#0c161f;border-radius:10px;padding:7px 8px;display:block}
-#iba-phx .meta small{display:block;color:#8C9AAA;font-size:11px}
+#iba-phx .meta div,#iba-phx .meta label{background:#152634;border-radius:10px;padding:7px 8px;display:block}
+#iba-phx .meta small{display:block;color:#A7B6C4;font-size:11px}
 #iba-phx .meta b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 #iba-phx .meta input{background:none;border:0;padding:0;font:600 13px Inter,sans-serif;width:100%;outline:none}
 #iba-phx .meta input.bad{color:#E5675C}
-#iba-phx .note{font-size:13px;color:#c5d3dc;background:#0c161f;border-radius:10px;padding:8px 10px;margin:-4px 0 12px;white-space:pre-wrap}
+#iba-phx .note{font-size:13px;color:#c5d3dc;background:#152634;border-radius:10px;padding:8px 10px;margin:-4px 0 12px;white-space:pre-wrap}
 #iba-phx .btns{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.3fr);gap:8px}
 #iba-phx .btns.b2{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
 #iba-phx .btns.b1{grid-template-columns:minmax(0,1fr)}
-#iba-phx .btn{border-radius:12px;min-height:44px;line-height:42px;padding:0 14px;font-weight:700;font-size:14px;border:1px solid rgba(255,255,255,.09);background:#152230;text-align:center;white-space:nowrap}
+#iba-phx .btn{border-radius:12px;min-height:44px;line-height:42px;padding:0 14px;font-weight:700;font-size:14px;border:1px solid rgba(255,255,255,.14);background:#22384a;text-align:center;white-space:nowrap}
 #iba-phx .btn.pdf{color:#3FB8C8}
 #iba-phx .btn.rej{color:#E5675C;border-color:rgba(229,103,92,.4);background:none}
 #iba-phx .btn.ok{background:#3FB8C8;border-color:#3FB8C8;color:#06151a}
@@ -183,12 +180,12 @@ body.iba-phx #iba-phx{display:flex}
 #iba-phx .tick{width:26px;height:26px;border-radius:50%;border:2px solid #3a4b58;flex:none;display:grid;place-items:center;padding:0;margin-right:10px}
 #iba-phx .tick[aria-pressed=true]{background:#3FB8C8;border-color:#3FB8C8}
 #iba-phx .tick[aria-pressed=true]::after{content:"";width:10px;height:6px;border:solid #06151a;border-width:0 0 2.5px 2.5px;transform:rotate(-45deg) translate(1px,-1px)}
-#iba-phx .selbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;background:#0a151d;border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:6px 6px 6px 10px;margin-bottom:10px}
+#iba-phx .selbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;background:#11222e;border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:6px 6px 6px 10px;margin-bottom:10px}
 #iba-phx .selbar .all{display:flex;align-items:center;font-size:13px;font-weight:600;color:#cfe3ea;min-height:40px}
 #iba-phx .selbar .all .tick{width:22px;height:22px;margin-right:8px}
 #iba-phx .selbar .go{margin-left:auto;min-height:40px;line-height:38px}
 #iba-phx .trk{display:flex;align-items:center;gap:8px;margin:10px 0}
-#iba-phx .trk .e{flex:1}#iba-phx .trk .e small{display:block;color:#8C9AAA;font-size:11px}#iba-phx .trk .e b{font-size:13px}
+#iba-phx .trk .e{flex:1}#iba-phx .trk .e small{display:block;color:#A7B6C4;font-size:11px}#iba-phx .trk .e b{font-size:13px}
 #iba-phx .trk .e:last-child{text-align:right}
 #iba-phx .trk .ln{flex:1.2;height:2px;background:repeating-linear-gradient(90deg,#3FB8C8 0 6px,transparent 6px 11px);position:relative}
 #iba-phx .trk .ln::after{content:"";position:absolute;right:-2px;top:-4px;width:10px;height:10px;border-radius:50%;background:#F7A531}
@@ -203,33 +200,33 @@ body.iba-phx #iba-phx{display:flex}
 #iba-phx .fold .n{position:absolute;right:10px;top:8px;font:700 20px "Space Grotesk",Inter,sans-serif}
 #iba-phx .back{color:#3FB8C8;font-weight:700;padding:6px 0;margin-bottom:6px;display:inline-block}
 #iba-phx .posum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 12px}
-#iba-phx .posum div{background:#111c27;border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:8px}
-#iba-phx .posum small{display:block;color:#8C9AAA;font-size:11px}#iba-phx .posum b{font-size:13px}
+#iba-phx .posum div{background:#1c2f3e;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:8px}
+#iba-phx .posum small{display:block;color:#A7B6C4;font-size:11px}#iba-phx .posum b{font-size:13px}
 #iba-phx .docs{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
-#iba-phx .docs button{background:#0c161f;border:1px solid rgba(255,255,255,.09);border-radius:9px;padding:6px 10px;font-size:12px;font-weight:700;color:#3FB8C8;min-height:34px;line-height:20px}
+#iba-phx .docs button{background:#152634;border:1px solid rgba(255,255,255,.14);border-radius:9px;padding:6px 10px;font-size:12px;font-weight:700;color:#3FB8C8;min-height:34px;line-height:20px}
 #iba-phx .docs button.rm{color:#F7A531}
 #iba-phx .docs button:disabled{opacity:.35;cursor:default}
-#iba-phx .tk{background:#111c27;border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+#iba-phx .tk{background:#1c2f3e;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:12px 14px;margin-bottom:10px}
 #iba-phx .tk .h{display:flex;justify-content:space-between;gap:8px;align-items:center}
 #iba-phx .tk .h b{font-size:14px}
 #iba-phx .tk p{margin:4px 0 10px;color:#c5d3dc;font-size:13px}
-#iba-phx .desk{display:flex;gap:10px;align-items:center;font-size:12.5px;color:#8C9AAA;background:#0c161f;border:1px dashed rgba(255,255,255,.14);border-radius:10px;padding:8px 10px}
+#iba-phx .desk{display:flex;gap:10px;align-items:center;font-size:12.5px;color:#A7B6C4;background:#152634;border:1px dashed rgba(255,255,255,.14);border-radius:10px;padding:8px 10px}
 #iba-phx .desk svg{flex:none}
 #iba-phx .desk.done{border-style:solid;color:#5CC98A}
-#iba-phx .stock{background:#111c27;border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:12px 14px;margin-bottom:12px}
+#iba-phx .stock{background:#1c2f3e;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:12px 14px;margin-bottom:12px}
 #iba-phx .stock .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-#iba-phx .stock .h b{font-size:15px}#iba-phx .stock .h small{color:#8C9AAA;font-size:12px;white-space:nowrap}
+#iba-phx .stock .h b{font-size:15px}#iba-phx .stock .h small{color:#A7B6C4;font-size:12px;white-space:nowrap}
 #iba-phx .bar{display:grid;grid-template-columns:84px minmax(0,1fr) 74px;gap:8px;align-items:center;font-size:12px;margin-top:8px;color:#c5d3dc}
 #iba-phx .bar span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#iba-phx .bar i{display:block;height:8px;border-radius:5px;background:#0c161f;overflow:hidden}
+#iba-phx .bar i{display:block;height:8px;border-radius:5px;background:#152634;overflow:hidden}
 #iba-phx .bar i s{display:block;height:100%;background:#3FB8C8;border-radius:5px}
 #iba-phx .bar span:last-child{text-align:right;font-weight:600;color:#EAF4F7}
-#iba-phx .empty{text-align:center;color:#8C9AAA;padding:36px 10px}
+#iba-phx .empty{text-align:center;color:#A7B6C4;padding:36px 10px}
 #iba-phx .empty .orb{margin:0 auto 14px}
-#iba-phx .msg{color:#8C9AAA;font-size:13px;margin:6px 0 10px}
+#iba-phx .msg{color:#A7B6C4;font-size:13px;margin:6px 0 10px}
 #iba-phx .msg.bad{color:#E5675C}
-#iba-phx .nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:8px 10px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid rgba(255,255,255,.09);background:rgba(6,12,18,.96)}
-#iba-phx .nav button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;color:#71818f;min-height:48px;position:relative;text-align:center}
+#iba-phx .nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:8px 10px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid rgba(255,255,255,.14);background:#0e1c27}
+#iba-phx .nav button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;color:#8fa1b0;min-height:48px;position:relative;text-align:center}
 #iba-phx .nav button[hidden]{display:none}
 #iba-phx .nav button svg{width:22px;height:22px}
 #iba-phx .nav button[aria-current=page]{color:#3FB8C8}
@@ -237,21 +234,21 @@ body.iba-phx #iba-phx{display:flex}
 #iba-phx .nav .bd:empty{display:none}
 #iba-phx .dim{position:absolute;inset:0;background:rgba(0,0,0,.32);display:flex;align-items:flex-end;z-index:5}
 #iba-phx .dim[hidden]{display:none}
-#iba-phx .sheet{width:100%;max-height:88%;overflow:auto;background:#101d28;border-top:1px solid rgba(63,184,200,.35);border-radius:22px 22px 0 0;padding:16px 16px calc(22px + env(safe-area-inset-bottom,0px));animation:phxUp .22s ease-out}
+#iba-phx .sheet{width:100%;max-height:88%;overflow:auto;background:#172b39;border-top:1px solid rgba(63,184,200,.35);border-radius:22px 22px 0 0;padding:16px 16px calc(22px + env(safe-area-inset-bottom,0px));animation:phxUp .22s ease-out}
 @keyframes phxUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
 #iba-phx .sheet h4{margin:0 0 4px;font:700 18px "Space Grotesk",Inter,sans-serif}
-#iba-phx .sheet p{margin:0 0 12px;color:#8C9AAA;font-size:13px}
-#iba-phx .sheet textarea{width:100%;background:#0a141c;border:1px solid rgba(255,255,255,.09);border-radius:12px;font:16px Inter,sans-serif;padding:10px;margin:0 0 6px;resize:none;height:auto}
+#iba-phx .sheet p{margin:0 0 12px;color:#A7B6C4;font-size:13px}
+#iba-phx .sheet textarea{width:100%;background:#11222e;border:1px solid rgba(255,255,255,.14);border-radius:12px;font:16px Inter,sans-serif;padding:10px;margin:0 0 6px;resize:none;height:auto}
 #iba-phx .sheet .err{color:#E5675C;font-size:12px;min-height:16px;margin-bottom:6px}
 #iba-phx .sheet ul{list-style:none;margin:0 0 12px;padding:0}
-#iba-phx .sheet li{background:#0c161f;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px}
+#iba-phx .sheet li{background:#152634;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px}
 #iba-phx .sheet li b{display:block}
 #iba-phx .sheet li code{color:#3FB8C8;font-weight:700}
 #iba-phx .sheet li.bad{color:#E5675C}
-#iba-phx .menu button{display:block;width:100%;padding:13px 12px;border-radius:12px;background:#0c161f;margin-bottom:8px;font-weight:600}
+#iba-phx .menu button{display:block;width:100%;padding:13px 12px;border-radius:12px;background:#152634;margin-bottom:8px;font-weight:600}
 #iba-phx .toast{position:absolute;left:16px;right:16px;bottom:calc(86px + env(safe-area-inset-bottom,0px));background:#0f2b31;border:1px solid #3FB8C8;border-radius:14px;padding:10px 14px;font-size:13px;z-index:6}
 #iba-phx .toast[hidden]{display:none}
-@media (prefers-reduced-motion:reduce){#iba-phx .orb::before,#iba-phx .orb::after,#iba-phx .view,#iba-phx .sheet{animation:none!important}}
+@media (prefers-reduced-motion:reduce){#iba-phx .view,#iba-phx .sheet{animation:none!important}}
 `;
 const ICON = {
   home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>',
@@ -261,6 +258,51 @@ const ICON = {
   desk: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>'
 };
 const DESK = (t) => `<div class="desk">${ICON.desk}${esc(t)}</div>`;
+
+// ---------------------------------------------------------------- IRIS orb (same Jarvis orb as the AI Office: js/iba-office.js irisOrb, p464)
+function irisOrb(canvas) {
+  const g = canvas.getContext('2d'), COL = { idle: [95, 225, 242], think: [242, 193, 78], speak: [111, 227, 166] };
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; let state = canvas.hasAttribute('data-think') ? 'think' : 'idle', cur = [...COL.idle], raf = 0, t0 = performance.now(), live = true;
+  function draw(now) {
+    if (!live) return; const t = (now - t0) / 1000, w = canvas.width, c = w / 2, want = COL[state] || COL.idle;
+    for (let i = 0; i < 3; i++) cur[i] += (want[i] - cur[i]) * .07; const [r, gg, b] = cur.map(Math.round), R = w * .27, px = w / 240;
+    const amp = (state === 'speak' ? 14 + 10 * Math.abs(Math.sin(t * 7)) : state === 'think' ? 7 : 4) * px;
+    g.clearRect(0, 0, w, w);
+    const h = g.createRadialGradient(c, c, R * .4, c, c, R * 1.7); h.addColorStop(0, `rgba(${r},${gg},${b},.32)`); h.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = h; g.fillRect(0, 0, w, w);
+    for (let k = 0; k < 3; k++) { g.beginPath();
+      for (let a = 0; a <= Math.PI * 2 + .01; a += Math.PI / 90) { const rr = R * (1.08 + k * .13) + Math.sin(a * (3 + k) + t * (1.2 + k * .4)) * amp * (1 - k * .25), sp = state === 'think' ? t * (k % 2 ? -1 : 1) * .8 : 0;
+        const x = c + Math.cos(a + sp) * rr, y = c + Math.sin(a) * rr; a === 0 ? g.moveTo(x, y) : g.lineTo(x, y); }
+      g.strokeStyle = `rgba(${r},${gg},${b},${.55 - k * .15})`; g.lineWidth = (3 - k * .7) * px; g.stroke(); }
+    { const sp = state === 'think' ? 2.4 : state === 'speak' ? 1.5 : 1, col = (a) => `rgba(${r},${gg},${b},${a})`;
+      g.save(); g.translate(c, c);
+      const RT = Math.min(c - 3 * px, R * 1.78); g.rotate(-t * .05 * sp);
+      for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2, L = (i % 6 === 0 ? 7 : 3.5) * px; g.beginPath(); g.moveTo(Math.cos(a) * RT, Math.sin(a) * RT); g.lineTo(Math.cos(a) * (RT - L), Math.sin(a) * (RT - L)); g.strokeStyle = col(i % 6 === 0 ? .75 : .38); g.lineWidth = (i % 6 === 0 ? 1.6 : 1) * px; g.stroke(); }
+      g.rotate(t * .05 * sp);
+      g.setLineDash([3 * px, 6 * px]); g.beginPath(); g.arc(0, 0, R * 1.62, 0, Math.PI * 2); g.lineDashOffset = -t * 12 * sp * px; g.strokeStyle = col(.4); g.lineWidth = px; g.stroke(); g.setLineDash([]);
+      for (const [rad, spd, len, wdt, al] of [[R * 1.5, .9, 1.1, 2.4, .85], [R * 1.5, .9, .5, 2.4, .5], [R * 1.7, -.55, .8, 1.4, .6]]) {
+        const a0 = t * spd * sp + (al === .5 ? Math.PI : 0); g.beginPath(); g.arc(0, 0, rad, a0, a0 + len); g.strokeStyle = col(al); g.lineWidth = wdt * px; g.lineCap = 'round'; g.stroke(); }
+      g.restore(); }
+    const core = g.createRadialGradient(c - R * .25, c - R * .3, R * .1, c, c, R); core.addColorStop(0, '#ffffff'); core.addColorStop(.25, `rgb(${r},${gg},${b})`); core.addColorStop(1, '#08202b');
+    g.beginPath(); g.arc(c, c, R * (1 + Math.sin(t * 2) * .012), 0, Math.PI * 2); g.fillStyle = core; g.fill();
+    if (state === 'think') { const y = c - R + ((t * 160 * px) % (2 * R)); g.save(); g.beginPath(); g.arc(c, c, R, 0, Math.PI * 2); g.clip(); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(c - R, y, 2 * R, 3 * px); g.restore(); }
+    raf = reduce ? 0 : requestAnimationFrame(draw);
+  }
+  raf = requestAnimationFrame(draw);
+  return { set(s) { state = s; if (reduce) requestAnimationFrame(draw); }, stop() { live = false; cancelAnimationFrame(raf); } };
+}
+let orbs = [], headOrb = null;
+function startOrbs(scope) {
+  orbs.forEach((o) => o.stop()); orbs = [];
+  if (!st.on) return;
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  (scope || root).querySelectorAll('canvas.orb:not([data-head])').forEach((cv) => { const w = Math.round((cv.classList.contains('big') ? 104 : 56) * dpr * zoomNow()); cv.width = cv.height = w; orbs.push(irisOrb(cv)); });
+  if (!headOrb) { const cv = root.querySelector('canvas[data-head]'); const w = Math.round(56 * dpr * zoomNow()); cv.width = cv.height = w; headOrb = irisOrb(cv); }
+}
+function stopOrbs() { orbs.forEach((o) => o.stop()); orbs = []; if (headOrb) { headOrb.stop(); headOrb = null; } }
+// bigger on phones (martin, Z Flip 8: "all a bit tiny"): the screen is drawn as if it were about 375 px wide
+function zoomNow() { const w = Math.min(window.innerWidth || 390, 700); return Math.max(1.1, Math.min(1.3, w / 375)); }
+function applyZoom() { if (root) root.style.zoom = String(zoomNow()); }
+window.addEventListener('resize', () => { if (st.on) applyZoom(); });
 
 // ---------------------------------------------------------------- shell
 let root = null;
@@ -272,7 +314,7 @@ function build() {
   }
   root = document.createElement('div');
   root.id = 'iba-phx';
-  root.innerHTML = `<div class="top"><div class="orb"></div><div style="flex:1"><b>IBA Information</b><small data-who></small></div><button type="button" class="av" data-menu aria-label="Menu"></button></div>
+  root.innerHTML = `<div class="top"><canvas class="orb" data-head></canvas><div style="flex:1"><b>IBA Information</b><small data-who></small></div><button type="button" class="av" data-menu aria-label="Menu"></button></div>
     <div class="side" role="group" aria-label="Invoice or Material"><button type="button" data-side="inv" aria-pressed="true">Invoice</button><button type="button" data-side="mat" aria-pressed="false">Material</button></div>
     <div class="body" data-body></div>
     <nav class="nav" aria-label="Phone menu">
@@ -449,7 +491,7 @@ function vHome() {
   if (canInv() && first) next.push(`<button type="button" class="row" data-go="approve"><span class="ic o">INV</span><span class="m"><b>${esc(first.vendorName || 'Invoice')}</b><small>PO ${esc(first.po)} · ${isUrg(first) ? 'Urgent · ' : ''}For Approval</small></span><span class="r"><b>${esc(money(amtOf(first)))}</b>QAR</span></button>`);
   asks().slice(0, 2).forEach((a) => next.push(`<button type="button" class="row" data-go="tasks"><span class="ic">ASK</span><span class="m"><b>${a.kind === 'now' ? 'Do this now' : 'Reminder'}</b><small>PO ${esc(a.po)}${a.inv ? ' · ' + esc(a.inv) : ''}${a.status ? ' · ' + esc(a.status) : ''}</small></span><span class="r">${esc(when(a.at))}</span></button>`));
   invTasks().slice(0, Math.max(0, 3 - next.length)).forEach((t) => next.push(`<button type="button" class="row" data-go="tasks"><span class="ic${/srv/i.test(t.status) ? ' o' : ''}">${/srv/i.test(t.status) ? 'SRV' : 'INV'}</span><span class="m"><b>${esc(t.status || t.type || 'Task')}</b><small>${esc([t.po ? 'PO ' + t.po : '', t.vendor, t.ref].filter(Boolean).join(' · '))}</small></span><span class="r">${esc(day(t.at))}</span></button>`));
-  return `<div class="hello"><div class="orb big"></div><div><h2>${greet()}</h2><p>Ask me about any vendor, PO, invoice or site.</p></div></div>
+  return `<div class="hello"><canvas class="orb big"></canvas><div><h2>${greet()}</h2><p>Ask me about any vendor, PO, invoice or site.</p></div></div>
     <form class="ask" data-form="inv"><input type="search" name="q" placeholder="PO number or vendor" aria-label="Ask IBA Information" enterkeyhint="search" autocomplete="off"><button type="submit">Ask</button></form>
     ${chips('data-q')}
     <div class="tiles">${tiles}</div>
@@ -466,7 +508,7 @@ function vHomeMat() {
   const next = [];
   if (coo && st.stk[0]) { const x = st.stk[0]; next.push(`<button type="button" class="row" data-go="approve"><span class="ic o">${esc(String(x.for || x.jobType || 'TRF').slice(0, 3).toUpperCase())}</span><span class="m"><b>${esc(x.productName || 'Item')}</b><small>${esc(x.fromLocation || x.fromSite || '')} → ${esc(x.toLocation || x.toSite || '')}</small></span><span class="r"><b>${esc(qtyText(reqQty(x)))}</b>${esc(x.controlNumber || '')}</span></button>`); }
   jobs.slice(0, 3).forEach((j) => next.push(`<button type="button" class="row" data-go="tasks"><span class="ic${stepOf(j.step) === 'road' ? '' : ' o'}">${stepOf(j.step) === 'road' ? 'RCV' : 'TRF'}</span><span class="m"><b>${esc(j.product || j.type)}</b><small>${esc(j.control)} · ${esc(j.step)}</small></span><span class="r">${esc(day(j.at))}</span></button>`));
-  return `<div class="hello"><div class="orb big"></div><div><h2>${greet()}</h2><p>Ask me about any item, stock, vehicle or transfer.</p></div></div>
+  return `<div class="hello"><canvas class="orb big"></canvas><div><h2>${greet()}</h2><p>Ask me about any item, stock, vehicle or transfer.</p></div></div>
     <form class="ask" data-form="mat"><input type="search" name="q" placeholder="Item, vehicle or TRF no." aria-label="Ask about material" enterkeyhint="search" autocomplete="off"><button type="submit">Ask</button></form>
     ${chips('data-mq')}
     <div class="tiles">${tiles}</div>
@@ -489,15 +531,15 @@ function invCard(t) {
 }
 const shownInv = () => st.inv.filter((t) => st.urg === 'urgent' ? isUrg(t) : !isUrg(t));
 function vApprove() {
-  if (!canInv()) return '<div class="empty"><div class="orb big"></div>No invoice approvals for you on the phone.</div>';
+  if (!canInv()) return '<div class="empty"><canvas class="orb big"></canvas>No invoice approvals for you on the phone.</div>';
   const nu = st.inv.filter(isUrg).length, nn = st.inv.length - nu;
   if (!st.urg || (st.urg === 'urgent' && !nu && nn) || (st.urg === 'normal' && !nn && nu)) st.urg = nu ? 'urgent' : 'normal';
   const seg = `<div class="seg"><button type="button" class="u" data-urg="urgent" aria-pressed="${st.urg === 'urgent'}">Urgent<em>${nu || ''}</em></button><button type="button" data-urg="normal" aria-pressed="${st.urg === 'normal'}">Normal<em class="t">${nn || ''}</em></button></div>`;
   const sh = shownInv();
   const head = `<div class="sec" style="margin-top:4px"><h3>Sent to you For Approval</h3>${st.invLoading ? '<span class="muted">Loading…</span>' : ''}</div>`;
   if (st.invErr) return head + `<p class="msg bad">${esc(st.invErr)}</p>`;
-  if (!st.inv.length) return head + `<div class="empty"><div class="orb big"></div>${st.invLoading ? 'Loading your approvals…' : 'Nothing is waiting for your approval.'}</div>`;
-  return head + seg + (sh.length ? selBar('i', sh) + sh.map(invCard).join('') : `<div class="empty"><div class="orb big"></div>Nothing ${st.urg} is waiting.</div>`);
+  if (!st.inv.length) return head + `<div class="empty"><canvas class="orb big"></canvas>${st.invLoading ? 'Loading your approvals…' : 'Nothing is waiting for your approval.'}</div>`;
+  return head + seg + (sh.length ? selBar('i', sh) + sh.map(invCard).join('') : `<div class="empty"><canvas class="orb big"></canvas>Nothing ${st.urg} is waiting.</div>`);
 }
 function reqQty(t) { const a = parseFloat(t.approvedQty); if (isFinite(a) && a > 0) return a; const o = parseFloat(t.orderedQty != null ? t.orderedQty : t.requiredQty); return isFinite(o) ? o : 0; }
 function qtyText(v) { const n = parseFloat(v); if (!isFinite(n)) return '0'; return Number.isInteger(n) ? String(n) : n.toLocaleString('en-US', { maximumFractionDigits: 3 }); }
@@ -514,19 +556,19 @@ function stkCard(t) {
     <div class="btns b2"><button type="button" class="btn rej" data-mrej="${esc(t.key)}">Reject</button><button type="button" class="btn ok" data-mok="${esc(t.key)}">Approve</button></div></article>`;
 }
 function vApproveMat() {
-  if (!canMat()) return '<div class="empty"><div class="orb big"></div>Material requests are approved by the COO only.</div>';
+  if (!canMat()) return '<div class="empty"><canvas class="orb big"></canvas>Material requests are approved by the COO only.</div>';
   const head = `<div class="sec" style="margin-top:4px"><h3>Material requests · COO approval</h3>${st.stkLoading ? '<span class="muted">Loading…</span>' : ''}</div>`;
   if (st.stkErr) return head + `<p class="msg bad">${esc(st.stkErr)}</p>`;
-  if (!st.stk.length) return head + `<div class="empty"><div class="orb big"></div>${st.stkLoading ? 'Loading…' : 'No material request is waiting.'}</div>`;
+  if (!st.stk.length) return head + `<div class="empty"><canvas class="orb big"></canvas>${st.stkLoading ? 'Loading…' : 'No material request is waiting.'}</div>`;
   return head + selBar('m', st.stk) + st.stk.map(stkCard).join('');
 }
 
 // folders (invoice)
 function vSearch() {
   const form = `<form class="ask" data-form="inv"><input type="search" name="q" value="${esc(st.q)}" placeholder="PO number or vendor" aria-label="Search" enterkeyhint="search" autocomplete="off"><button type="submit">Ask</button></form>`;
-  if (st.tracking) return form + '<div class="empty"><div class="orb big think"></div>Looking through the cabinets…</div>';
+  if (st.tracking) return form + '<div class="empty"><canvas class="orb big" data-think></canvas>Looking through the cabinets…</div>';
   const t = st.track;
-  if (!t) return form + chips('data-q') + '<div class="empty"><div class="orb big"></div>Type a PO number or a vendor. The folders show where each invoice is.</div>';
+  if (!t) return form + chips('data-q') + '<div class="empty"><canvas class="orb big"></canvas>Type a PO number or a vendor. The folders show where each invoice is.</div>';
   if (t.mode === 'suggest') return form + `<p class="msg">${esc(t.message || 'Which vendor?')}</p><div class="chips" style="margin:0">${(t.suggestions || []).map((v) => `<button type="button" data-q="${esc(v)}">${esc(v)}</button>`).join('')}</div>`;
   if (t.mode !== 'pos') return form + `<p class="msg${t.mode === 'error' ? ' bad' : ''}">${esc(t.message || 'Nothing found.')}</p>` + (/^\d{3,}$/.test(st.q) ? `<div class="docs"><button type="button" data-lpo="${esc(st.q)}">LPO PDF</button></div>` : '');
   const pos = trackPos();
@@ -567,7 +609,7 @@ function trfCard(r) {
 function myJobRows() { return matJobs().map((j) => ({ control: j.control, type: j.type, products: j.product, from: j.from, to: j.to, status: j.step, created: day(j.at), qty: j.qty, waiting_for: 'you' })); }
 function vSearchMat() {
   const form = `<form class="ask" data-form="mat"><input type="search" name="q" value="${esc(st.mq)}" placeholder="Item, vehicle or TRF no." aria-label="Search material" enterkeyhint="search" autocomplete="off"><button type="submit">Ask</button></form>`;
-  if (st.msearching) return form + '<div class="empty"><div class="orb big think"></div>Looking through the transfers…</div>';
+  if (st.msearching) return form + '<div class="empty"><canvas class="orb big" data-think></canvas>Looking through the transfers…</div>';
   const rows = st.mq ? ((st.mres && st.mres.rows) || []) : myJobRows();
   if (st.mfold) {
     const f = MFOLDS.find((x) => x.id === st.mfold) || {};
@@ -611,11 +653,11 @@ function vTasks() {
         ${DESK(srv ? 'Mark SRV Done on your desktop. The phone shows it so you know it is waiting.' : 'Do this one on your desktop.')}</div>`);
     });
   }
-  return out.join('') || '<div class="empty"><div class="orb big"></div>Nothing is waiting for you.</div>';
+  return out.join('') || '<div class="empty"><canvas class="orb big"></canvas>Nothing is waiting for you.</div>';
 }
 function vTasksMat() {
   const jobs = matJobs();
-  if (!jobs.length) return '<div class="empty"><div class="orb big"></div>No material jobs for you.</div>';
+  if (!jobs.length) return '<div class="empty"><canvas class="orb big"></canvas>No material jobs for you.</div>';
   return '<div class="sec" style="margin-top:4px"><h3>Material jobs for you</h3></div>' + jobs.map((j) => {
     const s = stepOf(j.step);
     const act = s === 'road' ? (window.ibaReceive ? `<div class="btns b1"><button type="button" class="btn ok" data-recv="${esc(j.control)}">Confirm received</button></div>` : DESK('Confirm received on your desktop.'))
@@ -648,6 +690,7 @@ function paint() {
   const body = root.querySelector('[data-body]');
   const keep = body.dataset.v === st.side + st.view ? body.scrollTop : 0;
   body.innerHTML = '<div class="view">' + V[st.view]() + '</div>';
+  startOrbs(body);
   if (body.dataset.v === st.side + st.view) { body.firstChild.style.animation = 'none'; body.scrollTop = keep; }
   body.dataset.v = st.side + st.view;
 }
@@ -826,6 +869,7 @@ async function enter() {
   st.on = true;
   build();
   document.body.classList.add('iba-phx');
+  applyZoom();
   st.view = 'home'; st.side = 'inv';
   paint();
   try { if (typeof ensureApproverDataCached === 'function') await ensureApproverDataCached(); } catch (_) {}
@@ -838,7 +882,7 @@ async function enter() {
 }
 function leave() {
   if (!st.on) return;
-  st.on = false; clearInterval(tick);
+  st.on = false; clearInterval(tick); stopOrbs();
   document.body.classList.remove('iba-phx');
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && st.on) { loadInv(false); loadStk(false); } });

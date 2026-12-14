@@ -1,3 +1,8 @@
+18.0.0 patch 490 - 14-Dec-2026
+1. New phone view, after martin's first test on his phone: the real Jarvis IRIS orb (the same one as the AI Office, with the HUD rings); the IRIS button and the assistant bot are hidden on the new view; everything is bigger (the screen is scaled to the phone's width) and brighter (lighter background, cards and grey text).
+IRIS note: Phone view (new).
+Files: index.html, js/iba-phone-next.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 489 - 14-Dec-2026
 1. New phone view (martin approved the sample, beta): on a phone the app opens as IBA Information. Plain dark screen with the IRIS orb (no background photo), Invoice | Material switch and 4 tabs: Home, Approve, Folders, Tasks.
    - Approve (Invoice): invoices sent to you For Approval (CEO Approval stays off the phone), Urgent | Normal tabs, tick / Select all / one Approve with the count and QAR total, Reject one by one with a note. Same approval routine as the desktop (ESN per invoice).
