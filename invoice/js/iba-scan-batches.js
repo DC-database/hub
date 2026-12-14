@@ -14,8 +14,12 @@
     if (state) progress.set(kind, state); else progress.delete(kind);
     window.dispatchEvent(new CustomEvent('iba:scan-batch-status', { detail: { kind } }));
   }
-  function collect(workflow) {
-    const rows = workflow.collect().map((row) => ({ ...row, name: String(row.name || '').trim().replace(/\.pdf$/i, '') + '.pdf' }));
+  function scanName(kind, value) {
+    const name = kind === 'inv' ? normalizeScanPdfName(value) : String(value || '').trim();
+    return name.replace(/\.pdf$/i, '') + '.pdf';
+  }
+  function collect(kind, workflow) {
+    const rows = workflow.collect().map((row) => ({ ...row, name: scanName(kind, row.name) }));
     if (!rows.length || rows.some((row) => row.name === '.pdf')) throw new Error('The list has no usable PDF names.');
     if (new Set(rows.map((row) => row.name.toLowerCase())).size !== rows.length) throw new Error('The list has duplicate PDF names. Review it before scanning.');
     return rows;
@@ -45,11 +49,14 @@
     if (starting.has(kind)) throw new Error('This scan batch is already starting.');
     const state = get(kind);
     if (!state || state.id) throw new Error(state?.id ? 'A scan batch is already running.' : 'Review and save the scan list first.');
-    if (JSON.stringify(collect(workflow)) !== JSON.stringify(state.rows)) throw new Error('The queue changed. Discard the saved list and review it again.');
+    const savedRows = state.rows.map((row) => ({ ...row, name: scanName(kind, row.name) }));
+    const rows = collect(kind, workflow);
+    if (JSON.stringify(rows) !== JSON.stringify(savedRows)) throw new Error('The queue changed. Discard the saved list and review it again.');
     starting.add(kind);
     try {
       // p449: SRV OCR naming (any order); p450 (martin): unless this batch is set to name by list order
-      const reply = await arm(kind, state);
+      const reply = await arm(kind, { ...state, rows });
+      state.rows = rows;
       state.id = reply.id; save(kind, state);
       if (workflow.started) {
         try { await workflow.started(); }
@@ -175,7 +182,7 @@
           state = await start(kind, workflow);
           render(); ui.status.textContent = kind === 'srv' ? `Ready to scan ${state.rows.length} SRVs (any order).` : `Ready to scan ${state.rows.length} PDFs ${state.mode === 'ocr' ? '(any order, OCR)' : 'in order'}.`;
         });
-        action('Discard list', () => { save(kind, null); publishStatus(kind, null); state = null; plan = []; render(); plan = collect(workflow); render(); });
+        action('Discard list', () => { save(kind, null); publishStatus(kind, null); state = null; plan = []; render(); plan = collect(kind, workflow); render(); });
       } else if (plan.length && kind === 'inv') {
         // patch 372 (martin): the Rina set was already reviewed, so one press saves the order and starts the batch
         action(`Confirm and start (${plan.length})`, async () => {
@@ -199,7 +206,7 @@
         ui.actions.lastElementChild.classList.add('iba-off-save');
       }
     }
-    try { if (!state) plan = collect(workflow); render(); } catch (error) { ui.status.textContent = error.message; }
+    try { if (!state) plan = collect(kind, workflow); render(); } catch (error) { ui.status.textContent = error.message; }
     dialog.showModal();
     if (state?.id) void poll(kind);
   }

@@ -5831,13 +5831,14 @@ async function traySave() {
 async function setStart() {
   const list = setRows(); if (!setSaved(list)) { log('Review the set and press Save first.'); return; }
   let n = 0;
-  list.forEach((r) => { const sv = SET.saved[skey(uid(r))]; if (!sv || sv.skip) return; SET.run[skey(uid(r))] = Object.assign({}, sv, { state: 'wait', at: Date.now() }); n++; });
+  list.forEach((r) => { const sv = SET.saved[skey(uid(r))]; if (!sv || sv.skip) return; SET.run[skey(uid(r))] = Object.assign({}, sv, { name: rinaInvoiceName(sv.name), state: 'wait', at: Date.now() }); n++; });
   list.forEach((r) => { delete SET.saved[skey(uid(r))]; }); // skipped ones stay Under Review for the next set
   SET.startedAt = Date.now(); await saveSet();
   try {
     const snapshot = JSON.parse(localStorage.getItem(rinaCsvKey()) || 'null');
     if (snapshot && snapshot.at === SET.savedAt) {
       snapshot.at = SET.startedAt;
+      snapshot.rows.forEach((row) => { row[4] = rinaInvoiceName(row[4]); });
       localStorage.setItem(rinaCsvKey(), JSON.stringify(snapshot));
     }
   } catch (e) { console.warn('Office: CSV snapshot unavailable', e); }
