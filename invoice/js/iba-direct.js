@@ -27,7 +27,7 @@
 (function () {
 'use strict';
 if (window.ibaDirect) return;
-const VERSION = '18.0.0-p515';
+const VERSION = '18.0.0-p516';
 
 // direct-4a27e (Realtime Database only; checked live 14-Dec-2026: us-central1 default URL, rules published by martin)
 const CFG = {
@@ -63,10 +63,15 @@ function A() { return window.ibaApprovals || null; }
 function myNames() { try { if (A()) return A().myNames(); } catch (_) {} return [myName()].filter(Boolean); }
 function namedForMe(att) { try { if (A()) return A().namedForMe(att); } catch (_) {} return norm(att) === norm(myName()); }
 function superName() { try { return (typeof SUPER_ADMIN_NAME !== 'undefined' && SUPER_ADMIN_NAME) ? SUPER_ADMIN_NAME : 'Irwin'; } catch (_) { return 'Irwin'; } }
+// p516 (martin): who may add Direct entries is picked in Settings > Skill access ("Direct Approval (entry)").
+// Until that rule is set, the old list (Imran) + the Super Admin keep it.
+window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'direct_entry', name: 'Direct Approval (entry)', group: 'WorkDesk',
+  desc: 'Who may add Direct approval entries (invoices already SRV\'d that only need the COO or a manager). They get + Direct in the side menu, + Direct in the AI Office + menu, and Job Records > Direct Approval with their own entries.', built: 'Super Admin + Imran' }]);
 function canEnter() {
   const n = norm(myName());
   if (!n) return false;
   if (n === norm(superName())) return true;
+  try { const r = window.ibaSkillAccess && window.ibaSkillAccess.decide ? window.ibaSkillAccess.decide('direct_entry') : null; if (r === true || r === false) return r; } catch (_) {}
   return !ENTRY_FIRST_NAMES.length || ENTRY_FIRST_NAMES.includes(n.split(' ')[0]);
 }
 function onPhone() { return document.body.classList.contains('iba-phx') || window.matchMedia('(max-width: 760px)').matches; }
@@ -117,6 +122,13 @@ async function loadQueue() {
   const list = await byQueue(names.map((n) => n + '|For Approval'));
   return list.filter((x) => x.status === 'For Approval' && namedForMe(x.attention))
     .sort((a, b) => num(a.enteredAt) - num(b.enteredAt));
+}
+// p516: Job Records > Direct Approval = every entry I made (all statuses, Done too), read only by me
+async function loadMine() {
+  const n = myName();
+  if (!n || !ready()) return [];
+  const s = await ddb().ref(ROOT).orderByChild('enteredBy').equalTo(n).once('value');
+  return listOf(s).sort((a, b) => num(b.enteredAt) - num(a.enteredAt));
 }
 // came back to me after a decision
 async function loadReturned() {
@@ -402,6 +414,29 @@ html body:not(#iba-no1):not(#iba-no2) #active-task-filters > button.iba-dir-tab 
 .iba-dir-empty{text-align:center;color:#A7B6C4;-webkit-text-fill-color:#A7B6C4;padding:26px 10px;border:1px dashed rgba(255,255,255,.14);border-radius:14px}
 #iba-dir-toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;z-index:2147481600;background:#1F3342;border:1px solid rgba(63,184,200,.5);color:#EAF4F7;padding:10px 16px;border-radius:12px;font:600 14px Inter,sans-serif;transition:opacity .2s,transform .2s;pointer-events:none;max-width:90vw}
 #iba-dir-toast.on{opacity:1;transform:translate(-50%,0)}
+#iba-dir-rec{margin-top:12px;font:500 13px Inter,system-ui,sans-serif;color:#EAF4F7}
+#iba-dir-rec .iba-dir-rechead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+#iba-dir-rec .iba-dir-rechead>div{flex:1 1 260px;min-width:0}
+#iba-dir-rec .iba-dir-rechead b{display:block;font-size:16px;color:#7FE3D6;-webkit-text-fill-color:#7FE3D6}
+#iba-dir-rec .iba-dir-rechead small{color:#A7B6C4;-webkit-text-fill-color:#A7B6C4}
+#iba-dir-rec input[type=search]{height:36px;min-width:240px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:#0E1B2B;color:#fff;-webkit-text-fill-color:#fff}
+#iba-dir-rec [data-rec-n]{color:#A7B6C4;-webkit-text-fill-color:#A7B6C4;font-size:12px}
+#iba-dir-rec button{height:30px;padding:0 10px;border-radius:8px;border:1px solid rgba(63,184,200,.55);background:rgba(63,184,200,.14);color:#7FE3D6;-webkit-text-fill-color:#7FE3D6;font-weight:700;font-size:12px;cursor:pointer;white-space:nowrap}
+#iba-dir-rec .iba-dir-recwrap{overflow:auto;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(10,16,22,.72)}
+#iba-dir-rec table{width:100%;border-collapse:collapse}
+#iba-dir-rec th{position:sticky;top:0;background:#13212d;text-align:left;font-size:11.5px;color:#A7B6C4;-webkit-text-fill-color:#A7B6C4;padding:9px 10px;font-weight:700}
+#iba-dir-rec td{padding:9px 10px;border-top:1px solid rgba(255,255,255,.07);vertical-align:top;color:#EAF4F7;-webkit-text-fill-color:#EAF4F7}
+#iba-dir-rec .n{text-align:right;white-space:nowrap}
+#iba-dir-rec td.esn{font-family:ui-monospace,Menlo,monospace;font-size:12px;white-space:nowrap}
+#iba-dir-rec td.acts{white-space:nowrap}
+#iba-dir-rec td.acts button+button{margin-left:6px}
+#iba-dir-rec .iba-dir-recnote{margin-top:4px;font-size:12px;color:#c5d3dc;-webkit-text-fill-color:#c5d3dc}
+#iba-dir-rec .iba-dir-recempty{text-align:center;padding:26px 10px;color:#A7B6C4;-webkit-text-fill-color:#A7B6C4}
+#iba-dir-rec .iba-dir-tag.ok{border-color:rgba(63,184,120,.55);color:#8FE3B0;-webkit-text-fill-color:#8FE3B0}
+#iba-dir-rec tr::before,#iba-dir-rec tr::after{content:none!important;display:none!important}
+@layer iba-ui{html body:not(#iba-no1):not(#iba-no2) #iba-dir-rec tr::before,html body:not(#iba-no1):not(#iba-no2) #iba-dir-rec tr::after{content:none!important;display:none!important}}
+#report-tabs .iba-dir-rectab{color:#7FE3D6!important;-webkit-text-fill-color:#7FE3D6!important}
+#report-tabs .iba-dir-rectab.active{color:#06151a!important;-webkit-text-fill-color:#06151a!important;background:#3FB8C8!important}
 @media (max-width:900px){.iba-dir-two{flex-direction:column}.iba-dir-side{width:100%;position:static}.iba-dir-row{grid-template-columns:30px 60px minmax(0,1fr) 96px}.iba-dir-row>:nth-child(4),.iba-dir-row>:nth-child(6),.iba-dir-row>:nth-child(7){display:none}}
 @media (max-width:560px){.iba-dir-grid{grid-template-columns:1fr}}
 `;
@@ -680,7 +715,7 @@ async function onListClick(ev) {
 
 // ---------------------------------------------------------------- Active Task tab + side menu
 const counts = { n: 0, at: 0, busy: false };
-function bump() { counts.at = 0; setTimeout(refreshCount, 300); }
+function bump() { counts.at = 0; setTimeout(refreshCount, 300); REC.list = null; if (REC.on) setTimeout(() => showRec(true), 400); }
 async function refreshCount(force) {
   if (!myName() || !ready() || counts.busy) return;
   if (!force && counts.at && Date.now() - counts.at < 60000) return paintTab();
@@ -730,18 +765,111 @@ document.addEventListener('click', (e) => {
   openEntry();
 }, true);
 
+// ---------------------------------------------------------------- Job Records > Direct Approval (p516)
+const REC = { on: false, list: null, q: '', busy: false };
+function recPanel() {
+  let p = $('iba-dir-rec');
+  if (!p) {
+    const host = $('reporting-printable-area');
+    if (!host || !host.parentNode) return null;
+    p = document.createElement('div'); p.id = 'iba-dir-rec'; p.hidden = true;
+    host.parentNode.insertBefore(p, host);
+    p.addEventListener('input', (e) => { if (e.target.matches('[data-rec-q]')) { REC.q = e.target.value; paintRecRows(); } });
+    p.addEventListener('click', (e) => {
+      const t = e.target.closest('button'); if (!t) return;
+      const k = t.dataset.recPdf || t.dataset.recPrint || t.dataset.recOpen;
+      const it = (REC.list || []).find((x) => x.key === k);
+      if (t.hasAttribute('data-rec-reload')) { REC.list = null; showRec(true); return; }
+      if (!it) return;
+      if (t.dataset.recPdf) { const u = pdfUrl(it.pdfName); if (u) window.open(u, '_blank', 'noopener'); }
+      else if (t.dataset.recPrint) printSticker(it);
+    });
+  }
+  return p;
+}
+function recStatus(e) {
+  const done = e.doneAt ? ' · Done' : '';
+  if (e.status === 'Approved') return '<span class="iba-dir-tag ok">Approved' + done + '</span>';
+  if (e.status === 'Rejected') return '<span class="iba-dir-tag r">Rejected' + done + '</span>';
+  return '<span class="iba-dir-tag">For Approval</span>';
+}
+function paintRecRows() {
+  const p = $('iba-dir-rec'); if (!p) return;
+  const body = p.querySelector('tbody'); if (!body) return;
+  const q = norm(REC.q);
+  const rows = (REC.list || []).filter((e) => !q || norm([e.po, e.vendor, e.site, e.invNo, e.pdfName, e.attention, e.status, e.esn, approvalsOf(e).map((a) => a.by + ' ' + a.esn).join(' ')].join(' ')).includes(q));
+  const cnt = p.querySelector('[data-rec-n]'); if (cnt) cnt.textContent = rows.length + ' of ' + (REC.list || []).length;
+  body.innerHTML = rows.length ? rows.map((e) => {
+    const aps = approvalsOf(e);
+    return '<tr><td>' + esc(day(e.enteredAt)) + '</td><td><b>' + esc(e.po) + '</b></td><td>' + esc(e.vendor || '') + '</td><td>' + esc(e.site || '') + '</td><td>' + esc(e.invNo || '') + '</td>' +
+      '<td class="n">' + esc(money(e.amount)) + '</td>' +
+      '<td>' + (aps.length ? aps.map((a) => esc(a.by) + ' · ' + esc(day(a.at))).join('<br>') : esc(e.attention || '')) + '</td>' +
+      '<td>' + recStatus(e) + (e.status === 'Rejected' && e.decision && e.decision.note ? '<div class="iba-dir-recnote">' + esc(e.decision.note) + '</div>' : '') + '</td>' +
+      '<td class="esn">' + (aps.filter((a) => a.esn).map((a) => esc(a.esn)).join('<br>') || '—') + '</td>' +
+      '<td class="acts"><button type="button" data-rec-pdf="' + esc(e.key) + '" title="' + esc(e.pdfName) + '">PDF</button>' + (aps.some((a) => a.esn) ? '<button type="button" data-rec-print="' + esc(e.key) + '">Print ESN</button>' : '') + '</td></tr>';
+  }).join('') : '<tr><td colspan="10" class="iba-dir-recempty">' + (REC.list && REC.list.length ? 'Nothing matches the search.' : 'No Direct entries made by you yet.') + '</td></tr>';
+}
+async function showRec(on) {
+  REC.on = !!on;
+  const p = recPanel(), area = $('reporting-printable-area'), strip = $('job-records-summary-strip'), sb = document.querySelector('#wd-reporting .wd-premium-searchbar');
+  document.querySelectorAll('#report-tabs .iba-dir-rectab').forEach((b) => b.classList.toggle('active', REC.on));
+  if (REC.on) document.querySelectorAll('#report-tabs button:not(.iba-dir-rectab)').forEach((b) => b.classList.remove('active'));
+  [area, strip, sb].forEach((x) => { if (x) x.style.display = REC.on ? 'none' : ''; });
+  if (!p) return;
+  p.hidden = !REC.on;
+  if (!REC.on) return;
+  p.innerHTML = '<div class="iba-dir-rechead"><div><b>Direct Approval</b><small>Only the entries you made. Saved in the Direct database, not in Invoice Records.</small></div>' +
+    '<input type="search" data-rec-q placeholder="Search PO, vendor, site, ESN…" value="' + esc(REC.q) + '"><span data-rec-n></span><button type="button" data-rec-reload>Reload</button></div>' +
+    '<div class="iba-dir-recwrap"><table class="iba-dir-rectable"><thead><tr><th>Entered</th><th>PO</th><th>Vendor</th><th>Site</th><th>Invoice no.</th><th class="n">Amount</th><th>Sent to / approved by</th><th>Status</th><th>ESN</th><th></th></tr></thead><tbody><tr><td colspan="10" class="iba-dir-recempty">Loading…</td></tr></tbody></table></div>';
+  if (!REC.list && !REC.busy) {
+    REC.busy = true;
+    try { REC.list = await loadMine(); } catch (err) { REC.list = []; toast('Could not load Direct entries: ' + (err && err.message || err)); }
+    REC.busy = false;
+  }
+  paintRecRows();
+}
+function paintRecTab() {
+  const tabs = $('report-tabs');
+  if (!tabs) return;
+  const have = tabs.querySelector('.iba-dir-rectab');
+  if (!canEnter() || document.body.classList.contains('inventory-mode')) { if (have) have.remove(); if (REC.on) showRec(false); return; }
+  if (!have) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'iba-dir-rectab'; b.textContent = 'Direct Approval';
+    tabs.appendChild(b);
+  }
+  const b = tabs.querySelector('.iba-dir-rectab');
+  b.classList.toggle('active', REC.on);
+  // a person who only has this tab (no other Job Records) lands on it
+  if (!REC.on && !tabs.querySelector('button:not(.iba-dir-rectab)') && $('wd-reporting') && !$('wd-reporting').classList.contains('hidden')) showRec(true);
+}
+document.addEventListener('click', (e) => {
+  const t = e.target && e.target.closest && e.target.closest('#report-tabs button');
+  if (!t) return;
+  if (t.classList.contains('iba-dir-rectab')) { e.preventDefault(); e.stopPropagation(); showRec(true); return; }
+  if (REC.on) showRec(false);
+}, true);
+document.addEventListener('click', (e) => { // leaving Job Records closes the Direct view
+  const n = e.target && e.target.closest && e.target.closest('[data-iba-nav]');
+  if (n && REC.on && n.getAttribute('data-iba-nav') !== 'wd-job-records') showRec(false);
+}, true);
+
 function boot() {
   style();
   fixMenu();
   const bar = $('active-task-filters');
   if (bar) new MutationObserver(() => { if (!bar.querySelector('.iba-dir-tab')) { paintTab(); refreshCount(false); } }).observe(bar, { childList: true });
+  const rt = $('report-tabs');
+  if (rt) new MutationObserver(() => paintRecTab()).observe(rt, { childList: true });
+  const wr = $('wd-reporting');
+  if (wr) new MutationObserver(() => paintRecTab()).observe(wr, { attributes: true, attributeFilter: ['class'] });
+  window.addEventListener('iba:skill-access', () => { fixMenu(); paintRecTab(); });
   (function waitUser(n) {
-    if (myName()) { fixMenu(); refreshCount(true); return; }
+    if (myName()) { fixMenu(); paintRecTab(); refreshCount(true); return; }
     if (n < 240) setTimeout(() => waitUser(n + 1), 500);
   })(0);
   console.info('%cIBA Direct approval ' + VERSION + ' loaded', 'color:#138A97;font-weight:700');
 }
 
-window.ibaDirect = { VERSION, count: () => counts.n, CFG, MAX_APPROVALS, approvalsOf, sendNext, ready, canEnter, searchPo, statusLine, loadQueue, loadReturned, create, decide, markDone, remove, pdfUrl, printSticker, openEntry, openList, refreshCount, money, day };
+window.ibaDirect = { VERSION, count: () => counts.n, CFG, MAX_APPROVALS, approvalsOf, sendNext, ready, canEnter, searchPo, statusLine, loadQueue, loadReturned, create, decide, markDone, remove, pdfUrl, printSticker, openEntry, openList, refreshCount, money, day, loadMine, showRecords: showRec };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();
 })();

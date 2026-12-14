@@ -1,3 +1,10 @@
+18.0.0 patch 516 - 14-Dec-2026
+1. Direct Approval access in Settings > Skill access: new row "Direct Approval (entry)" (WorkDesk). The people / positions you tick get + Direct (side menu and AI Office) and Job Records > Direct Approval. Until you set the rule, Imran + the Super Admin keep it.
+2. Job Records > Direct Approval tab: only for people allowed to make entries; shows only your own Direct entries (all statuses, Done too) with who approved, ESNs, PDF, Print ESN and a search. Rules: add "enteredBy" to .indexOn in direct-4a27e.
+3. AI Office: the green + above your avatar now opens an Add menu: Add New Job, New Invoice, New Requisition (same access as the side menu), Direct approval (Skill access) and, for the Super Admin, Invoice entry. The job window opens on top of the office. The teal stamp bubble now shows only when Direct work waits for you or came back to you.
+IRIS note: Direct Approval.
+Files: index.html, js/iba-direct.js, js/iba-office-hud.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 515 - 14-Dec-2026
 1. Direct Approval in the AI Office: the stamp bubble's New Direct approval and Direct approvals windows now open on top of the AI Office (they were behind it, so they only showed in the main system).
 IRIS note: Direct Approval.

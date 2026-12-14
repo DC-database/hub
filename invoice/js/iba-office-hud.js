@@ -155,6 +155,13 @@ const CSS = `
 #iba-office.iba-hud .hud-me .thought button.newinv:hover{background:#38b77c}
 #iba-office.iba-hud .hud-me .thought button.direct{background:#3FB8C8;color:#06151a}
 #iba-office.iba-hud .hud-me .thought button.direct:hover{background:#5fcad7}
+#iba-office.iba-hud .hud-me .addmenu{position:absolute;left:30px;bottom:258px;display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:14px;min-width:220px;animation:hudAddIn .2s ease;z-index:3}
+@keyframes hudAddIn{from{opacity:0;transform:translateY(8px)}}
+#iba-office.iba-hud .hud-me .addmenu button{display:flex;align-items:center;gap:10px;border:0;background:none;color:#eef2fa;font:600 13px Inter,system-ui,sans-serif;text-align:left;padding:8px 10px;border-radius:9px;cursor:pointer}
+#iba-office.iba-hud .hud-me .addmenu button i{width:18px;text-align:center;color:#3FB8C8}
+#iba-office.iba-hud .hud-me .addmenu button:hover{background:rgba(63,184,200,.16)}
+@layer iba-ui{html body.iba-shell-on.iba-add-job-page.iba-off-jobup:not(#iba-no1):not(#iba-no2) #standard-job-modal#standard-job-modal{top:0!important;left:0!important;right:0!important;bottom:0!important;z-index:2147481400!important;background:rgba(4,10,16,.45)!important;padding:4vh 24px!important;align-items:flex-start!important}
+html body.iba-shell-on.iba-add-job-page.iba-off-jobup:not(#iba-no1):not(#iba-no2) #standard-job-modal#standard-job-modal>.modal-container{background-color:rgb(13,15,18)!important;background-image:linear-gradient(rgb(16,18,21) 0%,rgb(11,13,16) 100%)!important;box-shadow:0 20px 60px rgba(0,0,0,.55)!important}}
 #iba-office.iba-hud .hud-me .thought button{transition:transform .2s,opacity .2s}
 #iba-office.iba-hud .hud-me.ringon .thought button:not([data-away]){opacity:0;pointer-events:none;transform:scale(.4)}
 #iba-office.iba-hud .hud-me .ring{position:absolute;left:128px;bottom:176px;width:0;height:0}
@@ -452,17 +459,64 @@ function openTab(t) {
   root()?.querySelector(`.iba-off-bt-tabs [data-bt-tab="${t}"]`)?.click();
   if (panel !== 'tasks') setPanel('tasks'); else { paintSideHead(); paintMe(); }
 }
+// p516 (martin 14-Dec): the WorkDesk "add" items above your head, by the same access as the side menu; they open on top of the office
+function navBtn(sel) {
+  const b = document.querySelector('#iba-app-shell ' + sel);
+  if (!b) return null;
+  for (let e = b; e && e !== document.body; e = e.parentElement) { if (e.hidden || (e.style && e.style.display === 'none')) return null; }
+  return b;
+}
+function addItems() {
+  const out = [], DX = window.ibaDirect;
+  if (navBtn('[data-iba-nav="wd-add-job"]:not([data-iba-newinv]):not([data-iba-newreq])')) out.push(['job', 'Add New Job', 'fa-briefcase']);
+  if (navBtn('[data-iba-newinv]')) out.push(['inv', 'New Invoice', 'fa-file-invoice']);
+  if (navBtn('[data-iba-newreq]')) out.push(['req', 'New Requisition', 'fa-cart-shopping']);
+  if (DX && safe(() => DX.ready() && DX.canEnter(), false)) out.push(['dir', 'Direct approval', 'fa-stamp']);
+  if (safe(() => !!A()?.invoiceTasksOk?.(), false) && A()?.newEntry) out.push(['ie', 'Invoice entry (Invoice Management)', 'fa-file-circle-plus']);
+  return out;
+}
+let jobUp = 0;
+function jobFormUp() {
+  document.body.classList.add('iba-off-jobup');
+  clearInterval(jobUp);
+  const t0 = Date.now();
+  jobUp = setInterval(() => {
+    const m = document.getElementById('standard-job-modal'), off = root();
+    const open = m && !m.classList.contains('hidden') && document.body.classList.contains('iba-add-job-page');
+    if ((!open && Date.now() - t0 > 1500) || !off || off.hidden) { document.body.classList.remove('iba-off-jobup'); clearInterval(jobUp); }
+  }, 400);
+}
+function addOpen(k) {
+  addMenu(false);
+  if (k === 'dir') { window.ibaDirect?.openEntry(); return; }
+  if (k === 'ie') { setPanel(''); A()?.newEntry?.({}); return; }
+  const sel = k === 'inv' ? '[data-iba-newinv]' : k === 'req' ? '[data-iba-newreq]' : '[data-iba-nav="wd-add-job"]:not([data-iba-newinv]):not([data-iba-newreq])';
+  const b = navBtn(sel); if (!b) return;
+  setPanel(''); jobFormUp(); b.click();
+}
+function addMenu(force) {
+  let m = els.me.querySelector('.addmenu');
+  const show = force === undefined ? !m : !!force;
+  if (!show) { m?.remove(); return; }
+  if (m) return;
+  const items = addItems(); if (!items.length) return;
+  m = el('div', 'addmenu hud-glass', items.map(([k, label, ic]) => `<button type="button" data-add="${esc(k)}"><i class="fa-solid ${ic}" aria-hidden="true"></i>${esc(label)}</button>`).join(''));
+  m.setAttribute('role', 'menu');
+  m.addEventListener('click', (e) => { const b = e.target.closest('[data-add]'); if (b) addOpen(b.dataset.add); });
+  els.me.appendChild(m);
+}
 function paintBubbles(tasks, prints, bots) {
   const att = Number(root()?.querySelector('.iba-off-attention h3 span')?.textContent) || 0; // p457: Tasks = what the bots need from you (invoice tasks have their own bubble)
   const n = { mw: tasks, tasks: safe(() => A()?.invoiceTasksOk?.(), false) ? att : tasks, bots, me: prints };
   const tabs = tabButtons().map((b) => [b.dataset.btTab, b.textContent.trim()]);
   const inv = safe(() => !!A()?.invoiceTasksOk?.(), false), invN = inv ? (safe(() => A()?.taskCount(), 0) || 0) : 0;
   // p511 (martin): Direct approval above your head - for whoever may add entries (Imran for now) and for approvers with something waiting
-  const DX = window.ibaDirect, dirN = safe(() => (DX && DX.count ? DX.count() : 0), 0), dir = !!DX && safe(() => DX.ready() && (DX.canEnter() || dirN > 0), false);
-  const key = JSON.stringify([tabs, n, panel === 'tasks' ? curTab() : '', !!root()?.querySelector('[data-act="away"]'), inv, invN, !!els.ring?.classList.contains('open'), dir, dirN]);
+  const DX = window.ibaDirect, dirN = safe(() => (DX && DX.count ? DX.count() : 0), 0), dir = dirN > 0; // p516: stamp only when Direct work waits; new entries are in the + menu
+  const adds = safe(() => addItems(), []); // p516 (martin): + menu = Add New Job / New Invoice / New Requisition / Direct, by access
+  const key = JSON.stringify([tabs, n, panel === 'tasks' ? curTab() : '', !!root()?.querySelector('[data-act="away"]'), inv, invN, !!els.ring?.classList.contains('open'), dir, dirN, adds.map((x) => x[0]).join()]);
   if (els.thought.dataset.k === key) return; els.thought.dataset.k = key;
   els.thought.innerHTML = (inv ? `<button type="button" class="inv" data-inv title="My invoice tasks" aria-label="My invoice tasks"><i class="fa-solid fa-file-invoice" aria-hidden="true"></i><b>${invN ? esc(invN > 99 ? '99+' : invN) : ''}</b></button>` : '') +
-    (inv && A()?.newEntry ? '<button type="button" class="newinv" data-newinv title="New invoice entry" aria-label="New invoice entry"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>' : '') +
+    (adds.length ? '<button type="button" class="newinv" data-addmenu title="Add: new job, invoice, requisition, Direct" aria-label="Add"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>' : '') +
     (dir ? `<button type="button" class="direct" data-direct title="Direct approval" aria-label="Direct approval"><i class="fa-solid fa-stamp" aria-hidden="true"></i><b>${dirN ? esc(dirN > 99 ? '99+' : dirN) : ''}</b></button>` : '') + tabs.map(([t, label]) => `<button type="button" data-tab="${esc(t)}" class="${panel === 'tasks' && curTab() === t ? 'on' : ''}" title="${esc(label)}" aria-label="${esc(label)}"><i class="fa-solid ${TAB_ICON[t] || 'fa-circle'}" aria-hidden="true"></i><b>${n[t] ? esc(n[t] > 99 ? '99+' : n[t]) : ''}</b></button>`).join('')
     + (root()?.querySelector('[data-act="away"]') ? `<button type="button" data-away class="${els.ring?.classList.contains('open') ? 'on' : ''}" title="Character actions" aria-label="Character actions"><i class="fa-solid ${els.ring?.classList.contains('open') ? 'fa-xmark' : 'fa-person-running'}" aria-hidden="true"></i></button>` : '');
 }
@@ -675,7 +729,7 @@ function mount() {
     els.tiles = els.me.querySelector('.tiles'); els.thought = els.me.querySelector('.thought');
     els.who.addEventListener('click', () => realBtn('Find me')?.click()); // p459 (martin): click your avatar = Find me
     els.tiles.addEventListener('click', (e) => { const t = e.target.closest('[data-tile]'); if (t) tileClick(t.dataset.tile); });
-    els.thought.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-away')) ring(!els.ring.classList.contains('open')); else if (b.hasAttribute('data-inv')) { ring(false); setPanel(''); A()?.openInvoiceTasks?.(); } else if (b.hasAttribute('data-newinv')) { ring(false); setPanel(''); A()?.newEntry?.({}); } else if (b.hasAttribute('data-direct')) { ring(false); setPanel(''); const DX = window.ibaDirect; if (DX) { if (DX.canEnter() && !DX.count()) DX.openEntry(); else DX.openList(); } } else { ring(false); openTab(b.dataset.tab); } });
+    els.thought.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-away')) ring(!els.ring.classList.contains('open')); else if (b.hasAttribute('data-inv')) { ring(false); setPanel(''); A()?.openInvoiceTasks?.(); } else if (b.hasAttribute('data-addmenu')) { ring(false); addMenu(); } else if (b.hasAttribute('data-direct')) { ring(false); setPanel(''); const DX = window.ibaDirect; if (DX) DX.openList(); } else { ring(false); openTab(b.dataset.tab); } });
     els.ring = el('div', 'ring'); els.ring.setAttribute('role', 'group'); els.ring.setAttribute('aria-label', 'Character actions'); els.ringName = el('div', 'ringname');
     els.me.append(els.ring, els.ringName);
     els.desk = ib('fa-computer', 'My Desk', () => click('[data-act="mydesk"]'));
@@ -694,6 +748,7 @@ function mount() {
     document.addEventListener('click', guardRefresh, true);
     document.addEventListener('pointerdown', (e) => { if (els?.ring?.classList.contains('open') && !e.target.closest?.('.hud-me .ring,.hud-me .thought')) ring(false); }, true);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && els?.ring?.classList.contains('open')) { e.stopPropagation(); ring(false); } }, true);
+    document.addEventListener('pointerdown', (e) => { if (els?.me?.querySelector('.addmenu') && !e.target.closest?.('.hud-me .addmenu,.hud-me .thought')) addMenu(false); }, true);
     document.addEventListener('pointerdown', (e) => { if (els && !els.more.hidden && !e.target.closest?.('.hud-more,.hud-ctl')) toggleMore(false); if (els && !els.drawer.hidden && !e.target.closest?.('.hud-drawer,.hud-slide')) toggleDrawer(false); }, true);
   }
   r.append(els.map, els.tools, els.toasts, els.act, els.panel, els.me, els.ctl, els.more, els.slide, els.drawer);
@@ -733,6 +788,6 @@ function tick(now) {
 }
 requestAnimationFrame(tick);
 // p511: Direct approval count changed -> repaint the bubbles above your head
-window.addEventListener('iba-direct-count', () => { try { if (els && els.thought) { delete els.thought.dataset.k; paintMe(); } } catch (_) {} });
+['iba-direct-count', 'iba:skill-access'].forEach((ev) => window.addEventListener(ev, () => { try { if (els && els.thought) { delete els.thought.dataset.k; paintMe(); } } catch (_) {} }));
 window.ibaOfficeHud = { on: () => { try { localStorage.setItem(KEY, 'on'); } catch (_) {} }, off: () => { try { localStorage.setItem(KEY, 'off'); } catch (_) {} unmount(); }, panel: (k) => setPanel(k) };
 })();
