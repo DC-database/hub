@@ -315,7 +315,7 @@
         if (state.busy || !state.groups) return;
         if (typeof window.ibaAddToBatch !== 'function') return say('Batch Entry is not available on this page.');
         var plan = [];
-        state.groups.forEach(function (g) { g.rows.forEach(function (r) { if (r.on) plan.push({ po: r.po, key: r.key, srv: txt(g.srv) }); }); });
+        state.groups.forEach(function (g) { g.rows.forEach(function (r) { if (r.on) plan.push({ po: r.po, key: r.key, srv: normalizeScanPdfName(g.srv) }); }); });
         if (!plan.length) return;
         state.busy = true;
         say('Putting ' + plan.length + ' invoices in Batch Entry…');

@@ -30,6 +30,11 @@ function normalizeNameText(value) {
         .trim();
 }
 
+// Keep the separator before .pdf clear of trailing dots and spaces.
+function normalizeScanPdfName(value) {
+    return normalizeNameText(value).replace(/[. ]+(?=\.pdf$|$)/i, '');
+}
+
 function truncateNameText(value, maxLen) {
     const s = normalizeNameText(value);
     if (!maxLen || maxLen <= 0) return s;

@@ -1,3 +1,7 @@
+18.0.0 patch 522 - 14-Dec-2026
+1. Invoice and SRV scan naming removes trailing dots and spaces before .pdf. This covers invoices, single SRVs, and combined SRVs. If a saved name still fails Windows filename validation, the scan review identifies the row and filename.
+Files: index.html, js/app-utils.js, js/iba-office.js, js/iba-accounts-flow.js, js/iba-1705-n2a.js, js/iba-scan-batches.js, js/iba-office-boot.js, PATCH.txt.
+
 18.0.0 patch 521 - 14-Dec-2026
 1. AI Office avatar shortcut arcs sit slightly lower and hide while their action panels are open. Escape or closing the panel restores the shortcuts.
 IRIS note: Office avatar layout adjustment.

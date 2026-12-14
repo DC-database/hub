@@ -33,13 +33,13 @@
     const poData = typeof allPOData === 'undefined' ? {} : allPOData?.[po] || {};
     if (clean(window.ibaSumNoteOf?.(current))) {
       const vendor = current.vendor || current.vendor_name || current.vendorName || poData['Supplier Name'] || poData['Supplier Name:'] || poData.Supplier;
-      return window.ibaNotesToAcc?.srvFor(vendor) || '';
+      return normalizeScanPdfName(window.ibaNotesToAcc?.srvFor(vendor));
     }
     const site = poData['Project ID'] || current.site || current.site_name;
     if (!site || !current.invEntryID) return '';
     const { year, month, day } = qatarDate(Date.now());
     const vendor = truncateNameText(poData['Supplier Name'] || current.vendorName || current.vendor_name || '', 21) || 'Vendor';
-    return normalizeNameText(`${year}${month}${day}-${po}-${normalizeNameText(current.invEntryID)}-${normalizeNameText(site)}-${vendor}`);
+    return normalizeScanPdfName(`${year}${month}${day}-${po}-${normalizeNameText(current.invEntryID)}-${normalizeNameText(site)}-${vendor}`);
   }
 
   function refresh() {

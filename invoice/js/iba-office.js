@@ -2018,7 +2018,7 @@ function invoiceAccountsName(row, note) {
 // p409: the SRV name must be new: not an SRV PDF that is already in DC Files\SRV, and not a name another invoice is
 // already waiting for in SRV Releases (two notes of one vendor on one day). Else add -2, -3 ...
 async function freeSrvName(name, own = []) {
-  const base = String(name || '').trim(); if (!base || norm(base) === 'nil') return base;
+  const base = normalizeScanPdfName(name); if (!base || norm(base) === 'nil') return base;
   const mine = new Set(own);
   const waiting = (n) => rows.some((r) => !mine.has(r) && norm(r.status) === 'for accounts' && norm(r.srvName) === norm(n));
   for (let i = 1; i <= 9; i++) {
@@ -5604,7 +5604,10 @@ function srvPersonFor(site) {
 // ==========================================================================
 let tray = null;
 const uid = (r) => r.po + '/' + r.key;
-function autoName(r) { const pi = poInfo(r.po, r); return nameText(`${nameText(pi.site || 'N/A')}-${r.po}-${nameText(r.invEntryID || 'INV-XX')}-${cutText(nameText(pi.vendor || 'N/A'), 21) || 'Vendor'}`); }
+function rinaInvoiceName(value) {
+  return normalizeScanPdfName(value);
+}
+function autoName(r) { const pi = poInfo(r.po, r); return rinaInvoiceName(`${nameText(pi.site || 'N/A')}-${r.po}-${nameText(r.invEntryID || 'INV-XX')}-${cutText(nameText(pi.vendor || 'N/A'), 21) || 'Vendor'}`); }
 const SET_PATH = 'system_settings/office_rina_set';
 let SET = { saved: {}, savedAt: 0, run: {}, startedAt: 0, history: [] }, setLoaded = false;
 async function loadSet() {
@@ -5813,7 +5816,7 @@ async function traySave() {
   const bad = tray.rows.find((r) => { const c = tray.choice[uid(r)]; return !c.skip && !String(c.to || '').trim(); });
   if (bad) { log(`PO ${esc(bad.po)}: pick who it goes to first (or tick Skip).`); return; }
   const saved = {};
-  tray.rows.forEach((r) => { const c = tray.choice[uid(r)]; saved[skey(uid(r))] = { po: String(r.po), key: String(r.key), task: c.task, to: String(c.to || ''), name: nameText(c.name), skip: !!c.skip, vendor: poInfo(r.po, r).vendor || '', site: String(poInfo(r.po, r).site || ''), invEntryID: r.invEntryID || '', invNumber: r.invNumber || '' }; });
+  tray.rows.forEach((r) => { const c = tray.choice[uid(r)]; saved[skey(uid(r))] = { po: String(r.po), key: String(r.key), task: c.task, to: String(c.to || ''), name: rinaInvoiceName(c.name), skip: !!c.skip, vendor: poInfo(r.po, r).vendor || '', site: String(poInfo(r.po, r).site || ''), invEntryID: r.invEntryID || '', invNumber: r.invNumber || '' }; });
   SET.saved = saved; SET.savedAt = Date.now();
   try {
     const selected = tray.rows.filter((r) => !tray.choice[uid(r)].skip);

@@ -21,7 +21,20 @@
     return rows;
   }
   // p449 SRV OCR match details (any order) unless the batch is set to list order (p450)
+  function validateNames(rows) {
+    const issues = [];
+    rows.forEach(({ name }, index) => {
+      let reason;
+      if (/[<>:"/\\|?*\x00-\x1f]/.test(name)) reason = 'contains a character Windows does not allow';
+      else if (/^\s|[. ]\.pdf$/i.test(name)) reason = 'has a leading space or ends with a space or dot before .pdf';
+      else if (/^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])\./i.test(name)) reason = 'starts with a reserved Windows name';
+      else if (name.length > 180) reason = 'exceeds the print helper’s 180-character limit';
+      if (reason) issues.push(`Row ${index + 1} “${name}” ${reason}.`);
+    });
+    if (issues.length) throw new Error(issues.join(' '));
+  }
   function arm(kind, state) {
+    validateNames(state.rows);
     const match = state.mode !== 'order' && state.rows.every((row) => row.match) ? state.rows.map((row) => row.match) : undefined;
     // p481 (martin): which names are combined SRVs, so Multi_N.pdf scans pair with them (List order and OCR)
     const types = state.rows.map((row) => String(row.match?.type || ''));
