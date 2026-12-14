@@ -160,6 +160,15 @@ const CSS = `
 #iba-office.iba-hud .hud-me .addmenu button{display:flex;align-items:center;gap:10px;border:0;background:none;color:#eef2fa;font:600 13px Inter,system-ui,sans-serif;text-align:left;padding:8px 10px;border-radius:9px;cursor:pointer}
 #iba-office.iba-hud .hud-me .addmenu button i{width:18px;text-align:center;color:#3FB8C8}
 #iba-office.iba-hud .hud-me .addmenu button:hover{background:rgba(63,184,200,.16)}
+#iba-office.iba-hud .hud-me .addmenu .del{padding:6px 10px 4px;border-top:1px solid rgba(255,255,255,.08);margin-top:2px}
+#iba-office.iba-hud .hud-me .addmenu .del span{display:flex;align-items:center;gap:10px;color:#eef2fa;font:600 13px Inter,system-ui,sans-serif}
+#iba-office.iba-hud .hud-me .addmenu .del span i{width:18px;text-align:center;color:#F7A531}
+#iba-office.iba-hud .hud-me .addmenu .del p{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 0 28px}
+#iba-office.iba-hud .hud-me .addmenu .del p button{padding:4px 9px;border-radius:999px;border:1px solid rgba(247,165,49,.45);background:rgba(247,165,49,.1);color:#F7A531;font-size:12px}
+#iba-office.iba-hud .hud-me .addmenu .del p button:hover{background:rgba(247,165,49,.22)}
+@layer iba-ui{html body.iba-off-jobup:not(#iba-no1):not(#iba-no2) #transfer-job-modal#transfer-job-modal{z-index:2147481400!important}
+html body.iba-off-jobup:not(#iba-no1):not(#iba-no2) #iba-ig-host#iba-ig-host{z-index:2147481400!important}
+html body.iba-off-jobup:not(#iba-no1):not(#iba-no2) #iba-ig-pill#iba-ig-pill{z-index:2147481450!important}}
 @layer iba-ui{html body.iba-shell-on.iba-add-job-page.iba-off-jobup:not(#iba-no1):not(#iba-no2) #standard-job-modal#standard-job-modal{top:0!important;left:0!important;right:0!important;bottom:0!important;z-index:2147481400!important;background:rgba(4,10,16,.45)!important;padding:4vh 24px!important;align-items:flex-start!important}
 html body.iba-shell-on.iba-add-job-page.iba-off-jobup:not(#iba-no1):not(#iba-no2) #standard-job-modal#standard-job-modal>.modal-container{background-color:rgb(13,15,18)!important;background-image:linear-gradient(rgb(16,18,21) 0%,rgb(11,13,16) 100%)!important;box-shadow:0 20px 60px rgba(0,0,0,.55)!important}}
 #iba-office.iba-hud .hud-me .thought button{transition:transform .2s,opacity .2s}
@@ -472,22 +481,37 @@ function addItems() {
   if (navBtn('[data-iba-newinv]')) out.push(['inv', 'New Invoice', 'fa-file-invoice']);
   if (navBtn('[data-iba-newreq]')) out.push(['req', 'New Requisition', 'fa-cart-shopping']);
   if (DX && safe(() => DX.ready() && DX.canEnter(), false)) out.push(['dir', 'Direct approval', 'fa-stamp']);
+  // p517 (martin): New delivery = the Inventory Transfer / Restock / Return / Usage form, for the people on Skill access "New delivery"
+  if (deliveryOk()) out.push(['del', 'New delivery', 'fa-truck-fast']);
   if (safe(() => !!A()?.invoiceTasksOk?.(), false) && A()?.newEntry) out.push(['ie', 'Invoice entry (Invoice Management)', 'fa-file-circle-plus']);
   return out;
 }
+function deliveryOk() {
+  if (typeof window.openTransferModal !== 'function' || typeof window.ibaOpenShellPage !== 'function') return false;
+  let d = null; try { d = window.ibaSkillAccess && window.ibaSkillAccess.decide ? window.ibaSkillAccess.decide('new_delivery') : null; } catch (_) {}
+  if (d === true || d === false) return d;
+  return !!navBtn('[data-iba-nav="inv-active-job"]'); // no rule yet: whoever has Inventory in the side menu
+}
+async function deliveryOpen(type) {
+  setPanel(''); jobFormUp('del');
+  try { await window.ibaOpenShellPage('inv-active-job'); await window.openTransferModal(type || 'Transfer'); } catch (e) { console.warn('[office] new delivery', e); }
+}
 let jobUp = 0;
-function jobFormUp() {
+function jobFormUp(kind) {
   document.body.classList.add('iba-off-jobup');
   clearInterval(jobUp);
   const t0 = Date.now();
   jobUp = setInterval(() => {
     const m = document.getElementById('standard-job-modal'), off = root();
-    const open = m && !m.classList.contains('hidden') && document.body.classList.contains('iba-add-job-page');
+    const vis = (id) => { const e = document.getElementById(id); return !!(e && !e.classList.contains('hidden') && getComputedStyle(e).display !== 'none'); };
+    const open = kind === 'del' ? (vis('iba-ig-host') || vis('transfer-job-modal') || vis('iba-ig-pill')) : (m && !m.classList.contains('hidden') && document.body.classList.contains('iba-add-job-page'));
+    if (kind === 'del') { const pb = document.getElementById('ms-photo-browser-modal'); if (pb) pb.style.setProperty('z-index', '2147481700', 'important'); }
     if ((!open && Date.now() - t0 > 1500) || !off || off.hidden) { document.body.classList.remove('iba-off-jobup'); clearInterval(jobUp); }
   }, 400);
 }
-function addOpen(k) {
+function addOpen(k, sub) {
   addMenu(false);
+  if (k === 'del') { deliveryOpen(sub); return; }
   if (k === 'dir') { window.ibaDirect?.openEntry(); return; }
   if (k === 'ie') { setPanel(''); A()?.newEntry?.({}); return; }
   const sel = k === 'inv' ? '[data-iba-newinv]' : k === 'req' ? '[data-iba-newreq]' : '[data-iba-nav="wd-add-job"]:not([data-iba-newinv]):not([data-iba-newreq])';
@@ -500,9 +524,11 @@ function addMenu(force) {
   if (!show) { m?.remove(); return; }
   if (m) return;
   const items = addItems(); if (!items.length) return;
-  m = el('div', 'addmenu hud-glass', items.map(([k, label, ic]) => `<button type="button" data-add="${esc(k)}"><i class="fa-solid ${ic}" aria-hidden="true"></i>${esc(label)}</button>`).join(''));
+  m = el('div', 'addmenu hud-glass', items.map(([k, label, ic]) => k === 'del'
+    ? `<div class="del"><span><i class="fa-solid ${ic}" aria-hidden="true"></i>${esc(label)}</span><p>${['Transfer', 'Restock', 'Return', 'Usage'].map((t) => `<button type="button" data-add="del" data-sub="${t}">${t}</button>`).join('')}</p></div>`
+    : `<button type="button" data-add="${esc(k)}"><i class="fa-solid ${ic}" aria-hidden="true"></i>${esc(label)}</button>`).join(''));
   m.setAttribute('role', 'menu');
-  m.addEventListener('click', (e) => { const b = e.target.closest('[data-add]'); if (b) addOpen(b.dataset.add); });
+  m.addEventListener('click', (e) => { const b = e.target.closest('[data-add]'); if (b) addOpen(b.dataset.add, b.dataset.sub); });
   els.me.appendChild(m);
 }
 function paintBubbles(tasks, prints, bots) {
