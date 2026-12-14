@@ -1343,3 +1343,10 @@ dialog.iba-off-invedit{width:min(640px,calc(100% - 24px))}
 #iba-office .iba-off-bar{display:flex;gap:3px;margin-top:7px}
 #iba-office .iba-off-bar i{flex:1;height:7px;border-radius:3px;background:rgba(255,255,255,.08)}
 #iba-office .iba-off-bar i.on{background:linear-gradient(#7fe3f0,#3FB8C8)}
+
+/* p487: summary note total, top right of the tabs */
+#iba-office-invoice-tasks nav .iba-invtask-total{order:99;margin:0 0 0 auto;align-self:center;display:flex;flex-direction:column;align-items:flex-end;line-height:1.15;padding:4px 12px;border:1px solid rgba(143,184,222,.45);border-radius:8px;background:rgba(20,28,36,.55);color:#e8f1f8}
+#iba-office-invoice-tasks nav .iba-invtask-total[hidden]{display:none}
+#iba-office-invoice-tasks nav .iba-invtask-total small{font-size:11px;opacity:.75}
+#iba-office-invoice-tasks nav .iba-invtask-total em{font-style:normal;color:#F7A531;opacity:1}
+#iba-office-invoice-tasks nav .iba-invtask-total b{font-size:17px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums}

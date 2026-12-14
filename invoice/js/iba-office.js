@@ -2118,7 +2118,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     '<section class="iba-invtask-iris"><canvas width="240" height="240" aria-hidden="true"></canvas><p class="iba-invtask-say" aria-live="polite">Hi, I am IRIS. Type a PO, invoice no., vendor or site and I will find it in your tasks.</p>' +
     '<form class="iba-invtask-ask"><input type="search" autocomplete="off" placeholder="PO, invoice no., vendor or site" aria-label="Ask IRIS"><button type="submit">Ask</button></form>' +
     '<div class="iba-invtask-scan"></div><div class="iba-invtask-found"></div><button type="button" class="iba-invtask-alltabs">Open all tabs</button></section>' +
-    '<nav aria-label="Invoice task tabs"></nav><div class="iba-invtask-layout"><section class="iba-invtask-work">' +
+    '<nav aria-label="Invoice task tabs"><p class="iba-invtask-total" hidden></p></nav><div class="iba-invtask-layout"><section class="iba-invtask-work">' +
     '<input type="search" aria-label="Search invoices" placeholder="Search this tab: PO, invoice, vendor or site"><p class="iba-invtask-help"></p>' +
     '<div class="iba-invtask-results"></div><div class="iba-invtask-action"></div><p class="iba-invtask-status" role="status"></p>' +
     '</section><section class="iba-invtask-preview"><div class="iba-invtask-docs"></div><div class="iba-invtask-paper">Select a record to preview.</div></section></div>';
@@ -2166,7 +2166,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   const TAB_NAME = { report: 'Report', approved: 'Approved', 'srv done': 'SRV Done', 'in process': 'In Process', 'ceo approval': 'CEO Approval', summary: 'Summary Notes', 'for accounts': 'SRV Releases', other: 'Other Open Invoices' };
   function useTab(k) { // p312: a search hit from another tab: work in that tab without leaving the results
     if (tab === k) return; tab = k;
-    for (const el of q('nav').children) el.setAttribute('aria-pressed', String(el.dataset.task === k));
+    for (const el of q('nav').querySelectorAll('button')) el.setAttribute('aria-pressed', String(el.dataset.task === k));
     q('.iba-invtask-help').textContent = helpFor(k);
   }
   function helpFor(k) {
@@ -2270,7 +2270,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   }
   function readyForNextInvoice() {
     if (!dialog.open) return;
-    selection = null;
+    selection = null; noteTotal();
     action.replaceChildren();
     window.ibaPdfPanel?.close();
     undockTools(); tools.replaceChildren();
@@ -2292,7 +2292,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     } catch (e) {
       if (e.receiptListChanged) {
         if (selection === group) {
-          selection = null;
+          selection = null; noteTotal();
           window.ibaPdfPanel?.close();
           undockTools(); tools.replaceChildren();
           paper.textContent = 'Select a record to preview.';
@@ -2386,7 +2386,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
         else if (window.ibaOfficeShare) button(action, 'WhatsApp ' + to, () => window.ibaOfficeShare(row.po, to)).className = 'iba-invtask-wa';
       } catch (e) {
         if (e.receiptListChanged) {
-          selection = null; action.replaceChildren(); window.ibaPdfPanel?.close(); undockTools(); tools.replaceChildren();
+          selection = null; noteTotal(); action.replaceChildren(); window.ibaPdfPanel?.close(); undockTools(); tools.replaceChildren();
           paper.textContent = 'Select a record to preview.'; buildList(index);
           setNote(norm(row.status) === 'for approval' ? 'PO ' + row.po + ' is already For Approval' + (row.attention ? ' with ' + row.attention : '') + '. It was not sent again.' : 'PO ' + row.po + ' changed. ' + e.message, 'err');
         } else { setNote('✗ PO ' + row.po + ' not sent: ' + e.message, 'err'); go.disabled = false; }
@@ -2423,7 +2423,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       readyForNextInvoice();
     } catch (e) {
       setNote('✗ ' + what + ' not sent: ' + e.message, 'err');
-      if (selection === group) { selection = null; action.replaceChildren(); window.ibaPdfPanel?.close(); undockTools(); tools.replaceChildren(); paper.textContent = 'Select a record to preview.'; }
+      if (selection === group) { selection = null; noteTotal(); action.replaceChildren(); window.ibaPdfPanel?.close(); undockTools(); tools.replaceChildren(); paper.textContent = 'Select a record to preview.'; }
       buildList(index);
     } finally { busy = false; }
   }
@@ -2453,7 +2453,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
         setNote(error.message, 'err');
         if (error.accountsRecordChanged) {
           syncOfficeReceiptRow(row, error.accountsRecord); paintSum();
-          savedChoice = true; popup.close(); popup.remove(); selection = null; action.replaceChildren();
+          savedChoice = true; popup.close(); popup.remove(); selection = null; noteTotal(); action.replaceChildren();
           window.ibaPdfPanel?.close(); undockTools(); tools.replaceChildren(); paper.textContent = 'Select a record to preview.';
           buildList(index); return;
         }
@@ -2615,14 +2615,24 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       busy = false;
       await releaseSave({ note: '', items: [item] }, 'ceo approval', false);
       setNote('✓ PO ' + item.po + ' is out of the note and in SRV Releases as a single invoice (' + (item.srvName || 'SRV name saved') + ').', 'ok');
-      selection = null; action.replaceChildren();
+      selection = null; noteTotal(); action.replaceChildren();
       if (group.items.length) select(group); else { window.ibaPdfPanel?.close(); undockTools(); tools.replaceChildren(); paper.textContent = 'Select a record to preview.'; }
       buildList(0);
     } finally { busy = false; }
   }
+  function noteTotal() { // p487 (martin): combined summary note = QAR total + count top right, to check it is the correct set
+    const box = q('.iba-invtask-total'), g = selection;
+    if (!box) return;
+    if (!g || !g.note || !g.items?.length) { box.hidden = true; box.textContent = ''; return; }
+    const val = (r) => parseFloat(String(r.invValue == null ? '' : r.invValue).replace(/,/g, ''));
+    const total = g.items.reduce((t, r) => t + (Number.isFinite(val(r)) ? val(r) : 0), 0), none = g.items.filter((r) => !Number.isFinite(val(r))).length;
+    box.innerHTML = '<small>' + g.items.length + ' invoice' + (g.items.length === 1 ? '' : 's') + (none ? ' · <em>' + none + ' without amount</em>' : '') + '</small><b>QAR ' + esc(money(total) || '0.00') + '</b>';
+    box.title = g.note + ': total of ' + g.items.length + ' invoices';
+    box.hidden = false;
+  }
   function select(group) {
     if (busy) return;
-    selection = group;
+    selection = group; noteTotal();
     const row = group.items[0];
     tools.replaceChildren(); action.replaceChildren();
     if (group.note) {
@@ -2661,9 +2671,9 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     const label = TAB_NAME[key];
     const tabButton = button(q('nav'),'',() => {
       if (busy) return;
-      tab = key; selection = null; ticked.clear(); tools.replaceChildren(); action.replaceChildren(); notice.textContent = ''; if (!keepTerm) search.value = ''; keepTerm = false; // p312/p315: a tab click shows that tab's list (IRIS keeps the searched words)
+      tab = key; selection = null; noteTotal(); ticked.clear(); tools.replaceChildren(); action.replaceChildren(); notice.textContent = ''; if (!keepTerm) search.value = ''; keepTerm = false; // p312/p315: a tab click shows that tab's list (IRIS keeps the searched words)
       undockTools(); window.ibaPdfPanel?.close(); paper.textContent = 'Select a record to preview.';
-      for (const el of q('nav').children) el.setAttribute('aria-pressed',String(el === tabButton));
+      for (const el of q('nav').querySelectorAll('button')) el.setAttribute('aria-pressed',String(el === tabButton));
       q('.iba-invtask-help').textContent = helpFor(key); // p316/p317: short (martin)
       tabButton.title = RECEIPT_NEXT[key] ? 'Space here moves to ' + RECEIPT_NEXT[key] : '';
       buildList(); search.focus();
@@ -2674,7 +2684,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     tabButton.style.setProperty('--fold', TAB_COLOR[key] || '#3880a4');
   }
   function markTabs(term) { // p322: tabs where the search found invoices light up in their colour with the count
-    for (const el of q('nav').children) {
+    for (const el of q('nav').querySelectorAll('button')) {
       const n = term ? groupsFor(el.dataset.task, term).length : 0, badge = el.querySelector('.iba-invtask-hits');
       el.classList.toggle('is-found', n > 0); if (badge) { badge.hidden = !n; badge.textContent = n; }
     }
@@ -2803,7 +2813,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     if (!event.isComposing && event.key === 'Enter' && tab === 'summary' && query) {
       const notes = groupsFor('summary', norm(query));
       if (notes.length === 1) { event.preventDefault(); if (busy) return; select(notes[0]); list.querySelector('button')?.focus();
-        setNote('Summary ' + notes[0].note + ' · ' + notes[0].items.length + ' invoices. Press Space to send them all to SRV Releases.', 'ok'); return; }
+        setNote('Summary ' + notes[0].note + ' · ' + notes[0].items.length + ' invoices' + (q('.iba-invtask-total b') && !q('.iba-invtask-total').hidden ? ' · ' + q('.iba-invtask-total b').textContent : '') + '. Press Space to send them all to SRV Releases.', 'ok'); return; }
     }
     if (event.isComposing || (event.key !== 'Enter' && event.key !== 'ArrowDown')) return;
     event.preventDefault();
