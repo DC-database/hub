@@ -1,3 +1,9 @@
+18.0.0 patch 479 - 14-Dec-2026
+1. SRV scan OCR, combined SRVs (martin): a Payment Summary page is matched by its vendor (SUMMARY FOR <vendor>). The vendor alone is now enough; the POs and the total only add certainty. Single SRVs unchanged (P.O. Number).
+   Print helper only (iba-scan-batch.ps1); restart the helper once.
+IRIS note: SRV Releases (combined SRV OCR = vendor).
+Files: index.html, js/iba-iris-brain.js, PATCH.txt (+ print-helper on the PC).
+
 18.0.0 patch 478 - 14-Dec-2026
 1. Invoice scan OCR (martin): when page 1 of an invoice has no PO number, the print helper reads the PO number from the LAST page (the attached PO). The amount is still taken from page 1 only, so several invoices on one PO are told apart by their own amount.
    Print helper only (iba-scan-batch.ps1, still version 18.0.0-p477 on /health); restart the helper once.
