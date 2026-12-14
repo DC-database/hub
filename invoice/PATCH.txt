@@ -1,3 +1,8 @@
+18.0.0 patch 501 - 14-Dec-2026
+1. Mobile LPO uses a direct link to the shared Proc - LPO SharePoint folder and shows the PO to search for. The desktop LPO preview offers the same link when embedded access is unavailable.
+IRIS note: Phone view (new).
+Files: index.html, js/iba-1800-pdfpanel.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 500 - 14-Dec-2026
 1. New phone view: Super Admin can approve material requests assigned directly to their own name. The Material Approve list and count exclude requests assigned to the COO or other approvers. Approval and rejection recheck the assignment on the current request.
 IRIS note: Phone view (new).

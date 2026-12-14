@@ -507,6 +507,22 @@ async function openOfficeLpo(o) {
     button.addEventListener('click', action);
     box.appendChild(button);
   };
+  const addSharedFolderLink = () => {
+    const line = document.createElement('p');
+    line.className = 'm';
+    const link = document.createElement('a');
+    link.href = LPO_BASE;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = 'Open Proc - LPO in SharePoint';
+    line.append(link, document.createTextNode(' · Search the folder for PO ' + po + '.'));
+    box.appendChild(line);
+  };
+  if (!isPc() || document.body.classList.contains('iba-phx')) {
+    msg('Open the shared folder using your IBA work account.');
+    addSharedFolderLink();
+    return true;
+  }
   async function find(pick) {
     if (!pick) msg('Looking for the LPO…');
     try {
@@ -527,8 +543,10 @@ async function openOfficeLpo(o) {
       if (cur !== me) return;
       msg(esc(error.name === 'AbortError' ? 'No folder was picked.' : error.message), true);
     }
+    addSharedFolderLink();
     addButton('Pick Proc - LPO folder', () => find(true));
   }
+  me.addSharedFolderLink = addSharedFolderLink;
   async function show(file) {
     let title = me.title; // p467 (martin): LPO date = the scan's saved date in the folder, DD-MMM-YY
     try { const t = file.when ? await file.when() : 0; if (t) title += ' · LPO date ' + ibaDdMmmYy(t); } catch (_) {}
@@ -688,6 +706,7 @@ function askM365(me, why) {
     try { await window.ibaM365.signIn(); if (cur === me) (me.kind === 'LPO' ? openOfficeLpo(me.o) : open(me.o)); }
     catch (e) { if (cur === me) askM365(me, window.ibaM365.signInError(e)); }
   };
+  if (me.addSharedFolderLink) me.addSharedFolderLink();
   const pf = box.querySelector('.pf'); if (pf) pf.onclick = async () => { try { await dcPick(me.kind); if (cur === me) open(me.o); } catch (e) { if (cur === me && e?.name !== 'AbortError') askM365(me, e.message || e); } };
   const ow = box.querySelector('.ow'); if (ow) ow.onclick = () => { if (me.url) outside(me.url); close(); };
 }
