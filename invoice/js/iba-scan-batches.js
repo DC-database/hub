@@ -23,7 +23,9 @@
   // p449 SRV OCR match details (any order) unless the batch is set to list order (p450)
   function arm(kind, state) {
     const match = state.mode !== 'order' && state.rows.every((row) => row.match) ? state.rows.map((row) => row.match) : undefined;
-    return request(kind, 'start', { names: state.rows.map((row) => row.name), match });
+    // p481 (martin): which names are combined SRVs, so Multi_N.pdf scans pair with them (List order and OCR)
+    const types = state.rows.map((row) => String(row.match?.type || ''));
+    return request(kind, 'start', { names: state.rows.map((row) => row.name), match, types });
   }
   async function start(kind, workflow) {
     if (!primary()) throw new Error('Start scan batches on the primary office PC.');
@@ -113,7 +115,7 @@
       <div class="iba-scan-table"><table><thead><tr><th scope="col">Order</th><th scope="col">PO</th><th scope="col">Invoice</th><th scope="col">PDF filename</th></tr></thead><tbody></tbody></table></div>
       ${kind === 'srv' || kind === 'inv' ? `<fieldset class="iba-scan-mode" style="border:1px solid rgba(120,202,207,.35);border-radius:10px;padding:8px 12px;margin:8px 0"><legend style="padding:0 6px;font-weight:700">Name the scans by</legend>
         <label style="display:block;margin:4px 0"><input type="radio" name="iba-scan-mode" value="ocr"> <b>OCR, any order</b>: ${kind === 'srv' ? 'the print helper reads page 1 (P.O. Number, or the vendor and POs of a combined summary).' : 'the print helper reads page 1 (printed PO, amount, vendor, invoice no.).'} If a page cannot be read and the rest follow the list, the list order is used.</label>
-        <label style="display:block;margin:4px 0"><input type="radio" name="iba-scan-mode" value="order"> <b>List order</b> (backup, as before): scan exactly in the order of this list.</label></fieldset>` : ''}
+        <label style="display:block;margin:4px 0"><input type="radio" name="iba-scan-mode" value="order"> <b>List order</b> (backup, as before): scan exactly in the order of this list.${kind === 'srv' ? ' Combined SRVs may be scanned as <b>Multi_N.pdf</b> (second scanner profile): Scan_ files take the single names and Multi_ files the combined names, each in list order.' : ''}</label></fieldset>` : ''}
       <p role="status" class="iba-scan-status"></p><div class="iba-off-actions iba-scan-actions"></div>`;
     (document.getElementById('iba-office') || document.body).appendChild(dialog);
     const ui = { kind, dialog, status: dialog.querySelector('[role="status"]'), actions: dialog.querySelector('.iba-scan-actions') };

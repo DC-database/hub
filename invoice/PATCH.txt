@@ -1,3 +1,9 @@
+18.0.0 patch 481 - 14-Dec-2026
+1. SRV scans (martin): combined SRVs can be scanned as Multi_N.pdf (a second scanner profile). List order: Scan_ files (number order) take the single names in list order, Multi_ files (number order) take the combined names in list order; scan them separately or together. OCR: a Multi_ file always goes to a combined name (vendor), a Scan_ file to a single name (PO). Counts that do not fit = nothing moves + alert. Only Scan_ files, as before, still work exactly as before.
+   Needs print helper 18.0.0-p481 (iba-scan-batch.ps1 + iba-print-helper.ps1) and a helper restart.
+IRIS note: PDF folders and naming (Multi_ scans).
+Files: index.html, js/iba-scan-batches.js, js/iba-iris-brain.js, PATCH.txt (+ print-helper on the PC).
+
 18.0.0 patch 480 - 14-Dec-2026
 1. AI Office Build mode, replaced furniture keeps its job (martin):
    - Chairs: a chair added in Build is a desk seat. When a named chair (for example IRWIN, Accounts 1, Senior QS) is removed, its name goes to the nearest new chair in the same room, so that person sits there again after login.
