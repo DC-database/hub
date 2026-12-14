@@ -8,7 +8,7 @@
    the buttons they already have, search and chat. No bots, no setup, no extra Firebase reads. */
 (function () {
     'use strict';
-    var V = '18.0.0-p487', layoutV = V + '-office-copy', loading = null;
+    var V = '18.0.0-p488', layoutV = V + '-office-copy', loading = null;
     window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'iba_office', name: 'IBA Office (guest)', group: 'Office',
         desc: 'Who sees the Office menu. They get their own desk only: their tasks and transfers, the buttons they already have, INV / SRV in the side panel. No bots.', built: 'Only the Super Admin' },
         // p176: who may type "PO report N" / "Vendor report X" in the office (no rule = CEO, COO, Managing Director, Finance by Position)
@@ -21,7 +21,17 @@
     function isGuest() {
         try { if (isSuper()) return false; var a = window.ibaSkillAccess; return !!(a && a.decide && a.decide('iba_office') === true); } catch (_) { return false; }
     }
-    function allowed() { return isSuper() || isGuest(); }
+    // p488 (martin): phone / tablet = no AI Office for anyone except the Super Admin, even people ticked in Skill access.
+    // Desktop keeps the guest office for the people he allowed.
+    function mobileDevice() {
+        try {
+            if (/Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || '')) return true;
+            if (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent || '')) return true; // iPad in desktop mode
+            return !!(window.matchMedia && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches);
+        } catch (_) { return false; }
+    }
+    window.ibaOfficeMobileDevice = mobileDevice;
+    function allowed() { return isSuper() || (isGuest() && !mobileDevice()); }
     window.ibaOfficeGuest = isGuest;
     function script(src) {
         return new Promise(function (ok, no) {

@@ -1,3 +1,8 @@
+18.0.0 patch 488 - 14-Dec-2026
+1. AI Office on phones and tablets (martin): only the Super Admin gets the AI Office on mobile. People ticked in Skill access "IBA Office (guest)" keep it on a PC, but on a phone or tablet the AI Office Beta tile, F8, the My Desk card and the office itself are hidden for them.
+IRIS note: Office for other users (mobile = Super Admin only).
+Files: index.html, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 487 - 14-Dec-2026
 1. My invoice tasks > Summary Notes (martin): when a summary note is open, its invoice count and QAR total show at the top right next to the tabs, so you can check you have the correct set before Space. Invoices with no amount are counted and shown in orange. The green "Summary ... invoices" line also gives the total.
 IRIS note: SRV Releases (summary note total).
