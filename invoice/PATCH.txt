@@ -1,3 +1,8 @@
+18.0.0 patch 517 - 14-Dec-2026
+1. New phone view, LPO (martin: "no authorized LPO file lookup in this browser"): a phone has no Proc - LPO folder, so LPO now asks to Sign in once with Microsoft 365, then Open LPO shows the PDF from SharePoint. Any other problem shows the reason plus a link to the Proc - LPO folder in SharePoint.
+IRIS note: Phone view (new).
+Files: index.html, js/iba-phone-next.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 516 - 14-Dec-2026
 1. Direct Approval access in Settings > Skill access: new row "Direct Approval (entry)" (WorkDesk). The people / positions you tick get + Direct (side menu and AI Office) and Job Records > Direct Approval. Until you set the rule, Imran + the Super Admin keep it.
 2. Job Records > Direct Approval tab: only for people allowed to make entries; shows only your own Direct entries (all statuses, Done too) with who approved, ESNs, PDF, Print ESN and a search. Rules: add "enteredBy" to .indexOn in direct-4a27e.

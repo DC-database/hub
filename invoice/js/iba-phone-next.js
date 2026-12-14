@@ -1043,6 +1043,29 @@ async function menu() {
   if (v === 'logout') { try { if (typeof handleLogout === 'function') { handleLogout(); return; } } catch (_) {} try { localStorage.removeItem('approverKey'); } catch (_) {} location.reload(); }
 }
 
+// LPO on the phone (p517, martin: "no authorized LPO file lookup in this browser"): a phone has no Proc - LPO folder,
+// so the LPO is read from SharePoint with the person's Microsoft 365 sign-in. Not signed in yet: ask once (pop-up from
+// the tap), then one more tap opens the PDF (a new tab needs its own tap). The SharePoint folder link is always offered.
+const LPO_FOLDER = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/Proc%20-%20LPO/';
+function lpoLink(po) { return `<p style="margin-top:10px"><a href="${LPO_FOLDER}" target="_blank" rel="noopener noreferrer" style="color:inherit;font-weight:700">Open the Proc - LPO folder in SharePoint</a> and search for PO ${esc(po)}.</p>`; }
+async function openLpo(po, again) {
+  const P = window.ibaPdfPanel, M = window.ibaM365;
+  if (!P?.openLpoTab) return toast('LPO viewer is unavailable. Reload the app.');
+  if (M && !M.has()) {
+    const v = await sheet(`<h4>LPO · PO ${esc(po)}</h4><p>${again ? esc(again) + ' ' : ''}Sign in once with your IBA Microsoft 365 account to open LPO PDFs on this phone (about an hour, then one tap again).</p><div class="btns b2"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn ok" data-y="ms">Sign in</button></div>${lpoLink(po)}`);
+    if (v !== 'ms') return;
+    try { await M.signIn(); }
+    catch (e) { return openLpo(po, (M.signInError ? M.signInError(e) : (e && e.message)) || 'Microsoft sign-in failed.'); }
+    const go = await sheet(`<h4>Signed in</h4><p>Tap Open to see the LPO for PO ${esc(po)}.</p><div class="btns b2"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn ok" data-y="go">Open LPO</button></div>`);
+    if (go !== 'go') return;
+  }
+  P.openLpoTab(po).catch(async (error) => {
+    const m = (error && error.message) || 'Could not open the LPO PDF.';
+    if (/pop-up/i.test(m)) return toast(m);
+    await sheet(`<h4>LPO · PO ${esc(po)}</h4><p>${esc(m)}</p>${lpoLink(po)}<div class="btns b1" style="margin-top:12px"><button type="button" class="btn" data-x>Close</button></div>`);
+  });
+}
+
 // ---------------------------------------------------------------- events
 function onClick(e) {
   const b = e.target.closest('button'); if (!b || !root.contains(b)) { if (e.target.matches && e.target.matches('[data-dim]')) shut(null); return; }
@@ -1085,11 +1108,7 @@ function onClick(e) {
     if (window.ibaPdfPanel) { const u = window.ibaPdfPanel.url && window.ibaPdfPanel.url(d.doc, d.doc === 'INV' ? it.invName : it.srvName); if (u) return openUrl(u); }
     return toast('No ' + d.doc + ' PDF for this invoice yet.');
   }
-  if (d.lpo) {
-    if (!window.ibaPdfPanel?.openLpoTab) return toast('LPO viewer is unavailable. Reload the app.');
-    window.ibaPdfPanel.openLpoTab(d.lpo).catch((error) => toast(error.message || 'Could not open the LPO PDF.'));
-    return;
-  }
+  if (d.lpo) return openLpo(d.lpo);
   if (d.remind !== undefined) return remind(Number(d.remind));
   if (d.yes) { try { window.ibaAsks.answer(d.yes, 'yes'); } catch (_) {} toast('The sender sees you are on it'); setTimeout(paint, 600); return; }
   if (d.later) { toast('Kept in your tasks'); return; }
