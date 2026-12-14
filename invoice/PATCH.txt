@@ -1,3 +1,8 @@
+18.0.0 patch 521 - 14-Dec-2026
+1. AI Office avatar shortcut arcs sit slightly lower and hide while their action panels are open. Escape or closing the panel restores the shortcuts.
+IRIS note: Office avatar layout adjustment.
+Files: index.html, js/iba-office-boot.js, js/iba-office-hud.js, PATCH.txt.
+
 18.0.0 patch 520 - 14-Dec-2026
 1. AI Office avatar shortcuts now fill quarter-arcs of 3, 4 and 5 from the inside out, sweeping from above the avatar toward the right.
 IRIS note: AI Office.

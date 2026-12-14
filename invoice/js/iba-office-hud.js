@@ -109,7 +109,7 @@ const CSS = `
 #iba-office.iba-hud .hud-me .tiles button.hot b{color:#fff}
 #iba-office.iba-hud .hud-me .acts{position:absolute;left:328px;bottom:68px;display:flex;gap:6px}
 #iba-office.iba-hud .hud-me .acts .hud-ib{width:30px;height:30px;border-radius:50%;font-size:13px}
-#iba-office.iba-hud .hud-me .thought{position:absolute;left:97px;bottom:176px;width:0;height:0;z-index:2;pointer-events:none}
+#iba-office.iba-hud .hud-me .thought{position:absolute;left:97px;bottom:151px;width:0;height:0;z-index:2;pointer-events:none}
 #iba-office.iba-hud .hud-me .thought button{position:absolute;left:calc(var(--arc-x) - 21px);bottom:calc(var(--arc-y) - 21px);width:42px;height:42px;border:0;border-radius:50%;background:#f4f7fb;color:#24384b;display:grid;place-items:center;font-size:16px;box-shadow:0 3px 8px rgba(0,0,0,.4);padding:0;pointer-events:auto}
 @media (max-height:440px){#iba-office.iba-hud .hud-me .thought{scale:.8;transform-origin:0 0}}
 #iba-office.iba-hud .hud-me .thought button:hover{background:#fff}
@@ -172,7 +172,11 @@ html body.iba-off-jobup:not(#iba-no1):not(#iba-no2) #iba-ig-pill#iba-ig-pill{z-i
 @layer iba-ui{html body.iba-shell-on.iba-add-job-page.iba-off-jobup:not(#iba-no1):not(#iba-no2) #standard-job-modal#standard-job-modal{top:0!important;left:0!important;right:0!important;bottom:0!important;z-index:2147481400!important;background:rgba(4,10,16,.45)!important;padding:4vh 24px!important;align-items:flex-start!important}
 html body.iba-shell-on.iba-add-job-page.iba-off-jobup:not(#iba-no1):not(#iba-no2) #standard-job-modal#standard-job-modal>.modal-container{background-color:rgb(13,15,18)!important;background-image:linear-gradient(rgb(16,18,21) 0%,rgb(11,13,16) 100%)!important;box-shadow:0 20px 60px rgba(0,0,0,.55)!important}}
 #iba-office.iba-hud .hud-me .thought button{transition:transform .2s,opacity .2s}
-#iba-office.iba-hud .hud-me.ringon .thought button:not([data-away]){opacity:0;pointer-events:none;transform:scale(.4)}
+#iba-office.iba-hud:is(.hud-p-tasks,.hud-p-log,.hud-p-settings,.hud-drawer-on) .thought,
+#iba-office.iba-hud:has(.iba-off-pop:not([hidden])) .thought,
+#iba-office.iba-hud .hud-me:is(.ringon,:has(.addmenu)) .thought,
+body.iba-off-jobup #iba-office.iba-hud .thought,
+body:has(#iba-office-invoice-tasks[open],#iba-office-newentry[open],#iba-dir-dim:not([hidden])) #iba-office.iba-hud .thought{display:none}
 #iba-office.iba-hud .hud-me .ring{position:absolute;left:128px;bottom:176px;width:0;height:0}
 #iba-office.iba-hud .hud-me .ring button{position:absolute;width:48px;height:48px;margin:-24px;border:0;padding:0;border-radius:50%;background:rgba(244,247,251,.96);color:#24384b;display:grid;place-items:center;font-size:18px;box-shadow:0 4px 10px rgba(0,0,0,.45);opacity:0;transform:scale(.3);transition:transform .28s cubic-bezier(.2,1.4,.4,1),opacity .2s}
 #iba-office.iba-hud .hud-me .ring.open button{opacity:1;transform:translate(var(--x),var(--y)) scale(1)}
@@ -792,7 +796,20 @@ function mount() {
     els.more = el('div', 'hud hud-glass hud-more'); els.more.setAttribute('role', 'group'); els.more.setAttribute('aria-label', 'More view options'); els.more.hidden = true;
     document.addEventListener('click', guardRefresh, true);
     document.addEventListener('pointerdown', (e) => { if (els?.ring?.classList.contains('open') && !e.target.closest?.('.hud-me .ring,.hud-me .thought')) ring(false); }, true);
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && els?.ring?.classList.contains('open')) { e.stopPropagation(); ring(false); } }, true);
+    document.addEventListener('keydown', (e) => {
+      const office = root();
+      if (e.key !== 'Escape' || e.defaultPrevented || !els || !office?.classList.contains('iba-hud') || office.hidden) return;
+      if (document.body.classList.contains('iba-off-jobup') ||
+          document.querySelector('dialog[open],#iba-dir-dim:not([hidden])') ||
+          office.querySelector('.iba-off-pop:not([hidden])')) return;
+      if (els.ring.classList.contains('open')) ring(false);
+      else if (els.me.querySelector('.addmenu')) addMenu(false);
+      else if (!els.drawer.hidden) toggleDrawer(false);
+      else if (['tasks', 'log', 'settings'].includes(panel)) setPanel('');
+      else return;
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
     document.addEventListener('pointerdown', (e) => { if (els?.me?.querySelector('.addmenu') && !e.target.closest?.('.hud-me .addmenu,.hud-me .thought')) addMenu(false); }, true);
     document.addEventListener('pointerdown', (e) => { if (els && !els.more.hidden && !e.target.closest?.('.hud-more,.hud-ctl')) toggleMore(false); if (els && !els.drawer.hidden && !e.target.closest?.('.hud-drawer,.hud-slide')) toggleDrawer(false); }, true);
   }
