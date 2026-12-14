@@ -7,7 +7,7 @@
 
    One record per entry: direct_entries/{pushId}
      po, vendor, site, invNo, invDate, amount (number), pdfName, attention,
-     queueKey ("<name>|<status>", the only thing lists ask for), urgent, note,
+     queueKey ("<name>|<status>", the only thing lists ask for), note,
      status (For Approval | Approved | Rejected | Done), enteredBy, enteredAt,
      decision {by, at, note, esn}, esn.
    ESN = "D-" + 5 letters + 5 digits shuffled (like the manager ESN), reserved
@@ -27,7 +27,7 @@
 (function () {
 'use strict';
 if (window.ibaDirect) return;
-const VERSION = '18.0.0-p512';
+const VERSION = '18.0.0-p514';
 
 // direct-4a27e (Realtime Database only; checked live 14-Dec-2026: us-central1 default URL, rules published by martin)
 const CFG = {
@@ -116,7 +116,7 @@ async function loadQueue() {
   if (!names.length || !ready()) return [];
   const list = await byQueue(names.map((n) => n + '|For Approval'));
   return list.filter((x) => x.status === 'For Approval' && namedForMe(x.attention))
-    .sort((a, b) => (!!b.urgent - !!a.urgent) || (num(a.enteredAt) - num(b.enteredAt)));
+    .sort((a, b) => num(a.enteredAt) - num(b.enteredAt));
 }
 // came back to me after a decision
 async function loadReturned() {
@@ -151,7 +151,6 @@ async function create(e) {
     amount: num(e.amount),
     pdfName: cleanPdf(e.pdfName),
     attention: String(e.attention || '').trim(),
-    urgent: !!e.urgent,
     note: String(e.note || '').trim(),
     status: 'For Approval',
     enteredBy: me,
@@ -486,15 +485,12 @@ async function openEntry(prefill) {
     </label>
     <div class="iba-dir-grid">
       <label class="iba-dir-f">Send to<select data-f="attention"><option value="">Loading…</option></select></label>
-      <div class="iba-dir-f">Priority<div class="iba-dir-seg"><button type="button" class="iba-dir-btn" data-pr="n" aria-pressed="true">Normal</button><button type="button" class="iba-dir-btn u" data-pr="u" aria-pressed="false">Urgent</button></div></div>
     </div>
     <label class="iba-dir-f" style="margin-top:12px">Note to approver (optional)<textarea data-f="note" rows="2"></textarea></label>
     <div class="iba-dir-err" data-err></div>
     <div class="iba-dir-ft"><span class="iba-dir-hint">After Send: For Approval</span><button type="button" class="iba-dir-btn ghost" data-cancel>Cancel</button><button type="button" class="iba-dir-btn ok" data-send>Send for approval</button></div>`);
   const f = (k) => w.querySelector('[data-f="' + k + '"]');
-  let urgent = false;
   w.querySelector('[data-cancel]').onclick = closeWin;
-  w.querySelectorAll('[data-pr]').forEach((b) => { b.onclick = () => { urgent = b.dataset.pr === 'u'; w.querySelectorAll('[data-pr]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }; });
   w.querySelector('[data-open-pdf]').onclick = () => {
     const u = pdfUrl(cleanPdf(f('pdfName').value));
     if (!u) { w.querySelector('[data-err]').textContent = 'Type the PDF file name first.'; return; }
@@ -533,7 +529,7 @@ async function openEntry(prefill) {
     const d = v('invDate');
     b.disabled = true; b.textContent = 'Sending…';
     try {
-      const rec = await create({ po: v('po'), vendor: v('vendor'), site: v('site'), invNo: v('invNo'), invDate: d, amount: v('amount'), pdfName: v('pdfName'), attention: v('attention'), urgent, note: v('note') });
+      const rec = await create({ po: v('po'), vendor: v('vendor'), site: v('site'), invNo: v('invNo'), invDate: d, amount: v('amount'), pdfName: v('pdfName'), attention: v('attention'), note: v('note') });
       closeWin();
       toast('Sent to ' + rec.attention + ' for approval · PO ' + rec.po);
     } catch (e) {
@@ -548,7 +544,7 @@ const ui = { wait: [], back: [], sel: null, ticks: new Set(), loading: false };
 function statusTag(e) {
   if (e.status === 'Approved') return '<span class="iba-dir-tag t">Approved</span>';
   if (e.status === 'Rejected') return '<span class="iba-dir-tag r">Rejected</span>';
-  return e.urgent ? '<span class="iba-dir-tag u">Urgent</span>' : '<span class="iba-dir-tag">For Approval</span>';
+  return '<span class="iba-dir-tag">For Approval</span>'; // martin 14-Dec: no Normal / Urgent for Direct
 }
 function rowHtml(e, tickable) {
   const k = esc(e.key);
@@ -564,7 +560,7 @@ function sideHtml() {
   ui.sel = e.key;
   const mine = e.status === 'For Approval';
   const dec = e.decision || {};
-  return `<div style="display:flex;gap:8px;align-items:center"><span class="iba-dir-pill">Direct</span>${e.urgent && mine ? '<span class="iba-dir-pill u">Urgent</span>' : ''}${mine ? '' : statusTag(e)}</div>
+  return `<div style="display:flex;gap:8px;align-items:center"><span class="iba-dir-pill">Direct</span>${mine ? '' : statusTag(e)}</div>
     <h2 style="margin-top:8px">${esc(e.vendor || 'Vendor')}</h2>
     <div class="iba-dir-amt">${esc(money(e.amount))} <small>QAR</small></div>
     <div class="iba-dir-meta"><div><small>PO</small><b>${esc(e.po)}</b></div><div><small>Invoice</small><b>${esc(e.invNo || '—')}</b></div>

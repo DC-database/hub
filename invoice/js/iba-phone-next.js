@@ -24,7 +24,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p511';
+const VERSION = '18.0.0-p514';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -649,7 +649,7 @@ function nextItems() {
   }
   return [
     ...st.inv.slice().sort((a, b) => isUrg(b) - isUrg(a)).map((t) => item('invoice', t.key, 'INV', t.vendorName || 'Invoice', ['PO ' + t.po, t.invNumber, isUrg(t) ? 'Urgent' : 'For Approval'].filter(Boolean).join(' · '))),
-    ...st.dir.map((t) => item('direct', t.key, 'DIR', t.vendor || 'Direct approval', ['PO ' + t.po, t.invNo, t.urgent ? 'Urgent' : 'Direct'].filter(Boolean).join(' · '))),
+    ...st.dir.map((t) => item('direct', t.key, 'DIR', t.vendor || 'Direct approval', ['PO ' + t.po, t.invNo, 'Direct'].filter(Boolean).join(' · '))),
     ...asks().map((t) => item('ask', t.id, 'ASK', t.kind === 'now' ? 'Do this now' : 'Reminder', ['PO ' + t.po, t.inv, t.status].filter(Boolean).join(' · '))),
     ...st.qs.map((t) => item('question', t.key, 'ASK', t.vendorName || 'Question', t.status)),
     ...invTasks().map((t) => item('task', t.key, /srv/i.test(t.status) ? 'SRV' : 'INV', t.status || t.type || 'Task', [t.po ? 'PO ' + t.po : '', t.vendor, t.ref].filter(Boolean).join(' · ')))
@@ -700,7 +700,7 @@ function invCard(t) {
 const shownInv = () => st.inv.filter((t) => st.urg === 'urgent' ? isUrg(t) : !isUrg(t));
 function dirCard(t) {
   const k = 'd' + t.key, pdf = D() ? D().pdfUrl(t.pdfName) : '';
-  return `<article class="ac${st.sel.has(k) ? ' sel' : ''}" data-card="${esc(k)}"><div class="h"><div style="display:flex;align-items:center"><button type="button" class="tick" data-tick="${esc(k)}" aria-pressed="${st.sel.has(k)}" aria-label="Select"></button><div class="amt">${esc(money(t.amount))}<small>QAR</small></div></div>${t.urgent ? '<span class="tag u">Direct · Urgent</span>' : '<span class="tag t">Direct</span>'}</div>
+  return `<article class="ac${st.sel.has(k) ? ' sel' : ''}" data-card="${esc(k)}"><div class="h"><div style="display:flex;align-items:center"><button type="button" class="tick" data-tick="${esc(k)}" aria-pressed="${st.sel.has(k)}" aria-label="Select"></button><div class="amt">${esc(money(t.amount))}<small>QAR</small></div></div><span class="tag t">Direct</span></div>
     <h4>${esc(t.vendor || 'Unknown vendor')}</h4><span class="muted">Sent by ${esc(t.enteredBy || '—')}${t.enteredAt ? ' · ' + esc(day(t.enteredAt)) : ''}${D() && D().approvalsOf(t).length ? ' · approval ' + (D().approvalsOf(t).length + 1) + ' of ' + D().MAX_APPROVALS : ''}</span>
     <div class="meta"><div><small>PO</small><b>${esc(t.po)}</b></div><div><small>Invoice</small><b>${esc(t.invNo || '—')}</b></div><div><small>Site</small><b>${esc(t.site || '—')}</b></div></div>
     ${t.note ? `<div class="note">${esc(t.note)}</div>` : ''}
