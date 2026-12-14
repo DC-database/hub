@@ -1335,3 +1335,11 @@ dialog.iba-off-invedit{width:min(640px,calc(100% - 24px))}
 #iba-office .iba-oc-win.dock .iba-oc-m{background:rgba(255,255,255,.07);padding:8px 11px;border-radius:14px 14px 14px 4px}
 #iba-office .iba-oc-win.dock .iba-oc-m.me{background:#3FB8C8;color:#05201C;border-radius:14px 14px 4px 14px}
 @keyframes ibaOcDock{from{transform:translateX(40px);opacity:0}}
+/* p485 (martin, agreed sample): robot faces, number box and progress dots on task tiles */
+#iba-office .iba-off-av.iba-off-robot{background:radial-gradient(circle at 50% 35%,var(--c),#11181e 85%)!important;display:grid!important;place-items:center;overflow:hidden}
+#iba-office .iba-off-av.iba-off-robot svg{width:76%;height:76%}
+#iba-office .iba-off-tile-num{width:42px;height:42px;border-radius:13px;background:linear-gradient(#ffbd5a,#F7A531);box-shadow:0 3px 0 #9a5d07;display:grid;place-items:center;font:900 15px Inter,system-ui,sans-serif;color:#4a2f00}
+#iba-office .iba-off-tile-num i{font-size:14px}
+#iba-office .iba-off-bar{display:flex;gap:3px;margin-top:7px}
+#iba-office .iba-off-bar i{flex:1;height:7px;border-radius:3px;background:rgba(255,255,255,.08)}
+#iba-office .iba-off-bar i.on{background:linear-gradient(#7fe3f0,#3FB8C8)}

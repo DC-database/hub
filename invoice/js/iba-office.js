@@ -6087,6 +6087,9 @@ function faceUrl(name) {
   } catch (_) { return ''; }
 }
 function av(name, c, letter) { const u = faceUrl(name); return `<span class="iba-off-av${u ? ' has-face' : ''}" style="background:${c}">${u ? `<img src="${u}" alt="">` : esc(letter || String(name || '?')[0])}</span>`; }
+// p485 (martin, agreed sample): bots always show the robot face on a glow of their colour, never a letter
+const ROBOT_SVG = '<svg viewBox="0 0 48 48"><rect x="22.5" y="2" width="3" height="7" rx="1.5" fill="#fff"/><circle cx="24" cy="3" r="3" fill="#fff"/><rect x="8" y="10" width="32" height="28" rx="11" fill="#f4f7ff"/><rect x="12" y="15" width="24" height="15" rx="7" fill="#0f1535"/><circle cx="19" cy="22.5" r="3.2" fill="#7ef0ff"/><circle cx="29" cy="22.5" r="3.2" fill="#7ef0ff"/><path d="M19 34h10" stroke="#9aa6d6" stroke-width="2.5" stroke-linecap="round"/><rect x="4" y="19" width="4" height="9" rx="2" fill="#dfe5fb"/><rect x="40" y="19" width="4" height="9" rx="2" fill="#dfe5fb"/></svg>';
+function botAv(name, c) { return `<span class="iba-off-av iba-off-robot" style="--c:${c}">${ROBOT_SVG}</span>`; }
 function meHead() {
   const m = staff.find((p) => p.me); if (!m) return '';
   const u = faceUrl('@me'), a = awayOf(m), r = ROOMS.find((q) => q.id === m.room);
@@ -6179,7 +6182,7 @@ function botReviewHtml(only) { // only = a bot's name: just that bot's task tile
     const waiting = accountsWaitingRows().length, scan = window.ibaScanBatches?.status('srv');
     const scanning = scan?.state === 'waiting', savedScan = scan?.state === 'saved';
     if (waiting || scanning || savedScan) asks.push({
-      b: 'Sami', room: 'SRV Releases',
+      b: 'Sami', room: 'SRV Releases', p: scanning && scan.expected ? .7 + .3 * Math.min(1, (scan.count || 0) / scan.expected) : null,
       t: scanning ? (scan.error ? esc(scan.error) : `<b>${scan.count || 0} of ${scan.expected} PDFs</b> detected. Scan the documents in the saved order.`) :
         savedScan ? `<b>${scan.expected} PDFs</b> in the saved scan order. Press Start, then scan the documents.` :
         `<b>${waiting} invoice${waiting === 1 ? '' : 's'}</b> ready for SRV scan review. Confirm and save the order before starting.`,
@@ -6211,7 +6214,11 @@ function botReviewHtml(only) { // only = a bot's name: just that bot's task tile
   if (other.length) asks.push({ b: 'Rina', t: `<b>${other.length} new entr${other.length > 1 ? 'ies' : 'y'}</b> I could not take: ` + other.slice(0, 5).map((r) => `PO ${esc(r.po || '—')} (${esc(jobUnsure[r.key])})`).join(', ') + (other.length > 5 ? '…' : '') + '. Fix the entry in WorkDesk Job Records, then press Check again.', room: 'Reception',
     btns: `<div class="iba-off-btns"><button type="button" class="is-go" data-bt-recheck="all">Check again</button></div>` });
   // p482 (martin, game sample 3 in office colours): one tile per task = bot face | who + what | buttons
-  const tile = (q) => `<article class="iba-off-ask iba-off-tile" style="--c:${BOTC[q.b]}"><span class="iba-off-tile-face">${av(q.b, BOTC[q.b])}</span><div class="iba-off-tile-tx"><b class="iba-off-tile-who">${esc(q.b)}</b><p>${q.t}</p><div class="iba-off-room">${esc(q.room)}</div></div><div class="iba-off-tile-bt">${q.btns}</div></article>`;
+  // p485 (martin): the dots under each task = how far it is (review, saved, started / PDFs found)
+  const tileBar = (q) => { let f = q.p; if (f == null) f = /class="is-go"[^>]*disabled/.test(q.btns) ? .3 : /class="is-go"/.test(q.btns) ? .7 : .2;
+    const on = Math.max(1, Math.min(10, Math.round(f * 10))); return `<div class="iba-off-bar" title="${on * 10}% done">${'<i class="on"></i>'.repeat(on)}${'<i></i>'.repeat(10 - on)}</div>`; };
+  const tileNum = (q) => { const m = /<b>(\d+)/.exec(q.t); return m ? m[1] : '<i class="fa-solid fa-pen" aria-hidden="true"></i>'; };
+  const tile = (q) => `<article class="iba-off-ask iba-off-tile" style="--c:${BOTC[q.b]}">${only ? `<span class="iba-off-tile-num">${tileNum(q)}</span>` : `<span class="iba-off-tile-face">${botAv(q.b, BOTC[q.b])}</span>`}<div class="iba-off-tile-tx"><b class="iba-off-tile-who">${esc(q.b)}</b><p>${q.t}</p>${tileBar(q)}<div class="iba-off-room">${esc(q.room)}</div></div><div class="iba-off-tile-bt">${q.btns}</div></article>`;
   lastAsks = asks;
   if (only) return asks.filter((q) => q.b === only).map(tile).join('');
   const cards = asks.map(tile).join('');
@@ -6235,7 +6242,7 @@ function botsHtml() {
   const sel = btSel, B = BOTS.find((b) => b.name.toLowerCase() === sel) || BOTS[0], c = BOTC[B.name];
   let mine = ''; try { mine = botReviewHtml(B.name); } catch (e) { console.warn('IBA Office: bot tasks', e); } // p482: the picked bot's own tasks, as tiles
   const cnt = (n) => { const k = lastAsks.filter((q) => q.b === n).length; return k ? `<i class="iba-off-cnt">${k}</i>` : ''; };
-  const strip = `<div class="iba-off-bot-picker" aria-label="Select a bot">${BOTS.map(bot => `<button type="button" data-bt-sel="${bot.name.toLowerCase()}" aria-pressed="${bot === B}">${av(bot.name, BOTC[bot.name])}${cnt(bot.name)}<span><b>${esc(bot.name)}</b><small>${esc(btStatus(bot.name))}</small></span></button>`).join('')}</div>`;
+  const strip = `<div class="iba-off-bot-picker" aria-label="Select a bot">${BOTS.map(bot => `<button type="button" data-bt-sel="${bot.name.toLowerCase()}" aria-pressed="${bot === B}">${botAv(bot.name, BOTC[bot.name])}${cnt(bot.name)}<span><b>${esc(bot.name)}</b><small>${esc(btStatus(bot.name))}</small></span></button>`).join('')}</div>`;
   const acts = [`<button type="button" class="iba-off-sm" data-bt="call">Call to my desk</button>`];
   if (B.name === 'Rina') acts.push(`<button type="button" class="iba-off-sm" data-bt="collect" ${collecting ? 'disabled' : ''}>${collecting ? 'Collecting…' : 'Collect now'}</button>`, list.length ? `<button type="button" class="iba-off-sm" data-bt="set">Review the set</button>` : '');
   if (B.name === 'Sami' && runWaiting().length) acts.push(`<button type="button" class="iba-off-sm" data-bt="check">Check PDFs now</button>`);

@@ -1,3 +1,8 @@
+18.0.0 patch 485 - 14-Dec-2026
+1. AI Office Tasks and Bots (martin, agreed sample): bots show the robot face on a glow of their colour, never a letter (task tiles and the bot row). Each task has a row of 10 dots showing how far it is (review needed, saved / ready to Start, SRV scans found). In the Bots tab each task of the picked bot starts with an orange box with its number (or a pen).
+IRIS note: AI Office (Tasks / Bots: robot faces, progress dots).
+Files: index.html, js/iba-office.js, js/iba-office-boot.js, css/iba-office.css, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 484 - 14-Dec-2026
 1. AI Office Tasks and Bots panels now match the agreed sample (martin):
    - Tasks: header "ALL BOTS · N WAITING", one compact tile per task.
