@@ -1,3 +1,8 @@
+18.0.0 patch 511 - 14-Dec-2026
+1. Direct Approval (martin's sample approved): invoices already SRV'd that only need the COO or a manager. Desktop: "+ Direct" beside "+ New Requisition" (PO, invoice no., amount, date, PDF file name in DC Files > Direct Approval, Send to COO / manager, Normal / Urgent, note). Active Task gets a "Direct N" tab: tick + Approve, or Approve / Reject one (note needed); after the decision the sender prints the ESN sticker and marks Done. New phone view: Approve has Urgent | Normal | Direct. Saved only in its own Firebase project direct-4a27e (direct_entries + direct_esn), never in Invoice Records. Up to 3 approvals: after each approval the sender can send it to the next approver; Print ESN puts every signature on one page (manager Middle, second manager Left, COO Right bottom, COO stand-in Right middle). Direct ESNs start with "D-". + Direct is for Imran (and the Super Admin) for now. AI Office: a Direct approval bubble above your avatar. IBA Information (AI Office and phone Folders): a PO search shows a separate "Direct approval" folder.
+IRIS note: Direct Approval (new), Phone view (new).
+Files: index.html, js/iba-direct.js (new), js/iba-phone-next.js, js/iba-office-info.js, js/iba-office-hud.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 510 - 14-Dec-2026
 1. Phone view (martin): the new IBA Information phone view is now the default for everyone. Settings > Phone view has two choices: New view (default) / Go back to the old view (for everyone). The old view will be removed completely later.
 IRIS note: Phone view (new).

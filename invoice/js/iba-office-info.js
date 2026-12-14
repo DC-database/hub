@@ -46,6 +46,9 @@ const APPROVAL_ST = /^(for approval|ceo approval|approved|rejected)$/i;
 const ME_ST = /^(under review|for accounts)$/i;
 
 const CSS = `
+#iba-oinfo .oi-dir{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+#iba-oinfo .oi-dir-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(127,227,214,.35)}
+#iba-oinfo .oi-dir-m{flex:1;min-width:0}#iba-oinfo .oi-dir-m b{display:block}#iba-oinfo .oi-dir-m small{display:block;opacity:.75;font-size:12px}
 #iba-oinfo{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:13px;box-sizing:border-box;background:rgba(5,8,14,.28)}
 #iba-oinfo[hidden]{display:none}
 #iba-oinfo .oi-win{width:100%;height:100%;min-height:0;display:flex;flex-direction:column;box-sizing:border-box;background:rgba(8,23,35,.94);color:#EDFaff;border:1px solid #4b9cab;border-radius:16px;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.55);font:14px/1.45 Inter,"Segoe UI",Arial,sans-serif;animation:oiIn .22s ease-out both}
@@ -343,7 +346,7 @@ async function search(q, scope = st.scope) {
     return;
   }
   q = referenceTerm(q);
-  st = Object.assign(st, { q, hits: [], source: [], vendors: [], vendor: '', dept: '', po: '', entry: null, older: false, ask: null, msg: '' });
+  st = Object.assign(st, { q, hits: [], direct: [], source: [], vendors: [], vendor: '', dept: '', po: '', entry: null, older: false, ask: null, msg: '' });
   window.ibaPdfPanel?.close();
   const bot = el.querySelector('.oi-bot'), left = el.querySelector('.oi-left');
   setStage('iris', 'think');
@@ -363,12 +366,15 @@ async function search(q, scope = st.scope) {
     }
   } catch (e) { console.warn('[info robot] search', e); }
   if (!isGuest()) loadSent(); // your sent requests (small, chat database)
+  // p511 Direct approval: a PO number also looks in the Direct database (own folder, not mixed with invoices)
+  let direct = [];
+  if (/^\d{3,}$/.test(q) && window.ibaDirect && window.ibaDirect.ready()) { try { direct = await window.ibaDirect.searchPo(q); } catch (e) { console.warn('[info robot] direct', e); } }
   await new Promise((ok) => setTimeout(ok, Math.max(0, 1150 - (Date.now() - t0))));
   if (req !== referenceRequest || el.hidden) return;
   bot.classList.remove('look'); try { window.ibaOfficeKioskBusy = false; } catch (_) {}
   orb?.set('idle');
   if (!hits.length) { const lp = lpoOnlyRow(q); if (lp) hits = [lp]; } // p466 (martin): PO with no invoice -> one row with only the LPO scan
-  st.hits = hits; st.source = source;
+  st.hits = hits; st.source = source; st.direct = direct;
   const cnt = {}; hits.forEach((r) => { const v = info(r).vendor || '(no vendor)'; cnt[v] = (cnt[v] || 0) + 1; });
   st.vendors = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).map((v) => [v, cnt[v]]);
   searching = false; paint();
@@ -422,12 +428,15 @@ function resultTabs(selected, groups) {
 function paint() {
   const left = el.querySelector('.oi-left');
   const vend = el.querySelector('.oi-vend');
-  if (!st.hits.length) { setStatus('No matching records found.'); vend.innerHTML = ''; left.replaceChildren(); return; }
+  const dirList = st.direct || [];
+  if (!st.hits.length && !dirList.length) { setStatus('No matching records found.'); vend.innerHTML = ''; left.replaceChildren(); return; }
+  if (st.dept === '__direct') return paintDirect(left, vend);
   st.vendor = ''; // p361: vendor chips removed, always all vendors
   vend.innerHTML = st.vendors.length > 1 ? `<button type="button" data-v=""${st.vendor ? '' : ' class="on"'}>All (${st.hits.length})</button>` + st.vendors.slice(0, 8).map(([v, n]) => `<button type="button" data-v="${esc(v)}"${st.vendor === v ? ' class="on"' : ''}>${esc(v)} (${n})</button>`).join('') : '';
   const groups = resultGroups();
   const name = st.vendor || (st.vendors.length === 1 ? st.vendors[0][0] : `"${st.q}"`);
-  setStatus(`Found <b>${esc(name)}</b> in ${groups.length} folder${groups.length === 1 ? '' : 's'}.`);
+  const nf = groups.length + (dirList.length ? 1 : 0);
+  setStatus(`Found <b>${esc(name)}</b> in ${nf} folder${nf === 1 ? '' : 's'}.`);
   const selected = groups.find(x => x.id === st.dept);
   setStage(selected && st.po ? 'detail' : 'iris');
   if (selected) {
@@ -456,8 +465,19 @@ function paint() {
     const first = x.rows[0];
     return `<button type="button" class="oi-fold" data-d="${esc(x.id)}" style="--oi-folder-color:${x.col}"><span class="n">${x.rows.length}</span><b>${esc(x.name)}</b><small>${esc(['PO ' + first.po, first.invNumber, info(first).vendor].filter(Boolean).join(' · '))}</small></button>`;
   };
-  left.innerHTML = `<div class="oi-folders">${groups.map(folder).join('')}</div>`;
+  const dirFold = dirList.length ? `<button type="button" class="oi-fold" data-direct-fold style="--oi-folder-color:#7FE3D6"><span class="n">${dirList.length}</span><b>Direct approval</b><small>${esc(['PO ' + dirList[0].po, dirList[0].invNo, dirList[0].vendor].filter(Boolean).join(' · '))}</small></button>` : '';
+  left.innerHTML = `<div class="oi-folders">${groups.map(folder).join('')}${dirFold}</div>`;
   left.scrollTop = 0;
+}
+// p511 (martin): Direct approval entries for the searched PO, as an extra folder (not part of the invoices)
+function paintDirect(left, vend) {
+  const X = window.ibaDirect, list = st.direct || [];
+  setStage('iris');
+  setStatus(`<b>Direct approval</b> · PO ${esc(st.q)} · ${list.length} entr${list.length === 1 ? 'y' : 'ies'} (not in Invoice Records).`);
+  left.innerHTML = `<button type="button" class="oi-folder-back oi-result-back" aria-label="Back to status folders">‹ Back</button>
+    <div class="oi-dir">${list.map((e, i) => `<div class="oi-dir-row"><div class="oi-dir-m"><b>${esc(e.invNo || 'Direct entry')} · QAR ${esc(X ? X.money(e.amount) : e.amount)}</b><small>${esc([e.vendor, e.site ? 'Site ' + e.site : ''].filter(Boolean).join(' · '))}</small><small>${esc(X ? X.statusLine(e) : e.status)}${e.esn ? ' · ESN ' + esc(e.esn) : ''}</small></div><button type="button" class="oi-result-back" data-direct-pdf="${i}">PDF</button></div>`).join('')}</div>`;
+  left.scrollTop = 0;
+  el.querySelector('.oi-folder-back')?.focus({ preventScroll: true });
 }
 // p364 (martin): PO VALUE / INVOICED / BALANCE on the header line, next to the close button
 const PO_SUM = '<span class="oi-po-site" hidden></span><span class="oi-po-sum" hidden><span><small>PO VALUE</small><b></b></span><span><small>INVOICED</small><b></b></span><span><small>BALANCE</small><b></b></span></span>';
@@ -693,6 +713,8 @@ function onClick(e) {
     [...el.querySelectorAll('.oi-fold')].find(folder => folder.dataset.d === previous && folder.dataset.older === older)?.focus({ preventScroll: true });
     return;
   }
+  if (b.hasAttribute('data-direct-fold')) { st.dept = '__direct'; st.po = ''; window.ibaPdfPanel?.close(); return paint(); }
+  if (b.hasAttribute('data-direct-pdf')) { const x = (st.direct || [])[+b.dataset.directPdf]; if (x && window.ibaDirect) window.open(window.ibaDirect.pdfUrl(x.pdfName), '_blank', 'noopener'); return; }
   if (b.hasAttribute('data-d')) {
     st.dept = b.dataset.d; st.po = exactPoSearch() ? st.q : ''; st.entry = null; st.ask = null; st.msg = '';
     return paint();

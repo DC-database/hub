@@ -24,7 +24,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p502';
+const VERSION = '18.0.0-p511';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -85,13 +85,15 @@ function isCoo() {
   return Object.values(approversData()).some((a) => a && covered.includes(norm(a.Name)) && COO_RX.test(String(a.Position || '')));
 }
 function canMat() { return isSuper() || isCoo(); }
-function canInv() { const u = me() || {}; return st.inv.length > 0 || st.invSeen || norm(u.Role) === 'admin' || isSuper(); }
+const D = () => window.ibaDirect || null; // p511 Direct approval (js/iba-direct.js)
+const apCount = () => st.inv.length + st.dir.length;
+function canInv() { const u = me() || {}; return st.inv.length > 0 || st.dir.length > 0 || st.invSeen || norm(u.Role) === 'admin' || isSuper(); }
 
 // ---------------------------------------------------------------- state
 const st = {
   on: false, side: 'inv', view: 'home', detail: null,
   invReady: false, stkReady: false,
-  inv: [], qs: [], invLoading: false, invErr: '', invSeen: false,
+  inv: [], dir: [], qs: [], invLoading: false, invErr: '', invSeen: false,
   stk: [], stkLoading: false, stkErr: '',
   sel: new Set(), urg: '',
   q: '', track: null, tracking: false, fold: null, po: null,
@@ -448,14 +450,16 @@ async function loadInv(force) {
   st.invLoading = true; st.invErr = '';
   try {
     const R = window.ibaReply;
-    const [list, qs] = await Promise.all([
+    const [list, qs, dir] = await Promise.all([
       A().loadMyInvoiceApprovals(),
-      (R && R.myQuestions) ? R.myQuestions().catch(() => st.qs) : Promise.resolve([])
+      (R && R.myQuestions) ? R.myQuestions().catch(() => st.qs) : Promise.resolve([]),
+      (D() && D().ready()) ? D().loadQueue().catch((e) => { console.warn('[phone next] direct', e); return st.dir; }) : Promise.resolve([])
     ]);
+    st.dir = dir || [];
     st.inv = (list || []).filter((t) => t && t.kind !== 'ceo'); // CEO Approval is signed on paper: not on the phone
     st.qs = qs || [];
     st.invReady = true;
-    if (st.inv.length) st.invSeen = true;
+    if (st.inv.length || st.dir.length) st.invSeen = true;
   } catch (e) {
     console.warn('[phone next] approvals', e);
     st.invErr = 'Could not load your approvals. Tap your initials > Refresh.';
@@ -521,9 +525,12 @@ async function runTrack(q) {
   if (!q) { paint(); return; }
   remember(q, 'inv');
   if (!window.ibaTrack) { st.track = { mode: 'error', message: 'Search is not loaded yet. Try again in a moment.' }; paint(); return; }
-  st.tracking = true; paint();
+  st.tracking = true; st.dirHits = []; paint();
+  // p511 Direct approval: a PO number also looks in the Direct database (own folder, not mixed with invoices)
+  const dirP = (/^\d{3,}$/.test(q) && D() && D().ready()) ? D().searchPo(q).catch(() => []) : Promise.resolve([]);
   try { st.track = await window.ibaTrack.search(/^\d{3,}$/.test(q) ? { po: q, documentPreview: true } : { vendor: q, documentPreview: true }); }
   catch (e) { console.warn('[phone next] search', e); st.track = { mode: 'error', message: 'The search failed. Try again.' }; }
+  st.dirHits = await dirP;
   st.tracking = false;
   if (st.on) paint();
 }
@@ -597,7 +604,7 @@ const amtOf = (t) => t.amountPaid || t.amount || t.invValue || '';
 const money = (v) => { try { return A() ? A().money(v) : fmtQ(num(v)); } catch (_) { return String(v || ''); } };
 
 function vHome() {
-  const tc = invTaskCount(), ap = canInv() ? st.inv.length : 0;
+  const tc = invTaskCount(), ap = canInv() ? apCount() : 0;
   const tiles = [
     canInv() ? `<button type="button" class="tile" data-go="approve"><span class="n o">${ap}</span><small>Waiting for your approval</small></button>` : `<div class="tile off"><span class="n">–</span><small>No approvals for you</small></div>`,
     `<button type="button" class="tile" data-go="tasks"><span class="n t">${tc}</span><small>Tasks sent to you</small></button>`,
@@ -641,6 +648,7 @@ function nextItems() {
   }
   return [
     ...st.inv.slice().sort((a, b) => isUrg(b) - isUrg(a)).map((t) => item('invoice', t.key, 'INV', t.vendorName || 'Invoice', ['PO ' + t.po, t.invNumber, isUrg(t) ? 'Urgent' : 'For Approval'].filter(Boolean).join(' · '))),
+    ...st.dir.map((t) => item('direct', t.key, 'DIR', t.vendor || 'Direct approval', ['PO ' + t.po, t.invNo, t.urgent ? 'Urgent' : 'Direct'].filter(Boolean).join(' · '))),
     ...asks().map((t) => item('ask', t.id, 'ASK', t.kind === 'now' ? 'Do this now' : 'Reminder', ['PO ' + t.po, t.inv, t.status].filter(Boolean).join(' · '))),
     ...st.qs.map((t) => item('question', t.key, 'ASK', t.vendorName || 'Question', t.status)),
     ...invTasks().map((t) => item('task', t.key, /srv/i.test(t.status) ? 'SRV' : 'INV', t.status || t.type || 'Task', [t.po ? 'PO ' + t.po : '', t.vendor, t.ref].filter(Boolean).join(' · ')))
@@ -660,6 +668,9 @@ function vNextDetail() {
   if (kind === 'invoice' && canInv()) {
     const t = st.inv.find((x) => String(x.key) === key);
     if (t) content = invCard(t);
+  } else if (kind === 'direct') {
+    const t = st.dir.find((x) => String(x.key) === key);
+    if (t) content = dirCard(t);
   } else if (kind === 'stock' && canMat()) {
     const t = st.stk.find((x) => String(x.key) === key);
     if (t) content = stkCard(t);
@@ -674,7 +685,7 @@ function vNextDetail() {
 // approve
 function selBar(kind, list) {
   const keys = list.map((x) => kind + x.key), n = keys.filter((k) => st.sel.has(k)).length, all = n > 0 && n === keys.length;
-  const tot = kind === 'i' ? list.filter((x) => st.sel.has('i' + x.key)).reduce((a, x) => a + num(amtOf(x)), 0) : 0;
+  const tot = kind === 'i' || kind === 'd' ? list.filter((x) => st.sel.has(kind + x.key)).reduce((a, x) => a + num(kind === 'd' ? x.amount : amtOf(x)), 0) : 0;
   return `<div class="selbar"><button type="button" class="all" data-all="${kind}"><span class="tick" aria-pressed="${all}"></span>Select all ${list.length}</button><button type="button" class="btn ok go" data-many="${kind}"${n ? '' : ' disabled'}>Approve${n ? ' ' + n : ''}${tot ? ' · ' + fmtQ(tot) : ''}</button></div>`;
 }
 function invCard(t) {
@@ -686,15 +697,26 @@ function invCard(t) {
     <div class="btns"><button type="button" class="btn pdf" data-pdfurl="${esc(pdf || '')}"${pdf ? '' : ' disabled'}>PDF</button><button type="button" class="btn rej" data-rej="${esc(t.key)}">Reject</button><button type="button" class="btn ok" data-ok="${esc(t.key)}">Approve</button></div></article>`;
 }
 const shownInv = () => st.inv.filter((t) => st.urg === 'urgent' ? isUrg(t) : !isUrg(t));
+function dirCard(t) {
+  const k = 'd' + t.key, pdf = D() ? D().pdfUrl(t.pdfName) : '';
+  return `<article class="ac${st.sel.has(k) ? ' sel' : ''}" data-card="${esc(k)}"><div class="h"><div style="display:flex;align-items:center"><button type="button" class="tick" data-tick="${esc(k)}" aria-pressed="${st.sel.has(k)}" aria-label="Select"></button><div class="amt">${esc(money(t.amount))}<small>QAR</small></div></div>${t.urgent ? '<span class="tag u">Direct · Urgent</span>' : '<span class="tag t">Direct</span>'}</div>
+    <h4>${esc(t.vendor || 'Unknown vendor')}</h4><span class="muted">Sent by ${esc(t.enteredBy || '—')}${t.enteredAt ? ' · ' + esc(day(t.enteredAt)) : ''}${D() && D().approvalsOf(t).length ? ' · approval ' + (D().approvalsOf(t).length + 1) + ' of ' + D().MAX_APPROVALS : ''}</span>
+    <div class="meta"><div><small>PO</small><b>${esc(t.po)}</b></div><div><small>Invoice</small><b>${esc(t.invNo || '—')}</b></div><div><small>Site</small><b>${esc(t.site || '—')}</b></div></div>
+    ${t.note ? `<div class="note">${esc(t.note)}</div>` : ''}
+    <div class="btns"><button type="button" class="btn pdf" data-pdfurl="${esc(pdf || '')}"${pdf ? '' : ' disabled'}>PDF</button><button type="button" class="btn rej" data-drej="${esc(t.key)}">Reject</button><button type="button" class="btn ok" data-dok="${esc(t.key)}">Approve</button></div></article>`;
+}
 function vApprove() {
   if (!canInv()) return '<div class="empty">No invoice approvals for you on the phone.</div>';
-  const nu = st.inv.filter(isUrg).length, nn = st.inv.length - nu;
-  if (!st.urg || (st.urg === 'urgent' && !nu && nn) || (st.urg === 'normal' && !nn && nu)) st.urg = nu ? 'urgent' : 'normal';
-  const seg = `<div class="seg"><button type="button" class="u" data-urg="urgent" aria-pressed="${st.urg === 'urgent'}">Urgent<em>${nu || ''}</em></button><button type="button" data-urg="normal" aria-pressed="${st.urg === 'normal'}">Normal<em class="t">${nn || ''}</em></button></div>`;
-  const sh = shownInv();
-  const head = `<div class="sec" style="margin-top:4px"><h3>Sent to you For Approval</h3>${st.invLoading ? '<span class="muted">Loading…</span>' : ''}</div>`;
+  const nu = st.inv.filter(isUrg).length, nn = st.inv.length - nu, nd = st.dir.length;
+  const has = { urgent: nu, normal: nn, direct: nd };
+  if (!st.urg || (!has[st.urg] && (nu || nn || nd))) st.urg = nu ? 'urgent' : nn ? 'normal' : nd ? 'direct' : 'normal';
+  const seg = `<div class="seg"><button type="button" class="u" data-urg="urgent" aria-pressed="${st.urg === 'urgent'}">Urgent<em>${nu || ''}</em></button><button type="button" data-urg="normal" aria-pressed="${st.urg === 'normal'}">Normal<em class="t">${nn || ''}</em></button><button type="button" data-urg="direct" aria-pressed="${st.urg === 'direct'}">Direct<em class="t">${nd || ''}</em></button></div>`;
+  const dirOn = st.urg === 'direct';
+  const sh = dirOn ? st.dir : shownInv();
+  const head = `<div class="sec" style="margin-top:4px"><h3>${dirOn ? 'Direct approvals sent to you' : 'Sent to you For Approval'}</h3>${st.invLoading ? '<span class="muted">Loading…</span>' : ''}</div>`;
   if (st.invErr) return head + `<p class="msg bad">${esc(st.invErr)}</p>`;
-  if (!st.inv.length) return head + `<div class="empty">${st.invLoading ? 'Loading your approvals…' : 'Nothing is waiting for your approval.'}</div>`;
+  if (!st.inv.length && !nd) return head + seg + `<div class="empty">${st.invLoading ? 'Loading your approvals…' : 'Nothing is waiting for your approval.'}</div>`;
+  if (dirOn) return head + seg + (sh.length ? selBar('d', sh) + sh.map(dirCard).join('') : '<div class="empty">No Direct approval is waiting.</div>');
   return head + seg + (sh.length ? selBar('i', sh) + sh.map(invCard).join('') : `<div class="empty">Nothing ${st.urg} is waiting.</div>`);
 }
 function reqQty(t) { const a = parseFloat(t.approvedQty); if (isFinite(a) && a > 0) return a; const o = parseFloat(t.orderedQty != null ? t.orderedQty : t.requiredQty); return isFinite(o) ? o : 0; }
@@ -726,6 +748,15 @@ function vSearch() {
   const t = st.track;
   if (!t) return form + chips('data-q') + '<div class="empty">Type a PO number or a vendor. The folders show where each invoice is.</div>';
   if (t.mode === 'suggest') return form + `<p class="msg">${esc(t.message || 'Which vendor?')}</p><div class="chips" style="margin:0">${(t.suggestions || []).map((v) => `<button type="button" data-q="${esc(v)}">${esc(v)}</button>`).join('')}</div>`;
+  const dh = st.dirHits || [];
+  if (st.fold === '__direct') {
+    return `<button type="button" class="back" data-back="all">‹ All folders</button><div class="sec" style="margin-top:0"><h3>Direct approval · PO ${esc(st.q)}</h3></div><span class="muted">Not in Invoice Records</span>
+      ${dh.map((e) => `<div class="tk"><div class="h"><b>${esc(e.invNo || 'Direct entry')}</b><span class="tag${e.status === 'Rejected' ? ' u' : ' t'}">${esc(e.status)}</span></div>
+        <p>${esc(['QAR ' + D().money(e.amount), e.vendor, D().statusLine(e)].filter(Boolean).join(' · '))}${e.esn ? '<br>ESN ' + esc(D().approvalsOf(e).map((a) => a.esn).join(', ')) : ''}</p>
+        <div class="docs"><button type="button" data-pdfurl="${esc(D().pdfUrl(e.pdfName))}">PDF</button></div></div>`).join('')}`;
+  }
+  const dirFold = dh.length ? `<button type="button" class="fold" style="--c:#7FE3D6" data-fold="__direct"><span class="n">${dh.length}</span><b>Direct approval</b><small>${esc(['PO ' + dh[0].po, dh[0].vendor].filter(Boolean).join(' · '))}</small></button>` : '';
+  if (t.mode !== 'pos' && dirFold) return form + `<div class="sec" style="margin-top:0"><h3>Found in Direct approval</h3><button type="button" data-clear>Clear</button></div><div class="folds">${dirFold}</div>`;
   if (t.mode !== 'pos') return form + `<p class="msg${t.mode === 'error' ? ' bad' : ''}">${esc(t.message || 'Nothing found.')}</p>` + (/^\d{3,}$/.test(st.q) ? `<div class="docs"><button type="button" data-lpo="${esc(st.q)}">LPO</button></div>` : '');
   const pos = trackPos();
   if (st.po != null && pos[st.po]) {
@@ -750,7 +781,7 @@ function vSearch() {
   }
   const g = deptGroups();
   return form + `<div class="sec" style="margin-top:0"><h3>${g.length ? 'Found in ' + g.length + ' department' + (g.length === 1 ? '' : 's') : 'No open records'}</h3><button type="button" data-clear>Clear</button></div>
-    <div class="folds">${g.map((d) => `<button type="button" class="fold" style="--c:${d.c}" data-fold="${d.id}"><span class="n">${d.n}</span><b>${esc(d.name)}</b><small>${esc(d.sub)}</small></button>`).join('')}</div>
+    <div class="folds">${g.map((d) => `<button type="button" class="fold" style="--c:${d.c}" data-fold="${d.id}"><span class="n">${d.n}</span><b>${esc(d.name)}</b><small>${esc(d.sub)}</small></button>`).join('')}${dirFold}</div>
     ${t.more ? `<p class="msg" style="margin-top:12px">Search by PO number to narrow the results.</p>` : ''}`;
 }
 // folders (material)
@@ -841,12 +872,12 @@ function paint() {
     const mat = b.dataset.side === 'mat', badge = b.querySelector('.side-count');
     b.setAttribute('aria-pressed', String(b.dataset.side === st.side));
     badge.hidden = st.view !== 'approve' || (mat ? canMat() && (!st.stkReady || !!st.stkErr) : !st.invReady || !!st.invErr);
-    badge.textContent = mat ? (canMat() ? st.stk.length : 0) : st.inv.length;
+    badge.textContent = mat ? (canMat() ? st.stk.length : 0) : apCount();
     b.setAttribute('aria-label', (mat ? 'Material' : 'Invoice') + (badge.hidden ? '' : ', ' + badge.textContent + ' pending'));
   });
   const m = st.side === 'mat', canAp = m ? canMat() : canInv();
 
-  const apN = m ? st.stk.length : st.inv.length, tkN = m ? matJobs().length : invTaskCount();
+  const apN = m ? st.stk.length : apCount(), tkN = m ? matJobs().length : invTaskCount();
   const nav = root.querySelector('.nav');
   nav.querySelector('[data-v=approve]').hidden = !(canAp || canInv() || canMat());
   nav.style.gridTemplateColumns = 'repeat(' + (!nav.querySelector('[data-v=approve]').hidden ? 4 : 3) + ',minmax(0,1fr))';
@@ -931,6 +962,36 @@ async function rejectInv(key) {
   } catch (e) { toast('Not rejected: ' + ((e && e.message) || e)); }
   loadInv(true);
 }
+// p511 Direct approval: same sheets as invoices, saved in the Direct database
+async function approveDir(keys) {
+  const list = keys.map((k) => st.dir.find((t) => String(t.key) === String(k))).filter(Boolean);
+  if (!list.length || !D()) return;
+  const one = list.length === 1, x = list[0], tot = list.reduce((a, t) => a + num(t.amount), 0);
+  const ok = await sheet(`<h4>${one ? 'Approve QAR ' + esc(money(x.amount)) + '?' : 'Approve ' + list.length + ' Direct entries?'}</h4><p>${one ? esc(x.vendor || '') + ' · PO ' + esc(x.po) + ' · ' + esc(x.invNo || '—') + '. It gets your ESN and goes back to ' + esc(x.enteredBy || 'the sender') + '.' : 'Total QAR ' + esc(fmtQ(tot)) + '. Each gets its own ESN and goes back to its sender.'}</p><div class="btns b2"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn ok" data-y>Approve${one ? '' : ' ' + list.length}</button></div>`);
+  if (!ok) return;
+  const done = [], failed = [];
+  for (let i = 0; i < list.length; i++) {
+    toast('Approving ' + (i + 1) + ' of ' + list.length + '…');
+    try { done.push(await D().decide(list[i], 'Approved', {})); } catch (e) { failed.push(`PO ${list[i].po} · ${list[i].invNo || ''}: ${(e && e.message) || e}`); }
+  }
+  const gone = list.filter((t) => done.some((r) => r.key === t.key));
+  vanish(gone.map((t) => 'd' + t.key), () => {
+    st.dir = st.dir.filter((t) => !gone.includes(t)); gone.forEach((t) => st.sel.delete('d' + t.key)); paint();
+    if (failed.length) sheet(`<h4>${done.length} approved</h4><ul>${failed.map((f) => `<li class="bad">${esc(f)}</li>`).join('')}</ul><div class="btns b1"><button type="button" class="btn ok" data-y>OK</button></div>`);
+    else toast(done.length === 1 ? 'Approved · ' + (done[0].esn || 'ESN registered') : done.length + ' approved · ESNs registered');
+  });
+  loadInv(true);
+}
+async function rejectDir(key) {
+  const t = st.dir.find((x) => String(x.key) === String(key)); if (!t || !D()) return;
+  const note = await noteSheet(`Reject ${esc(t.invNo || 'this entry')}?`, `Write a short note for ${esc(t.enteredBy || 'the sender')}. No ESN is given.`);
+  if (note == null) return;
+  try {
+    await D().decide(t, 'Rejected', { note });
+    vanish(['d' + t.key], () => { st.dir = st.dir.filter((x) => x !== t); st.sel.delete('d' + t.key); paint(); toast('Rejected · note sent back'); });
+  } catch (e) { toast('Not rejected: ' + ((e && e.message) || e)); }
+  loadInv(true);
+}
 function noteSheet(title, text) {
   const p = sheet(`<h4>${title}</h4><p>${text}</p><textarea rows="3" data-note placeholder="Reason"></textarea><div class="err" data-err></div><div class="btns b2"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn rej" style="background:rgba(229,103,92,.12)" data-note-ok>Reject</button></div>`);
   setTimeout(() => { const n = root.querySelector('[data-note]'); if (n) n.focus(); }, 80);
@@ -1006,8 +1067,10 @@ function onClick(e) {
   if (d.mback !== undefined) { st.mfold = null; return go('search'); }
   if (d.urg) { st.urg = d.urg; st.sel.clear(); return paint(); }
   if (d.tick) { st.sel.has(d.tick) ? st.sel.delete(d.tick) : st.sel.add(d.tick); return paint(); }
-  if (d.all) { const list = d.all === 'i' ? shownInv() : st.stk, keys = list.map((x) => d.all + x.key), on = keys.length && keys.every((k) => st.sel.has(k)); keys.forEach((k) => (on ? st.sel.delete(k) : st.sel.add(k))); return paint(); }
-  if (d.many) { const pre = d.many, keys = [...st.sel].filter((k) => k[0] === pre).map((k) => k.slice(1)); return pre === 'i' ? approveInv(keys) : approveStk(keys); }
+  if (d.all) { const list = d.all === 'i' ? shownInv() : d.all === 'd' ? st.dir : st.stk, keys = list.map((x) => d.all + x.key), on = keys.length && keys.every((k) => st.sel.has(k)); keys.forEach((k) => (on ? st.sel.delete(k) : st.sel.add(k))); return paint(); }
+  if (d.many) { const pre = d.many, keys = [...st.sel].filter((k) => k[0] === pre).map((k) => k.slice(1)); return pre === 'i' ? approveInv(keys) : pre === 'd' ? approveDir(keys) : approveStk(keys); }
+  if (d.dok) return approveDir([d.dok]);
+  if (d.drej) return rejectDir(d.drej);
   if (d.ok) return approveInv([d.ok]);
   if (d.rej) return rejectInv(d.rej);
   if (d.mok) return approveStk([d.mok]);
