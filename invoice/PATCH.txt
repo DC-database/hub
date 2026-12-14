@@ -1,3 +1,9 @@
+18.0.0 patch 477 - 14-Dec-2026
+1. Rina's invoice scans (martin): new choice "Name the scans by" on the scan list, same as SRV: OCR, any order, or List order (backup, the default until you pick OCR once). With OCR the print helper reads page 1 of each invoice: printed PO, invoice value / amount paid (also plain "QR 2550"), vendor and invoice number. Several invoices on one PO are told apart by amount; no PO printed = amount + vendor. Unclear page: list order if the rest follow the list, otherwise nothing moves and the alert names the scan. Nothing needs writing on the invoice.
+   Needs print helper 18.0.0-p477 (iba-scan-batch.ps1 + iba-print-helper.ps1 in D:\IBA OFFICE\print-helper) and a helper restart.
+IRIS note: PDF folders and naming (INV OCR).
+Files: index.html, js/iba-office-boot.js, js/iba-office.js, js/iba-scan-batches.js, js/iba-iris-brain.js, PATCH.txt (+ print-helper on the PC).
+
 18.0.0 patch 476 - 14-Dec-2026
 1. Scan bots INV + SRV (martin): scans you made BEFORE pressing Start now count. Before, the print helper ignored every Scan_N.pdf already in 03 - INV / 05 - SRV at Start, so a batch could wait forever (13-Dec). The folder is empty between batches, so whatever is there counts; a wrong count still moves nothing and alerts.
 2. If the print helper restarts and forgets a running batch, the app starts it again once with the same list (no more Cancel, move scans out, Start, put back). If those scans were already moved, it just says so.

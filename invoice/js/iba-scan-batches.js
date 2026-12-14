@@ -111,8 +111,8 @@
     dialog.innerHTML = `<header><h3 id="iba-scan-review-title">${kind === 'srv' ? 'Sami · SRV Releases' : 'Rina · Invoice scans'}</h3><button type="button" data-close>Close</button></header>
       <p>${kind === 'srv' ? 'Confirm this list, then press Start on Sami’s task card. Choose how the scans get their names below.' : 'Check the order and the count. Press Confirm and start, then scan or paste the invoices into 12 - Tempory scan\\03 - INV in this order. When the folder holds exactly this many new scans, Rina renames them and moves them to DC Files\\INVOICE.'}</p>
       <div class="iba-scan-table"><table><thead><tr><th scope="col">Order</th><th scope="col">PO</th><th scope="col">Invoice</th><th scope="col">PDF filename</th></tr></thead><tbody></tbody></table></div>
-      ${kind === 'srv' ? `<fieldset class="iba-scan-mode" style="border:1px solid rgba(120,202,207,.35);border-radius:10px;padding:8px 12px;margin:8px 0"><legend style="padding:0 6px;font-weight:700">Name the scans by</legend>
-        <label style="display:block;margin:4px 0"><input type="radio" name="iba-scan-mode" value="ocr"> <b>OCR, any order</b>: the print helper reads page 1 (P.O. Number, or the vendor and POs of a combined summary). If a page cannot be read and the rest follow the list, the list order is used.</label>
+      ${kind === 'srv' || kind === 'inv' ? `<fieldset class="iba-scan-mode" style="border:1px solid rgba(120,202,207,.35);border-radius:10px;padding:8px 12px;margin:8px 0"><legend style="padding:0 6px;font-weight:700">Name the scans by</legend>
+        <label style="display:block;margin:4px 0"><input type="radio" name="iba-scan-mode" value="ocr"> <b>OCR, any order</b>: ${kind === 'srv' ? 'the print helper reads page 1 (P.O. Number, or the vendor and POs of a combined summary).' : 'the print helper reads page 1 (printed PO, amount, vendor, invoice no.).'} If a page cannot be read and the rest follow the list, the list order is used.</label>
         <label style="display:block;margin:4px 0"><input type="radio" name="iba-scan-mode" value="order"> <b>List order</b> (backup, as before): scan exactly in the order of this list.</label></fieldset>` : ''}
       <p role="status" class="iba-scan-status"></p><div class="iba-off-actions iba-scan-actions"></div>`;
     (document.getElementById('iba-office') || document.body).appendChild(dialog);
@@ -123,7 +123,8 @@
     let state = get(kind), plan = [];
     // p450 (martin): OCR or list order, chosen per batch (the last choice is remembered on this PC)
     const MODE_KEY = 'iba-scan-name-mode-' + kind;
-    const pickMode = () => { try { return localStorage.getItem(MODE_KEY) === 'order' ? 'order' : 'ocr'; } catch (_) { return 'ocr'; } };
+    // p477: INV starts on List order until martin picks OCR once (then remembered); SRV starts on OCR
+    const pickMode = () => { try { const m = localStorage.getItem(MODE_KEY); return m === 'order' || m === 'ocr' ? m : (kind === 'inv' ? 'order' : 'ocr'); } catch (_) { return kind === 'inv' ? 'order' : 'ocr'; } };
     const modeBox = dialog.querySelector('.iba-scan-mode');
     function paintMode() {
       if (!modeBox) return;
@@ -155,18 +156,18 @@
       } else if (state) {
         if (kind === 'inv') action('Start', async () => {
           state = await start(kind, workflow);
-          render(); ui.status.textContent = kind === 'srv' ? `Ready to scan ${state.rows.length} SRVs (any order).` : `Ready to scan ${state.rows.length} PDFs in order.`;
+          render(); ui.status.textContent = kind === 'srv' ? `Ready to scan ${state.rows.length} SRVs (any order).` : `Ready to scan ${state.rows.length} PDFs ${state.mode === 'ocr' ? '(any order, OCR)' : 'in order'}.`;
         });
         action('Discard list', () => { save(kind, null); publishStatus(kind, null); state = null; plan = []; render(); plan = collect(workflow); render(); });
       } else if (plan.length && kind === 'inv') {
         // patch 372 (martin): the Rina set was already reviewed, so one press saves the order and starts the batch
         action(`Confirm and start (${plan.length})`, async () => {
-          const saved = { rows: plan };
+          const saved = { rows: plan, mode: pickMode() };
           save(kind, saved); state = saved;
           try { state = await start(kind, workflow); }
           catch (error) { if (!get(kind)?.id) { save(kind, null); state = null; } throw error; }
           render();
-          ui.status.textContent = `Waiting for ${state.rows.length} scans in 03 - INV. Scan or paste them in this order (scans already there count too).`;
+          ui.status.textContent = `Waiting for ${state.rows.length} scans in 03 - INV. ${state.mode === 'ocr' ? 'Any order (OCR).' : 'Scan or paste them in this order.'} Scans already there count too.`;
           void poll(kind);
         });
         ui.actions.lastElementChild.classList.add('iba-off-save');

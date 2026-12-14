@@ -5719,7 +5719,13 @@ function scanBatchWorkflow(kind) {
       if (kind === 'inv') {
         const snapshot = JSON.parse(localStorage.getItem(rinaCsvKey()) || 'null');
         if (!snapshot || snapshot.at !== SET.savedAt || SET.savedAt <= SET.startedAt || !setSaved()) throw new Error('Review and save a new Under Review set first.');
-        return snapshot.rows.map((row) => ({ name: row[4], po: row[1], ref: row[3] }));
+        // p477 (martin): what page 1 of each invoice scan shows, so the print helper's OCR can name scans in any order:
+        // printed PO, invoice value / amount paid, vendor, invoice number. Vendor falls back to the name's vendor part.
+        const amtI = (v) => { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null; };
+        return snapshot.rows.map((row) => {
+          const vendor = poInfo(row[1]).vendor || String(row[4] || '').replace(/\.pdf$/i, '').split('-').slice(3).join(' ');
+          return { name: row[4], po: row[1], ref: row[3], match: { type: 'invoice', pos: [String(row[1] || '').trim()].filter(Boolean), vendor: String(vendor || '').slice(0, 120), inv: String(row[3] || '').trim(), amounts: [...new Set([amtI(row[5]), amtI(row[6])].filter((v) => v != null))] } };
+        });
       }
       const waiting = accountsWaitingRows();
       if (waiting.some((row) => !String(row.srvName || '').trim())) throw new Error('A For Accounts invoice is missing its SRV name.');
