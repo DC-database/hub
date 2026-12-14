@@ -1,3 +1,8 @@
+18.0.0 patch 493 - 14-Dec-2026
+1. New phone view: legacy floating IRIS button and assistant bot face are hidden by a dedicated first-priority CSS layer. The in-layout IRIS orb stays visible.
+IRIS note: Phone view (new) already describes this behavior.
+Files: index.html, js/iba-phone-next.js, PATCH.txt.
+
 18.0.0 patch 492 - 14-Dec-2026
 1. New phone view: Super Admin can approve or reject material requests at Pending Admin, including requests assigned to the COO. The inventory engine records the signed-in user as the actor.
 IRIS note: Phone view (new).

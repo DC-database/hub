@@ -29,6 +29,14 @@
      ========================================================================== -->
 <html class="preload" lang="en">
 <head>
+<style>
+  /* Important rules in the first layer win over the legacy launcher styles. */
+  @layer iba-phone-view {
+    body.iba-phx :is(#iba-ai-fab, #iba-irisph-fab, #iba-ask-pill, #iba-talk-pill) {
+      display: none !important;
+    }
+  }
+</style>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <!-- 17.0.5 patch 2: a tablet can ask for the desktop view (button on the
@@ -3885,13 +3893,13 @@ html.iba-preview-shell #wd-activetask.hidden { display:block !important; }
 <script src="js/iba-entry-po-mirror.js?v=18.0.0"></script>
 <script>
       window.IBA_SYSTEM_VERSION = '18.0.0';
- window.IBA_PATCH = '492'; window.IBA_PATCH_DATE = '14-Dec-2026'; // bump on every upload (Settings > System Version)
+ window.IBA_PATCH = '493'; window.IBA_PATCH_DATE = '14-Dec-2026'; // bump on every upload (Settings > System Version)
       window.IBA_VERSION_CHECK_URL = './version.json';
     </script>
 <script src="js/iba-inv-active-job.js?v=18.0.0"></script>
 <script src="js/iba-shell.js?v=18.0.0-p95"></script>
 <script src="js/iba-phone.js?v=18.0.0-p492"></script>
-<script src="js/iba-phone-next.js?v=18.0.0-p492"></script>
+<script src="js/iba-phone-next.js?v=18.0.0-p493"></script>
 <script src="js/iba-live-counts.js?v=18.0.0-p395"></script>
 <script src="js/iba-task-check.js?v=18.0.0-p105"></script>
 <script src="js/iba-print.js?v=18.0.0"></script>

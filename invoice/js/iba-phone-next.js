@@ -95,8 +95,7 @@ const st = {
 
 // ---------------------------------------------------------------- styles
 const STYLE = `
-body.iba-phx #iba-phone,body.iba-phx #iba-ask-pill,body.iba-phx #iba-ai-fab,body.iba-phx #iba-irisph-fab{display:none!important}
-@layer iba-ui{html body.iba-phx:not(#iba-z1):not(#iba-z2):not(#iba-z3) :is(#iba-ai-fab,#iba-irisph-fab,#iba-ask-pill,#iba-talk-pill){display:none!important;visibility:hidden!important;pointer-events:none!important}}
+body.iba-phx #iba-phone{display:none!important}
 #iba-phx{position:fixed;inset:0;z-index:2000;display:none;flex-direction:column;background:linear-gradient(180deg,#16303f 0,#102431 55%,#0d1e2a);color:#EAF4F7;font:15px/1.5 Inter,"Segoe UI",Arial,sans-serif;-webkit-text-size-adjust:100%;padding-top:env(safe-area-inset-top,0px)}
 body.iba-phx #iba-phx{display:flex}
 #iba-phx *{box-sizing:border-box;min-width:0;-webkit-text-fill-color:currentColor}
