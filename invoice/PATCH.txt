@@ -1,3 +1,9 @@
+18.0.0 patch 478 - 14-Dec-2026
+1. Invoice scan OCR (martin): when page 1 of an invoice has no PO number, the print helper reads the PO number from the LAST page (the attached PO). The amount is still taken from page 1 only, so several invoices on one PO are told apart by their own amount.
+   Print helper only (iba-scan-batch.ps1, still version 18.0.0-p477 on /health); restart the helper once.
+IRIS note: PDF folders and naming (INV OCR: PO from the last page).
+Files: index.html, js/iba-iris-brain.js, PATCH.txt (+ print-helper on the PC).
+
 18.0.0 patch 477 - 14-Dec-2026
 1. Rina's invoice scans (martin): new choice "Name the scans by" on the scan list, same as SRV: OCR, any order, or List order (backup, the default until you pick OCR once). With OCR the print helper reads page 1 of each invoice: printed PO, invoice value / amount paid (also plain "QR 2550"), vendor and invoice number. Several invoices on one PO are told apart by amount; no PO printed = amount + vendor. Unclear page: list order if the rest follow the list, otherwise nothing moves and the alert names the scan. Nothing needs writing on the invoice.
    Needs print helper 18.0.0-p477 (iba-scan-batch.ps1 + iba-print-helper.ps1 in D:\IBA OFFICE\print-helper) and a helper restart.
