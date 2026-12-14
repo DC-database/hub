@@ -207,6 +207,28 @@ const CSS = `
 #iba-office .hud-welcome kbd{font:700 11px Inter,sans-serif;opacity:.7;margin-left:6px}
 @media (prefers-reduced-motion:reduce){#iba-office .hud-welcome,#iba-office .hud-welcome *{animation:none!important;transition:none!important}}
 @media (prefers-reduced-motion:reduce){#iba-office.iba-hud .hud *{transition:none!important;animation:none!important}}
+/* p482 (martin: game sample 3, office colours): Bots tab = podium of the 4 bots (picked one bigger, teal ring, orange task count) */
+#iba-office.iba-hud .iba-off-side :is(.iba-off-bt,.iba-off-bt-body>section){background:none!important;border:0!important;box-shadow:none!important}
+#iba-office.iba-hud .iba-off-side .iba-off-bt{padding:0!important}
+#iba-office.iba-hud .iba-off-side .iba-off-bot-picker{display:flex!important;justify-content:space-around;align-items:flex-end;gap:4px;margin:4px 0 12px}
+#iba-office.iba-hud .iba-off-side .iba-off-bot-picker button{position:relative;display:flex!important;flex-direction:column;align-items:center;gap:3px;border:0!important;background:none!important;box-shadow:none!important;padding:6px 2px 2px!important;width:78px;min-width:0;text-align:center!important;cursor:pointer}
+#iba-office.iba-hud .iba-off-side .iba-off-bot-picker .iba-off-av{width:54px!important;height:54px!important;border-radius:18px!important;font:900 20px Inter,sans-serif;display:grid;place-items:center;color:#0c151d;box-shadow:0 0 0 2px #181f25,0 0 0 4px rgba(120,202,207,.25);opacity:.85;transition:width .2s,height .2s,box-shadow .2s;overflow:hidden}
+#iba-office.iba-hud .iba-off-side .iba-off-bot-picker button[aria-pressed="true"] .iba-off-av{width:70px!important;height:70px!important;opacity:1;box-shadow:0 0 0 3px #181f25,0 0 0 6px #3FB8C8,0 0 22px rgba(63,184,200,.5)}
+#iba-office.iba-hud .iba-off-side .iba-off-bot-picker span{display:flex;flex-direction:column;align-items:center}
+#iba-office.iba-hud .iba-off-side .iba-off-bot-picker span b{font:900 12.5px Inter,sans-serif;color:#eef2fa}
+#iba-office.iba-hud .iba-off-side .iba-off-bot-picker span small{font:600 10px Inter,sans-serif;color:#9fb3c8;line-height:1.2}
+#iba-office.iba-hud .iba-off-side .iba-off-cnt{position:absolute;top:0;right:6px;min-width:20px;height:20px;border-radius:50%;background:#F7A531;color:#2a1600;font:900 11px/20px Inter,sans-serif;font-style:normal;text-align:center;box-shadow:0 2px 0 #9a5d07}
+#iba-office.iba-hud .iba-off-side .iba-off-prof{display:block!important;padding:10px 12px!important;border-radius:14px!important;background:rgba(255,255,255,.05)!important;border:0!important}
+#iba-office.iba-hud .iba-off-side .iba-off-prof .iba-off-port{display:none}
+#iba-office.iba-hud .iba-off-side .iba-off-prof h4{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#9fb3c8}
+#iba-office.iba-hud .iba-off-side .iba-off-prof .iba-off-acts{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
+#iba-office.iba-hud .iba-off-side .iba-off-prof .iba-off-acts button{border-radius:11px!important;padding:9px 6px!important;font:800 11.5px Inter,sans-serif!important;background:linear-gradient(#2a3b4c,#1e2b38)!important;border:1px solid rgba(120,202,207,.4)!important;color:#eef2fa!important;box-shadow:0 4px 0 #0a1118!important;white-space:normal;line-height:1.2;margin:0!important}
+#iba-office.iba-hud .iba-off-side .iba-off-prof .iba-off-acts button:first-child{grid-column:1 / -1;background:linear-gradient(#5fd3e2,#3FB8C8)!important;color:#05201C!important;border:0!important;box-shadow:0 4px 0 #1f7480!important}
+#iba-office.iba-hud .iba-off-side .iba-off-prof .iba-off-acts button:active{transform:translateY(2px)}
+#iba-office.iba-hud .iba-off-side .iba-off-mine{margin-top:12px}
+
+/* p482: Team chat docked left of the Team list; the person you chat with is marked */
+#iba-office.iba-hud .hud-row.on{box-shadow:0 0 0 1.5px #3FB8C8}
 `;
 
 let els = null, panel = '', lastPaint = 0, mapHits = [], refreshAt = 0, teamTimer = 0, feedSeen = null, feedObs = null, mapOn = false;
@@ -283,7 +305,8 @@ function paintTeam() {
   let t = { mine: [], online: [] }; try { t = A()?.team() || t; } catch (_) {}
   const room = (() => { try { return A()?.roomName() || ''; } catch (_) { return ''; } })();
   const sort = (a, b) => (b.me - a.me) || (b.online - a.online) || String(a.name).localeCompare(String(b.name));
-  const row = (p, where) => `<div class="hud-row"><i class="dot${p.online ? ' on' : ''}" title="${p.online ? 'Online' : 'Offline'}"></i><div><b>${esc(p.name)}</b>${p.me ? '<span class="hud-tag">You</span>' : ''}<small>${esc([p.pos, where].filter(Boolean).join(' · ') || (p.online ? 'Online' : 'Offline'))}</small></div>${p.me ? '' : `<button type="button" data-chat="${esc(p.key)}">Chat</button>`}</div>`;
+  const ck = (() => { try { return A()?.chatKey?.() || ''; } catch (_) { return ''; } })(); // p482: the person you chat with
+  const row = (p, where) => `<div class="hud-row${!p.me && ck && String(p.key) === ck ? ' on' : ''}"><i class="dot${p.online ? ' on' : ''}" title="${p.online ? 'Online' : 'Offline'}"></i><div><b>${esc(p.name)}</b>${p.me ? '<span class="hud-tag">You</span>' : ''}<small>${esc([p.pos, where].filter(Boolean).join(' · ') || (p.online ? 'Online' : 'Offline'))}</small></div>${p.me ? '' : `<button type="button" data-chat="${esc(p.key)}">Chat</button>`}</div>`;
   const filter = els.panel.querySelector('[data-team-q]')?.value || '', q = filter.trim().toLowerCase();
   const hit = (p) => !q || [p.name, p.pos, p.roomName].some((v) => String(v || '').toLowerCase().includes(q));
   const mine = t.mine.filter(hit).sort(sort), on = t.online.filter(hit).sort(sort);
@@ -602,7 +625,7 @@ function mount() {
     els.panel = el('section', 'hud hud-glass hud-panel'); els.panel.hidden = true;
     els.panel.addEventListener('click', (e) => {
       if (e.target.closest('[data-hud-x]')) { setPanel(''); return; }
-      const chat = e.target.closest('[data-chat]'); if (chat) { A()?.chat?.(chat.dataset.chat); return; }
+      const chat = e.target.closest('[data-chat]'); if (chat) { A()?.chat?.(chat.dataset.chat); chat.closest('section, .hud-panel, aside, div')?.parentElement?.querySelectorAll('.hud-row').forEach((r) => r.classList.toggle('on', r.contains(chat))); return; } // p482: the person you chat with is marked
       const rep = e.target.closest('[data-rep]'); if (rep) { const i = root()?.querySelector('#iba-off-in'); if (i) { i.value = rep.dataset.rep; i.focus(); } }
     });
     els.panel.addEventListener('input', (e) => { if (e.target.matches('[data-team-q]')) paintTeam(); });

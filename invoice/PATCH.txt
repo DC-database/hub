@@ -1,3 +1,11 @@
+18.0.0 patch 482 - 14-Dec-2026
+1. AI Office Tasks and Bots panels, game style in the office colours (martin, sample 3):
+   - Tasks: one tile per task = the bot's face, what it needs (numbers in orange) and raised teal buttons; Later is small and grey. No boxes inside boxes.
+   - Bots: all 4 bots in a row, the picked bot bigger with a teal ring, an orange number = its waiting tasks; its buttons as a grid (Call to my desk first, teal) and its own tasks as tiles under them.
+2. Team chat (martin): Chat in the Team list opens the chat as a panel to the LEFT of the Team list, same height, and the person is marked in the list. Chat from a person's wheel (walking / Overview) opens the chat window on the open floor, not the slim line beside your character. Chat colours are teal like the rest of the office (no purple).
+IRIS note: AI Office (Tasks / Bots / Team chat).
+Files: index.html, js/iba-office-boot.js, js/iba-office.js, js/iba-office-hud.js, css/iba-office.css, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 481 - 14-Dec-2026
 1. SRV scans (martin): combined SRVs can be scanned as Multi_N.pdf (a second scanner profile). List order: Scan_ files (number order) take the single names in list order, Multi_ files (number order) take the combined names in list order; scan them separately or together. OCR: a Multi_ file always goes to a combined name (vendor), a Scan_ file to a single name (PO). Counts that do not fit = nothing moves + alert. Only Scan_ files, as before, still work exactly as before.
    Needs print helper 18.0.0-p481 (iba-scan-batch.ps1 + iba-print-helper.ps1) and a helper restart.

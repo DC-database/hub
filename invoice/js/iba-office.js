@@ -6160,7 +6160,8 @@ function meHtml() {
     <div class="iba-off-btrows">${done.map((x) => `<div class="iba-off-btrow"><div class="l"><b>PO ${esc(x.po)}</b> · ${esc(x.esn || '')}<small>${esc(x.vendor || '')} · ${x.state === 'printed' ? 'printed ' + esc(when(x.printedAt)) : 'skipped ' + esc(when(x.skippedAt))}</small></div><button type="button" class="iba-off-sm" data-bt-reset="${esc(x.id)}" title="Forget this print: Rafi picks it up again and prints it by himself">Reset</button></div>`).join('')}</div>
     ${done.length ? '' : '<div class="iba-off-empty">Nothing printed yet.</div>'}<div class="iba-off-btsub"><span>Reset = Rafi picks it up again and prints by himself (8:30 AM - 6:00 PM).</span><button type="button" class="iba-off-sm" data-bt="rtp">Ready to Print</button></div></div>`;
 }
-function botReviewHtml() {
+let lastAsks = []; // p482: the bots' asks from the last paint (Bots tab counts)
+function botReviewHtml(only) { // only = a bot's name: just that bot's task tiles (Bots tab)
   const list = setRows(), saved = setSaved(list), nSrv = list.filter((r) => ((SET.saved[skey(uid(r))] || {}).task || guessTask(r).task) === 'For SRV').length;
   // Needs your answer: what any bot is waiting on you for
   const asks = [];
@@ -6209,7 +6210,11 @@ function botReviewHtml() {
   const other = held.filter((r) => !/PO not in/.test(jobUnsure[r.key]));
   if (other.length) asks.push({ b: 'Rina', t: `<b>${other.length} new entr${other.length > 1 ? 'ies' : 'y'}</b> I could not take: ` + other.slice(0, 5).map((r) => `PO ${esc(r.po || '—')} (${esc(jobUnsure[r.key])})`).join(', ') + (other.length > 5 ? '…' : '') + '. Fix the entry in WorkDesk Job Records, then press Check again.', room: 'Reception',
     btns: `<div class="iba-off-btns"><button type="button" class="is-go" data-bt-recheck="all">Check again</button></div>` });
-  const cards = asks.map(q => `<article class="iba-off-ask" style="--c:${BOTC[q.b]}"><div class="iba-off-who2">${av(q.b, BOTC[q.b])}${esc(q.b)}</div><p>${q.t}</p><div class="iba-off-room">${esc(q.room)}</div>${q.btns}</article>`).join('');
+  // p482 (martin, game sample 3 in office colours): one tile per task = bot face | who + what | buttons
+  const tile = (q) => `<article class="iba-off-ask iba-off-tile" style="--c:${BOTC[q.b]}"><span class="iba-off-tile-face">${av(q.b, BOTC[q.b])}</span><div class="iba-off-tile-tx"><b class="iba-off-tile-who">${esc(q.b)}</b><p>${q.t}</p><div class="iba-off-room">${esc(q.room)}</div></div><div class="iba-off-tile-bt">${q.btns}</div></article>`;
+  lastAsks = asks;
+  if (only) return asks.filter((q) => q.b === only).map(tile).join('');
+  const cards = asks.map(tile).join('');
   return `<button type="button" class="iba-off-invoice-launch" data-bt="invoice-tasks">
       <i class="fa-solid fa-file-invoice" aria-hidden="true"></i>
       <span><b>My invoice tasks</b><small>Confirm receipts and send to Accounts</small></span>
@@ -6228,7 +6233,9 @@ function botReviewHtml() {
 function botsHtml() {
   const list = setRows();
   const sel = btSel, B = BOTS.find((b) => b.name.toLowerCase() === sel) || BOTS[0], c = BOTC[B.name];
-  const strip = `<div class="iba-off-bot-picker" aria-label="Select a bot">${BOTS.map(bot => `<button type="button" data-bt-sel="${bot.name.toLowerCase()}" aria-pressed="${bot === B}">${av(bot.name, BOTC[bot.name])}<span><b>${esc(bot.name)}</b><small>${esc(btStatus(bot.name))}</small></span></button>`).join('')}</div>`;
+  let mine = ''; try { mine = botReviewHtml(B.name); } catch (e) { console.warn('IBA Office: bot tasks', e); } // p482: the picked bot's own tasks, as tiles
+  const cnt = (n) => { const k = lastAsks.filter((q) => q.b === n).length; return k ? `<i class="iba-off-cnt">${k}</i>` : ''; };
+  const strip = `<div class="iba-off-bot-picker" aria-label="Select a bot">${BOTS.map(bot => `<button type="button" data-bt-sel="${bot.name.toLowerCase()}" aria-pressed="${bot === B}">${av(bot.name, BOTC[bot.name])}${cnt(bot.name)}<span><b>${esc(bot.name)}</b><small>${esc(btStatus(bot.name))}</small></span></button>`).join('')}</div>`;
   const acts = [`<button type="button" class="iba-off-sm" data-bt="call">Call to my desk</button>`];
   if (B.name === 'Rina') acts.push(`<button type="button" class="iba-off-sm" data-bt="collect" ${collecting ? 'disabled' : ''}>${collecting ? 'Collecting…' : 'Collect now'}</button>`, list.length ? `<button type="button" class="iba-off-sm" data-bt="set">Review the set</button>` : '');
   if (B.name === 'Sami' && runWaiting().length) acts.push(`<button type="button" class="iba-off-sm" data-bt="check">Check PDFs now</button>`);
@@ -6263,7 +6270,7 @@ function botsHtml() {
     work = `<div class="iba-off-card"><h4>Rafi is doing</h4>${p.length ? `<div class="iba-off-btrows">${p.map((x) => { const g = x.prog || {}; const st = x.state === 'error' ? `<span class="is-bad">${esc(x.error || 'Did not print')}</span>` : esc(g.txt || (x.state === 'printing' ? 'Printing…' : 'Waiting its turn'));
       return `<div class="iba-off-btrow"><div class="l"><b>PO ${esc(x.po)}</b> · ${esc(x.esn || '')}<small>${esc(x.vendor || '')}</small></div><button type="button" class="iba-off-sm" data-bt-print="${esc(x.id)}" ${x.state === 'printing' ? 'disabled' : ''}>Print by hand</button><div class="st">${st}</div><div class="iba-off-bar"><i style="width:${Math.max(4, g.pct || 0)}%"></i></div></div>`; }).join('')}</div>` : '<div class="iba-off-empty">Nothing waiting. New approved ESNs print by themselves, 8:30 AM to 6:00 PM.</div>'}<div class="iba-off-btsub"><span>Use Prints for history and resets.</span><button type="button" class="iba-off-sm" data-bt-tab="me">Print history</button></div></div>`; }
   if (B.name === 'Ana') work = `<div class="iba-off-card"><h4>Ask Ana</h4><form class="iba-off-ana" autocomplete="off"><input type="search" placeholder="Search vendor or PO" aria-label="Search vendor or PO"><button type="submit" class="iba-off-sm">Find</button></form><div class="iba-off-empty">Type a vendor name or a PO number. Ana walks to the cabinets and brings back every invoice.</div></div>`;
-  return strip + prof + run + work;
+  return strip + prof + (mine ? `<section class="iba-off-attention iba-off-mine"><h3>${esc(B.name)}'s tasks</h3>${mine}</section>` : '') + run + work; // p482
 }
 Q('.iba-off-side').addEventListener('submit', (e) => { const f = e.target.closest('.iba-off-ana'); if (!f) return; e.preventDefault(); const q = f.querySelector('input').value.trim(); if (!q) return;
   const b = BOTS[3]; log(`You asked <b>Ana</b>: "${esc(q)}"`); if (!b.busy) busy(b, async () => { b.hidden = false; status(b, 'Searching the cabinets'); await go(b, b.cab); await wait(600); findAny(/^\d{4,}$/.test(q) ? q : q, b); await wait(1500); status(b, b.role); await go(b, b.home); }); else findAny(q, b); });
@@ -6505,14 +6512,18 @@ function ocRender() {
     <div class="iba-oc-body"></div>${ocInput('iba-oc-f')}<footer>${OC.with && !OC.pub ? '<button type="button" data-oc="full">Open in Messages</button>' : ''}<span class="iba-oc-left"></span></footer>`;
   // p261 (martin): the window covered his face when it opened beside the person. It now docks in the
   // bottom-right corner (the camera keeps the avatar in the middle), and stays where he drags it.
-  const hb = host.getBoundingClientRect(); const W0 = 300, H0 = 330; const pos = ocPref('pos');
+  const hb = host.getBoundingClientRect(); let W0 = 300, H0 = 330; const pos = ocPref('pos');
   const free = ocFree(hb); // the open floor: left of the side panel, above the Command box
   let x = free.r - W0 - 12, y = free.b - H0 - 10;
-  if (pos && isFinite(pos.rx) && isFinite(pos.ry)) { x = pos.rx * (hb.width - W0); y = pos.ry * (hb.height - H0); }
+  const side = [Q('.hud-panel:not([hidden])'), Q('.iba-off-side')].find((e) => e && e.offsetParent && e.getBoundingClientRect().width), sr = side ? side.getBoundingClientRect() : null; // p482: the Team list (or the side panel)
+  if (OC.dock && sr && sr.width && sr.left - hb.left > 360) { // p482: docked next to the Team list, same height
+    W0 = 340; H0 = Math.max(330, Math.round(sr.height)); x = sr.left - hb.left - W0 - 12; y = sr.top - hb.top;
+    w.classList.add('dock'); w.style.width = W0 + 'px'; w.style.height = H0 + 'px';
+  } else if (pos && isFinite(pos.rx) && isFinite(pos.ry)) { x = pos.rx * (hb.width - W0); y = pos.ry * (hb.height - H0); }
   const fit = () => { x = Math.max(8, Math.min(hb.width - W0 - 8, x)); y = Math.max(8, Math.min(hb.height - H0 - 8, y)); w.style.left = x + 'px'; w.style.top = y + 'px'; };
   fit(); host.appendChild(w); OC.win = w; ocBind(w);
   const hd = w.querySelector('header'); hd.title = 'Drag to move the chat';
-  hd.addEventListener('pointerdown', (e) => { if (e.button !== 0 || e.target.closest('button')) return; e.preventDefault(); e.stopPropagation();
+  hd.addEventListener('pointerdown', (e) => { if (e.button !== 0 || e.target.closest('button') || w.classList.contains('dock')) return; e.preventDefault(); e.stopPropagation();
     const sx = e.clientX - x, sy = e.clientY - y; hd.setPointerCapture(e.pointerId); w.classList.add('moving');
     const mv = (ev) => { x = ev.clientX - sx; y = ev.clientY - sy; fit(); };
     const up = () => { hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); hd.removeEventListener('pointercancel', up); w.classList.remove('moving');
@@ -6542,9 +6553,12 @@ function ocBind(el) {
   i.addEventListener('keydown', (e) => e.stopPropagation()); // office shortcuts (R, Del, arrows) never fire while typing
   f.addEventListener('submit', async (e) => { e.preventDefault(); const v = i.value; if (!v.trim()) return; i.value = ''; c.textContent = '0/' + OC_MAX; if (!(await ocSend(v))) i.value = v; });
 }
-function ocOpen(p, pub, at) {
+function ocOpen(p, pub, at, dock) {
   if (!ocApi()) { log('The chat is not loaded on this page.'); return; }
   OC.at = at || OC.at; OC.tucked = !!ocPref('min'); // p261: opens minimized if he left it minimized last time
+  // p482 (martin): Chat in the Team list opens the chat as a panel to the LEFT of the Team list; Chat from a person's
+  // wheel (walking / Overview) opens the chat window on the open floor, never the slim line beside his character
+  OC.dock = !!dock; if (dock || at) OC.tucked = false;
   if (p && !p.me && p.key != null) { if (!OC.with || String(OC.with.key) !== String(p.key)) { OC.with = p; ocWatchThread(); } OC.pub = !!pub; }
   else OC.pub = true;
   OC.mode = OC.tucked ? 'cmd' : (OC.pub ? 'pub' : 'dm'); ocWatchPublic(); ocRender();
@@ -7087,7 +7101,8 @@ window.ibaOfficeHudApi = {
     const others = staff.filter((p) => !p.me && !seen.has(String(p.key)) && online && isOnline(p)).map(row);
     others.forEach((p) => { p.roomName = FIXED_ROOM_NAMES[p.room] || (cfg && cfg.names && cfg.names[p.room]) || BASE_NAMES[p.room] || ''; });
     return { mine, online: others }; },
-  chat: (key) => { const p = staff.find((q) => q.key != null && String(q.key) === String(key)); if (p && !p.me) ocOpen(p); },
+  chatKey: () => (OC.dock && OC.win && OC.with ? String(OC.with.key) : ''), // p482
+  chat: (key) => { const p = staff.find((q) => q.key != null && String(q.key) === String(key)); if (p && !p.me) ocOpen(p, false, null, true); }, // p482: docked left of the Team list
   roomName: () => { const id = mySetupRoom(); if (!id) return ''; return FIXED_ROOM_NAMES[id] || (cfg && cfg.names && cfg.names[id]) || BASE_NAMES[id] || id; },
   // p451: the character corner (Super Admin): prints waiting or printing, and what each bot is doing now
   printing: () => prints().filter((x) => x.state === 'printing' || x.state === 'staged').length,
