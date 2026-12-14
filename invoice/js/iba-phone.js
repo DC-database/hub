@@ -61,15 +61,19 @@
         return (window.innerWidth || 0) <= 900;
     }
 
-    function canRecords() {
-        const u = user() || {};
-        const name = norm(u.Name);
-        const role = norm(u.Role);
+    function isSuperAdmin() {
+        const name = norm((user() || {}).Name);
         let superName = 'irwin';
         try { if (typeof SUPER_ADMIN_NAME !== 'undefined' && SUPER_ADMIN_NAME) superName = norm(SUPER_ADMIN_NAME); } catch (_) {}
+        return !!name && name === superName;
+    }
+
+    function canRecords() {
+        const u = user() || {};
+        const role = norm(u.Role);
         let vacation = false;
         try { vacation = typeof isVacationDelegateUser === 'function' && !!isVacationDelegateUser(); } catch (_) {}
-        return role === 'admin' || name === superName || vacation;
+        return role === 'admin' || isSuperAdmin() || vacation;
     }
 
     function myNames() {
@@ -708,22 +712,23 @@
         return ['Transfer', 'Restock', 'Return', 'Usage'];
     }
 
-    function isMyInventoryApproval(e) {
+    function isMyInventoryApproval(e, includeAll) {
         if (!e || !inventoryTypes().includes(e.for || e.jobType)) return false;
         const st = String(e.remarks || '').trim();
         if (st !== 'Pending Admin' && st !== 'Pending') return false;
-        return isMeOrDelegated(e.approver) || isMeOrDelegated(e.attention);
+        return includeAll || isMeOrDelegated(e.approver) || isMeOrDelegated(e.attention);
     }
 
     // 18.0.0 patch 489: shared with the new phone view (COO material approvals)
-    async function fetchInventoryApprovals(force) {
+    async function fetchInventoryApprovals(force, allowSuperAdminOverride = false) {
+        const includeAll = allowSuperAdminOverride && isSuperAdmin();
         if (typeof ensureAllEntriesFetched === 'function') {
             await ensureAllEntriesFetched(!!force, { mode: 'inventory' });
         }
         let src = [];
         try { if (typeof inventorySystemEntries !== 'undefined' && Array.isArray(inventorySystemEntries)) src = inventorySystemEntries; } catch (_) {}
         if (!src.length) { try { if (typeof allSystemEntries !== 'undefined' && Array.isArray(allSystemEntries)) src = allSystemEntries; } catch (_) {} }
-        return src.filter(isMyInventoryApproval)
+        return src.filter(e => isMyInventoryApproval(e, includeAll))
             .sort((a, b) => (Number(b.timestamp || 0) - Number(a.timestamp || 0)));
     }
 
@@ -1136,7 +1141,7 @@
         approvals: () => ({ list: state.inv.list.slice(), qs: state.qs.slice(), loading: state.inv.loading, urgent: state.inv.list.filter((t) => A() && A().isUrgent(t)).length }),
         inventoryWaiting: () => state.stk.list.length,
         // 18.0.0 patch 489: used by the new phone view (js/iba-phone-next.js)
-        inventoryApprovals: (force) => fetchInventoryApprovals(force),
+        inventoryApprovals: fetchInventoryApprovals,
         transfer: { run: runTransfer, requestedQty: requestedQty },
         goApprove: goApprove,
         openMessages,

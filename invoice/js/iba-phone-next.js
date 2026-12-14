@@ -6,7 +6,7 @@
      Invoice Approve : invoices sent to you For Approval (CEO Approval stays off the phone), Urgent | Normal,
                        tick / Select all / one Approve; Reject one by one with a note. Same routine as the
                        desktop (js/iba-approvals.js decide(): ESN, slots, vacation stand-ins).
-     Material Approve: COO only (or the COO's vacation stand-in). Same transfer engine as before
+     Material Approve: COO, the COO's vacation stand-in, or Super Admin. Same transfer engine as before
                        (window.ibaPhone.transfer.run -> handleTransferAction), tick / Select all.
      Folders         : invoice search = window.ibaTrack.search (your sites only, reads one PO at a time),
                        laid out as IBA Information department folders -> PO -> invoices + INV / SRV / LPO.
@@ -80,7 +80,7 @@ function isCoo() {
   if (!covered.length) return false;
   return Object.values(approversData()).some((a) => a && covered.includes(norm(a.Name)) && COO_RX.test(String(a.Position || '')));
 }
-function canMat() { return isCoo(); }
+function canMat() { return isSuper() || isCoo(); }
 function canInv() { const u = me() || {}; return st.inv.length > 0 || st.invSeen || norm(u.Role) === 'admin' || isSuper(); }
 
 // ---------------------------------------------------------------- state
@@ -356,7 +356,7 @@ async function loadStk(force) {
   if (st.stkLoading) return;
   if (!canMat() || !P() || !P().inventoryApprovals) { st.stk = []; return; }
   st.stkLoading = true; st.stkErr = '';
-  try { st.stk = await P().inventoryApprovals(!!force); }
+  try { st.stk = await P().inventoryApprovals(!!force, isSuper()); }
   catch (e) { console.warn('[phone next] material approvals', e); st.stkErr = 'Could not load material requests.'; }
   finally { st.stkLoading = false; }
   if (st.on) paint();
@@ -499,15 +499,15 @@ function vHome() {
     <div class="sec"><h3>Up next for you</h3></div>${next.join('') || '<div class="empty">All clear.</div>'}`;
 }
 function vHomeMat() {
-  const coo = canMat(), jobs = matJobs();
+  const canApprove = canMat(), jobs = matJobs();
   const road = jobs.filter((j) => stepOf(j.step) === 'road').length;
   const tiles = [
-    coo ? `<button type="button" class="tile" data-go="approve"><span class="n o">${st.stk.length}</span><small>Waiting for your approval</small></button>` : `<div class="tile off"><span class="n">–</span><small>Approval is COO only</small></div>`,
+    canApprove ? `<button type="button" class="tile" data-go="approve"><span class="n o">${st.stk.length}</span><small>${isSuper() ? 'Pending admin approval' : 'Waiting for your approval'}</small></button>` : `<div class="tile off"><span class="n">–</span><small>COO or Super Admin approval</small></div>`,
     `<button type="button" class="tile" data-go="tasks"><span class="n t">${jobs.length}</span><small>Material jobs for you</small></button>`,
     `<button type="button" class="tile" data-go="tasks"><span class="n">${road}</span><small>On the road to you</small></button>`
   ].join('');
   const next = [];
-  if (coo && st.stk[0]) { const x = st.stk[0]; next.push(`<button type="button" class="row" data-go="approve"><span class="ic o">${esc(String(x.for || x.jobType || 'TRF').slice(0, 3).toUpperCase())}</span><span class="m"><b>${esc(x.productName || 'Item')}</b><small>${esc(x.fromLocation || x.fromSite || '')} → ${esc(x.toLocation || x.toSite || '')}</small></span><span class="r"><b>${esc(qtyText(reqQty(x)))}</b>${esc(x.controlNumber || '')}</span></button>`); }
+  if (canApprove && st.stk[0]) { const x = st.stk[0]; next.push(`<button type="button" class="row" data-go="approve"><span class="ic o">${esc(String(x.for || x.jobType || 'TRF').slice(0, 3).toUpperCase())}</span><span class="m"><b>${esc(x.productName || 'Item')}</b><small>${esc(x.fromLocation || x.fromSite || '')} → ${esc(x.toLocation || x.toSite || '')}</small></span><span class="r"><b>${esc(qtyText(reqQty(x)))}</b>${esc(x.controlNumber || '')}</span></button>`); }
   jobs.slice(0, 3).forEach((j) => next.push(`<button type="button" class="row" data-go="tasks"><span class="ic${stepOf(j.step) === 'road' ? '' : ' o'}">${stepOf(j.step) === 'road' ? 'RCV' : 'TRF'}</span><span class="m"><b>${esc(j.product || j.type)}</b><small>${esc(j.control)} · ${esc(j.step)}</small></span><span class="r">${esc(day(j.at))}</span></button>`));
   return `<div class="hello"><canvas class="orb big"></canvas><div><h2>${greet()}</h2><p>Ask me about any item, stock, vehicle or transfer.</p></div></div>
     <form class="ask" data-form="mat"><input type="search" name="q" placeholder="Item, vehicle or TRF no." aria-label="Ask about material" enterkeyhint="search" autocomplete="off"><button type="submit">Ask</button></form>
@@ -557,8 +557,8 @@ function stkCard(t) {
     <div class="btns b2"><button type="button" class="btn rej" data-mrej="${esc(t.key)}">Reject</button><button type="button" class="btn ok" data-mok="${esc(t.key)}">Approve</button></div></article>`;
 }
 function vApproveMat() {
-  if (!canMat()) return '<div class="empty"><canvas class="orb big"></canvas>Material requests are approved by the COO only.</div>';
-  const head = `<div class="sec" style="margin-top:4px"><h3>Material requests · COO approval</h3>${st.stkLoading ? '<span class="muted">Loading…</span>' : ''}</div>`;
+  if (!canMat()) return '<div class="empty"><canvas class="orb big"></canvas>Material requests are approved by the COO, their delegate, or Super Admin.</div>';
+  const head = `<div class="sec" style="margin-top:4px"><h3>Material requests · Pending Admin</h3>${st.stkLoading ? '<span class="muted">Loading…</span>' : ''}</div>`;
   if (st.stkErr) return head + `<p class="msg bad">${esc(st.stkErr)}</p>`;
   if (!st.stk.length) return head + `<div class="empty"><canvas class="orb big"></canvas>${st.stkLoading ? 'Loading…' : 'No material request is waiting.'}</div>`;
   return head + selBar('m', st.stk) + st.stk.map(stkCard).join('');
