@@ -28,8 +28,8 @@ const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
 const RECENT_LS = 'iba-phx-recent-v1';
-const THEME_LS = 'iba-phx-theme-v1'; // 'dark' (default) | 'light', per phone (p505)
-function theme() { try { return localStorage.getItem(THEME_LS) === 'light' ? 'light' : 'dark'; } catch (_) { return 'dark'; } }
+const THEME_LS = 'iba-phx-theme-v1'; // 'light' (default for all, p507) | 'dark', per phone
+function theme() { try { return localStorage.getItem(THEME_LS) === 'dark' ? 'dark' : 'light'; } catch (_) { return 'light'; } }
 function applyTheme() { if (root) root.classList.toggle('light', theme() === 'light'); }
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (v) => String(v == null ? '' : v).trim().toLowerCase().replace(/\s+/g, ' ');

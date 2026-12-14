@@ -1,3 +1,8 @@
+18.0.0 patch 507 - 14-Dec-2026
+1. New phone view (martin): Light screen is now the default for everyone. Anyone can still pick Dark in the initials menu; that choice stays on their phone.
+IRIS note: Phone view (new).
+Files: index.html, js/iba-phone-next.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 506 - 14-Dec-2026
 1. New phone view, Light screen (martin): the IRIS orb looked like a plain ball because its pale rings vanished on white. The orb now sits on a dark round lens so the full Jarvis rings show, same as the Dark screen.
 IRIS note: none (look only).
