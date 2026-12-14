@@ -1,3 +1,8 @@
+18.0.0 patch 503 - 14-Dec-2026
+1. Realistic AI Office: the Senior QS and four QS workstations place monitors, keyboards and mice on the upper desktop. Saved QS keyboard and mouse positions are fitted to the upper surface.
+IRIS note: furniture placement fix.
+Files: index.html, js/iba-office-boot.js, js/iba-office-real.js, PATCH.txt.
+
 18.0.0 patch 502 - 14-Dec-2026
 1. New phone view: tap LPO to open the matched PDF itself in a new browser tab. Uses an authorized folder or existing Microsoft 365 access. If the file cannot be resolved, show the reason in IBA.
 IRIS note: Phone view (new).

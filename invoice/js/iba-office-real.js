@@ -938,17 +938,21 @@ function waterCooler(xf) { xf.box(.32, 1.0, .32, M.robotWhite, 0, 0, 0, .02); xf
 let irwinDrawer = null, irwinPrinter = null;
 const SEATS = []; // {xf, who, pose}
 function workstationSurface(opts = {}) {
-  return { w: opts.w || (opts.exec ? 1.9 : 1.5), d: opts.exec ? .85 : .72, height: .765 };
+  const d = opts.exec ? .85 : .72;
+  // The oak top on the QS desk model ends near its center; the low return extends farther.
+  const top = opts.qsTop ? { back: -.49 * d, front: .025 * d } : null;
+  return { w: opts.w || (opts.exec ? 1.9 : 1.5), d, height: .765, top };
 }
 function workstation(xf, who, opts = {}) {
-  const exec = !!opts.exec, { w, d } = workstationSurface(opts);
+  const exec = !!opts.exec, { w, d, top } = workstationSurface(opts);
   const upstairs = LOFT && xf.world(0, 0, 0).y >= LMZ - .05;
   const deskModel = LOFT && (who === 'IRWIN' ? 'adjustable-desk' : who === 'Managing Director' ?
     'director-desk' : upstairs ? 'upstairs-desk' : 'downstairs-desk');
   desk(xf, w, d, exec, deskModel);
-  const front = xf.at(0, 0, d / 2 - .25);
+  const screenZ = top ? top.back + .11 : d / 2 - .35;
   const computer = () => {
-    monitor(front.at(opts.two ? -.3 : 0, 0, -.1), opts.k || 0, .56, who || '*'); if (opts.two) monitor(front.at(.32, 0, -.1, -.25), (opts.k || 0) + 1, .5, who || '*'); // p480: '*' = whoever sits at this desk (a new or spare desk)
+    monitor(xf.at(opts.two ? -.3 : 0, 0, screenZ), opts.k || 0, .56, who || '*');
+    if (opts.two) monitor(xf.at(.32, 0, screenZ, -.25), (opts.k || 0) + 1, .5, who || '*'); // '*' = whoever sits at a spare desk
   };
   const prop = (type, at, draw) => homePiece(type, draw, at);
   if (opts.customComputer) {
@@ -958,10 +962,10 @@ function workstation(xf, who, opts = {}) {
       try { buildIrwinComputer(xf, intoGroup(computer), true); } finally { homeMonitorStack.pop(); }
     });
   } else computer();
-  const keys = xf.at(0, 0, d / 2 - .08), mouse = keys.at(.3, 0, 0);
+  const keys = xf.at(0, 0, top ? top.front - .10 : d / 2 - .08), mouse = keys.at(.3, 0, 0);
   prop('deskKeys', keys, () => keys.box(.42, .018, .14, M.blackPlastic, 0, .765, 0, .004));
   prop('deskMouse', mouse, () => mouse.box(.07, .02, .1, M.blackPlastic, 0, .765, 0, .01));
-  const paperSpot = xf.at(-w / 2 + .3, 0, .05);
+  const paperSpot = xf.at(-w / 2 + .3, 0, top ? (top.back + top.front) / 2 : .05);
   prop('deskPapers', paperSpot, () => papers(paperSpot, 3));
   if (opts.lamp) prop('deskLight', xf, () => deskLamp(xf, w / 2 - .18, -d / 2 + .18));
   if (opts.plant) smallPlant(xf.at(-w / 2 + .15, 0, -d / 2 + .15));
@@ -2341,10 +2345,10 @@ function furnishLoft() {
   homePieceTag = '@qs';
   // p469 (martin): the Lounge is now the QS room: Senior QS desk by the window (2 screens, lamp, 2 visitor chairs),
   // 4 QS desks in a pod (2 facing 2, like Accounts) with a glass screen, a plans shelf and a plant
-  workstation(X(-12.5, 8.6, 0), 'Senior QS', { exec: true, lamp: true, two: true, w: 1.8 });
+  workstation(X(-12.5, 8.6, 0), 'Senior QS', { exec: true, lamp: true, two: true, w: 1.8, qsTop: true });
   for (const x of [-13.05, -11.95]) { const v = X(x, 7.65, 0); guestChair(v, M.fabricBlue); loftObstacle(v, .52, .53); }
-  workstation(X(-13.3, 5.2, PI), 'QS 1', { w: 1.4 }); workstation(X(-11.6, 5.2, PI), 'QS 2', { w: 1.4, k: 1 });
-  workstation(X(-13.3, 6.0, 0), 'QS 3', { w: 1.4, k: 2 }); workstation(X(-11.6, 6.0, 0), 'QS 4', { w: 1.4 });
+  workstation(X(-13.3, 5.2, PI), 'QS 1', { w: 1.4, qsTop: true }); workstation(X(-11.6, 5.2, PI), 'QS 2', { w: 1.4, k: 1, qsTop: true });
+  workstation(X(-13.3, 6.0, 0), 'QS 3', { w: 1.4, k: 2, qsTop: true }); workstation(X(-11.6, 6.0, 0), 'QS 4', { w: 1.4, qsTop: true });
   deskScreen(X(-12.45, 5.6), 3.1); shelf(X(-14.75, 5.6, PI / 2), 1.6, 2.0, .38);
   { const pl = X(-10.55, 9.45); plant(pl, 1.3, M.potWhite); loftObstacle(pl, .5, .5); }
   homePieceTag = '';
@@ -3313,9 +3317,23 @@ function constrainDeskAccessory(piece) {
   if (support.surfaceFrame) matrix.multiply(support.surfaceFrame);
   const local = new THREE.Vector3(item.x, 0, item.z).applyMatrix4(matrix.clone().invert());
   const margin = piece.margin ?? DESK_ACCESSORIES[item.type]?.margin ?? ORIGINAL_DESK_PROPS[item.type] ?? .1;
-  const { w, d } = support.surface;
+  const { w, d, top } = support.surface;
+  let depthMargin = margin;
+  if (top && item.type === 'deskKeys') {
+    const angle = (item.r || 0) - (support.item.r || 0);
+    depthMargin = .07 * Math.abs(Math.cos(angle)) + .21 * Math.abs(Math.sin(angle)) + .01;
+  }
+  const back = top?.back ?? -d / 2, front = top?.front ?? d / 2;
+  if (top && depthMargin > (front - back) / 2) {
+    if (item.type === 'deskKeys') {
+      item.r = support.item.r || 0;
+      depthMargin = .08;
+    } else {
+      depthMargin = (front - back) / 2;
+    }
+  }
   local.x = THREE.MathUtils.clamp(local.x, -w / 2 + margin, w / 2 - margin);
-  local.z = THREE.MathUtils.clamp(local.z, -d / 2 + margin, d / 2 - margin);
+  local.z = THREE.MathUtils.clamp(local.z, back + depthMargin, front - depthMargin);
   local.applyMatrix4(matrix);
   item.x = local.x; item.z = local.z;
 }
@@ -3371,6 +3389,19 @@ function homeApplyLayout0(list, zone) {
       if (want.has(prop.item.id) || (entry.deskParts === 1 && !['deskKeys', 'deskMouse'].includes(prop.item.type))) continue;
       const point = new THREE.Vector3(prop.home.x, 0, prop.home.z).applyMatrix4(desk.group.matrix);
       Object.assign(prop.item, { x: point.x, z: point.z, r: desk.item.r, gone: desk.item.gone });
+      homePiecePlace(prop);
+    }
+  }
+  // Repair original QS peripherals saved on the lower return or outside a moved desk.
+  for (const desk of homePieces.values()) {
+    if (desk.item.zone !== zone || desk.item.gone || !desk.surface?.top) continue;
+    for (const prop of desk.deskParts) {
+      if (prop.item.gone || !['deskKeys', 'deskMouse'].includes(prop.item.type)) continue;
+      if (!want.has(prop.item.id) && want.get(desk.item.id)?.deskParts >= 2) {
+        const point = new THREE.Vector3(prop.home.x, 0, prop.home.z).applyMatrix4(desk.group.matrix);
+        Object.assign(prop.item, { x: point.x, z: point.z, r: desk.item.r });
+      }
+      constrainDeskAccessory(prop);
       homePiecePlace(prop);
     }
   }
