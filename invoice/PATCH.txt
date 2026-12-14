@@ -1,3 +1,10 @@
+18.0.0 patch 476 - 14-Dec-2026
+1. Scan bots INV + SRV (martin): scans you made BEFORE pressing Start now count. Before, the print helper ignored every Scan_N.pdf already in 03 - INV / 05 - SRV at Start, so a batch could wait forever (13-Dec). The folder is empty between batches, so whatever is there counts; a wrong count still moves nothing and alerts.
+2. If the print helper restarts and forgets a running batch, the app starts it again once with the same list (no more Cancel, move scans out, Start, put back). If those scans were already moved, it just says so.
+   Needs the new print helper files (iba-scan-batch.ps1 + iba-print-helper.ps1, helper version 18.0.0-p476) in D:\IBA OFFICE\print-helper and a helper restart.
+IRIS note: PDF folders and naming (scans before Start count).
+Files: index.html, js/iba-scan-batches.js, js/iba-iris-brain.js, PATCH.txt (+ print-helper on the PC).
+
 18.0.0 patch 475 - 13-Dec-2026
 1. AI Office New invoice entry (martin): patch 474 undone. A nil entry stays Under Review and shows in My invoice tasks > Other Open Invoices; press Space there to send it to In Process when you decide.
 IRIS note: AI Office (New invoice entry: nil stays Under Review).

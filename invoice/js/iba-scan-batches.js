@@ -20,6 +20,11 @@
     if (new Set(rows.map((row) => row.name.toLowerCase())).size !== rows.length) throw new Error('The list has duplicate PDF names. Review it before scanning.');
     return rows;
   }
+  // p449 SRV OCR match details (any order) unless the batch is set to list order (p450)
+  function arm(kind, state) {
+    const match = state.mode !== 'order' && state.rows.every((row) => row.match) ? state.rows.map((row) => row.match) : undefined;
+    return request(kind, 'start', { names: state.rows.map((row) => row.name), match });
+  }
   async function start(kind, workflow) {
     if (!primary()) throw new Error('Start scan batches on the primary office PC.');
     if (starting.has(kind)) throw new Error('This scan batch is already starting.');
@@ -29,8 +34,7 @@
     starting.add(kind);
     try {
       // p449: SRV OCR naming (any order); p450 (martin): unless this batch is set to name by list order
-      const match = state.mode !== 'order' && state.rows.every((row) => row.match) ? state.rows.map((row) => row.match) : undefined;
-      const reply = await request(kind, 'start', { names: state.rows.map((row) => row.name), match });
+      const reply = await arm(kind, state);
       state.id = reply.id; save(kind, state);
       if (workflow.started) {
         try { await workflow.started(); }
@@ -74,9 +78,22 @@
       }
       if (current?.kind === kind) current.status.textContent = result.error || (result.state === 'complete' ? `${result.count} PDFs moved to OneDrive.` : `${result.count} of ${result.expected} PDFs detected.`);
       if (current?.kind === kind && result.state !== 'waiting') current.actions.replaceChildren();
-    } catch (error) {
-      if (current?.kind === kind) current.status.textContent = error.message;
-      if (error.message.includes('no longer active')) {
+    } catch (err) {
+      let error = err;
+      // p476 (martin): the helper forgot the batch (helper restarted, or 8 h passed): start it again once with the
+      // same list. Scans already in the scan folder count (helper p476). Already moved = 'destination exists' = stop.
+      if (error.message.includes('no longer active') && !state.rearmed && get(kind)?.id === state.id) {
+        try {
+          const reply = await arm(kind, state);
+          state.id = reply.id; state.rearmed = true; save(kind, state);
+          if (current?.kind === kind) current.status.textContent = 'The print helper had lost this batch, so it was started again with the same list.';
+          return;
+        } catch (again) {
+          error = again;
+          if (error.message.includes('destination file already exists')) error = new Error('The print helper restarted, but these scans were already renamed and moved to OneDrive (' + error.message.split(': ').pop() + ' is there). Nothing else to do.');
+        }
+      }
+      if (error.message.includes('no longer active') || error.message.includes('already renamed and moved')) {
         save(kind, null);
         publishStatus(kind, null);
         if (current?.kind === kind) current.actions.replaceChildren();
@@ -149,7 +166,7 @@
           try { state = await start(kind, workflow); }
           catch (error) { if (!get(kind)?.id) { save(kind, null); state = null; } throw error; }
           render();
-          ui.status.textContent = `Waiting for ${state.rows.length} scans in 03 - INV. Scan or paste them in this order.`;
+          ui.status.textContent = `Waiting for ${state.rows.length} scans in 03 - INV. Scan or paste them in this order (scans already there count too).`;
           void poll(kind);
         });
         ui.actions.lastElementChild.classList.add('iba-off-save');
@@ -159,7 +176,7 @@
           save(kind, saved); state = saved;
           publishStatus(kind, { state: 'saved', expected: plan.length });
           if (kind === 'srv') { dialog.close(); workflow.saved?.(); return; }
-          render(); ui.status.textContent = `${plan.length} PDFs expected. Press Start before scanning.`;
+          render(); ui.status.textContent = `${plan.length} PDFs expected. Press Start. Scans already in the folder count too.`;
         });
         ui.actions.lastElementChild.classList.add('iba-off-save');
       }
