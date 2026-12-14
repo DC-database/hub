@@ -217,5 +217,5 @@ function pillClick(e) {
 }
 // follow the signed-in person (sign in / out / switch user)
 setInterval(() => { const n = me(); if (n === who) return; if (who) stop(); if (n && cdb()) start(n); }, 3000);
-window.ibaAsks = { send, sentList, list: () => list.slice(), _show: showCard };
+window.ibaAsks = { send, sentList, list: () => list.slice(), answer, _show: showCard }; // p489: answer for the new phone view Tasks
 })();

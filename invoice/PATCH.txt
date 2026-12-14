@@ -1,3 +1,13 @@
+18.0.0 patch 489 - 14-Dec-2026
+1. New phone view (martin approved the sample, beta): on a phone the app opens as IBA Information. Plain dark screen with the IRIS orb (no background photo), Invoice | Material switch and 4 tabs: Home, Approve, Folders, Tasks.
+   - Approve (Invoice): invoices sent to you For Approval (CEO Approval stays off the phone), Urgent | Normal tabs, tick / Select all / one Approve with the count and QAR total, Reject one by one with a note. Same approval routine as the desktop (ESN per invoice).
+   - Approve (Material): COO only (or the COO's vacation stand-in), approve qty, tick / Select all, Reject with a note.
+   - Folders: invoice search in IBA Information folders (department > PO > invoices with INV / SRV / LPO); material transfers in step folders with stock per site.
+   - Tasks: Remind / Do this now requests, questions (Reply), your active tasks. SRV Done, Send items and usage confirm stay on the desktop (shown with a note); Confirm received opens the receive screen.
+   - Settings > Phone view (Super Admin): Old view for everyone (default) / New view for me only (beta) / New view for everyone. The old phone view is unchanged.
+IRIS note: Phone view (new).
+Files: index.html, js/iba-phone-next.js (new), js/iba-phone.js, js/iba-asks.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 488 - 14-Dec-2026
 1. AI Office on phones and tablets (martin): only the Super Admin gets the AI Office on mobile. People ticked in Skill access "IBA Office (guest)" keep it on a PC, but on a phone or tablet the AI Office Beta tile, F8, the My Desk card and the office itself are hidden for them.
 IRIS note: Office for other users (mobile = Super Admin only).

@@ -15,7 +15,7 @@
 (function () {
     'use strict';
 
-    const VERSION = '15.0.0-p9';
+    const VERSION = '18.0.0-p489';
     const STALE_MS = 60 * 1000;
 
     const state = {
@@ -395,6 +395,13 @@
         if (state.on) return;
         if (!isPhone() || !myName()) return;
         state.on = true;
+        // 18.0.0 patch 489: new phone view (IBA Information) when Settings > Phone view turns it on (js/iba-phone-next.js)
+        const next = window.ibaPhoneNext;
+        if (next) {
+            try { await next.ready(); } catch (_) {}
+            if (!state.on) return;
+            if (next.wanted()) { document.body.classList.add('iba-phone'); next.enter(); return; }
+        }
         build();
         document.body.classList.add('iba-phone');
         paintPhoneBg();
@@ -421,6 +428,7 @@
         if (!state.on) return;
         state.on = false;
         document.body.classList.remove('iba-phone');
+        try { if (window.ibaPhoneNext) window.ibaPhoneNext.leave(); } catch (_) {}
     }
 
     function openMessages() {
@@ -707,6 +715,18 @@
         return isMeOrDelegated(e.approver) || isMeOrDelegated(e.attention);
     }
 
+    // 18.0.0 patch 489: shared with the new phone view (COO material approvals)
+    async function fetchInventoryApprovals(force) {
+        if (typeof ensureAllEntriesFetched === 'function') {
+            await ensureAllEntriesFetched(!!force, { mode: 'inventory' });
+        }
+        let src = [];
+        try { if (typeof inventorySystemEntries !== 'undefined' && Array.isArray(inventorySystemEntries)) src = inventorySystemEntries; } catch (_) {}
+        if (!src.length) { try { if (typeof allSystemEntries !== 'undefined' && Array.isArray(allSystemEntries)) src = allSystemEntries; } catch (_) {} }
+        return src.filter(isMyInventoryApproval)
+            .sort((a, b) => (Number(b.timestamp || 0) - Number(a.timestamp || 0)));
+    }
+
     async function loadInventory(force) {
         if (state.stk.loading) return;
         if (!mayApproveInventory()) { state.stk.list = []; return; }
@@ -715,14 +735,7 @@
         state.stk.error = '';
         if (state.side === 'inventory' && state.tab === 'approve') renderInventoryApprove();
         try {
-            if (typeof ensureAllEntriesFetched === 'function') {
-                await ensureAllEntriesFetched(!!force && state.stk.loadedAt > 0, { mode: 'inventory' });
-            }
-            let src = [];
-            try { if (typeof inventorySystemEntries !== 'undefined' && Array.isArray(inventorySystemEntries)) src = inventorySystemEntries; } catch (_) {}
-            if (!src.length) { try { if (typeof allSystemEntries !== 'undefined' && Array.isArray(allSystemEntries)) src = allSystemEntries; } catch (_) {} }
-            state.stk.list = src.filter(isMyInventoryApproval)
-                .sort((a, b) => (Number(b.timestamp || 0) - Number(a.timestamp || 0)));
+            state.stk.list = await fetchInventoryApprovals(!!force && state.stk.loadedAt > 0);
             state.stk.loadedAt = Date.now();
         } catch (e) {
             console.warn('[phone] inventory approvals', e);
@@ -1122,6 +1135,10 @@
         isOn: () => state.on,
         approvals: () => ({ list: state.inv.list.slice(), qs: state.qs.slice(), loading: state.inv.loading, urgent: state.inv.list.filter((t) => A() && A().isUrgent(t)).length }),
         inventoryWaiting: () => state.stk.list.length,
+        // 18.0.0 patch 489: used by the new phone view (js/iba-phone-next.js)
+        inventoryApprovals: (force) => fetchInventoryApprovals(force),
+        transfer: { run: runTransfer, requestedQty: requestedQty },
+        goApprove: goApprove,
         openMessages,
         state: () => ({ side: state.side, tab: state.tab, invoices: state.inv.list.length, inventory: state.stk.list.length })
     };

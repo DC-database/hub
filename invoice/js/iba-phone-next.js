@@ -1,0 +1,884 @@
+/* ==========================================================================
+   js/iba-phone-next.js — 18.0.0 patch 489 (martin approved the phone sample, 14-Dec-2026)
+   New phone view = IBA Information as the phone app. Plain dark screen, no background photo.
+   Header: IRIS orb · IBA Information · your position · initials (menu: Refresh, Sounds, Old view, Logout).
+   Invoice | Material switch, 4 tabs: Home · Approve · Folders · Tasks.
+     Invoice Approve : invoices sent to you For Approval (CEO Approval stays off the phone), Urgent | Normal,
+                       tick / Select all / one Approve; Reject one by one with a note. Same routine as the
+                       desktop (js/iba-approvals.js decide(): ESN, slots, vacation stand-ins).
+     Material Approve: COO only (or the COO's vacation stand-in). Same transfer engine as before
+                       (window.ibaPhone.transfer.run -> handleTransferAction), tick / Select all.
+     Folders         : invoice search = window.ibaTrack.search (your sites only, reads one PO at a time),
+                       laid out as IBA Information department folders -> PO -> invoices + INV / SRV / LPO.
+                       Material search = transfers (window.ibaOfficeMaterialSearch) in step folders + stock per
+                       site from the stock copy already on the phone.
+     Tasks           : Remind / Do this now requests (js/iba-asks.js), typed-status questions (Reply), your
+                       Active task / Active job (window.ibaLiveCounts, memory only). SRV Done, Send items and
+                       usage confirm are shown with "do it on your desktop"; Confirm received opens the
+                       existing receive screen (js/iba-1705-receive.js).
+   Switch: Settings > Phone view (Super Admin). system_settings/phone_view_v1 = 'beta' (Super Admin only)
+           or 'all' (everyone); empty = old phone view for everyone. Cached in localStorage for a fast start.
+   js/iba-phone.js calls ibaPhoneNext.enter() instead of building the old phone screen when wanted().
+   ========================================================================== */
+(function () {
+'use strict';
+if (window.ibaPhoneNext) return;
+const VERSION = '18.0.0-p489';
+const PATH = 'system_settings/phone_view_v1';
+const LS = 'iba-phone-view-v1';
+const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
+const RECENT_LS = 'iba-phx-recent-v1';
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = (v) => String(v == null ? '' : v).trim().toLowerCase().replace(/\s+/g, ' ');
+const num = (v) => { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) ? n : 0; };
+const fmtQ = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function day(v) { // DD-MMM-YY
+  if (!v) return '';
+  const d = new Date(typeof v === 'number' ? v : (/^\d+$/.test(String(v)) ? Number(v) : String(v)));
+  return isNaN(d) ? String(v) : String(d.getDate()).padStart(2, '0') + '-' + MON[d.getMonth()] + '-' + String(d.getFullYear()).slice(2);
+}
+function ampm(t) { const d = new Date(Number(t) || Date.now()); const h = d.getHours(); return (h % 12 || 12) + ':' + String(d.getMinutes()).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM'); }
+function when(t) { if (!t) return ''; const d = new Date(Number(t)); return d.toDateString() === new Date().toDateString() ? ampm(t) : day(t); }
+
+function me() { try { return (typeof currentApprover !== 'undefined' && currentApprover) ? currentApprover : (window.currentApprover || null); } catch (_) { return window.currentApprover || null; } }
+function myName() { const u = me(); return String((u && u.Name) || '').trim(); }
+function superName() { try { if (typeof SUPER_ADMIN_NAME !== 'undefined' && SUPER_ADMIN_NAME) return String(SUPER_ADMIN_NAME); } catch (_) {} return 'Irwin'; }
+function isSuper() { return !!myName() && norm(myName()) === norm(superName()); }
+function mainDb() { try { return (typeof db !== 'undefined' && db && db.ref) ? db : null; } catch (_) { return null; } }
+const A = () => window.ibaApprovals || null;
+const P = () => window.ibaPhone || null;
+const $ = (s, r) => (r || document).querySelector(s);
+
+// ---------------------------------------------------------------- the switch
+function cachedMode() { try { return localStorage.getItem(LS) || ''; } catch (_) { return ''; } }
+function localOff() { try { return sessionStorage.getItem(OFF_LS) === '1'; } catch (_) { return false; } }
+function wanted() {
+  const m = cachedMode();
+  if (isSuper() && localOff()) return false;
+  return m === 'all' || (m === 'beta' && isSuper());
+}
+async function ready(ms) { // read the switch once (a few bytes); the cached value is used if Firebase is slow
+  const d = mainDb(); if (!d) return cachedMode();
+  try {
+    const v = await Promise.race([d.ref(PATH).once('value').then((s) => s.val()), new Promise((ok) => setTimeout(() => ok(undefined), ms || 2500))]);
+    if (v !== undefined) { try { localStorage.setItem(LS, v === 'beta' || v === 'all' ? v : ''); } catch (_) {} }
+  } catch (_) {}
+  return cachedMode();
+}
+
+// ---------------------------------------------------------------- who may do what
+function approversData() { try { return typeof getCachedApproversData === 'function' ? (getCachedApproversData() || {}) : {}; } catch (_) { return {}; } }
+const COO_RX = /\b(coo|chief operating officer|chief operations officer)\b/i;
+function isCoo() {
+  const u = me() || {};
+  if (COO_RX.test(String(u.Position || ''))) return true;
+  // vacation stand-in for the COO
+  let names = [];
+  try { names = A() ? A().myNames() : []; } catch (_) {}
+  const covered = names.map(norm).filter((n) => n && n !== norm(u.Name));
+  if (!covered.length) return false;
+  return Object.values(approversData()).some((a) => a && covered.includes(norm(a.Name)) && COO_RX.test(String(a.Position || '')));
+}
+function canMat() { return isCoo(); }
+function canInv() { const u = me() || {}; return st.inv.length > 0 || st.invSeen || norm(u.Role) === 'admin' || isSuper(); }
+
+// ---------------------------------------------------------------- state
+const st = {
+  on: false, side: 'inv', view: 'home',
+  inv: [], qs: [], invLoading: false, invErr: '', invSeen: false,
+  stk: [], stkLoading: false, stkErr: '',
+  sel: new Set(), urg: '',
+  q: '', track: null, tracking: false, fold: null, po: null,
+  mq: '', mres: null, msearching: false, mfold: null, stockOpen: false
+};
+
+// ---------------------------------------------------------------- styles
+const STYLE = `
+body.iba-phx #iba-phone,body.iba-phx #iba-ask-pill{display:none!important}
+#iba-phx{position:fixed;inset:0;z-index:2000;display:none;flex-direction:column;background:linear-gradient(180deg,#0b1a24 0,#071119 55%,#060d14);color:#EAF4F7;font:15px/1.5 Inter,"Segoe UI",Arial,sans-serif;-webkit-text-size-adjust:100%;padding-top:env(safe-area-inset-top,0px)}
+body.iba-phx #iba-phx{display:flex}
+#iba-phx *{box-sizing:border-box;min-width:0;-webkit-text-fill-color:currentColor}
+#iba-phx button{all:unset;box-sizing:border-box;cursor:pointer;font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+#iba-phx button:focus-visible,#iba-phx input:focus-visible,#iba-phx textarea:focus-visible{outline:2px solid #3FB8C8;outline-offset:2px}
+#iba-phx input,#iba-phx textarea{font:inherit;color:#EAF4F7;margin:0;box-shadow:none}
+#iba-phx h2,#iba-phx h3,#iba-phx h4,#iba-phx p{margin:0;color:inherit}
+#iba-phx .top{display:flex;align-items:center;gap:11px;padding:12px 18px 8px}
+#iba-phx .top b{display:block;font:700 17px "Space Grotesk",Inter,sans-serif}
+#iba-phx .top small{color:#8C9AAA;font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#iba-phx .av{margin-left:auto;width:36px;height:36px;border-radius:50%;background:#1a2a36;border:1px solid rgba(255,255,255,.09);display:grid;place-items:center;font-weight:700;font-size:13px;color:#3FB8C8;flex:none}
+#iba-phx .orb{width:40px;height:40px;flex:none;border-radius:50%;position:relative;background:radial-gradient(circle at 38% 35%,#bff3fa 0,#3FB8C8 30%,#0d4651 70%,#06222a);box-shadow:0 0 18px rgba(63,184,200,.55)}
+#iba-phx .orb::before,#iba-phx .orb::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:1px solid rgba(63,184,200,.45);border-left-color:transparent;border-bottom-color:transparent;animation:phxSpin 6s linear infinite}
+#iba-phx .orb::after{inset:-9px;border-color:rgba(247,165,49,.35);border-right-color:transparent;border-top-color:transparent;animation-duration:9s;animation-direction:reverse}
+#iba-phx .orb.big{width:74px;height:74px}
+#iba-phx .orb.think::before{animation-duration:1.2s}
+@keyframes phxSpin{to{transform:rotate(360deg)}}
+#iba-phx .side{display:flex;margin:0 16px 6px;background:#0d1820;border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:3px}
+#iba-phx .side button{flex:1;text-align:center;padding:7px;border-radius:9px;font-size:13px;font-weight:700;color:#8C9AAA;min-height:36px;line-height:22px}
+#iba-phx .side button[aria-pressed=true]{background:#1d2e3a;color:#3FB8C8}
+#iba-phx .body{flex:1;overflow-y:auto;padding:4px 16px 18px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#iba-phx .body::-webkit-scrollbar{display:none}
+#iba-phx .view{animation:phxIn .22s ease-out}
+@keyframes phxIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#iba-phx .ask{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.35);border:1px solid rgba(63,184,200,.35);border-radius:16px;padding:6px 6px 6px 14px;margin:6px 0 16px}
+#iba-phx .ask input{flex:1;background:none;border:0;font:500 16px Inter,sans-serif;outline:none;padding:8px 0;width:auto}
+#iba-phx .ask input::placeholder{color:#6f8090;-webkit-text-fill-color:#6f8090}
+#iba-phx .ask button{background:#3FB8C8;color:#06151a;font-weight:800;border-radius:11px;padding:0 14px;height:40px;line-height:40px}
+#iba-phx .chips{display:flex;gap:6px;flex-wrap:wrap;margin:-8px 0 16px}
+#iba-phx .chips button{background:#0f1c26;border:1px solid rgba(255,255,255,.09);border-radius:999px;padding:6px 11px;font-size:13px;color:#cfe3ea}
+#iba-phx .hello{display:flex;gap:14px;align-items:center;margin:4px 0 14px}
+#iba-phx .hello h2{font:700 22px/1.15 "Space Grotesk",Inter,sans-serif}
+#iba-phx .hello p{margin:2px 0 0;color:#8C9AAA;font-size:13px}
+#iba-phx .sec{display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 8px;gap:8px}
+#iba-phx .sec h3{font-size:13px;font-weight:700;color:#b9c8d3}
+#iba-phx .sec button{color:#3FB8C8;font-size:13px;font-weight:600;padding:4px}
+#iba-phx .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#iba-phx .tile{background:#111c27;border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:12px 10px;text-align:left;min-height:92px;display:flex;flex-direction:column;justify-content:space-between}
+#iba-phx .tile .n{font:700 26px/1 "Space Grotesk",Inter,sans-serif}
+#iba-phx .tile .n.o{color:#F7A531}#iba-phx .tile .n.t{color:#3FB8C8}
+#iba-phx .tile small{color:#8C9AAA;font-size:12px;line-height:1.25}
+#iba-phx .tile.off{opacity:.45}
+#iba-phx .row{display:flex;gap:12px;align-items:center;background:#111c27;border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:11px 12px;margin-bottom:8px;width:100%;text-align:left}
+#iba-phx .ic{width:36px;height:36px;border-radius:11px;background:#0b2a31;display:grid;place-items:center;flex:none;color:#3FB8C8;font-weight:800;font-size:12px}
+#iba-phx .ic.o{background:#2c210e;color:#F7A531}
+#iba-phx .row .m{flex:1}
+#iba-phx .row .m b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#iba-phx .row .m small{color:#8C9AAA;font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#iba-phx .row .r{text-align:right;font-size:12px;color:#8C9AAA;white-space:nowrap}
+#iba-phx .row .r b{display:block;color:#EAF4F7;font-size:14px}
+#iba-phx .seg{display:flex;background:#0d1820;border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:3px;margin:4px 0 12px}
+#iba-phx .seg button{flex:1;text-align:center;padding:8px;border-radius:9px;font-size:13px;font-weight:700;color:#8C9AAA;min-height:38px;line-height:22px}
+#iba-phx .seg button[aria-pressed=true]{background:#1d2e3a;color:#EAF4F7}
+#iba-phx .seg button.u[aria-pressed=true]{color:#F7A531}
+#iba-phx .seg em{font-style:normal;color:#F7A531;margin-left:4px}
+#iba-phx .seg em.t{color:#3FB8C8}
+#iba-phx .ac{background:#111c27;border:1px solid rgba(255,255,255,.09);border-radius:18px;padding:14px;margin-bottom:10px;transition:transform .25s,opacity .25s}
+#iba-phx .ac.gone{transform:translateX(40px);opacity:0}
+#iba-phx .ac.sel{border-color:rgba(63,184,200,.6)}
+#iba-phx .ac .h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+#iba-phx .ac .amt{font:700 24px/1.05 "Space Grotesk",Inter,sans-serif;white-space:nowrap}
+#iba-phx .ac .amt small{font:600 12px Inter,sans-serif;color:#8C9AAA;margin-left:4px}
+#iba-phx .tag{font-size:11px;font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap;border:1px solid rgba(255,255,255,.14);color:#cfe3ea}
+#iba-phx .tag.u{color:#F7A531;border-color:rgba(247,165,49,.5)}
+#iba-phx .tag.t{color:#3FB8C8;border-color:rgba(63,184,200,.5)}
+#iba-phx .ac h4{margin:6px 0 2px;font-size:15px;font-weight:700}
+#iba-phx .muted{color:#8C9AAA;font-size:12px}
+#iba-phx .meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0 12px}
+#iba-phx .meta.two{grid-template-columns:1fr 1fr}
+#iba-phx .meta div,#iba-phx .meta label{background:#0c161f;border-radius:10px;padding:7px 8px;display:block}
+#iba-phx .meta small{display:block;color:#8C9AAA;font-size:11px}
+#iba-phx .meta b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+#iba-phx .meta input{background:none;border:0;padding:0;font:600 13px Inter,sans-serif;width:100%;outline:none}
+#iba-phx .meta input.bad{color:#E5675C}
+#iba-phx .note{font-size:13px;color:#c5d3dc;background:#0c161f;border-radius:10px;padding:8px 10px;margin:-4px 0 12px;white-space:pre-wrap}
+#iba-phx .btns{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.3fr);gap:8px}
+#iba-phx .btns.b2{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+#iba-phx .btns.b1{grid-template-columns:minmax(0,1fr)}
+#iba-phx .btn{border-radius:12px;min-height:44px;line-height:42px;padding:0 14px;font-weight:700;font-size:14px;border:1px solid rgba(255,255,255,.09);background:#152230;text-align:center;white-space:nowrap}
+#iba-phx .btn.pdf{color:#3FB8C8}
+#iba-phx .btn.rej{color:#E5675C;border-color:rgba(229,103,92,.4);background:none}
+#iba-phx .btn.ok{background:#3FB8C8;border-color:#3FB8C8;color:#06151a}
+#iba-phx .btn.or{background:#F7A531;border-color:#F7A531;color:#1e1405}
+#iba-phx .btn:disabled,#iba-phx .btn[disabled]{opacity:.4;cursor:default}
+#iba-phx .tick{width:26px;height:26px;border-radius:50%;border:2px solid #3a4b58;flex:none;display:grid;place-items:center;padding:0;margin-right:10px}
+#iba-phx .tick[aria-pressed=true]{background:#3FB8C8;border-color:#3FB8C8}
+#iba-phx .tick[aria-pressed=true]::after{content:"";width:10px;height:6px;border:solid #06151a;border-width:0 0 2.5px 2.5px;transform:rotate(-45deg) translate(1px,-1px)}
+#iba-phx .selbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;background:#0a151d;border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:6px 6px 6px 10px;margin-bottom:10px}
+#iba-phx .selbar .all{display:flex;align-items:center;font-size:13px;font-weight:600;color:#cfe3ea;min-height:40px}
+#iba-phx .selbar .all .tick{width:22px;height:22px;margin-right:8px}
+#iba-phx .selbar .go{margin-left:auto;min-height:40px;line-height:38px}
+#iba-phx .trk{display:flex;align-items:center;gap:8px;margin:10px 0}
+#iba-phx .trk .e{flex:1}#iba-phx .trk .e small{display:block;color:#8C9AAA;font-size:11px}#iba-phx .trk .e b{font-size:13px}
+#iba-phx .trk .e:last-child{text-align:right}
+#iba-phx .trk .ln{flex:1.2;height:2px;background:repeating-linear-gradient(90deg,#3FB8C8 0 6px,transparent 6px 11px);position:relative}
+#iba-phx .trk .ln::after{content:"";position:absolute;right:-2px;top:-4px;width:10px;height:10px;border-radius:50%;background:#F7A531}
+#iba-phx .steps{display:flex;gap:4px;margin:8px 0 2px}
+#iba-phx .steps i{flex:1;height:4px;border-radius:3px;background:#22313d}
+#iba-phx .steps i.on{background:#3FB8C8}#iba-phx .steps i.now{background:#F7A531}
+#iba-phx .folds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 10px;margin-top:14px}
+#iba-phx .fold{position:relative;text-align:left;padding:22px 12px 12px;border-radius:4px 14px 14px 14px;background:var(--c);color:#16202a;min-height:96px;box-shadow:0 10px 24px rgba(0,0,0,.35);display:block}
+#iba-phx .fold::before{content:"";position:absolute;left:0;top:-9px;width:46%;height:12px;border-radius:8px 10px 0 0;background:var(--c);filter:brightness(.88)}
+#iba-phx .fold b{display:block;font-size:15px;color:#16202a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:26px}
+#iba-phx .fold small{font-size:12px;opacity:.75;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#iba-phx .fold .n{position:absolute;right:10px;top:8px;font:700 20px "Space Grotesk",Inter,sans-serif}
+#iba-phx .back{color:#3FB8C8;font-weight:700;padding:6px 0;margin-bottom:6px;display:inline-block}
+#iba-phx .posum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 12px}
+#iba-phx .posum div{background:#111c27;border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:8px}
+#iba-phx .posum small{display:block;color:#8C9AAA;font-size:11px}#iba-phx .posum b{font-size:13px}
+#iba-phx .docs{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+#iba-phx .docs button{background:#0c161f;border:1px solid rgba(255,255,255,.09);border-radius:9px;padding:6px 10px;font-size:12px;font-weight:700;color:#3FB8C8;min-height:34px;line-height:20px}
+#iba-phx .docs button.rm{color:#F7A531}
+#iba-phx .docs button:disabled{opacity:.35;cursor:default}
+#iba-phx .tk{background:#111c27;border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+#iba-phx .tk .h{display:flex;justify-content:space-between;gap:8px;align-items:center}
+#iba-phx .tk .h b{font-size:14px}
+#iba-phx .tk p{margin:4px 0 10px;color:#c5d3dc;font-size:13px}
+#iba-phx .desk{display:flex;gap:10px;align-items:center;font-size:12.5px;color:#8C9AAA;background:#0c161f;border:1px dashed rgba(255,255,255,.14);border-radius:10px;padding:8px 10px}
+#iba-phx .desk svg{flex:none}
+#iba-phx .desk.done{border-style:solid;color:#5CC98A}
+#iba-phx .stock{background:#111c27;border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:12px 14px;margin-bottom:12px}
+#iba-phx .stock .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+#iba-phx .stock .h b{font-size:15px}#iba-phx .stock .h small{color:#8C9AAA;font-size:12px;white-space:nowrap}
+#iba-phx .bar{display:grid;grid-template-columns:84px minmax(0,1fr) 74px;gap:8px;align-items:center;font-size:12px;margin-top:8px;color:#c5d3dc}
+#iba-phx .bar span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#iba-phx .bar i{display:block;height:8px;border-radius:5px;background:#0c161f;overflow:hidden}
+#iba-phx .bar i s{display:block;height:100%;background:#3FB8C8;border-radius:5px}
+#iba-phx .bar span:last-child{text-align:right;font-weight:600;color:#EAF4F7}
+#iba-phx .empty{text-align:center;color:#8C9AAA;padding:36px 10px}
+#iba-phx .empty .orb{margin:0 auto 14px}
+#iba-phx .msg{color:#8C9AAA;font-size:13px;margin:6px 0 10px}
+#iba-phx .msg.bad{color:#E5675C}
+#iba-phx .nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:8px 10px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid rgba(255,255,255,.09);background:rgba(6,12,18,.96)}
+#iba-phx .nav button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;color:#71818f;min-height:48px;position:relative;text-align:center}
+#iba-phx .nav button[hidden]{display:none}
+#iba-phx .nav button svg{width:22px;height:22px}
+#iba-phx .nav button[aria-current=page]{color:#3FB8C8}
+#iba-phx .nav .bd{position:absolute;top:0;left:calc(50% + 6px);background:#F7A531;color:#1e1405;font-size:10px;font-weight:800;border-radius:999px;padding:0 5px;line-height:16px}
+#iba-phx .nav .bd:empty{display:none}
+#iba-phx .dim{position:absolute;inset:0;background:rgba(0,0,0,.32);display:flex;align-items:flex-end;z-index:5}
+#iba-phx .dim[hidden]{display:none}
+#iba-phx .sheet{width:100%;max-height:88%;overflow:auto;background:#101d28;border-top:1px solid rgba(63,184,200,.35);border-radius:22px 22px 0 0;padding:16px 16px calc(22px + env(safe-area-inset-bottom,0px));animation:phxUp .22s ease-out}
+@keyframes phxUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+#iba-phx .sheet h4{margin:0 0 4px;font:700 18px "Space Grotesk",Inter,sans-serif}
+#iba-phx .sheet p{margin:0 0 12px;color:#8C9AAA;font-size:13px}
+#iba-phx .sheet textarea{width:100%;background:#0a141c;border:1px solid rgba(255,255,255,.09);border-radius:12px;font:16px Inter,sans-serif;padding:10px;margin:0 0 6px;resize:none;height:auto}
+#iba-phx .sheet .err{color:#E5675C;font-size:12px;min-height:16px;margin-bottom:6px}
+#iba-phx .sheet ul{list-style:none;margin:0 0 12px;padding:0}
+#iba-phx .sheet li{background:#0c161f;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px}
+#iba-phx .sheet li b{display:block}
+#iba-phx .sheet li code{color:#3FB8C8;font-weight:700}
+#iba-phx .sheet li.bad{color:#E5675C}
+#iba-phx .menu button{display:block;width:100%;padding:13px 12px;border-radius:12px;background:#0c161f;margin-bottom:8px;font-weight:600}
+#iba-phx .toast{position:absolute;left:16px;right:16px;bottom:calc(86px + env(safe-area-inset-bottom,0px));background:#0f2b31;border:1px solid #3FB8C8;border-radius:14px;padding:10px 14px;font-size:13px;z-index:6}
+#iba-phx .toast[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){#iba-phx .orb::before,#iba-phx .orb::after,#iba-phx .view,#iba-phx .sheet{animation:none!important}}
+`;
+const ICON = {
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>',
+  approve: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 12l2 2 4-4"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h6l2 2h10v10H3z"/></svg>',
+  tasks: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
+  desk: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>'
+};
+const DESK = (t) => `<div class="desk">${ICON.desk}${esc(t)}</div>`;
+
+// ---------------------------------------------------------------- shell
+let root = null;
+function build() {
+  if (root) return root;
+  if (!document.getElementById('iba-phx-css')) {
+    const s = document.createElement('style'); s.id = 'iba-phx-css'; s.textContent = STYLE; document.head.appendChild(s);
+    const f = document.createElement('link'); f.rel = 'stylesheet'; f.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap'; document.head.appendChild(f);
+  }
+  root = document.createElement('div');
+  root.id = 'iba-phx';
+  root.innerHTML = `<div class="top"><div class="orb"></div><div style="flex:1"><b>IBA Information</b><small data-who></small></div><button type="button" class="av" data-menu aria-label="Menu"></button></div>
+    <div class="side" role="group" aria-label="Invoice or Material"><button type="button" data-side="inv" aria-pressed="true">Invoice</button><button type="button" data-side="mat" aria-pressed="false">Material</button></div>
+    <div class="body" data-body></div>
+    <nav class="nav" aria-label="Phone menu">
+      <button type="button" data-v="home">${ICON.home}Home</button>
+      <button type="button" data-v="approve">${ICON.approve}Approve<span class="bd" data-bd="approve"></span></button>
+      <button type="button" data-v="search">${ICON.search}Folders</button>
+      <button type="button" data-v="tasks">${ICON.tasks}Tasks<span class="bd" data-bd="tasks"></span></button>
+    </nav>
+    <div class="dim" data-dim hidden><div class="sheet" data-sheet></div></div>
+    <div class="toast" data-toast hidden></div>`;
+  document.body.appendChild(root);
+  root.addEventListener('click', onClick);
+  root.addEventListener('submit', onSubmit);
+  root.addEventListener('input', onInput);
+  return root;
+}
+
+// ---------------------------------------------------------------- data
+async function loadInv(force) {
+  if (!A() || st.invLoading) return;
+  st.invLoading = true; st.invErr = '';
+  try {
+    const R = window.ibaReply;
+    const [list, qs] = await Promise.all([
+      A().loadMyInvoiceApprovals(),
+      (R && R.myQuestions) ? R.myQuestions().catch(() => st.qs) : Promise.resolve([])
+    ]);
+    st.inv = (list || []).filter((t) => t && t.kind !== 'ceo'); // CEO Approval is signed on paper: not on the phone
+    st.qs = qs || [];
+    if (st.inv.length) st.invSeen = true;
+  } catch (e) {
+    console.warn('[phone next] approvals', e);
+    st.invErr = 'Could not load your approvals. Tap your initials > Refresh.';
+  } finally { st.invLoading = false; }
+  if (st.on) paint();
+}
+async function loadStk(force) {
+  if (st.stkLoading) return;
+  if (!canMat() || !P() || !P().inventoryApprovals) { st.stk = []; return; }
+  st.stkLoading = true; st.stkErr = '';
+  try { st.stk = await P().inventoryApprovals(!!force); }
+  catch (e) { console.warn('[phone next] material approvals', e); st.stkErr = 'Could not load material requests.'; }
+  finally { st.stkLoading = false; }
+  if (st.on) paint();
+}
+function live() { try { return (window.ibaLiveCounts && window.ibaLiveCounts.items()) || null; } catch (_) { return null; } }
+function liveTasks() { const l = live(); return (l && l.tasks) ? l.tasks.slice().sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0)) : []; }
+function liveJobs() { const l = live(); return (l && l.jobs) ? l.jobs.slice().sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0)) : []; }
+function asks() { try { return (window.ibaAsks ? window.ibaAsks.list() : []).filter((a) => a && (a.state === 'new' || a.state === 'yes') && a.status !== 'game'); } catch (_) { return []; } }
+// invoice-side tasks: Active task rows that are not For Approval (those are in Approve) and not inventory
+function invTasks() { return liveTasks().filter((t) => !/^for approval$|^ceo approval$/i.test(String(t.status || '').trim())); }
+function invTaskCount() { return asks().length + st.qs.length + invTasks().length; }
+function matJobs() { return liveJobs(); }
+
+// ---------------------------------------------------------------- folders (invoice)
+const DEPTS = [
+  { id: 'rec', name: 'Reception', sub: 'New entries', c: '#9FD7E0' },
+  { id: 'qs', name: 'QS / Site', sub: 'For SRV · Report · On hold', c: '#F3D48F' },
+  { id: 'mgmt', name: 'In Process', sub: 'COO review', c: '#F2B8A0' },
+  { id: 'approval', name: 'Approval', sub: 'For Approval · Approved', c: '#C9B6FF' },
+  { id: 'me', name: 'Finance', sub: 'Under Review · SRV Releases', c: '#CFD3F3' },
+  { id: 'acc', name: 'Accounts', sub: 'With Accounts · Paid', c: '#A8E6C4' }
+];
+function deptOf(it) {
+  const s = String(it.status || '').trim();
+  if (it.job || it.kind === 'reception' || /^at reception/i.test(s)) return 'rec';
+  if (/^(cancelled|canceled|closed|original po|retention)$/i.test(s)) return '';
+  if (/^(with accounts|paid|epicore close|epicor closed)$/i.test(s)) return 'acc';
+  if (/^new entry$/i.test(s)) return 'rec';
+  if (/^in process$/i.test(s)) return 'mgmt';
+  if (/^(for approval|ceo approval|approved|rejected)$/i.test(s)) return 'approval';
+  if (/^(under review|for accounts)$/i.test(s)) return 'me';
+  return 'qs';
+}
+function trackPos() { return st.track && st.track.mode === 'pos' ? (st.track.pos || []) : []; }
+function deptGroups() {
+  return DEPTS.map((d) => {
+    const pos = [];
+    let n = 0;
+    trackPos().forEach((p, pi) => { const k = (p.items || []).filter((it) => deptOf(it) === d.id).length; if (k) { n += k; pos.push(pi); } });
+    return Object.assign({}, d, { n, pos });
+  }).filter((d) => d.n);
+}
+async function runTrack(q) {
+  q = String(q || '').trim().replace(/[?!.]+$/, '').replace(/^(po|lpo)[\s#:-]*/i, '');
+  st.q = q; st.fold = null; st.po = null; st.track = null;
+  if (!q) { paint(); return; }
+  remember(q, 'inv');
+  if (!window.ibaTrack) { st.track = { mode: 'error', message: 'Search is not loaded yet. Try again in a moment.' }; paint(); return; }
+  st.tracking = true; paint();
+  try { st.track = await window.ibaTrack.search(/^\d{3,}$/.test(q) ? { po: q, documentPreview: true } : { vendor: q, documentPreview: true }); }
+  catch (e) { console.warn('[phone next] search', e); st.track = { mode: 'error', message: 'The search failed. Try again.' }; }
+  st.tracking = false;
+  if (st.on) paint();
+}
+function recent(side) { try { return JSON.parse(localStorage.getItem(RECENT_LS + (side || st.side)) || '[]').slice(0, 3); } catch (_) { return []; } }
+function remember(q, side) { side = side || st.side; try { const l = [q].concat(recent(side).filter((x) => norm(x) !== norm(q))).slice(0, 3); localStorage.setItem(RECENT_LS + side, JSON.stringify(l)); } catch (_) {} }
+
+// ---------------------------------------------------------------- folders (material)
+const MFOLDS = [
+  { id: 'src', name: 'Source site', sub: 'Pending Source', c: '#F3D48F' },
+  { id: 'adm', name: 'COO approval', sub: 'Pending Admin', c: '#C9B6FF' },
+  { id: 'road', name: 'On the road', sub: 'In Transit · to receive', c: '#9FD7E0' },
+  { id: 'use', name: 'Confirm usage', sub: 'Pending Confirmation', c: '#F2B8A0' },
+  { id: 'done', name: 'Completed', sub: 'Received · Closed', c: '#A8E6C4' }
+];
+const MSTEP = ['src', 'adm', 'road', 'done'];
+function stepOf(s) {
+  const x = norm(s);
+  if (x === 'pending source') return 'src';
+  if (x === 'pending admin' || x === 'pending') return 'adm';
+  if (x === 'in transit' || x === 'approved') return 'road';
+  if (x === 'pending confirmation') return 'use';
+  return 'done';
+}
+const TRF_RE = /^\s*(trf|stk|use|ret|rst)[\s#:-]*([a-z0-9]+)\s*$/i;
+function trfId(q) { const m = String(q || '').match(TRF_RE); if (!m) return ''; const n = m[2].toUpperCase(); return m[1].toUpperCase() + '-' + (/^\d+$/.test(n) ? n.padStart(4, '0') : n); }
+async function runMat(q) {
+  q = String(q || '').trim();
+  st.mq = q; st.mfold = null; st.mres = null; st.stockOpen = false;
+  if (!q) { paint(); return; }
+  remember(q, 'mat');
+  if (!window.ibaOfficeMaterialSearch) { st.mres = { error: 'Material search is not loaded yet. Try again in a moment.' }; paint(); return; }
+  st.msearching = true; paint();
+  try {
+    const r = await window.ibaOfficeMaterialSearch(q, trfId(q));
+    if (r && r.error) st.mres = { error: r.error };
+    else {
+      const rows = r && r.transfers ? r.transfers.filter((x) => x.found && !x.hidden).flatMap((x) => (x.items || []).map((it) => ({
+        control: x.control || it.control, type: it.type || x.type || 'Transfer', products: it.product || it.product_id || '', from: it.from || x.from || '', to: it.to || x.to || '',
+        status: it.step || '', waiting_for: it.waiting_for || '', created: it.created || '', qty: it.qty_ordered || '' })))
+        : ((r && r.items) || []);
+      st.mres = { rows, note: (r && r.note) || '' };
+    }
+  } catch (e) { console.warn('[phone next] material search', e); st.mres = { error: 'Material search failed. Try again.' }; }
+  st.msearching = false;
+  if (st.on) paint();
+}
+// stock: the copy already on this phone (Item search / Material Stock loaded it); nothing is downloaded here
+function stockList() {
+  try { if (typeof allMaterialStockData !== 'undefined' && Array.isArray(allMaterialStockData) && allMaterialStockData.length) return allMaterialStockData; } catch (_) {}
+  try { const c = JSON.parse(localStorage.getItem('cached_MATERIAL_STOCK') || '{}'); if (Array.isArray(c.data) && c.data.length) return c.data; } catch (_) {}
+  return null;
+}
+function stockFor(q) {
+  const list = stockList(); if (!list) return null;
+  const words = norm(q).split(' ').filter((w) => w.length > 1);
+  if (!words.length || trfId(q)) return null;
+  const pname = (i) => String(i.productName || i.ProductName || i.name || '').trim();
+  const pid = (i) => String(i.productID || i.productId || i.ProductID || '').trim();
+  const hits = list.filter((i) => i && i.sites && (pname(i) || pid(i)) && words.every((w) => norm(pid(i) + ' ' + pname(i) + ' ' + (i.details || '')).includes(w)));
+  if (!hits.length) return null;
+  const it = hits[0];
+  const rows = Object.keys(it.sites).map((k) => [k, num(it.sites[k])]).filter((r) => r[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  return { name: pname(it) || pid(it), code: pid(it), unit: String(it.unit || ''), rows, more: hits.length - 1 };
+}
+
+// ---------------------------------------------------------------- views
+function greet() { const h = (window.ibaQatarNow ? window.ibaQatarNow() : new Date()).getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
+function chips(attr) { const r = recent(attr === 'data-mq' ? 'mat' : 'inv'); return r.length ? `<div class="chips">${r.map((x) => `<button type="button" ${attr}="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : ''; }
+const isUrg = (t) => { try { return !!(A() && A().isUrgent(t)); } catch (_) { return false; } };
+const amtOf = (t) => t.amountPaid || t.amount || t.invValue || '';
+const money = (v) => { try { return A() ? A().money(v) : fmtQ(num(v)); } catch (_) { return String(v || ''); } };
+
+function vHome() {
+  const tc = invTaskCount(), ap = canInv() ? st.inv.length : 0;
+  const tiles = [
+    canInv() ? `<button type="button" class="tile" data-go="approve"><span class="n o">${ap}</span><small>Waiting for your approval</small></button>` : `<div class="tile off"><span class="n">–</span><small>No approvals for you</small></div>`,
+    `<button type="button" class="tile" data-go="tasks"><span class="n t">${tc}</span><small>Tasks sent to you</small></button>`,
+    `<button type="button" class="tile" data-go="search"><span class="n">${trackPos().length || '–'}</span><small>${trackPos().length ? 'POs in your last search' : 'Search folders'}</small></button>`
+  ].join('');
+  const next = [];
+  const first = st.inv.slice().sort((a, b) => isUrg(b) - isUrg(a))[0];
+  if (canInv() && first) next.push(`<button type="button" class="row" data-go="approve"><span class="ic o">INV</span><span class="m"><b>${esc(first.vendorName || 'Invoice')}</b><small>PO ${esc(first.po)} · ${isUrg(first) ? 'Urgent · ' : ''}For Approval</small></span><span class="r"><b>${esc(money(amtOf(first)))}</b>QAR</span></button>`);
+  asks().slice(0, 2).forEach((a) => next.push(`<button type="button" class="row" data-go="tasks"><span class="ic">ASK</span><span class="m"><b>${a.kind === 'now' ? 'Do this now' : 'Reminder'}</b><small>PO ${esc(a.po)}${a.inv ? ' · ' + esc(a.inv) : ''}${a.status ? ' · ' + esc(a.status) : ''}</small></span><span class="r">${esc(when(a.at))}</span></button>`));
+  invTasks().slice(0, Math.max(0, 3 - next.length)).forEach((t) => next.push(`<button type="button" class="row" data-go="tasks"><span class="ic${/srv/i.test(t.status) ? ' o' : ''}">${/srv/i.test(t.status) ? 'SRV' : 'INV'}</span><span class="m"><b>${esc(t.status || t.type || 'Task')}</b><small>${esc([t.po ? 'PO ' + t.po : '', t.vendor, t.ref].filter(Boolean).join(' · '))}</small></span><span class="r">${esc(day(t.at))}</span></button>`));
+  return `<div class="hello"><div class="orb big"></div><div><h2>${greet()}</h2><p>Ask me about any vendor, PO, invoice or site.</p></div></div>
+    <form class="ask" data-form="inv"><input type="search" name="q" placeholder="PO number or vendor" aria-label="Ask IBA Information" enterkeyhint="search" autocomplete="off"><button type="submit">Ask</button></form>
+    ${chips('data-q')}
+    <div class="tiles">${tiles}</div>
+    <div class="sec"><h3>Up next for you</h3></div>${next.join('') || '<div class="empty">All clear.</div>'}`;
+}
+function vHomeMat() {
+  const coo = canMat(), jobs = matJobs();
+  const road = jobs.filter((j) => stepOf(j.step) === 'road').length;
+  const tiles = [
+    coo ? `<button type="button" class="tile" data-go="approve"><span class="n o">${st.stk.length}</span><small>Waiting for your approval</small></button>` : `<div class="tile off"><span class="n">–</span><small>Approval is COO only</small></div>`,
+    `<button type="button" class="tile" data-go="tasks"><span class="n t">${jobs.length}</span><small>Material jobs for you</small></button>`,
+    `<button type="button" class="tile" data-go="tasks"><span class="n">${road}</span><small>On the road to you</small></button>`
+  ].join('');
+  const next = [];
+  if (coo && st.stk[0]) { const x = st.stk[0]; next.push(`<button type="button" class="row" data-go="approve"><span class="ic o">${esc(String(x.for || x.jobType || 'TRF').slice(0, 3).toUpperCase())}</span><span class="m"><b>${esc(x.productName || 'Item')}</b><small>${esc(x.fromLocation || x.fromSite || '')} → ${esc(x.toLocation || x.toSite || '')}</small></span><span class="r"><b>${esc(qtyText(reqQty(x)))}</b>${esc(x.controlNumber || '')}</span></button>`); }
+  jobs.slice(0, 3).forEach((j) => next.push(`<button type="button" class="row" data-go="tasks"><span class="ic${stepOf(j.step) === 'road' ? '' : ' o'}">${stepOf(j.step) === 'road' ? 'RCV' : 'TRF'}</span><span class="m"><b>${esc(j.product || j.type)}</b><small>${esc(j.control)} · ${esc(j.step)}</small></span><span class="r">${esc(day(j.at))}</span></button>`));
+  return `<div class="hello"><div class="orb big"></div><div><h2>${greet()}</h2><p>Ask me about any item, stock, vehicle or transfer.</p></div></div>
+    <form class="ask" data-form="mat"><input type="search" name="q" placeholder="Item, vehicle or TRF no." aria-label="Ask about material" enterkeyhint="search" autocomplete="off"><button type="submit">Ask</button></form>
+    ${chips('data-mq')}
+    <div class="tiles">${tiles}</div>
+    <div class="sec"><h3>Up next for you</h3></div>${next.join('') || '<div class="empty">All clear.</div>'}`;
+}
+
+// approve
+function selBar(kind, list) {
+  const keys = list.map((x) => kind + x.key), n = keys.filter((k) => st.sel.has(k)).length, all = n > 0 && n === keys.length;
+  const tot = kind === 'i' ? list.filter((x) => st.sel.has('i' + x.key)).reduce((a, x) => a + num(amtOf(x)), 0) : 0;
+  return `<div class="selbar"><button type="button" class="all" data-all="${kind}"><span class="tick" aria-pressed="${all}"></span>Select all ${list.length}</button><button type="button" class="btn ok go" data-many="${kind}"${n ? '' : ' disabled'}>Approve${n ? ' ' + n : ''}${tot ? ' · ' + fmtQ(tot) : ''}</button></div>`;
+}
+function invCard(t) {
+  const k = 'i' + t.key, pdf = A() ? A().pdfUrl(t) : '';
+  return `<article class="ac${st.sel.has(k) ? ' sel' : ''}" data-card="${esc(k)}"><div class="h"><div style="display:flex;align-items:center"><button type="button" class="tick" data-tick="${esc(k)}" aria-pressed="${st.sel.has(k)}" aria-label="Select"></button><div class="amt">${esc(money(amtOf(t)))}<small>QAR</small></div></div>${isUrg(t) ? '<span class="tag u">Urgent</span>' : '<span class="tag">For Approval</span>'}</div>
+    <h4>${esc(t.vendorName || 'Unknown vendor')}</h4>
+    <div class="meta"><div><small>PO</small><b>${esc(t.po)}</b></div><div><small>Invoice</small><b>${esc(t.invNumber || '—')}</b></div><div><small>Site</small><b>${esc(t.site || '—')}</b></div></div>
+    ${t.note ? `<div class="note">${esc(t.note)}</div>` : ''}
+    <div class="btns"><button type="button" class="btn pdf" data-pdfurl="${esc(pdf || '')}"${pdf ? '' : ' disabled'}>PDF</button><button type="button" class="btn rej" data-rej="${esc(t.key)}">Reject</button><button type="button" class="btn ok" data-ok="${esc(t.key)}">Approve</button></div></article>`;
+}
+const shownInv = () => st.inv.filter((t) => st.urg === 'urgent' ? isUrg(t) : !isUrg(t));
+function vApprove() {
+  if (!canInv()) return '<div class="empty"><div class="orb big"></div>No invoice approvals for you on the phone.</div>';
+  const nu = st.inv.filter(isUrg).length, nn = st.inv.length - nu;
+  if (!st.urg || (st.urg === 'urgent' && !nu && nn) || (st.urg === 'normal' && !nn && nu)) st.urg = nu ? 'urgent' : 'normal';
+  const seg = `<div class="seg"><button type="button" class="u" data-urg="urgent" aria-pressed="${st.urg === 'urgent'}">Urgent<em>${nu || ''}</em></button><button type="button" data-urg="normal" aria-pressed="${st.urg === 'normal'}">Normal<em class="t">${nn || ''}</em></button></div>`;
+  const sh = shownInv();
+  const head = `<div class="sec" style="margin-top:4px"><h3>Sent to you For Approval</h3>${st.invLoading ? '<span class="muted">Loading…</span>' : ''}</div>`;
+  if (st.invErr) return head + `<p class="msg bad">${esc(st.invErr)}</p>`;
+  if (!st.inv.length) return head + `<div class="empty"><div class="orb big"></div>${st.invLoading ? 'Loading your approvals…' : 'Nothing is waiting for your approval.'}</div>`;
+  return head + seg + (sh.length ? selBar('i', sh) + sh.map(invCard).join('') : `<div class="empty"><div class="orb big"></div>Nothing ${st.urg} is waiting.</div>`);
+}
+function reqQty(t) { const a = parseFloat(t.approvedQty); if (isFinite(a) && a > 0) return a; const o = parseFloat(t.orderedQty != null ? t.orderedQty : t.requiredQty); return isFinite(o) ? o : 0; }
+function qtyText(v) { const n = parseFloat(v); if (!isFinite(n)) return '0'; return Number.isInteger(n) ? String(n) : n.toLocaleString('en-US', { maximumFractionDigits: 3 }); }
+const qtyIn = {};
+function stkCard(t) {
+  const k = 'm' + t.key, type = t.for || t.jobType || 'Transfer', from = t.fromLocation || t.fromSite || '', to = t.toLocation || t.toSite || '';
+  const q = qtyIn[t.key] != null ? qtyIn[t.key] : String(reqQty(t));
+  const route = type === 'Usage' ? `<p class="muted" style="margin:10px 0">Used at ${esc(from || '—')}</p>` : type === 'Restock' ? `<p class="muted" style="margin:10px 0">Into ${esc(to || '—')}</p>`
+    : `<div class="trk"><div class="e"><small>From</small><b>${esc(from || '—')}</b></div><div class="ln"></div><div class="e"><small>To</small><b>${esc(to || '—')}</b></div></div>`;
+  return `<article class="ac${st.sel.has(k) ? ' sel' : ''}" data-card="${esc(k)}"><div class="h"><div style="display:flex;align-items:center"><button type="button" class="tick" data-tick="${esc(k)}" aria-pressed="${st.sel.has(k)}" aria-label="Select"></button><span class="tag t">${esc(type)}</span></div><b>${esc(t.controlNumber || t.ref || '')}</b></div>
+    <h4>${esc(t.productName || 'Unknown item')}</h4><span class="muted">${t.details ? esc(t.details) + ' · ' : ''}Requested by ${esc(t.requestor || t.requestedBy || '—')}${t.timestamp ? ' · ' + esc(day(t.timestamp)) : ''}</span>
+    ${route}
+    <div class="meta two"><div><small>Requested</small><b>${esc(qtyText(reqQty(t)))}</b></div><label><small>Approve qty</small><input type="number" inputmode="decimal" min="0" step="any" data-qty="${esc(t.key)}" value="${esc(q)}"></label></div>
+    <div class="btns b2"><button type="button" class="btn rej" data-mrej="${esc(t.key)}">Reject</button><button type="button" class="btn ok" data-mok="${esc(t.key)}">Approve</button></div></article>`;
+}
+function vApproveMat() {
+  if (!canMat()) return '<div class="empty"><div class="orb big"></div>Material requests are approved by the COO only.</div>';
+  const head = `<div class="sec" style="margin-top:4px"><h3>Material requests · COO approval</h3>${st.stkLoading ? '<span class="muted">Loading…</span>' : ''}</div>`;
+  if (st.stkErr) return head + `<p class="msg bad">${esc(st.stkErr)}</p>`;
+  if (!st.stk.length) return head + `<div class="empty"><div class="orb big"></div>${st.stkLoading ? 'Loading…' : 'No material request is waiting.'}</div>`;
+  return head + selBar('m', st.stk) + st.stk.map(stkCard).join('');
+}
+
+// folders (invoice)
+function vSearch() {
+  const form = `<form class="ask" data-form="inv"><input type="search" name="q" value="${esc(st.q)}" placeholder="PO number or vendor" aria-label="Search" enterkeyhint="search" autocomplete="off"><button type="submit">Ask</button></form>`;
+  if (st.tracking) return form + '<div class="empty"><div class="orb big think"></div>Looking through the cabinets…</div>';
+  const t = st.track;
+  if (!t) return form + chips('data-q') + '<div class="empty"><div class="orb big"></div>Type a PO number or a vendor. The folders show where each invoice is.</div>';
+  if (t.mode === 'suggest') return form + `<p class="msg">${esc(t.message || 'Which vendor?')}</p><div class="chips" style="margin:0">${(t.suggestions || []).map((v) => `<button type="button" data-q="${esc(v)}">${esc(v)}</button>`).join('')}</div>`;
+  if (t.mode !== 'pos') return form + `<p class="msg${t.mode === 'error' ? ' bad' : ''}">${esc(t.message || 'Nothing found.')}</p>` + (/^\d{3,}$/.test(st.q) ? `<div class="docs"><button type="button" data-lpo="${esc(st.q)}">LPO PDF</button></div>` : '');
+  const pos = trackPos();
+  if (st.po != null && pos[st.po]) {
+    const p = pos[st.po], f = DEPTS.find((d) => d.id === st.fold);
+    const items = (p.items || []).filter((it) => !st.fold || deptOf(it) === st.fold);
+    const sum = p.po_value || p.invoiced ? `<div class="posum"><div><small>PO value</small><b>${esc(p.po_value || '—')}</b></div><div><small>Invoiced</small><b>${esc(p.invoiced || '—')}</b></div><div><small>Balance</small><b>${esc(p.balance || '—')}</b></div></div>` : '';
+    return `<button type="button" class="back" data-back="fold">‹ ${esc(f ? f.name : 'Folders')}</button>
+      <div class="sec" style="margin-top:0"><h3 style="font-size:16px;color:#EAF4F7">PO ${esc(p.po)} · ${esc(p.vendor || '')}</h3></div>${p.site ? `<span class="muted">Site ${esc(p.site)}</span>` : ''}${sum}
+      ${items.map((it, i) => {
+        const done = /^(with accounts|paid|approved)$/i.test(String(it.status || ''));
+        const sr = isSuper() && it.with && !/^accounts$/i.test(it.with) && !done;
+        return `<div class="tk"><div class="h"><b>${esc(it.invoice_no || 'New entry')}</b><span class="tag${done ? ' t' : ' u'}">${esc(it.status || '')}</span></div>
+          <p>${esc([it.value ? 'QAR ' + it.value : '', it.since || it.entered || '', it.with ? 'with ' + it.with : ''].filter(Boolean).join(' · '))}</p>
+          <div class="docs"><button type="button" data-doc="INV" data-i="${i}"${it.pdf || it.invName ? '' : ' disabled'}>INV</button><button type="button" data-doc="SRV" data-i="${i}"${it.srv || it.srvName ? '' : ' disabled'}>SRV</button><button type="button" data-lpo="${esc(p.po)}">LPO</button>${sr ? `<button type="button" class="rm" data-remind="${i}">Remind</button>` : ''}</div></div>`;
+      }).join('') || '<div class="empty">Nothing here.</div>'}`;
+  }
+  if (st.fold) {
+    const f = DEPTS.find((d) => d.id === st.fold) || {};
+    const list = pos.map((p, pi) => ({ p, pi, n: (p.items || []).filter((it) => deptOf(it) === st.fold).length })).filter((x) => x.n);
+    return `<button type="button" class="back" data-back="all">‹ All folders</button><div class="sec" style="margin-top:0"><h3>${esc(f.name || '')} · ${esc(f.sub || '')}</h3></div>
+      <div class="folds">${list.map((x) => `<button type="button" class="fold" style="--c:${f.c}" data-po="${x.pi}"><span class="n">${x.n}</span><b>PO ${esc(x.p.po)}</b><small>${esc(x.p.vendor || '')}</small></button>`).join('')}</div>`;
+  }
+  const g = deptGroups();
+  return form + `<div class="sec" style="margin-top:0"><h3>${g.length ? 'Found in ' + g.length + ' department' + (g.length === 1 ? '' : 's') : 'No open records'}</h3><button type="button" data-clear>Clear</button></div>
+    <div class="folds">${g.map((d) => `<button type="button" class="fold" style="--c:${d.c}" data-fold="${d.id}"><span class="n">${d.n}</span><b>${esc(d.name)}</b><small>${esc(d.sub)}</small></button>`).join('')}</div>
+    ${t.more ? `<p class="msg" style="margin-top:12px">Search by PO number to narrow the results.</p>` : ''}`;
+}
+// folders (material)
+function trfCard(r) {
+  const s = stepOf(r.status), i = MSTEP.indexOf(s);
+  const steps = s === 'use' ? '' : `<div class="steps">${MSTEP.map((x, k) => `<i class="${s === 'done' || k < i ? 'on' : k === i ? 'now' : ''}"></i>`).join('')}</div>`;
+  return `<div class="ac"><div class="h"><b>${esc(r.control || '')}</b><span class="tag${s === 'done' ? ' t' : s === 'adm' ? ' u' : ''}">${esc(r.status || '')}</span></div>
+    <h4>${esc(r.products || r.type || '')}${r.qty ? ' · ' + esc(qtyText(r.qty)) : ''}</h4>
+    ${r.to ? `<div class="trk"><div class="e"><small>From</small><b>${esc(r.from || '—')}</b></div><div class="ln"></div><div class="e"><small>To</small><b>${esc(r.to)}</b></div></div>` : (r.from ? `<span class="muted">${esc(r.type || '')} · ${esc(r.from)}</span>` : '')}
+    ${steps}<span class="muted">${esc([r.created, r.waiting_for && s !== 'done' ? 'with ' + r.waiting_for : ''].filter(Boolean).join(' · '))}</span></div>`;
+}
+function myJobRows() { return matJobs().map((j) => ({ control: j.control, type: j.type, products: j.product, from: j.from, to: j.to, status: j.step, created: day(j.at), qty: j.qty, waiting_for: 'you' })); }
+function vSearchMat() {
+  const form = `<form class="ask" data-form="mat"><input type="search" name="q" value="${esc(st.mq)}" placeholder="Item, vehicle or TRF no." aria-label="Search material" enterkeyhint="search" autocomplete="off"><button type="submit">Ask</button></form>`;
+  if (st.msearching) return form + '<div class="empty"><div class="orb big think"></div>Looking through the transfers…</div>';
+  const rows = st.mq ? ((st.mres && st.mres.rows) || []) : myJobRows();
+  if (st.mfold) {
+    const f = MFOLDS.find((x) => x.id === st.mfold) || {};
+    return `<button type="button" class="back" data-mback>‹ All folders</button><div class="sec" style="margin-top:0"><h3>${esc(f.name)} · ${esc(f.sub)}</h3></div>${rows.filter((r) => stepOf(r.status) === st.mfold).map(trfCard).join('') || '<div class="empty">Nothing here.</div>'}`;
+  }
+  if (st.mres && st.mres.error) return form + `<p class="msg bad">${esc(st.mres.error)}</p>`;
+  const sk = st.mq ? stockFor(st.mq) : null;
+  const max = sk && sk.rows.length ? Math.max.apply(null, sk.rows.map((r) => r[1])) : 1;
+  const stock = sk ? `<div class="stock"><div class="h"><b>${esc(sk.name)}</b><small>${esc(sk.code)} · stock now</small></div>${sk.rows.map(([n, v]) => `<div class="bar"><span>${esc(n)}</span><i><s style="width:${Math.max(3, Math.round(v / max * 100))}%"></s></i><span>${esc(qtyText(v))} ${esc(sk.unit)}</span></div>`).join('') || '<p class="muted" style="margin-top:6px">No stock at any site.</p>'}${sk.more ? `<p class="muted" style="margin-top:6px">${sk.more} more item${sk.more === 1 ? '' : 's'} match. Type more of the name to pick another.</p>` : ''}</div>` : '';
+  const exact = st.mq && trfId(st.mq) ? rows.filter((r) => norm(r.control) === norm(trfId(st.mq))) : [];
+  if (exact.length) return form + `<div class="sec" style="margin-top:0"><h3>Transfer found</h3><button type="button" data-mclear>Clear</button></div>` + exact.map(trfCard).join('');
+  const title = st.mq ? (rows.length ? 'Transfers for “' + esc(st.mq) + '”' : 'No transfers for “' + esc(st.mq) + '”') : (rows.length ? 'Your material jobs' : 'Type an item, vehicle or TRF no.');
+  return form + (st.mq ? '' : chips('data-mq')) + stock + `<div class="sec" style="margin-top:0"><h3>${title}</h3>${st.mq ? '<button type="button" data-mclear>Clear</button>' : ''}</div>
+    ${rows.length ? `<div class="folds">${MFOLDS.map((f) => { const n = rows.filter((r) => stepOf(r.status) === f.id).length; return n ? `<button type="button" class="fold" style="--c:${f.c}" data-mf="${f.id}"><span class="n">${n}</span><b>${esc(f.name)}</b><small>${esc(f.sub)}</small></button>` : ''; }).join('')}</div>` : ''}
+    ${st.mres && st.mres.note ? `<p class="msg" style="margin-top:12px">${esc(st.mres.note)}</p>` : ''}`;
+}
+
+// tasks
+function vTasks() {
+  const out = [];
+  const a = asks();
+  if (a.length) {
+    out.push('<div class="sec" style="margin-top:4px"><h3>Sent to you</h3></div>');
+    a.forEach((x) => out.push(`<div class="tk"><div class="h"><b>${x.kind === 'now' ? 'Do this now' : 'Reminder'}</b><span class="tag t">${esc(when(x.at))}</span></div>
+      <p>${esc(['PO ' + x.po, x.inv, x.vendor, x.status].filter(Boolean).join(' · '))}${x.note ? '<br>' + esc(x.note) : ''}<br><span class="muted">From ${esc(x.from)}</span></p>
+      ${x.state === 'new' ? `<div class="btns b2"><button type="button" class="btn" data-later="${esc(x.id)}">Later</button><button type="button" class="btn ok" data-yes="${esc(x.id)}">Yes, on it</button></div>` : `<div class="btns b1"><button type="button" class="btn or" data-done="${esc(x.id)}">Complete</button></div>`}</div>`));
+  }
+  if (st.qs.length) {
+    out.push('<div class="sec"><h3>Questions for you</h3></div>');
+    st.qs.forEach((q) => out.push(`<div class="tk"><div class="h"><b>${esc(q.vendorName || 'Invoice')}</b><span class="tag u">${esc(q.status || '')}</span></div>
+      <p>${esc(['PO ' + q.po, q.ref ? 'INV ' + q.ref : '', q.site ? 'Site ' + q.site : ''].filter(Boolean).join(' · '))}${q.note ? '<br>' + esc(q.note) : ''}</p>
+      <div class="btns b1"><button type="button" class="btn ok iba-reply-btn" data-reply-key="${esc(q.key)}">Reply</button></div></div>`));
+  }
+  const t = invTasks();
+  if (t.length) {
+    out.push('<div class="sec"><h3>Your active tasks</h3></div>');
+    t.forEach((x) => {
+      const srv = /srv/i.test(x.status || '');
+      out.push(`<div class="tk"><div class="h"><b>${esc(x.status || x.type || 'Task')}</b><span class="tag${srv ? ' u' : ''}">${esc(day(x.at))}</span></div>
+        <p>${esc([x.po ? 'PO ' + x.po : '', x.vendor, x.ref ? 'INV ' + x.ref : '', x.amount ? 'QAR ' + money(x.amount) : ''].filter(Boolean).join(' · '))}</p>
+        ${DESK(srv ? 'Mark SRV Done on your desktop. The phone shows it so you know it is waiting.' : 'Do this one on your desktop.')}</div>`);
+    });
+  }
+  return out.join('') || '<div class="empty"><div class="orb big"></div>Nothing is waiting for you.</div>';
+}
+function vTasksMat() {
+  const jobs = matJobs();
+  if (!jobs.length) return '<div class="empty"><div class="orb big"></div>No material jobs for you.</div>';
+  return '<div class="sec" style="margin-top:4px"><h3>Material jobs for you</h3></div>' + jobs.map((j) => {
+    const s = stepOf(j.step);
+    const act = s === 'road' ? (window.ibaReceive ? `<div class="btns b1"><button type="button" class="btn ok" data-recv="${esc(j.control)}">Confirm received</button></div>` : DESK('Confirm received on your desktop.'))
+      : s === 'adm' && canMat() ? `<div class="btns b1"><button type="button" class="btn ok" data-go="approve">Open in Approve</button></div>`
+      : s === 'src' ? DESK('Send the items and print the delivery note on your desktop.')
+      : s === 'use' ? DESK('Confirm the used quantity on your desktop.') : '';
+    return `<div class="tk"><div class="h"><b>${esc(j.step || j.type)}</b><span class="tag t">${esc(j.control)}</span></div>
+      <p>${esc([j.product, j.qty ? qtyText(j.qty) : '', j.from && j.to ? j.from + ' → ' + j.to : (j.from || j.to)].filter(Boolean).join(' · '))}</p>${act}</div>`;
+  }).join('');
+}
+
+// ---------------------------------------------------------------- paint
+function initials() { const n = myName().split(/\s+/).filter(Boolean); return ((n[0] || '?')[0] + (n[1] ? n[1][0] : (n[0] || '').slice(1, 2))).toUpperCase(); }
+function paint() {
+  if (!root) return;
+  const u = me() || {};
+  root.querySelector('[data-who]').textContent = u.Position || myName();
+  root.querySelector('[data-menu]').textContent = initials();
+  root.querySelectorAll('[data-side]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.side === st.side)));
+  const m = st.side === 'mat', canAp = m ? canMat() : canInv();
+  if (st.view === 'approve' && !canAp) st.view = 'home';
+  const apN = m ? st.stk.length : st.inv.length, tkN = m ? matJobs().length : invTaskCount();
+  const nav = root.querySelector('.nav');
+  nav.querySelector('[data-v=approve]').hidden = !canAp;
+  nav.style.gridTemplateColumns = 'repeat(' + (canAp ? 4 : 3) + ',minmax(0,1fr))';
+  nav.querySelectorAll('[data-v]').forEach((b) => { if (b.dataset.v === st.view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  nav.querySelector('[data-bd=approve]').textContent = apN || '';
+  nav.querySelector('[data-bd=tasks]').textContent = tkN || '';
+  const V = m ? { home: vHomeMat, approve: vApproveMat, search: vSearchMat, tasks: vTasksMat } : { home: vHome, approve: vApprove, search: vSearch, tasks: vTasks };
+  const body = root.querySelector('[data-body]');
+  const keep = body.dataset.v === st.side + st.view ? body.scrollTop : 0;
+  body.innerHTML = '<div class="view">' + V[st.view]() + '</div>';
+  if (body.dataset.v === st.side + st.view) { body.firstChild.style.animation = 'none'; body.scrollTop = keep; }
+  body.dataset.v = st.side + st.view;
+}
+function go(v) { st.view = v; paint(); const b = root && root.querySelector('[data-body]'); if (b) b.scrollTop = 0; }
+let tt = 0;
+function toast(t) { const el = root.querySelector('[data-toast]'); el.textContent = t; el.hidden = false; clearTimeout(tt); tt = setTimeout(() => { el.hidden = true; }, 3200); }
+let sheetDone = null;
+function sheet(html) { return new Promise((resolve) => { root.querySelector('[data-sheet]').innerHTML = html; root.querySelector('[data-dim]').hidden = false; sheetDone = resolve; }); }
+function shut(v) { root.querySelector('[data-dim]').hidden = true; const f = sheetDone; sheetDone = null; if (f) f(v || null); }
+function vanish(keys, then) { keys.forEach((k) => { const c = root.querySelector('[data-card="' + CSS.escape(k) + '"]'); if (c) c.classList.add('gone'); }); setTimeout(then, 260); }
+function openUrl(u) { if (!u) return; try { window.open(u, '_blank', 'noopener'); } catch (_) { location.href = u; } }
+
+// ---------------------------------------------------------------- actions
+async function approveInv(keys) {
+  const list = keys.map((k) => st.inv.find((t) => String(t.key) === String(k))).filter(Boolean);
+  if (!list.length || !A()) return;
+  const tot = list.reduce((a, t) => a + num(amtOf(t)), 0), one = list.length === 1, x = list[0];
+  const sender = (() => { try { return A().senderName(); } catch (_) { return 'the sender'; } })();
+  const ok = await sheet(`<h4>${one ? 'Approve QAR ' + esc(money(amtOf(x))) + '?' : 'Approve ' + list.length + ' invoices?'}</h4><p>${one ? esc(x.vendorName || '') + ' · PO ' + esc(x.po) + ' · ' + esc(x.invNumber || '—') + '. It gets your ESN and goes back to ' + esc(sender) + '.' : 'Total QAR ' + esc(fmtQ(tot)) + '. Each gets its own ESN and goes back to ' + esc(sender) + '.'}</p><div class="btns b2"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn ok" data-y>Approve${one ? '' : ' ' + list.length}</button></div>`);
+  if (!ok) return;
+  toast('Approving 0 of ' + list.length + '…');
+  const results = [], failed = [];
+  let next = 0, done = 0;
+  const worker = async () => {
+    while (next < list.length) {
+      const t = list[next++];
+      try { results.push(await A().decide(t, 'Approved', { note: '' })); }
+      catch (e) { failed.push(`PO ${t.po} · ${t.invNumber || ''}: ${(e && e.message) || e}`); }
+      done += 1; toast('Approving ' + done + ' of ' + list.length + '…');
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, list.length) }, worker));
+  const okKeys = new Set(results.map((r) => r.po + '_' + r.key));
+  const gone = list.filter((t) => okKeys.has(t.key) || okKeys.has(String(t.key)));
+  vanish(gone.map((t) => 'i' + t.key), () => {
+    st.inv = st.inv.filter((t) => !gone.includes(t)); gone.forEach((t) => st.sel.delete('i' + t.key)); paint();
+    results.length && !failed.length ? toast(results.length === 1 ? 'Approved · ' + (results[0].esn || 'ESN registered') : results.length + ' approved · ESNs registered') : null;
+    if (failed.length || results.length > 1) resultSheet(results, failed);
+  });
+  try { if (A().settle) await A().settle(); } catch (_) {}
+  loadInv(true);
+}
+async function resultSheet(results, failed) {
+  const ok = results.filter((r) => r.action === 'Approved');
+  const p = sheet(`<h4>${ok.length ? ok.length + ' approved' : 'Nothing was saved'}</h4><ul>${ok.map((r) => `<li><b>${esc(r.vendorName || 'Invoice')}</b>PO ${esc(r.po)} · ${esc(r.invNumber || '—')} · <code>${esc(r.esn || '')}</code></li>`).join('')}${failed.map((f) => `<li class="bad">${esc(f)}</li>`).join('')}</ul>
+    <div class="btns ${ok.length ? 'b2' : 'b1'}">${ok.length ? '<button type="button" class="btn" data-wa>Send to WhatsApp</button>' : ''}<button type="button" class="btn ok" data-y>Done</button></div>`);
+  const wa = root.querySelector('[data-wa]'); if (wa) wa.onclick = () => { try { A().sendWhatsApp(ok); } catch (_) {} };
+  await p;
+}
+async function rejectInv(key) {
+  const t = st.inv.find((x) => String(x.key) === String(key)); if (!t || !A()) return;
+  const sender = (() => { try { return A().senderName(); } catch (_) { return 'the sender'; } })();
+  const note = await noteSheet(`Reject ${esc(t.invNumber || 'this invoice')}?`, `Write a short note for ${esc(sender)}. No ESN is given.`);
+  if (note == null) return;
+  try {
+    await A().decide(t, 'Rejected', { note });
+    vanish(['i' + t.key], () => { st.inv = st.inv.filter((x) => x !== t); st.sel.delete('i' + t.key); paint(); toast('Rejected · note sent back'); });
+  } catch (e) { toast('Not rejected: ' + ((e && e.message) || e)); }
+  loadInv(true);
+}
+function noteSheet(title, text) {
+  const p = sheet(`<h4>${title}</h4><p>${text}</p><textarea rows="3" data-note placeholder="Reason"></textarea><div class="err" data-err></div><div class="btns b2"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn rej" style="background:rgba(229,103,92,.12)" data-note-ok>Reject</button></div>`);
+  setTimeout(() => { const n = root.querySelector('[data-note]'); if (n) n.focus(); }, 80);
+  return p;
+}
+async function approveStk(keys) {
+  const T = P() && P().transfer; if (!T) { toast('The inventory engine is not loaded. Please refresh.'); return; }
+  const list = keys.map((k) => st.stk.find((t) => String(t.key) === String(k))).filter(Boolean);
+  if (!list.length) return;
+  const bad = [];
+  const plan = list.map((t) => { const q = parseFloat(qtyIn[t.key] != null ? qtyIn[t.key] : reqQty(t)), r = reqQty(t); if (!(q > 0)) bad.push(`${t.productName}: enter a quantity above 0`); else if (q > r) bad.push(`${t.productName}: no more than ${qtyText(r)}`); return { t, q }; });
+  if (bad.length) { await sheet(`<h4>Check the quantity</h4><ul>${bad.map((b) => `<li class="bad">${esc(b)}</li>`).join('')}</ul><div class="btns b1"><button type="button" class="btn ok" data-y>OK</button></div>`); return; }
+  const ok = await sheet(`<h4>Approve ${plan.length === 1 ? 'this request' : plan.length + ' requests'}?</h4><ul>${plan.map((p) => `<li><b>${esc(p.t.productName || 'Item')}</b>${esc(p.t.for || p.t.jobType || '')} · ${esc(p.t.controlNumber || '')} · ${esc(qtyText(p.q))}</li>`).join('')}</ul><div class="btns b2"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn ok" data-y>Approve${plan.length > 1 ? ' ' + plan.length : ''}</button></div>`);
+  if (!ok) return;
+  const done = [], failed = [];
+  for (let i = 0; i < plan.length; i++) {
+    toast('Approving ' + (i + 1) + ' of ' + plan.length + '…');
+    try { await T.run(plan[i].t.key, 'Approved', plan[i].q, 'Phone approval'); done.push(plan[i].t); }
+    catch (e) { failed.push(`${plan[i].t.productName}: ${(e && e.message) || e}`); }
+  }
+  vanish(done.map((t) => 'm' + t.key), () => {
+    st.stk = st.stk.filter((t) => !done.includes(t)); done.forEach((t) => { st.sel.delete('m' + t.key); delete qtyIn[t.key]; }); paint();
+    if (failed.length) sheet(`<h4>${done.length} approved</h4><ul>${failed.map((f) => `<li class="bad">${esc(f)}</li>`).join('')}</ul><div class="btns b1"><button type="button" class="btn ok" data-y>OK</button></div>`);
+    else toast(done.length === 1 ? 'Material request approved' : done.length + ' material requests approved');
+  });
+}
+async function rejectStk(key) {
+  const T = P() && P().transfer; const t = st.stk.find((x) => String(x.key) === String(key)); if (!T || !t) return;
+  const note = await noteSheet('Reject ' + esc(t.controlNumber || 'this request') + '?', esc(t.productName || '') + ' · ' + esc(qtyText(reqQty(t))) + '. Write a short note.');
+  if (note == null) return;
+  try { await T.run(key, 'Rejected', reqQty(t), note); vanish(['m' + key], () => { st.stk = st.stk.filter((x) => x !== t); st.sel.delete('m' + key); paint(); toast('Material request rejected'); }); }
+  catch (e) { toast('Not rejected: ' + ((e && e.message) || e)); }
+}
+async function remind(i) {
+  const p = trackPos()[st.po], it = p && (p.items || []).filter((x) => !st.fold || deptOf(x) === st.fold)[i];
+  if (!it || !window.ibaAsks) return;
+  const ok = await sheet(`<h4>Remind ${esc(it.with)}?</h4><p>A request card pops up on their screen with a sound: PO ${esc(p.po)} · ${esc(it.invoice_no || '')} · ${esc(it.status || '')}.</p><div class="btns b2"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn or" data-y>Send reminder</button></div>`);
+  if (!ok) return;
+  try { await window.ibaAsks.send({ to: it.with, kind: 'remind', po: p.po, key: it.key || '', inv: it.invoice_no || '', vendor: p.vendor || '', site: p.site || '', status: it.status || '', value: it.value || '' }); toast('Reminder sent with a sound'); }
+  catch (e) { toast('Not sent: ' + ((e && e.message) || e)); }
+}
+async function menu() {
+  const v = await sheet(`<h4>${esc(myName())}</h4><p>${esc((me() || {}).Position || '')}</p><div class="menu"><button type="button" data-y="refresh">Refresh</button><button type="button" data-y="sound">Sounds on / off</button>${isSuper() ? '<button type="button" data-y="old">Old phone view (until the app is closed)</button>' : ''}<button type="button" data-y="logout">Logout</button><button type="button" data-x>Close</button></div>`);
+  if (v === 'refresh') { refresh(); toast('Refreshing…'); }
+  if (v === 'sound') { try { if (typeof window.toggleSystemAudio === 'function') window.toggleSystemAudio(); } catch (_) {} toast('Sounds switched'); }
+  if (v === 'old') { try { sessionStorage.setItem(OFF_LS, '1'); } catch (_) {} location.reload(); }
+  if (v === 'logout') { try { if (typeof handleLogout === 'function') { handleLogout(); return; } } catch (_) {} try { localStorage.removeItem('approverKey'); } catch (_) {} location.reload(); }
+}
+
+// ---------------------------------------------------------------- events
+function onClick(e) {
+  const b = e.target.closest('button'); if (!b || !root.contains(b)) { if (e.target.matches && e.target.matches('[data-dim]')) shut(null); return; }
+  if (b.classList.contains('iba-reply-btn')) return; // js/iba-1705-reply.js opens Reply
+  const d = b.dataset;
+  if (b.disabled) return;
+  if (d.x !== undefined) return shut(null);
+  if (d.y !== undefined) return shut(d.y || true);
+  if (d.noteOk !== undefined) { const n = root.querySelector('[data-note]'); const v = String((n && n.value) || '').trim(); if (!v) { root.querySelector('[data-err]').textContent = 'Please write a note.'; if (n) n.focus(); return; } return shut(v); }
+  if (d.menu !== undefined) return menu();
+  if (d.side) { if (st.side !== d.side) { st.side = d.side; st.sel.clear(); st.view = 'home'; } paint(); return; }
+  if (d.v) { if (d.v === 'search') { if (st.side === 'mat') st.mfold = null; } return go(d.v); }
+  if (d.go) return go(d.go);
+  if (d.q !== undefined) { st.view = 'search'; runTrack(d.q); return; }
+  if (d.mq !== undefined) { st.view = 'search'; runMat(d.mq); return; }
+  if (d.clear !== undefined) { st.q = ''; st.track = null; st.fold = null; st.po = null; return paint(); }
+  if (d.mclear !== undefined) { st.mq = ''; st.mres = null; st.mfold = null; return paint(); }
+  if (d.fold) { st.fold = d.fold; st.po = null; return go('search'); }
+  if (d.po !== undefined) { st.po = Number(d.po); return go('search'); }
+  if (d.back) { if (d.back === 'all') { st.fold = null; st.po = null; } else st.po = null; return go('search'); }
+  if (d.mf) { st.mfold = d.mf; return go('search'); }
+  if (d.mback !== undefined) { st.mfold = null; return go('search'); }
+  if (d.urg) { st.urg = d.urg; st.sel.clear(); return paint(); }
+  if (d.tick) { st.sel.has(d.tick) ? st.sel.delete(d.tick) : st.sel.add(d.tick); return paint(); }
+  if (d.all) { const list = d.all === 'i' ? shownInv() : st.stk, keys = list.map((x) => d.all + x.key), on = keys.length && keys.every((k) => st.sel.has(k)); keys.forEach((k) => (on ? st.sel.delete(k) : st.sel.add(k))); return paint(); }
+  if (d.many) { const pre = d.many, keys = [...st.sel].filter((k) => k[0] === pre).map((k) => k.slice(1)); return pre === 'i' ? approveInv(keys) : approveStk(keys); }
+  if (d.ok) return approveInv([d.ok]);
+  if (d.rej) return rejectInv(d.rej);
+  if (d.mok) return approveStk([d.mok]);
+  if (d.mrej) return rejectStk(d.mrej);
+  if (d.pdfurl !== undefined) return openUrl(d.pdfurl);
+  if (d.doc) {
+    const p = trackPos()[st.po], it = p && (p.items || []).filter((x) => !st.fold || deptOf(x) === st.fold)[Number(d.i)];
+    if (!it) return;
+    const url = d.doc === 'INV' ? it.pdf : it.srv;
+    if (url) return openUrl(url);
+    if (window.ibaPdfPanel) { const u = window.ibaPdfPanel.url && window.ibaPdfPanel.url(d.doc, d.doc === 'INV' ? it.invName : it.srvName); if (u) return openUrl(u); }
+    return toast('No ' + d.doc + ' PDF for this invoice yet.');
+  }
+  if (d.lpo) { if (window.ibaPdfPanel) { window.ibaPdfPanel.open({ kind: 'LPO', po: d.lpo, title: 'LPO · PO ' + d.lpo }); } else toast('LPO preview is not loaded.'); return; }
+  if (d.remind !== undefined) return remind(Number(d.remind));
+  if (d.yes) { try { window.ibaAsks.answer(d.yes, 'yes'); } catch (_) {} toast('The sender sees you are on it'); setTimeout(paint, 600); return; }
+  if (d.later) { toast('Kept in your tasks'); return; }
+  if (d.done) { b.disabled = true; b.textContent = 'Sending…'; try { window.ibaAsks.answer(d.done, 'done'); } catch (_) {} toast('Completed · the sender is told'); setTimeout(paint, 800); return; }
+  if (d.recv) { if (window.ibaReceive) window.ibaReceive.open(d.recv); return; }
+}
+function onSubmit(e) {
+  const f = e.target.closest('form[data-form]'); if (!f) return;
+  e.preventDefault();
+  const q = String((f.querySelector('input') || {}).value || '').trim();
+  try { document.activeElement && document.activeElement.blur(); } catch (_) {}
+  st.view = 'search';
+  if (f.dataset.form === 'mat') runMat(q); else runTrack(q);
+}
+function onInput(e) {
+  const t = e.target; if (!t || !t.dataset || t.dataset.qty === undefined) return;
+  qtyIn[t.dataset.qty] = t.value;
+  const it = st.stk.find((x) => String(x.key) === String(t.dataset.qty)), v = parseFloat(t.value);
+  t.classList.toggle('bad', !(v > 0) || (it && v > reqQty(it)));
+}
+
+// ---------------------------------------------------------------- enter / leave
+function refresh() { loadInv(true); loadStk(true); paint(); }
+let tick = 0;
+async function enter() {
+  if (st.on) return;
+  st.on = true;
+  build();
+  document.body.classList.add('iba-phx');
+  st.view = 'home'; st.side = 'inv';
+  paint();
+  try { if (typeof ensureApproverDataCached === 'function') await ensureApproverDataCached(); } catch (_) {}
+  await Promise.all([loadInv(true), loadStk(true)]);
+  // WhatsApp approval link (?go=approve) lands on Approve
+  try { if (P() && P().goApprove && P().goApprove() && st.inv.length) st.view = 'approve'; } catch (_) {}
+  paint();
+  clearInterval(tick);
+  tick = setInterval(() => { if (st.on && document.visibilityState === 'visible' && root && root.querySelector('[data-dim]').hidden && !root.contains(document.activeElement)) { if (st.view === 'home' || st.view === 'tasks') paint(); else { const nav = root.querySelector('.nav'); nav.querySelector('[data-bd=tasks]').textContent = (st.side === 'mat' ? matJobs().length : invTaskCount()) || ''; } } }, 20000);
+}
+function leave() {
+  if (!st.on) return;
+  st.on = false; clearInterval(tick);
+  document.body.classList.remove('iba-phx');
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && st.on) { loadInv(false); loadStk(false); } });
+window.addEventListener('iba-reply-sent', (e) => { const d = (e && e.detail) || {}; st.qs = st.qs.filter((t) => !(String(t.originalPO) === String(d.po) && String(t.originalKey) === String(d.key))); if (st.on) paint(); });
+
+// ---------------------------------------------------------------- Settings › Phone view (Super Admin, PC)
+function paintSettings() {
+  const sec = document.getElementById('wd-settings'); if (!sec) return;
+  let card = document.getElementById('iba-phx-settings-card');
+  if (!isSuper()) { if (card) card.remove(); return; }
+  if (!card) {
+    card = document.createElement('div'); card.id = 'iba-phx-settings-card'; card.className = 'settings-card';
+    card.innerHTML = '<div class="settings-card-header"><div class="settings-card-icon"><i class="fa-solid fa-mobile-screen"></i></div><div><h2>Phone view</h2><p>The new phone view is IBA Information as the phone app. Try it yourself first, then turn it on for everyone.</p></div></div>' +
+      '<div class="settings-action-row" style="flex-wrap:wrap;gap:14px"><label><input type="radio" name="iba-phx-mode" value=""> Old view for everyone</label><label><input type="radio" name="iba-phx-mode" value="beta"> New view for me only (beta)</label><label><input type="radio" name="iba-phx-mode" value="all"> New view for everyone</label><span class="iba-phx-msg"></span></div>';
+    const after = document.getElementById('iba-d2-settings-card') || document.getElementById('iba-sa-settings-card');
+    if (after && after.parentElement) after.insertAdjacentElement('afterend', card); else (sec.querySelector('#settings-form') || sec).appendChild(card);
+    card.addEventListener('change', (e) => {
+      if (!e.target.matches('input[name=iba-phx-mode]')) return;
+      const d = mainDb(), v = e.target.value, msg = card.querySelector('.iba-phx-msg');
+      if (!d) { msg.textContent = 'Firebase not ready.'; return; }
+      d.ref(PATH).set(v || null).then(() => {
+        try { localStorage.setItem(LS, v); } catch (_) {}
+        msg.textContent = v === 'all' ? 'New phone view is on for everyone.' : v === 'beta' ? 'New phone view is on for you only. Open the app on your phone (refresh once).' : 'Everyone has the old phone view.';
+      }, () => { msg.textContent = 'Could not save.'; });
+    });
+  }
+  const m = cachedMode();
+  card.querySelectorAll('input[name=iba-phx-mode]').forEach((r) => { r.checked = r.value === m; });
+}
+let watching = false;
+function watch() {
+  if (watching) return; const d = mainDb(); if (!d || !isSuper()) return;
+  watching = true;
+  d.ref(PATH).on('value', (s) => { const v = s.val(); try { localStorage.setItem(LS, v === 'beta' || v === 'all' ? v : ''); } catch (_) {} paintSettings(); });
+}
+setInterval(() => {
+  if (!myName()) return;
+  if (isSuper() && document.getElementById('wd-settings') && !document.body.classList.contains('iba-phone')) { watch(); if (!document.getElementById('iba-phx-settings-card')) paintSettings(); }
+}, 2000);
+
+window.ibaPhoneNext = { VERSION, wanted, ready, enter, leave, refresh, isOn: () => st.on, _st: st };
+console.info('%cIBA phone view (new) ' + VERSION + ' loaded', 'color:#3FB8C8;font-weight:700');
+})();
