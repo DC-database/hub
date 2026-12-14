@@ -218,17 +218,32 @@ const CSS = `
 #iba-office.iba-hud .iba-off-side .iba-off-bot-picker span b{font:900 12.5px Inter,sans-serif;color:#eef2fa}
 #iba-office.iba-hud .iba-off-side .iba-off-bot-picker span small{font:600 10px Inter,sans-serif;color:#9fb3c8;line-height:1.2}
 #iba-office.iba-hud .iba-off-side .iba-off-cnt{position:absolute;top:0;right:6px;min-width:20px;height:20px;border-radius:50%;background:#F7A531;color:#2a1600;font:900 11px/20px Inter,sans-serif;font-style:normal;text-align:center;box-shadow:0 2px 0 #9a5d07}
-#iba-office.iba-hud .iba-off-side .iba-off-prof{display:block!important;padding:10px 12px!important;border-radius:14px!important;background:rgba(255,255,255,.05)!important;border:0!important}
+#iba-office.iba-hud .iba-off-side .iba-off-prof{display:block!important;padding:0 2px!important;border-radius:0!important;background:none!important;border:0!important;box-shadow:none!important}
+#iba-office.iba-hud .iba-off-side .iba-off-prof>div{display:flex;flex-wrap:wrap;align-items:center;gap:4px 5px}
+#iba-office.iba-hud .iba-off-side .iba-off-prof h4{margin:0}
+#iba-office.iba-hud .iba-off-side .iba-off-prof h4 small,#iba-office.iba-hud .iba-off-side .iba-off-prof .iba-off-role{font:800 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#9fb3c8}
+#iba-office.iba-hud .iba-off-side .iba-off-prof .iba-off-live{font-size:10px;padding:1px 7px}
 #iba-office.iba-hud .iba-off-side .iba-off-prof .iba-off-port{display:none}
 #iba-office.iba-hud .iba-off-side .iba-off-prof h4{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#9fb3c8}
-#iba-office.iba-hud .iba-off-side .iba-off-prof .iba-off-acts{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
-#iba-office.iba-hud .iba-off-side .iba-off-prof .iba-off-acts button{border-radius:11px!important;padding:9px 6px!important;font:800 11.5px Inter,sans-serif!important;background:linear-gradient(#2a3b4c,#1e2b38)!important;border:1px solid rgba(120,202,207,.4)!important;color:#eef2fa!important;box-shadow:0 4px 0 #0a1118!important;white-space:normal;line-height:1.2;margin:0!important}
-#iba-office.iba-hud .iba-off-side .iba-off-prof .iba-off-acts button:first-child{grid-column:1 / -1;background:linear-gradient(#5fd3e2,#3FB8C8)!important;color:#05201C!important;border:0!important;box-shadow:0 4px 0 #1f7480!important}
+#iba-office.iba-hud .iba-off-side .iba-off-prof .iba-off-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px;width:100%}
+#iba-office.iba-hud .iba-off-side .iba-off-prof .iba-off-acts button{border-radius:11px!important;padding:8px 4px!important;font:800 11px Inter,sans-serif!important;background:linear-gradient(#2a3b4c,#1e2b38)!important;border:1px solid rgba(120,202,207,.4)!important;color:#eef2fa!important;box-shadow:0 4px 0 #0a1118!important;white-space:normal;line-height:1.2;margin:0!important}
 #iba-office.iba-hud .iba-off-side .iba-off-prof .iba-off-acts button:active{transform:translateY(2px)}
 #iba-office.iba-hud .iba-off-side .iba-off-mine{margin-top:12px}
+#iba-office.iba-hud .iba-off-side .iba-off-mine>h3{display:none}
 
 /* p482: Team chat docked left of the Team list; the person you chat with is marked */
 #iba-office.iba-hud .hud-row.on{box-shadow:0 0 0 1.5px #3FB8C8}
+#iba-office.iba-hud .iba-off-side .iba-off-attention h3 span{background:none!important;padding:0!important;margin:0!important;color:inherit!important;border-radius:0!important}
+#iba-office.iba-hud .iba-off-side .iba-off-prof h4 small,#iba-office.iba-hud .iba-off-side .iba-off-prof .iba-off-role{display:none}
+#iba-office.iba-hud .iba-off-side .iba-off-prof h4,#iba-office.iba-hud .iba-off-side .iba-off-prof h4 .iba-off-link{font:800 11px Inter,sans-serif!important;letter-spacing:.08em;text-transform:uppercase;color:#9fb3c8!important;background:none!important;border:0!important;padding:0!important}
+#iba-office.iba-hud .iba-off-side .iba-off-prof .iba-off-live{font-size:0!important;border:0!important;padding:0!important;background:none!important}
+#iba-office.iba-hud .iba-off-side .iba-off-prof .iba-off-live i{display:none}
+#iba-office.iba-hud .iba-off-side .iba-off-prof .iba-off-live span{font:800 11px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#9fb3c8}
+#iba-office.iba-hud .iba-off-side .iba-off-prof .iba-off-live span{margin-left:-3px}
+#iba-office.iba-hud .iba-off-side .iba-off-prof .iba-off-live span::before{content:'· '}
+#iba-office.iba-hud .iba-off-side .iba-off-tile-bt button.is-go{text-transform:uppercase;letter-spacing:.03em}
+#iba-office.iba-hud .iba-off-side .iba-off-mine .iba-off-tile-who{display:none}
+#iba-office.iba-hud .iba-off-side .iba-off-hint{margin:8px 2px 0;font:600 11px Inter,sans-serif;color:#9fb3c8}
 `;
 
 let els = null, panel = '', lastPaint = 0, mapHits = [], refreshAt = 0, teamTimer = 0, feedSeen = null, feedObs = null, mapOn = false;

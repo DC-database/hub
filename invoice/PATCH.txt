@@ -1,3 +1,10 @@
+18.0.0 patch 484 - 14-Dec-2026
+1. AI Office Tasks and Bots panels now match the agreed sample (martin):
+   - Tasks: header "ALL BOTS · N WAITING", one compact tile per task.
+   - Bots: one line under the bots = NAME · STATUS (no box), the bot's buttons as dark buttons 3 in a row, its own tasks as tiles right under them (no name repeated), then "Tap ... to see their tasks." Smaller tile buttons, START in capitals.
+IRIS note: AI Office (Tasks / Bots panels as the sample).
+Files: index.html, js/iba-office.js, js/iba-office-hud.js, js/iba-office-boot.js, css/iba-office.css, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 483 - 14-Dec-2026
 1. Scan OCR, INV + SRV (martin): OCR never guesses. Only sure matches are renamed and moved; scans it cannot match stay in the scan folder and the alert says e.g. "OCR renamed 7 of 10", with the files left and the names still to give, for you to rename by hand. No list-order fallback in OCR mode any more. List order mode unchanged.
    Needs print helper 18.0.0-p483 (iba-scan-batch.ps1 + iba-print-helper.ps1) and a helper restart.

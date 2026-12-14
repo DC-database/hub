@@ -1316,7 +1316,7 @@ dialog.iba-off-invedit{width:min(640px,calc(100% - 24px))}
 #iba-office .iba-off-tile .iba-off-room{display:none}
 #iba-office .iba-off-tile-bt{display:flex;flex-direction:column;gap:7px;align-items:stretch;max-width:120px}
 #iba-office .iba-off-tile-bt .iba-off-btns{display:contents}
-#iba-office .iba-off-tile-bt button{border:0!important;border-radius:11px!important;padding:7px 12px!important;font:800 12px Inter,system-ui,sans-serif!important;background:linear-gradient(#5fd3e2,#3FB8C8)!important;color:#05201C!important;box-shadow:0 4px 0 #1f7480,inset 0 1px 0 rgba(255,255,255,.45)!important;white-space:normal;line-height:1.2;cursor:pointer;margin:0!important;width:auto!important}
+#iba-office .iba-off-tile-bt button{border:0!important;border-radius:11px!important;padding:6px 11px!important;font:800 11.5px Inter,system-ui,sans-serif!important;background:linear-gradient(#5fd3e2,#3FB8C8)!important;color:#05201C!important;box-shadow:0 4px 0 #1f7480,inset 0 1px 0 rgba(255,255,255,.45)!important;white-space:normal;line-height:1.2;cursor:pointer;margin:0!important;width:auto!important}
 #iba-office .iba-off-tile-bt button:hover{filter:brightness(1.08)}
 #iba-office .iba-off-tile-bt button:active{transform:translateY(2px);box-shadow:0 2px 0 #1f7480!important}
 #iba-office .iba-off-tile-bt button.is-cancel{background:rgba(255,255,255,.08)!important;color:#9fb3c8!important;box-shadow:0 3px 0 rgba(0,0,0,.35)!important;font-size:11px!important;padding:5px 10px!important}
