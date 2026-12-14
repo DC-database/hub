@@ -109,9 +109,9 @@ const CSS = `
 #iba-office.iba-hud .hud-me .tiles button.hot b{color:#fff}
 #iba-office.iba-hud .hud-me .acts{position:absolute;left:328px;bottom:68px;display:flex;gap:6px}
 #iba-office.iba-hud .hud-me .acts .hud-ib{width:30px;height:30px;border-radius:50%;font-size:13px}
-#iba-office.iba-hud .hud-me .thought{position:absolute;left:30px;bottom:194px;display:flex;gap:8px;align-items:flex-end}
-#iba-office.iba-hud .hud-me .thought button{position:relative;width:42px;height:42px;border:0;border-radius:50%;background:#f4f7fb;color:#24384b;display:grid;place-items:center;font-size:16px;box-shadow:0 3px 8px rgba(0,0,0,.4);padding:0}
-#iba-office.iba-hud .hud-me .thought button:nth-child(odd){margin-bottom:12px}
+#iba-office.iba-hud .hud-me .thought{position:absolute;left:97px;bottom:176px;width:0;height:0;z-index:2;pointer-events:none}
+#iba-office.iba-hud .hud-me .thought button{position:absolute;left:calc(var(--arc-x) - 21px);bottom:calc(var(--arc-y) - 21px);width:42px;height:42px;border:0;border-radius:50%;background:#f4f7fb;color:#24384b;display:grid;place-items:center;font-size:16px;box-shadow:0 3px 8px rgba(0,0,0,.4);padding:0;pointer-events:auto}
+@media (max-height:440px){#iba-office.iba-hud .hud-me .thought{scale:.8;transform-origin:0 0}}
 #iba-office.iba-hud .hud-me .thought button:hover{background:#fff}
 #iba-office.iba-hud .hud-me .thought button.on{background:#3FB8C8;color:#05201C}
 #iba-office.iba-hud .hud-me .thought button b{position:absolute;top:-5px;right:-5px;min-width:18px;padding:0 4px;border-radius:9px;background:#ff7a1a;color:#fff;font-size:10px;line-height:18px}
@@ -155,7 +155,7 @@ const CSS = `
 #iba-office.iba-hud .hud-me .thought button.newinv:hover{background:#38b77c}
 #iba-office.iba-hud .hud-me .thought button.direct{background:#3FB8C8;color:#06151a}
 #iba-office.iba-hud .hud-me .thought button.direct:hover{background:#5fcad7}
-#iba-office.iba-hud .hud-me .addmenu{position:absolute;left:30px;bottom:258px;display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:14px;min-width:220px;animation:hudAddIn .2s ease;z-index:3}
+#iba-office.iba-hud .hud-me .addmenu{position:absolute;left:clamp(12px,calc(100vw - 255px),304px);bottom:194px;display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:14px;min-width:220px;animation:hudAddIn .2s ease;z-index:3}
 @keyframes hudAddIn{from{opacity:0;transform:translateY(8px)}}
 #iba-office.iba-hud .hud-me .addmenu button{display:flex;align-items:center;gap:10px;border:0;background:none;color:#eef2fa;font:600 13px Inter,system-ui,sans-serif;text-align:left;padding:8px 10px;border-radius:9px;cursor:pointer}
 #iba-office.iba-hud .hud-me .addmenu button i{width:18px;text-align:center;color:#3FB8C8}
@@ -531,6 +531,20 @@ function addMenu(force) {
   m.addEventListener('click', (e) => { const b = e.target.closest('[data-add]'); if (b) addOpen(b.dataset.add, b.dataset.sub); });
   els.me.appendChild(m);
 }
+function avatarBubblePositions(count) {
+  const positions = [];
+  const capacities = [3, 4, 5];
+  for (let ring = 0; positions.length < count; ring++) {
+    const capacity = capacities[ring] || ring + 3;
+    const radius = 76 + 50 * ring;
+    const remaining = Math.min(capacity, count - positions.length);
+    for (let slot = 0; slot < remaining; slot++) {
+      const angle = (-98 + slot * 86 / (capacity - 1)) * Math.PI / 180;
+      positions.push([radius * Math.cos(angle), -radius * Math.sin(angle)]);
+    }
+  }
+  return positions;
+}
 function paintBubbles(tasks, prints, bots) {
   const att = Number(root()?.querySelector('.iba-off-attention h3 span')?.textContent) || 0; // p457: Tasks = what the bots need from you (invoice tasks have their own bubble)
   const n = { mw: tasks, tasks: safe(() => A()?.invoiceTasksOk?.(), false) ? att : tasks, bots, me: prints };
@@ -545,6 +559,11 @@ function paintBubbles(tasks, prints, bots) {
     (adds.length ? '<button type="button" class="newinv" data-addmenu title="Add: new job, invoice, requisition, Direct" aria-label="Add"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>' : '') +
     (dir ? `<button type="button" class="direct" data-direct title="Direct approval" aria-label="Direct approval"><i class="fa-solid fa-stamp" aria-hidden="true"></i><b>${dirN ? esc(dirN > 99 ? '99+' : dirN) : ''}</b></button>` : '') + tabs.map(([t, label]) => `<button type="button" data-tab="${esc(t)}" class="${panel === 'tasks' && curTab() === t ? 'on' : ''}" title="${esc(label)}" aria-label="${esc(label)}"><i class="fa-solid ${TAB_ICON[t] || 'fa-circle'}" aria-hidden="true"></i><b>${n[t] ? esc(n[t] > 99 ? '99+' : n[t]) : ''}</b></button>`).join('')
     + (root()?.querySelector('[data-act="away"]') ? `<button type="button" data-away class="${els.ring?.classList.contains('open') ? 'on' : ''}" title="Character actions" aria-label="Character actions"><i class="fa-solid ${els.ring?.classList.contains('open') ? 'fa-xmark' : 'fa-person-running'}" aria-hidden="true"></i></button>` : '');
+  const buttons = els.thought.querySelectorAll('button');
+  avatarBubblePositions(buttons.length).forEach(([x, y], i) => {
+    buttons[i].style.setProperty('--arc-x', x.toFixed(1) + 'px');
+    buttons[i].style.setProperty('--arc-y', y.toFixed(1) + 'px');
+  });
 }
 function tileClick(k) {
   if (k === 'tasks') { openTab(tabButtons().some((b) => b.dataset.btTab === 'tasks') ? 'tasks' : 'mw'); return; }
@@ -748,7 +767,7 @@ function mount() {
     els.panel.addEventListener('input', (e) => { if (e.target.matches('[data-team-q]')) paintTeam(); });
     // your character, bottom left
     els.me = el('div', 'hud hud-me');
-    els.me.innerHTML = '<div class="pl hud-glass"></div><span class="vt">IN THE OFFICE</span><div class="thought" aria-hidden="true"></div>' +
+    els.me.innerHTML = '<div class="pl hud-glass"></div><span class="vt">IN THE OFFICE</span><div class="thought" role="group" aria-label="Avatar shortcuts"></div>' +
       '<button type="button" class="who" title="Find me" aria-label="Find me"></button>' +
       '<div class="info"><b class="nm"></b><small></small><div class="tiles"></div></div><div class="acts"></div>';
     els.who = els.me.querySelector('.who'); els.nm = els.me.querySelector('.nm'); els.where = els.me.querySelector('.info small');

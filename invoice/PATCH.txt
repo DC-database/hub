@@ -1,3 +1,8 @@
+18.0.0 patch 520 - 14-Dec-2026
+1. AI Office avatar shortcuts now fill quarter-arcs of 3, 4 and 5 from the inside out, sweeping from above the avatar toward the right.
+IRIS note: AI Office.
+Files: index.html, js/iba-office-boot.js, js/iba-office-hud.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 519 - 14-Dec-2026
 1. AI Office: clicking Rina (or Enter on her name tag) opens her card only. The Under Review list no longer pops up when a walk-click lands on her while she visits your office. Open it from her card, Review the set, or type "under review".
 2. Rafi's Ready to Print no longer redraws its printer list inside another open window (it showed under Rina's "Under Review · waiting for your go" title).
