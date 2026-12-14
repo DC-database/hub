@@ -1337,7 +1337,7 @@ function openPerson(p) {
   if (p.me) return;
   if (GUEST) { if (BOTS.includes(p)) return; return ocOpen(p, false); } // p172
   const bot = BOTS.indexOf(p) >= 0;
-  if (bot) { btTab = 'bots'; btSel = p.name.toLowerCase(); paintBots(true); if (p.name === 'Rina' && setRows().length) openTray(); return; }
+  if (bot) { btTab = 'bots'; btSel = p.name.toLowerCase(); paintBots(true); return; } // p519 (martin): a click on Rina no longer pops up the Under Review list (walk-clicks hit her when she visits); her card / Review the set opens it
   return openPersonOld(p);
 }
 function openPersonOld(p) {
@@ -5626,6 +5626,7 @@ function setRows() {
 }
 function setSaved(list) { list = list || setRows(); return !!list.length && list.every((r) => SET.saved[skey(uid(r))]); }
 async function openTray() {
+  try { console.info('[IBA Office] Rina Under Review opened by', (new Error().stack || '').split('\n').slice(2, 5).join(' <- ')); } catch (_) {} // p519: find what opens it
   const list = setRows();
   const names = approvers().map((a) => String(a.Name || '').trim()).filter(Boolean).sort((a, b) => a.localeCompare(b));
   tray = { rows: list, choice: {}, names, pdf: {} };

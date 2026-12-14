@@ -6041,7 +6041,7 @@ function makeFor(ap) {
   lab.tabIndex = 0;
   lab.addEventListener('click', event => selectRealPerson(ap.name, event));
   lab.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectRealPerson(ap.name, event); }
+    if (event.key === 'Enter') { event.preventDefault(); selectRealPerson(ap.name, event); } // p519: Enter only - Space is the work key in My invoice tasks
   });
   const a = { p, lab, seat: null, mode: '', ph: Math.random() * 6, bub: null, bubT: '', rbWant, rbKey: spec ? rbStr(spec) : '', rbChk: 0 }; ACT.set(ap, a); return a;
 }

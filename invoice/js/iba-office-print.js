@@ -465,7 +465,8 @@ async function testPrint(b) {
   await checkHelper(); paint();
 }
 function paint() {
-  if (!body || !body.isConnected) return;
+  // p519: the pop-up box is shared with Rina's Under Review list etc. Only redraw while it still shows Ready to Print.
+  if (!body || !body.isConnected || !body.querySelector('.iba-rtp-head, .iba-rtp-load')) return;
   const open = rowsOf('staged').sort((a, b) => String(a.site).localeCompare(String(b.site), undefined, { numeric: true }) || String(a.po).localeCompare(String(b.po), undefined, { numeric: true }));
   const done = rowsOf().filter((x) => x.state === 'printed' || x.state === 'skipped').sort((a, b) => (b.printedAt || b.skippedAt || 0) - (a.printedAt || a.skippedAt || 0)).slice(0, 40);
   const ready = health && health.ok;
