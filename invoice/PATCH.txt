@@ -1,3 +1,8 @@
+18.0.0 patch 512 - 14-Dec-2026
+1. "+ Direct" now sits on its own line below "+ New Requisition" in the WorkDesk side menu (martin: below, not beside).
+IRIS note: Direct Approval (menu place).
+Files: index.html, js/iba-direct.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 511 - 14-Dec-2026
 1. Direct Approval (martin's sample approved): invoices already SRV'd that only need the COO or a manager. Desktop: "+ Direct" beside "+ New Requisition" (PO, invoice no., amount, date, PDF file name in DC Files > Direct Approval, Send to COO / manager, Normal / Urgent, note). Active Task gets a "Direct N" tab: tick + Approve, or Approve / Reject one (note needed); after the decision the sender prints the ESN sticker and marks Done. New phone view: Approve has Urgent | Normal | Direct. Saved only in its own Firebase project direct-4a27e (direct_entries + direct_esn), never in Invoice Records. Up to 3 approvals: after each approval the sender can send it to the next approver; Print ESN puts every signature on one page (manager Middle, second manager Left, COO Right bottom, COO stand-in Right middle). Direct ESNs start with "D-". + Direct is for Imran (and the Super Admin) for now. AI Office: a Direct approval bubble above your avatar. IBA Information (AI Office and phone Folders): a PO search shows a separate "Direct approval" folder.
 IRIS note: Direct Approval (new), Phone view (new).

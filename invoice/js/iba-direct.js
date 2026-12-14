@@ -27,7 +27,7 @@
 (function () {
 'use strict';
 if (window.ibaDirect) return;
-const VERSION = '18.0.0-p511';
+const VERSION = '18.0.0-p512';
 
 // direct-4a27e (Realtime Database only; checked live 14-Dec-2026: us-central1 default URL, rules published by martin)
 const CFG = {
@@ -333,10 +333,7 @@ function printSticker(e) {
 // ---------------------------------------------------------------- styles
 const CSS = `
 @layer iba-ui {
-html body:not(#iba-no1):not(#iba-no2) .iba-nav-sub li.iba-dir-navrow { display: flex !important; align-items: center !important; gap: 6px !important; }
-html body:not(#iba-no1):not(#iba-no2) .iba-nav-sub li.iba-dir-navrow > .iba-newreq-nav { flex: 0 1 auto !important; width: auto !important; min-width: 0 !important; white-space: nowrap !important; }
-html body:not(#iba-no1):not(#iba-no2) .iba-nav-sub li.iba-dir-navrow > .iba-direct-nav { flex: none !important; width: auto !important; padding: 5px 9px !important; border-radius: 8px !important; background: rgba(63,184,200,.16) !important; border: 1px solid rgba(63,184,200,.55) !important; color: #7FE3D6 !important; -webkit-text-fill-color: #7FE3D6 !important; font-weight: 800 !important; font-size: 12.5px !important; white-space: nowrap !important; }
-html body:not(#iba-no1):not(#iba-no2) .iba-nav-sub li.iba-dir-navrow > .iba-direct-nav:hover { background: rgba(63,184,200,.28) !important; }
+html body:not(#iba-no1):not(#iba-no2) .iba-nav-sub .iba-direct-nav { color: #7FE3D6 !important; -webkit-text-fill-color: #7FE3D6 !important; font-weight: 700 !important; }
 html body:not(#iba-no1):not(#iba-no2) #active-task-filters > button.iba-dir-tab { --tab-color: #3FB8C8; --tab-text: #06151a; font-weight: 700 !important; }
 }
 #iba-dir-dim{position:fixed;inset:0;z-index:100040;background:rgba(4,10,16,.45);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
@@ -717,15 +714,18 @@ function paintTab() {
 function fixMenu() {
   const nr = document.querySelector('.iba-nav-sub [data-iba-newreq]');
   if (!nr) return;
-  const have = nr.parentElement.querySelector('[data-iba-direct]');
-  if (!canEnter()) { if (have) have.remove(); return; }
+  const ul = nr.closest('ul') || nr.parentElement.parentElement;
+  const have = ul && ul.querySelector('[data-iba-direct]');
+  if (!canEnter()) { if (have) (have.closest('li') || have).remove(); return; }
   if (have) return;
-  const li = nr.parentElement;
-  li.classList.add('iba-dir-navrow');
+  // martin 14-Dec: + Direct on its own line BELOW + New Requisition (not beside it)
+  const li = document.createElement('li');
+  li.className = 'iba-dir-navli';
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'iba-direct-nav'; b.setAttribute('data-iba-direct', ''); b.textContent = '+ Direct';
   b.title = 'New Direct approval (already SRV, needs COO / manager)';
   li.appendChild(b);
+  nr.parentElement.after(li);
 }
 document.addEventListener('click', (e) => {
   const t = e.target && e.target.closest && e.target.closest('[data-iba-direct]');
