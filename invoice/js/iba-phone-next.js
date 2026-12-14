@@ -23,7 +23,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p497';
+const VERSION = '18.0.0-p498';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -85,7 +85,7 @@ function canInv() { const u = me() || {}; return st.inv.length > 0 || st.invSeen
 
 // ---------------------------------------------------------------- state
 const st = {
-  on: false, side: 'inv', view: 'home', irisAwake: false, detail: null,
+  on: false, side: 'inv', view: 'home', detail: null,
   invReady: false, stkReady: false,
   inv: [], qs: [], invLoading: false, invErr: '', invSeen: false,
   stk: [], stkLoading: false, stkErr: '',
@@ -127,7 +127,10 @@ body.iba-phx #iba-phx{display:flex}
 #iba-phx .hello{text-align:center;margin:4px 0 14px}
 #iba-phx .hello canvas.orb{width:136px;height:136px;margin:0 auto 6px}
 #iba-phx canvas[data-head]{opacity:.5;filter:grayscale(1);transition:opacity .25s,filter .25s}
-#iba-phx.iris-awake canvas[data-head]{opacity:1;filter:none}
+#iba-phx.iris-in-header canvas[data-head]{opacity:1;filter:none}
+#iba-phx.iris-moving.iris-in-header canvas[data-head],#iba-phx.iris-moving canvas[data-center-orb]{visibility:hidden}
+#iba-phx .folder-orb{display:flex;justify-content:center}
+#iba-phx .folder-orb canvas.orb{width:136px;height:136px;margin:0}
 #iba-phx .side button{position:relative}
 #iba-phx .side-count{position:absolute;top:-7px;right:0;min-width:21px;height:21px;padding:0 4px;border:2px solid #132634;border-radius:99px;background:#F2C14E;color:#182330;font:800 11px/17px Inter,sans-serif}
 #iba-phx .up-count{color:#F2C14E}
@@ -303,36 +306,44 @@ function startOrbs(scope) {
   orbs.forEach((o) => o.stop()); orbs = [];
   if (!st.on) return;
   const dpr = Math.min(3, window.devicePixelRatio || 1);
-  (scope || root).querySelectorAll('canvas.orb:not([data-head])').forEach((cv) => { const w = Math.round((cv.hasAttribute('data-greeting') ? 136 : cv.classList.contains('big') ? 104 : 56) * dpr * zoomNow()); cv.width = cv.height = w; orbs.push(irisOrb(cv)); });
-  if (!headOrb) { const cv = root.querySelector('canvas[data-head]'); const w = Math.round(56 * dpr * zoomNow()); cv.width = cv.height = w; headOrb = irisOrb(cv, !st.irisAwake); }
+  (scope || root).querySelectorAll('canvas.orb:not([data-head])').forEach((cv) => { const w = Math.round((cv.hasAttribute('data-center-orb') ? 136 : cv.classList.contains('big') ? 104 : 56) * dpr * zoomNow()); cv.width = cv.height = w; orbs.push(irisOrb(cv)); });
+  if (!headOrb) { const cv = root.querySelector('canvas[data-head]'); const w = Math.round(56 * dpr * zoomNow()); cv.width = cv.height = w; headOrb = irisOrb(cv, !root.classList.contains('iris-in-header')); }
 }
 let irisFlight = null;
-function wakeIris() {
-  if (st.irisAwake || irisFlight) return;
-  const from = root.querySelector('[data-greeting]'), to = root.querySelector('[data-head]');
-  const light = () => {
-    st.irisAwake = true;
-    root.classList.add('iris-awake');
-    if (headOrb) headOrb.stop();
-    headOrb = irisOrb(to);
-  };
-  if (!from || !from.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { light(); return; }
-  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
-  if (!a.width || a.bottom <= 0 || a.top >= window.innerHeight) { light(); return; }
+function centerOrb(thinking = false) {
+  return `<canvas class="orb big" data-center-orb aria-hidden="true"${thinking ? ' data-think' : ''}></canvas>`;
+}
+function activeOrb() {
+  return root.querySelector('[data-center-orb]') || root.querySelector('[data-head]');
+}
+function moveIris(from, to, previousBounds) {
+  if (!from || !to || from.hasAttribute('data-center-orb') === to.hasAttribute('data-center-orb')) return;
+  if (!from.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const a = previousBounds, b = to.getBoundingClientRect();
+  if (!a.width || a.bottom <= 0 || a.top >= window.innerHeight || !b.width) return;
   const copy = from.cloneNode();
-  copy.removeAttribute('data-greeting');
   copy.getContext('2d').drawImage(from, 0, 0);
+  copy.setAttribute('aria-hidden', 'true');
   Object.assign(copy.style, { position: 'fixed', left: a.left + 'px', top: a.top + 'px',
     width: a.width + 'px', height: a.height + 'px', pointerEvents: 'none', zIndex: '2100' });
   document.body.appendChild(copy);
-  const dx = b.left + (b.width - a.width) / 2, dy = b.top + (b.height - a.height) / 2;
-  irisFlight = copy.animate([{ transform: 'none' },
-    { transform: `translate(${dx - a.left}px,${dy - a.top}px) scale(${b.width / a.width})` }],
-    { duration: 520, easing: 'cubic-bezier(.25,.8,.3,1)' });
-  from.style.visibility = 'hidden';
-  irisFlight.finished.then(() => { if (st.on) { light(); from.remove(); } }, () => {}).finally(() => {
-    copy.remove(); irisFlight = null;
-  });
+
+  if (irisFlight) irisFlight.cancel();
+  root.classList.add('iris-moving');
+  const dx = b.left + b.width / 2 - a.left - a.width / 2;
+  const dy = b.top + b.height / 2 - a.top - a.height / 2;
+  const animation = copy.animate([{ transform: 'none' },
+    { transform: `translate(${dx}px,${dy}px) scale(${b.width / a.width})` }],
+    { duration: 480, easing: 'cubic-bezier(.25,.8,.3,1)' });
+  irisFlight = animation;
+  const finish = () => {
+    copy.remove();
+    if (irisFlight !== animation) return;
+    irisFlight = null;
+    root.classList.remove('iris-moving');
+  };
+  animation.finished.then(finish, finish);
 }
 function stopOrbs() { orbs.forEach((o) => o.stop()); orbs = []; if (headOrb) { headOrb.stop(); headOrb = null; } }
 // bigger on phones (martin, Z Flip 8: "all a bit tiny"): the screen is drawn as if it were about 375 px wide
@@ -545,7 +556,7 @@ function vHomeMat() {
 }
 
 function greeting(message) {
-  const orb = st.irisAwake || irisFlight ? '' : '<canvas class="orb big" data-greeting aria-hidden="true"></canvas>';
+  const orb = centerOrb();
   const first = myName().split(/\s+/)[0];
   return `<div class="hello">${orb}<h2>${greet()}${first ? ', ' + esc(first) : ''}</h2><p>${esc(message)}</p></div>`;
 }
@@ -607,15 +618,15 @@ function invCard(t) {
 }
 const shownInv = () => st.inv.filter((t) => st.urg === 'urgent' ? isUrg(t) : !isUrg(t));
 function vApprove() {
-  if (!canInv()) return '<div class="empty"><canvas class="orb big"></canvas>No invoice approvals for you on the phone.</div>';
+  if (!canInv()) return '<div class="empty">No invoice approvals for you on the phone.</div>';
   const nu = st.inv.filter(isUrg).length, nn = st.inv.length - nu;
   if (!st.urg || (st.urg === 'urgent' && !nu && nn) || (st.urg === 'normal' && !nn && nu)) st.urg = nu ? 'urgent' : 'normal';
   const seg = `<div class="seg"><button type="button" class="u" data-urg="urgent" aria-pressed="${st.urg === 'urgent'}">Urgent<em>${nu || ''}</em></button><button type="button" data-urg="normal" aria-pressed="${st.urg === 'normal'}">Normal<em class="t">${nn || ''}</em></button></div>`;
   const sh = shownInv();
   const head = `<div class="sec" style="margin-top:4px"><h3>Sent to you For Approval</h3>${st.invLoading ? '<span class="muted">Loading…</span>' : ''}</div>`;
   if (st.invErr) return head + `<p class="msg bad">${esc(st.invErr)}</p>`;
-  if (!st.inv.length) return head + `<div class="empty"><canvas class="orb big"></canvas>${st.invLoading ? 'Loading your approvals…' : 'Nothing is waiting for your approval.'}</div>`;
-  return head + seg + (sh.length ? selBar('i', sh) + sh.map(invCard).join('') : `<div class="empty"><canvas class="orb big"></canvas>Nothing ${st.urg} is waiting.</div>`);
+  if (!st.inv.length) return head + `<div class="empty">${st.invLoading ? 'Loading your approvals…' : 'Nothing is waiting for your approval.'}</div>`;
+  return head + seg + (sh.length ? selBar('i', sh) + sh.map(invCard).join('') : `<div class="empty">Nothing ${st.urg} is waiting.</div>`);
 }
 function reqQty(t) { const a = parseFloat(t.approvedQty); if (isFinite(a) && a > 0) return a; const o = parseFloat(t.orderedQty != null ? t.orderedQty : t.requiredQty); return isFinite(o) ? o : 0; }
 function qtyText(v) { const n = parseFloat(v); if (!isFinite(n)) return '0'; return Number.isInteger(n) ? String(n) : n.toLocaleString('en-US', { maximumFractionDigits: 3 }); }
@@ -632,19 +643,19 @@ function stkCard(t) {
     <div class="btns b2"><button type="button" class="btn rej" data-mrej="${esc(t.key)}">Reject</button><button type="button" class="btn ok" data-mok="${esc(t.key)}">Approve</button></div></article>`;
 }
 function vApproveMat() {
-  if (!canMat()) return '<div class="empty"><canvas class="orb big"></canvas>Material requests are approved by the COO, their delegate, or Super Admin.</div>';
+  if (!canMat()) return '<div class="empty">Material requests are approved by the COO, their delegate, or Super Admin.</div>';
   const head = `<div class="sec" style="margin-top:4px"><h3>Material requests · Pending Admin</h3>${st.stkLoading ? '<span class="muted">Loading…</span>' : ''}</div>`;
   if (st.stkErr) return head + `<p class="msg bad">${esc(st.stkErr)}</p>`;
-  if (!st.stk.length) return head + `<div class="empty"><canvas class="orb big"></canvas>${st.stkLoading ? 'Loading…' : 'No material request is waiting.'}</div>`;
+  if (!st.stk.length) return head + `<div class="empty">${st.stkLoading ? 'Loading…' : 'No material request is waiting.'}</div>`;
   return head + selBar('m', st.stk) + st.stk.map(stkCard).join('');
 }
 
 // folders (invoice)
 function vSearch() {
   const form = `<form class="ask" data-form="inv"><input type="search" name="q" value="${esc(st.q)}" placeholder="PO number or vendor" aria-label="Search" enterkeyhint="search" autocomplete="off"><button type="submit">Ask</button></form>`;
-  if (st.tracking) return form + '<div class="empty"><canvas class="orb big" data-think></canvas>Looking through the cabinets…</div>';
+  if (st.tracking) return form + '<div class="empty">Looking through the cabinets…</div>';
   const t = st.track;
-  if (!t) return form + chips('data-q') + '<div class="empty"><canvas class="orb big"></canvas>Type a PO number or a vendor. The folders show where each invoice is.</div>';
+  if (!t) return form + chips('data-q') + '<div class="empty">Type a PO number or a vendor. The folders show where each invoice is.</div>';
   if (t.mode === 'suggest') return form + `<p class="msg">${esc(t.message || 'Which vendor?')}</p><div class="chips" style="margin:0">${(t.suggestions || []).map((v) => `<button type="button" data-q="${esc(v)}">${esc(v)}</button>`).join('')}</div>`;
   if (t.mode !== 'pos') return form + `<p class="msg${t.mode === 'error' ? ' bad' : ''}">${esc(t.message || 'Nothing found.')}</p>` + (/^\d{3,}$/.test(st.q) ? `<div class="docs"><button type="button" data-lpo="${esc(st.q)}">LPO PDF</button></div>` : '');
   const pos = trackPos();
@@ -685,7 +696,7 @@ function trfCard(r) {
 function myJobRows() { return matJobs().map((j) => ({ control: j.control, type: j.type, products: j.product, from: j.from, to: j.to, status: j.step, created: day(j.at), qty: j.qty, waiting_for: 'you' })); }
 function vSearchMat() {
   const form = `<form class="ask" data-form="mat"><input type="search" name="q" value="${esc(st.mq)}" placeholder="Item, vehicle or TRF no." aria-label="Search material" enterkeyhint="search" autocomplete="off"><button type="submit">Ask</button></form>`;
-  if (st.msearching) return form + '<div class="empty"><canvas class="orb big" data-think></canvas>Looking through the transfers…</div>';
+  if (st.msearching) return form + '<div class="empty">Looking through the transfers…</div>';
   const rows = st.mq ? ((st.mres && st.mres.rows) || []) : myJobRows();
   if (st.mfold) {
     const f = MFOLDS.find((x) => x.id === st.mfold) || {};
@@ -733,11 +744,11 @@ function vTasks(detail) {
         ${DESK(srv ? 'Mark SRV Done on your desktop. The phone shows it so you know it is waiting.' : 'Do this one on your desktop.')}</div>`);
     });
   }
-  return out.join('') || '<div class="empty"><canvas class="orb big"></canvas>Nothing is waiting for you.</div>';
+  return out.join('') || '<div class="empty">Nothing is waiting for you.</div>';
 }
 function vTasksMat(key) {
   const jobs = matJobs().filter((t) => key === undefined || String(t.key) === key);
-  if (!jobs.length) return '<div class="empty"><canvas class="orb big"></canvas>No material jobs for you.</div>';
+  if (!jobs.length) return '<div class="empty">No material jobs for you.</div>';
   return '<div class="sec" style="margin-top:4px"><h3>Material jobs for you</h3></div>' + jobs.map((j) => {
     const s = stepOf(j.step);
     const act = s === 'road' ? (window.ibaReceive ? `<div class="btns b1"><button type="button" class="btn ok" data-recv="${esc(j.control)}">Confirm received</button></div>` : DESK('Confirm received on your desktop.'))
@@ -774,11 +785,24 @@ function paint() {
   nav.querySelector('[data-bd=tasks]').textContent = tkN || '';
   const V = m ? { home: vHomeMat, approve: vApproveMat, search: vSearchMat, tasks: vTasksMat } : { home: vHome, approve: vApprove, search: vSearch, tasks: vTasks };
   const body = root.querySelector('[data-body]');
+  const previousOrb = body.dataset.v ? activeOrb() : null;
+  const previousBounds = previousOrb && previousOrb.getBoundingClientRect();
   const keep = body.dataset.v === st.side + st.view ? body.scrollTop : 0;
-  body.innerHTML = '<div class="view">' + (st.view === 'next' ? upNext(true) : st.view === 'detail' ? vNextDetail() : V[st.view]()) + '</div>';
-  startOrbs(body);
+  const foldersOrb = st.view === 'search'
+    ? '<div class="folder-orb">' + centerOrb(m ? st.msearching : st.tracking) + '</div>' : '';
+  body.innerHTML = '<div class="view">' + foldersOrb
+    + (st.view === 'next' ? upNext(true) : st.view === 'detail' ? vNextDetail() : V[st.view]()) + '</div>';
+  const nextOrb = activeOrb();
+  const headerActive = nextOrb.hasAttribute('data-head');
+  if (root.classList.contains('iris-in-header') !== headerActive) {
+    root.classList.toggle('iris-in-header', headerActive);
+    if (headOrb) { headOrb.stop(); headOrb = null; }
+  }
   if (body.dataset.v === st.side + st.view) { body.firstChild.style.animation = 'none'; body.scrollTop = keep; }
+  if (body.dataset.v !== st.side + st.view) body.scrollTop = 0;
   body.dataset.v = st.side + st.view;
+  moveIris(previousOrb, nextOrb, previousBounds);
+  startOrbs(body);
 }
 function go(v) { st.view = v; paint(); const b = root && root.querySelector('[data-body]'); if (b) b.scrollTop = 0; }
 let tt = 0;
@@ -897,7 +921,6 @@ function onClick(e) {
   if (d.noteOk !== undefined) { const n = root.querySelector('[data-note]'); const v = String((n && n.value) || '').trim(); if (!v) { root.querySelector('[data-err]').textContent = 'Please write a note.'; if (n) n.focus(); return; } return shut(v); }
   if (d.menu !== undefined) return menu();
   if (d.side) { if (st.side !== d.side) { st.side = d.side; st.sel.clear(); if (st.view !== 'approve') st.view = 'home'; } paint(); return; }
-  if (d.v || d.go || d.q !== undefined || d.mq !== undefined || d.nextKind) wakeIris();
   if (d.nextKind) { st.detail = { kind: d.nextKind, key: d.nextKey, from: st.view }; return go('detail'); }
   if (d.v) { if (d.v === 'search') { if (st.side === 'mat') st.mfold = null; } return go(d.v); }
   if (d.go) return go(d.go);
@@ -940,7 +963,6 @@ function onSubmit(e) {
   const q = String((f.querySelector('input') || {}).value || '').trim();
   try { document.activeElement && document.activeElement.blur(); } catch (_) {}
   st.view = 'search';
-  if (q) wakeIris();
   if (f.dataset.form === 'mat') runMat(q); else runTrack(q);
 }
 function onInput(e) {
@@ -960,7 +982,8 @@ async function enter() {
   document.body.classList.add('iba-phx');
   applyZoom();
   st.view = 'home'; st.side = 'inv';
-  st.irisAwake = false; root.classList.remove('iris-awake');
+  root.classList.remove('iris-in-header', 'iris-moving');
+  delete root.querySelector('[data-body]').dataset.v;
   st.invReady = false; st.stkReady = false;
   paint();
   try { if (typeof ensureApproverDataCached === 'function') await ensureApproverDataCached(); } catch (_) {}
