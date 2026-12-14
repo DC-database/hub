@@ -23,7 +23,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p489';
+const VERSION = '18.0.0-p494';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -85,7 +85,8 @@ function canInv() { const u = me() || {}; return st.inv.length > 0 || st.invSeen
 
 // ---------------------------------------------------------------- state
 const st = {
-  on: false, side: 'inv', view: 'home',
+  on: false, side: 'inv', view: 'home', irisAwake: false, detail: null,
+  invReady: false, stkReady: false,
   inv: [], qs: [], invLoading: false, invErr: '', invSeen: false,
   stk: [], stkLoading: false, stkErr: '',
   sel: new Set(), urg: '',
@@ -123,7 +124,13 @@ body.iba-phx #iba-phx{display:flex}
 #iba-phx .ask button{background:#3FB8C8;color:#06151a;font-weight:800;border-radius:11px;padding:0 14px;height:40px;line-height:40px}
 #iba-phx .chips{display:flex;gap:6px;flex-wrap:wrap;margin:-8px 0 16px}
 #iba-phx .chips button{background:#1a2e3c;border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:6px 11px;font-size:13px;color:#cfe3ea}
-#iba-phx .hello{display:flex;gap:14px;align-items:center;margin:4px 0 14px}
+#iba-phx .hello{text-align:center;margin:4px 0 14px}
+#iba-phx .hello canvas.orb{width:136px;height:136px;margin:0 auto 6px}
+#iba-phx canvas[data-head]{opacity:.5;filter:grayscale(1);transition:opacity .25s,filter .25s}
+#iba-phx.iris-awake canvas[data-head]{opacity:1;filter:none}
+#iba-phx .side button{position:relative}
+#iba-phx .side-count{position:absolute;top:-7px;right:0;min-width:21px;height:21px;padding:0 4px;border:2px solid #132634;border-radius:99px;background:#F2C14E;color:#182330;font:800 11px/17px Inter,sans-serif}
+#iba-phx .up-count{color:#F2C14E}
 #iba-phx .hello h2{font:700 22px/1.15 "Space Grotesk",Inter,sans-serif}
 #iba-phx .hello p{margin:2px 0 0;color:#A7B6C4;font-size:13px}
 #iba-phx .sec{display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 8px;gap:8px}
@@ -260,7 +267,7 @@ const ICON = {
 const DESK = (t) => `<div class="desk">${ICON.desk}${esc(t)}</div>`;
 
 // ---------------------------------------------------------------- IRIS orb (same Jarvis orb as the AI Office: js/iba-office.js irisOrb, p464)
-function irisOrb(canvas) {
+function irisOrb(canvas, still = false) {
   const g = canvas.getContext('2d'), COL = { idle: [95, 225, 242], think: [242, 193, 78], speak: [111, 227, 166] };
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; let state = canvas.hasAttribute('data-think') ? 'think' : 'idle', cur = [...COL.idle], raf = 0, t0 = performance.now(), live = true;
   function draw(now) {
@@ -285,7 +292,7 @@ function irisOrb(canvas) {
     const core = g.createRadialGradient(c - R * .25, c - R * .3, R * .1, c, c, R); core.addColorStop(0, '#ffffff'); core.addColorStop(.25, `rgb(${r},${gg},${b})`); core.addColorStop(1, '#08202b');
     g.beginPath(); g.arc(c, c, R * (1 + Math.sin(t * 2) * .012), 0, Math.PI * 2); g.fillStyle = core; g.fill();
     if (state === 'think') { const y = c - R + ((t * 160 * px) % (2 * R)); g.save(); g.beginPath(); g.arc(c, c, R, 0, Math.PI * 2); g.clip(); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(c - R, y, 2 * R, 3 * px); g.restore(); }
-    raf = reduce ? 0 : requestAnimationFrame(draw);
+    raf = reduce || still ? 0 : requestAnimationFrame(draw);
   }
   raf = requestAnimationFrame(draw);
   return { set(s) { state = s; if (reduce) requestAnimationFrame(draw); }, stop() { live = false; cancelAnimationFrame(raf); } };
@@ -295,8 +302,36 @@ function startOrbs(scope) {
   orbs.forEach((o) => o.stop()); orbs = [];
   if (!st.on) return;
   const dpr = Math.min(3, window.devicePixelRatio || 1);
-  (scope || root).querySelectorAll('canvas.orb:not([data-head])').forEach((cv) => { const w = Math.round((cv.classList.contains('big') ? 104 : 56) * dpr * zoomNow()); cv.width = cv.height = w; orbs.push(irisOrb(cv)); });
-  if (!headOrb) { const cv = root.querySelector('canvas[data-head]'); const w = Math.round(56 * dpr * zoomNow()); cv.width = cv.height = w; headOrb = irisOrb(cv); }
+  (scope || root).querySelectorAll('canvas.orb:not([data-head])').forEach((cv) => { const w = Math.round((cv.hasAttribute('data-greeting') ? 136 : cv.classList.contains('big') ? 104 : 56) * dpr * zoomNow()); cv.width = cv.height = w; orbs.push(irisOrb(cv)); });
+  if (!headOrb) { const cv = root.querySelector('canvas[data-head]'); const w = Math.round(56 * dpr * zoomNow()); cv.width = cv.height = w; headOrb = irisOrb(cv, !st.irisAwake); }
+}
+let irisFlight = null;
+function wakeIris() {
+  if (st.irisAwake || irisFlight) return;
+  const from = root.querySelector('[data-greeting]'), to = root.querySelector('[data-head]');
+  const light = () => {
+    st.irisAwake = true;
+    root.classList.add('iris-awake');
+    if (headOrb) headOrb.stop();
+    headOrb = irisOrb(to);
+  };
+  if (!from || !from.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { light(); return; }
+  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+  if (!a.width || a.bottom <= 0 || a.top >= window.innerHeight) { light(); return; }
+  const copy = from.cloneNode();
+  copy.removeAttribute('data-greeting');
+  copy.getContext('2d').drawImage(from, 0, 0);
+  Object.assign(copy.style, { position: 'fixed', left: a.left + 'px', top: a.top + 'px',
+    width: a.width + 'px', height: a.height + 'px', pointerEvents: 'none', zIndex: '2100' });
+  document.body.appendChild(copy);
+  const dx = b.left + (b.width - a.width) / 2, dy = b.top + (b.height - a.height) / 2;
+  irisFlight = copy.animate([{ transform: 'none' },
+    { transform: `translate(${dx - a.left}px,${dy - a.top}px) scale(${b.width / a.width})` }],
+    { duration: 520, easing: 'cubic-bezier(.25,.8,.3,1)' });
+  from.style.visibility = 'hidden';
+  irisFlight.finished.then(() => { if (st.on) { light(); from.remove(); } }, () => {}).finally(() => {
+    copy.remove(); irisFlight = null;
+  });
 }
 function stopOrbs() { orbs.forEach((o) => o.stop()); orbs = []; if (headOrb) { headOrb.stop(); headOrb = null; } }
 // bigger on phones (martin, Z Flip 8: "all a bit tiny"): the screen is drawn as if it were about 375 px wide
@@ -315,7 +350,7 @@ function build() {
   root = document.createElement('div');
   root.id = 'iba-phx';
   root.innerHTML = `<div class="top"><canvas class="orb" data-head></canvas><div style="flex:1"><b>IBA Information</b><small data-who></small></div><button type="button" class="av" data-menu aria-label="Menu"></button></div>
-    <div class="side" role="group" aria-label="Invoice or Material"><button type="button" data-side="inv" aria-pressed="true">Invoice</button><button type="button" data-side="mat" aria-pressed="false">Material</button></div>
+    <div class="side" role="group" aria-label="Invoice or Material"><button type="button" data-side="inv" aria-pressed="true">Invoice<span class="side-count" hidden></span></button><button type="button" data-side="mat" aria-pressed="false">Material<span class="side-count" hidden></span></button></div>
     <div class="body" data-body></div>
     <nav class="nav" aria-label="Phone menu">
       <button type="button" data-v="home">${ICON.home}Home</button>
@@ -344,6 +379,7 @@ async function loadInv(force) {
     ]);
     st.inv = (list || []).filter((t) => t && t.kind !== 'ceo'); // CEO Approval is signed on paper: not on the phone
     st.qs = qs || [];
+    st.invReady = true;
     if (st.inv.length) st.invSeen = true;
   } catch (e) {
     console.warn('[phone next] approvals', e);
@@ -355,7 +391,7 @@ async function loadStk(force) {
   if (st.stkLoading) return;
   if (!canMat() || !P() || !P().inventoryApprovals) { st.stk = []; return; }
   st.stkLoading = true; st.stkErr = '';
-  try { st.stk = await P().inventoryApprovals(!!force, isSuper()); }
+  try { st.stk = await P().inventoryApprovals(!!force, isSuper()); st.stkReady = true; }
   catch (e) { console.warn('[phone next] material approvals', e); st.stkErr = 'Could not load material requests.'; }
   finally { st.stkLoading = false; }
   if (st.on) paint();
@@ -486,16 +522,11 @@ function vHome() {
     `<button type="button" class="tile" data-go="tasks"><span class="n t">${tc}</span><small>Tasks sent to you</small></button>`,
     `<button type="button" class="tile" data-go="search"><span class="n">${trackPos().length || '–'}</span><small>${trackPos().length ? 'POs in your last search' : 'Search folders'}</small></button>`
   ].join('');
-  const next = [];
-  const first = st.inv.slice().sort((a, b) => isUrg(b) - isUrg(a))[0];
-  if (canInv() && first) next.push(`<button type="button" class="row" data-go="approve"><span class="ic o">INV</span><span class="m"><b>${esc(first.vendorName || 'Invoice')}</b><small>PO ${esc(first.po)} · ${isUrg(first) ? 'Urgent · ' : ''}For Approval</small></span><span class="r"><b>${esc(money(amtOf(first)))}</b>QAR</span></button>`);
-  asks().slice(0, 2).forEach((a) => next.push(`<button type="button" class="row" data-go="tasks"><span class="ic">ASK</span><span class="m"><b>${a.kind === 'now' ? 'Do this now' : 'Reminder'}</b><small>PO ${esc(a.po)}${a.inv ? ' · ' + esc(a.inv) : ''}${a.status ? ' · ' + esc(a.status) : ''}</small></span><span class="r">${esc(when(a.at))}</span></button>`));
-  invTasks().slice(0, Math.max(0, 3 - next.length)).forEach((t) => next.push(`<button type="button" class="row" data-go="tasks"><span class="ic${/srv/i.test(t.status) ? ' o' : ''}">${/srv/i.test(t.status) ? 'SRV' : 'INV'}</span><span class="m"><b>${esc(t.status || t.type || 'Task')}</b><small>${esc([t.po ? 'PO ' + t.po : '', t.vendor, t.ref].filter(Boolean).join(' · '))}</small></span><span class="r">${esc(day(t.at))}</span></button>`));
-  return `<div class="hello"><canvas class="orb big"></canvas><div><h2>${greet()}</h2><p>Ask me about any vendor, PO, invoice or site.</p></div></div>
+  return `${greeting('Ask me about any vendor, PO, invoice or site.')}
     <form class="ask" data-form="inv"><input type="search" name="q" placeholder="PO number or vendor" aria-label="Ask IBA Information" enterkeyhint="search" autocomplete="off"><button type="submit">Ask</button></form>
     ${chips('data-q')}
     <div class="tiles">${tiles}</div>
-    <div class="sec"><h3>Up next for you</h3></div>${next.join('') || '<div class="empty">All clear.</div>'}`;
+    ${upNext(false)}`;
 }
 function vHomeMat() {
   const canApprove = canMat(), jobs = matJobs();
@@ -505,14 +536,58 @@ function vHomeMat() {
     `<button type="button" class="tile" data-go="tasks"><span class="n t">${jobs.length}</span><small>Material jobs for you</small></button>`,
     `<button type="button" class="tile" data-go="tasks"><span class="n">${road}</span><small>On the road to you</small></button>`
   ].join('');
-  const next = [];
-  if (canApprove && st.stk[0]) { const x = st.stk[0]; next.push(`<button type="button" class="row" data-go="approve"><span class="ic o">${esc(String(x.for || x.jobType || 'TRF').slice(0, 3).toUpperCase())}</span><span class="m"><b>${esc(x.productName || 'Item')}</b><small>${esc(x.fromLocation || x.fromSite || '')} → ${esc(x.toLocation || x.toSite || '')}</small></span><span class="r"><b>${esc(qtyText(reqQty(x)))}</b>${esc(x.controlNumber || '')}</span></button>`); }
-  jobs.slice(0, 3).forEach((j) => next.push(`<button type="button" class="row" data-go="tasks"><span class="ic${stepOf(j.step) === 'road' ? '' : ' o'}">${stepOf(j.step) === 'road' ? 'RCV' : 'TRF'}</span><span class="m"><b>${esc(j.product || j.type)}</b><small>${esc(j.control)} · ${esc(j.step)}</small></span><span class="r">${esc(day(j.at))}</span></button>`));
-  return `<div class="hello"><canvas class="orb big"></canvas><div><h2>${greet()}</h2><p>Ask me about any item, stock, vehicle or transfer.</p></div></div>
+  return `${greeting('Ask me about any item, stock, vehicle or transfer.')}
     <form class="ask" data-form="mat"><input type="search" name="q" placeholder="Item, vehicle or TRF no." aria-label="Ask about material" enterkeyhint="search" autocomplete="off"><button type="submit">Ask</button></form>
     ${chips('data-mq')}
     <div class="tiles">${tiles}</div>
-    <div class="sec"><h3>Up next for you</h3></div>${next.join('') || '<div class="empty">All clear.</div>'}`;
+    ${upNext(false)}`;
+}
+
+function greeting(message) {
+  const orb = st.irisAwake || irisFlight ? '' : '<canvas class="orb big" data-greeting aria-hidden="true"></canvas>';
+  const first = myName().split(/\s+/)[0];
+  return `<div class="hello">${orb}<h2>${greet()}${first ? ', ' + esc(first) : ''}</h2><p>${esc(message)}</p></div>`;
+}
+function nextItems() {
+  const item = (kind, key, tag, title, sub) => ({ kind, key: String(key), tag, title, sub });
+  if (st.side === 'mat') {
+    const approvals = canMat() ? st.stk : [];
+    const keys = new Set(approvals.map((t) => String(t.key)));
+    return [
+      ...approvals.map((t) => item('stock', t.key, 'TRF', t.productName || 'Material request', t.controlNumber)),
+      ...matJobs().filter((t) => !keys.has(String(t.key))).map((t) => item('job', t.key, 'TRF', t.product || t.type, [t.control, t.step].filter(Boolean).join(' · ')))
+    ];
+  }
+  return [
+    ...st.inv.slice().sort((a, b) => isUrg(b) - isUrg(a)).map((t) => item('invoice', t.key, 'INV', t.vendorName || 'Invoice', ['PO ' + t.po, t.invNumber, isUrg(t) ? 'Urgent' : 'For Approval'].filter(Boolean).join(' · '))),
+    ...asks().map((t) => item('ask', t.id, 'ASK', t.kind === 'now' ? 'Do this now' : 'Reminder', ['PO ' + t.po, t.inv, t.status].filter(Boolean).join(' · '))),
+    ...st.qs.map((t) => item('question', t.key, 'ASK', t.vendorName || 'Question', t.status)),
+    ...invTasks().map((t) => item('task', t.key, /srv/i.test(t.status) ? 'SRV' : 'INV', t.status || t.type || 'Task', [t.po ? 'PO ' + t.po : '', t.vendor, t.ref].filter(Boolean).join(' · ')))
+  ];
+}
+function upNext(full) {
+  const items = nextItems(), count = items.length;
+  const rows = (full ? items : items.slice(0, 3)).map((t) => `<button type="button" class="row" data-next-kind="${t.kind}" data-next-key="${esc(t.key)}"><span class="ic">${t.tag}</span><span class="m"><b>${esc(t.title)}</b><small>${esc(t.sub || '')}</small></span><span class="r" aria-hidden="true">›</span></button>`).join('');
+  return `${full ? '<button type="button" class="back" data-go="home">‹ Home</button>' : ''}
+    <div class="sec"><h3>Up next</h3><span class="up-count">${count}</span></div>
+    ${rows || '<div class="empty">Nothing is waiting for you.</div>'}
+    ${!full && count ? `<button type="button" class="row" data-go="next"><span class="m"><b>View all ${count}</b></span><span class="r" aria-hidden="true">›</span></button>` : ''}`;
+}
+function vNextDetail() {
+  const { kind, key, from } = st.detail;
+  let content = '';
+  if (kind === 'invoice' && canInv()) {
+    const t = st.inv.find((x) => String(x.key) === key);
+    if (t) content = invCard(t);
+  } else if (kind === 'stock' && canMat()) {
+    const t = st.stk.find((x) => String(x.key) === key);
+    if (t) content = stkCard(t);
+  } else if (kind === 'job') {
+    content = vTasksMat(key);
+  } else {
+    content = vTasks({ kind, key });
+  }
+  return `<button type="button" class="back" data-go="${from}">‹ Up next</button>${content || '<div class="empty">This request is no longer waiting.</div>'}`;
 }
 
 // approve
@@ -628,22 +703,26 @@ function vSearchMat() {
 }
 
 // tasks
-function vTasks() {
+function vTasks(detail) {
   const out = [];
-  const a = asks();
+  const only = (list, kind, field = 'key') => detail
+    ? list.filter((item) => detail.kind === kind && String(item[field]) === detail.key)
+    : list;
+  const a = only(asks(), 'ask', 'id');
   if (a.length) {
     out.push('<div class="sec" style="margin-top:4px"><h3>Sent to you</h3></div>');
     a.forEach((x) => out.push(`<div class="tk"><div class="h"><b>${x.kind === 'now' ? 'Do this now' : 'Reminder'}</b><span class="tag t">${esc(when(x.at))}</span></div>
       <p>${esc(['PO ' + x.po, x.inv, x.vendor, x.status].filter(Boolean).join(' · '))}${x.note ? '<br>' + esc(x.note) : ''}<br><span class="muted">From ${esc(x.from)}</span></p>
       ${x.state === 'new' ? `<div class="btns b2"><button type="button" class="btn" data-later="${esc(x.id)}">Later</button><button type="button" class="btn ok" data-yes="${esc(x.id)}">Yes, on it</button></div>` : `<div class="btns b1"><button type="button" class="btn or" data-done="${esc(x.id)}">Complete</button></div>`}</div>`));
   }
-  if (st.qs.length) {
+  const questions = only(st.qs, 'question');
+  if (questions.length) {
     out.push('<div class="sec"><h3>Questions for you</h3></div>');
-    st.qs.forEach((q) => out.push(`<div class="tk"><div class="h"><b>${esc(q.vendorName || 'Invoice')}</b><span class="tag u">${esc(q.status || '')}</span></div>
+    questions.forEach((q) => out.push(`<div class="tk"><div class="h"><b>${esc(q.vendorName || 'Invoice')}</b><span class="tag u">${esc(q.status || '')}</span></div>
       <p>${esc(['PO ' + q.po, q.ref ? 'INV ' + q.ref : '', q.site ? 'Site ' + q.site : ''].filter(Boolean).join(' · '))}${q.note ? '<br>' + esc(q.note) : ''}</p>
       <div class="btns b1"><button type="button" class="btn ok iba-reply-btn" data-reply-key="${esc(q.key)}">Reply</button></div></div>`));
   }
-  const t = invTasks();
+  const t = only(invTasks(), 'task');
   if (t.length) {
     out.push('<div class="sec"><h3>Your active tasks</h3></div>');
     t.forEach((x) => {
@@ -655,8 +734,8 @@ function vTasks() {
   }
   return out.join('') || '<div class="empty"><canvas class="orb big"></canvas>Nothing is waiting for you.</div>';
 }
-function vTasksMat() {
-  const jobs = matJobs();
+function vTasksMat(key) {
+  const jobs = matJobs().filter((t) => key === undefined || String(t.key) === key);
   if (!jobs.length) return '<div class="empty"><canvas class="orb big"></canvas>No material jobs for you.</div>';
   return '<div class="sec" style="margin-top:4px"><h3>Material jobs for you</h3></div>' + jobs.map((j) => {
     const s = stepOf(j.step);
@@ -676,20 +755,26 @@ function paint() {
   const u = me() || {};
   root.querySelector('[data-who]').textContent = u.Position || myName();
   root.querySelector('[data-menu]').textContent = initials();
-  root.querySelectorAll('[data-side]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.side === st.side)));
+  root.querySelectorAll('[data-side]').forEach((b) => {
+    const mat = b.dataset.side === 'mat', badge = b.querySelector('.side-count');
+    b.setAttribute('aria-pressed', String(b.dataset.side === st.side));
+    badge.hidden = st.view !== 'approve' || (mat ? canMat() && (!st.stkReady || !!st.stkErr) : !st.invReady || !!st.invErr);
+    badge.textContent = mat ? (canMat() ? st.stk.length : 0) : st.inv.length;
+    b.setAttribute('aria-label', (mat ? 'Material' : 'Invoice') + (badge.hidden ? '' : ', ' + badge.textContent + ' pending'));
+  });
   const m = st.side === 'mat', canAp = m ? canMat() : canInv();
-  if (st.view === 'approve' && !canAp) st.view = 'home';
+
   const apN = m ? st.stk.length : st.inv.length, tkN = m ? matJobs().length : invTaskCount();
   const nav = root.querySelector('.nav');
-  nav.querySelector('[data-v=approve]').hidden = !canAp;
-  nav.style.gridTemplateColumns = 'repeat(' + (canAp ? 4 : 3) + ',minmax(0,1fr))';
+  nav.querySelector('[data-v=approve]').hidden = !(canAp || canInv() || canMat());
+  nav.style.gridTemplateColumns = 'repeat(' + (!nav.querySelector('[data-v=approve]').hidden ? 4 : 3) + ',minmax(0,1fr))';
   nav.querySelectorAll('[data-v]').forEach((b) => { if (b.dataset.v === st.view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   nav.querySelector('[data-bd=approve]').textContent = apN || '';
   nav.querySelector('[data-bd=tasks]').textContent = tkN || '';
   const V = m ? { home: vHomeMat, approve: vApproveMat, search: vSearchMat, tasks: vTasksMat } : { home: vHome, approve: vApprove, search: vSearch, tasks: vTasks };
   const body = root.querySelector('[data-body]');
   const keep = body.dataset.v === st.side + st.view ? body.scrollTop : 0;
-  body.innerHTML = '<div class="view">' + V[st.view]() + '</div>';
+  body.innerHTML = '<div class="view">' + (st.view === 'next' ? upNext(true) : st.view === 'detail' ? vNextDetail() : V[st.view]()) + '</div>';
   startOrbs(body);
   if (body.dataset.v === st.side + st.view) { body.firstChild.style.animation = 'none'; body.scrollTop = keep; }
   body.dataset.v = st.side + st.view;
@@ -810,7 +895,9 @@ function onClick(e) {
   if (d.y !== undefined) return shut(d.y || true);
   if (d.noteOk !== undefined) { const n = root.querySelector('[data-note]'); const v = String((n && n.value) || '').trim(); if (!v) { root.querySelector('[data-err]').textContent = 'Please write a note.'; if (n) n.focus(); return; } return shut(v); }
   if (d.menu !== undefined) return menu();
-  if (d.side) { if (st.side !== d.side) { st.side = d.side; st.sel.clear(); st.view = 'home'; } paint(); return; }
+  if (d.side) { if (st.side !== d.side) { st.side = d.side; st.sel.clear(); if (st.view !== 'approve') st.view = 'home'; } paint(); return; }
+  if (d.v || d.go || d.q !== undefined || d.mq !== undefined || d.nextKind) wakeIris();
+  if (d.nextKind) { st.detail = { kind: d.nextKind, key: d.nextKey, from: st.view }; return go('detail'); }
   if (d.v) { if (d.v === 'search') { if (st.side === 'mat') st.mfold = null; } return go(d.v); }
   if (d.go) return go(d.go);
   if (d.q !== undefined) { st.view = 'search'; runTrack(d.q); return; }
@@ -852,6 +939,7 @@ function onSubmit(e) {
   const q = String((f.querySelector('input') || {}).value || '').trim();
   try { document.activeElement && document.activeElement.blur(); } catch (_) {}
   st.view = 'search';
+  if (q) wakeIris();
   if (f.dataset.form === 'mat') runMat(q); else runTrack(q);
 }
 function onInput(e) {
@@ -871,6 +959,8 @@ async function enter() {
   document.body.classList.add('iba-phx');
   applyZoom();
   st.view = 'home'; st.side = 'inv';
+  st.irisAwake = false; root.classList.remove('iris-awake');
+  st.invReady = false; st.stkReady = false;
   paint();
   try { if (typeof ensureApproverDataCached === 'function') await ensureApproverDataCached(); } catch (_) {}
   await Promise.all([loadInv(true), loadStk(true)]);
@@ -878,11 +968,12 @@ async function enter() {
   try { if (P() && P().goApprove && P().goApprove() && st.inv.length) st.view = 'approve'; } catch (_) {}
   paint();
   clearInterval(tick);
-  tick = setInterval(() => { if (st.on && document.visibilityState === 'visible' && root && root.querySelector('[data-dim]').hidden && !root.contains(document.activeElement)) { if (st.view === 'home' || st.view === 'tasks') paint(); else { const nav = root.querySelector('.nav'); nav.querySelector('[data-bd=tasks]').textContent = (st.side === 'mat' ? matJobs().length : invTaskCount()) || ''; } } }, 20000);
+  tick = setInterval(() => { if (st.on && document.visibilityState === 'visible' && root && root.querySelector('[data-dim]').hidden && !root.contains(document.activeElement)) { if (st.view === 'home' || st.view === 'tasks' || st.view === 'next') paint(); else { const nav = root.querySelector('.nav'); nav.querySelector('[data-bd=tasks]').textContent = (st.side === 'mat' ? matJobs().length : invTaskCount()) || ''; } } }, 20000);
 }
 function leave() {
   if (!st.on) return;
   st.on = false; clearInterval(tick); stopOrbs();
+  if (irisFlight) irisFlight.cancel();
   document.body.classList.remove('iba-phx');
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && st.on) { loadInv(false); loadStk(false); } });
