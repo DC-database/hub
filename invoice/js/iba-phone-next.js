@@ -23,7 +23,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p500';
+const VERSION = '18.0.0-p502';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -670,7 +670,7 @@ function vSearch() {
   const t = st.track;
   if (!t) return form + chips('data-q') + '<div class="empty">Type a PO number or a vendor. The folders show where each invoice is.</div>';
   if (t.mode === 'suggest') return form + `<p class="msg">${esc(t.message || 'Which vendor?')}</p><div class="chips" style="margin:0">${(t.suggestions || []).map((v) => `<button type="button" data-q="${esc(v)}">${esc(v)}</button>`).join('')}</div>`;
-  if (t.mode !== 'pos') return form + `<p class="msg${t.mode === 'error' ? ' bad' : ''}">${esc(t.message || 'Nothing found.')}</p>` + (/^\d{3,}$/.test(st.q) ? `<div class="docs"><button type="button" data-lpo="${esc(st.q)}">LPO PDF</button></div>` : '');
+  if (t.mode !== 'pos') return form + `<p class="msg${t.mode === 'error' ? ' bad' : ''}">${esc(t.message || 'Nothing found.')}</p>` + (/^\d{3,}$/.test(st.q) ? `<div class="docs"><button type="button" data-lpo="${esc(st.q)}">LPO</button></div>` : '');
   const pos = trackPos();
   if (st.po != null && pos[st.po]) {
     const p = pos[st.po], f = DEPTS.find((d) => d.id === st.fold);
@@ -964,7 +964,11 @@ function onClick(e) {
     if (window.ibaPdfPanel) { const u = window.ibaPdfPanel.url && window.ibaPdfPanel.url(d.doc, d.doc === 'INV' ? it.invName : it.srvName); if (u) return openUrl(u); }
     return toast('No ' + d.doc + ' PDF for this invoice yet.');
   }
-  if (d.lpo) { if (window.ibaPdfPanel) { window.ibaPdfPanel.open({ kind: 'LPO', po: d.lpo, title: 'LPO · PO ' + d.lpo }); } else toast('LPO preview is not loaded.'); return; }
+  if (d.lpo) {
+    if (!window.ibaPdfPanel?.openLpoTab) return toast('LPO viewer is unavailable. Reload the app.');
+    window.ibaPdfPanel.openLpoTab(d.lpo).catch((error) => toast(error.message || 'Could not open the LPO PDF.'));
+    return;
+  }
   if (d.remind !== undefined) return remind(Number(d.remind));
   if (d.yes) { try { window.ibaAsks.answer(d.yes, 'yes'); } catch (_) {} toast('The sender sees you are on it'); setTimeout(paint, 600); return; }
   if (d.later) { toast('Kept in your tasks'); return; }

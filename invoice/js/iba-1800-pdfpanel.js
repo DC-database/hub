@@ -495,6 +495,30 @@ async function lpoFrom365(po) {
   return all.filter((x) => /\.pdf$/i.test(x.name) && (String(x.name).match(/(\d{5,6})\s*-/) || [])[1] === po)
     .map((x) => ({ label: x.name, url: x.webUrl || '', read: () => M.download(x), when: async () => Date.parse(x.lastModifiedDateTime || '') || 0 }));
 }
+async function openLpoTab(po) {
+  const tab = window.open('about:blank', '_blank');
+  if (!tab) throw new Error('Allow pop-ups for IBA to open the LPO PDF.');
+  tab.opener = null;
+  try {
+    tab.document.title = 'LPO · PO ' + po;
+    tab.document.body.textContent = 'Opening LPO PDF…';
+    let matches = await window.ibaFindLpo?.officeMatches(po, false);
+    if (!matches?.length && window.ibaM365?.has()) matches = await lpoFrom365(po);
+    if (matches == null) throw new Error('IBA has no authorized LPO file lookup in this browser.');
+    if (matches.length > 1) throw new Error('Several LPO PDFs match PO ' + po + '. Use Find LPO on desktop to select the correct file.');
+    if (!matches.length) throw new Error('No LPO PDF found for PO ' + po + '.');
+    if (tab.closed) return;
+    const bytes = await matches[0].read();
+    if (tab.closed) return;
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    tab.location.replace(url);
+  } catch (error) {
+    tab.close();
+    throw error;
+  }
+}
+
 async function openOfficeLpo(o) {
   const po = String(o.po || '').trim();
   const me = { kind: 'LPO', host: o.host, title: 'LPO · PO ' + po, o };
@@ -518,11 +542,6 @@ async function openOfficeLpo(o) {
     line.append(link, document.createTextNode(' · Search the folder for PO ' + po + '.'));
     box.appendChild(line);
   };
-  if (!isPc() || document.body.classList.contains('iba-phx')) {
-    msg('Open the shared folder using your IBA work account.');
-    addSharedFolderLink();
-    return true;
-  }
   async function find(pick) {
     if (!pick) msg('Looking for the LPO…');
     try {
@@ -790,5 +809,5 @@ window.addEventListener('click', (e) => {
   open({ kind, name, url: a.href, title: kind + (no ? ' · ' + no : '') });
 }, true);
 
-window.ibaPdfPanel = { open, prefetch, previewLocal, close, print, printableTitle: () => cur?.bytes && el && !el.hidden ? cur.title : '', url: spUrl, inPanel: canPanel, pickFolder: dcPick, forgetFolder: dcForget, folderName: (kind = 'INV') => dcHandles[kind]?.name || '' };
+window.ibaPdfPanel = { open, openLpoTab, prefetch, previewLocal, close, print, printableTitle: () => cur?.bytes && el && !el.hidden ? cur.title : '', url: spUrl, inPanel: canPanel, pickFolder: dcPick, forgetFolder: dcForget, folderName: (kind = 'INV') => dcHandles[kind]?.name || '' };
 })();
