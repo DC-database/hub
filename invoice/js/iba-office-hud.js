@@ -244,6 +244,14 @@ const CSS = `
 #iba-office.iba-hud .iba-off-side .iba-off-tile-bt button.is-go{text-transform:uppercase;letter-spacing:.03em}
 #iba-office.iba-hud .iba-off-side .iba-off-mine .iba-off-tile-who{display:none}
 #iba-office.iba-hud .iba-off-side .iba-off-hint{margin:8px 2px 0;font:600 11px Inter,sans-serif;color:#9fb3c8}
+/* p486: In the cabinets moved from the Bots panel into the › slide */
+#iba-office.iba-hud .iba-off-side>.iba-off-cabs{display:none!important}
+#iba-office.iba-hud .hud-drawer.cabs:not([hidden]){display:flex!important;flex-direction:column;height:auto!important;max-height:60vh;gap:5px}
+#iba-office.iba-hud .hud-drawer.cabs button{flex-direction:row!important;justify-content:space-between!important;align-items:center;text-align:left;padding:7px 10px!important;font-size:12px!important;border-radius:10px}
+#iba-office.iba-hud .hud-drawer.cabs button.cab-back{justify-content:flex-start!important;gap:8px;font-weight:800;color:#eef2fa}
+#iba-office.iba-hud .hud-drawer.cabs button.cab-back i{font-size:12px}
+#iba-office.iba-hud .hud-drawer.cabs button b{font:800 12px Inter,sans-serif;color:#F7A531}
+#iba-office.iba-hud .hud-drawer.cabs button em{font-style:normal;color:#ff7a7a;font-size:10.5px;font-weight:700;margin-left:4px}
 `;
 
 let els = null, panel = '', lastPaint = 0, mapHits = [], refreshAt = 0, teamTimer = 0, feedSeen = null, feedObs = null, mapOn = false;
@@ -502,12 +510,21 @@ function paintDrawer() {
   items.push(['My Desk', 'fa-computer', 'My Desk', () => click('[data-act="mydesk"]')]);
   if (can('refresh')) items.push(['Refresh', 'fa-rotate-right', 'Refresh the office (1 a minute)', () => click('[data-act="refresh"]')]);
   if (safe(() => A()?.isSuper(), false)) items.push(['Setup', 'fa-sliders', 'Office setup: rooms', () => click('[data-act="setup"]')]);
+  if (root()?.querySelector('.iba-off-sumrow') && !root()?.classList.contains('is-guest')) items.push(['Cabinets', 'fa-box-archive', 'In the cabinets: For approval, With Accounts and the other cabinets', () => paintCabs()]); // p486 (martin): moved out of the Bots panel
   items.push(['All (F2)', 'fa-keyboard', 'All my commands (F2)', () => click('.iba-off-cmdlist')]);
   d.replaceChildren(...items.map(([label, icon, tip, fn]) => btn(`<i class="fa-solid ${icon}" aria-hidden="true"></i>${esc(label)}`, tip, () => { toggleDrawer(false); fn(); }))); // p457: icon tiles
 }
-function toggleDrawer(open) {
+// p486: "In the cabinets" list inside the slide (rows click the real cabinet rows, so they open the same cabinet)
+function paintCabs() {
+  const d = els.drawer; d.classList.add('cabs');
+  const rows = [...(root()?.querySelectorAll('.iba-off-sum .iba-off-sumrow') || [])];
+  const back = btn('<i class="fa-solid fa-chevron-left" aria-hidden="true"></i>Cabinets', 'Back to commands', () => { d.classList.remove('cabs'); paintDrawer(); }, 'cab-back');
+  d.replaceChildren(back, ...rows.map((r) => btn(r.innerHTML, r.textContent.trim(), () => { toggleDrawer(false); r.click(); }, 'cab-row')));
+  setTimeout(() => d.classList.contains('cabs') && toggleDrawer(true, true), 0);
+}
+function toggleDrawer(open, keep) {
   const on = open == null ? els.drawer.hidden : open;
-  if (on) paintDrawer();
+  if (on && !keep) { els.drawer.classList.remove('cabs'); paintDrawer(); }
   els.drawer.hidden = !on; root()?.classList.toggle('hud-drawer-on', on); els.slide.classList.toggle('on', on); els.slide.textContent = on ? '‹' : '›'; els.slide.setAttribute('aria-expanded', String(on));
 }
 
