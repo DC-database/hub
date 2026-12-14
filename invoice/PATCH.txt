@@ -1,3 +1,8 @@
+18.0.0 patch 513 - 14-Dec-2026
+1. New phone view, Light screen (martin): removed the dark circle and shadow behind the IRIS orb. The Jarvis rings are drawn in a deeper teal on the Light screen so they still show on white. Dark screen unchanged.
+IRIS note: none (look only).
+Files: index.html, js/iba-phone-next.js, PATCH.txt.
+
 18.0.0 patch 512 - 14-Dec-2026
 1. "+ Direct" now sits on its own line below "+ New Requisition" in the WorkDesk side menu (martin: below, not beside).
 IRIS note: Direct Approval (menu place).

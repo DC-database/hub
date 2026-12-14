@@ -316,7 +316,6 @@ body.iba-phx #iba-phx{display:flex}
 #iba-phx .menu .scr button{margin:0;text-align:center}
 #iba-phx .menu .scr button[aria-pressed=true]{background:#3FB8C8;color:#06151a}
 #iba-phx.light .menu .scr button[aria-pressed=true]{background:#1FA3B5;color:#FFFFFF}
-#iba-phx.light canvas.orb{border-radius:50%;background:radial-gradient(circle closest-side,#12303F 0,#0E2533 86%,rgba(14,37,51,.55) 95%,rgba(14,37,51,0) 100%);box-shadow:0 6px 18px rgba(15,34,48,.25)}
 #iba-phx.light canvas[data-head]{filter:grayscale(.6)}
 #iba-phx.light.iris-in-header canvas[data-head]{filter:none}
 #iba-phx .menu small{display:block;margin:2px 2px 6px;font-size:12px;opacity:.75}
@@ -333,14 +332,16 @@ const DESK = (t) => `<div class="desk">${ICON.desk}${esc(t)}</div>`;
 
 // ---------------------------------------------------------------- IRIS orb (same Jarvis orb as the AI Office: js/iba-office.js irisOrb, p464)
 function irisOrb(canvas, still = false) {
-  const g = canvas.getContext('2d'), COL = { idle: [95, 225, 242], think: [242, 193, 78], speak: [111, 227, 166] };
+  const g = canvas.getContext('2d'), COL_D = { idle: [95, 225, 242], think: [242, 193, 78], speak: [111, 227, 166] },
+    COL_L = { idle: [14, 138, 162], think: [205, 140, 10], speak: [24, 150, 95] }; // light screen: deeper rings so they show on white (p511)
+  const lite = () => !!canvas.closest('#iba-phx.light'); let COL = lite() ? COL_L : COL_D;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; let state = canvas.hasAttribute('data-think') ? 'think' : 'idle', cur = [...COL.idle], raf = 0, t0 = performance.now(), live = true;
   function draw(now) {
-    if (!live) return; const t = (now - t0) / 1000, w = canvas.width, c = w / 2, want = COL[state] || COL.idle;
+    if (!live) return; COL = lite() ? COL_L : COL_D; const t = (now - t0) / 1000, w = canvas.width, c = w / 2, want = COL[state] || COL.idle;
     for (let i = 0; i < 3; i++) cur[i] += (want[i] - cur[i]) * .07; const [r, gg, b] = cur.map(Math.round), R = w * .27, px = w / 240;
     const amp = (state === 'speak' ? 14 + 10 * Math.abs(Math.sin(t * 7)) : state === 'think' ? 7 : 4) * px;
     g.clearRect(0, 0, w, w);
-    const h = g.createRadialGradient(c, c, R * .4, c, c, R * 1.7); h.addColorStop(0, `rgba(${r},${gg},${b},.32)`); h.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = h; g.fillRect(0, 0, w, w);
+    const h = g.createRadialGradient(c, c, R * .4, c, c, R * 1.7); h.addColorStop(0, `rgba(${r},${gg},${b},.32)`); h.addColorStop(1, COL === COL_L ? `rgba(${r},${gg},${b},0)` : 'rgba(0,0,0,0)'); g.fillStyle = h; g.fillRect(0, 0, w, w);
     for (let k = 0; k < 3; k++) { g.beginPath();
       for (let a = 0; a <= Math.PI * 2 + .01; a += Math.PI / 90) { const rr = R * (1.08 + k * .13) + Math.sin(a * (3 + k) + t * (1.2 + k * .4)) * amp * (1 - k * .25), sp = state === 'think' ? t * (k % 2 ? -1 : 1) * .8 : 0;
         const x = c + Math.cos(a + sp) * rr, y = c + Math.sin(a) * rr; a === 0 ? g.moveTo(x, y) : g.lineTo(x, y); }
