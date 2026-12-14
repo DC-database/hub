@@ -86,14 +86,15 @@ function isCoo() {
 }
 function canMat() { return isSuper() || isCoo(); }
 const D = () => window.ibaDirect || null; // p511 Direct approval (js/iba-direct.js)
-const apCount = () => st.inv.length + st.dir.length;
-function canInv() { const u = me() || {}; return st.inv.length > 0 || st.dir.length > 0 || st.invSeen || norm(u.Role) === 'admin' || isSuper(); }
+const H = () => window.ibaHr || null; // p524 HR manpower transfers (js/iba-hr.js)
+const apCount = () => st.inv.length + st.dir.length + st.hr.length;
+function canInv() { const u = me() || {}; return st.inv.length > 0 || st.dir.length > 0 || st.hr.length > 0 || st.invSeen || norm(u.Role) === 'admin' || isSuper(); }
 
 // ---------------------------------------------------------------- state
 const st = {
   on: false, side: 'inv', view: 'home', detail: null,
   invReady: false, stkReady: false,
-  inv: [], dir: [], qs: [], invLoading: false, invErr: '', invSeen: false,
+  inv: [], dir: [], hr: [], qs: [], invLoading: false, invErr: '', invSeen: false,
   stk: [], stkLoading: false, stkErr: '',
   sel: new Set(), urg: '',
   q: '', track: null, tracking: false, fold: null, po: null,
@@ -451,16 +452,18 @@ async function loadInv(force) {
   st.invLoading = true; st.invErr = '';
   try {
     const R = window.ibaReply;
+    const hrP = (H() && H().ready()) ? H().loadQueue().catch((e) => { console.warn('[phone next] hr', e); return st.hr; }) : Promise.resolve([]);
     const [list, qs, dir] = await Promise.all([
       A().loadMyInvoiceApprovals(),
       (R && R.myQuestions) ? R.myQuestions().catch(() => st.qs) : Promise.resolve([]),
       (D() && D().ready()) ? D().loadQueue().catch((e) => { console.warn('[phone next] direct', e); return st.dir; }) : Promise.resolve([])
     ]);
     st.dir = dir || [];
+    st.hr = (await hrP) || [];
     st.inv = (list || []).filter((t) => t && t.kind !== 'ceo'); // CEO Approval is signed on paper: not on the phone
     st.qs = qs || [];
     st.invReady = true;
-    if (st.inv.length || st.dir.length) st.invSeen = true;
+    if (st.inv.length || st.dir.length || st.hr.length) st.invSeen = true;
   } catch (e) {
     console.warn('[phone next] approvals', e);
     st.invErr = 'Could not load your approvals. Tap your initials > Refresh.';
@@ -706,17 +709,45 @@ function dirCard(t) {
     ${t.note ? `<div class="note">${esc(t.note)}</div>` : ''}
     <div class="btns"><button type="button" class="btn pdf" data-pdfurl="${esc(pdf || '')}"${pdf ? '' : ' disabled'}>PDF</button><button type="button" class="btn rej" data-drej="${esc(t.key)}">Reject</button><button type="button" class="btn ok" data-dok="${esc(t.key)}">Approve</button></div></article>`;
 }
+// p524: HR manpower transfer request waiting for my signature (COO / Managing Director / HR Manager)
+function hrCard(t) {
+  const k = 'h' + t.key, emps = Object.values(t.employees || {}), X = H(), stp = X ? X.stepOf(t) : null;
+  return `<article class="ac" data-card="${esc(k)}"><div class="h"><b>${esc(t.reqNo || '')}</b><span class="tag u">${esc(stp ? stp.label : t.status || '')}</span></div>
+    <h4>${esc([t.toSite && t.toSite.code, t.toSite && t.toSite.name].filter(Boolean).join(' · ') || 'Transfer')}</h4><span class="muted">From ${esc([t.fromSite && t.fromSite.code, t.fromSite && t.fromSite.name].filter(Boolean).join(' · ') || '—')} · by ${esc(t.createdBy || 'HR')}</span>
+    <div class="meta"><div><small>Start</small><b>${esc(day(t.startDay))}</b></div><div><small>Completion</small><b>${esc(day(t.endDay))}</b></div><div><small>People</small><b>${emps.length}</b></div></div>
+    <div class="note">${esc(t.task || '')}<br>${emps.map((e) => esc([e.code, e.name, e.designation].filter(Boolean).join(' · '))).join('<br>')}</div>
+    <div class="btns b2"><button type="button" class="btn rej" data-hrej="${esc(t.key)}">Reject</button><button type="button" class="btn ok" data-hok="${esc(t.key)}">Approve</button></div></article>`;
+}
+async function approveHr(key) {
+  const t = st.hr.find((x) => String(x.key) === String(key)); if (!t || !H()) return;
+  const ok = await sheet(`<h4>Approve ${esc(t.reqNo || 'this transfer')}?</h4><p>${esc(Object.keys(t.employees || {}).length)} people to ${esc((t.toSite && t.toSite.code) || '')} · ${esc(day(t.startDay))} to ${esc(day(t.endDay))}. An ESN is registered.</p><div class="btns b2"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn ok" data-y>Approve</button></div>`);
+  if (!ok) return;
+  try {
+    const stp = H().stepOf(t), r = await H().sign(t, 'screen');
+    vanish(['h' + t.key], () => { st.hr = st.hr.filter((x) => x !== t); paint(); toast('Approved · ' + ((stp && r.signs && r.signs[stp.k] && r.signs[stp.k].esn) || 'ESN registered')); });
+  } catch (e) { toast('Not approved: ' + ((e && e.message) || e)); }
+  loadInv(true);
+}
+async function rejectHr(key) {
+  const t = st.hr.find((x) => String(x.key) === String(key)); if (!t || !H()) return;
+  const note = await noteSheet(`Reject ${esc(t.reqNo || 'this transfer')}?`, `Write a short note for ${esc(t.createdBy || 'HR')}.`);
+  if (note == null) return;
+  try { await H().reject(t, note); vanish(['h' + t.key], () => { st.hr = st.hr.filter((x) => x !== t); paint(); toast('Rejected · note sent back'); }); }
+  catch (e) { toast('Not rejected: ' + ((e && e.message) || e)); }
+  loadInv(true);
+}
 function vApprove() {
   if (!canInv()) return '<div class="empty">No invoice approvals for you on the phone.</div>';
-  const nu = st.inv.filter(isUrg).length, nn = st.inv.length - nu, nd = st.dir.length;
-  const has = { urgent: nu, normal: nn, direct: nd };
-  if (!st.urg || (!has[st.urg] && (nu || nn || nd))) st.urg = nu ? 'urgent' : nn ? 'normal' : nd ? 'direct' : 'normal';
-  const seg = `<div class="seg"><button type="button" class="u" data-urg="urgent" aria-pressed="${st.urg === 'urgent'}">Urgent<em>${nu || ''}</em></button><button type="button" data-urg="normal" aria-pressed="${st.urg === 'normal'}">Normal<em class="t">${nn || ''}</em></button><button type="button" data-urg="direct" aria-pressed="${st.urg === 'direct'}">Direct<em class="t">${nd || ''}</em></button></div>`;
+  const nu = st.inv.filter(isUrg).length, nn = st.inv.length - nu, nd = st.dir.length, nh = st.hr.length;
+  const has = { urgent: nu, normal: nn, direct: nd, hr: nh };
+  if (!st.urg || (!has[st.urg] && (nu || nn || nd || nh))) st.urg = nu ? 'urgent' : nn ? 'normal' : nd ? 'direct' : nh ? 'hr' : 'normal';
+  const seg = `<div class="seg"><button type="button" class="u" data-urg="urgent" aria-pressed="${st.urg === 'urgent'}">Urgent<em>${nu || ''}</em></button><button type="button" data-urg="normal" aria-pressed="${st.urg === 'normal'}">Normal<em class="t">${nn || ''}</em></button><button type="button" data-urg="direct" aria-pressed="${st.urg === 'direct'}">Direct<em class="t">${nd || ''}</em></button>${nh ? `<button type="button" data-urg="hr" aria-pressed="${st.urg === 'hr'}">HR<em>${nh}</em></button>` : ''}</div>`;
+  if (st.urg === 'hr') return `<div class="sec" style="margin-top:4px"><h3>Manpower transfers to sign</h3>${st.invLoading ? '<span class="muted">Loading…</span>' : ''}</div>` + seg + (nh ? st.hr.map(hrCard).join('') : '<div class="empty">No HR transfer is waiting.</div>');
   const dirOn = st.urg === 'direct';
   const sh = dirOn ? st.dir : shownInv();
   const head = `<div class="sec" style="margin-top:4px"><h3>${dirOn ? 'Direct approvals sent to you' : 'Sent to you For Approval'}</h3>${st.invLoading ? '<span class="muted">Loading…</span>' : ''}</div>`;
   if (st.invErr) return head + `<p class="msg bad">${esc(st.invErr)}</p>`;
-  if (!st.inv.length && !nd) return head + seg + `<div class="empty">${st.invLoading ? 'Loading your approvals…' : 'Nothing is waiting for your approval.'}</div>`;
+  if (!st.inv.length && !nd && !nh) return head + seg + `<div class="empty">${st.invLoading ? 'Loading your approvals…' : 'Nothing is waiting for your approval.'}</div>`;
   if (dirOn) return head + seg + (sh.length ? selBar('d', sh) + sh.map(dirCard).join('') : '<div class="empty">No Direct approval is waiting.</div>');
   return head + seg + (sh.length ? selBar('i', sh) + sh.map(invCard).join('') : `<div class="empty">Nothing ${st.urg} is waiting.</div>`);
 }
@@ -1094,6 +1125,8 @@ function onClick(e) {
   if (d.all) { const list = d.all === 'i' ? shownInv() : d.all === 'd' ? st.dir : st.stk, keys = list.map((x) => d.all + x.key), on = keys.length && keys.every((k) => st.sel.has(k)); keys.forEach((k) => (on ? st.sel.delete(k) : st.sel.add(k))); return paint(); }
   if (d.many) { const pre = d.many, keys = [...st.sel].filter((k) => k[0] === pre).map((k) => k.slice(1)); return pre === 'i' ? approveInv(keys) : pre === 'd' ? approveDir(keys) : approveStk(keys); }
   if (d.dok) return approveDir([d.dok]);
+  if (d.hok) return approveHr(d.hok);
+  if (d.hrej) return rejectHr(d.hrej);
   if (d.drej) return rejectDir(d.drej);
   if (d.ok) return approveInv([d.ok]);
   if (d.rej) return rejectInv(d.rej);

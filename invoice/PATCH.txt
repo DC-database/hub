@@ -1,3 +1,8 @@
+18.0.0 patch 524 - 14-Dec-2026
+1. HR manpower transfers (the paper Manpower Transfer Request Form), own Firebase project hr-rec-888f6. HR staff (Settings > Skill access > HR schedule) open straight into the AI Office on a PC, make a request (sites from Site.csv, employees from the list or typed by hand, one task, start + completion, duration = days between), and it goes COO -> Managing Director -> HR Manager. Each signer approves on screen (ESN H-...) or HR ticks "signed on paper". Reject sends a note back to HR. Print form = A4 landscape with the IBA report header.
+2. Signers see it in the AI Office (orange people bubble), as an HR tab in Active Task and on the phone (Approvals > HR). AI Office + menu: HR transfer request.
+Files: index.html, js/iba-hr.js (new), js/iba-office-hud.js, js/iba-office-boot.js, js/iba-phone-next.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 523 - 14-Dec-2026
 1. Rina automatically repairs trailing dots and spaces in previously saved invoice scan names when the batch starts. The scan list and invoice lookup use the repaired names.
 Files: index.html, js/iba-scan-batches.js, js/iba-office.js, js/iba-office-boot.js, PATCH.txt.

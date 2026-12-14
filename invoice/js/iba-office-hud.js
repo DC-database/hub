@@ -155,6 +155,8 @@ const CSS = `
 #iba-office.iba-hud .hud-me .thought button.newinv:hover{background:#38b77c}
 #iba-office.iba-hud .hud-me .thought button.direct{background:#3FB8C8;color:#06151a}
 #iba-office.iba-hud .hud-me .thought button.direct:hover{background:#5fcad7}
+#iba-office.iba-hud .hud-me .thought button.hr{background:#F7A531;color:#2a1800}
+#iba-office.iba-hud .hud-me .thought button.hr:hover{background:#f9b858}
 #iba-office.iba-hud .hud-me .addmenu{position:absolute;left:clamp(12px,calc(100vw - 255px),304px);bottom:194px;display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:14px;min-width:220px;animation:hudAddIn .2s ease;z-index:3}
 @keyframes hudAddIn{from{opacity:0;transform:translateY(8px)}}
 #iba-office.iba-hud .hud-me .addmenu button{display:flex;align-items:center;gap:10px;border:0;background:none;color:#eef2fa;font:600 13px Inter,system-ui,sans-serif;text-align:left;padding:8px 10px;border-radius:9px;cursor:pointer}
@@ -487,6 +489,8 @@ function addItems() {
   if (DX && safe(() => DX.ready() && DX.canEnter(), false)) out.push(['dir', 'Direct approval', 'fa-stamp']);
   // p517 (martin): New delivery = the Inventory Transfer / Restock / Return / Usage form, for the people on Skill access "New delivery"
   if (deliveryOk()) out.push(['del', 'New delivery', 'fa-truck-fast']);
+  // p524 (martin): HR staff make Manpower Transfer Requests from the AI Office
+  if (safe(() => !!(window.ibaHr && window.ibaHr.ready() && window.ibaHr.canEnter()), false)) out.push(['hr', 'HR transfer request', 'fa-people-arrows']);
   if (safe(() => !!A()?.invoiceTasksOk?.(), false) && A()?.newEntry) out.push(['ie', 'Invoice entry (Invoice Management)', 'fa-file-circle-plus']);
   return out;
 }
@@ -517,6 +521,7 @@ function addOpen(k, sub) {
   addMenu(false);
   if (k === 'del') { deliveryOpen(sub); return; }
   if (k === 'dir') { window.ibaDirect?.openEntry(); return; }
+  if (k === 'hr') { setPanel(''); window.ibaHr?.openEntry(); return; }
   if (k === 'ie') { setPanel(''); A()?.newEntry?.({}); return; }
   const sel = k === 'inv' ? '[data-iba-newinv]' : k === 'req' ? '[data-iba-newreq]' : '[data-iba-nav="wd-add-job"]:not([data-iba-newinv]):not([data-iba-newreq])';
   const b = navBtn(sel); if (!b) return;
@@ -556,11 +561,13 @@ function paintBubbles(tasks, prints, bots) {
   const inv = safe(() => !!A()?.invoiceTasksOk?.(), false), invN = inv ? (safe(() => A()?.taskCount(), 0) || 0) : 0;
   // p511 (martin): Direct approval above your head - for whoever may add entries (Imran for now) and for approvers with something waiting
   const DX = window.ibaDirect, dirN = safe(() => (DX && DX.count ? DX.count() : 0), 0), dir = dirN > 0; // p516: stamp only when Direct work waits; new entries are in the + menu
+  const HX = window.ibaHr, hrN = safe(() => (HX && HX.count ? HX.count() : 0), 0); // p524: HR transfers waiting for my signature (signers) or my paper tick / rejected (HR)
   const adds = safe(() => addItems(), []); // p516 (martin): + menu = Add New Job / New Invoice / New Requisition / Direct, by access
-  const key = JSON.stringify([tabs, n, panel === 'tasks' ? curTab() : '', !!root()?.querySelector('[data-act="away"]'), inv, invN, !!els.ring?.classList.contains('open'), dir, dirN, adds.map((x) => x[0]).join()]);
+  const key = JSON.stringify([tabs, n, panel === 'tasks' ? curTab() : '', !!root()?.querySelector('[data-act="away"]'), inv, invN, !!els.ring?.classList.contains('open'), dir, dirN, hrN, adds.map((x) => x[0]).join()]);
   if (els.thought.dataset.k === key) return; els.thought.dataset.k = key;
   els.thought.innerHTML = (inv ? `<button type="button" class="inv" data-inv title="My invoice tasks" aria-label="My invoice tasks"><i class="fa-solid fa-file-invoice" aria-hidden="true"></i><b>${invN ? esc(invN > 99 ? '99+' : invN) : ''}</b></button>` : '') +
     (adds.length ? '<button type="button" class="newinv" data-addmenu title="Add: new job, invoice, requisition, Direct" aria-label="Add"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>' : '') +
+    (hrN > 0 ? `<button type="button" class="hr" data-hr title="Manpower transfers (HR)" aria-label="Manpower transfers"><i class="fa-solid fa-people-arrows" aria-hidden="true"></i><b>${esc(hrN > 99 ? '99+' : hrN)}</b></button>` : '') +
     (dir ? `<button type="button" class="direct" data-direct title="Direct approval" aria-label="Direct approval"><i class="fa-solid fa-stamp" aria-hidden="true"></i><b>${dirN ? esc(dirN > 99 ? '99+' : dirN) : ''}</b></button>` : '') + tabs.map(([t, label]) => `<button type="button" data-tab="${esc(t)}" class="${panel === 'tasks' && curTab() === t ? 'on' : ''}" title="${esc(label)}" aria-label="${esc(label)}"><i class="fa-solid ${TAB_ICON[t] || 'fa-circle'}" aria-hidden="true"></i><b>${n[t] ? esc(n[t] > 99 ? '99+' : n[t]) : ''}</b></button>`).join('')
     + (root()?.querySelector('[data-act="away"]') ? `<button type="button" data-away class="${els.ring?.classList.contains('open') ? 'on' : ''}" title="Character actions" aria-label="Character actions"><i class="fa-solid ${els.ring?.classList.contains('open') ? 'fa-xmark' : 'fa-person-running'}" aria-hidden="true"></i></button>` : '');
   const buttons = els.thought.querySelectorAll('button');
@@ -778,7 +785,7 @@ function mount() {
     els.tiles = els.me.querySelector('.tiles'); els.thought = els.me.querySelector('.thought');
     els.who.addEventListener('click', () => realBtn('Find me')?.click()); // p459 (martin): click your avatar = Find me
     els.tiles.addEventListener('click', (e) => { const t = e.target.closest('[data-tile]'); if (t) tileClick(t.dataset.tile); });
-    els.thought.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-away')) ring(!els.ring.classList.contains('open')); else if (b.hasAttribute('data-inv')) { ring(false); setPanel(''); A()?.openInvoiceTasks?.(); } else if (b.hasAttribute('data-addmenu')) { ring(false); addMenu(); } else if (b.hasAttribute('data-direct')) { ring(false); setPanel(''); const DX = window.ibaDirect; if (DX) DX.openList(); } else { ring(false); openTab(b.dataset.tab); } });
+    els.thought.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-away')) ring(!els.ring.classList.contains('open')); else if (b.hasAttribute('data-inv')) { ring(false); setPanel(''); A()?.openInvoiceTasks?.(); } else if (b.hasAttribute('data-addmenu')) { ring(false); addMenu(); } else if (b.hasAttribute('data-direct')) { ring(false); setPanel(''); const DX = window.ibaDirect; if (DX) DX.openList(); } else if (b.hasAttribute('data-hr')) { ring(false); setPanel(''); window.ibaHr?.openList(); } else { ring(false); openTab(b.dataset.tab); } });
     els.ring = el('div', 'ring'); els.ring.setAttribute('role', 'group'); els.ring.setAttribute('aria-label', 'Character actions'); els.ringName = el('div', 'ringname');
     els.me.append(els.ring, els.ringName);
     els.desk = ib('fa-computer', 'My Desk', () => click('[data-act="mydesk"]'));
@@ -850,6 +857,6 @@ function tick(now) {
 }
 requestAnimationFrame(tick);
 // p511: Direct approval count changed -> repaint the bubbles above your head
-['iba-direct-count', 'iba:skill-access'].forEach((ev) => window.addEventListener(ev, () => { try { if (els && els.thought) { delete els.thought.dataset.k; paintMe(); } } catch (_) {} }));
+['iba-direct-count', 'iba-hr-count', 'iba:skill-access'].forEach((ev) => window.addEventListener(ev, () => { try { if (els && els.thought) { delete els.thought.dataset.k; paintMe(); } } catch (_) {} }));
 window.ibaOfficeHud = { on: () => { try { localStorage.setItem(KEY, 'on'); } catch (_) {} }, off: () => { try { localStorage.setItem(KEY, 'off'); } catch (_) {} unmount(); }, panel: (k) => setPanel(k) };
 })();

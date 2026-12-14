@@ -1,0 +1,791 @@
+/* ==========================================================================
+   js/iba-hr.js — 18.0.0 patch 524 (martin approved the plan + sample, 14-Dec-2026)
+   HR manpower transfer requests (the paper "Manpower Transfer Request Form").
+   Own Firebase project hr-rec-888f6: nothing is written to the invoice databases.
+
+   Part 1 (this patch): entry, signing, print.
+     HR picks the site the people leave (Present Site) and the site they go to,
+     the employees (hr_employees, uploaded later; typing them by hand works too),
+     ONE task, transfer start + completion date (duration = days between, like the
+     paper: 1-Dec to 5-Dec = 4), Requested by, reminder choice, comments.
+     Signing order as on the paper: COO -> Managing Director -> HR Manager.
+     Each signer can approve on screen (ESN "H-..."), or HR ticks "Signed on paper"
+     (martin: the Managing Director signs on paper for now). Reject = note back to HR.
+     After the last signature the request is Active.
+   Part 2 (later): reminders the day before completion (email automatic, WhatsApp by HR).
+   Part 3 (later): schedule viewer, extend / end early, next schedule, employee PIN view.
+
+   Data
+     hr_requests/{pushId}: reqNo, fromSite {code,name}, toSite {code,name}, task,
+       startDay/endDay "YYYY-MM-DD", days, employees {key: {code,name,designation}},
+       requestedBy, requestedTitle, presentManpower, notify {via, daysBefore}, comments,
+       signers {coo, md, hrm}, signs {coo|md|hrm: {by, at, how: screen|paper, esn, tickedBy}},
+       status (For COO | For MD | For HR Manager | Active | Rejected), attention,
+       queueKey "<name>|Waiting" | "<creator>|Rejected" | "" (closed / active),
+       decision {by, at, note}, createdBy, createdAt, updatedAt.
+     hr_meta/reqNo (counter), hr_meta/employees_v, hr_esn/{base} (write-once), hr_employees/{code}.
+   Reads: only queueKey = "me|Waiting" and createdBy = me (both indexed, a few KB).
+   ========================================================================== */
+(function () {
+'use strict';
+if (window.ibaHr) return;
+const VERSION = '18.0.0-p524';
+
+// hr-rec-888f6 (Realtime Database; checked 14-Dec-2026: default us-central1 URL answers "Permission denied" = it exists)
+const CFG = {
+  authDomain: 'hr-rec-888f6.firebaseapp.com',
+  databaseURL: 'https://hr-rec-888f6-default-rtdb.firebaseio.com',
+  projectId: 'hr-rec-888f6'
+};
+const ROOT = 'hr_requests', EMP = 'hr_employees', META = 'hr_meta', ESN_ROOT = 'hr_esn';
+const LOGO = 'https://raw.githubusercontent.com/DC-database/hub/refs/heads/main/logo%20(1).png';
+const SITE_URL = 'https://raw.githubusercontent.com/DC-database/Hub/main/Site.csv';
+// Signing order (paper form: COO, Managing Director, HR Manager)
+const STEPS = [
+  { k: 'coo', st: 'For COO', label: 'COO', rx: /\b(coo|chief operating officer|chief operations officer)\b/i },
+  { k: 'md', st: 'For MD', label: 'Managing Director', rx: /managing director|\bceo\b|chief executive/i },
+  { k: 'hrm', st: 'For HR Manager', label: 'HR Manager', rx: /\b(hr|human resources?)\b.*\bmanager\b|\bhr manager\b/i }
+];
+const WAITING = STEPS.map((s) => s.st);
+
+// ---------------------------------------------------------------- helpers
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = (v) => String(v == null ? '' : v).trim().toLowerCase().replace(/\s+/g, ' ');
+const num = (v) => { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) ? n : 0; };
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function day(v) { // DD-MMM-YY (martin's date format)
+  if (!v) return '';
+  let d;
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) { const [y, m, dd] = v.split('-').map(Number); d = new Date(y, m - 1, dd); }
+  else d = new Date(typeof v === 'number' ? v : (/^\d+$/.test(String(v)) ? Number(v) : String(v)));
+  return isNaN(d) ? String(v) : String(d.getDate()).padStart(2, '0') + '-' + MON[d.getMonth()] + '-' + String(d.getFullYear()).slice(2);
+}
+function daysBetween(a, b) { // like the paper: 1-Dec to 5-Dec = 4
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(a || '') || !/^\d{4}-\d{2}-\d{2}$/.test(b || '')) return NaN;
+  const p = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+  return Math.round((p(b) - p(a)) / 864e5);
+}
+function ts() { return firebase.database.ServerValue.TIMESTAMP; }
+function user() { try { return (typeof currentApprover !== 'undefined' && currentApprover) ? currentApprover : (window.currentApprover || null); } catch (_) { return window.currentApprover || null; } }
+function myName() { const u = user(); return String((u && u.Name) || '').trim(); }
+function firstName(n) { return (String(n || '').trim().split(/\s+/)[0] || 'USER').toUpperCase(); }
+function A() { return window.ibaApprovals || null; }
+function myNames() { try { if (A()) return A().myNames(); } catch (_) {} return [myName()].filter(Boolean); }
+function namedForMe(att) { try { if (A()) return A().namedForMe(att); } catch (_) {} return norm(att) === norm(myName()); }
+function isSuper() { try { return typeof imIsCurrentUserSuperAdmin === 'function' && !!imIsCurrentUserSuperAdmin(); } catch (_) { return false; } }
+const empKey = (code) => String(code || '').trim().replace(/[.#$\[\]\/\s]+/g, '_') || ('x' + Date.now());
+
+// Settings > Skill access: who is HR (makes requests, ticks paper signatures, lands in the AI Office on PC)
+window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'hr_schedule', name: 'HR schedule (HR staff)', group: 'Office',
+  desc: 'HR staff: they open straight into the AI Office (PC), make Manpower Transfer Requests, tick paper signatures and print the form. Signers (COO, Managing Director, HR Manager) do not need this: requests sent to them show up anyway.', built: 'Only the Super Admin' }]);
+function canEnter() {
+  if (!myName()) return false;
+  if (isSuper()) return true;
+  try { const r = window.ibaSkillAccess && window.ibaSkillAccess.decide ? window.ibaSkillAccess.decide('hr_schedule') : null; return r === true; } catch (_) { return false; }
+}
+function isHrStaff() { // HR without the Super Admin (the Super Admin is not sent to the office on sign-in)
+  try { return !isSuper() && !!(window.ibaSkillAccess && window.ibaSkillAccess.decide && window.ibaSkillAccess.decide('hr_schedule') === true); } catch (_) { return false; }
+}
+function toast(msg) {
+  let t = $('iba-hr-toast');
+  if (!t) { t = document.createElement('div'); t.id = 'iba-hr-toast'; document.body.appendChild(t); }
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 3400);
+}
+
+// ---------------------------------------------------------------- database
+let dbi = null;
+function ready() { return !!(CFG.databaseURL && window.firebase && firebase.initializeApp); }
+function hdb() {
+  if (dbi) return dbi;
+  if (!ready()) throw new Error('The HR database is not connected yet.');
+  let app;
+  try { app = firebase.app('hrSchedule'); } catch (_) { app = firebase.initializeApp(CFG, 'hrSchedule'); }
+  dbi = app.database();
+  return dbi;
+}
+function listOf(snap) {
+  const out = [];
+  snap.forEach((c) => { const v = c.val(); if (v && typeof v === 'object') out.push(Object.assign({ key: c.key }, v)); });
+  return out;
+}
+// waiting for my signature (and whoever I stand in for)
+async function loadQueue() {
+  const names = myNames();
+  if (!names.length || !ready()) return [];
+  const ref = hdb().ref(ROOT);
+  const snaps = await Promise.all(names.map((n) => ref.orderByChild('queueKey').equalTo(n + '|Waiting').once('value')));
+  const seen = new Set(), out = [];
+  snaps.forEach((s) => listOf(s).forEach((x) => { if (!seen.has(x.key) && WAITING.includes(x.status) && namedForMe(x.attention)) { seen.add(x.key); out.push(x); } }));
+  return out.sort((a, b) => num(a.createdAt) - num(b.createdAt));
+}
+// every request I made (HR)
+async function loadMine() {
+  const n = myName();
+  if (!n || !ready() || !canEnter()) return [];
+  const s = await hdb().ref(ROOT).orderByChild('createdBy').equalTo(n).once('value');
+  return listOf(s).sort((a, b) => num(b.createdAt) - num(a.createdAt));
+}
+// what HR has to act on: paper signatures to tick, rejected requests
+// (every waiting step counts: HR may have to tick a signed paper form)
+function hrTodo(list) { return (list || []).filter((x) => WAITING.includes(x.status) || (x.status === 'Rejected' && x.queueKey)); }
+
+function stepOf(x) { return STEPS.find((s) => s.st === x.status) || null; }
+function nextStep(x, after) {
+  const i = after ? STEPS.findIndex((s) => s.k === after) + 1 : 0;
+  for (let j = i; j < STEPS.length; j++) { if (String((x.signers || {})[STEPS[j].k] || '').trim()) return STEPS[j]; }
+  return null;
+}
+function statusLine(x) {
+  const s = stepOf(x);
+  if (s) return s.st + ' · with ' + (x.attention || s.label);
+  if (x.status === 'Rejected') return 'Rejected' + (x.decision && x.decision.by ? ' by ' + x.decision.by : '');
+  return x.status || '';
+}
+
+// ---------------------------------------------------------------- sites + employees + approvers
+let sitesP = null;
+function parseCsv(text) {
+  const rows = String(text || '').replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim());
+  const split = (l) => { const out = []; let q = false, cur = ''; for (const ch of l) { if (ch === '"') q = !q; else if (ch === ',' && !q) { out.push(cur.trim()); cur = ''; } else cur += ch; } out.push(cur.trim()); return out; };
+  const head = split(rows.shift() || '').map((h) => h.toLowerCase());
+  let ci = head.indexOf('site'); if (ci < 0) ci = head.indexOf('warehouse'); if (ci < 0) ci = 0;
+  let di = head.indexOf('description'); if (di < 0) di = 1;
+  return rows.map(split).map((v) => ({ site: v[ci] || '', description: v[di] || '' })).filter((x) => x.site);
+}
+function sites() {
+  try { if (typeof allSitesCSVData !== 'undefined' && Array.isArray(allSitesCSVData) && allSitesCSVData.length) return Promise.resolve(allSitesCSVData); } catch (_) {}
+  if (!sitesP) sitesP = fetch(SITE_URL + '?v=' + new Date().toISOString().slice(0, 10)).then((r) => r.text()).then(parseCsv).catch((e) => { sitesP = null; console.warn('[hr] Site.csv', e); return []; });
+  return sitesP;
+}
+const EMP_STORE = 'iba-hr-employees-v1';
+let empCache = null;
+async function employees() {
+  if (empCache) return empCache;
+  let stored = null;
+  try { stored = JSON.parse(localStorage.getItem(EMP_STORE) || 'null'); } catch (_) {}
+  let v = null;
+  try { v = (await hdb().ref(META + '/employees_v').once('value')).val(); } catch (_) {}
+  if (stored && stored.v != null && stored.v === v && Array.isArray(stored.list)) { empCache = stored.list; return empCache; }
+  try {
+    const s = await hdb().ref(EMP).once('value');
+    const list = [];
+    s.forEach((c) => { const e = c.val() || {}; list.push({ code: String(e.code || c.key), name: String(e.name || e.Name || ''), designation: String(e.designation || e.Designation || ''), site: String(e.site || ''), phone: String(e.phone || e.mobile || ''), email: String(e.email || '') }); });
+    empCache = list.sort((a, b) => a.name.localeCompare(b.name));
+    try { localStorage.setItem(EMP_STORE, JSON.stringify({ v, list: empCache })); } catch (_) {}
+  } catch (e) { console.warn('[hr] employees', e); empCache = (stored && stored.list) || []; }
+  return empCache;
+}
+async function approverList() {
+  try { if (typeof ensureApproverDataCached === 'function') await ensureApproverDataCached(); } catch (_) {}
+  let data = null;
+  try { data = (typeof allApproverData !== 'undefined' && allApproverData) ? allApproverData : null; } catch (_) {}
+  try { if (!data && typeof allApproverDataCache !== 'undefined') data = allApproverDataCache; } catch (_) {}
+  const out = [], seen = new Set();
+  Object.values(data || {}).forEach((u) => {
+    if (!u || !u.Name) return;
+    if (norm(u.Status) === 'disabled' || norm(u.Status) === 'inactive') return;
+    const n = String(u.Name).trim();
+    if (seen.has(n)) return; seen.add(n);
+    out.push({ name: n, pos: String(u.Position || '').trim() });
+  });
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// ---------------------------------------------------------------- writes
+async function nextReqNo() {
+  const r = await hdb().ref(META + '/reqNo').transaction((n) => (Number(n) || 0) + 1);
+  return 'HR-' + String(r.snapshot.val()).padStart(4, '0');
+}
+function clean(e) {
+  const emps = {};
+  (e.employees || []).forEach((x) => { const code = String(x.code || '').trim(), name = String(x.name || '').trim(); if (code || name) emps[empKey(code || name)] = { code, name, designation: String(x.designation || '').trim() }; });
+  const signers = {};
+  STEPS.forEach((s) => { const v = String((e.signers || {})[s.k] || '').trim(); if (v) signers[s.k] = v; });
+  return {
+    fromSite: { code: String((e.fromSite || {}).code || '').trim(), name: String((e.fromSite || {}).name || '').trim() },
+    toSite: { code: String((e.toSite || {}).code || '').trim(), name: String((e.toSite || {}).name || '').trim() },
+    task: String(e.task || '').trim(),
+    startDay: String(e.startDay || '').trim(),
+    endDay: String(e.endDay || '').trim(),
+    employees: emps,
+    requestedBy: String(e.requestedBy || '').trim(),
+    requestedTitle: String(e.requestedTitle || '').trim(),
+    presentManpower: Math.max(0, Math.round(num(e.presentManpower))),
+    notify: { via: ['email', 'whatsapp', 'both'].includes(e.via) ? e.via : 'email', daysBefore: 1 }, // martin: the day before completion
+    comments: String(e.comments || '').trim(),
+    signers
+  };
+}
+function check(r) {
+  if (!r.toSite.code && !r.toSite.name) throw new Error('Choose the site they go to.');
+  if (!Object.keys(r.employees).length) throw new Error('Add at least one employee.');
+  if (!r.task) throw new Error('Type the assigned task.');
+  const d = daysBetween(r.startDay, r.endDay);
+  if (!isFinite(d)) throw new Error('Choose the transfer start and completion dates.');
+  if (d < 0) throw new Error('The completion date is before the start date.');
+  if (!r.requestedBy) throw new Error('Type who requested it.');
+  if (!nextStep(r)) throw new Error('Choose at least one signer (COO).');
+  return d;
+}
+async function create(e) {
+  const me = myName();
+  if (!me) throw new Error('Please sign in first.');
+  if (!canEnter()) throw new Error('Only HR can make transfer requests.');
+  const rec = clean(e);
+  rec.days = check(rec);
+  const first = nextStep(rec);
+  rec.reqNo = await nextReqNo();
+  rec.status = first.st;
+  rec.attention = rec.signers[first.k];
+  rec.queueKey = rec.attention + '|Waiting';
+  rec.createdBy = me; rec.createdAt = ts(); rec.updatedAt = ts();
+  const ref = hdb().ref(ROOT).push();
+  await ref.set(rec);
+  bump();
+  return Object.assign({ key: ref.key }, rec);
+}
+async function newEsnBase() {
+  const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', D = '0123456789';
+  for (let i = 0; i < 30; i++) {
+    const c = [];
+    for (let j = 0; j < 5; j++) c.push(L.charAt(Math.floor(Math.random() * 26)));
+    for (let j = 0; j < 5; j++) c.push(D.charAt(Math.floor(Math.random() * 10)));
+    for (let j = c.length - 1; j > 0; j--) { const k = Math.floor(Math.random() * (j + 1)); [c[j], c[k]] = [c[k], c[j]]; }
+    const base = c.join('');
+    const r = await hdb().ref(ESN_ROOT + '/' + base).transaction((cur) => (cur === null ? { reservedAt: ts() } : undefined));
+    if (r.committed) return base;
+  }
+  throw new Error('Could not make an ESN. Please try again.');
+}
+// how: 'screen' = the signer approves in the app; 'paper' = HR ticks a signed paper form
+async function sign(entry, how) {
+  const me = myName();
+  const ref = hdb().ref(ROOT + '/' + entry.key);
+  const cur = (await ref.once('value')).val();
+  if (!cur) throw new Error('This request was deleted.');
+  const step = stepOf(cur);
+  if (!step) throw new Error('Already ' + (cur.status || 'done') + '.');
+  if (how === 'screen' && !namedForMe(cur.attention)) throw new Error('This request is not waiting for you.');
+  if (how === 'paper' && !canEnter()) throw new Error('Only HR can tick a paper signature.');
+  let esn = '', base = '';
+  if (how === 'screen') {
+    base = await newEsnBase();
+    esn = 'H-' + base + '/' + firstName(me); // "H-" so an HR ESN never mixes with invoice or Direct ESNs
+  }
+  const sgn = how === 'screen' ? { by: me, at: Date.now(), how, esn } : { by: cur.attention || '', at: Date.now(), how, tickedBy: me };
+  const r = await ref.transaction((x) => {
+    if (!x || x.status !== step.st) return;
+    x.signs = x.signs || {};
+    x.signs[step.k] = sgn;
+    const nx = nextStep(x, step.k);
+    if (nx) { x.status = nx.st; x.attention = x.signers[nx.k]; x.queueKey = x.attention + '|Waiting'; }
+    else { x.status = 'Active'; x.attention = x.createdBy; x.queueKey = ''; x.activeAt = Date.now(); }
+    x.updatedAt = Date.now();
+    return x;
+  });
+  if (!r.committed) {
+    if (base) { try { await hdb().ref(ESN_ROOT + '/' + base).update({ voided: true }); } catch (_) {} }
+    throw new Error('It changed meanwhile. Please refresh.');
+  }
+  if (base) { try { await hdb().ref(ESN_ROOT + '/' + base).update({ esn, req: entry.key, reqNo: cur.reqNo || '', by: me, usedAt: ts() }); } catch (_) {} }
+  bump();
+  return Object.assign({ key: entry.key }, r.snapshot.val());
+}
+async function reject(entry, note) {
+  note = String(note || '').trim();
+  if (!note) throw new Error('Please write a note before rejecting.');
+  const me = myName();
+  const ref = hdb().ref(ROOT + '/' + entry.key);
+  const r = await ref.transaction((x) => {
+    if (!x || !WAITING.includes(x.status)) return;
+    if (!namedForMe(x.attention) && !canEnter()) return;
+    x.decision = { by: me, at: Date.now(), note, step: x.status };
+    x.status = 'Rejected'; x.attention = x.createdBy; x.queueKey = x.createdBy + '|Rejected'; x.updatedAt = Date.now();
+    return x;
+  });
+  if (!r.committed) throw new Error('It changed meanwhile. Please refresh.');
+  bump();
+  return Object.assign({ key: entry.key }, r.snapshot.val());
+}
+async function closeRejected(entry) {
+  await hdb().ref(ROOT + '/' + entry.key).update({ queueKey: '', closedAt: ts(), closedBy: myName() });
+  bump();
+}
+async function remove(entry) {
+  const ref = hdb().ref(ROOT + '/' + entry.key);
+  const cur = (await ref.once('value')).val();
+  if (cur && (cur.signs && Object.keys(cur.signs).length)) throw new Error('Already signed. It can no longer be deleted.');
+  await ref.remove();
+  bump();
+}
+
+// ---------------------------------------------------------------- print (A4 landscape, the IBA report header)
+function empList(x) { return Object.values(x.employees || {}); }
+function signBox(x, s) {
+  const g = (x.signs || {})[s.k];
+  const who = String((x.signers || {})[s.k] || '');
+  let inner = '';
+  if (g && g.how === 'screen') inner = `<span class="stamp">Approved ${esc(day(g.at))}<br>${esc(g.esn || '')}</span>`;
+  else if (g && g.how === 'paper') inner = `<span class="ppr">Signed on paper · ${esc(day(g.at))}</span>`;
+  return `<div class="sg"><div class="sp">${inner}</div><div class="ln">${esc(s.label)}${who ? '<small>' + esc(who) + '</small>' : ''}</div></div>`;
+}
+function formHtml(x) {
+  const emps = empList(x), n = emps.length, rows = Math.max(n, 8);
+  const body = Array.from({ length: rows }, (_, i) => {
+    const e = emps[i];
+    if (!e) return '<tr><td>&nbsp;</td><td></td><td></td><td></td>' + (i === 0 ? '<td rowspan="' + rows + '"></td>' : '') + '<td></td><td></td><td></td></tr>';
+    return `<tr><td class="c">${i + 1}</td><td class="c">${esc(e.code)}</td><td>${esc(String(e.name).toUpperCase())}</td><td class="c">${esc(String(e.designation).toUpperCase())}</td>${i === 0 ? `<td rowspan="${rows}" class="task">${esc(x.task)}</td>` : ''}<td class="c">${esc(day(x.startDay))}</td><td class="c">${esc(day(x.endDay))}</td><td class="c">${esc(x.days)}</td></tr>`;
+  }).join('');
+  const css = `@page{size:A4 landscape;margin:9mm 10mm}*{box-sizing:border-box}html,body{margin:0;background:#fff;color:#1f2937;font-family:Arial,Helvetica,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.hd{display:flex;align-items:center;gap:12px;padding-bottom:9px;border-bottom:2px solid #0b3a5b}.hd img{height:34px;width:auto}.hd .ti{margin-left:auto;text-align:right}.hd .ti b{display:block;font-size:13pt;color:#111827}.hd .ti span{display:block;margin-top:2px;font-size:7.5pt;color:#64748b}
+.site{display:flex;justify-content:space-between;gap:12px;margin:12px 0 8px;font-size:9.5pt}.site b{color:#0f172a}
+table{width:100%;border-collapse:collapse;font-size:8.4pt}th{background:#0b3a5b;color:#fff;font-size:7.4pt;text-transform:uppercase;padding:5px 4px;border:1px solid #2a5878}
+td{border:1px solid #9aa5b1;padding:4px 5px;height:19px;vertical-align:middle}td.c{text-align:center}td.task{text-align:center;font-size:9pt}
+.tot{display:flex;justify-content:flex-end;margin-top:10px}.tot table{width:auto}.tot td{font-size:8.6pt;padding:4px 10px}
+.rq{margin:14px 0 4px;font-size:9.5pt}.rq small{display:block;margin:2px 0 0 88px;color:#475569}
+.sgs{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;margin-top:18px}.sg{text-align:center}.sp{height:46px;display:flex;align-items:flex-end;justify-content:center}
+.ln{border-top:1px solid #334155;padding-top:4px;font-size:9pt}.ln small{display:block;font-size:7.5pt;color:#64748b}
+.stamp{display:inline-block;border:1.5px solid #0a7a8a;color:#0a7a8a;border-radius:4px;padding:2px 8px;font-size:7.5pt;font-weight:700;line-height:1.3}
+.ppr{font-size:7.5pt;color:#64748b}
+.cm{margin-top:16px;border:1px solid #9aa5b1;min-height:42px;padding:5px 7px;font-size:8.6pt}.cm b{display:block;font-size:8pt;color:#475569;margin-bottom:2px}
+@media screen{body{padding:14px}}`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(x.reqNo || 'Manpower Transfer Request')}</title><style>${css}</style></head><body>
+<div class="hd"><img src="${LOGO}" alt="" onerror="this.remove()"><div class="ti"><b>Manpower Transfer Request Form</b><span>${esc(x.reqNo || '')} · ${esc(day(Date.now()))}${myName() ? ' · Printed by ' + esc(myName()) : ''}</span></div></div>
+<div class="site"><span>Present Site: <b>${esc(x.fromSite && x.fromSite.code)}</b>${x.fromSite && x.fromSite.name ? ' · ' + esc(x.fromSite.name) : ''}</span><span>Site Name: <b>${esc(x.toSite && x.toSite.name)}</b></span><span>Site Code: <b>${esc(x.toSite && x.toSite.code)}</b></span></div>
+<table><thead><tr><th style="width:4%">SN</th><th style="width:9%">Employee Code</th><th style="width:20%">Employee Name</th><th style="width:13%">Designation</th><th>Assigned Task</th><th style="width:9%">Transfer Start Date</th><th style="width:9%">Completion Date</th><th style="width:6%">Duration</th></tr></thead><tbody>${body}</tbody></table>
+<div class="tot"><table><tr><td>Total Present Direct Manpower at site:</td><td><b>${esc(x.presentManpower || 0)}</b></td></tr><tr><td>Including the above new total:</td><td><b>${esc((num(x.presentManpower) || 0) + n)}</b></td></tr></table></div>
+<div class="rq">Requested By: <b>${esc(x.requestedBy)}</b>${x.requestedTitle ? '<small>' + esc(x.requestedTitle) + '</small>' : ''}</div>
+<div class="sgs">${STEPS.map((s) => signBox(x, s)).join('')}</div>
+<div class="cm"><b>Comments (if any)</b>${esc(x.comments || '')}${x.decision && x.decision.note ? '<br>Rejected note: ' + esc(x.decision.note) : ''}</div>
+</body></html>`;
+}
+function printForm(x) {
+  if (!x) return;
+  const old = $('iba-hr-print'); if (old) old.remove();
+  const f = document.createElement('iframe');
+  f.id = 'iba-hr-print'; f.setAttribute('aria-hidden', 'true');
+  f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+  document.body.appendChild(f);
+  const d = f.contentWindow.document;
+  d.open(); d.write(formHtml(x)); d.close();
+  let done = false;
+  const go = () => { if (done) return; done = true; try { f.contentWindow.focus(); f.contentWindow.print(); } catch (_) {} setTimeout(() => { try { f.remove(); } catch (_) {} }, 60000); };
+  const img = d.querySelector('img');
+  if (img && !img.complete) { img.addEventListener('load', go); img.addEventListener('error', go); setTimeout(go, 1500); } else setTimeout(go, 60);
+}
+
+// ---------------------------------------------------------------- styles (office colours: dark grey glass, teal, orange; no side stripes)
+const CSS = `
+#iba-hr-dim{position:fixed;inset:0;z-index:2147481500;background:rgba(4,10,16,.4);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
+#iba-hr-dim[hidden]{display:none}
+#iba-hr-dim *{box-sizing:border-box}
+.iba-hr-win{width:min(760px,100%);max-height:calc(100vh - 40px);overflow:auto;background:rgba(32,38,44,.97);border:1px solid rgba(255,255,255,.12);border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.45);padding:20px 22px;color:#E9EEF1;font:14px/1.45 Inter,"Segoe UI",Arial,sans-serif;animation:ibaHrIn .2s ease-out}
+.iba-hr-win.wide{width:min(1180px,100%)}
+@keyframes ibaHrIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.iba-hr-win h2{margin:0;font:700 20px "Space Grotesk",Inter,sans-serif;color:#E9EEF1;-webkit-text-fill-color:#E9EEF1}
+.iba-hr-win h3{margin:16px 0 8px;font-size:13px;font-weight:700;color:#B3C0C8;-webkit-text-fill-color:#B3C0C8}
+.iba-hr-hd{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.iba-hr-pill{font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px;background:rgba(63,184,200,.16);color:#3FB8C8;-webkit-text-fill-color:#3FB8C8}
+.iba-hr-pill.o{background:rgba(247,165,49,.16);color:#F7A531;-webkit-text-fill-color:#F7A531}
+.iba-hr-pill.r{background:rgba(229,103,92,.16);color:#E5675C;-webkit-text-fill-color:#E5675C}
+.iba-hr-pill.g{background:rgba(255,255,255,.08);color:#B3C0C8;-webkit-text-fill-color:#B3C0C8}
+.iba-hr-x{margin-left:auto;background:none;border:0;color:#9AA7B0;font-size:22px;line-height:1;cursor:pointer;padding:4px 8px}
+.iba-hr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.iba-hr-grid.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.iba-hr-f{display:flex;flex-direction:column;gap:5px;font-size:12px;color:#9AA7B0;-webkit-text-fill-color:#9AA7B0;margin:0}
+.iba-hr-f input,.iba-hr-f select,.iba-hr-f textarea{height:40px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.3);color:#fff;-webkit-text-fill-color:#fff;font:inherit;font-size:14px;outline:none;width:100%;color-scheme:dark}
+.iba-hr-f textarea{height:auto;padding:9px 12px;resize:vertical}
+.iba-hr-f :is(input,select,textarea):focus{border-color:#3FB8C8;box-shadow:0 0 0 3px rgba(63,184,200,.18)}
+.iba-hr-f select option{background:#20262c;color:#fff}
+.iba-hr-hint{font-size:12px;color:#9AA7B0;-webkit-text-fill-color:#9AA7B0}
+.iba-hr-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 16px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(48,56,63,.9);color:#E9EEF1;-webkit-text-fill-color:#E9EEF1;font:700 14px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+.iba-hr-btn:disabled{opacity:.45;cursor:default}
+.iba-hr-btn.ok{background:#3FB8C8;border-color:#3FB8C8;color:#06151a;-webkit-text-fill-color:#06151a;font-weight:800}
+.iba-hr-btn.or{background:#F7A531;border-color:#F7A531;color:#2a1800;-webkit-text-fill-color:#2a1800}
+.iba-hr-btn.t{color:#3FB8C8;-webkit-text-fill-color:#3FB8C8}
+.iba-hr-btn.rej{background:none;border-color:rgba(229,103,92,.45);color:#E5675C;-webkit-text-fill-color:#E5675C}
+.iba-hr-btn.ghost{background:none}
+.iba-hr-seg{display:flex;gap:6px;flex-wrap:wrap}
+.iba-hr-seg button{height:38px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:none;color:#9AA7B0;-webkit-text-fill-color:#9AA7B0;font:600 13px Inter,sans-serif;cursor:pointer}
+.iba-hr-seg button[aria-pressed=true]{background:rgba(63,184,200,.16);border-color:rgba(63,184,200,.5);color:#3FB8C8;-webkit-text-fill-color:#3FB8C8}
+.iba-hr-chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
+.iba-hr-chip{display:inline-flex;align-items:center;gap:6px;background:rgba(63,184,200,.14);border-radius:999px;padding:4px 5px 4px 12px;font-size:13px;color:#E9EEF1;-webkit-text-fill-color:#E9EEF1}
+.iba-hr-chip small{color:#9AA7B0;-webkit-text-fill-color:#9AA7B0}
+.iba-hr-chip button{width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.3);color:#E9EEF1;-webkit-text-fill-color:#E9EEF1;cursor:pointer;padding:0}
+.iba-hr-pick{max-height:180px;overflow:auto;border:1px solid rgba(255,255,255,.1);border-radius:10px;margin-top:6px}
+.iba-hr-pick button{display:flex;gap:10px;width:100%;text-align:left;padding:8px 10px;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.06);color:#E9EEF1;-webkit-text-fill-color:#E9EEF1;font:13px Inter,sans-serif;cursor:pointer}
+.iba-hr-pick button:hover,.iba-hr-pick button:focus{background:rgba(255,255,255,.06)}
+.iba-hr-pick em{font-style:normal;margin-left:auto;color:#9AA7B0;-webkit-text-fill-color:#9AA7B0;font-size:12px}
+.iba-hr-hand{display:grid;grid-template-columns:110px minmax(0,1fr) minmax(0,1fr) auto;gap:6px;margin-top:6px}
+.iba-hr-hand input{height:36px;padding:0 10px;border-radius:9px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.3);color:#fff;-webkit-text-fill-color:#fff;font:13px Inter,sans-serif}
+.iba-hr-hand .iba-hr-btn{height:36px}
+.iba-hr-ft{display:flex;align-items:center;gap:10px;margin-top:8px}
+.iba-hr-ft .iba-hr-hint{flex:1}
+.iba-hr-err{color:#FCA5A5;-webkit-text-fill-color:#FCA5A5;font-size:13px;min-height:18px;margin-top:6px}
+.iba-hr-two{display:flex;gap:18px;align-items:flex-start}
+.iba-hr-list{flex:1.2;min-width:0}
+.iba-hr-side{flex:1;min-width:0;background:rgba(48,56,63,.55);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:16px;position:sticky;top:0}
+.iba-hr-row{display:grid;grid-template-columns:80px minmax(0,1.4fr) minmax(0,1fr) 130px;gap:8px;align-items:center;padding:10px 12px;border-radius:12px;background:rgba(48,56,63,.7);border:1px solid rgba(255,255,255,.06);margin-bottom:6px;cursor:pointer;font-size:13px;width:100%;text-align:left;color:#E9EEF1;-webkit-text-fill-color:#E9EEF1;font-family:inherit}
+.iba-hr-row.sel{border-color:rgba(63,184,200,.6);background:rgba(63,184,200,.1)}
+.iba-hr-row .c{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iba-hr-row .m{color:#9AA7B0;-webkit-text-fill-color:#9AA7B0;font-size:12px}
+.iba-hr-track{display:flex;gap:4px;margin:10px 0 4px}
+.iba-hr-track span{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.1)}
+.iba-hr-track span.d{background:#3FB8C8}.iba-hr-track span.c{background:#F7A531}
+.iba-hr-steps{display:flex;justify-content:space-between;font-size:11px;color:#9AA7B0;-webkit-text-fill-color:#9AA7B0;margin-bottom:10px}
+.iba-hr-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.iba-hr-meta div{background:rgba(0,0,0,.22);border-radius:10px;padding:7px 10px;min-width:0}
+.iba-hr-meta small{display:block;font-size:11px;color:#9AA7B0;-webkit-text-fill-color:#9AA7B0}
+.iba-hr-meta b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iba-hr-note{background:rgba(0,0,0,.22);border-radius:10px;padding:8px 10px;font-size:13px;color:#C9D3DA;-webkit-text-fill-color:#C9D3DA;margin-bottom:10px;white-space:pre-wrap}
+.iba-hr-emps{width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:10px}
+.iba-hr-emps td{padding:5px 6px;border-top:1px solid rgba(255,255,255,.07);color:#E9EEF1;-webkit-text-fill-color:#E9EEF1}
+.iba-hr-emps td.m{color:#9AA7B0;-webkit-text-fill-color:#9AA7B0}
+.iba-hr-acts{display:flex;flex-wrap:wrap;gap:8px}
+.iba-hr-acts .iba-hr-btn{flex:1 1 140px}
+.iba-hr-empty{text-align:center;color:#9AA7B0;-webkit-text-fill-color:#9AA7B0;padding:26px 10px;border:1px dashed rgba(255,255,255,.14);border-radius:14px}
+#iba-hr-toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;z-index:2147481600;background:#20262c;border:1px solid rgba(63,184,200,.5);color:#E9EEF1;padding:10px 16px;border-radius:12px;font:600 14px Inter,sans-serif;transition:opacity .2s,transform .2s;pointer-events:none;max-width:90vw}
+#iba-hr-toast.on{opacity:1;transform:translate(-50%,0)}
+html body:not(#iba-no1):not(#iba-no2) #active-task-filters > button.iba-hr-tab{--tab-color:#F7A531;--tab-text:#2a1800;font-weight:700!important}
+@media (max-width:900px){.iba-hr-two{flex-direction:column}.iba-hr-side{width:100%;position:static}.iba-hr-row{grid-template-columns:70px minmax(0,1fr) 110px}.iba-hr-row>:nth-child(3){display:none}}
+@media (max-width:620px){.iba-hr-grid,.iba-hr-grid.g3{grid-template-columns:1fr}.iba-hr-hand{grid-template-columns:1fr 1fr}}
+@media (prefers-reduced-motion:reduce){.iba-hr-win{animation:none}}
+`;
+function style() {
+  if ($('iba-hr-css')) return;
+  const s = document.createElement('style'); s.id = 'iba-hr-css'; s.textContent = CSS;
+  document.head.appendChild(s);
+}
+let dim = null;
+function openWin(html, wide) {
+  style();
+  if (!dim) {
+    dim = document.createElement('div'); dim.id = 'iba-hr-dim'; dim.hidden = true;
+    dim.addEventListener('mousedown', (e) => { if (e.target === dim) closeWin(); });
+    dim.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeWin(); });
+    document.body.appendChild(dim);
+  }
+  dim.innerHTML = '<div class="iba-hr-win' + (wide ? ' wide' : '') + '" role="dialog" aria-modal="true">' + html + '</div>';
+  dim.hidden = false;
+  const x = dim.querySelector('.iba-hr-x'); if (x) x.onclick = closeWin;
+  return dim.firstChild;
+}
+function closeWin() { if (dim) { dim.hidden = true; dim.innerHTML = ''; } }
+
+// ---------------------------------------------------------------- entry window
+function siteOptions(list, pick) {
+  return '<option value="">Choose…</option>' + list.map((s) => `<option value="${esc(s.site)}"${String(s.site) === String(pick || '') ? ' selected' : ''}>${esc(s.site)} · ${esc(s.description)}</option>`).join('');
+}
+async function openEntry(prefill) {
+  if (!myName()) { toast('Please sign in first.'); return; }
+  if (!canEnter()) { toast('Only HR can make transfer requests.'); return; }
+  if (!ready()) { toast('The HR database is not connected yet.'); return; }
+  const p = prefill || {};
+  const picked = empList(p).map((e) => ({ code: e.code, name: e.name, designation: e.designation }));
+  const today = new Date(), iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const w = openWin(`
+    <div class="iba-hr-hd"><h2>New manpower transfer request</h2><span class="iba-hr-pill">HR</span><button type="button" class="iba-hr-x" aria-label="Close">×</button></div>
+    <div class="iba-hr-grid">
+      <label class="iba-hr-f">Present site (they leave)<select data-f="from"><option value="">Loading sites…</option></select></label>
+      <label class="iba-hr-f">Transfer to site<select data-f="to"><option value="">Loading sites…</option></select></label>
+    </div>
+    <div class="iba-hr-f" style="margin-bottom:12px">Employees
+      <div class="iba-hr-chips" data-chips></div>
+      <input data-q autocomplete="off" placeholder="Type a name, code or designation">
+      <div class="iba-hr-pick" data-pick hidden></div>
+      <div class="iba-hr-hand"><input data-h="code" placeholder="Code"><input data-h="name" placeholder="Name"><input data-h="designation" placeholder="Designation"><button type="button" class="iba-hr-btn t" data-hand>Add</button></div>
+      <span class="iba-hr-hint" data-emp-hint>Not in the list yet? Type the code, name and designation and press Add.</span>
+    </div>
+    <label class="iba-hr-f" style="margin-bottom:12px">Assigned task<textarea data-f="task" rows="2">${esc(p.task || '')}</textarea></label>
+    <div class="iba-hr-grid g3">
+      <label class="iba-hr-f">Transfer start<input data-f="start" type="date" value="${esc(p.startDay || iso(today))}"></label>
+      <label class="iba-hr-f">Completion<input data-f="end" type="date" value="${esc(p.endDay || '')}"></label>
+      <label class="iba-hr-f">Duration<input data-f="dur" readonly tabindex="-1"></label>
+    </div>
+    <div class="iba-hr-grid g3">
+      <label class="iba-hr-f">Requested by<input data-f="rq" value="${esc(p.requestedBy || '')}"></label>
+      <label class="iba-hr-f">Title<input data-f="rqt" value="${esc(p.requestedTitle || '')}" placeholder="e.g. Maintenance Engineer"></label>
+      <label class="iba-hr-f">Present direct manpower at site<input data-f="pm" type="number" min="0" value="${esc(p.presentManpower || 0)}"></label>
+    </div>
+    <div class="iba-hr-grid g3">${STEPS.map((s) => `<label class="iba-hr-f">${esc(s.label)}<select data-sign="${s.k}"><option value="">Loading…</option></select></label>`).join('')}</div>
+    <div class="iba-hr-f" style="margin-bottom:12px">Remind the employee and HR the day before completion by
+      <div class="iba-hr-seg" data-via>${[['email', 'Email'], ['whatsapp', 'WhatsApp'], ['both', 'Both']].map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${(p.notify && p.notify.via || 'email') === k}">${l}</button>`).join('')}</div>
+      <span class="iba-hr-hint">Reminders start in the next update. Email goes by itself; WhatsApp is one tap by HR.</span>
+    </div>
+    <label class="iba-hr-f">Comments (optional)<textarea data-f="cm" rows="2">${esc(p.comments || '')}</textarea></label>
+    <div class="iba-hr-err" data-err></div>
+    <div class="iba-hr-ft"><span class="iba-hr-hint" data-tot></span><button type="button" class="iba-hr-btn ghost" data-cancel>Cancel</button><button type="button" class="iba-hr-btn ok" data-send>Send to COO</button></div>`);
+  const f = (k) => w.querySelector('[data-f="' + k + '"]');
+  const err = w.querySelector('[data-err]');
+  w.querySelector('[data-cancel]').onclick = closeWin;
+  let siteList = [];
+  sites().then((list) => {
+    siteList = list || [];
+    f('from').innerHTML = siteOptions(siteList, p.fromSite && p.fromSite.code);
+    f('to').innerHTML = siteOptions(siteList, p.toSite && p.toSite.code);
+    if (!siteList.length) { f('from').innerHTML = f('to').innerHTML = '<option value="">Site list did not load</option>'; }
+  });
+  // employees
+  let all = [];
+  const chips = w.querySelector('[data-chips]'), q = w.querySelector('[data-q]'), pick = w.querySelector('[data-pick]');
+  const paintChips = () => {
+    chips.innerHTML = picked.map((e, i) => `<span class="iba-hr-chip">${esc(e.name || e.code)} <small>${esc([e.code, e.designation].filter(Boolean).join(' · '))}</small><button type="button" data-rm="${i}" aria-label="Remove">×</button></span>`).join('');
+    paintTot();
+  };
+  const paintPick = () => {
+    const t = norm(q.value);
+    if (!t) { pick.hidden = true; return; }
+    const have = new Set(picked.map((e) => norm(e.code)));
+    const hits = all.filter((e) => !have.has(norm(e.code)) && norm([e.code, e.name, e.designation].join(' ')).includes(t)).slice(0, 30);
+    pick.hidden = false;
+    pick.innerHTML = hits.length ? hits.map((e) => `<button type="button" data-add="${esc(e.code)}"><b>${esc(e.code)}</b>${esc(e.name)}<em>${esc(e.designation)}</em></button>`).join('') : `<div class="iba-hr-hint" style="padding:8px 10px">${all.length ? 'No match. Add by hand below.' : 'The employee list is not uploaded yet. Add by hand below.'}</div>`;
+  };
+  employees().then((list) => { all = list || []; const h = w.querySelector('[data-emp-hint]'); if (h && all.length) h.textContent = all.length + ' employees in the list. Not there? Type the code, name and designation and press Add.'; });
+  q.addEventListener('input', paintPick);
+  w.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.add) { const x = all.find((y) => String(y.code) === b.dataset.add); if (x) picked.push({ code: x.code, name: x.name, designation: x.designation }); q.value = ''; pick.hidden = true; paintChips(); q.focus(); }
+    else if (b.dataset.rm) { picked.splice(Number(b.dataset.rm), 1); paintChips(); }
+    else if (b.hasAttribute('data-hand')) {
+      const h = (k) => w.querySelector('[data-h="' + k + '"]');
+      const x = { code: h('code').value.trim(), name: h('name').value.trim(), designation: h('designation').value.trim() };
+      if (!x.name) { err.textContent = 'Type the employee name.'; return; }
+      picked.push(x); ['code', 'name', 'designation'].forEach((k) => { h(k).value = ''; }); err.textContent = ''; paintChips();
+    } else if (b.dataset.v) { w.querySelectorAll('[data-via] button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }
+  });
+  function paintTot() {
+    const d = daysBetween(f('start').value, f('end').value);
+    f('dur').value = isFinite(d) ? (d < 0 ? 'Check dates' : d + (d === 1 ? ' day' : ' days')) : '';
+    w.querySelector('[data-tot]').textContent = picked.length + ' employee' + (picked.length === 1 ? '' : 's') + ' · new total at site ' + ((Math.max(0, Math.round(num(f('pm').value))) || 0) + picked.length);
+  }
+  ['start', 'end', 'pm'].forEach((k) => f(k).addEventListener('input', paintTot));
+  paintChips();
+  // signers
+  approverList().then((list) => {
+    STEPS.forEach((s) => {
+      const sel = w.querySelector('[data-sign="' + s.k + '"]');
+      const fit = list.filter((a) => s.rx.test(a.pos));
+      const pre = (p.signers && p.signers[s.k]) || (fit.length === 1 ? fit[0].name : '');
+      const opt = (a) => `<option value="${esc(a.name)}"${a.name === pre ? ' selected' : ''}>${esc(a.name)}${a.pos ? ' · ' + esc(a.pos) : ''}</option>`;
+      sel.innerHTML = '<option value="">' + (s.k === 'coo' ? 'Choose…' : 'None (skip)') + '</option>' + fit.map(opt).join('') + (fit.length ? '<option disabled>──────────</option>' : '') + list.filter((a) => !fit.includes(a)).map(opt).join('');
+    });
+  });
+  setTimeout(() => q.focus(), 60);
+  w.querySelector('[data-send]').onclick = async (ev) => {
+    const b = ev.currentTarget;
+    err.textContent = '';
+    const siteOf = (code) => { const s = siteList.find((x) => String(x.site) === String(code)); return { code: code || '', name: s ? s.description : '' }; };
+    const signers = {}; STEPS.forEach((s) => { signers[s.k] = w.querySelector('[data-sign="' + s.k + '"]').value; });
+    const via = (w.querySelector('[data-via] [aria-pressed=true]') || {}).dataset;
+    b.disabled = true; b.textContent = 'Sending…';
+    try {
+      const rec = await create({ fromSite: siteOf(f('from').value), toSite: siteOf(f('to').value), employees: picked, task: f('task').value, startDay: f('start').value, endDay: f('end').value,
+        requestedBy: f('rq').value, requestedTitle: f('rqt').value, presentManpower: f('pm').value, via: via && via.v, comments: f('cm').value, signers });
+      closeWin();
+      toast(rec.reqNo + ' sent to ' + rec.attention + ' (' + (stepOf(rec) || {}).label + ')');
+    } catch (e) {
+      err.textContent = (e && e.message) || 'Could not save. Please try again.';
+      b.disabled = false; b.textContent = 'Send to COO';
+    }
+  };
+}
+
+// ---------------------------------------------------------------- list window (signers + HR)
+const ui = { wait: [], mine: [], sel: null, loading: false, filter: 'open' };
+function tag(x) {
+  if (WAITING.includes(x.status)) return `<span class="iba-hr-pill o">${esc(x.status)}</span>`;
+  if (x.status === 'Active') return '<span class="iba-hr-pill">Active</span>';
+  if (x.status === 'Rejected') return '<span class="iba-hr-pill r">Rejected</span>';
+  return `<span class="iba-hr-pill g">${esc(x.status || '')}</span>`;
+}
+function rowHtml(x) {
+  const n = empList(x).length;
+  return `<button type="button" class="iba-hr-row${ui.sel === x.key ? ' sel' : ''}" data-open="${esc(x.key)}"><b>${esc(x.reqNo || '—')}</b>
+    <span class="c">${esc((x.toSite && (x.toSite.code + ' · ' + x.toSite.name)) || '—')}<br><span class="m">${n} employee${n === 1 ? '' : 's'} · ${esc(day(x.startDay))} to ${esc(day(x.endDay))}</span></span>
+    <span class="c m">${esc(x.task || '')}</span>${tag(x)}</button>`;
+}
+function sideHtml() {
+  const all = ui.wait.concat(ui.mine);
+  const x = all.find((y) => y.key === ui.sel) || ui.wait[0] || shownMine()[0];
+  if (!x) return '<div class="iba-hr-empty">Nothing here yet.</div>';
+  ui.sel = x.key;
+  const st = stepOf(x), signs = x.signs || {};
+  const idx = st ? STEPS.indexOf(st) : (x.status === 'Active' ? STEPS.length : -1);
+  const forMe = st && namedForMe(x.attention) && ui.wait.some((y) => y.key === x.key);
+  const hr = canEnter() && x.createdBy && (norm(x.createdBy) === norm(myName()) || isSuper());
+  const emps = empList(x);
+  return `<div style="display:flex;gap:8px;align-items:center"><b style="font-size:16px">${esc(x.reqNo || '')}</b>${tag(x)}</div>
+    <div class="iba-hr-track">${STEPS.map((s, i) => `<span class="${signs[s.k] ? 'd' : i === idx ? 'c' : ''}"></span>`).join('')}</div>
+    <div class="iba-hr-steps">${STEPS.map((s) => `<span>${esc(s.label)}${signs[s.k] ? ' ✓' : ''}</span>`).join('')}</div>
+    <div class="iba-hr-meta">
+      <div><small>From site</small><b>${esc([x.fromSite && x.fromSite.code, x.fromSite && x.fromSite.name].filter(Boolean).join(' · ') || '—')}</b></div>
+      <div><small>To site</small><b>${esc([x.toSite && x.toSite.code, x.toSite && x.toSite.name].filter(Boolean).join(' · ') || '—')}</b></div>
+      <div><small>Start · completion</small><b>${esc(day(x.startDay))} · ${esc(day(x.endDay))}</b></div>
+      <div><small>Duration</small><b>${esc(x.days)} days</b></div>
+      <div><small>Requested by</small><b>${esc(x.requestedBy || '—')}${x.requestedTitle ? ' · ' + esc(x.requestedTitle) : ''}</b></div>
+      <div><small>Made by · on</small><b>${esc(x.createdBy || '—')} · ${esc(day(x.createdAt))}</b></div>
+    </div>
+    <div class="iba-hr-note"><b>Task:</b> ${esc(x.task || '')}</div>
+    <table class="iba-hr-emps">${emps.map((e) => `<tr><td>${esc(e.code)}</td><td>${esc(e.name)}</td><td class="m">${esc(e.designation)}</td></tr>`).join('')}</table>
+    ${x.comments ? `<div class="iba-hr-note">${esc(x.comments)}</div>` : ''}
+    ${STEPS.filter((s) => signs[s.k]).map((s) => `<div class="iba-hr-hint">${esc(s.label)}: ${signs[s.k].how === 'screen' ? 'approved ' + esc(day(signs[s.k].at)) + ' · ' + esc(signs[s.k].esn || '') : 'signed on paper (ticked by ' + esc(signs[s.k].tickedBy || 'HR') + ' ' + esc(day(signs[s.k].at)) + ')'}</div>`).join('')}
+    ${x.status === 'Rejected' && x.decision ? `<div class="iba-hr-note" style="margin-top:8px"><b>Rejected by ${esc(x.decision.by)} · ${esc(day(x.decision.at))}:</b> ${esc(x.decision.note || '')}</div>` : ''}
+    <div class="iba-hr-err" data-err></div>
+    ${forMe ? `<label class="iba-hr-f" style="margin-bottom:10px">Note (needed to reject)<textarea rows="2" data-note></textarea></label>` : ''}
+    <div class="iba-hr-acts">
+      ${forMe ? `<button type="button" class="iba-hr-btn rej" data-rej="${esc(x.key)}">Reject</button><button type="button" class="iba-hr-btn ok" data-ok="${esc(x.key)}">Approve</button>` : ''}
+      ${hr && st ? `<button type="button" class="iba-hr-btn or" data-paper="${esc(x.key)}">${esc(st.label)} signed on paper</button>` : ''}
+      <button type="button" class="iba-hr-btn t" data-print="${esc(x.key)}">Print form</button>
+      ${hr && x.status === 'Rejected' ? `<button type="button" class="iba-hr-btn" data-copy="${esc(x.key)}">Copy to new</button>${x.queueKey ? `<button type="button" class="iba-hr-btn ghost" data-close="${esc(x.key)}">Close</button>` : ''}` : ''}
+      ${hr && x.status === 'For COO' && !Object.keys(signs).length ? `<button type="button" class="iba-hr-btn ghost" data-del="${esc(x.key)}">Delete</button>` : ''}
+    </div>`;
+}
+function shownMine() {
+  const f = ui.filter;
+  return ui.mine.filter((x) => f === 'all' ? true : f === 'active' ? x.status === 'Active' : (WAITING.includes(x.status) || (x.status === 'Rejected' && x.queueKey)));
+}
+function listHtml() {
+  if (ui.loading && !ui.wait.length && !ui.mine.length) return '<div class="iba-hr-empty">Loading…</div>';
+  let h = '';
+  if (ui.wait.length || !canEnter()) h += `<h3>Waiting for your signature (${ui.wait.length})</h3>` + (ui.wait.length ? ui.wait.map(rowHtml).join('') : '<div class="iba-hr-empty">Nothing is waiting for you.</div>');
+  if (canEnter()) {
+    const m = shownMine();
+    h += `<h3 style="display:flex;align-items:center;gap:10px">My requests<span class="iba-hr-seg" style="margin-left:auto">${[['open', 'Open'], ['active', 'Active'], ['all', 'All']].map(([k, l]) => `<button type="button" data-filter="${k}" aria-pressed="${ui.filter === k}">${l}</button>`).join('')}</span></h3>`;
+    h += m.length ? m.map(rowHtml).join('') : '<div class="iba-hr-empty">No requests here.</div>';
+  }
+  return h;
+}
+function paintList() {
+  const w = dim && dim.querySelector('.iba-hr-win.wide');
+  if (!w) return;
+  w.querySelector('[data-list]').innerHTML = listHtml();
+  w.querySelector('[data-side]').innerHTML = sideHtml();
+}
+async function reloadList() {
+  ui.loading = true; paintList();
+  try {
+    const [a, b] = await Promise.all([loadQueue(), loadMine()]);
+    ui.wait = a; ui.mine = b;
+    setCounts(a, b);
+  } catch (e) { toast((e && e.message) || 'Could not load HR requests.'); }
+  ui.loading = false; paintList();
+}
+async function openList() {
+  if (!ready()) { toast('The HR database is not connected yet.'); return; }
+  const w = openWin(`<div class="iba-hr-hd"><h2>Manpower transfers</h2><span class="iba-hr-pill">HR</span>${canEnter() ? '<button type="button" class="iba-hr-btn ok" style="margin-left:auto;height:36px" data-new>+ New request</button>' : ''}<button type="button" class="iba-hr-x" style="${canEnter() ? 'margin-left:0' : ''}" aria-label="Close">×</button></div>
+    <div class="iba-hr-two"><div class="iba-hr-list" data-list></div><div class="iba-hr-side" data-side></div></div>`, true);
+  const nb = w.querySelector('[data-new]'); if (nb) nb.onclick = () => openEntry();
+  w.addEventListener('click', onListClick);
+  await reloadList();
+}
+async function onListClick(ev) {
+  const t = ev.target.closest('button'); if (!t) return;
+  const d = t.dataset, w = dim.querySelector('.iba-hr-win');
+  const find = (k) => ui.wait.concat(ui.mine).find((x) => x.key === k);
+  const err = (m) => { const e = w.querySelector('[data-side] [data-err]'); if (e) e.textContent = m; else toast(m); };
+  if (d.open) { ui.sel = d.open; return paintList(); }
+  if (d.filter) { ui.filter = d.filter; ui.sel = null; return paintList(); }
+  if (d.print) return printForm(find(d.print));
+  if (d.copy) { const x = find(d.copy); if (x) openEntry(x); return; }
+  const x = find(d.ok || d.rej || d.paper || d.close || d.del || '');
+  if (!x) return;
+  t.disabled = true;
+  try {
+    if (d.ok) { const st = stepOf(x), r = await sign(x, 'screen'); toast('Approved · ESN ' + ((st && r.signs && r.signs[st.k] && r.signs[st.k].esn) || 'saved')); }
+    else if (d.rej) {
+      const note = String((w.querySelector('[data-side] [data-note]') || {}).value || '').trim();
+      if (!note) { err('Write a note for HR first.'); t.disabled = false; return; }
+      await reject(x, note); toast('Rejected · note sent back to ' + (x.createdBy || 'HR'));
+    } else if (d.paper) {
+      const st = stepOf(x);
+      if (!confirm((st ? st.label : 'The signer') + ' signed the printed form of ' + (x.reqNo || 'this request') + '?')) { t.disabled = false; return; }
+      const r = await sign(x, 'paper'); toast(r.status === 'Active' ? (r.reqNo + ' is Active') : (r.reqNo + ' · now ' + r.status));
+    } else if (d.close) { await closeRejected(x); toast('Closed · ' + (x.reqNo || '')); }
+    else if (d.del) { if (!confirm('Delete ' + (x.reqNo || 'this request') + '?')) { t.disabled = false; return; } await remove(x); ui.sel = null; toast('Deleted'); }
+  } catch (e) { err((e && e.message) || 'Could not save.'); t.disabled = false; return; }
+  ui.sel = x.key;
+  return reloadList();
+}
+
+// ---------------------------------------------------------------- counts (AI Office bubble, Active Task tab, phone)
+const counts = { wait: 0, hr: 0, at: 0, busy: false };
+function setCounts(wait, mine) {
+  counts.wait = wait.length; counts.hr = canEnter() ? hrTodo(mine).length : 0; counts.at = Date.now();
+  window.dispatchEvent(new CustomEvent('iba-hr-count', { detail: { wait: counts.wait, hr: counts.hr } }));
+  paintTab();
+}
+function bump() { counts.at = 0; setTimeout(() => refreshCount(true), 300); }
+async function refreshCount(force) {
+  if (!myName() || !ready() || counts.busy) return;
+  if (!force && counts.at && Date.now() - counts.at < 60000) return paintTab();
+  counts.busy = true;
+  try { const [a, b] = await Promise.all([loadQueue(), loadMine()]); setCounts(a, b); }
+  catch (e) { console.warn('[hr] count', e); counts.at = Date.now(); }
+  counts.busy = false;
+}
+function paintTab() {
+  const bar = $('active-task-filters'); if (!bar) return;
+  let b = bar.querySelector('.iba-hr-tab');
+  const n = counts.wait + counts.hr;
+  if (!n) { if (b) b.remove(); return; }
+  style();
+  if (!b) {
+    b = document.createElement('button'); b.type = 'button'; b.className = 'iba-hr-tab blink-tab';
+    b.addEventListener('click', (e) => { e.preventDefault(); e.stopImmediatePropagation(); openList(); }, true);
+    bar.appendChild(b);
+  }
+  const html = 'HR <span class="notification-badge wd-at-count" style="background-color:#1b2430;color:#ffffff;-webkit-text-fill-color:#ffffff;">' + n + '</span>';
+  if (b.innerHTML !== html) b.innerHTML = html;
+  const nb = bar.querySelector('button[disabled]');
+  if (nb && /No Tasks/i.test(nb.textContent)) nb.style.display = 'none';
+}
+
+// ---------------------------------------------------------------- side menu "+ HR request" (HR only), HR lands in the AI Office
+function fixMenu() {
+  const nr = document.querySelector('.iba-nav-sub [data-iba-newreq]');
+  if (!nr) return;
+  const ul = nr.closest('ul') || nr.parentElement.parentElement;
+  const have = ul && ul.querySelector('[data-iba-hrreq]');
+  if (!canEnter()) { if (have) (have.closest('li') || have).remove(); return; }
+  if (have) return;
+  const li = document.createElement('li');
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'iba-direct-nav'; b.setAttribute('data-iba-hrreq', ''); b.textContent = '+ HR transfer';
+  b.title = 'Manpower transfers (HR)';
+  li.appendChild(b);
+  const after = ul.querySelector('[data-iba-direct]');
+  ((after && after.closest('li')) || nr.parentElement).after(li);
+}
+document.addEventListener('click', (e) => {
+  const t = e.target && e.target.closest && e.target.closest('[data-iba-hrreq]');
+  if (!t) return;
+  e.preventDefault(); e.stopPropagation();
+  openList();
+}, true);
+// martin 14-Dec: HR staff go straight to the AI Office when they sign in (PC; phones use the phone view)
+let landed = false;
+function landInOffice() {
+  if (landed || !isHrStaff()) return;
+  try { if (window.ibaOfficeMobileDevice && window.ibaOfficeMobileDevice()) { landed = true; return; } } catch (_) {}
+  try { if (sessionStorage.getItem('iba-hr-landed') === myName()) { landed = true; return; } } catch (_) {}
+  if (typeof window.ibaOfficeOpen !== 'function') return;
+  landed = true;
+  try { sessionStorage.setItem('iba-hr-landed', myName()); } catch (_) {}
+  setTimeout(() => { try { window.ibaOfficeOpen(); } catch (e) { console.warn('[hr] office', e); } }, 800);
+}
+
+function boot() {
+  window.addEventListener('iba:skill-access', () => { fixMenu(); landInOffice(); refreshCount(true); });
+  (function waitUser(n) {
+    if (myName() && ready()) { fixMenu(); refreshCount(true); landInOffice(); setInterval(() => { fixMenu(); refreshCount(); landInOffice(); }, 15000); return; }
+    if (n < 600) setTimeout(() => waitUser(n + 1), 1000);
+  })(0);
+}
+
+window.ibaHr = { VERSION, CFG, STEPS, ready, canEnter, isHrStaff, loadQueue, loadMine, create, sign, reject, closeRejected, remove,
+  openEntry, openList, printForm, formHtml, refreshCount, statusLine, stepOf, day, daysBetween,
+  count: () => counts.wait + counts.hr, counts: () => ({ wait: counts.wait, hr: counts.hr }) };
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();
+})();
