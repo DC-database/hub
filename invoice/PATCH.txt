@@ -1,3 +1,11 @@
+18.0.0 patch 480 - 14-Dec-2026
+1. AI Office Build mode, replaced furniture keeps its job (martin):
+   - Chairs: a chair added in Build is a desk seat. When a named chair (for example IRWIN, Accounts 1, Senior QS) is removed, its name goes to the nearest new chair in the same room, so that person sits there again after login.
+   - Drawers / cabinets / printer: when the original is removed, a new drawer, cabinet or printer of the same kind in the same room takes over its click box and number (For approval and tray drawers, Ready to Print, the room cabinets, Hafiz drawer). Put the old piece back and the job goes back.
+   - Desks: a new or spare desk's monitor opens My Desk for the person sitting at it.
+IRIS note: AI Office (Build: replaced furniture keeps its job).
+Files: index.html, js/iba-office-boot.js, js/iba-office-real.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 479 - 14-Dec-2026
 1. SRV scan OCR, combined SRVs (martin): a Payment Summary page is matched by its vendor (SUMMARY FOR <vendor>). The vendor alone is now enough; the POs and the total only add certainty. Single SRVs unchanged (P.O. Number).
    Print helper only (iba-scan-batch.ps1); restart the helper once.

@@ -948,7 +948,7 @@ function workstation(xf, who, opts = {}) {
   desk(xf, w, d, exec, deskModel);
   const front = xf.at(0, 0, d / 2 - .25);
   const computer = () => {
-    monitor(front.at(opts.two ? -.3 : 0, 0, -.1), opts.k || 0, .56, who); if (opts.two) monitor(front.at(.32, 0, -.1, -.25), (opts.k || 0) + 1, .5, who);
+    monitor(front.at(opts.two ? -.3 : 0, 0, -.1), opts.k || 0, .56, who || '*'); if (opts.two) monitor(front.at(.32, 0, -.1, -.25), (opts.k || 0) + 1, .5, who || '*'); // p480: '*' = whoever sits at this desk (a new or spare desk)
   };
   const prop = (type, at, draw) => homePiece(type, draw, at);
   if (opts.customComputer) {
@@ -3126,6 +3126,9 @@ function homePieceMake(item, fn) {
     obstacles: [-1, 0, 1, 2].flatMap((k) => loftFurniture[k].slice(obs0[k]).filter((e) => !homeClaimed.has(e)).map((e) => ({ e, local: e.inverse.clone().invert() }))),
     targets: interactionTargets.slice(int0).filter((t) => !homeClaimed.has(t)).map((t) => ({ t, local: t.xf.m.clone() })),
     tvs: homeTvs.slice(tv0).map((tv) => ({ tv, corners: tv.corners.map((v) => v.clone()) })), beds, follow: new Map() };
+  // p480 (martin: "use the new furniture but the program stays"): a chair added in Build is a desk seat too (people sit on it after login)
+  if (item.zone === 'office' && !item.orig && /chair|stool/i.test(item.type)) for (const o of piece.targets) if (o.t.kind === 'seat' && !SEATS.some((q) => q.xf === o.t.xf)) SEATS.push({ xf: o.t.xf, who: null, pose: 'type' });
+  for (const s of SEATS.slice(seats0)) if (!s.built) { const v = new THREE.Vector3().setFromMatrixPosition(s.xf.m); s.built = [v.x, v.y, v.z]; } // where it stood as built (a removed named chair hands its name on)
   // p436: the people's seats (desk chairs) move with their desk; a chair that is also a click target moves through it
   for (const s of SEATS.slice(seats0)) { if (homeClaimed.has(s)) continue; const k = kids.find((q) => q.targets.some((o) => o.t.xf === s.xf)); if (k) { k.seats.push({ s, local: s.xf.m.clone(), shared: true }); homeClaimed.add(s); } } // p437: a chair kid carries its person's seat
   piece.seats = SEATS.slice(seats0).filter((s) => !homeClaimed.has(s)).map((s) => ({ s, local: s.xf.m.clone(), shared: piece.targets.some((o) => o.t.xf === s.xf) }));
@@ -3188,6 +3191,7 @@ function homePiecePlace(piece) {
   }
   for (const f of piece.follow?.values() || []) f.v.copy(f.local).applyMatrix4(_hpM);
   if (piece.seats?.length) homeSeatsMoved(piece);
+  if (item.zone === 'office') homeJobsSoon(); // p480
 }
 // p436: a desk moved: its seat list entry follows (room, position) and whoever sits there moves along; removed = they find another chair
 function homeSeatsMoved(piece) {
@@ -3207,8 +3211,43 @@ function homePieceAt(v, pad = .3) {
 }
 function homeFollow(v, key) { const p = homePieceAt(v); if (!p) return v; const f = { v, local: v.clone() }; p.follow.set(key, f); v.copy(f.local).applyMatrix4(p.group.matrix); return v; }
 function homeHitHost(hit) { const p = homePieceAt(hit.position); (p ? p.group : scene).add(hit); hit.updateMatrixWorld(true); return hit; }
+// p480 (martin: "when I replace the furniture the program stays"): a removed office piece hands its job (cabinet / drawer /
+// printer click box and its number) to the new piece of the same kind in the same room; put the old one back = the job goes back.
+const homeKind = (t) => /printer/i.test(t) ? 'printer' : /credenza|drawer|cabinet|filing|locker|shelf|bookcase|storage|sideboard|table/i.test(t) ? 'storage' : /chair|sofa|bench|stool/i.test(t) ? 'seat' : /desk|workstation/i.test(t) ? 'desk' : String(t);
+function homeStandIn(piece) {
+  const b = piece.box.getCenter(new THREE.Vector3()), kind = homeKind(piece.item.type), lv = b.y > 2 ? 1 : 0;
+  const room = typeof ROOMS !== 'undefined' ? ROOMS.find((q) => !q.hide && (!LOFT || (q.lv || 0) === lv) && inRoom(q, b.x, b.z)) : null;
+  let best = null, bd = room ? 1e9 : 12.25;
+  for (const p of homePieces.values()) {
+    if (p === piece || p.item.orig || p.item.gone || p.item.zone !== 'office' || p.item.fl !== piece.item.fl || homeKind(p.item.type) !== kind) continue;
+    if (room && !inRoom(room, p.item.x, p.item.z)) continue;
+    const d = (p.item.x - b.x) ** 2 + (p.item.z - b.z) ** 2; if (d < bd) { bd = d; best = p; } }
+  return best;
+}
+const homeJobs = new Map(); let homeJobsT = 0;
+function homeJobsTrack() { // after buildCabs: every click box that stands on a piece
+  for (const j of homeJobs.values()) if (j.cur && j.cur !== j.home) j.cur.follow.delete(j.key);
+  homeJobs.clear();
+  CABS3.forEach((c, id) => { const home = [...homePieces.values()].find((p) => p.group === c.hit.parent); if (!home) return;
+    const key = home.follow.has('cab-' + id) ? 'cab-' + id : home.follow.has(id) ? id : null;
+    homeJobs.set(id, { c, home, key: key || 'job-' + id, hitLocal: c.hit.position.clone(), posLocal: key ? home.follow.get(key).local.clone() : c.pos.clone(), cur: home }); });
+  homeJobsRehost();
+}
+function homeJobsSoon() { if (!homeJobs.size || homeJobsT) return; homeJobsT = setTimeout(() => { homeJobsT = 0; try { homeJobsRehost(); } catch (e) { console.warn('IBA Office: furniture job hand-over', e); } }, 0); }
+function homeJobsRehost() {
+  for (const j of homeJobs.values()) {
+    const { c, home } = j, to = home.item.gone ? (homeStandIn(home) || home) : home; if (to === j.cur) continue;
+    if (j.cur) j.cur.follow.delete(j.key);
+    const hc = home.box.getCenter(new THREE.Vector3()), tc = to === home ? hc : to.box.getCenter(new THREE.Vector3());
+    const lift = to === home ? 0 : to.box.min.y - home.box.min.y, shift = (v) => to === home ? v.clone() : new THREE.Vector3(tc.x + v.x - hc.x, v.y + lift, tc.z + v.z - hc.z);
+    to.group.add(c.hit); c.hit.position.copy(shift(j.hitLocal)); c.hit.updateMatrixWorld(true);
+    const f = { v: c.pos, local: shift(j.posLocal) }; to.follow.set(j.key, f); c.pos.copy(f.local).applyMatrix4(to.group.matrix);
+    j.cur = to;
+  }
+}
 function homePieceRemove(id) {
   const piece = homePieces.get(id); if (!piece) return;
+  if (piece.item.zone === 'office') homeJobsSoon(); // p480: a job on it goes to another piece (or back)
   if (piece.item.orig) { piece.item.gone = true; homePiecePlace(piece); return; }
   for (const child of piece.kids.slice()) if (child.support === piece) homePieceRemove(child.item.id);
   if (piece.support) piece.support.kids = piece.support.kids.filter((child) => child !== piece);
@@ -5928,21 +5967,31 @@ function makeFor(ap) {
   const a = { p, lab, seat: null, mode: '', ph: Math.random() * 6, bub: null, bubT: '', rbWant, rbKey: spec ? rbStr(spec) : '', rbChk: 0 }; ACT.set(ap, a); return a;
 }
 function freeSeat(a) { if (a.seat) { a.seat.by = null; a.seat = null; } }
+function seatStandIns() { // p480: removed named chair (sent far away) -> the nearest unnamed chair in the room it stood in
+  const m = new Map();
+  for (const g of SEATP) { if (!g.s.who || !g.s.built || Math.abs(g.x) < 1e4) continue;
+    const [bx, by, bz] = g.s.built, lv = (q) => !LOFT || (q.lv || 0) === (by > 2 ? 1 : 0), r = ROOMS.find((q) => !q.hide && lv(q) && inRoom(q, bx, bz));
+    let best = null, bd = r ? 1e9 : 12.25;
+    for (const e of SEATP) { if (e === g || e.s.who || m.has(e) || Math.abs(e.x) > 1e4 || (r && e.room !== r.id)) continue; const d = (e.x - bx) ** 2 + (e.z - bz) ** 2; if (d < bd) { bd = d; best = e; } }
+    if (best) m.set(best, g.s.who); }
+  return m;
+}
 function takeSeat(ap, a) {
   if (LOFT) { // p276: the loft has its own plan: the first free chair of the person's loft room
     const rid = loftRoomOf(ap);
     const shared = ['site', 'wh', 'dc'];
     const rooms = shared.includes(rid) ? [rid, ...shared.filter(room => room !== rid)] : [rid];
     const senior = rid === 'qs' && ap.home && ap.home[0] === 6 && ap.home[1] === 32; // p469: first person of Setup > QS = Senior QS desk
-    const free = SEATP.filter(s => !s.by && rooms.includes(s.room) && (s.s.who !== 'Senior QS' || senior) && (!senior || s.s.who === 'Senior QS' || !SEATP.some((q) => !q.by && q.s.who === 'Senior QS')));
+    const stand = seatStandIns(), whoOf = (s) => s.s.who || stand.get(s) || null; // p480: a replaced named chair keeps its name on the new chair
+    const free = SEATP.filter(s => !s.by && rooms.includes(s.room) && (whoOf(s) !== 'Senior QS' || senior) && (!senior || whoOf(s) === 'Senior QS' || !SEATP.some((q) => !q.by && whoOf(q) === 'Senior QS')));
     // p281: workstations carry a label ('Managing Director', 'Accounts 1', 'IRWIN'), not a person's name, so only taking
     // unlabelled seats left 14 people standing. Own seat first (full or first name), then unlabelled, then any free seat
     // that is not named for someone else in the office.
     const first = (n) => String(n || '').trim().split(/\s+/)[0].toLowerCase(), mine = (w) => w === ap.name || first(w) === first(ap.name);
     const named = new Set((G?.people || []).filter((p) => p !== ap).flatMap((p) => [p.name, first(p.name)]));
-    const best = free.find(s => s.s.who && mine(s.s.who)) ||
-      rooms.map(room => free.find(s => s.room === room && !s.s.who)).find(Boolean) ||
-      rooms.map(room => free.find(s => s.room === room && !named.has(s.s.who) && !named.has(first(s.s.who)))).find(Boolean);
+    const best = free.find(s => whoOf(s) && mine(whoOf(s))) ||
+      rooms.map(room => free.find(s => s.room === room && !whoOf(s))).find(Boolean) ||
+      rooms.map(room => free.find(s => s.room === room && !named.has(whoOf(s)) && !named.has(first(whoOf(s))))).find(Boolean);
     if (!best) return false; best.by = ap; a.seat = best; a.p.pose = a.p.cute ? 'type' : best.s.pose || 'type'; seat(a.p, best.s.xf); return true; }
   const rid = ROOMMAP[ap.room] || '', [tx, tz] = TW(ap.x, ap.y); let best = null, bd = 1e9;
   for (const s of SEATP) { if (s.by || (rid && s.room !== rid)) continue; const d = (s.x - tx) ** 2 + (s.z - tz) ** 2; if (d < bd) { bd = d; best = s; } }
@@ -6127,6 +6176,7 @@ function buildCabs() {
     labelsEl.appendChild(lab);
     CABS3.set('hafiz-drawer', { hit, lab, pos: LOFT ? homeFollow(V(-4.6, 1.1, 7.6), 'hafiz-drawer') : V(-4.55, 1.1, 9.85), n: 0, always: true });
   }
+  try { homeJobsTrack(); } catch (e) { console.warn('IBA Office: furniture jobs', e); } // p480
 }
 function stepCabs() {
   (G.cabs || []).forEach((cab, i) => { const c = CABS3.get(cab.id); if (!c) return; let n = 0; try { n = cab.rtp ? (window.ibaOfficePrint && window.ibaOfficePrint.count ? window.ibaOfficePrint.count() : 0) : (G.counts[i] || 0); } catch (_) {}
@@ -6612,6 +6662,7 @@ function ownsMonitor(monitor) {
   if (!me || !monitor.monitorOwner) return false;
   const name = (value) => String(value || '').trim().toLowerCase();
   const owner = name(monitor.monitorOwner);
+  if (owner === '*') { const s = ACT.get(me)?.seat?.s; return !!s && s.xf.world(0, 0, 0).distanceTo(monitor.monitorPosition) < 1.6; } // p480: a new / spare desk = the person sitting at it
   if (owner === name(me.name) || owner === name(me.full)) return true;
   if (owner === 'irwin' && me.room === 'me') return true;
   const seat = ACT.get(me)?.seat?.s;
