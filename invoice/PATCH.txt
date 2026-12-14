@@ -1,3 +1,8 @@
+18.0.0 patch 500 - 14-Dec-2026
+1. New phone view: Super Admin can approve material requests assigned directly to their own name. The Material Approve list and count exclude requests assigned to the COO or other approvers. Approval and rejection recheck the assignment on the current request.
+IRIS note: Phone view (new).
+Files: index.html, js/iba-phone.js, js/iba-phone-next.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 499 - 14-Dec-2026
 1. New phone view: the workspace switch visibly identifies the active side. Amber highlights Invoice, pink highlights Material, and the highlight slides when you switch.
 IRIS note: Phone view (new).

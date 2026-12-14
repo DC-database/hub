@@ -23,7 +23,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p499';
+const VERSION = '18.0.0-p500';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -408,9 +408,15 @@ async function loadInv(force) {
 }
 async function loadStk(force) {
   if (st.stkLoading) return;
-  if (!canMat() || !P() || !P().inventoryApprovals) { st.stk = []; return; }
+  if (!canMat()) { st.stk = []; return; }
+  if (!P() || !P().newPhoneInventoryApprovals) {
+    st.stk = [];
+    st.stkErr = 'Material approvals are unavailable. Reload the app.';
+    if (st.on) paint();
+    return;
+  }
   st.stkLoading = true; st.stkErr = '';
-  try { st.stk = await P().inventoryApprovals(!!force, isSuper()); st.stkReady = true; }
+  try { st.stk = await P().newPhoneInventoryApprovals(!!force); st.stkReady = true; }
   catch (e) { console.warn('[phone next] material approvals', e); st.stkErr = 'Could not load material requests.'; }
   finally { st.stkLoading = false; }
   if (st.on) paint();
@@ -551,7 +557,7 @@ function vHomeMat() {
   const canApprove = canMat(), jobs = matJobs();
   const road = jobs.filter((j) => stepOf(j.step) === 'road').length;
   const tiles = [
-    canApprove ? `<button type="button" class="tile" data-go="approve"><span class="n o">${st.stk.length}</span><small>${isSuper() ? 'Pending admin approval' : 'Waiting for your approval'}</small></button>` : `<div class="tile off"><span class="n">–</span><small>COO or Super Admin approval</small></div>`,
+    canApprove ? `<button type="button" class="tile" data-go="approve"><span class="n o">${st.stk.length}</span><small>Waiting for your approval</small></button>` : `<div class="tile off"><span class="n">–</span><small>COO or Super Admin approval</small></div>`,
     `<button type="button" class="tile" data-go="tasks"><span class="n t">${jobs.length}</span><small>Material jobs for you</small></button>`,
     `<button type="button" class="tile" data-go="tasks"><span class="n">${road}</span><small>On the road to you</small></button>`
   ].join('');
@@ -886,7 +892,7 @@ async function approveStk(keys) {
   const done = [], failed = [];
   for (let i = 0; i < plan.length; i++) {
     toast('Approving ' + (i + 1) + ' of ' + plan.length + '…');
-    try { await T.run(plan[i].t.key, 'Approved', plan[i].q, 'Phone approval'); done.push(plan[i].t); }
+    try { await T.run(plan[i].t.key, 'Approved', plan[i].q, 'Phone approval', isSuper()); done.push(plan[i].t); }
     catch (e) { failed.push(`${plan[i].t.productName}: ${(e && e.message) || e}`); }
   }
   vanish(done.map((t) => 'm' + t.key), () => {
@@ -899,7 +905,7 @@ async function rejectStk(key) {
   const T = P() && P().transfer; const t = st.stk.find((x) => String(x.key) === String(key)); if (!T || !t) return;
   const note = await noteSheet('Reject ' + esc(t.controlNumber || 'this request') + '?', esc(t.productName || '') + ' · ' + esc(qtyText(reqQty(t))) + '. Write a short note.');
   if (note == null) return;
-  try { await T.run(key, 'Rejected', reqQty(t), note); vanish(['m' + key], () => { st.stk = st.stk.filter((x) => x !== t); st.sel.delete('m' + key); paint(); toast('Material request rejected'); }); }
+  try { await T.run(key, 'Rejected', reqQty(t), note, isSuper()); vanish(['m' + key], () => { st.stk = st.stk.filter((x) => x !== t); st.sel.delete('m' + key); paint(); toast('Material request rejected'); }); }
   catch (e) { toast('Not rejected: ' + ((e && e.message) || e)); }
 }
 async function remind(i) {

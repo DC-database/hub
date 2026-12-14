@@ -712,23 +712,28 @@
         return ['Transfer', 'Restock', 'Return', 'Usage'];
     }
 
-    function isMyInventoryApproval(e, includeAll) {
+    function assignedToCurrentApprover(entry) {
+        const name = norm(myName());
+        return !!name && norm(entry.approver) === name;
+    }
+
+    function isMyInventoryApproval(e, assignedOnly) {
         if (!e || !inventoryTypes().includes(e.for || e.jobType)) return false;
         const st = String(e.remarks || '').trim();
         if (st !== 'Pending Admin' && st !== 'Pending') return false;
-        return includeAll || isMeOrDelegated(e.approver) || isMeOrDelegated(e.attention);
+        if (assignedOnly) return assignedToCurrentApprover(e);
+        return isMeOrDelegated(e.approver) || isMeOrDelegated(e.attention);
     }
 
     // 18.0.0 patch 489: shared with the new phone view (COO material approvals)
-    async function fetchInventoryApprovals(force, allowSuperAdminOverride = false) {
-        const includeAll = allowSuperAdminOverride && isSuperAdmin();
+    async function fetchInventoryApprovals(force, assignedOnly = false) {
         if (typeof ensureAllEntriesFetched === 'function') {
             await ensureAllEntriesFetched(!!force, { mode: 'inventory' });
         }
         let src = [];
         try { if (typeof inventorySystemEntries !== 'undefined' && Array.isArray(inventorySystemEntries)) src = inventorySystemEntries; } catch (_) {}
         if (!src.length) { try { if (typeof allSystemEntries !== 'undefined' && Array.isArray(allSystemEntries)) src = allSystemEntries; } catch (_) {} }
-        return src.filter(e => isMyInventoryApproval(e, includeAll))
+        return src.filter(e => isMyInventoryApproval(e, assignedOnly))
             .sort((a, b) => (Number(b.timestamp || 0) - Number(a.timestamp || 0)));
     }
 
@@ -856,9 +861,12 @@
         set('transfer-modal-date', (window.ibaLocalISO ? window.ibaLocalISO() : new Date().toISOString().split('T')[0]));
     }
 
-    async function runTransfer(key, action, qty, note) {
+    async function runTransfer(key, action, qty, note, assignedOnly = false) {
         if (typeof window.handleTransferAction !== 'function') throw new Error('The inventory engine is not loaded. Please refresh.');
         const fresh = await freshTransfer(key);
+        if (assignedOnly && !assignedToCurrentApprover(fresh)) {
+            throw new Error('This request is no longer assigned to you for approval.');
+        }
         fillTransferInputs(key, qty, note);
         const ok = await window.handleTransferAction(action, {
             skipConfirm: true, silent: true, deferRefresh: true, keepModalOpen: true, prefetchedTask: fresh
@@ -1141,7 +1149,8 @@
         approvals: () => ({ list: state.inv.list.slice(), qs: state.qs.slice(), loading: state.inv.loading, urgent: state.inv.list.filter((t) => A() && A().isUrgent(t)).length }),
         inventoryWaiting: () => state.stk.list.length,
         // 18.0.0 patch 489: used by the new phone view (js/iba-phone-next.js)
-        inventoryApprovals: fetchInventoryApprovals,
+        inventoryApprovals: (force) => fetchInventoryApprovals(force),
+        newPhoneInventoryApprovals: (force) => fetchInventoryApprovals(force, isSuperAdmin()),
         transfer: { run: runTransfer, requestedQty: requestedQty },
         goApprove: goApprove,
         openMessages,
