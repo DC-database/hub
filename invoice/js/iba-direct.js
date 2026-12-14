@@ -27,7 +27,7 @@
 (function () {
 'use strict';
 if (window.ibaDirect) return;
-const VERSION = '18.0.0-p514';
+const VERSION = '18.0.0-p515';
 
 // direct-4a27e (Realtime Database only; checked live 14-Dec-2026: us-central1 default URL, rules published by martin)
 const CFG = {
@@ -335,7 +335,7 @@ const CSS = `
 html body:not(#iba-no1):not(#iba-no2) .iba-nav-sub .iba-direct-nav { color: #7FE3D6 !important; -webkit-text-fill-color: #7FE3D6 !important; font-weight: 700 !important; }
 html body:not(#iba-no1):not(#iba-no2) #active-task-filters > button.iba-dir-tab { --tab-color: #3FB8C8; --tab-text: #06151a; font-weight: 700 !important; }
 }
-#iba-dir-dim{position:fixed;inset:0;z-index:100040;background:rgba(4,10,16,.45);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
+#iba-dir-dim{position:fixed;inset:0;z-index:2147481500;background:rgba(4,10,16,.45);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
 #iba-dir-dim[hidden]{display:none}
 #iba-dir-dim *{box-sizing:border-box}
 .iba-dir-win{width:min(660px,100%);max-height:calc(100vh - 40px);overflow:auto;background:rgba(30,42,52,.96);border:1px solid rgba(255,255,255,.12);border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.45);padding:20px 22px;color:#EAF4F7;font:14px/1.45 Inter,"Segoe UI",Arial,sans-serif;animation:ibaDirIn .2s ease-out}
@@ -400,7 +400,7 @@ html body:not(#iba-no1):not(#iba-no2) #active-task-filters > button.iba-dir-tab 
 .iba-dir-note{background:#25465B;border-radius:10px;padding:8px 10px;font-size:13px;color:#c5d3dc;-webkit-text-fill-color:#c5d3dc;margin-bottom:10px;white-space:pre-wrap}
 .iba-dir-acts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px}
 .iba-dir-empty{text-align:center;color:#A7B6C4;-webkit-text-fill-color:#A7B6C4;padding:26px 10px;border:1px dashed rgba(255,255,255,.14);border-radius:14px}
-#iba-dir-toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;z-index:100060;background:#1F3342;border:1px solid rgba(63,184,200,.5);color:#EAF4F7;padding:10px 16px;border-radius:12px;font:600 14px Inter,sans-serif;transition:opacity .2s,transform .2s;pointer-events:none;max-width:90vw}
+#iba-dir-toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;z-index:2147481600;background:#1F3342;border:1px solid rgba(63,184,200,.5);color:#EAF4F7;padding:10px 16px;border-radius:12px;font:600 14px Inter,sans-serif;transition:opacity .2s,transform .2s;pointer-events:none;max-width:90vw}
 #iba-dir-toast.on{opacity:1;transform:translate(-50%,0)}
 @media (max-width:900px){.iba-dir-two{flex-direction:column}.iba-dir-side{width:100%;position:static}.iba-dir-row{grid-template-columns:30px 60px minmax(0,1fr) 96px}.iba-dir-row>:nth-child(4),.iba-dir-row>:nth-child(6),.iba-dir-row>:nth-child(7){display:none}}
 @media (max-width:560px){.iba-dir-grid{grid-template-columns:1fr}}

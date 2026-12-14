@@ -1,3 +1,8 @@
+18.0.0 patch 515 - 14-Dec-2026
+1. Direct Approval in the AI Office: the stamp bubble's New Direct approval and Direct approvals windows now open on top of the AI Office (they were behind it, so they only showed in the main system).
+IRIS note: Direct Approval.
+Files: index.html, js/iba-direct.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 514 - 14-Dec-2026
 1. Direct Approval: no Normal / Urgent any more (martin: not needed for Direct). The entry window has no Priority buttons, lists keep oldest first, and on the phone every Direct entry sits in the one Direct tab with a plain "Direct" tag.
 IRIS note: Direct Approval.
