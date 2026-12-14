@@ -1,3 +1,8 @@
+18.0.0 patch 495 - 14-Dec-2026
+1. New phone view: brighter blue backgrounds and cards, clearer secondary text and inputs, and more visible navigation.
+IRIS note: no workflow change.
+Files: index.html, js/iba-phone-next.js, PATCH.txt.
+
 18.0.0 patch 494 - 14-Dec-2026
 1. New phone view: the large IRIS orb sits above the greeting and transfers into the quiet header orb on the first action.
 2. Home shows three Up next items and the full count. View all opens the complete list for the current side. Each row opens its item.
