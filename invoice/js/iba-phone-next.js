@@ -1,7 +1,7 @@
 /* ==========================================================================
    js/iba-phone-next.js — 18.0.0 patch 489 (martin approved the phone sample, 14-Dec-2026)
    New phone view = IBA Information as the phone app. Plain dark screen, no background photo.
-   Header: IRIS orb · IBA Information · your position · initials (menu: Screen Dark / Light, Refresh, Sounds, Old view, Logout).
+   Header: IRIS orb · IBA Information · your position · initials (menu: Screen Dark / Light, Refresh, Sounds, Logout).
    Invoice | Material switch, 4 tabs: Home · Approve · Folders · Tasks.
      Invoice Approve : invoices sent to you For Approval (CEO Approval stays off the phone), Urgent | Normal,
                        tick / Select all / one Approve; Reject one by one with a note. Same routine as the
@@ -972,7 +972,7 @@ async function remind(i) {
   catch (e) { toast('Not sent: ' + ((e && e.message) || e)); }
 }
 async function menu() {
-  const v = await sheet(`<h4>${esc(myName())}</h4><p>${esc((me() || {}).Position || '')}</p><div class="menu"><small>Screen</small><div class="scr"><button type="button" data-y="dark" aria-pressed="${theme() === 'dark'}">Dark</button><button type="button" data-y="light" aria-pressed="${theme() === 'light'}">Light</button></div><button type="button" data-y="refresh">Refresh</button><small>Sounds (clicks and alerts in the app)</small><div class="scr"><button type="button" data-y="snd-on" aria-pressed="${!window.isAudioMuted}">On</button><button type="button" data-y="snd-off" aria-pressed="${!!window.isAudioMuted}">Off</button></div>${isSuper() ? '<button type="button" data-y="old">Old phone view (until the app is closed)</button>' : ''}<button type="button" data-y="logout">Logout</button><button type="button" data-x>Close</button></div>`);
+  const v = await sheet(`<h4>${esc(myName())}</h4><p>${esc((me() || {}).Position || '')}</p><div class="menu"><small>Screen</small><div class="scr"><button type="button" data-y="dark" aria-pressed="${theme() === 'dark'}">Dark</button><button type="button" data-y="light" aria-pressed="${theme() === 'light'}">Light</button></div><button type="button" data-y="refresh">Refresh</button><small>Sounds (clicks and alerts in the app)</small><div class="scr"><button type="button" data-y="snd-on" aria-pressed="${!window.isAudioMuted}">On</button><button type="button" data-y="snd-off" aria-pressed="${!!window.isAudioMuted}">Off</button></div><button type="button" data-y="logout">Logout</button><button type="button" data-x>Close</button></div>`);
   if (v === 'dark' || v === 'light') { try { localStorage.setItem(THEME_LS, v); } catch (_) {} applyTheme(); toast(v === 'light' ? 'Light screen on' : 'Dark screen on'); return; }
   if (v === 'refresh') { refresh(); toast('Refreshing…'); }
   if (v === 'snd-on' || v === 'snd-off') { const off = v === 'snd-off'; try { if (!!window.isAudioMuted !== off && typeof window.toggleSystemAudio === 'function') window.toggleSystemAudio(); } catch (_) {} toast(off ? 'Sounds off' : 'Sounds on'); }

@@ -1,3 +1,8 @@
+18.0.0 patch 509 - 14-Dec-2026
+1. New phone view (martin): removed the "Old phone view" button from the initials menu. The old view can still be chosen in Settings > Phone view on the PC.
+IRIS note: Phone view (new).
+Files: index.html, js/iba-phone-next.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 508 - 14-Dec-2026
 1. New phone view (martin): the initials menu now shows Sounds On / Off with the current choice lit, like Screen Dark / Light. Same app sounds (clicks and alerts), saved on your account as before; the old "Sounds on / off" button gave no sign which it was.
 IRIS note: Phone view (new).
