@@ -75,10 +75,12 @@
       if (result.state === 'complete') {
         save(kind, null);
         window.ibaToast?.(`Moved ${result.count} ${kind.toUpperCase()} PDFs to OneDrive.`);
+        // p483 (martin): OCR never guesses; what it could not match stays in the scan folder for you to rename
+        if (result.left?.length) notify(kind, `OCR renamed ${result.count} of ${result.expected}. Left in the scan folder for you to rename: ${result.left.join(', ')}. Names still to give: ${(result.leftNames || []).join(', ')}.`);
       } else if (result.state === 'blocked') {
         save(kind, null);
       }
-      if (current?.kind === kind) current.status.textContent = result.error || (result.state === 'complete' ? `${result.count} PDFs moved to OneDrive.` : `${result.count} of ${result.expected} PDFs detected.`);
+      if (current?.kind === kind) current.status.textContent = result.error || (result.state === 'complete' ? `${result.count} of ${result.expected} PDFs moved to OneDrive.` : `${result.count} of ${result.expected} PDFs detected.`);
       if (current?.kind === kind && result.state !== 'waiting') current.actions.replaceChildren();
     } catch (err) {
       let error = err;
@@ -114,7 +116,7 @@
       <p>${kind === 'srv' ? 'Confirm this list, then press Start on Sami’s task card. Choose how the scans get their names below.' : 'Check the order and the count. Press Confirm and start, then scan or paste the invoices into 12 - Tempory scan\\03 - INV in this order. When the folder holds exactly this many new scans, Rina renames them and moves them to DC Files\\INVOICE.'}</p>
       <div class="iba-scan-table"><table><thead><tr><th scope="col">Order</th><th scope="col">PO</th><th scope="col">Invoice</th><th scope="col">PDF filename</th></tr></thead><tbody></tbody></table></div>
       ${kind === 'srv' || kind === 'inv' ? `<fieldset class="iba-scan-mode" style="border:1px solid rgba(120,202,207,.35);border-radius:10px;padding:8px 12px;margin:8px 0"><legend style="padding:0 6px;font-weight:700">Name the scans by</legend>
-        <label style="display:block;margin:4px 0"><input type="radio" name="iba-scan-mode" value="ocr"> <b>OCR, any order</b>: ${kind === 'srv' ? 'the print helper reads page 1 (P.O. Number, or the vendor and POs of a combined summary).' : 'the print helper reads page 1 (printed PO, amount, vendor, invoice no.).'} If a page cannot be read and the rest follow the list, the list order is used.</label>
+        <label style="display:block;margin:4px 0"><input type="radio" name="iba-scan-mode" value="ocr"> <b>OCR, any order</b>: ${kind === 'srv' ? 'the print helper reads page 1 (P.O. Number, or the vendor and POs of a combined summary).' : 'the print helper reads page 1 (printed PO, amount, vendor, invoice no.).'} Only sure matches are renamed; anything not matched stays in the scan folder and is listed for you to rename (e.g. 7 of 10 renamed).</label>
         <label style="display:block;margin:4px 0"><input type="radio" name="iba-scan-mode" value="order"> <b>List order</b> (backup, as before): scan exactly in the order of this list.${kind === 'srv' ? ' Combined SRVs may be scanned as <b>Multi_N.pdf</b> (second scanner profile): Scan_ files take the single names and Multi_ files the combined names, each in list order.' : ''}</label></fieldset>` : ''}
       <p role="status" class="iba-scan-status"></p><div class="iba-off-actions iba-scan-actions"></div>`;
     (document.getElementById('iba-office') || document.body).appendChild(dialog);

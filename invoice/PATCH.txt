@@ -1,3 +1,9 @@
+18.0.0 patch 483 - 14-Dec-2026
+1. Scan OCR, INV + SRV (martin): OCR never guesses. Only sure matches are renamed and moved; scans it cannot match stay in the scan folder and the alert says e.g. "OCR renamed 7 of 10", with the files left and the names still to give, for you to rename by hand. No list-order fallback in OCR mode any more. List order mode unchanged.
+   Needs print helper 18.0.0-p483 (iba-scan-batch.ps1 + iba-print-helper.ps1) and a helper restart.
+IRIS note: PDF folders and naming (OCR never guesses).
+Files: index.html, js/iba-scan-batches.js, js/iba-iris-brain.js, PATCH.txt (+ print-helper on the PC).
+
 18.0.0 patch 482 - 14-Dec-2026
 1. AI Office Tasks and Bots panels, game style in the office colours (martin, sample 3):
    - Tasks: one tile per task = the bot's face, what it needs (numbers in orange) and raised teal buttons; Later is small and grey. No boxes inside boxes.
