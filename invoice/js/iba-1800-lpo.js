@@ -83,7 +83,7 @@
       var top = String(files[0].webkitRelativePath || '').split('/')[0];
       if (!list.length) { S.msg = 'No PDF files in "' + top + '". Pick the "Proc - LPO" folder (OneDrive - IBA › Proc - LPO).'; return paint(); }
       S.names = list; S.at = Date.now(); S.parsed = null; S.msg = ''; S.byInput = true; S.inputFiles = localFiles;
-      await put('names', { list: list, at: S.at, byInput: true });
+      await put('names', { list: list, at: S.at, byInput: true }); publish(list);
       paint();
     });
     document.body.appendChild(i); i.click();
@@ -100,7 +100,7 @@
       var list = await readFolder(h);
       if (!list.length) { S.busy = ''; S.msg = 'No PDF files in "' + h.name + '". Pick the "Proc - LPO" folder (OneDrive - IBA › Proc - LPO).'; return paint(); }
       S.handle = h; S.names = list; S.at = Date.now(); S.parsed = null; S.msg = ''; S.byInput = false; S.inputFiles = null;
-      await put('handle', h); await put('names', { list: list, at: S.at });
+      await put('handle', h); await put('names', { list: list, at: S.at }); publish(list);
     } catch (e) {
       if (e && e.name === 'AbortError') S.msg = 'No folder was picked. If Chrome would not open it, use “Other way to pick”.';
       else { S.msg = 'Chrome could not read the folder (' + ((e && e.name) || '') + ': ' + ((e && e.message) || e) + '). Try “Other way to pick”.'; console.warn('[find lpo]', e); }
@@ -364,6 +364,50 @@
     (document.head || document.documentElement).appendChild(st);
   })();
 
+
+  // ---------- p527 (martin): LPO file names for phones ----------
+  // A phone cannot read the Proc - LPO folder and the Microsoft 365 app sign-in needs admin approval, so the
+  // Super Admin's PC (which reads the folder names anyway) keeps a tiny PO -> file name list in Firebase:
+  // lpo_names/<po> = "LPO# 67036-Vendor-Work-100.pdf" (several names joined by "|"). Only changed POs are written.
+  // A phone reads ONE PO (a few bytes) and opens the file's normal SharePoint link, so the person's own
+  // SharePoint / OneDrive sign-in (the email the folder is shared with) is used. No PDF is read or uploaded.
+  function lpoDb() { try { return (typeof db !== 'undefined' && db && db.ref) ? db : null; } catch (_) { return null; } }
+  function lpoSuper() {
+    try {
+      var u = (typeof currentApprover !== 'undefined' && currentApprover) ? currentApprover : window.currentApprover;
+      var sa = (typeof SUPER_ADMIN_NAME !== 'undefined' && SUPER_ADMIN_NAME) ? SUPER_ADMIN_NAME : 'Irwin';
+      return !!(u && u.Name) && String(u.Name).trim().toLowerCase() === String(sa).trim().toLowerCase();
+    } catch (_) { return false; }
+  }
+  var publishing = false;
+  async function publish(list) {
+    if (publishing || !list || !list.length || !lpoSuper()) return;
+    var d = lpoDb(); if (!d) return;
+    publishing = true;
+    try {
+      var map = {};
+      list.forEach(function (path) { var po = parse(path).po; if (!po) return; map[po] = map[po] ? map[po] + '|' + path : path; });
+      var old = (await get('pub')) || {}, upd = {}, n = 0;
+      Object.keys(map).forEach(function (po) { if (old[po] !== map[po]) { upd[po] = map[po]; n++; } });
+      Object.keys(old).forEach(function (po) { if (!(po in map)) { upd[po] = null; n++; } });
+      if (!n) return;
+      await d.ref('lpo_names').update(upd);
+      await put('pub', map);
+      console.log('[find lpo] LPO names for phones: ' + n + ' PO(s) updated');
+    } catch (e) { console.warn('[find lpo] LPO names for phones not saved', e); }
+    finally { publishing = false; }
+  }
+  // the Super Admin's PC re-sends the saved list once after login (nothing is written when nothing changed)
+  function republish() { if (!lpoSuper()) return; loadSaved().then(function () { if (S.names && S.names.length) publish(S.names); }).catch(function () {}); }
+  setTimeout(republish, 25000); setInterval(republish, 10 * 60000);
+  // phone: one PO -> its SharePoint link(s); null = no name known for that PO
+  async function phoneLinks(po) {
+    var d = lpoDb(); if (!d) return null;
+    var v = (await d.ref('lpo_names/' + String(po).replace(/[.#$\[\]\/]/g, '')).once('value')).val();
+    if (!v) return null;
+    return String(v).split('|').filter(Boolean).map(function (path) { return { label: path.split('/').pop(), url: urlOf({ path: path }) }; });
+  }
+
   async function officeMatches(po, pick) {
     await loadSaved();
     let h = S.handle;
@@ -377,7 +421,7 @@
         S.names = await readFolder(h);
         S.handle = h; S.at = Date.now(); S.parsed = null; S.byInput = false; S.inputFiles = null;
         await put('handle', h);
-        await put('names', { list: S.names, at: S.at });
+        await put('names', { list: S.names, at: S.at }); publish(S.names);
       }
     } else if (!S.inputFiles) {
       return null;
@@ -386,5 +430,5 @@
       label: p.path, url: urlOf(p), read: () => readSelectedLpo(p), when: () => lpoFileTime(p) // p467: saved date of the scan
     }));
   }
-  window.ibaFindLpo = { officeMatches, open: open, close: close, _parse: parse, _search: search, _url: urlOf, _state: S };
+  window.ibaFindLpo = { officeMatches, phoneLinks, publish, open: open, close: close, _parse: parse, _search: search, _url: urlOf, _state: S };
 })();

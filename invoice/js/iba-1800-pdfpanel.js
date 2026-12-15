@@ -547,8 +547,18 @@ async function openOfficeLpo(o) {
     try {
       let matches = await window.ibaFindLpo.officeMatches(po, pick);
       if (cur !== me) return;
+      if (!matches && !pick) { // p527 (martin): no Proc - LPO folder on this PC: open the file's normal SharePoint link
+        // in a new tab (the person's own SharePoint sign-in; the Microsoft 365 app sign-in needs admin approval)
+        let links = null; try { links = window.ibaFindLpo.phoneLinks ? await window.ibaFindLpo.phoneLinks(po) : null; } catch (_) {}
+        if (cur !== me) return;
+        if (links && links.length) {
+          msg('This PC has no Proc - LPO folder. Open the LPO in SharePoint (new tab, your normal IBA sign-in):');
+          links.forEach((x) => { const line = document.createElement('p'); line.className = 'm'; const a = document.createElement('a'); a.href = x.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = x.label; a.style.fontWeight = '700'; line.appendChild(a); box.appendChild(line); });
+          addButton('Pick Proc - LPO folder', () => find(true)); return;
+        }
+      }
       if (!matches && !pick && window.ibaM365) { // p268: no Proc - LPO folder on this PC: look in SharePoint
-        if (!window.ibaM365.has()) { askM365(me); addButton('Pick Proc - LPO folder', () => find(true)); return; }
+        if (!window.ibaM365.has()) { msg('No LPO file name for PO ' + esc(po) + ' yet (the list comes from the office PC).'); addSharedFolderLink(); addButton('Pick Proc - LPO folder', () => find(true)); return; }
         msg('Looking for the LPO in Microsoft 365…');
         try { matches = await lpoFrom365(po); }
         catch (e) { if (cur !== me) return; if (e.code === 'signin') { askM365(me, e.message); return; } throw e; }

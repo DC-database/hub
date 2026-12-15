@@ -1075,27 +1075,28 @@ async function menu() {
   if (v === 'logout') { try { if (typeof handleLogout === 'function') { handleLogout(); return; } } catch (_) {} try { localStorage.removeItem('approverKey'); } catch (_) {} location.reload(); }
 }
 
-// LPO on the phone (p517, martin: "no authorized LPO file lookup in this browser"): a phone has no Proc - LPO folder,
-// so the LPO is read from SharePoint with the person's Microsoft 365 sign-in. Not signed in yet: ask once (pop-up from
-// the tap), then one more tap opens the PDF (a new tab needs its own tap). The SharePoint folder link is always offered.
+// LPO on the phone (p527, martin: the Microsoft 365 app sign-in needs admin approval; use the normal SharePoint /
+// OneDrive sign-in of the email the folder is shared with). The office PC keeps lpo_names/<po> = file name
+// (js/iba-1800-lpo.js publish); the phone reads that one PO and opens the file's normal SharePoint link in a new tab,
+// where SharePoint asks for the person's own sign-in if needed. No name yet: link to the Proc - LPO folder.
 const LPO_FOLDER = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/Proc%20-%20LPO/';
 function lpoLink(po) { return `<p style="margin-top:10px"><a href="${LPO_FOLDER}" target="_blank" rel="noopener noreferrer" style="color:inherit;font-weight:700">Open the Proc - LPO folder in SharePoint</a> and search for PO ${esc(po)}.</p>`; }
-async function openLpo(po, again) {
-  const P = window.ibaPdfPanel, M = window.ibaM365;
-  if (!P?.openLpoTab) return toast('LPO viewer is unavailable. Reload the app.');
-  if (M && !M.has()) {
-    const v = await sheet(`<h4>LPO · PO ${esc(po)}</h4><p>${again ? esc(again) + ' ' : ''}Sign in once with your IBA Microsoft 365 account to open LPO PDFs on this phone (about an hour, then one tap again).</p><div class="btns b2"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn ok" data-y="ms">Sign in</button></div>${lpoLink(po)}`);
-    if (v !== 'ms') return;
-    try { await M.signIn(); }
-    catch (e) { return openLpo(po, (M.signInError ? M.signInError(e) : (e && e.message)) || 'Microsoft sign-in failed.'); }
-    const go = await sheet(`<h4>Signed in</h4><p>Tap Open to see the LPO for PO ${esc(po)}.</p><div class="btns b2"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn ok" data-y="go">Open LPO</button></div>`);
-    if (go !== 'go') return;
+const lpoA = (x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" style="color:inherit;font-weight:700">${esc(x.label)}</a></li>`;
+async function openLpo(po) {
+  const F = window.ibaFindLpo;
+  let links = null, err = '';
+  try {
+    if (!F?.phoneLinks) throw new Error('LPO lookup is unavailable. Reload the app.');
+    links = await Promise.race([F.phoneLinks(po), new Promise((_, no) => setTimeout(() => no(new Error('No answer from the server. Try again.')), 6000))]);
+  } catch (e) { err = (e && e.message) || 'Could not look up the LPO.'; }
+  if (links && links.length === 1) {
+    let w = null; try { w = window.open(links[0].url, '_blank'); if (w) w.opener = null; } catch (_) {}
+    if (w) return; // blocked: the sheet below has the link to tap
   }
-  P.openLpoTab(po).catch(async (error) => {
-    const m = (error && error.message) || 'Could not open the LPO PDF.';
-    if (/pop-up/i.test(m)) return toast(m);
-    await sheet(`<h4>LPO · PO ${esc(po)}</h4><p>${esc(m)}</p>${lpoLink(po)}<div class="btns b1" style="margin-top:12px"><button type="button" class="btn" data-x>Close</button></div>`);
-  });
+  const body = links && links.length
+    ? `<p>${links.length > 1 ? 'Several LPO files have PO ' + esc(po) + '. Tap one to open it in SharePoint.' : 'Tap to open it in SharePoint.'}</p><ul>${links.map(lpoA).join('')}</ul>`
+    : `<p>${err ? esc(err) : 'No LPO file name for PO ' + esc(po) + ' yet. The list comes from the office PC (Proc - LPO folder).'}</p>${lpoLink(po)}`;
+  await sheet(`<h4>LPO · PO ${esc(po)}</h4>${body}<p class="muted">SharePoint opens with your normal IBA sign-in (the email the folder is shared with).</p><div class="btns b1" style="margin-top:12px"><button type="button" class="btn" data-x>Close</button></div>`);
 }
 
 // ---------------------------------------------------------------- events

@@ -1,3 +1,8 @@
+18.0.0 patch 527 - 15-Dec-2026
+1. LPO (martin): the Microsoft 365 app sign-in needs admin approval, so LPO now uses the normal SharePoint sign-in. The Super Admin's PC (Find LPO / LPO preview, which already reads the Proc - LPO folder) saves a small list PO -> LPO file name in Firebase (lpo_names, only changed POs written). Phone and PCs without the folder read one PO and open the file's SharePoint link in a new tab with the person's own IBA sign-in (the email the folder is shared with). Several files: pick one. No name yet: link to the Proc - LPO folder.
+IRIS note: Phone view (new).
+Files: index.html, js/iba-1800-lpo.js, js/iba-1800-pdfpanel.js, js/iba-phone-next.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 526 - 15-Dec-2026
 1. First login "Complete Your Account Setup" card (and the change-password card) now has a darker glass with light text, so it is easy to read on bright login photos.
 Files: index.html, css/iba-shell.css, PATCH.txt.
