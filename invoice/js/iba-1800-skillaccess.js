@@ -91,6 +91,7 @@
             '.iba-sa-list { border-right: 1px solid rgba(255,255,255,.1); padding: 10px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 3px; }' +
             '.iba-sa-list > * { flex-shrink: 0; }' +
             '.iba-sa-find { height: 36px; border-radius: 10px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.05); color: inherit; padding: 0 10px; font: inherit; margin-bottom: 4px; }' +
+            '.iba-sa-sec { font-size: 13px; font-weight: 800; color: #3FB8C8; margin: 16px 4px 2px; padding-bottom: 6px; border-bottom: 1px solid rgba(63,184,200,.35); letter-spacing: .04em; } .iba-sa-sec:first-of-type { margin-top: 6px; }' +
             '.iba-sa-gt { font-size: 11px; letter-spacing: .14em; color: #e8c547; font-weight: 800; margin: 10px 6px 2px; text-transform: uppercase; }' +
             '.iba-sa-sk { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; cursor: pointer; border: 1px solid transparent; background: none; color: inherit; font: inherit; text-align: left; width: 100%; }' +
             '.iba-sa-sk:hover { background: rgba(255,255,255,.06); } .iba-sa-sk.is-on { background: rgba(232,197,71,.12); border-color: rgba(232,197,71,.55); }' +
@@ -120,8 +121,11 @@
     function catalog() {
         let out = [];
         try { out = typeof window.ibaAiSkillCatalog === 'function' ? window.ibaAiSkillCatalog() : []; } catch (_) { out = []; }
-        try { (window.ibaSkillAccessExtra || []).forEach((x) => { if (x && x.id && !out.some((o) => o.id === x.id)) out.push(Object.assign({ lock: '', lockShort: '', desc: '' }, x)); }); } catch (_) {}
-        return out;
+        out.forEach((o) => { o.sec = 'iris'; });
+        try { (window.ibaSkillAccessExtra || []).forEach((x) => { if (x && x.id && !out.some((o) => o.id === x.id)) out.push(Object.assign({ lock: '', lockShort: '', desc: '', sec: x.sec || (/^(office|iba information)$/i.test(x.group || '') ? 'office' : 'main') }, x)); }); } catch (_) {}
+        // 18.0.0 p533 (martin): sorted by where it works - Main system, AI Office, then IRIS skills
+        const ORDER = { main: 0, office: 1, iris: 2 };
+        return out.map((o, i) => [o, i]).sort((a, b) => (ORDER[a[0].sec] - ORDER[b[0].sec]) || (a[1] - b[1])).map((x) => x[0]);
     }
 
     async function open(firstId) {
@@ -153,9 +157,11 @@
         const changed = (id) => JSON.stringify(draft[id] || null) !== JSON.stringify(rule(id) || null);
         function short(s) { if (s.lock) return '🔒 ' + s.lockShort; const r = draft[s.id]; return r ? label(r) : s.built; }
         function drawList() {
-            let g = '', h = '<input type="search" class="iba-sa-find" data-sa-find placeholder="Find a skill" value="' + esc(q) + '">';
+            let g = '', sec = '', h = '<input type="search" class="iba-sa-find" data-sa-find placeholder="Find a skill" value="' + esc(q) + '">';
+            const SEC = { main: 'Main system', office: 'AI Office', iris: 'IRIS skills' };
             list.forEach((s) => {
                 if (q && norm(s.name).indexOf(norm(q)) === -1) return;
+                if (s.sec !== sec) { sec = s.sec; g = ''; h += '<div class="iba-sa-sec">' + esc(SEC[sec] || sec) + '</div>'; }
                 if (s.group !== g) { g = s.group; h += '<div class="iba-sa-gt">' + esc(g) + '</div>'; }
                 h += '<button type="button" class="iba-sa-sk' + (s.id === cur ? ' is-on' : '') + (s.lock ? ' is-lock' : '') + (changed(s.id) ? ' is-changed' : '') + '" data-sa-sk="' + s.id + '"><span>' + esc(s.name) + '</span><em>' + esc(short(s)) + '</em></button>';
             });

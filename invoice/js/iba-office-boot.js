@@ -8,7 +8,7 @@
    the buttons they already have, search and chat. No bots, no setup, no extra Firebase reads. */
 (function () {
     'use strict';
-    var V = '18.0.0-p530', layoutV = V + '-office-copy', loading = null;
+    var V = '18.0.0-p533', layoutV = V + '-office-copy', loading = null;
     window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'iba_office', name: 'IBA Office (guest)', group: 'Office',
         desc: 'Who sees the Office menu. They get their own desk only: their tasks and transfers, the buttons they already have, INV / SRV in the side panel. No bots.', built: 'Only the Super Admin' },
         // p176: who may type "PO report N" / "Vendor report X" in the office (no rule = CEO, COO, Managing Director, Finance by Position)
@@ -20,7 +20,7 @@
     // p172: Super Admin = full office; a person ticked in Skill access "IBA Office" = guest office
     function isGuest() {
         // p524 (martin): HR staff (Skill access "HR schedule") get the guest office too: they land in it on sign-in
-        try { if (isSuper()) return false; var P = window.ibaPageAccess, pc = P && P.can ? P.can('office') : null; if (pc !== null) return pc; var a = window.ibaSkillAccess; return !!(a && a.decide && (a.decide('iba_office') === true || a.decide('hr_schedule') === true)); } catch (_) { return false; }
+        try { if (isSuper()) return false; var P = window.ibaPageAccess, pc = P && P.can ? P.can('office') : null; if (pc !== null) return pc; var a = window.ibaSkillAccess; return !!(a && a.decide && (a.decide('iba_office') === true)); } catch (_) { return false; }
     }
     // p488 (martin): phone / tablet = no AI Office for anyone except the Super Admin, even people ticked in Skill access.
     // Desktop keeps the guest office for the people he allowed.

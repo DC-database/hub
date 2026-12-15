@@ -29,7 +29,7 @@
 (function () {
 'use strict';
 if (window.ibaHr) return;
-const VERSION = '18.0.0-p532';
+const VERSION = '18.0.0-p533';
 
 // hr-rec-888f6 (Realtime Database; checked 14-Dec-2026: default us-central1 URL answers "Permission denied" = it exists)
 const CFG = {
@@ -77,10 +77,10 @@ function isSuper() { try { return typeof imIsCurrentUserSuperAdmin === 'function
 const empKey = (code) => String(code || '').trim().replace(/[.#$\[\]\/\s]+/g, '_') || ('x' + Date.now());
 
 // p532 (martin): HR is set in Settings > Page access only. The old Skill access row "HR schedule" is gone from the list;
-// a person already ticked there keeps HR until a Page access rule covers him (skillHr() below).
+// p533: old ticks there no longer count (they included CEO / COO / managers by mistake).
 // p530: Page access wins when it has a rule for this person ("+ HR transfer request" tick); else Skill access "HR schedule"
 function paCan(id) { try { const P = window.ibaPageAccess; return P && P.can ? P.can(id) : null; } catch (_) { return null; } }
-function skillHr() { try { return !!(window.ibaSkillAccess && window.ibaSkillAccess.decide && window.ibaSkillAccess.decide('hr_schedule') === true); } catch (_) { return false; } }
+function skillHr() { return false; } // p533 (martin): the old Skill access "HR schedule" ticks no longer count; HR = Page access only
 function canEnter() {
   if (!myName()) return false;
   if (isSuper()) return true;

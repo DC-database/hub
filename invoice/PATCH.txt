@@ -1,3 +1,9 @@
+18.0.0 patch 533 - 15-Dec-2026
+1. Skill access list sorted by where it works: Main system, AI Office, then IRIS skills (big teal headings).
+2. HR is now ONLY Settings > Page access: old Skill access "HR schedule" ticks no longer count (they also had CEO / COO / managers ticked). Tick HR for the HR position in Page access.
+IRIS note: HR manpower transfers, Page access.
+Files: index.html, js/iba-1800-skillaccess.js, js/iba-hr.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 532 - 15-Dec-2026
 1. HR Manpower transfers window: tabs Requests | Schedule. Schedule = month chart (one line per employee, bars from start to completion: teal Active, orange waiting for signatures, grey finished; today marked; Fridays grey; < > months). Click a bar = open that request.
 2. The window has a fixed size now (no squashed look); empty screen says what to do (+ New request).
