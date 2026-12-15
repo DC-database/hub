@@ -1,3 +1,12 @@
+18.0.0 patch 560 - 15-Dec-2026
+1. Manpower (HR) > Employees (HR only): employee list in the HR database with search, filters, add / edit / remove, Import CSV (Employee.csv) with a preview of new / changed rows, and Give PIN / Reset PIN (6 digits, shown once, WhatsApp or print slip).
+2. Employee phone page me.html (own page, loads only the HR database): sign in with employee code + PIN; My pass (site now, last day, QR), My schedule (month calendar, Now / Next / Done, changed dates, ended early), Profile. Each employee can read only his own copy (hr_me). Employee app QR on the Employees page.
+3. Request form: employees on vacation are marked with a warning; Present site is filled from the first person's site.
+4. Every request change (new, sign, reject, change dates, delete) updates the employee's own copy hr_me/<code>/jobs.
+Needs: Firebase Authentication Email/Password on (hr-rec-888f6) + rules for hr_login and hr_me.
+IRIS note: HR manpower transfers.
+Files: index.html, me.html, me.webmanifest, js/iba-hr.js, js/iba-hr-emp.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 559 - 15-Dec-2026
 1. Manpower (HR) schedule on the PC (martin's sample): site buttons, bars coloured Active / Ending soon / Next / Waiting signatures / Completed / Ended early, dashed first dates after a change, red today line, Changes panel with reasons and a Status colours box. HR sees every request of the last two months.
 2. HR can change one person's dates (extend, shorten, move) or End early from an Active request, with a reason. First dates kept, every change logged.

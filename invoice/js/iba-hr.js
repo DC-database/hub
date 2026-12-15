@@ -147,6 +147,27 @@ async function loadAll() {
 }
 // p559: HR changes one person's dates (extend / shorten / move) or ends his job early. The first dates are kept
 // (origStart / origEnd) so the schedule draws them dashed, and every change is logged under changes/ with the reason.
+// p560: each employee's own copy hr_me/<code>/jobs/<request> for the employee phone page (me.html).
+// The employee can read only his own copy (rules: hr_login/<code>/uid = his sign-in). Summary only, no other names.
+const ME = 'hr_me';
+function meJob(x, k) {
+  const e = (x.employees || {})[k] || {};
+  return { reqNo: x.reqNo || '', site: (x.toSite && x.toSite.code) || '', siteName: (x.toSite && x.toSite.name) || '', from: (x.fromSite && x.fromSite.code) || '',
+    task: e.task || x.task || '', a: e.startDay || x.startDay || '', b: e.endDay || x.endDay || '', oa: e.origStart || '', ob: e.origEnd || '',
+    ended: e.ended ? { day: e.ended.day || '', reason: e.ended.reason || '' } : null, status: x.status || '', at: Date.now() };
+}
+async function syncMe(key, x) {
+  try {
+    if (x === undefined) x = (await hdb().ref(ROOT + '/' + key).once('value')).val();
+    if (!x) return;
+    const up = {};
+    Object.keys(x.employees || {}).forEach((k) => {
+      const code = String((x.employees[k] || {}).code || '').trim(); if (!code) return;
+      up[ME + '/' + empKey(code) + '/jobs/' + key] = x.status === 'Rejected' || x.deleted ? null : meJob(x, k);
+    });
+    if (Object.keys(up).length) await hdb().ref().update(up);
+  } catch (err) { console.warn('[hr] employee copy', err); }
+}
 async function changeDates(key, k, o) {
   if (!canEnter()) throw new Error('Only HR can change dates.');
   const ref = hdb().ref(ROOT + '/' + key), cur = (await ref.once('value')).val();
@@ -170,6 +191,7 @@ async function changeDates(key, k, o) {
     : 'start moved from ' + day(a0) + ' to ' + day(a);
   up['changes/' + ref.child('changes').push().key] = { at: Date.now(), by: myName(), code: e.code || '', name: e.name || '', what, reason: why };
   await ref.update(up);
+  await syncMe(key);
 }
 // what HR has to act on: paper signatures to tick, rejected requests
 // (every waiting step counts: HR may have to tick a signed paper form)
@@ -215,7 +237,7 @@ async function employees() {
   try {
     const s = await hdb().ref(EMP).once('value');
     const list = [];
-    s.forEach((c) => { const e = c.val() || {}; list.push({ code: String(e.code || c.key), name: String(e.name || e.Name || ''), designation: String(e.designation || e.Designation || ''), site: String(e.site || ''), phone: String(e.phone || e.mobile || ''), email: String(e.email || '') }); });
+    s.forEach((c) => { const e = c.val() || {}; if (e.removed) return; list.push({ code: String(e.code || c.key), name: String(e.name || e.Name || ''), designation: String(e.designation || e.Designation || ''), site: String(e.site || ''), phone: String(e.phone || e.mobile || ''), email: String(e.email || ''), status: String(e.status || ''), type: String(e.type || ''), group: String(e.group || '') }); });
     empCache = list.sort((a, b) => a.name.localeCompare(b.name));
     try { localStorage.setItem(EMP_STORE, JSON.stringify({ v, list: empCache })); } catch (_) {}
   } catch (e) { console.warn('[hr] employees', e); empCache = (stored && stored.list) || []; }
@@ -292,6 +314,7 @@ async function create(e) {
   const ref = hdb().ref(ROOT).push();
   await ref.set(rec);
   bump();
+  syncMe(ref.key, rec);
   return Object.assign({ key: ref.key }, rec);
 }
 async function newEsnBase() {
@@ -339,6 +362,7 @@ async function sign(entry, how) {
   }
   if (base) { try { await hdb().ref(ESN_ROOT + '/' + base).update({ esn, req: entry.key, reqNo: cur.reqNo || '', by: me, usedAt: ts() }); } catch (_) {} }
   bump();
+  syncMe(entry.key, r.snapshot.val());
   return Object.assign({ key: entry.key }, r.snapshot.val());
 }
 async function reject(entry, note) {
@@ -355,6 +379,7 @@ async function reject(entry, note) {
   });
   if (!r.committed) throw new Error('It changed meanwhile. Please refresh.');
   bump();
+  syncMe(entry.key, r.snapshot.val());
   return Object.assign({ key: entry.key }, r.snapshot.val());
 }
 async function closeRejected(entry) {
@@ -367,6 +392,7 @@ async function remove(entry) {
   if (cur && (cur.signs && Object.keys(cur.signs).length)) throw new Error('Already signed. It can no longer be deleted.');
   await ref.remove();
   bump();
+  if (cur) syncMe(entry.key, Object.assign({}, cur, { deleted: true }));
 }
 
 // ---------------------------------------------------------------- print (A4 landscape, the IBA report header)
@@ -629,6 +655,7 @@ body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E
 .iba-hr-er button{width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.3);color:#E9EEF1;-webkit-text-fill-color:#E9EEF1;cursor:pointer;padding:0}
 .iba-hr-pick{max-height:180px;overflow:auto;border:1px solid rgba(255,255,255,.1);border-radius:10px;margin-top:6px}
 .iba-hr-pick button{display:flex;gap:10px;width:100%;text-align:left;padding:8px 10px;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.06);color:#E9EEF1;-webkit-text-fill-color:#E9EEF1;font:13px Inter,sans-serif;cursor:pointer}
+.iba-hr-pick .vac{color:#F7A531;-webkit-text-fill-color:#F7A531;font-style:normal;font-weight:700}
 .iba-hr-pick button:hover,.iba-hr-pick button:focus{background:rgba(255,255,255,.06)}
 .iba-hr-pick em{font-style:normal;margin-left:auto;color:#9AA7B0;-webkit-text-fill-color:#9AA7B0;font-size:12px}
 .iba-hr-hand{display:grid;grid-template-columns:110px minmax(0,1fr) minmax(0,1fr) auto;gap:6px;margin-top:6px}
@@ -783,7 +810,7 @@ async function openEntry(prefill) {
     const have = new Set(picked.map((e) => norm(e.code)));
     const hits = all.filter((e) => !have.has(norm(e.code)) && norm([e.code, e.name, e.designation].join(' ')).includes(t)).slice(0, 30);
     pick.hidden = false;
-    pick.innerHTML = hits.length ? hits.map((e) => `<button type="button" data-add="${esc(e.code)}"><b>${esc(e.code)}</b>${esc(e.name)}<em>${esc(e.designation)}</em></button>`).join('') : `<div class="iba-hr-hint" style="padding:8px 10px">${all.length ? 'No match. Add by hand below.' : 'The employee list is not uploaded yet. Add by hand below.'}</div>`;
+    pick.innerHTML = hits.length ? hits.map((e) => `<button type="button" data-add="${esc(e.code)}"><b>${esc(e.code)}</b>${esc(e.name)}<em>${esc(e.designation)}${e.site ? ' · site ' + esc(e.site) : ''}${/vacation/i.test(e.status) ? ' · <span class="vac">on vacation</span>' : ''}</em></button>`).join('') : `<div class="iba-hr-hint" style="padding:8px 10px">${all.length ? 'No match. Add by hand below.' : 'The employee list is not uploaded yet. Add by hand below.'}</div>`;
   };
   employees().then((list) => { all = list || []; const h = w.querySelector('[data-emp-hint]'); if (h && all.length) h.textContent = all.length + ' employees in the list. Not there? Type the code, name and designation and press Add.'; });
   q.addEventListener('input', paintPick);
@@ -791,7 +818,7 @@ async function openEntry(prefill) {
   w.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const topTask = () => w.querySelector('[data-task]').value.trim();
-    if (b.dataset.add) { const x = all.find((y) => String(y.code) === b.dataset.add); if (x) picked.push({ code: x.code, name: x.name, designation: x.designation, task: topTask() }); q.value = ''; pick.hidden = true; paintChips(); q.focus(); }
+    if (b.dataset.add) { const x = all.find((y) => String(y.code) === b.dataset.add); if (x) { picked.push({ code: x.code, name: x.name, designation: x.designation, task: topTask() }); if (/vacation/i.test(x.status)) err.textContent = (x.name || x.code) + ' is on vacation in the employee list. Check before sending.'; if (x.site && !f('from').value && [...f('from').options].some((o) => o.value === x.site)) f('from').value = x.site; } q.value = ''; pick.hidden = true; paintChips(); q.focus(); }
     else if (b.hasAttribute('data-allsame')) { const t = topTask(); if (!t) { err.textContent = 'Type the task first.'; return; } picked.forEach((x) => { x.task = t; }); err.textContent = ''; paintChips(); }
     else if (b.dataset.rm) { picked.splice(Number(b.dataset.rm), 1); paintChips(); }
     else if (b.hasAttribute('data-hand')) {
@@ -1136,13 +1163,15 @@ function fixMenu() {
   const ul = g.querySelector('.iba-nav-sub');
   const want = (canEnter() ? '<li><button type="button" class="iba-direct-nav" data-iba-hrreq title="New manpower transfer request">+ HR transfer request</button></li>' : '') +
     (canEnter() || canList() ? '<li><button type="button" data-iba-hrlist title="Manpower transfers">HR requests</button></li>' : '') +
-    (canSchedule() ? '<li><button type="button" data-iba-hrsched title="Who works where, month by month">Schedule</button></li>' : '');
+    (canSchedule() ? '<li><button type="button" data-iba-hrsched title="Who works where, month by month">Schedule</button></li>' : '') +
+    (canEnter() ? '<li><button type="button" data-iba-hremp title="Employee list, CSV import, employee PINs">Employees</button></li>' : '');
   if (ul.dataset.k !== want) { ul.innerHTML = want; ul.dataset.k = want; }
 }
 document.addEventListener('click', (e) => {
-  const button = e.target?.closest?.('[data-iba-hrreq],[data-iba-hrsched],[data-iba-hrlist]');
+  const button = e.target?.closest?.('[data-iba-hrreq],[data-iba-hrsched],[data-iba-hrlist],[data-iba-hremp]');
   if (!button) return;
   e.preventDefault(); e.stopPropagation();
+  if (button.hasAttribute('data-iba-hremp')) { if (canEnter() && window.ibaHrEmp) window.ibaHrEmp.open(); return; }
   const entry = button.hasAttribute('data-iba-hrreq');
   const schedule = button.hasAttribute('data-iba-hrsched');
   if (entry ? !canEnter() : schedule ? !canSchedule() : !canList()) return;
@@ -1164,7 +1193,8 @@ function boot() {
   })(0);
 }
 
-window.ibaHr = { VERSION, CFG, STEPS, ready, loadAll, changeDates, schedCls, canEnter, canList, canSchedule, isHrStaff, loadQueue, loadMine, create, sign, reject, closeRejected, remove,
+window.ibaHr = { VERSION, CFG, STEPS, ready, loadAll, changeDates, schedCls, syncMe, empKey,
+  _x: { hdb, openWin, closeWin, toast, esc, myName, sites, day, norm: (v) => norm(v), dropEmployees: () => { empCache = null; try { localStorage.removeItem(EMP_STORE); } catch (_) {} } }, canEnter, canList, canSchedule, isHrStaff, loadQueue, loadMine, create, sign, reject, closeRejected, remove,
   openEntry, openList, openSchedule, closePreview, printForm, formHtml, refreshCount, statusLine, stepOf, day, daysBetween,
   count: () => counts.wait + counts.hr, counts: () => ({ wait: counts.wait, hr: counts.hr }) };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();
