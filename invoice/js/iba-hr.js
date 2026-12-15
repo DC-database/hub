@@ -159,7 +159,7 @@ function meJob(x, k) {
 async function syncMe(key, x) {
   try {
     if (x === undefined) x = (await hdb().ref(ROOT + '/' + key).once('value')).val();
-    if (!x) return;
+    if (!x || x.test) return; // p563: a Super Admin test never reaches the employee page
     const up = {};
     Object.keys(x.employees || {}).forEach((k) => {
       const code = String((x.employees[k] || {}).code || '').trim(); if (!code) return;
@@ -237,7 +237,7 @@ async function employees() {
   try {
     const s = await hdb().ref(EMP).once('value');
     const list = [];
-    s.forEach((c) => { const e = c.val() || {}; if (e.removed) return; list.push({ code: String(e.code || c.key), name: String(e.name || e.Name || ''), designation: String(e.designation || e.Designation || ''), site: String(e.site || ''), phone: String(e.phone || e.mobile || ''), email: String(e.email || ''), status: String(e.status || ''), type: String(e.type || ''), group: String(e.group || '') }); });
+    s.forEach((c) => { const e = c.val() || {}; if (e.removed) return; list.push({ code: String(e.code || c.key), name: String(e.name || e.Name || ''), designation: String(e.designation || e.Designation || ''), site: String(e.site || ''), phone: String(e.phone || e.mobile || ''), email: String(e.email || ''), status: String(e.status || ''), type: String(e.type || ''), direct: String(e.direct || ''), group: String(e.group || '') }); });
     empCache = list.sort((a, b) => a.name.localeCompare(b.name));
     try { localStorage.setItem(EMP_STORE, JSON.stringify({ v, list: empCache })); } catch (_) {}
   } catch (e) { console.warn('[hr] employees', e); empCache = (stored && stored.list) || []; }
@@ -299,14 +299,17 @@ function check(r) {
   if (!nextStep(r)) throw new Error('Choose at least one signer (COO).');
   return d;
 }
-async function create(e) {
+// p563 (martin): test = Super Admin only; every signer is the Super Admin, own TEST- number, can be deleted any time
+async function create(e, test) {
   const me = myName();
   if (!me) throw new Error('Please sign in first.');
   if (!canEnter()) throw new Error('Only HR can make transfer requests.');
+  if (test && !isSuper()) throw new Error('Only the Super Admin can send a test.');
   const rec = clean(e);
+  if (test) { STEPS.forEach((s) => { rec.signers[s.k] = me; }); rec.test = true; }
   rec.days = check(rec);
   const first = nextStep(rec);
-  rec.reqNo = await nextReqNo();
+  rec.reqNo = test ? 'TEST-' + Date.now().toString(36).toUpperCase().slice(-5) : await nextReqNo();
   rec.status = first.st;
   rec.attention = rec.signers[first.k];
   rec.queueKey = rec.attention + '|Waiting';
@@ -389,7 +392,7 @@ async function closeRejected(entry) {
 async function remove(entry) {
   const ref = hdb().ref(ROOT + '/' + entry.key);
   const cur = (await ref.once('value')).val();
-  if (cur && (cur.signs && Object.keys(cur.signs).length)) throw new Error('Already signed. It can no longer be deleted.');
+  if (cur && !cur.test && (cur.signs && Object.keys(cur.signs).length)) throw new Error('Already signed. It can no longer be deleted.');
   await ref.remove();
   bump();
   if (cur) syncMe(entry.key, Object.assign({}, cur, { deleted: true }));
@@ -512,6 +515,8 @@ const CSS = `
 .iba-hr-entry-grid .iba-hr-hand{grid-template-columns:minmax(0,.7fr) minmax(0,1fr) minmax(0,1.25fr) auto}
 .iba-hr-entry-grid .iba-hr-hand :is(input,button),.iba-hr-entry-grid .iba-hr-task-line button{height:34px;white-space:nowrap}
 .iba-hr-entry-grid .iba-hr-task-line{display:flex;gap:6px}
+.iba-hr-same{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;color:#E9EEF1;-webkit-text-fill-color:#E9EEF1;cursor:pointer;flex:none}
+.iba-hr-same input{width:18px!important;height:18px!important;accent-color:#3FB8C8;margin:0}
 .iba-hr-entry-grid [data-chips]{max-height:105px;overflow:auto}
 .iba-hr-entry-grid .iba-hr-pick{max-height:105px}
 .iba-hr-entry .iba-hr-hd{margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid rgba(160,200,228,.18)}
@@ -632,6 +637,12 @@ body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E
 .iba-hr-f{display:flex;flex-direction:column;gap:5px;font-size:12px;color:#9AA7B0;-webkit-text-fill-color:#9AA7B0;margin:0}
 .iba-hr-f input,.iba-hr-f select,.iba-hr-f textarea{height:40px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.3);color:#fff;-webkit-text-fill-color:#fff;font:inherit;font-size:14px;outline:none;width:100%;color-scheme:dark}
 .iba-hr-f textarea{height:auto;padding:9px 12px;resize:vertical}
+.iba-hr-xbox{position:relative;display:block;min-width:0;flex:1 1 auto}
+.iba-hr-xbox>:is(input,select,textarea){padding-right:26px!important;margin:0!important;display:block}
+.iba-hr-xbox>select{padding-right:40px!important}
+.iba-hr-xbox>button.iba-hr-x{position:absolute;right:5px;top:0;bottom:0;margin:auto 0;transform:none;width:20px!important;height:20px!important;min-width:0;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.1);color:#cfd8de;-webkit-text-fill-color:#cfd8de;font-size:14px;line-height:20px;text-align:center;cursor:pointer;opacity:.6}
+.iba-hr-xbox>button.iba-hr-x.sel{right:24px}.iba-hr-xbox>button.iba-hr-x.dt{right:30px}.iba-hr-xbox>button.iba-hr-x.ta{top:8px;bottom:auto;margin:0}
+.iba-hr-xbox>button.iba-hr-x:hover{opacity:1;background:#F7A531;color:#111;-webkit-text-fill-color:#111}
 .iba-hr-f :is(input,select,textarea):focus{border-color:#3FB8C8;box-shadow:0 0 0 3px rgba(63,184,200,.18)}
 .iba-hr-f select option{background:#20262c;color:#fff}
 .iba-hr-hint{font-size:12px;color:#9AA7B0;-webkit-text-fill-color:#9AA7B0}
@@ -734,6 +745,17 @@ function recentTasks() { try { const v = JSON.parse(localStorage.getItem(TASK_ST
 function saveTasks(list) {
   try { const old = recentTasks(); const nu = [...new Set(list.map((t) => String(t || '').trim()).filter(Boolean).concat(old))].slice(0, 40); localStorage.setItem(TASK_STORE, JSON.stringify(nu)); } catch (_) {}
 }
+// p563 (martin): every task HR types is kept at once (this PC + hr_meta/tasks for every HR PC) and offered again in the task box
+async function loadSharedTasks() {
+  try { const v = (await hdb().ref(META + '/tasks').once('value')).val(); if (Array.isArray(v)) saveTasks(v.slice().reverse()); } catch (_) {}
+}
+function rememberTask(t, w) {
+  t = String(t || '').trim(); if (!t) return;
+  const had = recentTasks().includes(t);
+  saveTasks([t]);
+  const dl = w && w.querySelector('#iba-hr-tasklist'); if (dl) dl.innerHTML = recentTasks().map((x) => `<option value="${esc(x)}">`).join('');
+  if (!had) { try { hdb().ref(META + '/tasks').transaction((v) => [t].concat((Array.isArray(v) ? v : []).filter((x) => x !== t)).slice(0, 80)); } catch (_) {} }
+}
 function siteOptions(list, pick) {
   return '<option value="">Choose…</option>' + list.map((s) => `<option value="${esc(s.site)}"${String(s.site) === String(pick || '') ? ' selected' : ''}>${esc(s.site)} · ${esc(s.description)}</option>`).join('');
 }
@@ -757,15 +779,15 @@ async function openEntry(prefill) {
       <label class="iba-hr-f">Completion<input data-f="end" type="date" value="${esc(p.endDay || '')}"></label>
       <label class="iba-hr-f">Duration<input data-f="dur" readonly tabindex="-1"></label>
     </div>
-    <div class="iba-hr-grid g3">
-      <label class="iba-hr-f">Requested by<input data-f="rq" value="${esc(p.requestedBy || '')}"></label>
-      <label class="iba-hr-f">Title<input data-f="rqt" value="${esc(p.requestedTitle || '')}" placeholder="e.g. Maintenance Engineer"></label>
-      <label class="iba-hr-f">Direct manpower at site<input data-f="pm" type="number" min="0" value="${esc(p.presentManpower || 0)}"></label>
+    <div class="iba-hr-grid g3" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,.9fr);align-items:end">
+      <label class="iba-hr-f">Requested by<input data-f="rq" list="iba-hr-rqlist" autocomplete="off" placeholder="Pick or type a name" value="${esc(p.requestedBy || '')}"><datalist id="iba-hr-rqlist"></datalist></label>
+      <label class="iba-hr-f" title="Job title of the person who asked for the manpower (printed under his name on the form)">Title<input data-f="rqt" value="${esc(p.requestedTitle || '')}" placeholder="Filled from the person" readonly tabindex="-1" style="opacity:.55;cursor:default"></label>
+      <label class="iba-hr-f" title="Present direct manpower at the site (paper form). Counted from the employee list when you pick the site; you can change it.">Direct manpower at site<input data-f="pm" type="number" min="0" value="${esc(p.presentManpower || 0)}"></label>
     </div>
     </section>
     <section class="iba-hr-entry-employees" aria-label="Employees and tasks"><h3>Employees and tasks</h3>
     <div class="iba-hr-f" style="margin-bottom:12px">Task for the next employee
-      <span class="iba-hr-task-line"><input data-task list="iba-hr-tasklist" autocomplete="off" value="${esc((picked[0] && picked[0].task) || '')}"><button type="button" class="iba-hr-btn t" data-allsame>Use for all</button></span>
+      <span class="iba-hr-task-line"><input data-task list="iba-hr-tasklist" autocomplete="off" value="${esc((picked[0] && picked[0].task) || '')}"><label class="iba-hr-same"><input type="checkbox" data-allsame> Same task for everyone</label></span>
       <datalist id="iba-hr-tasklist">${recentTasks().map((t) => `<option value="${esc(t)}">`).join('')}</datalist>
     </div>
     <div class="iba-hr-f" style="margin-bottom:12px">Find employees
@@ -786,10 +808,12 @@ async function openEntry(prefill) {
     </section>
     </div>
     <div class="iba-hr-err" data-err></div>
-    <div class="iba-hr-ft"><span class="iba-hr-hint" data-tot></span><button type="button" class="iba-hr-btn ghost" data-cancel>Cancel</button><button type="button" class="iba-hr-btn ok" data-send>Send to COO</button></div>`, false, 'iba-hr-entry');
+    <div class="iba-hr-ft"><span class="iba-hr-hint" data-tot></span><button type="button" class="iba-hr-btn ghost" data-clearall title="Empty the whole form and start again">Clear all</button><button type="button" class="iba-hr-btn ghost" data-cancel>Cancel</button>${isSuper() ? '<button type="button" class="iba-hr-btn or" data-send-test title="Test only: you sign as COO, MD and HR Manager. Not shown to employees; delete it after.">Send to me (test)</button>' : ''}<button type="button" class="iba-hr-btn ok" data-send>Send to COO</button></div>`, false, 'iba-hr-entry');
   const f = (k) => w.querySelector('[data-f="' + k + '"]');
   const err = w.querySelector('[data-err]');
   w.querySelector('[data-cancel]').onclick = closeWin;
+  // p563 (martin): Clear all = a fresh empty form
+  w.querySelector('[data-clearall]').onclick = () => { if (confirm('Clear the whole form?')) { closeWin(); openEntry(); } };
   let siteList = [];
   sites().then((list) => {
     siteList = list || [];
@@ -812,14 +836,20 @@ async function openEntry(prefill) {
     pick.hidden = false;
     pick.innerHTML = hits.length ? hits.map((e) => `<button type="button" data-add="${esc(e.code)}"><b>${esc(e.code)}</b>${esc(e.name)}<em>${esc(e.designation)}${e.site ? ' · site ' + esc(e.site) : ''}${/vacation/i.test(e.status) ? ' · <span class="vac">on vacation</span>' : ''}</em></button>`).join('') : `<div class="iba-hr-hint" style="padding:8px 10px">${all.length ? 'No match. Add by hand below.' : 'The employee list is not uploaded yet. Add by hand below.'}</div>`;
   };
-  employees().then((list) => { all = list || []; const h = w.querySelector('[data-emp-hint]'); if (h && all.length) h.textContent = all.length + ' employees in the list. Not there? Type the code, name and designation and press Add.'; });
+  employees().then((list) => { all = list || []; setTimeout(() => { try { autoPm(); } catch (_) {} }, 0); const h = w.querySelector('[data-emp-hint]'); if (h && all.length) h.textContent = all.length + ' employees in the list. Not there? Type the code, name and designation and press Add.'; });
   q.addEventListener('input', paintPick);
   chips.addEventListener('input', (e) => { const i = e.target.dataset && e.target.dataset.et; if (i != null && picked[i]) picked[i].task = e.target.value; });
+  chips.addEventListener('change', (e) => { if (e.target.dataset && e.target.dataset.et != null) rememberTask(e.target.value, w); });
+  w.querySelector('[data-task]').addEventListener('change', (e) => rememberTask(e.target.value, w));
+  // p563 (martin): "Same task for everyone" tick: everyone (also people added later) gets the top task, and follows its changes
+  const same = w.querySelector('[data-allsame]'), syncSame = () => { if (!same.checked) return; const t = w.querySelector('[data-task]').value.trim(); picked.forEach((x) => { x.task = t; }); paintChips(); };
+  same.addEventListener('change', syncSame);
+  w.querySelector('[data-task]').addEventListener('input', syncSame);
+  loadSharedTasks().then(() => { const dl = w.querySelector('#iba-hr-tasklist'); if (dl) dl.innerHTML = recentTasks().map((x) => `<option value="${esc(x)}">`).join(''); });
   w.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const topTask = () => w.querySelector('[data-task]').value.trim();
     if (b.dataset.add) { const x = all.find((y) => String(y.code) === b.dataset.add); if (x) { picked.push({ code: x.code, name: x.name, designation: x.designation, task: topTask() }); if (/vacation/i.test(x.status)) err.textContent = (x.name || x.code) + ' is on vacation in the employee list. Check before sending.'; if (x.site && !f('from').value && [...f('from').options].some((o) => o.value === x.site)) f('from').value = x.site; } q.value = ''; pick.hidden = true; paintChips(); q.focus(); }
-    else if (b.hasAttribute('data-allsame')) { const t = topTask(); if (!t) { err.textContent = 'Type the task first.'; return; } picked.forEach((x) => { x.task = t; }); err.textContent = ''; paintChips(); }
     else if (b.dataset.rm) { picked.splice(Number(b.dataset.rm), 1); paintChips(); }
     else if (b.hasAttribute('data-hand')) {
       const h = (k) => w.querySelector('[data-h="' + k + '"]');
@@ -834,8 +864,52 @@ async function openEntry(prefill) {
     w.querySelector('[data-tot]').textContent = picked.length + ' employee' + (picked.length === 1 ? '' : 's') + ' · new total at site ' + ((Math.max(0, Math.round(num(f('pm').value))) || 0) + picked.length);
   }
   ['start', 'end', 'pm'].forEach((k) => f(k).addEventListener('input', paintTot));
+  // p563 (martin): present direct manpower at the site = DIRECT employees of that project number who are not on vacation (from the employee list)
+  let pmTyped = !!(p.presentManpower);
+  f('pm').addEventListener('input', () => { pmTyped = true; });
+  // p563 (martin): smart count - approved (Active) transfers move people: in on the day = counted at the new site, not at home
+  let moves = null;
+  loadAll().then((l) => { moves = (l || []).filter((x) => x.status === 'Active' && !x.test); autoPm(); });
+  const whereOn = (e, d) => {
+    let at = String(e.site);
+    (moves || []).forEach((x) => Object.values(x.employees || {}).forEach((m) => {
+      if (String(m.code || '') !== String(e.code)) return;
+      const a = m.startDay || x.startDay, z = m.endDay || x.endDay;
+      if (a && z && a <= d && d <= z && x.toSite && x.toSite.code) at = String(x.toSite.code);
+    }));
+    return at;
+  };
+  const autoPm = () => {
+    const code = f('to').value; if (pmTyped || !code || !all.length) return;
+    const d = f('start').value || ymd(new Date());
+    f('pm').value = all.filter((e) => /^direct$/i.test(e.direct) && !/vacation/i.test(e.status) && whereOn(e, d) === String(code)).length; paintTot();
+  };
+  f('to').addEventListener('change', autoPm); f('start').addEventListener('change', autoPm);
+  // p563 (martin): a small x in every box clears just that box
+  w.querySelectorAll('[data-f]:not([readonly]),[data-task],[data-q],[data-sign],[data-h]').forEach((el) => {
+    const x = document.createElement('button');
+    x.type = 'button'; x.className = 'iba-hr-x' + (el.tagName === 'SELECT' ? ' sel' : '') + (el.tagName === 'TEXTAREA' ? ' ta' : '') + (el.type === 'date' ? ' dt' : ''); x.title = 'Clear'; x.setAttribute('aria-label', 'Clear'); x.textContent = '×';
+    const box = document.createElement('span'); box.className = 'iba-hr-xbox';
+    el.parentNode.insertBefore(box, el); box.appendChild(el); box.appendChild(x);
+    x.onclick = (ev) => {
+      ev.preventDefault();
+      el.value = '';
+      if (el === f('pm')) { pmTyped = false; autoPm(); if (el.value === '') el.value = 0; }
+      el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+      if (el === f('pm')) pmTyped = false;
+      el.focus();
+    };
+  });
   paintChips();
   // signers
+  // p563 (martin): Requested by = pick from the app users (engineers first); Title = that person's Position
+  approverList().then((list) => {
+    const eng = (a) => /engineer|supervisor|foreman|manager/i.test(a.pos) ? 0 : 1;
+    const rqList = list.slice().sort((a, b) => eng(a) - eng(b) || a.name.localeCompare(b.name));
+    const dl = w.querySelector('#iba-hr-rqlist'); if (dl) dl.innerHTML = rqList.map((a) => `<option value="${esc(a.name)}">${esc(a.pos)}</option>`).join('');
+    const fill = () => { const a = list.find((x) => norm(x.name) === norm(f('rq').value)); f('rqt').value = a ? a.pos || '' : ''; };
+    f('rq').addEventListener('change', fill); f('rq').addEventListener('input', fill);
+  });
   approverList().then((list) => {
     STEPS.forEach((s) => {
       const sel = w.querySelector('[data-sign="' + s.k + '"]');
@@ -846,8 +920,8 @@ async function openEntry(prefill) {
     });
   });
   setTimeout(() => q.focus(), 60);
-  w.querySelector('[data-send]').onclick = async (ev) => {
-    const b = ev.currentTarget;
+  const sendIt = async (ev, test) => {
+    const b = ev.currentTarget, label = b.textContent;
     err.textContent = '';
     const siteOf = (code) => { const s = siteList.find((x) => String(x.site) === String(code)); return { code: code || '', name: s ? s.description : '' }; };
     const signers = {}; STEPS.forEach((s) => { signers[s.k] = w.querySelector('[data-sign="' + s.k + '"]').value; });
@@ -855,21 +929,24 @@ async function openEntry(prefill) {
     b.disabled = true; b.textContent = 'Sending…';
     try {
       const rec = await create({ fromSite: siteOf(f('from').value), toSite: siteOf(f('to').value), employees: picked, startDay: f('start').value, endDay: f('end').value,
-        requestedBy: f('rq').value, requestedTitle: f('rqt').value, presentManpower: f('pm').value, via: via && via.v, comments: f('cm').value, signers });
+        requestedBy: f('rq').value, requestedTitle: f('rqt').value, presentManpower: f('pm').value, via: via && via.v, comments: f('cm').value, signers }, test);
       saveTasks(picked.map((x) => x.task));
       closeWin();
       toast(rec.reqNo + ' sent to ' + rec.attention + ' (' + (stepOf(rec) || {}).label + ')');
     } catch (e) {
       err.textContent = (e && e.message) || 'Could not save. Please try again.';
-      b.disabled = false; b.textContent = 'Send to COO';
+      b.disabled = false; b.textContent = label;
     }
   };
+  w.querySelector('[data-send]').onclick = (ev) => sendIt(ev, false);
+  const tb = w.querySelector('[data-send-test]'); if (tb) tb.onclick = (ev) => sendIt(ev, true);
 }
 
 // ---------------------------------------------------------------- list window (signers + HR)
 const ui = { wait: [], mine: [], all: [], sel: null, loading: false, filter: 'open', tab: 'req', month: '', site: '', chg: null };
 function tag(x) {
   if (WAITING.includes(x.status)) return `<span class="iba-hr-pill o">${esc(x.status)}</span>`;
+  if (x.test) return `<span class="iba-hr-pill r">TEST · ${esc(x.status || '')}</span>`;
   if (x.status === 'Active') return '<span class="iba-hr-pill">Active</span>';
   if (x.status === 'Rejected') return '<span class="iba-hr-pill r">Rejected</span>';
   return `<span class="iba-hr-pill g">${esc(x.status || '')}</span>`;
@@ -922,7 +999,7 @@ function sideHtml() {
       ${hr && st ? `<button type="button" class="iba-hr-btn or" data-paper="${esc(x.key)}">${esc(st.label)} signed on paper</button>` : ''}
       <button type="button" class="iba-hr-btn t" data-print="${esc(x.key)}">Print form</button>
       ${hr && x.status === 'Rejected' ? `<button type="button" class="iba-hr-btn" data-copy="${esc(x.key)}">Copy to new</button>${x.queueKey ? `<button type="button" class="iba-hr-btn ghost" data-close="${esc(x.key)}">Close</button>` : ''}` : ''}
-      ${hr && x.status === 'For COO' && !Object.keys(signs).length ? `<button type="button" class="iba-hr-btn ghost" data-del="${esc(x.key)}">Delete</button>` : ''}
+      ${hr && (x.test || (x.status === 'For COO' && !Object.keys(signs).length)) ? `<button type="button" class="iba-hr-btn ghost" data-del="${esc(x.key)}">Delete</button>` : ''}
     </div>`;
 }
 function shownMine() {

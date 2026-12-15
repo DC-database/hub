@@ -1,3 +1,14 @@
+18.0.0 patch 563 - 15-Dec-2026
+1. Manpower request form (martin): Requested by = pick list of app users (engineers first); Title fills itself from that person's Position (grey).
+2. "Direct manpower at site" (people already at the site) is counted from the employee list (DIRECT, not on vacation) when the site is picked; can be changed. New total = that + people on the request. Boxes line up.
+3. Tasks: every task typed is kept at once and offered again in the task box (shared by all HR PCs in hr_meta/tasks).
+4. "Use for all" button is now a tick "Same task for everyone": ticked, every picked employee gets the task typed at the top.
+5. Direct manpower at site is smart: on the start day it counts direct employees at that site, using approved (Active) transfers (moved in = counted, moved out = not).
+6. Super Admin: "Send to me (test)" button - you sign as COO, MD and HR Manager; number TEST-xxxxx, red TEST tag, not sent to the employee page, can be deleted any time.
+7. Every box in the request form has a small x to clear just that box; "Clear all" next to Cancel empties the whole form.
+IRIS note: HR manpower transfers.
+Files: index.html, js/iba-hr.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 562 - 15-Dec-2026
 1. Employee page (me.html): the bottom bar My pass / My schedule / Profile was pushed below the phone screen by the bigger zoom; the page now fits the screen.
 IRIS note: HR manpower transfers.
