@@ -43,7 +43,8 @@
     { id: 'hr', where: 'main', name: 'Manpower (HR)', data: 'hr', pages: [
       { id: 'hr-new', name: '+ HR transfer request', sel: '#iba-app-shell [data-iba-hrreq]' },
       { id: 'hr-list', name: 'HR requests', sel: '#iba-app-shell [data-iba-hrlist]' },
-      { id: 'hr-schedule', name: 'Schedule (month chart)', sel: '#iba-app-shell [data-iba-hrsched]' }] },
+      { id: 'hr-schedule', name: 'Schedule (month chart)', sel: '#iba-app-shell [data-iba-hrsched]' },
+      { id: 'hr-emp', name: 'Employees (list, CSV import, PINs)', sel: '#iba-app-shell [data-iba-hremp]' }] },
     { id: 'brief', where: 'brief', name: 'Brief sections', data: '', pages: [
       { id: 'brief-invoice', name: 'My invoice and WorkDesk tasks' },
       { id: 'brief-company', name: 'Company invoices: In Process and approvals (Admins)' },
@@ -58,7 +59,7 @@
   var PAGE = {}; APPS.forEach(function (a) { a.pages.forEach(function (p) { p.app = a.id; PAGE[p.id] = p; }); });
   var APP = {}; APPS.forEach(function (a) { APP[a.id] = a; });
   // shell page ids -> our page ids (the three "+" buttons share wd-add-job)
-  var SHELL = { 'hr-home': ['hr-new', 'hr-list', 'hr-schedule'], 'wd-add-job': ['wd-add-job', 'wd-newinv', 'wd-newreq'] };
+  var SHELL = { 'hr-home': ['hr-new', 'hr-list', 'hr-schedule', 'hr-emp'], 'wd-add-job': ['wd-add-job', 'wd-newinv', 'wd-newreq'] };
 
   // ---------------------------------------------------------------- who / rules
   function user() { try { return (typeof currentApprover !== 'undefined' && currentApprover) || window.currentApprover || null; } catch (_) { return window.currentApprover || null; } }

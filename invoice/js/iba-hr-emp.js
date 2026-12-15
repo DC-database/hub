@@ -280,7 +280,7 @@ function style() {
   document.head.appendChild(s);
 }
 async function open() {
-  if (!H() || !X() || !H().canEnter()) return;
+  if (!H() || !X() || !H().canEmp()) return;
   style();
   st.sel = null; st.imp = null; st.qr = false; st.pin = null; st.err = '';
   win = X().openWin(`<div class="iba-hr-hd"><h2>Employees</h2><span class="iba-hr-pill">Manpower</span><span style="margin-left:auto"></span>

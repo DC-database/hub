@@ -18,69 +18,84 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
 <style>
-:root{--ink:#0F2230;--dim:#56697A;--line:rgba(15,34,48,.1);--teal:#1FA3B5;--tl:#5CD3E3;--org:#F7A531;--red:#E0645A;--grey:#9AA7B0;--bg:#EEF4F7}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;min-height:100%;background:linear-gradient(180deg,#F4F8FA 0,#EAF1F5 55%,#E1EBF0);color:var(--ink);font:15px/1.45 Inter,"Segoe UI",Arial,sans-serif;-webkit-user-select:none;user-select:none}
+:root{--ink:#0F2230;--dim:#56697A;--line:rgba(15,34,48,.09);--teal:#1FA3B5;--tl:#5CD3E3;--org:#F7A531;--red:#E0645A;--grey:#9AA7B0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
+html,body{margin:0;height:100%;background:linear-gradient(180deg,#F4F8FA 0,#EAF1F5 55%,#E1EBF0);color:var(--ink);font:15px/1.5 Inter,"Segoe UI",Arial,sans-serif;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
 input{-webkit-user-select:text;user-select:text}
-button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
-.app{max-width:480px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
-.top{display:flex;align-items:center;gap:12px;padding:14px 18px 8px}
-.top img{width:42px;height:42px;object-fit:contain;border-radius:10px;background:#fff;padding:4px;box-shadow:0 2px 8px rgba(15,34,48,.08)}
-.top b{display:block;font:700 18px/1.1 "Space Grotesk",Inter,sans-serif}.top small{color:var(--dim);font-size:12.5px}
-.top .me{margin-left:auto;width:40px;height:40px;border-radius:50%;background:#fff;border:1px solid var(--line);display:grid;place-items:center;font-weight:800;color:var(--teal)}
-.bd{flex:1;padding:6px 18px 110px}
-.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 4px 14px rgba(15,34,48,.06);margin-bottom:12px}
-h2{font:700 22px/1.2 "Space Grotesk",Inter,sans-serif;margin:8px 0 4px}
-h3{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin:18px 2px 8px}
-p.dim,.dim{color:var(--dim)}
-label{display:block;font-size:12.5px;color:var(--dim);margin:12px 0 5px}
-input{width:100%;height:52px;border-radius:14px;border:1px solid rgba(31,163,181,.45);background:#fff;padding:0 14px;font:600 18px Inter,sans-serif;color:var(--ink);outline:none}
-input:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(31,163,181,.18)}
-.pinrow{position:relative}.pinrow input{letter-spacing:6px;padding-right:56px}
-.eye{position:absolute;right:6px;top:6px;width:44px;height:40px;border-radius:10px;color:var(--teal);font-weight:700;font-size:13px}
-.btn{display:flex;align-items:center;justify-content:center;width:100%;height:52px;border-radius:14px;background:var(--teal);color:#fff;font-weight:800;font-size:16px;margin-top:18px}
-.btn:disabled{opacity:.5}.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
-.err{color:#B3261E;font-size:13.5px;min-height:20px;margin-top:10px}
-.pass{border-radius:22px;overflow:hidden;background:#fff;border:1px solid var(--line);box-shadow:0 10px 30px rgba(15,34,48,.12)}
-.ph1{display:flex;align-items:center;justify-content:space-between;background:#0F2230;color:#fff;padding:12px 16px}
-.ph1 span{font:700 18px "Space Grotesk",Inter,sans-serif;letter-spacing:.08em}.ph1 small{opacity:.8}
-.pid{display:flex;align-items:center;gap:14px;padding:16px}
-.pic{width:62px;height:62px;border-radius:16px;background:linear-gradient(135deg,#1FA3B5,#0F6E7C);color:#fff;display:grid;place-items:center;font:700 22px "Space Grotesk",Inter,sans-serif;flex:none}
-.pid b{display:block;font-size:18px}.pid small{color:var(--dim)}
+button{all:unset;box-sizing:border-box;cursor:pointer;font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+h2,h3,h4,p{margin:0}
+*{scrollbar-width:none}::-webkit-scrollbar{display:none}
+.app{max-width:520px;margin:0 auto;height:100vh;height:100dvh;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+.top{display:flex;align-items:center;gap:11px;padding:12px 18px 8px;flex:none}
+.top b{display:block;font:700 17px "Space Grotesk",Inter,sans-serif}
+.top small{color:var(--dim);font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.av{margin-left:auto;width:36px;height:36px;border-radius:50%;background:#fff;border:1px solid rgba(15,34,48,.14);display:grid;place-items:center;font-weight:700;font-size:13px;color:#1A8FA0;flex:none}
+canvas.orb{width:56px;height:56px;flex:none;display:block;margin:-6px -4px -6px -8px}
+.body{flex:1;overflow-y:auto;padding:4px 16px 18px;-webkit-overflow-scrolling:touch}
+.view{animation:in .22s ease-out}@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.hello{text-align:center;margin:4px 0 14px}
+.hello canvas.orb{width:136px;height:136px;margin:0 auto 6px}
+.hello h2{font:700 22px/1.15 "Space Grotesk",Inter,sans-serif}
+.hello p{margin:2px 0 0;color:var(--dim);font-size:13px}
+.sec{margin:18px 0 8px}.sec h3{font-size:13px;font-weight:700;color:#3C5162}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{background:#fff;border:1px solid var(--line);box-shadow:0 2px 10px rgba(15,34,48,.06);border-radius:16px;padding:12px 10px;min-height:92px;display:flex;flex-direction:column;justify-content:space-between}
+.tile .n{font:700 20px/1.1 "Space Grotesk",Inter,sans-serif}.tile .n.t{color:#1A8FA0}.tile .n.o{color:#C26F00}
+.tile small{color:var(--dim);font-size:12px;line-height:1.25}
+.ac{background:#fff;border:1px solid var(--line);box-shadow:0 2px 10px rgba(15,34,48,.06);border-radius:18px;padding:14px;margin-bottom:10px}
+.ac.warn{border-color:rgba(247,165,49,.7)}
+.ac b{font-size:15px}.muted{color:var(--dim);font-size:13px;display:block}
+.ask{display:flex;flex-direction:column;gap:6px;margin:6px 0 0}
+.ask label{font-size:13px;font-weight:600;color:#3C5162;margin-top:8px}
+.ask input{height:56px;border-radius:16px;border:1px solid rgba(31,163,181,.55);background:#fff;box-shadow:0 2px 8px rgba(15,34,48,.06);padding:0 16px;font:600 19px Inter,sans-serif;color:var(--ink);outline:none;width:100%}
+.ask input:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(31,163,181,.18)}
+.pinrow{position:relative}.pinrow input{letter-spacing:8px;padding-right:72px}
+.eye{position:absolute;right:8px;top:8px;height:40px;padding:0 12px;border-radius:11px;color:#1A8FA0;font-weight:700;font-size:13px;line-height:40px;background:#EEF3F6}
+.btn{display:block;text-align:center;width:100%;height:56px;line-height:56px;border-radius:16px;background:var(--teal);color:#fff;font-weight:800;font-size:17px;margin-top:16px}
+.btn[disabled]{opacity:.5}.btn.ghost{background:#fff;color:var(--ink);border:1px solid rgba(15,34,48,.12);line-height:54px}
+.err{color:#B3261E;font-size:14px;min-height:20px;margin-top:10px;text-align:center}
+.pass{border-radius:22px;overflow:hidden;background:#fff;border:1px solid var(--line);box-shadow:0 8px 24px rgba(15,34,48,.1);margin-top:4px}
+.ph1{display:flex;align-items:center;justify-content:space-between;background:#0F2230;color:#fff;padding:11px 16px}
+.ph1 span{font:700 18px "Space Grotesk",Inter,sans-serif;letter-spacing:.08em}.ph1 small{opacity:.8;font-size:12px}
+.pid{display:flex;align-items:center;gap:14px;padding:14px 16px}
+.pic{width:58px;height:58px;border-radius:16px;background:linear-gradient(135deg,#1FA3B5,#0F6E7C);color:#fff;display:grid;place-items:center;font:700 21px "Space Grotesk",Inter,sans-serif;flex:none}
+.pid b{display:block;font-size:18px;line-height:1.2}.pid small{color:var(--dim);font-size:13px}
 .band{margin:0 16px;border-radius:14px;padding:12px 14px;background:var(--teal);color:#fff}
 .band.o{background:var(--org);color:#2a1800}.band.g{background:#E6ECF0;color:var(--ink)}.band.w{background:#FFF4E0;color:#6B4300;border:1px dashed var(--org)}
-.band small{display:block;opacity:.85;font-size:12px}.band b{display:block;font-size:17px;margin:2px 0}.band span{font-size:13px}
-.pq{display:flex;gap:16px;align-items:center;padding:16px}
-.pq [data-qr]{width:132px;height:132px;flex:none;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px}
-.pq [data-qr] img,.pq [data-qr] canvas{width:100%!important;height:auto!important}
-.pq small{display:block;color:var(--dim);font-size:11.5px}.pq b{display:block;margin-bottom:6px}
+.band small{display:block;opacity:.85;font-size:12px}.band b{display:block;font-size:18px;margin:2px 0;line-height:1.2}.band span{font-size:13px}
+.pq{display:flex;gap:16px;align-items:center;padding:14px 16px 16px}
+.pq [data-qr]{width:128px;height:128px;flex:none;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px}
+.pq [data-qr] img,.pq [data-qr] canvas{width:100%!important;height:auto!important;display:block}
+.pq small{display:block;color:var(--dim);font-size:11.5px}.pq b{display:block;margin-bottom:6px;font-size:16px}
 .ok{color:#127A86}.due{color:#B26F00}
-.cap{font-size:12px;color:var(--dim);margin:10px 4px}
-.mon{display:flex;align-items:center;gap:10px;margin:6px 0 8px}
-.mon b{font:700 17px "Space Grotesk",Inter,sans-serif;flex:1;text-align:center}
-.mon button{width:40px;height:40px;border-radius:12px;background:#fff;border:1px solid var(--line);color:var(--teal);font-size:20px;font-weight:700}
+.cap{font-size:12px;color:var(--dim);margin:10px 4px;text-align:center}
+.mon{display:flex;align-items:center;gap:10px;margin:2px 0 10px}
+.mon b{font:700 18px "Space Grotesk",Inter,sans-serif;flex:1;text-align:center}
+.mon button{width:44px;height:44px;line-height:44px;text-align:center;border-radius:12px;background:#fff;border:1px solid rgba(15,34,48,.12);color:#1A8FA0;font-size:22px;font-weight:700}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .cal .h{font-size:11px;text-align:center;color:var(--dim);padding:2px 0}
-.cal .d{aspect-ratio:1;border-radius:10px;display:grid;place-items:center;font-size:13px;font-weight:600;background:#fff;border:1px solid var(--line)}
+.cal .d{aspect-ratio:1;border-radius:10px;display:grid;place-items:center;font-size:14px;font-weight:600;background:#F4F8FA;border:1px solid var(--line)}
 .cal .d.x{visibility:hidden}.cal .d.t{background:var(--tl);border-color:var(--tl);color:#06151a}.cal .d.o{background:var(--org);border-color:var(--org);color:#2a1800}
-.cal .d.g{background:#DCE3E8;color:#56697A}.cal .d.r{background:#F6D3CF;color:#8E2A20}.cal .d.n{border:2px solid var(--teal);color:#127A86}.cal .d.w{border:2px dashed var(--org)}
+.cal .d.g{background:#DCE3E8;color:#56697A}.cal .d.r{background:#F6D3CF;color:#8E2A20}.cal .d.n{border:2px solid var(--teal);color:#127A86;background:#fff}.cal .d.w{border:2px dashed var(--org);background:#fff}
 .cal .d.today{box-shadow:0 0 0 2px var(--red) inset}
-.leg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11.5px;color:var(--dim);margin:10px 2px}
+.leg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11.5px;color:var(--dim);margin:10px 2px 0}
 .leg i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:5px;vertical-align:-2px}
 .job{display:flex;gap:12px;align-items:flex-start}
-.job .dot{width:12px;height:12px;border-radius:50%;margin-top:5px;flex:none;background:var(--teal)}
+.job .dot{width:12px;height:12px;border-radius:50%;margin-top:6px;flex:none;background:var(--teal)}
 .job .dot.o{background:var(--org)}.job .dot.g{background:var(--grey)}.job .dot.r{background:var(--red)}.job .dot.n{background:#fff;border:2px solid var(--teal)}.job .dot.w{background:#fff;border:2px dashed var(--org)}
-.job b{display:block}.job small{display:block;color:var(--dim)}.job .was{text-decoration:line-through;color:#7D8C98}.job .why{color:#8E2A20}
-.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;border:1px solid var(--line);margin-left:6px;color:var(--dim)}
-.rows div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.rows div:first-child{border-top:0}.rows span{color:var(--dim)}
-.nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;background:rgba(255,255,255,.96);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);backdrop-filter:blur(8px)}
-.nav div{display:grid;grid-template-columns:repeat(3,1fr);width:100%;max-width:480px}
-.nav button{padding:10px 0 12px;font-size:12px;font-weight:700;color:var(--dim);display:flex;flex-direction:column;align-items:center;gap:4px}
+.job b{display:block}.job small{display:block;color:var(--dim);font-size:13px}.job .was{text-decoration:line-through;color:#7D8C98}.job .why{color:#8E2A20}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;border:1px solid rgba(15,34,48,.16);margin-left:6px;color:#3C5162;vertical-align:2px}
+.rows div{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line);font-size:15px}.rows div:first-child{border-top:0}.rows span{color:var(--dim)}
+.nav{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:8px 10px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid rgba(15,34,48,.1);background:#fff}
+.nav button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;color:#6B7D8B;min-height:48px;text-align:center}
 .nav button svg{width:22px;height:22px}
-.nav button[aria-current=page]{color:var(--teal)}
+.nav button[aria-current=page]{color:#1A8FA0}
 .empty{text-align:center;color:var(--dim);padding:24px 8px}
-.load{display:grid;place-items:center;min-height:50vh;color:var(--dim)}
-.refresh{display:block;margin:6px auto 0;color:var(--teal);font-weight:700;font-size:13px;padding:8px}
+.load{display:grid;place-items:center;flex:1;color:var(--dim)}
+.btn.inst{background:#0F2230;margin-top:18px}.inst-ios{margin-top:16px}.inst-ios b{display:block;margin-bottom:4px}
+.refresh{display:block;margin:8px auto 0;color:#1A8FA0;font-weight:700;font-size:14px;padding:10px;text-align:center}
+@media (prefers-reduced-motion:reduce){.view{animation:none}}
 </style>
 </head>
 <body>
@@ -117,6 +132,54 @@ function day(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); retu
 function keyOf(code) { return String(code || '').trim().replace(/[.#$\[\]\/\s]+/g, '_'); }
 function emailOf(k, v) { return String(k).toLowerCase().replace(/[^a-z0-9_-]/g, '_') + '.v' + v + '@staff.iba-hr.app'; }
 function initials(n) { var p = String(n || '?').trim().split(/\s+/); return ((p[0] || '?')[0] + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase(); }
+// IRIS orb: the same Jarvis orb as the phone view (js/iba-phone-next.js irisOrb, light colours)
+function irisOrb(canvas, still) {
+  var g = canvas.getContext('2d'), COL = { idle: [14, 138, 162] }, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, cur = COL.idle.slice(), raf = 0, t0 = performance.now(), live = true;
+  function draw(now) {
+    if (!live) return; var t = (now - t0) / 1000, w = canvas.width, c = w / 2, r = cur[0], gg = cur[1], b = cur[2], R = w * .27, px = w / 240, amp = 4 * px, k, a, i;
+    g.clearRect(0, 0, w, w);
+    var h = g.createRadialGradient(c, c, R * .4, c, c, R * 1.7); h.addColorStop(0, 'rgba(' + r + ',' + gg + ',' + b + ',.32)'); h.addColorStop(1, 'rgba(' + r + ',' + gg + ',' + b + ',0)'); g.fillStyle = h; g.fillRect(0, 0, w, w);
+    for (k = 0; k < 3; k++) { g.beginPath();
+      for (a = 0; a <= Math.PI * 2 + .01; a += Math.PI / 90) { var rr = R * (1.08 + k * .13) + Math.sin(a * (3 + k) + t * (1.2 + k * .4)) * amp * (1 - k * .25), x = c + Math.cos(a) * rr, y = c + Math.sin(a) * rr; a === 0 ? g.moveTo(x, y) : g.lineTo(x, y); }
+      g.strokeStyle = 'rgba(' + r + ',' + gg + ',' + b + ',' + (.55 - k * .15) + ')'; g.lineWidth = (3 - k * .7) * px; g.stroke(); }
+    var col = function (al) { return 'rgba(' + r + ',' + gg + ',' + b + ',' + al + ')'; };
+    g.save(); g.translate(c, c); var RT = Math.min(c - 3 * px, R * 1.78); g.rotate(-t * .05);
+    for (i = 0; i < 72; i++) { a = i / 72 * Math.PI * 2; var L = (i % 6 === 0 ? 7 : 3.5) * px; g.beginPath(); g.moveTo(Math.cos(a) * RT, Math.sin(a) * RT); g.lineTo(Math.cos(a) * (RT - L), Math.sin(a) * (RT - L)); g.strokeStyle = col(i % 6 === 0 ? .75 : .38); g.lineWidth = (i % 6 === 0 ? 1.6 : 1) * px; g.stroke(); }
+    g.rotate(t * .05);
+    g.setLineDash([3 * px, 6 * px]); g.beginPath(); g.arc(0, 0, R * 1.62, 0, Math.PI * 2); g.lineDashOffset = -t * 12 * px; g.strokeStyle = col(.4); g.lineWidth = px; g.stroke(); g.setLineDash([]);
+    [[R * 1.5, .9, 1.1, 2.4, .85], [R * 1.5, .9, .5, 2.4, .5], [R * 1.7, -.55, .8, 1.4, .6]].forEach(function (q) { var a0 = t * q[1] + (q[4] === .5 ? Math.PI : 0); g.beginPath(); g.arc(0, 0, q[0], a0, a0 + q[2]); g.strokeStyle = col(q[4]); g.lineWidth = q[3] * px; g.lineCap = 'round'; g.stroke(); });
+    g.restore();
+    var core = g.createRadialGradient(c - R * .25, c - R * .3, R * .1, c, c, R); core.addColorStop(0, '#ffffff'); core.addColorStop(.25, 'rgb(' + r + ',' + gg + ',' + b + ')'); core.addColorStop(1, '#08202b');
+    g.beginPath(); g.arc(c, c, R * (1 + Math.sin(t * 2) * .012), 0, Math.PI * 2); g.fillStyle = core; g.fill();
+    raf = reduce || still ? 0 : requestAnimationFrame(draw);
+  }
+  raf = requestAnimationFrame(draw);
+  return { stop: function () { live = false; cancelAnimationFrame(raf); } };
+}
+var orbs = [];
+function zoomNow() { var w = Math.min(window.innerWidth || 390, 700); return Math.max(1.1, Math.min(1.3, w / 375)); }
+function applyZoom() { root.style.zoom = String(zoomNow()); }
+function startOrbs() {
+  orbs.forEach(function (o) { o.stop(); }); orbs = [];
+  var dpr = Math.min(3, window.devicePixelRatio || 1);
+  root.querySelectorAll('canvas.orb').forEach(function (cv) { var big = cv.hasAttribute('data-big'); cv.width = cv.height = Math.round((big ? 136 : 56) * dpr * zoomNow()); orbs.push(irisOrb(cv)); });
+}
+// install (martin: scan the QR -> install on the phone). Android/Chrome: one tap; iPhone: Share > Add to Home Screen.
+var installEv = null, standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+var isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+function instSlot() { var el = root.querySelector('[data-inst]'); if (el) el.innerHTML = installInner(); }
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEv = e; instSlot(); });
+window.addEventListener('appinstalled', function () { installEv = null; standalone = true; instSlot(); });
+try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (_) {}
+function installHtml() { return '<div data-inst>' + installInner() + '</div>'; }
+function installInner() {
+  if (standalone) return '';
+  if (installEv) return '<button type="button" class="btn inst" data-install>Install app on this phone</button>';
+  if (isIos) return '<div class="ac inst-ios"><b>Install on iPhone</b><span class="muted">1. Tap Share (the square with the arrow) at the bottom of Safari.<br>2. Tap <b>Add to Home Screen</b>, then Add.</span></div>';
+  return '<p class="cap">To install: open the browser menu (⋮) and tap <b>Install app</b> or <b>Add to Home screen</b>.</p>';
+}
+function greet() { var h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
+function hello(first, msg) { return '<div class="hello"><canvas class="orb" data-big></canvas><h2>' + esc(greet()) + (first ? ', ' + esc(first) : '') + '</h2><p>' + esc(msg) + '</p></div>'; }
 function waiting(j) { return /^for /i.test(String(j.status || '')); }
 function lastDay(j) { return j.ended && j.ended.day ? j.ended.day : j.b; }
 function cls(j) { // t active, o last day today/tomorrow, n next, w waiting approval, g done, r ended early
@@ -137,8 +200,8 @@ function siteTxt(j) { return [j.site ? 'Site ' + j.site : '', j.siteName].filter
 
 function top(sub) {
   var p = (st.data && st.data.profile) || {};
-  return '<div class="top"><img src="' + LOGO + '" alt="IBA"><div><b>' + esc(sub || 'IBA Manpower') + '</b><small>' + esc(p.name || 'Employee page') + '</small></div>' +
-    (p.name ? '<span class="me">' + esc(initials(p.name)) + '</span>' : '') + '</div>';
+  return '<div class="top"><canvas class="orb"></canvas><div style="flex:1"><b>IBA Manpower</b><small>' + esc(sub || p.name || 'Employee page') + '</small></div>' +
+    (p.name ? '<span class="av">' + esc(initials(p.name)) + '</span>' : '') + '</div>';
 }
 var ICON = {
   pass: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="10" r="3"/><path d="M8 17c1-2 2.5-3 4-3s3 1 4 3"/></svg>',
@@ -147,16 +210,16 @@ var ICON = {
 };
 function nav() {
   var b = function (v, l) { return '<button type="button" data-v="' + v + '"' + (st.view === v ? ' aria-current="page"' : '') + '>' + ICON[v] + l + '</button>'; };
-  return '<nav class="nav"><div>' + b('pass', 'My pass') + b('sched', 'My schedule') + b('me', 'Profile') + '</div></nav>';
+  return '<nav class="nav">' + b('pass', 'My pass') + b('sched', 'My schedule') + b('me', 'Profile') + '</nav>';
 }
 
 // ---------------------------------------------------------------- screens
 function vSignIn() {
-  return top('IBA Manpower') + '<div class="bd"><h2>Sign in</h2><p class="dim">Use your employee code and the 6-digit PIN from HR.</p>' +
-    '<form data-form="in" autocomplete="on"><label for="c">Employee code</label><input id="c" name="code" autocomplete="username" autocapitalize="characters" inputmode="text" required value="' + esc(localStorage.getItem(KEY_STORE) || '') + '">' +
-    '<label for="p">PIN</label><div class="pinrow"><input id="p" name="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" required><button type="button" class="eye" data-eye>Show</button></div>' +
+  return top('Employee page') + '<div class="body"><div class="view">' + hello('', 'Sign in with your employee code and the PIN from HR.') +
+    '<form class="ask" data-form="in" autocomplete="on"><label for="c">Employee code</label><input id="c" name="code" autocomplete="username" autocapitalize="characters" inputmode="text" placeholder="e.g. 00512" required value="' + esc(localStorage.getItem(KEY_STORE) || '') + '">' +
+    '<label for="p">PIN</label><div class="pinrow"><input id="p" name="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="••••••" required><button type="button" class="eye" data-eye>Show</button></div>' +
     '<div class="err">' + esc(st.err) + '</div><button class="btn" type="submit"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? 'Signing in…' : 'Sign in') + '</button></form>' +
-    '<p class="cap">Lost your PIN? Ask HR for a new one. This page shows only your own pass and schedule.</p></div>';
+    '<p class="cap">Lost your PIN? Ask HR for a new one. You see only your own pass and schedule.</p>' + installHtml() + '</div></div>';
 }
 function nowJob() {
   var t = today(), list = jobs().filter(function (j) { return !waiting(j) && j.a <= t && lastDay(j) >= t; });
@@ -176,11 +239,17 @@ function vPass() {
   }
   var ld2 = j ? lastDay(j) : '';
   var when = !j ? '—' : ld2 === t ? 'Today' : ld2 === tomorrow() ? 'Tomorrow' : day(ld2);
-  return top('My pass') + '<div class="bd"><div class="pass"><div class="ph1"><span>IBA</span><small>Manpower pass</small></div>' +
+  var first = String(p.name || '').trim().split(/\s+/)[0] || '';
+  first = first ? first.charAt(0) + first.slice(1).toLowerCase() : '';
+  var tiles = '<div class="tiles"><div class="tile"><span class="n t">' + esc(j ? (j.site || '—') : '—') + '</span><small>Site now</small></div>' +
+    '<div class="tile"><span class="n' + (j && cls(j) === 'o' ? ' o' : '') + '">' + esc(when) + '</span><small>Last day</small></div>' +
+    '<div class="tile"><span class="n">' + esc(nx ? (nx.site || '—') : '—') + '</span><small>' + (nx ? 'Next from ' + esc(day(nx.a)) : 'Next') + '</small></div></div>';
+  return top('My pass') + '<div class="body"><div class="view">' + hello(first, j ? 'You work at ' + (siteTxt(j) || 'the site') + ' today.' : nx ? 'Your next job starts ' + day(nx.a) + '.' : 'No transfer at the moment.') + tiles +
+    '<div class="sec"><h3>My pass</h3></div><div class="pass"><div class="ph1"><span>IBA</span><small>Manpower pass</small></div>' +
     '<div class="pid"><div class="pic">' + esc(initials(p.name)) + '</div><div><b>' + esc(p.name || '—') + '</b><small>' + esc([p.code, p.designation].filter(Boolean).join(' · ')) + '</small></div></div>' + band +
     '<div class="pq"><div data-qr></div><div><small>Status</small><b class="ok">' + (j ? 'Approved' : nx && waiting(nx) ? 'Waiting approval' : nx ? 'Approved' : '—') + '</b><small>Last day</small><b class="' + (j && cls(j) === 'o' ? 'due' : '') + '">' + esc(when) + '</b><small>Updated ' + esc(day(t)) + '</small></div></div></div>' +
-    (j && cls(j) === 'o' ? '<div class="card" style="margin-top:12px;border-color:rgba(247,165,49,.6)"><b>' + (ld2 === t ? 'Today is your last day at this site.' : 'Tomorrow is your last day at this site.') + '</b>' + (nx ? '<div class="dim">Next: ' + esc(siteTxt(nx)) + ' from ' + esc(day(nx.a)) + '</div>' : '') + '</div>' : '') +
-    '<p class="cap">A site engineer can scan the QR to check where you belong today.</p><button type="button" class="refresh" data-refresh>Refresh</button></div>';
+    (j && cls(j) === 'o' ? '<div class="ac warn" style="margin-top:12px"><b>' + (ld2 === t ? 'Today is your last day at this site.' : 'Tomorrow is your last day at this site.') + '</b>' + (nx ? '<span class="muted">Next: ' + esc(siteTxt(nx)) + ' from ' + esc(day(nx.a)) + '</span>' : '') + '</div>' : '') +
+    '<p class="cap">A site engineer can scan the QR to check where you belong today.</p><button type="button" class="refresh" data-refresh>Refresh</button></div></div>';
 }
 function paintQr() {
   var el = root.querySelector('[data-qr]'); if (!el || typeof QRCode !== 'function') return;
@@ -206,7 +275,7 @@ function vSched() {
   var row = function (j) {
     var c = cls(j), moved = j.oa && j.ob && (j.oa !== j.a || j.ob !== j.b);
     var tag = c === 'w' ? 'Waiting approval' : c === 'n' ? 'Next' : c === 'r' ? 'Ended early' : c === 'g' ? 'Done' : c === 'o' ? 'Ending' : 'Now';
-    return '<div class="card job"><i class="dot ' + c + '"></i><div><b>' + esc(siteTxt(j) || '—') + '<span class="tag">' + tag + '</span></b><small>' + esc(day(j.a)) + ' to ' + esc(day(lastDay(j))) + (j.task ? ' · ' + esc(j.task) : '') + '</small>' +
+    return '<div class="ac job"><i class="dot ' + c + '"></i><div><b>' + esc(siteTxt(j) || '—') + '<span class="tag">' + tag + '</span></b><small>' + esc(day(j.a)) + ' to ' + esc(day(lastDay(j))) + (j.task ? ' · ' + esc(j.task) : '') + '</small>' +
       (moved ? '<small class="was">Was ' + esc(day(j.oa)) + ' to ' + esc(day(j.ob)) + '</small>' : '') +
       (j.ended && j.ended.reason ? '<small class="why">Ended early: ' + esc(j.ended.reason) + '</small>' : '') + '</div></div>';
   };
@@ -214,23 +283,25 @@ function vSched() {
   var next = list.filter(function (j) { return j.a > t || (waiting(j) && lastDay(j) >= t); });
   var done = list.filter(function (j) { return lastDay(j) < t; }).reverse().slice(0, 6);
   var monName = new Date(Y, M - 1, 1).toLocaleString('en-GB', { month: 'long' }) + ' ' + Y;
-  return top('My schedule') + '<div class="bd"><div class="mon"><button type="button" data-mon="-1" aria-label="Previous month">‹</button><b>' + esc(monName) + '</b><button type="button" data-mon="1" aria-label="Next month">›</button></div>' +
-    '<div class="card"><div class="cal">' + cells + '</div><div class="leg"><span><i style="background:#5CD3E3"></i>Working</span><span><i style="background:#F7A531"></i>Last day</span><span><i style="border:2px solid #1FA3B5"></i>Next</span><span><i style="background:#DCE3E8"></i>Done</span><span><i style="background:#F6D3CF"></i>Ended early</span></div></div>' +
-    (now.length ? '<h3>Now</h3>' + now.map(row).join('') : '') + (next.length ? '<h3>Next</h3>' + next.map(row).join('') : '') + (done.length ? '<h3>Done</h3>' + done.map(row).join('') : '') +
-    (!list.length ? '<div class="empty">No transfers for you yet.</div>' : '') + '<button type="button" class="refresh" data-refresh>Refresh</button></div>';
+  return top('My schedule') + '<div class="body"><div class="view"><div class="mon"><button type="button" data-mon="-1" aria-label="Previous month">‹</button><b>' + esc(monName) + '</b><button type="button" data-mon="1" aria-label="Next month">›</button></div>' +
+    '<div class="ac"><div class="cal">' + cells + '</div><div class="leg"><span><i style="background:#5CD3E3"></i>Working</span><span><i style="background:#F7A531"></i>Last day</span><span><i style="border:2px solid #1FA3B5"></i>Next</span><span><i style="background:#DCE3E8"></i>Done</span><span><i style="background:#F6D3CF"></i>Ended early</span></div></div>' +
+    (now.length ? '<div class="sec"><h3>Now</h3></div>' + now.map(row).join('') : '') + (next.length ? '<div class="sec"><h3>Next</h3></div>' + next.map(row).join('') : '') + (done.length ? '<div class="sec"><h3>Done</h3></div>' + done.map(row).join('') : '') +
+    (!list.length ? '<div class="empty">No transfers for you yet.</div>' : '') + '<button type="button" class="refresh" data-refresh>Refresh</button></div></div>';
 }
 function vMe() {
   var p = (st.data && st.data.profile) || {};
   var r = function (l, v) { return '<div><span>' + l + '</span><b>' + esc(v || '—') + '</b></div>'; };
-  return top('Profile') + '<div class="bd"><div class="card rows">' + r('Employee code', p.code) + r('Name', p.name) + r('Designation', p.designation) + r('Home site', p.site) + r('Staff / worker', p.type) + r('Group', p.group) + '</div>' +
-    '<p class="cap">Something wrong? Tell HR. Only HR can change your details or give you a new PIN.</p><button type="button" class="btn ghost" data-out>Sign out</button></div>';
+  return top('Profile') + '<div class="body"><div class="view"><div class="ac rows">' + r('Employee code', p.code) + r('Name', p.name) + r('Designation', p.designation) + r('Home site', p.site) + r('Staff / worker', p.type) + r('Group', p.group) + '</div>' +
+    '<p class="cap">Something wrong? Tell HR. Only HR can change your details or give you a new PIN.</p><button type="button" class="btn ghost" data-out>Sign out</button>' + installHtml() + '</div></div>';
 }
 function paint() {
-  if (!auth.currentUser) { root.innerHTML = vSignIn(); return; }
-  if (!st.data) { root.innerHTML = top() + '<div class="load">Loading your pass…</div>'; return; }
-  root.innerHTML = (st.view === 'sched' ? vSched() : st.view === 'me' ? vMe() : vPass()) + nav();
-  if (st.view === 'pass') paintQr();
+  applyZoom();
+  if (!auth.currentUser) root.innerHTML = vSignIn();
+  else if (!st.data) root.innerHTML = top() + '<div class="load">Loading your pass…</div>';
+  else { root.innerHTML = (st.view === 'sched' ? vSched() : st.view === 'me' ? vMe() : vPass()) + nav(); if (st.view === 'pass') paintQr(); }
+  startOrbs();
 }
+window.addEventListener('resize', function () { applyZoom(); });
 
 // ---------------------------------------------------------------- data
 function load() {
@@ -274,9 +345,10 @@ root.addEventListener('submit', function (e) {
 root.addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b) return;
   if (b.hasAttribute('data-eye')) { var p = root.querySelector('#p'); p.type = p.type === 'password' ? 'text' : 'password'; b.textContent = p.type === 'password' ? 'Show' : 'Hide'; return; }
-  if (b.dataset.v) { st.view = b.dataset.v; paint(); window.scrollTo(0, 0); return; }
+  if (b.dataset.v) { st.view = b.dataset.v; paint(); return; }
   if (b.dataset.mon) { var y = Number(st.mon.slice(0, 4)), m = Number(st.mon.slice(5, 7)) - 1 + Number(b.dataset.mon), d = new Date(y, m, 1); st.mon = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); paint(); return; }
   if (b.hasAttribute('data-refresh')) { load(); return; }
+  if (b.hasAttribute('data-install') && installEv) { var ev = installEv; installEv = null; ev.prompt(); ev.userChoice.then(function () { instSlot(); }); return; }
   if (b.hasAttribute('data-out')) { st.data = null; st.err = ''; auth.signOut(); return; }
 });
 auth.onAuthStateChanged(function (u) {

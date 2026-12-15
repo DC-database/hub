@@ -1035,6 +1035,8 @@ async function reloadList() {
 }
 // p534 (martin): Schedule is its own page (HR > Schedule), not a tab of the requests window
 function canSchedule() { return canEnter() || paCan('hr-schedule') === true; }
+// p560 (martin): only the person ticked in Page access > Manpower (HR) > Employees (and the Super Admin) manages the employee list and PINs
+function canEmp() { return !!myName() && (isSuper() || paCan('hr-emp') === true); }
 async function openSchedule() {
   if (!ready()) { toast('The HR database is not connected yet.'); return; }
   const w = openWin(`<div class="iba-hr-hd"><h2>Manpower schedule</h2><span class="iba-hr-pill">HR</span><button type="button" class="iba-hr-x" style="margin-left:auto" aria-label="Close">×</button></div>
@@ -1148,7 +1150,7 @@ function fixMenu() {
     if (first.nextElementSibling !== second) first.after(second);
   }
   let g = list.querySelector(':scope > [data-iba-hr-group]');
-  const show = canEnter() || canList() || canSchedule();
+  const show = canEnter() || canList() || canSchedule() || canEmp();
   if (!show) { if (g) g.remove(); return; }
   style();
   if (!g) {
@@ -1164,18 +1166,18 @@ function fixMenu() {
   const want = (canEnter() ? '<li><button type="button" class="iba-direct-nav" data-iba-hrreq title="New manpower transfer request">+ HR transfer request</button></li>' : '') +
     (canEnter() || canList() ? '<li><button type="button" data-iba-hrlist title="Manpower transfers">HR requests</button></li>' : '') +
     (canSchedule() ? '<li><button type="button" data-iba-hrsched title="Who works where, month by month">Schedule</button></li>' : '') +
-    (canEnter() ? '<li><button type="button" data-iba-hremp title="Employee list, CSV import, employee PINs">Employees</button></li>' : '');
+    (canEmp() ? '<li><button type="button" data-iba-hremp title="Employee list, CSV import, employee PINs">Employees</button></li>' : '');
   if (ul.dataset.k !== want) { ul.innerHTML = want; ul.dataset.k = want; }
 }
 document.addEventListener('click', (e) => {
   const button = e.target?.closest?.('[data-iba-hrreq],[data-iba-hrsched],[data-iba-hrlist],[data-iba-hremp]');
   if (!button) return;
   e.preventDefault(); e.stopPropagation();
-  if (button.hasAttribute('data-iba-hremp')) { if (canEnter() && window.ibaHrEmp) window.ibaHrEmp.open(); return; }
+  const emp = button.hasAttribute('data-iba-hremp'); // p561: Employees opens in the Manpower (HR) page preview pane like the other HR pages
   const entry = button.hasAttribute('data-iba-hrreq');
   const schedule = button.hasAttribute('data-iba-hrsched');
-  if (entry ? !canEnter() : schedule ? !canSchedule() : !canList()) return;
-  const open = entry ? openEntry : schedule ? openSchedule : openList;
+  if (emp ? !(canEmp() && window.ibaHrEmp) : entry ? !canEnter() : schedule ? !canSchedule() : !canList()) return;
+  const open = emp ? () => window.ibaHrEmp.open() : entry ? openEntry : schedule ? openSchedule : openList;
   if (document.body.classList.contains('iba-office-on') || button.closest('#iba-hr-home')) {
     void open();
   } else if (typeof window.ibaOpenShellPage === 'function') {
@@ -1193,7 +1195,7 @@ function boot() {
   })(0);
 }
 
-window.ibaHr = { VERSION, CFG, STEPS, ready, loadAll, changeDates, schedCls, syncMe, empKey,
+window.ibaHr = { VERSION, CFG, STEPS, ready, loadAll, changeDates, schedCls, syncMe, empKey, canEmp,
   _x: { hdb, openWin, closeWin, toast, esc, myName, sites, day, norm: (v) => norm(v), dropEmployees: () => { empCache = null; try { localStorage.removeItem(EMP_STORE); } catch (_) {} } }, canEnter, canList, canSchedule, isHrStaff, loadQueue, loadMine, create, sign, reject, closeRejected, remove,
   openEntry, openList, openSchedule, closePreview, printForm, formHtml, refreshCount, statusLine, stepOf, day, daysBetween,
   count: () => counts.wait + counts.hr, counts: () => ({ wait: counts.wait, hr: counts.hr }) };

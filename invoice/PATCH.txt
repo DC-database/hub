@@ -1,3 +1,11 @@
+18.0.0 patch 561 - 15-Dec-2026
+1. Page access > Manpower (HR) gets a tick "Employees (list, CSV import, PINs)": only that person (and the Super Admin) sees and uses the Employees page (martin).
+2. Employee page (me.html) in the phone-view style: IRIS orb, big text and buttons, Site now / Last day / Next tiles, same light colours and bottom bar.
+2b. Employees (side menu) now opens in the Manpower (HR) page like Requests and Schedule, not over the page you were on.
+3. Install app on the employee page: Android one tap (installed app), iPhone shows Share > Add to Home Screen (shortcut).
+IRIS note: HR manpower transfers.
+Files: index.html, me.html, js/iba-hr.js, js/iba-hr-emp.js, js/iba-page-access.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 560 - 15-Dec-2026
 1. Manpower (HR) > Employees (HR only): employee list in the HR database with search, filters, add / edit / remove, Import CSV (Employee.csv) with a preview of new / changed rows, and Give PIN / Reset PIN (6 digits, shown once, WhatsApp or print slip).
 2. Employee phone page me.html (own page, loads only the HR database): sign in with employee code + PIN; My pass (site now, last day, QR), My schedule (month calendar, Now / Next / Done, changed dates, ended early), Profile. Each employee can read only his own copy (hr_me). Employee app QR on the Employees page.
