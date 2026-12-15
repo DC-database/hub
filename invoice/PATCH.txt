@@ -1,3 +1,8 @@
+18.0.0 patch 543 - 15-Dec-2026
+1. AI Office seats: people take a free desk chair first; chairs added in Build that are not desk chairs (white C chair, visitor chair, armchair ...) are used only when no desk chair is free (HR sat on a visitor chair in front of the head desk).
+IRIS note: HR manpower transfers.
+Files: js/iba-office-real.js, js/iba-office-boot.js, js/iba-iris-brain.js, index.html
+
 18.0.0 patch 542 - 15-Dec-2026
 1. AI Office tool bar: HR requests and Schedule buttons for HR people (always there; the orange bubble still shows when something waits for you).
 2. HR requests and Schedule windows use 90% of the screen on a PC.

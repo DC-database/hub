@@ -3134,7 +3134,7 @@ function homePieceMake(item, fn) {
     targets: interactionTargets.slice(int0).filter((t) => !homeClaimed.has(t)).map((t) => ({ t, local: t.xf.m.clone() })),
     tvs: homeTvs.slice(tv0).map((tv) => ({ tv, corners: tv.corners.map((v) => v.clone()) })), beds, follow: new Map() };
   // p480 (martin: "use the new furniture but the program stays"): a chair added in Build is a desk seat too (people sit on it after login)
-  if (item.zone === 'office' && !item.orig && /chair|stool/i.test(item.type)) for (const o of piece.targets) if (o.t.kind === 'seat' && !SEATS.some((q) => q.xf === o.t.xf)) SEATS.push({ xf: o.t.xf, who: null, pose: 'type' });
+  if (item.zone === 'office' && !item.orig && /chair|stool/i.test(item.type)) for (const o of piece.targets) if (o.t.kind === 'seat' && !SEATS.some((q) => q.xf === o.t.xf)) SEATS.push({ xf: o.t.xf, who: null, pose: 'type', extra: !/grey|exec|black|office|task/i.test(item.type) }); // p542: a Build visitor chair is taken only when no desk chair is free
   for (const s of SEATS.slice(seats0)) if (!s.built) { const v = new THREE.Vector3().setFromMatrixPosition(s.xf.m); s.built = [v.x, v.y, v.z]; } // where it stood as built (a removed named chair hands its name on)
   // p436: the people's seats (desk chairs) move with their desk; a chair that is also a click target moves through it
   for (const s of SEATS.slice(seats0)) { if (homeClaimed.has(s)) continue; const k = kids.find((q) => q.targets.some((o) => o.t.xf === s.xf)); if (k) { k.seats.push({ s, local: s.xf.m.clone(), shared: true }); homeClaimed.add(s); } } // p437: a chair kid carries its person's seat
@@ -6096,6 +6096,7 @@ function takeSeat(ap, a) {
     const first = (n) => String(n || '').trim().split(/\s+/)[0].toLowerCase(), mine = (w) => w === ap.name || first(w) === first(ap.name);
     const named = new Set((G?.people || []).filter((p) => p !== ap).flatMap((p) => [p.name, first(p.name)]));
     const best = free.find(s => whoOf(s) && mine(whoOf(s))) ||
+      rooms.map(room => free.find(s => s.room === room && !whoOf(s) && !s.s.extra)).find(Boolean) || // p542 (martin): desk chairs before Build visitor chairs
       rooms.map(room => free.find(s => s.room === room && !whoOf(s))).find(Boolean) ||
       rooms.map(room => free.find(s => s.room === room && !named.has(whoOf(s)) && !named.has(first(whoOf(s))))).find(Boolean);
     if (!best) return false; best.by = ap; a.seat = best; a.p.pose = a.p.cute ? 'type' : best.s.pose || 'type'; seat(a.p, best.s.xf); return true; }
