@@ -29,7 +29,7 @@
 (function () {
 'use strict';
 if (window.ibaHr) return;
-const VERSION = '18.0.0-p530';
+const VERSION = '18.0.0-p532';
 
 // hr-rec-888f6 (Realtime Database; checked 14-Dec-2026: default us-central1 URL answers "Permission denied" = it exists)
 const CFG = {
@@ -76,9 +76,8 @@ function namedForMe(att) { try { if (A()) return A().namedForMe(att); } catch (_
 function isSuper() { try { return typeof imIsCurrentUserSuperAdmin === 'function' && !!imIsCurrentUserSuperAdmin(); } catch (_) { return false; } }
 const empKey = (code) => String(code || '').trim().replace(/[.#$\[\]\/\s]+/g, '_') || ('x' + Date.now());
 
-// Settings > Skill access: who is HR (makes requests, ticks paper signatures, lands in the AI Office on PC)
-window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'hr_schedule', name: 'HR schedule (HR staff)', group: 'Office',
-  desc: 'HR staff: they open straight into the AI Office (PC), make Manpower Transfer Requests, tick paper signatures and print the form. Signers (COO, Managing Director, HR Manager) do not need this: requests sent to them show up anyway.', built: 'Only the Super Admin' }]);
+// p532 (martin): HR is set in Settings > Page access only. The old Skill access row "HR schedule" is gone from the list;
+// a person already ticked there keeps HR until a Page access rule covers him (skillHr() below).
 // p530: Page access wins when it has a rule for this person ("+ HR transfer request" tick); else Skill access "HR schedule"
 function paCan(id) { try { const P = window.ibaPageAccess; return P && P.can ? P.can(id) : null; } catch (_) { return null; } }
 function skillHr() { try { return !!(window.ibaSkillAccess && window.ibaSkillAccess.decide && window.ibaSkillAccess.decide('hr_schedule') === true); } catch (_) { return false; } }
@@ -393,11 +392,40 @@ function printForm(x) {
 
 // ---------------------------------------------------------------- styles (office colours: dark grey glass, teal, orange; no side stripes)
 const CSS = `
-#iba-hr-dim{position:fixed;inset:0;z-index:2147481500;background:rgba(4,10,16,.4);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
+#iba-hr-dim{position:fixed;inset:0;z-index:2147481500;background:rgba(4,10,16,.55);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
 #iba-hr-dim[hidden]{display:none}
 #iba-hr-dim *{box-sizing:border-box}
 .iba-hr-win{width:min(760px,100%);max-height:calc(100vh - 40px);overflow:auto;background:rgba(32,38,44,.97);border:1px solid rgba(255,255,255,.12);border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.45);padding:20px 22px;color:#E9EEF1;font:14px/1.45 Inter,"Segoe UI",Arial,sans-serif;animation:ibaHrIn .2s ease-out}
-.iba-hr-win.wide{width:min(1180px,100%)}
+.iba-hr-win.wide{width:min(1180px,100%);height:min(720px,calc(100vh - 40px));display:flex;flex-direction:column;overflow:hidden}
+.iba-hr-win.wide>.iba-hr-two{flex:1;min-height:0;align-items:stretch;margin-top:14px}
+.iba-hr-win.wide .iba-hr-list{overflow:auto;padding-right:4px;scrollbar-width:thin}
+.iba-hr-win.wide .iba-hr-side{overflow:auto;position:static}
+.iba-hr-tabs{margin-left:14px}
+.iba-hr-sch{flex:1;min-height:0;overflow:auto;margin-top:14px;display:flex;flex-direction:column}
+.iba-hr-sch[hidden],.iba-hr-two[hidden]{display:none!important}
+.iba-hr-schtop{display:flex;align-items:center;gap:8px;margin-bottom:10px}.iba-hr-schtop>b{min-width:110px;text-align:center;font-size:15px}
+.iba-hr-schtop .iba-hr-btn{height:32px;padding:0 12px}
+.iba-hr-schtop .lg{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:#B3C0C8;-webkit-text-fill-color:#B3C0C8}
+.iba-hr-schtop .lg i{width:14px;height:10px;border-radius:3px;display:inline-block;margin-left:8px}
+.iba-hr-schtop .lg i.act,.iba-hr-gantt .bar.act{background:#3FB8C8}
+.iba-hr-schtop .lg i.wait,.iba-hr-gantt .bar.wait{background:#F7A531}
+.iba-hr-schtop .lg i.done,.iba-hr-gantt .bar.done{background:#6B7780}
+.iba-hr-gantt{display:grid;grid-template-columns:200px minmax(0,1fr);border:1px solid rgba(255,255,255,.08);border-radius:12px;overflow:auto;min-width:0}
+.iba-hr-gantt>.who{position:sticky;left:0;z-index:2;background:rgba(36,42,48,.98);padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.06);display:flex;flex-direction:column;justify-content:center;min-width:0}
+.iba-hr-gantt>.who b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.iba-hr-gantt>.who small{font-size:11px;color:#9AA7B0;-webkit-text-fill-color:#9AA7B0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iba-hr-gantt>.who.hd{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#9AA7B0;-webkit-text-fill-color:#9AA7B0}
+.iba-hr-gantt>.days{display:grid;position:relative;align-items:center;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06);min-width:calc(var(--n) * 26px);background-image:linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:calc(100% / var(--n)) 100%}
+.iba-hr-gantt>.days.hd{position:sticky;top:0;z-index:1;background-color:rgba(36,42,48,.98);padding:4px 0}
+.iba-hr-gantt>.days.hd span{text-align:center;font-size:12px;font-weight:600;line-height:1.1;grid-row:1}.iba-hr-gantt>.days.hd small{display:block;font-size:9.5px;color:#8A97A0;-webkit-text-fill-color:#8A97A0;font-weight:500}
+.iba-hr-gantt>.days.hd span.fri{color:#8A97A0;-webkit-text-fill-color:#8A97A0}.iba-hr-gantt>.days.hd span.now{color:#F7A531;-webkit-text-fill-color:#F7A531}
+.iba-hr-gantt .today{grid-row:1;height:3px;align-self:end;background:#F7A531;border-radius:2px}
+.iba-hr-gantt .bar{grid-row:1;height:26px;margin:0 1px;border:0;border-radius:7px;color:#06262b;-webkit-text-fill-color:#06262b;font:600 12px/26px Inter,"Segoe UI",sans-serif;padding:0 8px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.iba-hr-gantt .bar.wait{color:#2a1a00;-webkit-text-fill-color:#2a1a00}.iba-hr-gantt .bar.done{color:#E9EEF1;-webkit-text-fill-color:#E9EEF1}
+.iba-hr-gantt .bar:hover{filter:brightness(1.1)}
+.iba-hr-blank{height:100%;min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;color:#B3C0C8;-webkit-text-fill-color:#B3C0C8}
+.iba-hr-blank i{font-size:34px;color:#3FB8C8;-webkit-text-fill-color:#3FB8C8;opacity:.85}
+.iba-hr-blank b{font-size:16px;color:#E9EEF1;-webkit-text-fill-color:#E9EEF1}
+.iba-hr-blank p{margin:0;max-width:320px;font-size:13px}
 @keyframes ibaHrIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .iba-hr-win h2{margin:0;font:700 20px "Space Grotesk",Inter,sans-serif;color:#E9EEF1;-webkit-text-fill-color:#E9EEF1}
 .iba-hr-win h3{margin:16px 0 8px;font-size:13px;font-weight:700;color:#B3C0C8;-webkit-text-fill-color:#B3C0C8}
@@ -625,7 +653,7 @@ async function openEntry(prefill) {
 }
 
 // ---------------------------------------------------------------- list window (signers + HR)
-const ui = { wait: [], mine: [], sel: null, loading: false, filter: 'open' };
+const ui = { wait: [], mine: [], sel: null, loading: false, filter: 'open', tab: 'req', month: '' };
 function tag(x) {
   if (WAITING.includes(x.status)) return `<span class="iba-hr-pill o">${esc(x.status)}</span>`;
   if (x.status === 'Active') return '<span class="iba-hr-pill">Active</span>';
@@ -641,7 +669,9 @@ function rowHtml(x) {
 function sideHtml() {
   const all = ui.wait.concat(ui.mine);
   const x = all.find((y) => y.key === ui.sel) || ui.wait[0] || shownMine()[0];
-  if (!x) return '<div class="iba-hr-empty">Nothing here yet.</div>';
+  if (!x) return canEnter()
+    ? '<div class="iba-hr-blank"><i class="fa-solid fa-people-arrows" aria-hidden="true"></i><b>No transfer requests yet</b><p>Press <b>+ New request</b> to make the first Manpower Transfer form. It will show here with its signatures.</p><button type="button" class="iba-hr-btn ok" data-new2>+ New request</button></div>'
+    : '<div class="iba-hr-blank"><i class="fa-solid fa-stamp" aria-hidden="true"></i><b>Nothing to sign</b><p>When a transfer request waits for your signature it shows on the left, and its details here.</p></div>';
   ui.sel = x.key;
   const st = stepOf(x), signs = x.signs || {};
   const idx = st ? STEPS.indexOf(st) : (x.status === 'Active' ? STEPS.length : -1);
@@ -688,11 +718,58 @@ function listHtml() {
   }
   return h;
 }
+// ---------------------------------------------------------------- Schedule (p531, martin): month Gantt chart, one row per employee
+function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function schedRows() {
+  const seen = new Set(), out = [];
+  ui.wait.concat(ui.mine).forEach((x) => {
+    if (!x || seen.has(x.key) || x.status === 'Rejected' || x.deleted) return; seen.add(x.key);
+    Object.keys(x.employees || {}).forEach((k) => {
+      const e = x.employees[k] || {}, a = e.startDay || x.startDay, b = e.endDay || x.endDay;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(a || '') || !/^\d{4}-\d{2}-\d{2}$/.test(b || '')) return;
+      out.push({ key: x.key, reqNo: x.reqNo || '', status: x.status || '', code: e.code || '', name: e.name || e.code || '—', desig: e.designation || '', task: e.task || x.task || '',
+        site: (x.toSite && (x.toSite.code || x.toSite.name)) || '', a, b });
+    });
+  });
+  return out;
+}
+function schedHtml() {
+  const now = new Date(), todayS = ymd(now);
+  if (!/^\d{4}-\d{2}$/.test(ui.month)) ui.month = todayS.slice(0, 7);
+  const [Y, M] = ui.month.split('-').map(Number);
+  const n = new Date(Y, M, 0).getDate(), first = ui.month + '-01', last = ui.month + '-' + String(n).padStart(2, '0');
+  const prev = ymd(new Date(Y, M - 2, 1)).slice(0, 7), next = ymd(new Date(Y, M, 1)).slice(0, 7);
+  const rows = schedRows().filter((r) => r.a <= last && r.b >= first);
+  // one line per employee (his current + next jobs on the same line)
+  const by = new Map();
+  rows.forEach((r) => { const k = norm(r.code || r.name); if (!by.has(k)) by.set(k, []); by.get(k).push(r); });
+  const people = [...by.values()].sort((p, q) => String(p[0].name).localeCompare(String(q[0].name)));
+  const dayN = (s) => Number(s.slice(8, 10));
+  const head = Array.from({ length: n }, (_, i) => { const d = new Date(Y, M - 1, i + 1), wd = d.getDay(); return `<span style="grid-column:${i + 1}" class="${wd === 5 ? 'fri' : ''}${ymd(d) === todayS ? ' now' : ''}">${i + 1}<small>${'SMTWTFS'[wd]}</small></span>`; }).join('');
+  const cls = (r) => r.b < todayS ? 'done' : (r.status === 'Active' ? 'act' : 'wait');
+  const body = people.map((list) => {
+    const p = list[0];
+    const bars = list.map((r) => {
+      const s = r.a < first ? 1 : dayN(r.a), e = r.b > last ? n : dayN(r.b);
+      return `<button type="button" class="bar ${cls(r)}" style="grid-column:${s} / ${e + 1}" data-bar="${esc(r.key)}" title="${esc(r.reqNo + ' · ' + r.task + ' · ' + day(r.a) + ' to ' + day(r.b) + ' · ' + r.status)}">${esc(r.task || r.reqNo)}${r.site ? ' · ' + esc(r.site) : ''}</button>`;
+    }).join('');
+    return `<div class="who"><b>${esc(p.name)}</b><small>${esc([p.code, p.desig].filter(Boolean).join(' · '))}</small></div><div class="days" style="grid-template-columns:repeat(${n},minmax(26px,1fr))">${bars}</div>`;
+  }).join('');
+  const todayCol = todayS.slice(0, 7) === ui.month ? dayN(todayS) : 0;
+  return `<div class="iba-hr-schtop"><button type="button" class="iba-hr-btn" data-mon="${prev}" aria-label="Previous month">‹</button><b>${MON[M - 1]} ${Y}</b><button type="button" class="iba-hr-btn" data-mon="${next}" aria-label="Next month">›</button>
+      ${todayCol ? '' : `<button type="button" class="iba-hr-btn" data-mon="${todayS.slice(0, 7)}">This month</button>`}
+      <span class="lg"><i class="act"></i>Active<i class="wait"></i>Waiting for signatures<i class="done"></i>Finished</span></div>
+    ${people.length ? `<div class="iba-hr-gantt" style="--n:${n}">
+      <div class="who hd">Employee</div><div class="days hd" style="grid-template-columns:repeat(${n},minmax(26px,1fr))">${head}${todayCol ? `<i class="today" style="grid-column:${todayCol}"></i>` : ''}</div>
+      ${body}</div>`
+      : `<div class="iba-hr-blank"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i><b>No one is scheduled in ${MON[M - 1]} ${Y}</b><p>Transfers show here as bars from start to completion, one line per employee. Use ‹ › for other months.</p></div>`}`;
+}
 function paintList() {
   const w = dim && dim.querySelector('.iba-hr-win.wide');
   if (!w) return;
   w.querySelector('[data-list]').innerHTML = listHtml();
   w.querySelector('[data-side]').innerHTML = sideHtml();
+  const sv = w.querySelector('[data-schview]'); if (sv && ui.tab === 'sch') sv.innerHTML = schedHtml();
 }
 async function reloadList() {
   ui.loading = true; paintList();
@@ -705,8 +782,9 @@ async function reloadList() {
 }
 async function openList() {
   if (!ready()) { toast('The HR database is not connected yet.'); return; }
-  const w = openWin(`<div class="iba-hr-hd"><h2>Manpower transfers</h2><span class="iba-hr-pill">HR</span>${canEnter() ? '<button type="button" class="iba-hr-btn ok" style="margin-left:auto;height:36px" data-new>+ New request</button>' : ''}<button type="button" class="iba-hr-x" style="${canEnter() ? 'margin-left:0' : ''}" aria-label="Close">×</button></div>
-    <div class="iba-hr-two"><div class="iba-hr-list" data-list></div><div class="iba-hr-side" data-side></div></div>`, true);
+  const w = openWin(`<div class="iba-hr-hd"><h2>Manpower transfers</h2><span class="iba-hr-pill">HR</span><span class="iba-hr-seg iba-hr-tabs"><button type="button" data-tab="req" aria-pressed="${ui.tab === 'req'}">Requests</button><button type="button" data-tab="sch" aria-pressed="${ui.tab === 'sch'}">Schedule</button></span>${canEnter() ? '<button type="button" class="iba-hr-btn ok" style="margin-left:auto;height:36px" data-new>+ New request</button>' : ''}<button type="button" class="iba-hr-x" style="${canEnter() ? 'margin-left:0' : 'margin-left:auto'}" aria-label="Close">×</button></div>
+    <div class="iba-hr-two" data-reqview${ui.tab === 'sch' ? ' hidden' : ''}><div class="iba-hr-list" data-list></div><div class="iba-hr-side" data-side></div></div>
+    <div class="iba-hr-sch" data-schview${ui.tab === 'sch' ? '' : ' hidden'}></div>`, true);
   const nb = w.querySelector('[data-new]'); if (nb) nb.onclick = () => openEntry();
   w.addEventListener('click', onListClick);
   await reloadList();
@@ -716,6 +794,16 @@ async function onListClick(ev) {
   const d = t.dataset, w = dim.querySelector('.iba-hr-win');
   const find = (k) => ui.wait.concat(ui.mine).find((x) => x.key === k);
   const err = (m) => { const e = w.querySelector('[data-side] [data-err]'); if (e) e.textContent = m; else toast(m); };
+  if (d.new2 !== undefined) { if (canEnter()) openEntry(); return; }
+  if (d.tab) {
+    ui.tab = d.tab;
+    w.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === ui.tab)));
+    const rv = w.querySelector('[data-reqview]'), sv = w.querySelector('[data-schview]');
+    if (rv) rv.hidden = ui.tab !== 'req'; if (sv) sv.hidden = ui.tab !== 'sch';
+    return paintList();
+  }
+  if (d.mon) { ui.month = d.mon; return paintList(); }
+  if (d.bar) { ui.sel = d.bar; ui.tab = 'req'; ui.filter = 'all'; const rv = w.querySelector('[data-reqview]'), sv = w.querySelector('[data-schview]'); if (rv) rv.hidden = false; if (sv) sv.hidden = true; w.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === 'req'))); return paintList(); }
   if (d.open) { ui.sel = d.open; return paintList(); }
   if (d.filter) { ui.filter = d.filter; ui.sel = null; return paintList(); }
   if (d.print) return printForm(find(d.print));
