@@ -188,9 +188,6 @@
   // emails) shares a small list in system_settings/pay_email_v1; everyone else reads that list.
   const SHARED_PATH = 'system_settings/pay_email_v1', SHARED_CACHE = 'iba-pay-email-shared-v1';
   const EMAIL_PDF = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/Email%20PDF/';
-  // p380 (martin): other PCs read the receipt straight out of the saved email (.msg) in DC Files\Email through their Microsoft
-  // sign-in, then draw it in the same preview pane. No local path is used, so it works whatever their OneDrive folder is called.
-  const EMAIL_DIR = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/Email/';
   let shared = null, sharedLive = false;
   try { shared = JSON.parse(localStorage.getItem(SHARED_CACHE) || 'null'); } catch (_) {}
   function mainDb() { try { return (typeof db !== 'undefined' && db && db.ref) ? db : (window.db || null); } catch (_) { return window.db || null; } }
@@ -198,7 +195,7 @@
   function isSuper() { try { return typeof imIsCurrentUserSuperAdmin === 'function' && !!imIsCurrentUserSuperAdmin(); } catch (_) { return false; } }
   function local() { return !!Object.keys(index.files).length; }
   function canSee() {
-    if (isSuper()) return true;
+    if (isSuper()) { if (!local() && !token()) listenShared(); return true; } // p558: Super Admin on the phone / another PC sees the shared list
     let d = null; try { d = window.ibaSkillAccess ? window.ibaSkillAccess.decide('pay_email') : null; } catch (_) {}
     if (d === true) { listenShared(); return true; }
     return false;
@@ -256,53 +253,61 @@
     return mine;
   }
   function label(p) { return `${p.kind === 'Cheque' ? 'Cheque' + (p.ref ? ' ' + p.ref : '') : p.kind === 'Bank transfer' ? 'Bank transfer' : 'Payment email'} · ${day(p.released)}${p.amount ? ' · QAR ' + money(p.amount) : ''}`; }
+  // p558 (martin): the Microsoft 365 app sign-in ("IBAchat") needs admin approval and fails, so PAY opens like INV / SRV:
+  // by the receipt's normal SharePoint link (DC Files\Email PDF), in a new tab, with the person's own IBA sign-in.
+  // Irwin's PC (helper key) takes each receipt out of its email and has the helper save it in DC Files\Email PDF
+  // (OneDrive puts it in SharePoint); there it still shows in the preview pane, read through the helper.
+  function payFile(p) { return String(p.pdf || '').replace(/[\\/:*?"<>|]+/g, ' ').trim(); }
+  function payUrl(p) { const f = payFile(p); return f ? EMAIL_PDF + encodeURIComponent(f) : ''; }
   function preview(p, host, title) {
-    if (!p || !p.pdf || !window.ibaPdfPanel?.previewLocal) return false;
-    const t = title || ('PAY · PO ' + p.po + (p.ref ? ' · ' + p.ref : ''));
-    const where = 'DC Files\\Email · ' + (p.file || p.msg || p.pdf);
-    window.ibaPdfPanel.previewLocal({ host, title: t, where }, () => payPdf(p));
+    if (!p || !p.pdf) return false;
+    const url = payUrl(p), t = title || ('PAY · PO ' + p.po + (p.ref ? ' · ' + p.ref : ''));
+    if (p.file && token() && window.ibaPdfPanel?.previewLocal) {
+      window.ibaPdfPanel.previewLocal({ host, title: t, url, where: 'DC Files\\Email · ' + p.file }, () => payPdf(p));
+      return true;
+    }
+    openPayLink(p, host);
     return true;
   }
-  // p380: Irwin's PC reads through the helper; any other PC (or Irwin's when the helper is off) through Microsoft 365.
-  // The last receipts are kept in memory so opening one again is instant.
+  function openPayLink(p, host) {
+    const url = payUrl(p); if (!url) return false;
+    try { window.open(url, '_blank', 'noopener'); } catch (_) {}
+    if (host) {
+      host.innerHTML = `<div style="margin:auto;padding:24px;max-width:46ch;text-align:center;color:#C7CFDD;font-size:13px"><p>The receipt opens in SharePoint in a new tab (your normal IBA sign-in). No tab? Click:</p><p><a href="${esc(url)}" target="_blank" rel="noopener noreferrer" style="color:#9FE8F0;font-weight:700">${esc(payFile(p))}</a></p><p style="color:#9DA8BD">From DC Files › Email PDF. If SharePoint says you have no access, ask the Document Controller to share that folder with you (View only).</p></div>`;
+    }
+    return true;
+  }
+  // Irwin's PC reads the receipt through the helper (kept in memory so opening one again is instant)
   const PDFS = new Map();
   function payPdf(p) {
     const k = [p.po, p.ref, p.pdf, p.file || p.msg].join('|');
     if (PDFS.has(k)) return Promise.resolve(PDFS.get(k));
-    const job = (async () => {
-      if (p.file && token()) { try { return await pdfBytes(p); } catch (_) { /* helper off: Microsoft 365 below */ } }
-      return pdfFrom365(p);
-    })();
-    return job.then((b) => { PDFS.set(k, b); if (PDFS.size > 12) PDFS.delete(PDFS.keys().next().value); return b; });
+    if (!(p.file && token())) return Promise.reject(new Error('This receipt opens in SharePoint. Choose Full size.'));
+    return pdfBytes(p).then((b) => { PDFS.set(k, b); if (PDFS.size > 12) PDFS.delete(PDFS.keys().next().value); return b; });
   }
-  // p377: everyone else opens the receipt from OneDrive DC Files\Email PDF (Irwin saves the attachments there) with their Microsoft sign-in
-  async function pdfFrom365(p) {
-    const M = window.ibaM365; if (!M) throw new Error('Microsoft 365 is not available on this page.');
-    if (!M.has()) await M.signIn().catch((e) => { throw new Error(M.signInError(e)); });
-    const fromMsg = async (it) => {
-      const CFB = await loadCfb(); const msg = readMsg(CFB, await M.download(it));
-      const a = msg.att.find((x) => x.name === p.pdf) || msg.att.find((x) => norm(x.name) === norm(p.pdf)); return a ? a.bytes : null;
-    };
-    const denied = (e) => { if (e && e.code === 'denied') throw new Error('Your Microsoft account cannot open DC Files\\Email yet. Ask the Document Controller to share the DC Files › Email folder with you (View only).'); if (e && e.code === 'signin') throw e; return null; };
-    const name = p.file || p.msg;
-    // 1) the email itself, by its name (Irwin's PC shares it with the payments list)
-    if (name) {
-      const it = await M.itemByUrl(EMAIL_DIR + String(name).split(/[\\/]/).map(encodeURIComponent).join('/')).catch(denied);
-      if (it && it.file) { const b = await fromMsg(it); if (b) return b; }
-    }
-    // 2) the PDF saved on its own in DC Files\Email PDF (older way)
-    let it = await M.itemByUrl(EMAIL_PDF + encodeURIComponent(p.pdf)).catch(() => null);
-    if (it && it.file) return M.download(it);
-    // 3) not shared by name yet: look for emails about this vendor / PO and take the one that holds this PDF
-    const seen = new Set(), tries = [];
-    for (const q of [p.vendor, p.po].filter(Boolean)) for (const h of await M.searchIn(EMAIL_DIR, q).catch(denied) || []) if (/\.msg$/i.test(h.name) && !seen.has(h.id)) { seen.add(h.id); tries.push(h); }
-    for (const h of tries.slice(0, 8)) { const b = await fromMsg(h).catch(() => null); if (b) return b; }
-    throw new Error('This receipt was not found in OneDrive DC Files\\Email (' + p.pdf + ').');
+  // p558: Irwin's PC saves every receipt in DC Files\Email PDF through the helper (once per name), quietly, one at a time
+  const SAVED_KEY = 'iba-pay-pdf-saved-v1'; let saving = false;
+  async function savePdfs() {
+    if (saving || !token() || !local()) return; saving = true;
+    try {
+      const h = await helper('/health').catch(() => null); if (!h || !h.payPdfSave) return; // helper older than p558
+      let done = {}; try { done = JSON.parse(localStorage.getItem(SAVED_KEY) || '{}') || {}; } catch (_) {}
+      const todo = []; const seen = new Set();
+      for (const p of payments()) { const f = payFile(p); if (!f || !p.file || done[f] || seen.has(f)) continue; seen.add(f); todo.push(p); }
+      for (const p of todo) {
+        try {
+          const bytes = await pdfBytes(p); const f = payFile(p);
+          const res = await fetch(HELPER + '/save-pay?name=' + encodeURIComponent(f), { method: 'POST', headers: { 'X-IBA-Token': token(), 'Content-Type': 'application/pdf' }, body: bytes });
+          const j = await res.json().catch(() => ({})); if (!res.ok || !j.ok) { console.warn('Payments: PDF not saved', f, j.error || res.status); continue; }
+          done[f] = 1; try { localStorage.setItem(SAVED_KEY, JSON.stringify(done)); } catch (_) {}
+        } catch (e) { console.warn('Payments: PDF not saved', p.pdf, e && e.message); }
+      }
+    } finally { saving = false; }
   }
   // p375: read new emails by itself on Irwin's PC (helper key present): shortly after the page opens, then every 30 min
   async function auto() {
     if (!token() || building) { if (!token()) canSee(); return; }
-    try { const before = index.at; await build(); if (index.at !== before) window.dispatchEvent(new CustomEvent('iba-pay-email')); publish(); } catch (_) {}
+    try { const before = index.at; await build(); if (index.at !== before) window.dispatchEvent(new CustomEvent('iba-pay-email')); publish(); setTimeout(savePdfs, 5000); } catch (_) {}
   }
   setTimeout(auto, 20000); setInterval(auto, 30 * 60000);
   function forPo(po) { po = String(po || ''); return payments().filter((p) => p.po === po); }
@@ -368,10 +373,11 @@
       if (b.hasAttribute('data-wa')) { window.open('https://wa.me/?text=' + encodeURIComponent(waText(p)), '_blank', 'noopener'); return; }
       if (b.hasAttribute('data-pv')) {
         pv.hidden = false; dlg.classList.add('has-pv');
-        preview(p, pv, p.pdf); // p377: shared list -> OneDrive Email PDF
+        preview(p, pv, p.pdf); // p558: other PCs -> normal SharePoint link of DC Files\Email PDF
         return;
       }
       if (b.hasAttribute('data-save')) {
+        if (!(p.file && token())) { openPayLink(p); return; } // p558: other PCs: SharePoint link
         b.disabled = true;
         try { const bytes = await payPdf(p); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); a.download = saveName(p); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
         catch (err) { st.textContent = err.message; } finally { b.disabled = false; }
@@ -396,6 +402,6 @@
   .iba-pay-st[data-st="Matched"]{background:#0f3a26;color:#6ff0b0}
   .iba-pay-st[data-st="Not matched"],.iba-pay-st[data-st="No PO"],.iba-pay-st[data-st="PO not in invoices"]{background:#3a1616;color:#ff9b9b}`;
   const style = document.createElement('style'); style.id = 'iba-pay-css'; style.textContent = CSS; document.head.appendChild(style);
-  window.ibaPayEmail = { open, build, forPo, forInvoice, label, preview, waText, count: (po) => forPo(po).length, payments, canSee, publish, local, ready: () => local() || !!(shared && shared.list) };
-  try { window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'pay_email', name: 'Payments (cheque / bank proof)', group: 'IBA Information', desc: 'Who sees the green Paid line (cheque / bank transfer, date, amount) on invoices in IBA Information and IRIS, and the PAY PDF button (shows the receipt in the same preview pane, read from the saved email in OneDrive DC Files\\Email with their Microsoft sign-in; share that folder with them, View only). The list comes from the payment emails read on Irwin\'s PC.', built: 'Super Admin only' }]); } catch (_) {}
+  window.ibaPayEmail = { open, build, url: payUrl, savePdfs, forPo, forInvoice, label, preview, waText, count: (po) => forPo(po).length, payments, canSee, publish, local, ready: () => local() || !!(shared && shared.list) };
+  try { window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'pay_email', name: 'Payments (cheque / bank proof)', group: 'IBA Information', desc: 'Who sees the green Paid line (cheque / bank transfer, date, amount) on invoices in IBA Information and IRIS, and the PAY PDF button (opens the receipt by its normal SharePoint link in DC Files\\Email PDF, new tab, their own IBA sign-in; share that folder with them, View only). The list comes from the payment emails read on Irwin\'s PC.', built: 'Super Admin only' }]); } catch (_) {}
 })();

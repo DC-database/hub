@@ -1,3 +1,11 @@
+18.0.0 patch 558 - 15-Dec-2026
+1. PAY PDF (martin): no more Microsoft 365 app sign-in (IBAchat needs admin approval). The receipt opens like INV / SRV: its normal SharePoint link (DC Files > Email PDF) in a new tab with your own IBA sign-in. Irwin's PC still shows it in the preview pane through the helper.
+2. Irwin's PC saves every cheque / bank receipt from the Accounts emails as its own PDF in DC Files\Email PDF (print helper p558, restart the helper once). Existing files are never overwritten.
+3. Phone (IBA Information): a PAY button next to INV / SRV / LPO for people who see payments; it opens the same SharePoint link.
+4. LPO: the Microsoft 365 sign-in step is gone on PC too. Without the Proc - LPO folder, the LPO opens by its published SharePoint link, or the pane shows the Proc - LPO folder link.
+IRIS note: PDF folders and naming (also one line in Reception and invoice routing).
+Files: index.html, js/iba-pay-email.js, js/iba-1800-pdfpanel.js, js/iba-phone-next.js, js/iba-iris-brain.js, PATCH.txt. Helper: iba-print-helper.ps1 (p558, on Irwin's PC).
+
 18.0.0 patch 557 - 15-Dec-2026
 1. AI Office toilets (martin): each WC in the loft Toilets now has a front panel with a closed door (handle and a green vacant sign).
 2. Build office: the IBA Information pod can be picked, moved, turned or removed like other furniture. Its name label and the IBA Information camera view follow it.

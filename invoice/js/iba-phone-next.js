@@ -812,7 +812,7 @@ function vSearch() {
         const sr = isSuper() && it.with && !/^accounts$/i.test(it.with) && !done;
         return `<div class="tk"><div class="h"><b><span class="ser">${serial(it._n)}</span>${esc(it.invoice_no || 'New entry')}</b><span class="tag${done ? ' t' : ' u'}">${esc(it.status || '')}</span></div>
           <p>${esc([it.value ? 'QAR ' + it.value : '', it.since || it.entered || '', it.with ? 'with ' + it.with : ''].filter(Boolean).join(' · '))}</p>
-          <div class="docs"><button type="button" data-doc="INV" data-i="${i}"${it.pdf || it.invName ? '' : ' disabled'}>INV</button><button type="button" data-doc="SRV" data-i="${i}"${it.srv || it.srvName ? '' : ' disabled'}>SRV</button><button type="button" data-lpo="${esc(p.po)}">LPO</button>${sr ? `<button type="button" class="rm" data-remind="${i}">Remind</button>` : ''}</div></div>`;
+          <div class="docs"><button type="button" data-doc="INV" data-i="${i}"${it.pdf || it.invName ? '' : ' disabled'}>INV</button><button type="button" data-doc="SRV" data-i="${i}"${it.srv || it.srvName ? '' : ' disabled'}>SRV</button><button type="button" data-lpo="${esc(p.po)}">LPO</button>${payBtns(p, it, i)}${sr ? `<button type="button" class="rm" data-remind="${i}">Remind</button>` : ''}</div></div>`;
       }).join('') || '<div class="empty">Nothing here.</div>'}`;
   }
   if (st.fold) {
@@ -1200,6 +1200,9 @@ function poItems(p) {
   all.forEach((x, n) => { x.it._n = n + 1; });
   return all.reverse().map((x) => x.it).filter((it) => !st.fold || deptOf(it) === st.fold);
 }
+// p558 (martin): PAY receipt on the phone = its normal SharePoint link (DC Files\Email PDF), like INV / SRV / LPO
+function paysOf(p, it) { const P = window.ibaPayEmail; if (!P || !P.canSee?.() || !P.url || !it.key) return []; try { return P.forInvoice({ po: p.po, key: it.key }).filter((x) => x.pdf); } catch (_) { return []; } }
+function payBtns(p, it, i) { return paysOf(p, it).map((x, k, all) => `<button type="button" data-paypdf="${i}:${k}" title="${esc(window.ibaPayEmail.label(x))}">PAY${all.length > 1 ? ' ' + (k + 1) : ''}</button>`).join(''); }
 const serial = (n) => 'INV-' + String(n || 0).padStart(2, '0');
 async function remind(i) {
   const p = trackPos()[st.po], it = p && poItems(p)[i];
@@ -1292,6 +1295,7 @@ function onClick(e) {
     return toast('No ' + d.doc + ' PDF for this invoice yet.');
   }
   if (d.lpo) return openLpo(d.lpo);
+  if (d.paypdf) { const [i, k] = d.paypdf.split(':').map(Number); const p = trackPos()[st.po], it = p && poItems(p)[i], x = it && paysOf(p, it)[k]; return x ? openUrl(window.ibaPayEmail.url(x)) : toast('No PAY PDF for this invoice yet.'); }
   if (d.remind !== undefined) return remind(Number(d.remind));
   if (d.yes) { try { window.ibaAsks.answer(d.yes, 'yes'); } catch (_) {} toast('The sender sees you are on it'); setTimeout(paint, 600); return; }
   if (d.later) { toast('Kept in your tasks'); return; }
@@ -1343,6 +1347,7 @@ function leave() {
   document.body.classList.remove('iba-phx');
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && st.on) { loadInv(false); loadStk(false); } });
+window.addEventListener('iba-pay-email', () => { if (st.on && st.po != null) paint(); }); // p558: PAY buttons once the shared payments list arrives
 window.addEventListener('iba-reply-sent', (e) => { const d = (e && e.detail) || {}; st.qs = st.qs.filter((t) => !(String(t.originalPO) === String(d.po) && String(t.originalKey) === String(d.key))); if (st.on) paint(); });
 
 // ---------------------------------------------------------------- Settings › Phone view (Super Admin, PC)

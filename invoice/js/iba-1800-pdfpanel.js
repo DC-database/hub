@@ -490,11 +490,6 @@ async function supportsLegacySrv() {
 }
 function ibaDdMmmYy(t) { const d = new Date(t); if (isNaN(d)) return ''; return String(d.getDate()).padStart(2, '0') + '-' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()] + '-' + String(d.getFullYear()).slice(-2); }
 window.ibaDdMmmYy = window.ibaDdMmmYy || ibaDdMmmYy;
-async function lpoFrom365(po) {
-  const M = window.ibaM365; const all = await M.searchIn(LPO_BASE, po);
-  return all.filter((x) => /\.pdf$/i.test(x.name) && (String(x.name).match(/(\d{5,6})\s*-/) || [])[1] === po)
-    .map((x) => ({ label: x.name, url: x.webUrl || '', read: () => M.download(x), when: async () => Date.parse(x.lastModifiedDateTime || '') || 0 }));
-}
 async function openLpoTab(po) {
   const tab = window.open('about:blank', '_blank');
   if (!tab) throw new Error('Allow pop-ups for IBA to open the LPO PDF.');
@@ -503,8 +498,12 @@ async function openLpoTab(po) {
     tab.document.title = 'LPO · PO ' + po;
     tab.document.body.textContent = 'Opening LPO PDF…';
     let matches = await window.ibaFindLpo?.officeMatches(po, false);
-    if (!matches?.length && window.ibaM365?.has()) matches = await lpoFrom365(po);
-    if (matches == null) throw new Error('IBA has no authorized LPO file lookup in this browser.');
+    if (!matches?.length) { // p558: no Proc - LPO folder here: the file's normal SharePoint link (own IBA sign-in), never the Microsoft 365 app
+      const links = window.ibaFindLpo?.phoneLinks ? await window.ibaFindLpo.phoneLinks(po).catch(() => null) : null;
+      if (links && links.length === 1) { if (!tab.closed) tab.location.replace(links[0].url); return; }
+      if (links && links.length > 1) throw new Error('Several LPO PDFs match PO ' + po + '. Use Find LPO on desktop to select the correct file.');
+    }
+    if (matches == null) throw new Error('No LPO file name for PO ' + po + ' yet (the list comes from the office PC).');
     if (matches.length > 1) throw new Error('Several LPO PDFs match PO ' + po + '. Use Find LPO on desktop to select the correct file.');
     if (!matches.length) throw new Error('No LPO PDF found for PO ' + po + '.');
     if (tab.closed) return;
@@ -557,12 +556,8 @@ async function openOfficeLpo(o) {
           addButton('Pick Proc - LPO folder', () => find(true)); return;
         }
       }
-      if (!matches && !pick && window.ibaM365) { // p268: no Proc - LPO folder on this PC: look in SharePoint
-        if (!window.ibaM365.has()) { msg('No LPO file name for PO ' + esc(po) + ' yet (the list comes from the office PC).'); addSharedFolderLink(); addButton('Pick Proc - LPO folder', () => find(true)); return; }
-        msg('Looking for the LPO in Microsoft 365…');
-        try { matches = await lpoFrom365(po); }
-        catch (e) { if (cur !== me) return; if (e.code === 'signin') { askM365(me, e.message); return; } throw e; }
-        if (cur !== me) return;
+      if (!matches && !pick) { // p558 (martin): LPO never uses the Microsoft 365 app sign-in (needs admin approval): folder link only
+        msg('No LPO file name for PO ' + esc(po) + ' yet (the list comes from the office PC).'); addSharedFolderLink(); addButton('Pick Proc - LPO folder', () => find(true)); return;
       }
       if (matches && matches.length === 1) return show(matches[0]);
       msg(!matches ? 'Allow the Proc - LPO folder to view this purchase order.' :
