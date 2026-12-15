@@ -44,6 +44,11 @@
       { id: 'hr-new', name: '+ HR transfer request', sel: '#iba-app-shell [data-iba-hrreq]' },
       { id: 'hr-list', name: 'HR requests', sel: '#iba-app-shell [data-iba-hrlist]' },
       { id: 'hr-schedule', name: 'Schedule (month chart)', sel: '#iba-app-shell [data-iba-hrsched]' }] },
+    { id: 'brief', where: 'brief', name: 'Brief sections', data: '', pages: [
+      { id: 'brief-invoice', name: 'My invoice and WorkDesk tasks' },
+      { id: 'brief-company', name: 'Company invoices: In Process and approvals (Admins)' },
+      { id: 'brief-material', name: 'Material transfers and Active Job' }
+    ], fixed: 'Brief permissions are separate from search and pages. Each section also needs its matching main-system data access.' },
     { id: 'off', where: 'office', name: 'AI Office', data: '', pages: [
       { id: 'office', name: 'Enter the AI Office (PC)' },
       // p536 (martin): IBA Information searches only what is ticked here
@@ -210,6 +215,7 @@
     var orig = window.ibaOpenShellPage;
     if (typeof orig !== 'function' || orig.__ibaPa) return !!(orig && orig.__ibaPa);
     var w = function (page) {
+      if (page === 'dashboard' && user() && !isSuper() && can('hr-new') === true) return orig.call(this, 'hr-home');
       if (user() && !shellOk(page)) {
         var alt = firstOpen();
         if (alt && alt !== page) return orig.apply(this, [alt].concat(Array.prototype.slice.call(arguments, 1)));
@@ -305,7 +311,8 @@
         : e.from === 'position' ? '<div class="iba-pa-note">Uses the pages of the position. Change a tick to give this person his own pages.</div>'
         : '<div class="iba-pa-note">Own pages. Only what is ticked shows and is downloaded.</div>';
       var h = '<div class="iba-pa-tabs"><button type="button" data-pa-tab="main" class="' + (tab === 'main' ? 'on' : '') + '">Main system</button>' +
-        '<button type="button" data-pa-tab="office" class="' + (tab === 'office' ? 'on' : '') + '">AI Office</button><span></span>' +
+        '<button type="button" data-pa-tab="office" class="' + (tab === 'office' ? 'on' : '') + '">AI Office</button>' +
+        '<button type="button" data-pa-tab="brief" class="' + (tab === 'brief' ? 'on' : '') + '">Brief</button><span></span>' +
         (e.from === 'own' ? '<button type="button" class="iba-pa-reset" data-pa-reset>' + (cur.t === 'pos' ? 'Back to as before' : 'Back to position') + '</button>' : '') + '</div>' + note;
       APPS.forEach(function (a) {
         if (a.where !== tab) return;
@@ -320,7 +327,7 @@
     function drawSide() {
       if (!cur) { Sd.innerHTML = ''; return; }
       var e = effective(), on = function (aid) { return APP[aid].pages.some(function (p) { return e.p[p.id]; }); };
-      var menu = APPS.filter(function (a) { return on(a.id); }).map(function (a) { return '<li><b>' + esc(a.name) + '</b>: ' + a.pages.filter(function (p) { return e.p[p.id]; }).map(function (p) { return esc(p.name); }).join(', ') + '</li>'; }).join('') || '<li>Nothing</li>';
+      var menu = APPS.filter(function (a) { return a.id !== 'brief' && on(a.id); }).map(function (a) { return '<li><b>' + esc(a.name) + '</b>: ' + a.pages.filter(function (p) { return e.p[p.id]; }).map(function (p) { return esc(p.name); }).join(', ') + '</li>'; }).join('') || '<li>Nothing</li>';
       var inv = on('wd') || on('im'), mat = on('inv');
       var dl = [['Jobs and invoices', inv ? 'yes' : 'never'], ['Material (Inventory)', mat ? 'yes' : 'never'], ['HR requests', on('hr') ? 'yes' : 'only waiting for him']];
       Sd.innerHTML = '<div class="iba-pa-t">What ' + esc(label()) + ' gets</div>' +

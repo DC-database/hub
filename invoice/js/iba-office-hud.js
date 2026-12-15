@@ -517,6 +517,10 @@ function addItems() {
   // p524 (martin): HR staff make Manpower Transfer Requests from the AI Office
   if (safe(() => !!(window.ibaHr && window.ibaHr.ready() && window.ibaHr.canEnter()), false)) out.push(['hr', 'HR transfer request', 'fa-people-arrows']);
   if (pa('im-invoice-entry') !== false && safe(() => !!A()?.invoiceTasksOk?.(), false) && A()?.newEntry) out.push(['ie', 'Invoice entry (Invoice Management)', 'fa-file-circle-plus']);
+  if (safe(() => window.ibaHr?.isHrStaff(), false)) {
+    const order = ['hr', 'job', 'dir', 'del', 'req', 'inv', 'ie'];
+    out.sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
+  }
   return out;
 }
 function deliveryOk() {
@@ -601,15 +605,20 @@ const AW_CSS = `
 #iba-addwin .aw-pane i{font-size:30px;color:#3FB8C8;margin-bottom:10px;display:block}
 /* the real form, docked in the right pane (rect in --aw-x/y/w/h) */
 @layer iba-ui{
+body.iba-aw-dock #standard-job-modal{--aw-form-width:800px}
+body.iba-aw-dock #standard-job-modal.iba-ni-on{--aw-form-width:980px}
+body.iba-aw-dock #transfer-job-modal{--aw-form-width:1040px}
+body.iba-aw-dock #iba-dir-dim{--aw-form-width:660px}
+body.iba-aw-dock #iba-hr-dim{--aw-form-width:760px}
 html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) #standard-job-modal#standard-job-modal,
-html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) #transfer-job-modal#transfer-job-modal{position:fixed!important;inset:auto!important;left:var(--aw-x)!important;top:var(--aw-y)!important;width:var(--aw-w)!important;height:var(--aw-h)!important;padding:0!important;margin:0!important;background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;display:flex;align-items:stretch!important;justify-content:stretch!important;z-index:2147480700!important;overflow:hidden!important}
+html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) #transfer-job-modal#transfer-job-modal{position:fixed!important;inset:auto!important;left:var(--aw-x)!important;top:var(--aw-y)!important;width:var(--aw-w)!important;height:var(--aw-h)!important;padding:0!important;margin:0!important;background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;display:flex;align-items:flex-start!important;justify-content:center!important;z-index:2147480700!important;overflow:hidden!important}
 html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) #standard-job-modal#standard-job-modal.hidden,
 html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) #transfer-job-modal#transfer-job-modal.hidden{display:none!important}
-html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) :is(#standard-job-modal,#transfer-job-modal)>.modal-container{width:100%!important;max-width:100%!important;height:100%!important;max-height:100%!important;margin:0!important;border-radius:0 0 20px 0!important;border:0!important;box-shadow:none!important;background:transparent!important;background-image:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;transform:none!important;overflow:auto!important}
-html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) :is(#iba-dir-dim,#iba-hr-dim){position:fixed!important;inset:auto!important;left:var(--aw-x)!important;top:var(--aw-y)!important;width:var(--aw-w)!important;height:var(--aw-h)!important;padding:0!important;background:transparent!important;z-index:2147480700!important;align-items:stretch!important;justify-content:stretch!important}
+html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) :is(#standard-job-modal,#transfer-job-modal)>.modal-container{box-sizing:border-box!important;width:min(100%,var(--aw-form-width))!important;max-width:100%!important;min-height:0!important;height:auto!important;max-height:100%!important;margin:0!important;border-radius:16px!important;border:0!important;box-shadow:none!important;background:transparent!important;background-image:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;transform:none!important;overflow:auto!important}
+html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) :is(#iba-dir-dim,#iba-hr-dim){position:fixed!important;inset:auto!important;left:var(--aw-x)!important;top:var(--aw-y)!important;width:var(--aw-w)!important;height:var(--aw-h)!important;padding:0!important;background:transparent!important;z-index:2147480700!important;align-items:flex-start!important;justify-content:center!important;overflow:hidden!important}
 html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) :is(#iba-dir-dim,#iba-hr-dim)[hidden]{display:none!important}
-html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) :is(.iba-dir-win,.iba-hr-win){width:100%!important;max-width:100%!important;height:100%!important;max-height:100%!important;border-radius:0 0 20px 0!important;border:0!important;box-shadow:none!important;background:transparent!important;background-image:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;animation:none!important}
-html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) #iba-ig-host#iba-ig-host{inset:auto!important;left:var(--aw-x)!important;top:var(--aw-y)!important;width:var(--aw-w)!important;height:var(--aw-h)!important;transform:translateZ(0)!important;z-index:2147480700!important}
+html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) :is(#iba-dir-dim,#iba-hr-dim) > :is(.iba-dir-win,.iba-hr-win){box-sizing:border-box!important;width:min(100%,var(--aw-form-width))!important;max-width:100%!important;min-height:0!important;height:auto!important;max-height:100%!important;margin:0!important;overflow:auto!important;border-radius:16px!important;border:0!important;box-shadow:none!important;background:transparent!important;background-image:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;animation:none!important}
+html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) #iba-ig-host#iba-ig-host{--iba-ig-preview-height:var(--aw-h);--iba-ig-preview-scrim:transparent;--iba-ig-preview-padding:0px;--iba-ig-preview-align:flex-start;inset:auto!important;left:var(--aw-x)!important;top:var(--aw-y)!important;width:var(--aw-w)!important;height:var(--aw-h)!important;transform:translateZ(0)!important;z-index:2147480700!important}
 }`;
 let aw = null, awCur = '', awSub = 'Transfer', awTick = 0;
 function addWinOk() { return !!document.body && innerWidth >= 900; }
@@ -627,7 +636,11 @@ function awCloseForm() {
 function awPlace() {
   if (!aw) return;
   const r = aw.querySelector('.aw-pane').getBoundingClientRect(), b = document.body.style;
-  b.setProperty('--aw-x', r.left + 'px'); b.setProperty('--aw-y', r.top + 'px'); b.setProperty('--aw-w', r.width + 'px'); b.setProperty('--aw-h', r.height + 'px');
+  const inset = 16;
+  b.setProperty('--aw-x', (r.left + inset) + 'px');
+  b.setProperty('--aw-y', (r.top + inset) + 'px');
+  b.setProperty('--aw-w', Math.max(0, r.width - 2 * inset) + 'px');
+  b.setProperty('--aw-h', Math.max(0, r.height - 2 * inset) + 'px');
 }
 function awPaint() {
   const items = addItems(); let g = '';

@@ -394,6 +394,14 @@ function printForm(x) {
 const CSS = `
 #iba-hr-dim{position:fixed;inset:0;z-index:2147481500;background:rgba(4,10,16,.55);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
 #iba-hr-dim[hidden]{display:none}
+#iba-hr-home .iba-hr-home-grid{display:grid;grid-template-columns:minmax(170px,220px) minmax(0,1fr);gap:16px;padding:16px;align-items:start}
+#iba-hr-home nav{display:flex;flex-direction:column;gap:8px}
+#iba-hr-home [data-iba-hr-preview]{min-width:0}
+#iba-hr-home #iba-hr-dim{position:static;display:block;z-index:auto;padding:0;background:none}
+#iba-hr-home #iba-hr-dim[hidden]{display:none}
+#iba-hr-home #iba-hr-dim>.iba-hr-win{width:min(760px,100%);height:auto;max-height:min(760px,70vh);margin-inline:auto}
+#iba-hr-home #iba-hr-dim>.iba-hr-win.wide{width:min(1180px,100%);height:auto;max-height:min(760px,70vh)}
+@media(max-width:740px){#iba-hr-home .iba-hr-home-grid{grid-template-columns:minmax(0,1fr)}#iba-hr-home nav{flex-direction:row;flex-wrap:wrap}}
 #iba-hr-dim *{box-sizing:border-box}
 .iba-hr-win{width:min(760px,100%);max-height:calc(100vh - 40px);overflow:auto;background:rgba(32,38,44,.97);border:1px solid rgba(255,255,255,.12);border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.45);padding:20px 22px;color:#E9EEF1;font:14px/1.45 Inter,"Segoe UI",Arial,sans-serif;animation:ibaHrIn .2s ease-out}
 .iba-hr-win.wide{width:min(1180px,100%);height:min(720px,calc(100vh - 40px));display:flex;flex-direction:column;overflow:hidden}
@@ -521,14 +529,19 @@ function openWin(html, wide) {
     dim = document.createElement('div'); dim.id = 'iba-hr-dim'; dim.hidden = true;
     dim.addEventListener('mousedown', (e) => { if (e.target === dim) closeWin(); });
     dim.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeWin(); });
-    document.body.appendChild(dim);
   }
-  dim.innerHTML = '<div class="iba-hr-win' + (wide ? ' wide' : '') + '" role="dialog" aria-modal="true">' + html + '</div>';
+  const preview = document.body.classList.contains('iba-office-on') ? null :
+    document.querySelector('#iba-hr-home:not(.hidden) [data-iba-hr-preview]');
+  const host = preview || document.body;
+  if (dim.parentElement !== host) host.appendChild(dim);
+  dim.innerHTML = '<div class="iba-hr-win' + (wide ? ' wide' : '') +
+    (preview ? '">' : '" role="dialog" aria-modal="true">') + html + '</div>';
   dim.hidden = false;
   const x = dim.querySelector('.iba-hr-x'); if (x) x.onclick = closeWin;
   return dim.firstChild;
 }
 function closeWin() { if (dim) { dim.hidden = true; dim.innerHTML = ''; } }
+function closePreview() { if (dim?.parentElement?.hasAttribute('data-iba-hr-preview')) closeWin(); }
 
 // ---------------------------------------------------------------- entry window
 // p525: tasks HR wrote before, offered again (this browser) so a repeated task is one tap
@@ -881,15 +894,24 @@ function paintTab() {
   if (nb && /No Tasks/i.test(nb.textContent)) nb.style.display = 'none';
 }
 
-// ---------------------------------------------------------------- side menu: own "HR" group (p530, Page access), HR lands in the AI Office
+// ---------------------------------------------------------------- side menu: HR first for HR staff
 function fixMenu() {
   const list = document.querySelector('#iba-app-shell .iba-nav-list');
   if (!list) return;
   // p524 put "+ HR transfer" inside WorkDesk: it moves to the HR group
   list.querySelectorAll('.iba-nav-sub [data-iba-hrreq]').forEach((b) => { if (!b.closest('[data-iba-hr-group]')) (b.closest('li') || b).remove(); });
+  const hrFirst = isHrStaff();
+  const invoice = list.querySelector('[data-iba-newinv]')?.closest('li');
+  const requisition = list.querySelector('[data-iba-newreq]')?.closest('li');
+  if (invoice && requisition && invoice.parentElement === requisition.parentElement) {
+    const first = hrFirst ? requisition : invoice;
+    const second = hrFirst ? invoice : requisition;
+    if (first.nextElementSibling !== second) first.after(second);
+  }
   let g = list.querySelector(':scope > [data-iba-hr-group]');
   const show = canEnter() || canList() || canSchedule();
   if (!show) { if (g) g.remove(); return; }
+  style();
   if (!g) {
     g = document.createElement('li');
     g.className = 'iba-nav-group';
@@ -897,6 +919,8 @@ function fixMenu() {
     g.innerHTML = '<button class="iba-nav-btn" data-iba-group-toggle data-iba-sys="hr" type="button">HR</button><ul class="iba-nav-sub"></ul>';
     list.appendChild(g);
   }
+  if (hrFirst && list.firstElementChild !== g) list.prepend(g);
+  if (!hrFirst && list.lastElementChild !== g) list.append(g);
   const ul = g.querySelector('.iba-nav-sub');
   const want = (canEnter() ? '<li><button type="button" class="iba-direct-nav" data-iba-hrreq title="New manpower transfer request">+ HR transfer request</button></li>' : '') +
     (canEnter() || canList() ? '<li><button type="button" data-iba-hrlist title="Manpower transfers">HR requests</button></li>' : '') +
@@ -904,14 +928,20 @@ function fixMenu() {
   if (ul.dataset.k !== want) { ul.innerHTML = want; ul.dataset.k = want; }
 }
 document.addEventListener('click', (e) => {
-  const n = e.target && e.target.closest && e.target.closest('[data-iba-hrreq]');
-  if (n) { e.preventDefault(); e.stopPropagation(); if (canEnter()) openEntry(); return; }
-  const sc = e.target && e.target.closest && e.target.closest('[data-iba-hrsched]');
-  if (sc) { e.preventDefault(); e.stopPropagation(); openSchedule(); return; }
-  const t = e.target && e.target.closest && e.target.closest('[data-iba-hrlist]');
-  if (!t) return;
+  const button = e.target?.closest?.('[data-iba-hrreq],[data-iba-hrsched],[data-iba-hrlist]');
+  if (!button) return;
   e.preventDefault(); e.stopPropagation();
-  openList();
+  const entry = button.hasAttribute('data-iba-hrreq');
+  const schedule = button.hasAttribute('data-iba-hrsched');
+  if (entry ? !canEnter() : schedule ? !canSchedule() : !canList()) return;
+  const open = entry ? openEntry : schedule ? openSchedule : openList;
+  if (document.body.classList.contains('iba-office-on') || button.closest('#iba-hr-home')) {
+    void open();
+  } else if (typeof window.ibaOpenShellPage === 'function') {
+    void Promise.resolve(window.ibaOpenShellPage('hr-home')).then(() => open());
+  } else {
+    void open();
+  }
 }, true);
 function boot() {
   window.addEventListener('iba:skill-access', () => { fixMenu(); refreshCount(true); });
@@ -923,7 +953,7 @@ function boot() {
 }
 
 window.ibaHr = { VERSION, CFG, STEPS, ready, canEnter, canList, canSchedule, isHrStaff, loadQueue, loadMine, create, sign, reject, closeRejected, remove,
-  openEntry, openList, openSchedule, printForm, formHtml, refreshCount, statusLine, stepOf, day, daysBetween,
+  openEntry, openList, openSchedule, closePreview, printForm, formHtml, refreshCount, statusLine, stepOf, day, daysBetween,
   count: () => counts.wait + counts.hr, counts: () => ({ wait: counts.wait, hr: counts.hr }) };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();
 })();

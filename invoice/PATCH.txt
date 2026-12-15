@@ -1,3 +1,10 @@
+18.0.0 patch 547 - 15-Dec-2026
+1. AI Office green +: form previews keep a width suited to each form and grow only as tall as their contents. Taller forms scroll inside the right pane.
+2. The main system opens HR Requests, Schedule and New Transfer in the HR preview pane beside the HR actions.
+3. HR staff land on HR Home even with invoice access. HR is first in their menus, with New Invoice after New Requisition.
+4. Page access has a Brief tab for personal invoice tasks, company invoice activity, and material transfers. The HR main-system assistant handles HR requests, Schedule and new HR transfers.
+Files: index.html, js/iba-office-hud.js, js/iba-office-boot.js, js/iba-1705-invguide.js, js/iba-shell.js, js/iba-hr.js, js/iba-page-access.js, js/iba-assistant.js, PATCH.txt.
+
 18.0.0 patch 546 - 15-Dec-2026
 1. HR signs in to the main system first. HR-only accounts get an HR home with their allowed actions. Closing AI Office returns to the signed-in main system.
 2. In the Loft HR room, staff take the HR 1–3 desk chairs and the manager or head takes the HR Manager desk. Visitor chairs are available for manual use.

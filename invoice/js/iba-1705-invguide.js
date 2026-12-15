@@ -895,7 +895,7 @@
   --teal: #7FE3D6; --gold: #FCD34D; --bad: var(--ui-red, #EF8A7A); --ok-ink: #05211F; --now-ink: #2A1E00; --input: rgba(255,255,255,.05);
   --f-ui: var(--iba-ig-font, "Segoe UI", system-ui, Arial, sans-serif); --f-no: "JetBrains Mono", Consolas, ui-monospace, monospace;
   color: var(--text); font: 500 14px/1.45 var(--f-ui); }
-.win { width: min(980px, 100%); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); display: flex; flex-direction: column; overflow: hidden; background: linear-gradient(180deg, #17324C 0%, #0F2235 100%); background-color: #12283D; border: 1px solid rgba(255,255,255,.12); border-radius: var(--ui-radius-l, 16px); box-shadow: 0 28px 70px rgba(0,0,0,.5); position: relative; }
+.win { width: min(980px, 100%); max-height: calc(100vh - 24px); max-height: var(--iba-ig-preview-height, calc(100dvh - 24px)); display: flex; flex-direction: column; overflow: hidden; background: linear-gradient(180deg, #17324C 0%, #0F2235 100%); background-color: #12283D; border: 1px solid rgba(255,255,255,.12); border-radius: var(--ui-radius-l, 16px); box-shadow: 0 28px 70px rgba(0,0,0,.5); position: relative; }
 .head { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 18px 10px; margin-bottom: 10px; border-bottom: 1px solid var(--line-soft); }
 .mid { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .kick { flex: none; }
@@ -1026,7 +1026,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 @media (max-width: 460px) { .row2 { grid-template-columns: 1fr; } }
 /* 17.0.5 patch 145: same glass and buttons as the app's own pop-ups (ESN / assistant family);
    delivery details as a clean list, not boxes */
-.ov { background: rgba(4,12,22,.36); }
+.ov { background: var(--iba-ig-preview-scrim, rgba(4,12,22,.36)); }
+:host { --iba-ig-default-padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 12px max(12px, env(safe-area-inset-left, 0px)); }
+.ov { align-items: var(--iba-ig-preview-align, center); padding: var(--iba-ig-preview-padding, var(--iba-ig-default-padding)); }
 .win { background: linear-gradient(160deg, rgba(20,44,68,.66), rgba(8,18,30,.78)); background-color: transparent; backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); border: 1px solid rgba(127,227,214,.38); border-radius: 18px; box-shadow: 0 28px 70px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08); color: #F3EAD3; }
 .head { background: rgba(8,18,30,.22); border-bottom: 1px solid rgba(227,201,138,.22); padding-top: 12px; }
 .st { background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.12); }

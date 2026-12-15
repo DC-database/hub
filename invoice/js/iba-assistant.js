@@ -634,7 +634,7 @@
             '</style></head><body>' +
             '<div class="tools"><button onclick="window.print()">Print / Save as PDF</button><button onclick="window.close()">Close</button></div>' +
             '<div class="bar-top"><h1>IBA daily brief<small>' + esc(myName()) + '</small></h1><div class="meta">' + esc(when) + '<br>Checklist: tick each item when done</div></div>' +
-            '<div class="kpis">' + kpi(r.active_task || 0, 'Active Task') + kpi(r.active_job || 0, 'Active Job') + kpi(r.new_today || 0, 'New today') + kpi(rems.length, 'Reminders') +
+            '<div class="kpis">' + (r.active_task === undefined ? '' : kpi(r.active_task, 'Active Task')) + (r.active_job === undefined ? '' : kpi(r.active_job, 'Active Job')) + kpi(r.new_today || 0, 'New today') + kpi(rems.length, 'Reminders') +
                 kpi(r.po_closeout ? r.po_closeout.ready_to_close : '—', 'Ready to close') + '</div>' +
             '<div class="charts"><div class="chartbox"><h3>Tasks by status</h3>' + (stRows.length ? barsSvg(stRows, 330) : '<p>Nothing waiting.</p>') + '</div>' +
                 '<div class="chartbox"><h3>How long items have waited</h3>' + barsSvg(ageRows, 330) + '</div></div>' +
@@ -854,12 +854,32 @@
         return (w && w.running) ? w : null;
     }
     const NOT_READY = 'Your task list is still loading after sign-in. Please try again in a moment.';
+    function hrMainBot() {
+        return !document.body.classList.contains('iba-office-on') &&
+            (window.ibaPageAccess?.can('hr-new') === true && !isSuper() || !!window.ibaHr?.isHrStaff?.());
+    }
+    function briefAccess() {
+        const pa = window.ibaPageAccess;
+        const hr = !!window.ibaHr?.isHrStaff?.() || (!isSuper() && pa?.can('hr-new') === true);
+        const allowed = id => {
+            const value = pa?.can(id);
+            return value === true || (value == null && !hr);
+        };
+        const invoice = pa?.data('invoice') !== false;
+        return {
+            invoice: invoice && allowed('brief-invoice'),
+            company: invoice && isAdminUser() && allowed('brief-company'),
+            material: pa?.data('material') !== false && allowed('brief-material')
+        };
+    }
     async function toolBrief() {
-        const w = await waitingReady();
-        if (!w) return { result: { error: NOT_READY } };
-        const lists = briefLists(w);
-        const tasks = lists.tasks.sort(oldestFirst);
-        const jobs = lists.jobs.sort(oldestFirst);
+        const sections = briefAccess();
+        const w = sections.invoice ? await waitingReady() : waiting();
+        if (sections.invoice && !w) return { result: { error: NOT_READY } };
+        const live = w || { counts: {}, tasks: [], jobs: [] };
+        const lists = briefLists(live);
+        const tasks = sections.invoice ? lists.tasks.sort(oldestFirst) : [];
+        const jobs = sections.material ? lists.jobs.sort(oldestFirst) : [];
         const byStatus = {};
         tasks.forEach((t) => { const k = t.status || 'Other'; byStatus[k] = (byStatus[k] || 0) + 1; });
         // 15.0.0 patch 11: PO Close Out (Super Admin) no longer holds the brief
@@ -872,22 +892,22 @@
         }
         // 15.0.0 patch 44: invoices sent for approval (CEO / COO / any approver), for Admins
         let approvals = null;
-        if (isAdminUser() && !onPhone()) {
+        if (sections.company && !onPhone()) {
             try { approvals = await withTimeout(sentForApproval(), 15000, 'Approval list'); } catch (e) { approvals = { items: [], error: (e && e.message) || 'could not be read' }; }
         }
         let inProcess = null;
-        if (isAdminUser() && !onPhone()) {
+        if (sections.company && !onPhone()) {
             try { inProcess = await withTimeout(inProcessList(), 15000, 'In Process list'); } catch (e) { inProcess = { items: [], error: (e && e.message) || 'could not be read' }; }
         }
         const result = {
-            active_task: Math.max(Number(w.counts.task) || 0, tasks.length),
-            active_job: Math.max(Number(w.counts.job) || 0, jobs.length),
+            active_task: sections.invoice ? Math.max(Number(live.counts.task) || 0, tasks.length) : undefined,
+            active_job: sections.material ? Math.max(Number(live.counts.job) || 0, jobs.length) : undefined,
             new_today: tasks.concat(jobs).filter((t) => t.at && new Date(Number(t.at) || t.at).toDateString() === new Date().toDateString()).length,
             tasks_by_status: byStatus,
             oldest_tasks: tasks.slice(0, 8).map(compactTask),
             inventory_jobs: jobs.slice(0, 6).map(compactJob),
             reminders_for_you: remList.filter(remIsOpen).slice(0, 5).map((r) => ({ from: r.from, text: r.text, po: r.po || undefined, control: r.control || undefined })),
-            inventory_not_loaded: Math.max(0, (Number(w.counts.job) || 0) - jobs.length),
+            inventory_not_loaded: sections.material ? Math.max(0, (Number(live.counts.job) || 0) - jobs.length) : undefined,
             po_closeout: closeout || undefined,
             po_closeout_loading: closeoutPending || undefined,
             sent_for_approval: approvals ? approvals.items.length : undefined,
@@ -3177,6 +3197,7 @@
     };
     const SUPER_ONLY = ['find_po', 'open_po', 'fill_invoice_form', 'add_to_batch', 'recent_status_changes', 'download_invoices', 'ceo_sort'];
     async function runTool(name, args) {
+        if (hrMainBot() && name !== 'get_brief') return { result: { error: 'IRIS is limited to HR in the main system.' } };
         if (SUPER_ONLY.indexOf(name) !== -1 && !isSuper()) return { result: { error: 'This job is only for the Super Admin.' } };
         if (!phoneOk(name)) return { result: { error: PHONE_NO } };
         const fn = RUN[name];
@@ -3380,6 +3401,21 @@
     async function ask(userText, opts) {
         const text = String(userText || '').trim();
         if (!text || state.busy) return;
+        if (hrMainBot()) {
+            if (/\bbrief\b/i.test(text)) return openBrief();
+            const hr = window.ibaHr;
+            const action = /\bschedule\b/i.test(text) ? ['canSchedule', 'openSchedule'] :
+                /\b(new|create|add)\b.*\b(transfer|request)\b/i.test(text) ? ['canEnter', 'openEntry'] :
+                /\b(hr|transfer|manpower)\s+requests?\b/i.test(text) ? ['canList', 'openList'] : null;
+            if (action && hr?.[action[0]]?.()) {
+                await window.ibaOpenShellPage?.('hr-home');
+                await hr[action[1]]();
+            } else {
+                addUser(text);
+                addNote('In HR, ask for HR requests, Schedule, or a new transfer request.');
+            }
+            return;
+        }
         // 15.0.0 patch 4: a transfer number (TRF-0361, STK-, USE-, RET-) is
         // answered straight away without the AI: no key needed, no quota used.
         const trfNos = text.match(/\b(?:(?:trf|stk)[\s#:-]*\d{1,6}|(?:use|ret)[-#:]?\d{1,6})\b/gi);
@@ -3966,6 +4002,7 @@
     };
     function tplBuilt(id) { const t = SKILL_TPL[id] || {}; return t.superOnly ? 'Super Admin only' : t.adminOnly ? 'Admins + Super Admin' : id === 'site_stock' ? 'Site stock users' : 'Everyone'; }
     function tplAllowed(id) {
+        if (hrMainBot()) return id === 'brief';
         const t = SKILL_TPL[id];
         if (!t) return false;
         if (onPhone() && PHONE_TPL.indexOf(id) === -1) return false;
@@ -5747,7 +5784,7 @@
                 (daysSince(j.at) === null ? '' : '<span class="iba-aph-age">' + daysSince(j.at) + 'd</span>') + '</li>').join('') + '</ul>';
         }
         if (!tasks.length && !jobs.length) h += '<p class="iba-ai-empty"><i class="fa-solid fa-mug-hot"></i> Nothing is waiting for you.</p>';
-        if (window.ibaWatch) h += window.ibaWatch.briefHtml();
+        if (r.active_task !== undefined && window.ibaWatch) h += window.ibaWatch.briefHtml();
         h += '<p class="iba-aph-foot">Tap a task to see it. Printing is on the PC.</p></div>';
         return h;
     }
@@ -5975,7 +6012,6 @@
         briefBusy = true;
         try {
             showView('chat');
-            for (let i = 0; i < 8; i++) { const w = waiting(); if (w && w.running) break; await new Promise((r) => setTimeout(r, 1250)); }
             await runDirect('get_brief', {});
             if (look().voice) {
                 const cards = document.querySelectorAll('#iba-ai-log .iba-ai-card.is-brief');
@@ -7086,10 +7122,10 @@
                 '<span class="iba-ai-head-actions">' + (canSpeak() ? '<button type="button" class="iba-ai-mini" data-brief-say title="Read the brief aloud"><i class="fa-solid fa-volume-high"></i></button>' : '') + '<button type="button" class="iba-ai-mini" data-brief-print title="Print or save as PDF: a checklist with charts"><i class="fa-solid fa-print"></i> Print</button></span></div>' +
                 // 17.0.3 patch 14: urgent and over-7-days as tiles too (one look)
                 '<div class="iba-ai-stats is-six">' +
-                  '<div><b>' + esc(r.active_task) + '</b><span>Your tasks</span></div>' +
+                  (r.active_task === undefined ? '' : '<div><b>' + esc(r.active_task) + '</b><span>Your tasks</span></div>') +
                   '<div class="is-urg' + (nUrg ? ' is-on' : '') + '"><b>' + esc(nUrg) + '</b><span>Urgent</span></div>' +
                   '<div class="is-late' + (nLate ? ' is-on' : '') + '"><b>' + esc(nLate) + '</b><span>Over 7 days</span></div>' +
-                  '<div><b>' + esc(r.active_job) + '</b><span>Inventory</span></div>' +
+                  (r.active_job === undefined ? '' : '<div><b>' + esc(r.active_job) + '</b><span>Inventory</span></div>') +
                   '<div><b>' + esc(rems.length) + '</b><span>Reminders</span></div>' +
                   '<div><b>' + esc(r.new_today || 0) + '</b><span>New today</span></div>' +
                 '</div>';
@@ -7768,6 +7804,7 @@
     function hideBubble() { const b = $('iba-ai-bubble'); if (b) b.hidden = true; clearTimeout(bubbleTimer); }
 
     function briefOnce() {
+        if (hrMainBot()) return;
         const day = todayISO() + '|' + norm(myName());
         if (lsGet(BRIEF_KEY, '') === day) return;
         let tries = 0;

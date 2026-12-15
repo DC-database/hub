@@ -1003,7 +1003,10 @@
     const bindInv = window.ibaBindTaskSurface;
 
     const hrHome = $("iba-hr-home");
-    if (hrHome) hrHome.classList.add("hidden");
+    if (hrHome) {
+      hrHome.classList.add("hidden");
+      if (key !== "hr-home") window.ibaHr?.closePreview?.();
+    }
 
     switch (key) {
       case "hr-home": {
@@ -1019,9 +1022,13 @@
         const home = hrHome || document.createElement("section");
         home.id = "iba-hr-home";
         home.className = "workdesk-section";
-        home.innerHTML = '<h2>HR</h2>' + actions.map(([, label, attr]) =>
+        if (!home.querySelector("[data-iba-hr-preview]")) {
+          home.innerHTML = '<div class="iba-hr-home-grid"><nav aria-label="HR"></nav>' +
+            '<div data-iba-hr-preview aria-label="HR preview"></div></div>';
+        }
+        home.querySelector("nav").innerHTML = actions.map(([, label, attr]) =>
           '<button type="button" class="btn" ' + attr + '>' + label + '</button>'
-        ).join(" ");
+        ).join("");
         if (!hrHome) $("workdesk-view").appendChild(home);
         setTitle("HR", "Home");
         break;
