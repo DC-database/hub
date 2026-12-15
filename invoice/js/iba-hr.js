@@ -156,17 +156,17 @@ function meJob(x, k) {
     task: e.task || x.task || '', a: e.startDay || x.startDay || '', b: e.endDay || x.endDay || '', oa: e.origStart || '', ob: e.origEnd || '',
     ended: e.ended ? { day: e.ended.day || '', reason: e.ended.reason || '' } : null, status: x.status || '', at: Date.now() };
 }
-async function syncMe(key, x) {
+async function syncMe(key, x, { strict = false } = {}) {
   try {
     if (x === undefined) x = (await hdb().ref(ROOT + '/' + key).once('value')).val();
-    if (!x || x.test) return; // p563: a Super Admin test never reaches the employee page
+    if (!x || x.test || x.extension) return; // p563: a Super Admin test never reaches the employee page
     const up = {};
     Object.keys(x.employees || {}).forEach((k) => {
       const code = String((x.employees[k] || {}).code || '').trim(); if (!code) return;
       up[ME + '/' + empKey(code) + '/jobs/' + key] = x.status === 'Rejected' || x.deleted ? null : meJob(x, k);
     });
     if (Object.keys(up).length) await hdb().ref().update(up);
-  } catch (err) { console.warn('[hr] employee copy', err); }
+  } catch (err) { if (strict) throw err; console.warn('[hr] employee copy', err); }
 }
 async function publishTestSchedule(requestKey, employeeKey) {
   if (!isSuper()) throw new Error('Only the Super Admin can publish a test preview.');
@@ -190,7 +190,7 @@ async function republishEmployeeSchedule(code) {
   let count = 0;
   snapshot.forEach((child) => {
     const request = child.val();
-    if (!request || request.test) return;
+    if (!request || request.test || request.extension) return;
     const employee = Object.keys(request.employees || {}).find((k) => norm(request.employees[k]?.code) === norm(employeeCode));
     if (!employee) return;
     const job = request.deleted || request.status === 'Rejected' ? null : meJob(request, employee);
@@ -354,6 +354,67 @@ async function create(e, test) {
   syncMe(ref.key, rec);
   return Object.assign({ key: ref.key }, rec);
 }
+async function createExtension(parentKey, selected, endDay, reason, fields) {
+  if (!canEnter()) throw new Error('Only HR can request an extension.');
+  const db = hdb(), parent = (await db.ref(ROOT + '/' + parentKey).once('value')).val();
+  if (!parent || parent.extension || parent.test || parent.status !== 'Active') throw new Error('Choose an active transfer.');
+  const employees = {}, previous = {};
+  const today = ymd(new Date());
+  selected.forEach((k) => {
+    const e = parent.employees?.[k];
+    const oldEnd = e?.endDay || parent.endDay;
+    if (!e || e.ended || (e.startDay || parent.startDay) > today || oldEnd < today || !(endDay > oldEnd)) throw new Error('Choose a later date for each selected employee with a current assignment.');
+    const startDay = e.startDay || parent.startDay;
+    employees[k] = { ...e, startDay, endDay, days: daysBetween(startDay, endDay) };
+    previous[k] = oldEnd;
+  });
+  if (!Object.keys(employees).length || !reason || !/^\d{4}-\d{2}-\d{2}$/.test(endDay)) throw new Error('Select employees, enter the new completion date, and give the reason.');
+  const startDay = Object.values(employees).map(e => e.startDay).sort()[0];
+  const rec = clean({ ...parent, ...fields, employees: [], startDay, endDay, comments: reason, signers: parent.signers });
+  rec.employees = employees;
+  rec.extension = { parent: parentKey, reqNo: parent.reqNo || '', previous };
+  rec.days = check(rec);
+  const first = nextStep(rec);
+  const ref = db.ref(ROOT).push();
+  const me = myName(), now = Date.now();
+  Object.assign(rec, { reqNo: await nextReqNo(), status: first.st, attention: rec.signers[first.k],
+    queueKey: rec.signers[first.k] + '|Waiting', createdBy: me, createdAt: now, updatedAt: now });
+  await ref.set(rec);
+  bump();
+  return rec;
+}
+async function applyExtension(key, entry) {
+  if (entry.status !== 'Active' || !entry.extension || entry.extensionAppliedAt) return;
+  const db = hdb(), ref = db.ref(ROOT + '/' + entry.extension.parent);
+  const now = Date.now();
+  const firstChange = 'extension-' + key + '-' + Object.keys(entry.employees)[0];
+  const result = await ref.transaction((parent) => {
+    if (parent === null) return null;
+    if (!parent || parent.status !== 'Active') return;
+    if (parent.changes?.[firstChange]) return parent;
+    for (const [k, date] of Object.entries(entry.extension.previous)) {
+      const employee = parent.employees?.[k];
+      if (!employee || employee.ended || (employee.endDay || parent.endDay) !== date) return;
+    }
+    parent.changes ||= {};
+    for (const [k, date] of Object.entries(entry.extension.previous)) {
+      const employee = parent.employees[k];
+      employee.origStart ||= employee.startDay || parent.startDay;
+      employee.origEnd ||= date;
+      employee.endDay = entry.endDay;
+      employee.days = daysBetween(employee.startDay || parent.startDay, entry.endDay);
+      parent.changes['extension-' + key + '-' + k] = { at: now, by: myName(), code: employee.code || '', name: employee.name || '',
+        what: 'extended to ' + day(entry.endDay) + ' (' + entry.reqNo + ')', reason: entry.comments || '' };
+    }
+    parent.endDay = Object.values(parent.employees).map(e => e.endDay || parent.endDay).sort().at(-1);
+    parent.days = daysBetween(parent.startDay, parent.endDay);
+    parent.updatedAt = now;
+    return parent;
+  });
+  if (!result.committed || !result.snapshot.val()?.changes?.[firstChange]) throw new Error('The original schedule changed. This extension could not be applied.');
+  await syncMe(entry.extension.parent, result.snapshot.val(), { strict: true });
+  await db.ref(ROOT + '/' + key + '/extensionAppliedAt').set(now);
+}
 async function newEsnBase() {
   const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', D = '0123456789';
   for (let i = 0; i < 30; i++) {
@@ -400,8 +461,11 @@ async function sign(entry, how) {
   }
   if (base) { try { await hdb().ref(ESN_ROOT + '/' + base).update({ esn, req: entry.key, reqNo: cur.reqNo || '', by: me, usedAt: ts() }); } catch (_) {} }
   bump();
-  syncMe(entry.key, r.snapshot.val());
-  return Object.assign({ key: entry.key }, r.snapshot.val());
+  const saved = r.snapshot.val();
+  if (saved.extension) {
+    try { await applyExtension(entry.key, saved); } catch (error) { toast('Signed. Schedule update pending: ' + error.message); }
+  } else syncMe(entry.key, saved);
+  return Object.assign({ key: entry.key }, saved);
 }
 async function reject(entry, note) {
   note = String(note || '').trim();
@@ -471,6 +535,7 @@ function manpowerTotal(request, incoming) {
 }
 function formHtml(x) {
   const emps = empList(x), n = emps.length, rows = Math.max(n, 8);
+  const formTitle = x.extension ? 'Manpower Extension Request Form' : 'Manpower Transfer Request Form';
   const body = Array.from({ length: rows }, (_, i) => {
     const e = emps[i];
     if (!e) return '<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
@@ -490,11 +555,11 @@ td{border:1px solid #9aa5b1;padding:4px 5px;height:19px;vertical-align:middle}td
 .ppr{font-size:7.5pt;color:#64748b}
 .cm{margin-top:16px;border:1px solid #9aa5b1;min-height:42px;padding:5px 7px;font-size:8.6pt}.cm b{display:block;font-size:8pt;color:#475569;margin-bottom:2px}
 @media screen{body{padding:14px}}`;
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(x.reqNo || 'Manpower Transfer Request')}</title><style>${css}</style></head><body>
-<div class="hd"><img src="${LOGO}" alt="" onerror="this.remove()"><div class="ti"><b>Manpower Transfer Request Form</b><span>${esc(x.reqNo || '')} · ${esc(day(Date.now()))}${myName() ? ' · Printed by ' + esc(myName()) : ''}</span></div></div>
-<div class="site"><span>Present Site: <b>${esc(x.fromSite && x.fromSite.code)}</b>${x.fromSite && x.fromSite.name ? ' · ' + esc(x.fromSite.name) : ''}</span><span>Site Name: <b>${esc(x.toSite && x.toSite.name)}</b></span><span>Site Code: <b>${esc(x.toSite && x.toSite.code)}</b></span></div>
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(x.reqNo || formTitle)}</title><style>${css}</style></head><body>
+<div class="hd"><img src="${LOGO}" alt="" onerror="this.remove()"><div class="ti"><b>${esc(formTitle)}</b><span>${esc(x.reqNo || '')} · ${esc(day(Date.now()))}${myName() ? ' · Printed by ' + esc(myName()) : ''}</span></div></div>
+<div class="site">${x.extension ? `<span>Original transfer: <b>${esc(x.extension.reqNo)}</b></span>` : `<span>Present Site: <b>${esc(x.fromSite && x.fromSite.code)}</b>${x.fromSite && x.fromSite.name ? " · " + esc(x.fromSite.name) : ""}</span>`}<span>Site Name: <b>${esc(x.toSite && x.toSite.name)}</b></span><span>Site Code: <b>${esc(x.toSite && x.toSite.code)}</b></span></div>
 <table><thead><tr><th style="width:4%">SN</th><th style="width:9%">Employee Code</th><th style="width:20%">Employee Name</th><th style="width:13%">Designation</th><th>Assigned Task</th><th style="width:9%">Transfer Start Date</th><th style="width:9%">Completion Date</th><th style="width:6%">Duration</th></tr></thead><tbody>${body}</tbody></table>
-<div class="tot"><table>${MANPOWER_FIELDS.map(({ key, label }) => `<tr><td>Total Present ${key === "presentManpower" && x.presentCN == null && x.presentIndirect == null ? "Direct" : label} Manpower at site:</td><td><b>${esc(manpowerCount(x[key]))}</b></td></tr>`).join("")}<tr><td>Total (including ${n} incoming):</td><td><b>${esc(manpowerTotal(x, n))}</b></td></tr></table></div>
+<div class="tot"><table>${MANPOWER_FIELDS.map(({ key, label }) => `<tr><td>Total Present ${key === "presentManpower" && x.presentCN == null && x.presentIndirect == null ? "Direct" : label} Manpower at site:</td><td><b>${esc(manpowerCount(x[key]))}</b></td></tr>`).join("")}<tr><td>${x.extension ? "Total:" : "Total (including " + n + " incoming):"}</td><td><b>${esc(manpowerTotal(x, x.extension ? 0 : n))}</b></td></tr></table></div>
 <div class="rq">Requested By: <b>${esc(x.requestedBy)}</b>${x.requestedTitle ? '<small>' + esc(x.requestedTitle) + '</small>' : ''}</div>
 <div class="sgs">${STEPS.map((s) => signBox(x, s)).join('')}</div>
 <div class="cm"><b>Comments (if any)</b>${esc(x.comments || '')}${x.decision && x.decision.note ? '<br>Rejected note: ' + esc(x.decision.note) : ''}</div>
@@ -822,6 +887,56 @@ function rememberTask(t, w) {
 function siteOptions(list, pick) {
   return '<option value="">Choose…</option>' + list.map((s) => `<option value="${esc(s.site)}"${String(s.site) === String(pick || '') ? ' selected' : ''}>${esc(s.site)} · ${esc(s.description)}</option>`).join('');
 }
+function extensionEmployees(request) {
+  const today = ymd(new Date());
+  return Object.entries(request.employees || {}).filter(([, e]) => !e.ended && (e.startDay || request.startDay || '') <= today && (e.endDay || request.endDay || '') >= today);
+}
+async function openExtension(parent) {
+  if (!canEnter()) return;
+  if (!parent) {
+    const picker = openWin('<div class="iba-hr-hd"><h2>Manpower Extension Request</h2><button type="button" class="iba-hr-x" aria-label="Close">×</button></div><div data-ext-list>Loading active transfers…</div>');
+    const target = picker.querySelector('[data-ext-list]');
+    const list = await loadAll();
+    if (!picker.isConnected) return;
+    if (!list) { target.textContent = 'Could not load active transfers.'; return; }
+    const candidates = list.filter(x => x.status === 'Active' && !x.test && !x.extension && extensionEmployees(x).length)
+      .sort((a,b) => String(a.endDay).localeCompare(String(b.endDay)));
+    target.innerHTML = candidates.length ? candidates.map(x => `<div class="iba-hr-ft"><button type="button" class="iba-hr-btn" data-pick-extension="${esc(x.key)}">${esc(x.reqNo)} · ${esc(x.toSite?.code || '')} ${esc(x.toSite?.name || '')} · ends ${esc(day(x.endDay))}</button></div>`).join('') : 'No active transfers are available to extend.';
+    target.onclick = (event) => {
+      const key = event.target.closest('[data-pick-extension]')?.dataset.pickExtension;
+      if (key) void openExtension(candidates.find(x => x.key === key));
+    };
+    return;
+  }
+  const people = extensionEmployees(parent);
+  if (parent.status !== 'Active' || parent.extension || parent.test || !people.length) return toast('Choose an active transfer with employees to extend.');
+  const w = openWin(`
+    <div class="iba-hr-hd"><h2>Manpower Extension Request</h2><button type="button" class="iba-hr-x" aria-label="Close">×</button></div>
+    <p class="iba-hr-hint">${esc(parent.reqNo)} · Site ${esc(parent.toSite?.code || '')} · ${esc(parent.toSite?.name || '')}</p>
+    <div class="iba-hr-entry-grid"><section class="iba-hr-entry-details"><h3>Extension details</h3>
+    <label class="iba-hr-f">New completion date<input type="date" data-ext-end required></label>
+    <label class="iba-hr-f">Requested by<input data-ext-by value="${esc(parent.requestedBy || '')}" required></label>
+    <label class="iba-hr-f">Title<input data-ext-title value="${esc(parent.requestedTitle || '')}"></label>
+    <label class="iba-hr-f">Reason<textarea data-ext-reason rows="2" required></textarea></label></section>
+    <section class="iba-hr-entry-employees"><h3>Employees to extend</h3>
+    ${people.map(([k,e]) => `<div class="iba-hr-pick"><label><input type="checkbox" data-ext-employee value="${esc(k)}" checked> ${esc(e.name || e.code)} · ${esc(day(e.endDay || parent.endDay))}</label><p class="iba-hr-hint">${esc(e.task || parent.task || '')}</p></div>`).join('')}</section>
+    <section class="iba-hr-entry-approvals"><h3>Present manpower</h3>
+    ${MANPOWER_FIELDS.map(({ input, key, label }) => `<label class="iba-hr-f">${label}<input data-ext-manpower="${input}" type="number" min="0" value="${manpowerCount(parent[key])}"></label>`).join('')}
+    <h3>Signers</h3>${STEPS.filter(step => parent.signers?.[step.k]).map(step => `<p class="iba-hr-hint">${esc(step.label)} · ${esc(parent.signers[step.k])}</p>`).join('')}</section></div>
+    <div class="iba-hr-err" data-ext-error></div><div class="iba-hr-ft"><button type="button" class="iba-hr-btn ok" data-ext-send>Send for approval</button></div>`, false, 'iba-hr-entry');
+  const send = w.querySelector('[data-ext-send]');
+  const value = key => w.querySelector('[data-ext-' + key + ']').value.trim();
+  send.onclick = async () => {
+    send.disabled = true;
+    const fields = Object.fromEntries(MANPOWER_FIELDS.map(({input,key}) => [key, w.querySelector('[data-ext-manpower="' + input + '"]').value]));
+    try {
+      const rec = await createExtension(parent.key, [...w.querySelectorAll('[data-ext-employee]:checked')].map(e => e.value), value('end'), value('reason'),
+        { ...fields, requestedBy: value('by'), requestedTitle: value('title') });
+      closeWin(); toast(rec.reqNo + ' extension sent for approval.');
+    } catch (error) { w.querySelector('[data-ext-error]').textContent = error.message; }
+    finally { send.disabled = false; }
+  };
+}
 async function openEntry(prefill) {
   if (!myName()) { toast('Please sign in first.'); return; }
   if (!canEnter()) { toast('Only HR can make transfer requests.'); return; }
@@ -937,7 +1052,7 @@ async function openEntry(prefill) {
   MANPOWER_FIELDS.forEach(({ input }) => f(input).addEventListener('input', () => { pmTyped.add(input); paintTot(); }));
   // p563 (martin): smart count - approved (Active) transfers move people: in on the day = counted at the new site, not at home
   let moves = null;
-  loadAll().then((l) => { moves = (l || []).filter((x) => x.status === 'Active' && !x.test); autoPm(); });
+  loadAll().then((l) => { moves = (l || []).filter((x) => x.status === 'Active' && !x.test && !x.extension); autoPm(); });
   const whereOn = (e, d) => {
     let at = String(e.site);
     (moves || []).forEach((x) => Object.values(x.employees || {}).forEach((m) => {
@@ -1046,7 +1161,7 @@ function sideHtml() {
   const hr = canEnter() && x.createdBy && (norm(x.createdBy) === norm(myName()) || isSuper());
   const emps = empList(x);
   // p559: HR changes dates / ends a job early once the transfer is Active
-  const canChg = canEnter() && x.status === 'Active';
+  const canChg = canEnter() && x.status === 'Active' && !x.extension;
   const canPreviewTest = isSuper() && x.test && x.status !== 'Rejected' && norm(x.createdBy) === norm(myName());
   const ce = canChg && ui.chg && ui.chg.key === x.key ? (x.employees || {})[ui.chg.k] : null;
   const chgForm = !ce ? '' : ui.chg.end
@@ -1065,6 +1180,7 @@ function sideHtml() {
     </div>
     <table class="iba-hr-emps">${Object.keys(x.employees || {}).map((k) => { const e = x.employees[k] || {}, a = e.startDay || x.startDay, b = e.endDay || x.endDay;
       return `<tr><td>${esc(e.code)}</td><td>${esc(e.name)}<br><span class="iba-hr-hint">${esc(e.designation)}</span></td><td>${esc(e.task || x.task || '')}<span class="iba-hr-hint" style="display:block">${esc(day(a))} to ${esc(day(b))}</span>${e.ended ? `<span class="was">Ended early: ${esc(e.ended.reason || '')}</span>` : e.origEnd && e.origEnd !== b ? `<span class="was">Was ${esc(day(e.origStart || a))} to ${esc(day(e.origEnd))}</span>` : ''}</td>${canChg || canPreviewTest ? `<td class="ch">${canPreviewTest && e.code ? `<button type="button" class="iba-hr-btn" data-test-preview="${esc(k)}" data-test-request="${esc(x.key)}">Show test on mobile</button>` : ''}${!canChg || e.ended ? '' : `<button type="button" class="iba-hr-btn" data-chg="${esc(k)}">Dates</button><button type="button" class="iba-hr-btn rej" data-endearly="${esc(k)}">End early</button>`}</td>` : ''}</tr>`; }).join('')}</table>
+    ${x.extension ? `<p class="iba-hr-hint">Extension of ${esc(x.extension.reqNo)}${x.extensionAppliedAt ? ' · Schedule updated' : ''}</p>` : ''}
     ${chgForm}
     ${x.comments ? `<div class="iba-hr-note">${esc(x.comments)}</div>` : ''}
     ${STEPS.filter((s) => signs[s.k]).map((s) => `<div class="iba-hr-hint">${esc(s.label)}: ${signs[s.k].how === 'screen' ? 'approved ' + esc(day(signs[s.k].at)) + ' · ' + esc(signs[s.k].esn || '') : 'signed on paper (ticked by ' + esc(signs[s.k].tickedBy || 'HR') + ' ' + esc(day(signs[s.k].at)) + ')'}</div>`).join('')}
@@ -1074,6 +1190,8 @@ function sideHtml() {
     <div class="iba-hr-acts">
       ${forMe ? `<button type="button" class="iba-hr-btn rej" data-rej="${esc(x.key)}">Reject</button><button type="button" class="iba-hr-btn ok" data-ok="${esc(x.key)}">Approve</button>` : ''}
       ${hr && st ? `<button type="button" class="iba-hr-btn or" data-paper="${esc(x.key)}">${esc(st.label)} signed on paper</button>` : ''}
+      ${canChg && !x.test ? `<button type="button" class="iba-hr-btn" data-ext-open="${esc(x.key)}">Request extension</button>` : ''}
+      ${canEnter() && x.extension && x.status === 'Active' && !x.extensionAppliedAt ? `<button type="button" class="iba-hr-btn" data-ext-retry="${esc(x.key)}">Apply approved extension</button>` : ''}
       <button type="button" class="iba-hr-btn t" data-print="${esc(x.key)}">Print form</button>
       ${hr && x.status === 'Rejected' ? `<button type="button" class="iba-hr-btn" data-copy="${esc(x.key)}">Copy to new</button>${x.queueKey ? `<button type="button" class="iba-hr-btn ghost" data-close="${esc(x.key)}">Close</button>` : ''}` : ''}
       ${hr && (x.test || (x.status === 'For COO' && !Object.keys(signs).length)) ? `<button type="button" class="iba-hr-btn ghost" data-del="${esc(x.key)}">Delete</button>` : ''}
@@ -1098,7 +1216,7 @@ function listHtml() {
 function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function schedSrc() { // p559: all requests (schedule read) + mine + waiting, one copy each
   const seen = new Set(), out = [];
-  ui.all.concat(ui.wait, ui.mine).forEach((x) => { if (x && !seen.has(x.key) && x.status !== 'Rejected' && !x.deleted) { seen.add(x.key); out.push(x); } });
+  ui.all.concat(ui.wait, ui.mine).forEach((x) => { if (x && !x.extension && !seen.has(x.key) && x.status !== 'Rejected' && !x.deleted) { seen.add(x.key); out.push(x); } });
   return out;
 }
 function schedRows() {
@@ -1244,6 +1362,14 @@ async function onListClick(ev) {
     finally { t.disabled = false; }
     return;
   }
+  if (d.extOpen) return openExtension(find(d.extOpen));
+  if (d.extRetry && canEnter()) {
+    t.disabled = true;
+    try { const request = find(d.extRetry); if (!request) return; await applyExtension(request.key, request); await reloadList(); }
+    catch (error) { err(error.message); }
+    finally { t.disabled = false; }
+    return;
+  }
   if (d.print) return printForm(find(d.print));
   if (d.copy) { const x = find(d.copy); if (x) openEntry(x); return; }
   const x = find(d.ok || d.rej || d.paper || d.close || d.del || '');
@@ -1327,21 +1453,22 @@ function fixMenu() {
   if (hrFirst && list.firstElementChild !== g) list.prepend(g);
   if (!hrFirst && list.lastElementChild !== g) list.append(g);
   const ul = g.querySelector('.iba-nav-sub');
-  const want = (canEnter() ? '<li><button type="button" class="iba-direct-nav" data-iba-hrreq title="New manpower transfer request">+ HR transfer request</button></li>' : '') +
+  const want = (canEnter() ? '<li><button type="button" class="iba-direct-nav" data-iba-hrreq title="New manpower transfer request">+ HR transfer request</button></li><li><button type="button" data-iba-hrext>+ Manpower extension request</button></li>' : '') +
     (canEnter() || canList() ? '<li><button type="button" data-iba-hrlist title="Manpower transfers">HR requests</button></li>' : '') +
     (canSchedule() ? '<li><button type="button" data-iba-hrsched title="Who works where, month by month">Schedule</button></li>' : '') +
     (canEmp() ? '<li><button type="button" data-iba-hremp title="Employee list, CSV import, employee PINs">Employees</button></li>' : '');
   if (ul.dataset.k !== want) { ul.innerHTML = want; ul.dataset.k = want; }
 }
 document.addEventListener('click', (e) => {
-  const button = e.target?.closest?.('[data-iba-hrreq],[data-iba-hrsched],[data-iba-hrlist],[data-iba-hremp]');
+  const button = e.target?.closest?.('[data-iba-hrreq],[data-iba-hrext],[data-iba-hrsched],[data-iba-hrlist],[data-iba-hremp]');
   if (!button) return;
   e.preventDefault(); e.stopPropagation();
   const emp = button.hasAttribute('data-iba-hremp'); // p561: Employees opens in the Manpower (HR) page preview pane like the other HR pages
-  const entry = button.hasAttribute('data-iba-hrreq');
+  const extension = button.hasAttribute('data-iba-hrext');
+  const entry = extension || button.hasAttribute('data-iba-hrreq');
   const schedule = button.hasAttribute('data-iba-hrsched');
   if (emp ? !(canEmp() && window.ibaHrEmp) : entry ? !canEnter() : schedule ? !canSchedule() : !canList()) return;
-  const open = emp ? () => window.ibaHrEmp.open() : entry ? openEntry : schedule ? openSchedule : openList;
+  const open = emp ? () => window.ibaHrEmp.open() : extension ? openExtension : entry ? openEntry : schedule ? openSchedule : openList;
   if (document.body.classList.contains('iba-office-on') || button.closest('#iba-hr-home')) {
     void open();
   } else if (typeof window.ibaOpenShellPage === 'function') {
@@ -1361,7 +1488,7 @@ function boot() {
 
 window.ibaHr = { VERSION, CFG, STEPS, ready, loadAll, changeDates, schedCls, syncMe, republishEmployeeSchedule, empKey, canEmp,
   _x: { hdb, openWin, closeWin, toast, esc, myName, sites, day, norm: (v) => norm(v), dropEmployees: () => { empCache = null; try { localStorage.removeItem(EMP_STORE); } catch (_) {} } }, canEnter, canList, canSchedule, isHrStaff, loadQueue, loadMine, create, sign, reject, closeRejected, remove,
-  openEntry, openList, openSchedule, closePreview, printForm, formHtml, refreshCount, statusLine, stepOf, day, daysBetween,
+  openEntry, openExtension, openList, openSchedule, closePreview, printForm, formHtml, refreshCount, statusLine, stepOf, day, daysBetween,
   count: () => counts.wait + counts.hr, counts: () => ({ wait: counts.wait, hr: counts.hr }) };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();
 })();

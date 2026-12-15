@@ -1,3 +1,9 @@
+18.0.0 patch 571 - 15-Dec-2026
+1. HR and AI Office offer a separate Manpower Extension Request linked to a current transfer. The current schedule remains in place until approval, then the original employees’ completion dates update. The extension has its own printable form.
+2. Phone Invoice LPO lists the matching PDF and offers Open PDF through the user’s authorized Microsoft 365 connection. The exact SharePoint file is also available. A missing match is reported in the app.
+3. Rina’s Under Review collection list has a Paper match checkbox beside Site. A checked row highlights green, with the mark kept on this PC for the matching invoice details. The counter shows how many papers have been matched in any order.
+Files: index.html, js/iba-hr.js, js/iba-office-hud.js, js/iba-office-boot.js, js/iba-phone-next.js, js/iba-office.js, css/iba-office.css, PATCH.txt.
+
 18.0.0 patch 570 - 15-Dec-2026
 1. HR Transfer puts Requested by and Title on one row, followed by Present DW, CN and Indirect manpower. The on-screen and printed total adds the incoming employees to those three counts.
 2. Phone Manpower details have a collapsed Approval history. Open it to see the approval dates and full ESNs for that transfer.

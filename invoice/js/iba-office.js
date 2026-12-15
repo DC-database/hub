@@ -5628,19 +5628,32 @@ function setRows() {
   });
 }
 function setSaved(list) { list = list || setRows(); return !!list.length && list.every((r) => SET.saved[skey(uid(r))]); }
+const rinaPaperKey = () => 'iba-rina-paper-match:' + encodeURIComponent(meUser()?.key || meName());
+function rinaPaperMarks() {
+  try {
+    const entries = JSON.parse(localStorage.getItem(rinaPaperKey()) || '[]');
+    return new Map(Array.isArray(entries) ? entries : []);
+  } catch (_) { return new Map(); }
+}
+function rinaPaperFingerprint(row, info = poInfo(row.po, row)) {
+  return JSON.stringify([row.po, row.invNumber, row.invDate, row.invoiceDate, row.invValue, info.site, info.vendor]);
+}
+function saveRinaPaperMarks(marks) {
+  try { localStorage.setItem(rinaPaperKey(), JSON.stringify([...marks].slice(-1000))); } catch (_) {}
+}
 async function openTray() {
   try { console.info('[IBA Office] Rina Under Review opened by', (new Error().stack || '').split('\n').slice(2, 5).join(' <- ')); } catch (_) {} // p519: find what opens it
   const list = setRows();
   const names = approvers().map((a) => String(a.Name || '').trim()).filter(Boolean).sort((a, b) => a.localeCompare(b));
-  tray = { rows: list, choice: {}, names, pdf: {} };
+  tray = { rows: list, choice: {}, names, pdf: {}, paperMarks: rinaPaperMarks() };
   for (const r of list) {
     const sv = SET.saved[skey(uid(r))];
     const g = guessTask(r); const task = sv ? sv.task : g.task; const w = await whoFor(task, r);
     tray.choice[uid(r)] = { task, why: sv ? 'you saved it' : g.why, toWhy: sv ? 'you saved it' : (w.why || ''), name: (sv && sv.name) || r.invName || autoName(r), to: (sv && sv.to) || w.pick, skip: !!(sv && sv.skip), cands: w.list, cand: { [task]: w.list }, candWhy: { [task]: w.why || '' } };
   }
   Q('.iba-off-pop h3').textContent = `Rina · Under Review (${list.length}) · waiting for your go`;
-  Q('.iba-off-pop p').textContent = 'Vendor A-Z, then PO, then invoice date. IPC or previous Report work on the PO goes to Report. For SRV uses recent vendor and site history when there is a match. Change anything, tick Skip to keep one here, then Save. Edit fixes an invoice right here. Back on Rina\'s card press Start, confirm the scan list, then scan or paste the invoices into 12 - Tempory scan\\03 - INV. When the count matches, Rina renames and moves them to DC Files\\INVOICE and Sami sorts each one.';
-  Q('.iba-off-popb').innerHTML = `<div class="iba-off-trayhead"><label><input type="checkbox" class="iba-off-rina" ${rinaOn() ? 'checked' : ''}> Rina collects automatically (Sat–Thu, 8:00–9:00 AM catch-up and 4:00–4:30 PM Qatar time; missed 4 PM run catches up until midnight)</label><span class="iba-off-cnt">${list.length} in the set</span><button type="button" class="iba-off-copyall" title="Same list as the Under Review list skill: no header, tab between cells, one row per invoice name, vendor A-Z">Copy all for Excel</button></div><div class="iba-off-rows"></div><div class="iba-off-actions"><button type="button" class="iba-off-setcancel">Cancel</button><button type="button" class="iba-off-done">Save</button></div>`;
+  Q('.iba-off-pop p').textContent = 'Tick Paper match beside Site after checking the physical invoice. Match in any order. The list stays sorted by vendor, PO, and invoice date. IPC or previous Report work on the PO goes to Report. For SRV uses recent vendor and site history when there is a match. Change anything, tick Skip to keep one here, then Save. Edit fixes an invoice right here. Back on Rina\'s card press Start, confirm the scan list, then scan or paste the invoices into 12 - Tempory scan\\03 - INV. When the count matches, Rina renames and moves them to DC Files\\INVOICE and Sami sorts each one.';
+  Q('.iba-off-popb').innerHTML = `<div class="iba-off-trayhead"><label><input type="checkbox" class="iba-off-rina" ${rinaOn() ? 'checked' : ''}> Rina collects automatically (Sat–Thu, 8:00–9:00 AM catch-up and 4:00–4:30 PM Qatar time; missed 4 PM run catches up until midnight)</label><span class="iba-off-cnt" data-paper-match-count aria-live="polite"></span><button type="button" class="iba-off-copyall" title="Same list as the Under Review list skill: no header, tab between cells, one row per invoice name, vendor A-Z">Copy all for Excel</button></div><div class="iba-off-rows"></div><div class="iba-off-actions"><button type="button" class="iba-off-setcancel">Cancel</button><button type="button" class="iba-off-done">Save</button></div>`;
   paintTray(); Q('.iba-off-pop').hidden = false;
   checkSetPdfs();
 }
@@ -5657,13 +5670,21 @@ async function checkSetPdfs() {
 function pdfCell(k) { const v = tray && tray.pdf[k]; return v === 'ok' ? '<span class="iba-off-pdfok">Found</span>' : v === 'no' ? '<span class="iba-off-pdfno">Not yet</span>' : v === 'off' ? `<span class="iba-off-why" title="${esc((tray && tray.pdfErr) || '')}">Helper off</span>` : '<span class="iba-off-why">Checking…</span>'; }
 function paintPdfCells() { if (!tray) return; root.querySelectorAll('.iba-off-pop tr[data-k]').forEach((tr) => { const td = tr.querySelector('[data-pdf]'); if (td) td.innerHTML = pdfCell(tr.dataset.k); }); }
 function optList(c) { const seen = new Set(); const out = []; (c.cands || []).concat(tray.names).forEach((n) => { const k = norm(n); if (!n || seen.has(k)) return; seen.add(k); out.push(n); }); if (c.to && !seen.has(norm(c.to))) out.unshift(c.to); return out; }
+function paintRinaPaperCount() {
+  const count = Q('[data-paper-match-count]');
+  if (!count || !tray) return;
+  const matches = tray.rows.filter(row => tray.paperMarks.get(uid(row)) === rinaPaperFingerprint(row)).length;
+  count.textContent = `${matches} of ${tray.rows.length} papers matched`;
+}
 function paintTray() {
+  paintRinaPaperCount();
   const box = Q('.iba-off-rows'); if (!box || !tray) return;
   if (!tray.rows.length) { box.innerHTML = '<div class="iba-off-empty">Nothing in Under Review. Rina brings the next set from Reception.</div>'; Q('.iba-off-done').disabled = true; return; }
-  box.innerHTML = `<table class="iba-off-tray iba-off-set"><thead><tr><th>Site</th><th>PO</th><th>Inv no.</th><th>Invoice name</th><th>Vendor</th><th class="n">Amount</th><th>PDF</th><th>Task</th><th>Send to</th><th>Skip</th></tr></thead><tbody>${tray.rows.map((r) => { const pi = poInfo(r.po, r), k = uid(r), c = tray.choice[k];
-    return `<tr data-k="${esc(k)}" class="${c.skip ? 'is-later' : ''}"><td>${esc(pi.site || '')}</td><td><b>${esc(r.po)}</b><br><small>${esc(r.invEntryID || '')}</small></td><td>${r.invNumber ? `<div class="iba-off-invno"><span>${esc(r.invNumber)}</span><button type="button" data-copytext="${esc(r.invNumber)}" title="Copy the invoice no. (for the SRV)">Copy</button></div>` : ''}<button type="button" class="iba-off-sm iba-off-openinv" data-editinv="${esc(k)}" title="Edit the invoice details here, without opening the Invoice System">Edit</button></td>
+  box.innerHTML = `<table class="iba-off-tray iba-off-set"><thead><tr><th scope="col" class="iba-off-paper-cell" title="Physical invoice matches this entry">Paper match</th><th>Site</th><th>PO</th><th>Inv no.</th><th>Invoice name</th><th>Vendor</th><th class="n">Amount</th><th>PDF</th><th>Task</th><th>Send to</th><th>Skip</th></tr></thead><tbody>${tray.rows.map((r) => { const pi = poInfo(r.po, r), k = uid(r), c = tray.choice[k];
+    const matched = tray.paperMarks.get(k) === rinaPaperFingerprint(r, pi);
+    return `<tr data-k="${esc(k)}" class="${c.skip ? 'is-later ' : ''}${matched ? 'is-paper-matched' : ''}"><td class="iba-off-paper-cell"><input type="checkbox" data-f="paper-match" ${matched ? 'checked' : ''} aria-label="Physical invoice matches PO ${esc(r.po)} ${esc(r.invNumber || '')}"></td><td>${esc(pi.site || '')}</td><td><b>${esc(r.po)}</b><br><small>${esc(r.invEntryID || '')}</small></td><td>${r.invNumber ? `<div class="iba-off-invno"><span>${esc(r.invNumber)}</span><button type="button" data-copytext="${esc(r.invNumber)}" title="Copy the invoice no. (for the SRV)">Copy</button></div>` : ''}<button type="button" class="iba-off-sm iba-off-openinv" data-editinv="${esc(k)}" title="Edit the invoice details here, without opening the Invoice System">Edit</button></td>
       <td><div class="iba-off-name"><input type="text" value="${esc(c.name)}" data-f="name" aria-label="Invoice name"><button type="button" data-copy title="Copy the name">Copy</button></div></td>
-      <td>${esc(pi.vendor || '')}</td><td class="n">${esc(money(r.invValue))}</td><td data-pdf>${pdfCell(k)}</td>
+      <td class="iba-off-tray-vendor">${esc(pi.vendor || '')}</td><td class="n">${esc(money(r.invValue))}</td><td data-pdf>${pdfCell(k)}</td>
       <td><select data-f="task" aria-label="Task"><option ${c.task === 'For SRV' ? 'selected' : ''}>For SRV</option><option ${c.task === 'Report' ? 'selected' : ''}>Report</option></select><small class="iba-off-why">${esc(c.why)}</small></td>
       <td><select data-f="to" aria-label="Send to">${optList(c).map((n) => `<option ${norm(n) === norm(c.to) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${c.toWhy ? `<small class="iba-off-why">${esc(c.toWhy)}</small>` : ''}</td>
       <td><input type="checkbox" data-f="skip" ${c.skip ? 'checked' : ''} aria-label="Skip this one (keep it on your desk)"></td></tr>`; }).join('')}</tbody></table>`;
@@ -5673,6 +5694,14 @@ function paintTray() {
 Q('.iba-off-pop').addEventListener('change', async (e) => {
   const t = e.target; if (t.classList.contains('iba-off-rina')) { setRina(t.checked); log(t.checked ? '<b>Rina</b> collects Reception entries by herself again.' : '<b>Rina</b> paused: Reception entries stay at Reception until you press Collect now.'); paintSum(); return; }
   const tr = t.closest('tr[data-k]'); if (!tr || !tray || !tray.choice[tr.dataset.k]) return; const c = tray.choice[tr.dataset.k], r = tray.rows.find((x) => uid(x) === tr.dataset.k);
+  if (t.dataset.f === 'paper-match' && r) {
+    tray.paperMarks.delete(tr.dataset.k);
+    if (t.checked) tray.paperMarks.set(tr.dataset.k, rinaPaperFingerprint(r));
+    tr.classList.toggle('is-paper-matched', t.checked);
+    saveRinaPaperMarks(tray.paperMarks);
+    paintRinaPaperCount();
+    return;
+  }
   if (t.dataset.f === 'task') { c.task = t.value; c.why = 'you picked'; if (!c.cand[c.task]) { const w = await whoFor(c.task, r); c.cand[c.task] = w.list; c.candWhy[c.task] = w.why || ''; c.to = w.pick; } else c.to = (c.cand[c.task][0] || c.to); c.cands = c.cand[c.task]; c.toWhy = c.candWhy[c.task] || ''; paintTray(); }
   else if (t.dataset.f === 'to') { c.to = t.value; c.toWhy = 'you picked'; paintTray(); }
   else if (t.dataset.f === 'skip') { c.skip = t.checked; paintTray(); }

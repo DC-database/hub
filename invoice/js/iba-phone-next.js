@@ -1034,7 +1034,7 @@ const siteTxt = (s) => [s && s.code, s && s.name].filter(Boolean).join(' · ');
 function hrPeople() {
   const out = [];
   st.hrAll.forEach((x) => {
-    if (x.status === 'Rejected') return;
+    if (x.status === 'Rejected' || x.extension) return;
     Object.keys(x.employees || {}).forEach((k) => { const e = x.employees[k] || {}; out.push({ x, e, k, a: e.startDay || x.startDay || '', b: e.endDay || x.endDay || '', status: x.status || '', ended: e.ended || null, oa: e.origStart || '', ob: e.origEnd || '' }); });
   });
   return out;
@@ -1057,7 +1057,7 @@ const hrSearchBox = () => `<form class="ask" data-form="hr"><input type="search"
 function vHomeHr() {
   if (!st.hrLoaded) { loadHrAll(); return greeting('Ask me about any employee, site or transfer.') + '<div class="empty">Loading manpower requests…</div>'; }
   const today = ymdNow(), tom = ymdTomorrow(), X = H();
-  const active = st.hrAll.filter((x) => x.status !== 'Rejected' && !(X && X.stepOf(x)) && String(x.startDay || '') <= today && String(x.endDay || '') >= today);
+  const active = st.hrAll.filter((x) => !x.extension && x.status !== 'Rejected' && !(X && X.stepOf(x)) && String(x.startDay || '') <= today && String(x.endDay || '') >= today);
   const ending = hrPeople().filter((p) => p.b === tom && !p.ended);
   const waiting = st.hrAll.filter((x) => X && X.stepOf(x));
   const tiles = `<button type="button" class="tile" data-hr-list="wait"><span class="n o">${waiting.length}</span><small>Waiting signature</small></button>
@@ -1372,28 +1372,57 @@ async function menu() {
   if (v === 'logout') { try { if (typeof handleLogout === 'function') { handleLogout(); return; } } catch (_) {} try { localStorage.removeItem('approverKey'); } catch (_) {} location.reload(); }
 }
 
-// LPO on the phone (p527, martin: the Microsoft 365 app sign-in needs admin approval; use the normal SharePoint /
-// OneDrive sign-in of the email the folder is shared with). The office PC keeps lpo_names/<po> = file name
-// (js/iba-1800-lpo.js publish); the phone reads that one PO and opens the file's normal SharePoint link in a new tab,
-// where SharePoint asks for the person's own sign-in if needed. No name yet: link to the Proc - LPO folder.
 const LPO_FOLDER = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/Proc%20-%20LPO/';
-function lpoLink(po) { return `<p style="margin-top:10px"><a href="${LPO_FOLDER}" target="_blank" rel="noopener noreferrer" style="color:inherit;font-weight:700">Open the Proc - LPO folder in SharePoint</a> and search for PO ${esc(po)}.</p>`; }
-const lpoA = (x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" style="color:inherit;font-weight:700">${esc(x.label)}</a></li>`;
-async function openLpo(po) {
-  const F = window.ibaFindLpo;
-  let links = null, err = '';
+function safeLpoUrl(value) {
   try {
-    if (!F?.phoneLinks) throw new Error('LPO lookup is unavailable. Reload the app.');
-    links = await Promise.race([F.phoneLinks(po), new Promise((_, no) => setTimeout(() => no(new Error('No answer from the server. Try again.')), 6000))]);
-  } catch (e) { err = (e && e.message) || 'Could not look up the LPO.'; }
-  if (links && links.length === 1) {
-    let w = null; try { w = window.open(links[0].url, '_blank'); if (w) w.opener = null; } catch (_) {}
-    if (w) return; // blocked: the sheet below has the link to tap
+    const url = new URL(value);
+    if (url.href.startsWith(LPO_FOLDER) && /\.pdf$/i.test(url.pathname)) return url.href;
+  } catch (_) {}
+  return '';
+}
+async function openLpoPdf(value, button) {
+  const url = safeLpoUrl(value), files = window.ibaM365;
+  if (!url || !files) return;
+  const error = button.closest('[data-sheet]')?.querySelector('[data-lpo-error]');
+  if (!files.has()) {
+    button.disabled = true;
+    try {
+      await files.signIn();
+      if (error) error.textContent = 'Signed in. Tap Open PDF again.';
+    } catch (e) {
+      if (error) error.textContent = files.signInError?.(e) || e.message || 'Microsoft sign-in failed.';
+    } finally { button.disabled = false; }
+    return;
   }
-  const body = links && links.length
-    ? `<p>${links.length > 1 ? 'Several LPO files have PO ' + esc(po) + '. Tap one to open it in SharePoint.' : 'Tap to open it in SharePoint.'}</p><ul>${links.map(lpoA).join('')}</ul>`
-    : `<p>${err ? esc(err) : 'No LPO file name for PO ' + esc(po) + ' yet. The list comes from the office PC (Proc - LPO folder).'}</p>${lpoLink(po)}`;
-  await sheet(`<h4>LPO · PO ${esc(po)}</h4>${body}<p class="muted">SharePoint opens with your normal IBA sign-in (the email the folder is shared with).</p><div class="btns b1" style="margin-top:12px"><button type="button" class="btn" data-x>Close</button></div>`);
+  const tab = window.open('about:blank', '_blank');
+  if (!tab) { if (error) error.textContent = 'Allow pop-ups to open the PDF.'; return; }
+  tab.opener = null;
+  tab.document.body.textContent = 'Opening LPO PDF…';
+  button.disabled = true;
+  if (error) error.textContent = '';
+  try {
+    const file = await files.itemByUrl(url);
+    if (!file?.file) throw new Error('This LPO PDF was not found. Ask the office to refresh the LPO list.');
+    const bytes = await files.download(file);
+    const blob = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    tab.location.replace(blob);
+    setTimeout(() => URL.revokeObjectURL(blob), 10 * 60000);
+  } catch (e) {
+    tab.close();
+    if (error) error.textContent = files.signInError?.(e) || e.message || 'Could not open the LPO PDF.';
+  } finally { button.disabled = false; }
+}
+async function openLpo(po) {
+  let links = [], err = '';
+  try {
+    if (!window.ibaFindLpo?.phoneLinks) throw new Error('LPO lookup is unavailable. Reload the app.');
+    const matches = await Promise.race([window.ibaFindLpo.phoneLinks(po), new Promise((_, no) => setTimeout(() => no(new Error('No answer from the server. Try again.')), 6000))]);
+    links = (matches || []).map(file => ({ label: file.label, url: safeLpoUrl(file.url) })).filter(file => file.url);
+  } catch (e) { err = e.message || 'Could not look up the LPO.'; }
+  const body = links.length
+    ? '<ul>' + links.map(file => `<li><b>${esc(file.label)}</b><div class="btns b2">${window.ibaM365 ? '<button type="button" class="btn ok" data-lpo-pdf="' + esc(file.url) + '">Open PDF</button>' : ''}<a href="${esc(file.url)}" target="_blank" rel="noopener noreferrer">Open file in SharePoint</a></div></li>`).join('') + '</ul>'
+    : `<p>${esc(err || ('No LPO PDF is indexed for PO ' + po + '. Ask the office to refresh the LPO list.'))}</p>`;
+  await sheet(`<h4>LPO · PO ${esc(po)}</h4>${body}<p class="muted" data-lpo-error role="status"></p><div class="btns b1"><button type="button" class="btn" data-x>Close</button></div>`);
 }
 
 // ---------------------------------------------------------------- events
@@ -1448,6 +1477,7 @@ function onClick(e) {
     if (window.ibaPdfPanel) { const u = window.ibaPdfPanel.url && window.ibaPdfPanel.url(d.doc, d.doc === 'INV' ? it.invName : it.srvName); if (u) return openUrl(u); }
     return toast('No ' + d.doc + ' PDF for this invoice yet.');
   }
+  if (d.lpoPdf) return openLpoPdf(d.lpoPdf, b);
   if (d.lpo) return openLpo(d.lpo);
   if (d.paypdf) { const [i, k] = d.paypdf.split(':').map(Number); const p = trackPos()[st.po], it = p && poItems(p)[i], x = it && paysOf(p, it)[k]; return x ? openUrl(window.ibaPayEmail.url(x)) : toast('No PAY PDF for this invoice yet.'); }
   if (d.remind !== undefined) return remind(Number(d.remind));

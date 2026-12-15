@@ -244,7 +244,11 @@ body.iba-office-on #iba-shell-sidebar,body.iba-office-on .iba-sidebar-hotspot{vi
 .iba-off-set .iba-off-name{min-width:190px}
 .iba-off-set .iba-off-name input{font-size:11px}
 .iba-off-set .iba-off-why{white-space:normal;max-width:150px}
-.iba-off-set td:nth-child(5){white-space:normal;min-width:110px}
+.iba-off-set .iba-off-tray-vendor{white-space:normal;min-width:110px}
+#iba-office .iba-off-set .iba-off-paper-cell{text-align:center}
+#iba-office .iba-off-set .iba-off-paper-cell input{accent-color:#3bb879;cursor:pointer}
+#iba-office .iba-off-set tr.is-paper-matched>td{background:rgba(42,169,107,.19)!important}
+#iba-office .iba-off-set tr.is-paper-matched>td:first-child{box-shadow:inset 3px 0 #58cf92}
 
 /* 18.0.0 patch 159: real faces + your own profile card */
 .iba-off-av.has-face{overflow:hidden;background:radial-gradient(circle at 50% 35%,#2A3646,#141B26)!important}
