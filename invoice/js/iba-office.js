@@ -6896,6 +6896,13 @@ function close() {
   window.ibaOfficeStopArmourCue?.();
   try { if (window.ibaOfficeInfo) window.ibaOfficeInfo.close(); } catch (_) {} // p163
   hideGoMenu(); root.hidden = true; document.body.classList.remove('iba-office-on'); hidePop();
+  // p543 (martin: "HR closes the AI Office and lands on the login screen"): people sent straight into the office on
+  // sign-in (HR only, no main pages) never left the login view underneath. Signed in = show the main system.
+  try {
+    const vis = (id) => { const e = document.getElementById(id); return !!(e && !e.classList.contains('hidden') && e.offsetParent !== null); };
+    let signed = false; try { signed = !!(typeof currentApprover !== 'undefined' && currentApprover); } catch (_) {} signed = signed || !!window.currentApprover;
+    if (signed && (vis('login-view') || vis('password-view')) && typeof window.showView === 'function') { window.showView('workdesk'); document.body.classList.remove('login-background'); }
+  } catch (_) {}
   running = false; cancelAnimationFrame(raf); timers.forEach(clearInterval); timers = []; presUnwatch(); liveStop(); try { ocClose(); ocUnwatchAll(); } catch (_) {}
 }
 window.ibaOfficeLog = (h) => { try { log(h); } catch (_) {} }; // p161: Build mode tells you where it saved
