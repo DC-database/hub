@@ -1,3 +1,8 @@
+18.0.0 patch 568 - 15-Dec-2026
+1. IBA Manpower employee app has its own icon (teal people on navy, orange line) instead of the IBA invoice icon (martin). Already installed? Remove it and install again to see the new icon.
+IRIS note: HR manpower transfers.
+Files: index.html, js/iba-iris-brain.js, PATCH.txt; ../manpower/index.html, ../manpower/manifest.webmanifest, new ../manpower/icons/.
+
 18.0.0 patch 567 - 15-Dec-2026
 1. Employee app moved to its own folder: port.iba.com.qa/manpower/ (martin). It installs as its own "IBA Manpower" app and never opens inside the invoice app on phones that have the invoice app. invoice/me.html now only forwards there; the Employees page QR shows the new address. Employees who already installed the old one: open the new link once and install again.
 IRIS note: HR manpower transfers.
