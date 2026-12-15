@@ -17,7 +17,7 @@
 (function () {
 'use strict';
 if (window.ibaOfficeHud) return;
-// p547 (martin): full screen hid every menu and the way back; ☰ Menu next to the search box or Esc brings them back
+// p555 (martin): full screen hid every menu and the way back; ☰ Menu next to the search box or Esc brings them back
 document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; const r = document.getElementById('iba-office'); if (r && !r.hidden && r.classList.contains('iba-real-fold')) { r.classList.remove('iba-real-fold'); e.stopPropagation(); } }, true);
 const KEY = 'iba-office-hud-v1';
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
