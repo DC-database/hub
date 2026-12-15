@@ -29,7 +29,7 @@
 (function () {
 'use strict';
 if (window.ibaHr) return;
-const VERSION = '18.0.0-p533';
+const VERSION = '18.0.0-p534';
 
 // hr-rec-888f6 (Realtime Database; checked 14-Dec-2026: default us-central1 URL answers "Permission denied" = it exists)
 const CFG = {
@@ -767,9 +767,11 @@ function schedHtml() {
 function paintList() {
   const w = dim && dim.querySelector('.iba-hr-win.wide');
   if (!w) return;
-  w.querySelector('[data-list]').innerHTML = listHtml();
-  w.querySelector('[data-side]').innerHTML = sideHtml();
-  const sv = w.querySelector('[data-schview]'); if (sv && ui.tab === 'sch') sv.innerHTML = schedHtml();
+  const L = w.querySelector('[data-list]'), S = w.querySelector('[data-side]');
+  if (L) L.innerHTML = listHtml();
+  if (S) S.innerHTML = sideHtml();
+  const sv = w.querySelector('[data-schview]'); if (sv) sv.innerHTML = schedHtml();
+  if (!w.querySelector('[data-list]')) return;
 }
 async function reloadList() {
   ui.loading = true; paintList();
@@ -780,11 +782,20 @@ async function reloadList() {
   } catch (e) { toast((e && e.message) || 'Could not load HR requests.'); }
   ui.loading = false; paintList();
 }
+// p534 (martin): Schedule is its own page (HR > Schedule), not a tab of the requests window
+function canSchedule() { return canEnter() || paCan('hr-schedule') === true; }
+async function openSchedule() {
+  if (!ready()) { toast('The HR database is not connected yet.'); return; }
+  const w = openWin(`<div class="iba-hr-hd"><h2>Manpower schedule</h2><span class="iba-hr-pill">HR</span><button type="button" class="iba-hr-x" style="margin-left:auto" aria-label="Close">×</button></div>
+    <div class="iba-hr-sch" data-schview></div>`, true);
+  w.addEventListener('click', onListClick);
+  await reloadList();
+}
 async function openList() {
   if (!ready()) { toast('The HR database is not connected yet.'); return; }
-  const w = openWin(`<div class="iba-hr-hd"><h2>Manpower transfers</h2><span class="iba-hr-pill">HR</span><span class="iba-hr-seg iba-hr-tabs"><button type="button" data-tab="req" aria-pressed="${ui.tab === 'req'}">Requests</button><button type="button" data-tab="sch" aria-pressed="${ui.tab === 'sch'}">Schedule</button></span>${canEnter() ? '<button type="button" class="iba-hr-btn ok" style="margin-left:auto;height:36px" data-new>+ New request</button>' : ''}<button type="button" class="iba-hr-x" style="${canEnter() ? 'margin-left:0' : 'margin-left:auto'}" aria-label="Close">×</button></div>
-    <div class="iba-hr-two" data-reqview${ui.tab === 'sch' ? ' hidden' : ''}><div class="iba-hr-list" data-list></div><div class="iba-hr-side" data-side></div></div>
-    <div class="iba-hr-sch" data-schview${ui.tab === 'sch' ? '' : ' hidden'}></div>`, true);
+  const w = openWin(`<div class="iba-hr-hd"><h2>Manpower transfers</h2><span class="iba-hr-pill">HR</span>${canEnter() ? '<button type="button" class="iba-hr-btn ok" style="margin-left:auto;height:36px" data-new>+ New request</button>' : ''}<button type="button" class="iba-hr-x" style="${canEnter() ? 'margin-left:0' : 'margin-left:auto'}" aria-label="Close">×</button></div>
+    <div class="iba-hr-two" data-reqview><div class="iba-hr-list" data-list></div><div class="iba-hr-side" data-side></div></div>`, true);
+  ui.tab = 'req';
   const nb = w.querySelector('[data-new]'); if (nb) nb.onclick = () => openEntry();
   w.addEventListener('click', onListClick);
   await reloadList();
@@ -803,7 +814,7 @@ async function onListClick(ev) {
     return paintList();
   }
   if (d.mon) { ui.month = d.mon; return paintList(); }
-  if (d.bar) { ui.sel = d.bar; ui.tab = 'req'; ui.filter = 'all'; const rv = w.querySelector('[data-reqview]'), sv = w.querySelector('[data-schview]'); if (rv) rv.hidden = false; if (sv) sv.hidden = true; w.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === 'req'))); return paintList(); }
+  if (d.bar) { ui.sel = d.bar; ui.filter = 'all'; return openList(); }
   if (d.open) { ui.sel = d.open; return paintList(); }
   if (d.filter) { ui.filter = d.filter; ui.sel = null; return paintList(); }
   if (d.print) return printForm(find(d.print));
@@ -868,7 +879,7 @@ function fixMenu() {
   // p524 put "+ HR transfer" inside WorkDesk: it moves to the HR group
   list.querySelectorAll('.iba-nav-sub [data-iba-hrreq]').forEach((b) => { if (!b.closest('[data-iba-hr-group]')) (b.closest('li') || b).remove(); });
   let g = list.querySelector(':scope > [data-iba-hr-group]');
-  const show = canEnter() || canList();
+  const show = canEnter() || canList() || canSchedule();
   if (!show) { if (g) g.remove(); return; }
   if (!g) {
     g = document.createElement('li');
@@ -879,12 +890,15 @@ function fixMenu() {
   }
   const ul = g.querySelector('.iba-nav-sub');
   const want = (canEnter() ? '<li><button type="button" class="iba-direct-nav" data-iba-hrreq title="New manpower transfer request">+ HR transfer request</button></li>' : '') +
-    '<li><button type="button" data-iba-hrlist title="Manpower transfers">HR requests</button></li>';
+    (canEnter() || canList() ? '<li><button type="button" data-iba-hrlist title="Manpower transfers">HR requests</button></li>' : '') +
+    (canSchedule() ? '<li><button type="button" data-iba-hrsched title="Who works where, month by month">Schedule</button></li>' : '');
   if (ul.dataset.k !== want) { ul.innerHTML = want; ul.dataset.k = want; }
 }
 document.addEventListener('click', (e) => {
   const n = e.target && e.target.closest && e.target.closest('[data-iba-hrreq]');
   if (n) { e.preventDefault(); e.stopPropagation(); if (canEnter()) openEntry(); return; }
+  const sc = e.target && e.target.closest && e.target.closest('[data-iba-hrsched]');
+  if (sc) { e.preventDefault(); e.stopPropagation(); openSchedule(); return; }
   const t = e.target && e.target.closest && e.target.closest('[data-iba-hrlist]');
   if (!t) return;
   e.preventDefault(); e.stopPropagation();
@@ -912,7 +926,7 @@ function boot() {
 }
 
 window.ibaHr = { VERSION, CFG, STEPS, ready, canEnter, isHrStaff, loadQueue, loadMine, create, sign, reject, closeRejected, remove,
-  openEntry, openList, printForm, formHtml, refreshCount, statusLine, stepOf, day, daysBetween,
+  openEntry, openList, openSchedule, printForm, formHtml, refreshCount, statusLine, stepOf, day, daysBetween,
   count: () => counts.wait + counts.hr, counts: () => ({ wait: counts.wait, hr: counts.hr }) };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();
 })();

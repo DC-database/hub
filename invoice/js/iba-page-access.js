@@ -36,16 +36,14 @@
       { id: 'inv-request-review', name: 'Request Review', sel: NAV('inv-request-review') },
       { id: 'inv-material-stock', name: 'Material Stock', sel: NAV('inv-material-stock') }] },
     { id: 'im', where: 'main', name: 'Invoice Management', data: 'invoice', pages: [
-      { id: 'im-invoice-entry', name: 'Invoice Entry', sel: NAV('im-invoice-entry') },
-      { id: 'im-batch-entry', name: 'Batch Entry', sel: NAV('im-batch-entry') },
-      { id: 'im-summary-note', name: 'Summary Note', sel: NAV('im-summary-note') },
-      { id: 'im-reporting', name: 'Invoice Records', sel: NAV('im-reporting') },
-      { id: 'im-payments', name: 'Payments', sel: NAV('im-payments') },
-      { id: 'im-po-closeout', name: 'PO Close Out', sel: NAV('im-po-closeout') },
-      { id: 'epicore', name: 'Epicore Records', sel: NAV('epicore') }] },
+      // p534 (martin): pages the system already fixes are not ticked here: Invoice Entry, Batch Entry, Summary Note,
+      // PO Close Out = Super Admin only; Payments = Accounts / Finance admins. Only these two can be narrowed:
+      { id: 'im-reporting', name: 'Invoice Records (Admins)', sel: NAV('im-reporting') },
+      { id: 'epicore', name: 'Epicore Records (Finance / QS admins)', sel: NAV('epicore') }], fixed: 'Fixed by the system, not ticked here: Invoice Entry, Batch Entry, Summary Note and PO Close Out = Super Admin only; Payments = Accounts / Finance admins.' },
     { id: 'hr', where: 'main', name: 'HR', data: 'hr', pages: [
       { id: 'hr-new', name: '+ HR transfer request', sel: '#iba-app-shell [data-iba-hrreq]' },
-      { id: 'hr-list', name: 'HR requests', sel: '#iba-app-shell [data-iba-hrlist]' }] },
+      { id: 'hr-list', name: 'HR requests', sel: '#iba-app-shell [data-iba-hrlist]' },
+      { id: 'hr-schedule', name: 'Schedule (month chart)', sel: '#iba-app-shell [data-iba-hrsched]' }] },
     { id: 'off', where: 'office', name: 'AI Office', data: '', pages: [
       { id: 'office', name: 'Enter the AI Office (PC)' },
       { id: 'office-info', name: 'IBA Information' }] }
@@ -109,8 +107,10 @@
   function data(kind) {
     if (isSuper()) return true;
     var r = myRule(); if (!r) return null;
+    if (kind === 'invoice' && payOk()) return true; // Payments (fixed for Accounts / Finance) needs the invoice data
     return APPS.some(function (a) { return a.data === kind && a.pages.some(function (p) { return !!r.p[p.id]; }); });
   }
+  function payOk() { try { return typeof canCurrentUserAccessPayments === 'function' && !!canCurrentUserAccessPayments(); } catch (_) { return false; } }
   function shellOk(pageId) {
     var ids = SHELL[pageId] || [pageId];
     var known = ids.filter(function (i) { return PAGE[i]; });
@@ -141,6 +141,7 @@
       '.iba-pa-pg{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;padding:8px 12px 10px 38px}.iba-pa-pg.off{opacity:.4}' +
       '.iba-pa label{display:flex;align-items:center;gap:8px;padding:3px 0;cursor:pointer;color:#e8eef2!important;font-size:13.5px;font-weight:500}' +
       '.iba-pa input[type=checkbox]{accent-color:#3FB8C8;width:16px;height:16px;margin:0}' +
+      '.iba-pa-fix{font-size:12px;color:#9fb0ba;padding:0 12px 10px 38px}' +
       '.iba-pa-note{font-size:12.5px;color:#b9c6cd;padding:8px 10px;border-radius:9px;background:rgba(255,255,255,.04);margin-bottom:10px}' +
       '.iba-pa-note.today{background:rgba(247,165,49,.1);border:1px solid rgba(247,165,49,.4);color:#ffd9a3}' +
       '.iba-pa-c{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:10px 12px;margin-bottom:10px}' +
@@ -185,7 +186,8 @@
   function firstOpen() {
     var order = ['dashboard', 'wd-active-task', 'wd-job-records', 'wd-add-job', 'inv-active-job', 'inv-request-review', 'inv-material-stock', 'inv-work-history',
       'im-reporting', 'im-invoice-entry', 'im-summary-note', 'im-payments', 'im-batch-entry', 'im-po-closeout', 'epicore'];
-    for (var i = 0; i < order.length; i++) if (can(order[i]) !== false) return order[i];
+    for (var i = 0; i < order.length; i++) if (PAGE[order[i]] && can(order[i]) !== false) return order[i];
+    if (payOk()) return 'im-payments';
     return '';
   }
   var landedFor = '';
@@ -197,6 +199,7 @@
       var mobile = false; try { mobile = !!(window.ibaOfficeMobileDevice && window.ibaOfficeMobileDevice()); } catch (_) {}
       if (!mobile && can('office') !== false && typeof window.ibaOfficeOpen === 'function' && window.ibaOfficeGuest && (isSuper() || window.ibaOfficeGuest())) { try { window.ibaOfficeOpen(); } catch (_) {} return; }
       if (window.ibaHr && window.ibaHr.openList && (can('hr-list') === true || can('hr-new') === true)) { try { window.ibaHr.openList(); } catch (_) {} return; }
+      if (window.ibaHr && window.ibaHr.openSchedule && can('hr-schedule') === true) { try { window.ibaHr.openSchedule(); } catch (_) {} return; }
       if (++tries < 8) { setTimeout(go, 700); return; }
       try { (window.ibaToast || alert)('Your account has no pages yet. Please ask the Super Admin for Page access.'); } catch (_) {}
     })();
@@ -295,7 +298,7 @@
     function drawTree() {
       if (!cur) { Tr.innerHTML = '<p>No positions found yet. Wait a moment and open again.</p>'; return; }
       var e = effective();
-      var note = e.from === 'today' ? '<div class="iba-pa-note today"><b>' + esc(label()) + '</b> has no rule: sees the app as before (WorkDesk, Inventory and Invoice Management; HR and AI Office only through Skill access). Change any tick to give ' + (cur.t === 'pos' ? 'this position' : 'this person') + ' its own pages.</div>'
+      var note = e.from === 'today' ? '<div class="iba-pa-note today"><b>' + esc(label()) + '</b> has no rule yet: sees the app as before. Change a tick to give ' + (cur.t === 'pos' ? 'this position' : 'this person') + ' own pages.</div>'
         : e.from === 'position' ? '<div class="iba-pa-note">Uses the pages of the position. Change a tick to give this person his own pages.</div>'
         : '<div class="iba-pa-note">Own pages. Only what is ticked shows and is downloaded.</div>';
       var h = '<div class="iba-pa-tabs"><button type="button" data-pa-tab="main" class="' + (tab === 'main' ? 'on' : '') + '">Main system</button>' +
@@ -305,7 +308,8 @@
         if (a.where !== tab) return;
         var n = a.pages.filter(function (p) { return e.p[p.id]; }).length;
         h += '<div class="iba-pa-app"><div class="iba-pa-ah"><input type="checkbox" data-pa-app="' + a.id + '"' + (n ? ' checked' : '') + '><b>' + esc(a.name) + '</b><em>' + (n ? n + ' of ' + a.pages.length + ' pages' : 'hidden') + '</em></div>' +
-          '<div class="iba-pa-pg' + (n ? '' : ' off') + '">' + a.pages.map(function (p) { return '<label><input type="checkbox" data-pa-pg="' + p.id + '"' + (e.p[p.id] ? ' checked' : '') + '>' + esc(p.name) + '</label>'; }).join('') + '</div></div>';
+          '<div class="iba-pa-pg' + (n ? '' : ' off') + '">' + a.pages.map(function (p) { return '<label><input type="checkbox" data-pa-pg="' + p.id + '"' + (e.p[p.id] ? ' checked' : '') + '>' + esc(p.name) + '</label>'; }).join('') + '</div>' +
+          (a.fixed ? '<div class="iba-pa-fix">' + esc(a.fixed) + '</div>' : '') + '</div>';
       });
       if (tab === 'office') h += '<div class="iba-pa-note">The AI Office + window shows only the forms ticked in the Main system. Phones follow the Main system: no Invoice pages = no Invoice / Material tabs on the phone.</div>';
       Tr.innerHTML = h;
@@ -371,5 +375,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 
-  window.ibaPageAccess = { VERSION: '18.0.0-p530', PATH: PATH, APPS: APPS, can: can, app: appOn, data: data, shellOk: shellOk, ready: function () { return loaded; }, whenReady: whenReady, open: open, apply: apply, firstOpen: firstOpen, rules: function () { return rules; } };
+  window.ibaPageAccess = { VERSION: '18.0.0-p534', PATH: PATH, APPS: APPS, can: can, app: appOn, data: data, shellOk: shellOk, ready: function () { return loaded; }, whenReady: whenReady, open: open, apply: apply, firstOpen: firstOpen, rules: function () { return rules; } };
 })();
