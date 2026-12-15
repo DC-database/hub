@@ -1,3 +1,7 @@
+18.0.0 patch 554 - 15-Dec-2026
+1. The main-system HR workspace applies its saved HR background immediately, including when opened after Invoice or Inventory.
+Files: index.html, js/iba-shell.js, PATCH.txt.
+
 18.0.0 patch 553 - 15-Dec-2026
 1. Main-system HR Requests and Schedule are centered with space around them. Their height follows the content with internal scrolling for longer lists and schedules.
 Files: index.html, js/iba-hr.js, PATCH.txt.

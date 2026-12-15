@@ -93,6 +93,8 @@
   }
 
   function currentGroup() {
+    const hrHome = $("iba-hr-home"), workdesk = $("workdesk-view");
+    if (hrHome && workdesk && !hrHome.classList.contains("hidden") && !workdesk.classList.contains("hidden")) return "hr";
     const m = String(window.__ibaActiveModule || "").toLowerCase();
     if (m === "inventory") return "inventory";
     if (m === "invoice" || m === "invoice-management") return "invoice";
@@ -1012,6 +1014,8 @@
       case "hr-home": {
         const access = window.ibaPageAccess;
         if (!["hr-list", "hr-schedule", "hr-new"].some(id => access?.can(id) === true)) return;
+        window.__ibaActiveModule = "hr";
+        document.body.classList.remove("inventory-mode");
         if (typeof showViewFn === "function") showViewFn("workdesk");
         document.querySelectorAll("#workdesk-view .workdesk-section").forEach(section => section.classList.add("hidden"));
         const home = hrHome || document.createElement("section");
@@ -1024,6 +1028,8 @@
         const content = $("workdesk-content-area");
         if (content && home.parentElement !== content) content.appendChild(home);
         setTitle("HR", "Home");
+        lastPaintGroup = "hr";
+        paintLayer(storedBg("hr"));
         break;
       }
       case "dashboard":
