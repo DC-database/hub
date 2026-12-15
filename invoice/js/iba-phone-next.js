@@ -1109,7 +1109,7 @@ function onClick(e) {
   if (d.y !== undefined) return shut(d.y || true);
   if (d.noteOk !== undefined) { const n = root.querySelector('[data-note]'); const v = String((n && n.value) || '').trim(); if (!v) { root.querySelector('[data-err]').textContent = 'Please write a note.'; if (n) n.focus(); return; } return shut(v); }
   if (d.menu !== undefined) return menu();
-  if (d.side) { if (st.side !== d.side) { st.side = d.side; st.sel.clear(); if (st.view !== 'approve') st.view = 'home'; } paint(); return; }
+  if (d.side) { if (st.side !== d.side) { st.side = d.side; st.sel.clear(); if (!['approve', 'tasks', 'search', 'home'].includes(st.view)) st.view = 'home'; /* p531 (martin): stay on the same page when switching Invoice / Material */ } paint(); return; }
   if (d.nextKind) { st.detail = { kind: d.nextKind, key: d.nextKey, from: st.view }; return go('detail'); }
   if (d.v) { if (d.v === 'search') { if (st.side === 'mat') st.mfold = null; } return go(d.v); }
   if (d.go) return go(d.go);

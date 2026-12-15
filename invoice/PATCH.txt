@@ -1,3 +1,8 @@
+18.0.0 patch 531 - 15-Dec-2026
+1. New phone view (martin): switching Invoice / Material keeps you on the same page (Tasks stays Tasks, Folders stays Folders, Home stays Home). Before, it jumped back to Home.
+IRIS note: none (fix only).
+Files: index.html, js/iba-phone-next.js, PATCH.txt.
+
 18.0.0 patch 530 - 15-Dec-2026
 1. Page access (Settings > Page access, Super Admin): tick per position or person which pages they can open, in tabs Main system (WorkDesk, Inventory, Invoice Management, HR) and AI Office. Not ticked = not shown and not downloaded (no WorkDesk / Invoice pages = no jobs, invoices, task counts or Help Center reads; no Inventory pages = no material reads; phone follows it). No rule = as before. Approvals (HR, Direct) come from the Position.
 2. HR has its own side-menu group: + HR transfer request, HR requests. HR-only people land in the AI Office (PC).
