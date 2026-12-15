@@ -374,6 +374,7 @@
     // ---- old change rows: tidy once a day per browser ---------------------------
     function tidy() {
         try {
+            if (window.ibaPageAccess && window.ibaPageAccess.data('material') === false) return; // p530: no Inventory pages
             const K = 'iba-inv-log-tidy-v1';
             if (Date.now() - Number(localStorage.getItem(K) || 0) < 24 * 3600000) return;
             localStorage.setItem(K, String(Date.now()));

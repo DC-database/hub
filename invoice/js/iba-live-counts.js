@@ -543,17 +543,21 @@
         if (st.running) return;
         const name = me();
         if (!name) return;
+        // 18.0.0 p530: wait for Page access (max 4 s) so nobody reads what his pages do not need
+        const PA = window.ibaPageAccess;
+        if (PA && !PA.ready()) { if (!st.paWait) { st.paWait = true; PA.whenReady().then(() => { st.paWait = false; start(); }); } return; }
+        const noInv = !!(PA && PA.data('invoice') === false), noMat = !!(PA && PA.data('material') === false);
         st.running = true;
         st.user = name;
         st.delegators = delegatorsNow();
         st.inv.baseKeys = loadStoredInvKeys();
         st.runId = (st.runId || 0) + 1;
         ensureUi();
-        startInboxes();
-        startInventory();
+        if (!noInv) startInboxes();
+        if (!noMat) startInventory();
         recountWorkdesk('start');
         recountInventory('start');
-        loadOwnJobs(true);
+        if (!noInv) loadOwnJobs(true);
         // memory-only checks (no downloads): the WorkDesk job list and the full
         // inventory list are refreshed by the existing routines
         st.timer = setInterval(() => {
@@ -562,7 +566,7 @@
             if (d.join('|') !== st.delegators.join('|')) { stop(); start(); return; }
             recountWorkdesk('tick');
             recountInventory('tick');
-            loadOwnJobs(false);
+            if (!noInv) loadOwnJobs(false);
         }, 15000);
     }
 

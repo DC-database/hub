@@ -44,6 +44,8 @@
             state: () => /Nobody yet/i.test(txt('iba-lpo-settings-card')) ? ['Only you'] : ['List set'] },
         { id: 'skills', g: 'super', label: 'Skill access', sub: 'Who can use each assistant skill', ic: 'spark', cards: ['#iba-sa-settings-card'],
             state: () => /built-in rule/i.test(txt('iba-sa-settings-card')) ? ['As built'] : ['Custom'] },
+        { id: 'pages', g: 'super', label: 'Page access', sub: 'What each position or person can open', ic: 'lock', cards: ['#iba-pa-settings-card'],
+            state: () => /before/i.test(txt('iba-pa-settings-card')) && /Nobody/i.test(txt('iba-pa-settings-card')) ? ['As before'] : ['Custom'] }, // p530
         { id: 'chatuse', g: 'super', label: 'Chat usage', sub: 'Messages per person today and this week', ic: 'mail', cards: ['#iba-chatuse-card'] }, // p162
         { id: 'inv', g: 'super', label: 'Inventory permissions', sub: 'Material Stock functions per person', ic: 'box', cards: ['#iba-invperm-card'] },
         { id: 'news', g: 'super', label: 'Announcements', sub: 'Celebration banner and important message', ic: 'horn', cards: ['#celebration-settings-container', '#general-announcement-settings-container'],
@@ -88,6 +90,7 @@
         search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
         x: '<path d="M6 6l12 12M18 6L6 18"/>',
         phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+        lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
         dot: '<circle cx="12" cy="12" r="3"/>'
     };
     const svg = (k) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICON[k] || ICON.dot) + '</svg>';

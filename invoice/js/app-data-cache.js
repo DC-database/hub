@@ -2312,6 +2312,8 @@ function ibaJobsAsSnapshot(data) {
 let ibaJobsPocketMem = null, ibaJobsPocketBusy = null;
 const IBA_JOBS_POCKET_REUSE = 30 * 1000;
 async function ibaJobsPocketLoad(forceFull) {
+    // 18.0.0 p530 (martin): no WorkDesk / Invoice pages in Page access = never download job_entries
+    try { const PA = window.ibaPageAccess; if (PA) { await PA.whenReady(); if (PA.data('invoice') === false) return ibaJobsAsSnapshot({}); } } catch (_) {}
     if (!forceFull && ibaJobsPocketMem && Date.now() - ibaJobsPocketMem.at < IBA_JOBS_POCKET_REUSE) return ibaJobsAsSnapshot(ibaJobsPocketMem.data);
     if (!forceFull && ibaJobsPocketBusy) return ibaJobsPocketBusy;
     const run = ibaJobsPocketLoadNow(forceFull);

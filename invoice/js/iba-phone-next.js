@@ -84,7 +84,7 @@ function isCoo() {
   if (!covered.length) return false;
   return Object.values(approversData()).some((a) => a && covered.includes(norm(a.Name)) && COO_RX.test(String(a.Position || '')));
 }
-function canMat() { return isSuper() || isCoo(); }
+function canMat() { if (window.ibaPageAccess && window.ibaPageAccess.data('material') === false) return false; return isSuper() || isCoo(); } // p530
 const D = () => window.ibaDirect || null; // p511 Direct approval (js/iba-direct.js)
 const H = () => window.ibaHr || null; // p524 HR manpower transfers (js/iba-hr.js)
 const apCount = () => st.inv.length + st.dir.length + st.hr.length;
@@ -455,7 +455,7 @@ async function loadInv(force) {
     const R = window.ibaReply;
     const hrP = (H() && H().ready()) ? H().loadQueue().catch((e) => { console.warn('[phone next] hr', e); return st.hr; }) : Promise.resolve([]);
     const [list, qs, dir] = await Promise.all([
-      A().loadMyInvoiceApprovals(),
+      (window.ibaPageAccess && window.ibaPageAccess.data('invoice') === false) ? Promise.resolve([]) : A().loadMyInvoiceApprovals(), // p530: no invoice pages = no invoice reads
       (R && R.myQuestions) ? R.myQuestions().catch(() => st.qs) : Promise.resolve([]),
       (D() && D().ready()) ? D().loadQueue().catch((e) => { console.warn('[phone next] direct', e); return st.dir; }) : Promise.resolve([])
     ]);

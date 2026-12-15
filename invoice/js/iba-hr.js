@@ -29,7 +29,7 @@
 (function () {
 'use strict';
 if (window.ibaHr) return;
-const VERSION = '18.0.0-p525';
+const VERSION = '18.0.0-p530';
 
 // hr-rec-888f6 (Realtime Database; checked 14-Dec-2026: default us-central1 URL answers "Permission denied" = it exists)
 const CFG = {
@@ -79,13 +79,23 @@ const empKey = (code) => String(code || '').trim().replace(/[.#$\[\]\/\s]+/g, '_
 // Settings > Skill access: who is HR (makes requests, ticks paper signatures, lands in the AI Office on PC)
 window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'hr_schedule', name: 'HR schedule (HR staff)', group: 'Office',
   desc: 'HR staff: they open straight into the AI Office (PC), make Manpower Transfer Requests, tick paper signatures and print the form. Signers (COO, Managing Director, HR Manager) do not need this: requests sent to them show up anyway.', built: 'Only the Super Admin' }]);
+// p530: Page access wins when it has a rule for this person ("+ HR transfer request" tick); else Skill access "HR schedule"
+function paCan(id) { try { const P = window.ibaPageAccess; return P && P.can ? P.can(id) : null; } catch (_) { return null; } }
+function skillHr() { try { return !!(window.ibaSkillAccess && window.ibaSkillAccess.decide && window.ibaSkillAccess.decide('hr_schedule') === true); } catch (_) { return false; } }
 function canEnter() {
   if (!myName()) return false;
   if (isSuper()) return true;
-  try { const r = window.ibaSkillAccess && window.ibaSkillAccess.decide ? window.ibaSkillAccess.decide('hr_schedule') : null; return r === true; } catch (_) { return false; }
+  const pa = paCan('hr-new'); if (pa !== null) return pa;
+  return skillHr();
+}
+function canList() { // "HR requests" page: HR staff, or ticked in Page access
+  if (canEnter()) return true;
+  return paCan('hr-list') === true;
 }
 function isHrStaff() { // HR without the Super Admin (the Super Admin is not sent to the office on sign-in)
-  try { return !isSuper() && !!(window.ibaSkillAccess && window.ibaSkillAccess.decide && window.ibaSkillAccess.decide('hr_schedule') === true); } catch (_) { return false; }
+  if (isSuper() || !myName()) return false;
+  const pa = paCan('hr-new'); if (pa !== null) return pa;
+  return skillHr();
 }
 function toast(msg) {
   let t = $('iba-hr-toast');
@@ -763,24 +773,31 @@ function paintTab() {
   if (nb && /No Tasks/i.test(nb.textContent)) nb.style.display = 'none';
 }
 
-// ---------------------------------------------------------------- side menu "+ HR request" (HR only), HR lands in the AI Office
+// ---------------------------------------------------------------- side menu: own "HR" group (p530, Page access), HR lands in the AI Office
 function fixMenu() {
-  const nr = document.querySelector('.iba-nav-sub [data-iba-newreq]');
-  if (!nr) return;
-  const ul = nr.closest('ul') || nr.parentElement.parentElement;
-  const have = ul && ul.querySelector('[data-iba-hrreq]');
-  if (!canEnter()) { if (have) (have.closest('li') || have).remove(); return; }
-  if (have) return;
-  const li = document.createElement('li');
-  const b = document.createElement('button');
-  b.type = 'button'; b.className = 'iba-direct-nav'; b.setAttribute('data-iba-hrreq', ''); b.textContent = '+ HR transfer';
-  b.title = 'Manpower transfers (HR)';
-  li.appendChild(b);
-  const after = ul.querySelector('[data-iba-direct]');
-  ((after && after.closest('li')) || nr.parentElement).after(li);
+  const list = document.querySelector('#iba-app-shell .iba-nav-list');
+  if (!list) return;
+  // p524 put "+ HR transfer" inside WorkDesk: it moves to the HR group
+  list.querySelectorAll('.iba-nav-sub [data-iba-hrreq]').forEach((b) => { if (!b.closest('[data-iba-hr-group]')) (b.closest('li') || b).remove(); });
+  let g = list.querySelector(':scope > [data-iba-hr-group]');
+  const show = canEnter() || canList();
+  if (!show) { if (g) g.remove(); return; }
+  if (!g) {
+    g = document.createElement('li');
+    g.className = 'iba-nav-group';
+    g.setAttribute('data-iba-hr-group', '');
+    g.innerHTML = '<button class="iba-nav-btn" data-iba-group-toggle data-iba-sys="hr" type="button">HR</button><ul class="iba-nav-sub"></ul>';
+    list.appendChild(g);
+  }
+  const ul = g.querySelector('.iba-nav-sub');
+  const want = (canEnter() ? '<li><button type="button" class="iba-direct-nav" data-iba-hrreq title="New manpower transfer request">+ HR transfer request</button></li>' : '') +
+    '<li><button type="button" data-iba-hrlist title="Manpower transfers">HR requests</button></li>';
+  if (ul.dataset.k !== want) { ul.innerHTML = want; ul.dataset.k = want; }
 }
 document.addEventListener('click', (e) => {
-  const t = e.target && e.target.closest && e.target.closest('[data-iba-hrreq]');
+  const n = e.target && e.target.closest && e.target.closest('[data-iba-hrreq]');
+  if (n) { e.preventDefault(); e.stopPropagation(); if (canEnter()) openEntry(); return; }
+  const t = e.target && e.target.closest && e.target.closest('[data-iba-hrlist]');
   if (!t) return;
   e.preventDefault(); e.stopPropagation();
   openList();
@@ -799,6 +816,7 @@ function landInOffice() {
 
 function boot() {
   window.addEventListener('iba:skill-access', () => { fixMenu(); landInOffice(); refreshCount(true); });
+  window.addEventListener('iba:page-access', () => { fixMenu(); landInOffice(); });
   (function waitUser(n) {
     if (myName() && ready()) { fixMenu(); refreshCount(true); landInOffice(); setInterval(() => { fixMenu(); refreshCount(); landInOffice(); }, 15000); return; }
     if (n < 600) setTimeout(() => waitUser(n + 1), 1000);

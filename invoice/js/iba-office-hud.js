@@ -483,15 +483,18 @@ function navBtn(sel) {
 }
 function addItems() {
   const out = [], DX = window.ibaDirect;
-  if (navBtn('[data-iba-nav="wd-add-job"]:not([data-iba-newinv]):not([data-iba-newreq])')) out.push(['job', 'Add New Job', 'fa-briefcase']);
-  if (navBtn('[data-iba-newinv]')) out.push(['inv', 'New Invoice', 'fa-file-invoice']);
-  if (navBtn('[data-iba-newreq]')) out.push(['req', 'New Requisition', 'fa-cart-shopping']);
-  if (DX && safe(() => DX.ready() && DX.canEnter(), false)) out.push(['dir', 'Direct approval', 'fa-stamp']);
+  // p530 (martin): Page access decides; a form whose page is not ticked is not offered here either
+  const pa = (id) => safe(() => (window.ibaPageAccess && window.ibaPageAccess.can ? window.ibaPageAccess.can(id) : null), null);
+  const ok = (id, fallback) => { const v = pa(id); return v === null ? fallback : v; };
+  if (ok('wd-add-job', !!navBtn('[data-iba-nav="wd-add-job"]:not([data-iba-newinv]):not([data-iba-newreq])'))) out.push(['job', 'Add New Job', 'fa-briefcase']);
+  if (ok('wd-newinv', !!navBtn('[data-iba-newinv]'))) out.push(['inv', 'New Invoice', 'fa-file-invoice']);
+  if (ok('wd-newreq', !!navBtn('[data-iba-newreq]'))) out.push(['req', 'New Requisition', 'fa-cart-shopping']);
+  if (pa('wd-direct') !== false && DX && safe(() => DX.ready() && DX.canEnter(), false)) out.push(['dir', 'Direct approval', 'fa-stamp']);
   // p517 (martin): New delivery = the Inventory Transfer / Restock / Return / Usage form, for the people on Skill access "New delivery"
-  if (deliveryOk()) out.push(['del', 'New delivery', 'fa-truck-fast']);
+  if (pa('inv-active-job') !== false && deliveryOk()) out.push(['del', 'New delivery', 'fa-truck-fast']);
   // p524 (martin): HR staff make Manpower Transfer Requests from the AI Office
   if (safe(() => !!(window.ibaHr && window.ibaHr.ready() && window.ibaHr.canEnter()), false)) out.push(['hr', 'HR transfer request', 'fa-people-arrows']);
-  if (safe(() => !!A()?.invoiceTasksOk?.(), false) && A()?.newEntry) out.push(['ie', 'Invoice entry (Invoice Management)', 'fa-file-circle-plus']);
+  if (pa('im-invoice-entry') !== false && safe(() => !!A()?.invoiceTasksOk?.(), false) && A()?.newEntry) out.push(['ie', 'Invoice entry (Invoice Management)', 'fa-file-circle-plus']);
   return out;
 }
 function deliveryOk() {

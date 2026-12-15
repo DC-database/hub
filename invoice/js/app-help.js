@@ -602,6 +602,8 @@ async function imHelpLoadButtons() {
 
 async function imHelpLoadKnowledgeBase(force = false) {
     if (imHelpKbLoaded && !force) return;
+    // 18.0.0 p530: Help Center = invoice help; people without WorkDesk / Invoice pages never download it
+    try { const PA = window.ibaPageAccess; if (PA) { await PA.whenReady(); if (PA.data('invoice') === false) return; } } catch (_) {}
     await imHelpLoadPdfIndex(force);
     await Promise.allSettled([
         imHelpLoadFaqs(),
@@ -1700,7 +1702,11 @@ if (imNav) {
 
 // Initial silent load
 imHelpSetContext('invoice', null, null);
-imHelpLoadKnowledgeBase(false);
+// 18.0.0 p530: wait for the sign-in, so Page access can skip it for people without invoice pages
+(function ibaHelpBoot(n) {
+    try { if (window.ibaPageAccess && !(typeof currentApprover !== 'undefined' && currentApprover)) { if (n < 600) setTimeout(() => ibaHelpBoot(n + 1), 1000); return; } } catch (_) {}
+    imHelpLoadKnowledgeBase(false);
+})(0);
 
 
 // #endregion BLOCK 32 — FINAL UI CLEANUP + HELP CENTER BOOTSTRAP

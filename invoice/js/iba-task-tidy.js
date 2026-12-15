@@ -27,6 +27,7 @@
     }
 
     async function tidy(force) {
+        try { const PA = window.ibaPageAccess; if (PA && PA.data('invoice') === false) return { checked: 0, removed: 0, skipped: true }; } catch (_) {} // p530
         const name = me();
         const d = idb();
         if (!name || !d || name === 'All') return { checked: 0, removed: 0 };
