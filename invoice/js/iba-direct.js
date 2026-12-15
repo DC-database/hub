@@ -218,6 +218,7 @@ async function decide(entry, action, opts) {
   const dec = { by: me, at: ts(), note };
   if (esn) { dec.esn = esn; dec.place = await stickerPlace(cur.attention); }
   const r = await ref.transaction((x) => {
+    if (x === null) return null; // p564: first run has an empty local copy; null makes Firebase retry with the real record
     if (!x || x.status !== 'For Approval') return; // someone else was faster
     x.status = action;
     x.decision = dec;
@@ -270,6 +271,7 @@ async function sendNext(entry, attention, note) {
   const me = myName();
   const ref = ddb().ref(ROOT + '/' + entry.key);
   const r = await ref.transaction((x) => {
+    if (x === null) return null; // p564: first run has an empty local copy; null makes Firebase retry with the real record
     if (!x || x.status !== 'Approved') return;
     const n = Object.keys(x.approvals || {}).length;
     if (n >= MAX_APPROVALS) return;

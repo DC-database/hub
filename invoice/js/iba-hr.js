@@ -350,6 +350,7 @@ async function sign(entry, how) {
   }
   const sgn = how === 'screen' ? { by: me, at: Date.now(), how, esn } : { by: cur.attention || '', at: Date.now(), how, tickedBy: me };
   const r = await ref.transaction((x) => {
+    if (x === null) return null; // p564: Firebase first runs a transaction with an empty local copy; answer null so it retries with the real record (was "It changed meanwhile")
     if (!x || x.status !== step.st) return;
     x.signs = x.signs || {};
     x.signs[step.k] = sgn;
@@ -374,6 +375,7 @@ async function reject(entry, note) {
   const me = myName();
   const ref = hdb().ref(ROOT + '/' + entry.key);
   const r = await ref.transaction((x) => {
+    if (x === null) return null; // p564: Firebase first runs a transaction with an empty local copy; answer null so it retries with the real record (was "It changed meanwhile")
     if (!x || !WAITING.includes(x.status)) return;
     if (!namedForMe(x.attention) && !canEnter()) return;
     x.decision = { by: me, at: Date.now(), note, step: x.status };
@@ -670,14 +672,15 @@ body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E
 .iba-hr-pick button:hover,.iba-hr-pick button:focus{background:rgba(255,255,255,.06)}
 .iba-hr-pick em{font-style:normal;margin-left:auto;color:#9AA7B0;-webkit-text-fill-color:#9AA7B0;font-size:12px}
 .iba-hr-hand{display:grid;grid-template-columns:110px minmax(0,1fr) minmax(0,1fr) auto;gap:6px;margin-top:6px}
+.iba-hr-hand[hidden]{display:none!important}
 .iba-hr-hand input{height:36px;padding:0 10px;border-radius:9px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.3);color:#fff;-webkit-text-fill-color:#fff;font:13px Inter,sans-serif}
 .iba-hr-hand .iba-hr-btn{height:36px}
 .iba-hr-ft{display:flex;align-items:center;gap:10px;margin-top:8px}
 .iba-hr-ft .iba-hr-hint{flex:1}
 .iba-hr-err{color:#FCA5A5;-webkit-text-fill-color:#FCA5A5;font-size:13px;min-height:18px;margin-top:6px}
 .iba-hr-two{display:flex;gap:18px;align-items:flex-start}
-.iba-hr-list{flex:1.2;min-width:0}
-.iba-hr-side{flex:1;min-width:0;background:rgba(48,56,63,.55);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:16px;position:sticky;top:0}
+.iba-hr-list{flex:1;min-width:0}
+.iba-hr-side{flex:1.6;min-width:0;background:rgba(48,56,63,.55);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:16px;position:sticky;top:0}
 .iba-hr-row{display:grid;grid-template-columns:80px minmax(0,1.4fr) minmax(0,1fr) 130px;gap:8px;align-items:center;padding:10px 12px;border-radius:12px;background:rgba(48,56,63,.7);border:1px solid rgba(255,255,255,.06);margin-bottom:6px;cursor:pointer;font-size:13px;width:100%;text-align:left;color:#E9EEF1;-webkit-text-fill-color:#E9EEF1;font-family:inherit}
 .iba-hr-row.sel{border-color:rgba(63,184,200,.6);background:rgba(63,184,200,.1)}
 .iba-hr-row .c{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -794,8 +797,8 @@ async function openEntry(prefill) {
       <div data-chips></div>
       <input data-q autocomplete="off" placeholder="Type a name, code or designation">
       <div class="iba-hr-pick" data-pick hidden></div>
-      <div class="iba-hr-hand"><input data-h="code" placeholder="Code"><input data-h="name" placeholder="Name"><input data-h="designation" placeholder="Designation"><button type="button" class="iba-hr-btn t" data-hand>Add</button></div>
-      <span class="iba-hr-hint" data-emp-hint>Add unlisted employees using the fields above.</span>
+      <div class="iba-hr-hand" data-handrow hidden><input data-h="code" placeholder="Code"><input data-h="name" placeholder="Name"><input data-h="designation" placeholder="Designation"><button type="button" class="iba-hr-btn t" data-hand>Add</button></div>
+      <span class="iba-hr-hint" data-emp-hint>Loading the employee list…</span>
     </div>
     <label class="iba-hr-f">Comments (optional)<textarea data-f="cm" rows="2">${esc(p.comments || '')}</textarea></label>
     </section>
@@ -836,7 +839,7 @@ async function openEntry(prefill) {
     pick.hidden = false;
     pick.innerHTML = hits.length ? hits.map((e) => `<button type="button" data-add="${esc(e.code)}"><b>${esc(e.code)}</b>${esc(e.name)}<em>${esc(e.designation)}${e.site ? ' · site ' + esc(e.site) : ''}${/vacation/i.test(e.status) ? ' · <span class="vac">on vacation</span>' : ''}</em></button>`).join('') : `<div class="iba-hr-hint" style="padding:8px 10px">${all.length ? 'No match. Add by hand below.' : 'The employee list is not uploaded yet. Add by hand below.'}</div>`;
   };
-  employees().then((list) => { all = list || []; setTimeout(() => { try { autoPm(); } catch (_) {} }, 0); const h = w.querySelector('[data-emp-hint]'); if (h && all.length) h.textContent = all.length + ' employees in the list. Not there? Type the code, name and designation and press Add.'; });
+  employees().then((list) => { all = list || []; setTimeout(() => { try { autoPm(); } catch (_) {} }, 0); const h = w.querySelector('[data-emp-hint]'); if (h) h.textContent = all.length ? all.length + ' employees in the list. Type a name, code or designation above.' : 'The employee list is empty: type the code, name and designation and press Add.'; const hr0 = w.querySelector('[data-handrow]'); if (hr0) hr0.hidden = !!all.length; });
   q.addEventListener('input', paintPick);
   chips.addEventListener('input', (e) => { const i = e.target.dataset && e.target.dataset.et; if (i != null && picked[i]) picked[i].task = e.target.value; });
   chips.addEventListener('change', (e) => { if (e.target.dataset && e.target.dataset.et != null) rememberTask(e.target.value, w); });
@@ -886,7 +889,7 @@ async function openEntry(prefill) {
   };
   f('to').addEventListener('change', autoPm); f('start').addEventListener('change', autoPm);
   // p563 (martin): a small x in every box clears just that box
-  w.querySelectorAll('[data-f]:not([readonly]),[data-task],[data-q],[data-sign],[data-h]').forEach((el) => {
+  w.querySelectorAll('[data-f]:not([readonly]):not([type=date]),[data-task],[data-q],[data-sign],[data-h]').forEach((el) => { // p564: no x on the dates (it covered the date text)
     const x = document.createElement('button');
     x.type = 'button'; x.className = 'iba-hr-x' + (el.tagName === 'SELECT' ? ' sel' : '') + (el.tagName === 'TEXTAREA' ? ' ta' : '') + (el.type === 'date' ? ' dt' : ''); x.title = 'Clear'; x.setAttribute('aria-label', 'Clear'); x.textContent = '×';
     const box = document.createElement('span'); box.className = 'iba-hr-xbox';
@@ -945,8 +948,8 @@ async function openEntry(prefill) {
 // ---------------------------------------------------------------- list window (signers + HR)
 const ui = { wait: [], mine: [], all: [], sel: null, loading: false, filter: 'open', tab: 'req', month: '', site: '', chg: null };
 function tag(x) {
-  if (WAITING.includes(x.status)) return `<span class="iba-hr-pill o">${esc(x.status)}</span>`;
   if (x.test) return `<span class="iba-hr-pill r">TEST · ${esc(x.status || '')}</span>`;
+  if (WAITING.includes(x.status)) return `<span class="iba-hr-pill o">${esc(x.status)}</span>`;
   if (x.status === 'Active') return '<span class="iba-hr-pill">Active</span>';
   if (x.status === 'Rejected') return '<span class="iba-hr-pill r">Rejected</span>';
   return `<span class="iba-hr-pill g">${esc(x.status || '')}</span>`;

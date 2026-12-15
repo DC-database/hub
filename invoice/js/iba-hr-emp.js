@@ -68,8 +68,8 @@ async function load(force) {
   if (st.loaded && !force) return;
   const db = X().hdb();
   const [a, b] = await Promise.all([db.ref(EMP).once('value'), db.ref(LOGIN).once('value').catch(() => null)]);
-  const list = [];
-  a.forEach((c) => { const e = c.val() || {}; if (e.removed) return; list.push(Object.assign({ k: c.key }, e, { code: clean(e.code || c.key), name: clean(e.name), designation: clean(e.designation) })); });
+  const list = []; st.gone = new Set();
+  a.forEach((c) => { const e = c.val() || {}; if (e.removed) { st.gone.add(c.key); return; } list.push(Object.assign({ k: c.key }, e, { code: clean(e.code || c.key), name: clean(e.name), designation: clean(e.designation) })); });
   st.list = list.sort((x, y) => x.name.localeCompare(y.name));
   st.login = (b && b.val()) || {};
   st.loaded = true;
@@ -122,8 +122,9 @@ function parseEmployees(text) {
 function importPlan(rows) {
   const have = new Map(st.list.map((e) => [key(e.code), e]));
   const F = ['name', 'designation', 'site', 'type', 'direct', 'wages', 'status', 'group'];
-  const plan = { add: [], change: [], same: 0, missing: 0, rows };
-  rows.forEach((e) => { const o = have.get(key(e.code)); if (!o) plan.add.push(e); else if (F.some((f) => clean(o[f]) !== clean(e[f]))) plan.change.push(e); else plan.same++; });
+  // p564 (martin): import ONLY ADDS new codes; people already in the list (or removed) are never changed - they update their own details
+  const plan = { add: [], change: [], same: 0, have: 0, missing: 0, rows };
+  rows.forEach((e) => { const k = key(e.code), o = have.get(k); if (!o && !(st.gone && st.gone.has(k))) plan.add.push(e); else { plan.have++; if (o && F.some((f) => clean(o[f]) !== clean(e[f]))) plan.change.push(e); else plan.same++; } });
   const inFile = new Set(rows.map((e) => key(e.code)));
   plan.missing = st.list.filter((e) => !inFile.has(key(e.code))).length;
   return plan;
@@ -131,7 +132,7 @@ function importPlan(rows) {
 async function applyImport(plan) {
   const db = X().hdb(), me = X().myName(), now = Date.now(), up = {};
   const have = new Map(st.list.map((e) => [key(e.code), e]));
-  plan.add.concat(plan.change).forEach((e) => {
+  plan.add.forEach((e) => {
     const k = key(e.code), o = have.get(k) || {};
     up[EMP + '/' + k] = Object.assign({}, o, e, { phone: e.phone || o.phone || '', email: e.email || o.email || '', updatedAt: now, updatedBy: me, k: null, removed: null });
     if (st.login[k]) up[ME + '/' + k + '/profile'] = profileOf(Object.assign({}, o, e));
@@ -173,12 +174,11 @@ function impHtml() {
   if (p.err) return `<section class="iba-he-edit"><b>Import</b><div class="iba-hr-err">${esc(p.err)}</div><div class="iba-hr-ft"><button type="button" class="iba-hr-btn ghost" data-impx>Close</button></div></section>`;
   const sample = (list) => list.slice(0, 6).map((e) => `<li><b>${esc(e.code)}</b> ${esc(e.name)} <small>${esc(e.designation)}${e.site ? ' · ' + esc(e.site) : ''}</small></li>`).join('');
   return `<section class="iba-he-edit"><div class="iba-hr-hd" style="margin-bottom:8px"><h3>Import ${esc(p.file || 'CSV')}</h3><button type="button" class="iba-hr-x" data-impx aria-label="Close">×</button></div>
-    <div class="iba-he-cnt"><div><b>${p.rows.length}</b><small>in the file</small></div><div><b class="t">${p.add.length}</b><small>new</small></div><div><b class="o">${p.change.length}</b><small>changed</small></div><div><b>${p.same}</b><small>same</small></div><div><b>${p.missing}</b><small>in the list, not in the file (kept)</small></div></div>
+    <div class="iba-he-cnt"><div><b>${p.rows.length}</b><small>in the file</small></div><div><b class="t">${p.add.length}</b><small>new</small></div><div><b>${p.have}</b><small>already in the list (not changed)</small></div><div><b>${p.missing}</b><small>in the list, not in the file (kept)</small></div></div>
     ${p.add.length ? `<p class="iba-hr-hint">New, for example:</p><ul class="iba-he-ul">${sample(p.add)}</ul>` : ''}
-    ${p.change.length ? `<p class="iba-hr-hint">Changed (name, designation, site, status or group), for example:</p><ul class="iba-he-ul">${sample(p.change)}</ul>` : ''}
-    <p class="iba-hr-hint">Mobile numbers, emails and PINs already in the list are kept. Nobody is deleted.</p>
+    <p class="iba-hr-hint">Only new employee codes are added. People already in the list keep their details, mobile, email and PIN (${p.change.length} of them differ in the file). Nobody is deleted.</p>
     <div class="iba-hr-err" data-ierr></div>
-    <div class="iba-hr-ft"><span style="flex:1"></span><button type="button" class="iba-hr-btn ghost" data-impx>Cancel</button><button type="button" class="iba-hr-btn ok" data-impok${p.add.length + p.change.length ? '' : ' disabled'}>Save ${p.add.length + p.change.length} to the list</button></div></section>`;
+    <div class="iba-hr-ft"><span style="flex:1"></span><button type="button" class="iba-hr-btn ghost" data-impx>Cancel</button><button type="button" class="iba-hr-btn ok" data-impok${p.add.length ? '' : ' disabled'}>Add ${p.add.length} new to the list</button></div></section>`;
 }
 function qrHtml() {
   return `<section class="iba-he-edit iba-he-qrbox"><div data-qr></div><div><h3>Employee app</h3><p class="iba-hr-hint">Employees scan this with the phone camera. It opens only the employee page (my pass and my schedule), never the invoice app. On the page: Add to Home screen.</p><code>${esc(meUrl())}</code>
@@ -236,7 +236,7 @@ async function onClick(ev) {
   if (b.hasAttribute('data-pinprint')) { const w = window.open('', '_blank'); if (w) { w.document.write(slipHtml(readEdit(), st.pin.pin)); w.document.close(); } return; }
   if (b.hasAttribute('data-impok')) {
     if (st.busy) return; st.busy = true; b.disabled = true; b.textContent = 'Saving…';
-    try { await applyImport(st.imp); const n = st.imp.add.length + st.imp.change.length; st.imp = null; await load(true); X().toast(n + ' employees saved'); paint(); }
+    try { await applyImport(st.imp); const n = st.imp.add.length; st.imp = null; await load(true); X().toast(n + ' new employees added'); paint(); }
     catch (e) { const el = win.querySelector('[data-ierr]'); if (el) el.textContent = e.message || String(e); b.disabled = false; b.textContent = 'Try again'; } finally { st.busy = false; }
   }
 }

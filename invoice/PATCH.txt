@@ -1,3 +1,12 @@
+18.0.0 patch 564 - 15-Dec-2026
+1. Employees > Import CSV only ADDS new employee codes (martin). People already in the list, or removed, are never changed; the preview shows new / already in the list. Nobody is deleted.
+2. Request form: the clear x is taken off the two date boxes (it covered the date).
+3. Request form: the Code / Name / Designation / Add row is gone (the Find employees box does the job); it only shows when the employee list is empty.
+4. Approve / Reject / paper tick no longer fails with "It changed meanwhile. Please refresh." (Firebase first tries with an empty local copy; now it retries with the real record). Same fix for Direct Approval approve / send to next approver.
+5. Manpower transfers window: preview side wider (list 1 : preview 1.6); test requests show the red TEST tag in the lists.
+IRIS note: HR manpower transfers.
+Files: index.html, js/iba-hr-emp.js, js/iba-hr.js, js/iba-direct.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 563 - 15-Dec-2026
 1. Manpower request form (martin): Requested by = pick list of app users (engineers first); Title fills itself from that person's Position (grey).
 2. "Direct manpower at site" (people already at the site) is counted from the employee list (DIRECT, not on vacation) when the site is picked; can be changed. New total = that + people on the request. Boxes line up.
