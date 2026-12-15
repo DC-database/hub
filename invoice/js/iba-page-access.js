@@ -53,7 +53,7 @@
   var PAGE = {}; APPS.forEach(function (a) { a.pages.forEach(function (p) { p.app = a.id; PAGE[p.id] = p; }); });
   var APP = {}; APPS.forEach(function (a) { APP[a.id] = a; });
   // shell page ids -> our page ids (the three "+" buttons share wd-add-job)
-  var SHELL = { 'wd-add-job': ['wd-add-job', 'wd-newinv', 'wd-newreq'] };
+  var SHELL = { 'hr-home': ['hr-new', 'hr-list', 'hr-schedule'], 'wd-add-job': ['wd-add-job', 'wd-newinv', 'wd-newreq'] };
 
   // ---------------------------------------------------------------- who / rules
   function user() { try { return (typeof currentApprover !== 'undefined' && currentApprover) || window.currentApprover || null; } catch (_) { return window.currentApprover || null; } }
@@ -213,6 +213,7 @@
       if (user() && !shellOk(page)) {
         var alt = firstOpen();
         if (alt && alt !== page) return orig.apply(this, [alt].concat(Array.prototype.slice.call(arguments, 1)));
+        if (APP.hr.pages.some(function (p) { return can(p.id) === true; })) return orig.call(this, 'hr-home');
         landElsewhere();
         return Promise.resolve(false);
       }

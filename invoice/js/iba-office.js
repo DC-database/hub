@@ -6901,7 +6901,7 @@ function close() {
   try {
     const vis = (id) => { const e = document.getElementById(id); return !!(e && !e.classList.contains('hidden') && e.offsetParent !== null); };
     let signed = false; try { signed = !!(typeof currentApprover !== 'undefined' && currentApprover); } catch (_) {} signed = signed || !!window.currentApprover;
-    if (signed && (vis('login-view') || vis('password-view')) && typeof window.showView === 'function') { window.showView('workdesk'); document.body.classList.remove('login-background'); }
+    if (signed && (vis('login-view') || vis('password-view')) && typeof window.ibaOpenShellPage === 'function') { void window.ibaOpenShellPage('dashboard'); }
   } catch (_) {}
   running = false; cancelAnimationFrame(raf); timers.forEach(clearInterval); timers = []; presUnwatch(); liveStop(); try { ocClose(); ocUnwatchAll(); } catch (_) {}
 }

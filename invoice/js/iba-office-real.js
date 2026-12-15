@@ -6082,12 +6082,21 @@ function seatStandIns() { // p480: removed named chair (sent far away) -> the ne
 function takeSeat(ap, a) {
   if (LOFT) { // p276: the loft has its own plan: the first free chair of the person's loft room
     const rid = loftRoomOf(ap);
+    if (rid === 'hr') {
+      const manager = /\b(manager|head)\b/i.test(String(ap.pos || ''));
+      const desk = SEATP.find(entry => !entry.by && entry.room === rid &&
+        (manager ? entry.s.who === 'HR Manager' : /^HR [1-3]$/.test(entry.s.who || '')));
+      if (!desk) return false;
+      desk.by = ap;
+      a.seat = desk;
+      a.p.pose = desk.s.pose || 'type';
+      seat(a.p, desk.s.xf);
+      return true;
+    }
     const shared = ['site', 'wh', 'dc'];
     const rooms = shared.includes(rid) ? [rid, ...shared.filter(room => room !== rid)] : [rid];
-    // p469: first person of Setup > QS = Senior QS desk. p542 (martin): first person of Setup > HR = the HR head desk
-    // (exec desk with the lamp, labelled 'HR Officer'); before, the HR person took a staff desk facing the head's desk.
-    const HEAD = rid === 'qs' ? 'Senior QS' : rid === 'hr' ? 'HR Officer' : '';
-    const senior = rid === 'qs' ? !!ap.home && ap.home[0] === 6 && ap.home[1] === 32 : rid === 'hr' && /manager|head/i.test(String(ap.pos || '')); // p545 (martin): HR head desk = HR Manager / Head HR by Position, staff take the staff desks
+    const HEAD = rid === 'qs' ? 'Senior QS' : '';
+    const senior = rid === 'qs' && !!ap.home && ap.home[0] === 6 && ap.home[1] === 32;
     const stand = seatStandIns(), whoOf = (s) => s.s.who || stand.get(s) || null; // p480: a replaced named chair keeps its name on the new chair
     const free = SEATP.filter(s => !s.by && rooms.includes(s.room) && (!HEAD || whoOf(s) !== HEAD || senior) && (!senior || whoOf(s) === HEAD || !SEATP.some((q) => !q.by && q.room === rid && whoOf(q) === HEAD)));
     // p281: workstations carry a label ('Managing Director', 'Accounts 1', 'IRWIN'), not a person's name, so only taking

@@ -913,23 +913,11 @@ document.addEventListener('click', (e) => {
   e.preventDefault(); e.stopPropagation();
   openList();
 }, true);
-// martin 14-Dec: HR staff go straight to the AI Office when they sign in (PC; phones use the phone view)
-let landed = false;
-function landInOffice() {
-  if (landed || !isHrStaff()) return;
-  try { if (window.ibaOfficeMobileDevice && window.ibaOfficeMobileDevice()) { landed = true; return; } } catch (_) {}
-  try { if (sessionStorage.getItem('iba-hr-landed') === myName()) { landed = true; return; } } catch (_) {}
-  if (typeof window.ibaOfficeOpen !== 'function') return;
-  landed = true;
-  try { sessionStorage.setItem('iba-hr-landed', myName()); } catch (_) {}
-  setTimeout(() => { try { window.ibaOfficeOpen(); } catch (e) { console.warn('[hr] office', e); } }, 800);
-}
-
 function boot() {
-  window.addEventListener('iba:skill-access', () => { fixMenu(); landInOffice(); refreshCount(true); });
-  window.addEventListener('iba:page-access', () => { fixMenu(); landInOffice(); });
+  window.addEventListener('iba:skill-access', () => { fixMenu(); refreshCount(true); });
+  window.addEventListener('iba:page-access', () => { fixMenu(); });
   (function waitUser(n) {
-    if (myName() && ready()) { fixMenu(); refreshCount(true); landInOffice(); setInterval(() => { fixMenu(); refreshCount(); landInOffice(); }, 15000); return; }
+    if (myName() && ready()) { fixMenu(); refreshCount(true); setInterval(() => { fixMenu(); refreshCount(); }, 15000); return; }
     if (n < 600) setTimeout(() => waitUser(n + 1), 1000);
   })(0);
 }

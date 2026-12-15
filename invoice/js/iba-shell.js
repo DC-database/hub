@@ -1002,7 +1002,30 @@
 
     const bindInv = window.ibaBindTaskSurface;
 
+    const hrHome = $("iba-hr-home");
+    if (hrHome) hrHome.classList.add("hidden");
+
     switch (key) {
+      case "hr-home": {
+        const access = window.ibaPageAccess;
+        const actions = [
+          ["hr-list", "HR requests", "data-iba-hrlist"],
+          ["hr-schedule", "Schedule", "data-iba-hrsched"],
+          ["hr-new", "New transfer request", "data-iba-hrreq"]
+        ].filter(([id]) => access?.can(id) === true);
+        if (!actions.length) return;
+        if (typeof showViewFn === "function") showViewFn("workdesk");
+        document.querySelectorAll("#workdesk-view .workdesk-section").forEach(section => section.classList.add("hidden"));
+        const home = hrHome || document.createElement("section");
+        home.id = "iba-hr-home";
+        home.className = "workdesk-section";
+        home.innerHTML = '<h2>HR</h2>' + actions.map(([, label, attr]) =>
+          '<button type="button" class="btn" ' + attr + '>' + label + '</button>'
+        ).join(" ");
+        if (!hrHome) $("workdesk-view").appendChild(home);
+        setTitle("HR", "Home");
+        break;
+      }
       case "dashboard":
         try { window.__ibaActiveModule = "workdesk"; } catch (_) {}
         document.body.classList.remove("inventory-mode");
