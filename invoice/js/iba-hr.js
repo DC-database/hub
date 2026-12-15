@@ -418,12 +418,17 @@ const CSS = `
   }
 }
 @layer iba-ui{
-  html body.iba-shell-on #workdesk-view #iba-hr-home #iba-hr-dim:not([hidden]):has(>.iba-hr-entry){
+  html body.iba-shell-on #workdesk-view #iba-hr-home #iba-hr-dim:not([hidden]):has(>.iba-hr-win){
     display:grid!important;place-items:center!important;grid-template:minmax(0,1fr)/minmax(0,1fr)
   }
   html body.iba-shell-on #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim>.iba-hr-win.iba-hr-entry{
     width:min(1200px,calc(100% - 24px))!important;height:auto!important;
     max-height:calc(100% - 24px)!important;overflow:auto!important
+  }
+  html body.iba-shell-on #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim>.iba-hr-win.wide{
+    width:min(1360px,calc(100% - clamp(32px,5vw,80px)))!important;height:auto!important;
+    min-height:min(440px,calc(100% - 48px))!important;
+    max-height:min(760px,calc(100% - 48px))!important;overflow:hidden!important
   }
 }
 #iba-hr-home .iba-hr-win>.iba-hr-hd{flex:none}

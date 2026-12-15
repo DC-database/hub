@@ -1,3 +1,7 @@
+18.0.0 patch 553 - 15-Dec-2026
+1. Main-system HR Requests and Schedule are centered with space around them. Their height follows the content with internal scrolling for longer lists and schedules.
+Files: index.html, js/iba-hr.js, PATCH.txt.
+
 18.0.0 patch 552 - 15-Dec-2026
 1. The main-system New Transfer form is centered at its natural height. Cancel and Send to COO sit below the fields. HR Requests and Schedule still fill the pane.
 Files: index.html, js/iba-hr.js, PATCH.txt.
