@@ -46,7 +46,9 @@
       { id: 'hr-schedule', name: 'Schedule (month chart)', sel: '#iba-app-shell [data-iba-hrsched]' }] },
     { id: 'off', where: 'office', name: 'AI Office', data: '', pages: [
       { id: 'office', name: 'Enter the AI Office (PC)' },
-      { id: 'office-info', name: 'IBA Information' }] }
+      // p536 (martin): IBA Information searches only what is ticked here
+      { id: 'office-info', name: 'IBA Information: Invoice search' },
+      { id: 'office-mat', name: 'IBA Information: Material Stock search' }] }
   ];
   var PAGE = {}; APPS.forEach(function (a) { a.pages.forEach(function (p) { p.app = a.id; PAGE[p.id] = p; }); });
   var APP = {}; APPS.forEach(function (a) { APP[a.id] = a; });
@@ -285,7 +287,7 @@
     function drawWho() {
       var h = '<div class="iba-pa-t">Positions</div>';
       positions.forEach(function (k) {
-        var mark = draft.pos[k] ? '<em>own pages</em>' : '<small>' + (posCount[k] || 0) + '</small>';
+        var mark = draft.pos[k] && !posCount[k] ? '<em style="color:#E5675C">nobody</em>' : draft.pos[k] ? '<em>own pages</em>' : '<small>' + (posCount[k] || 0) + '</small>'; // p536: a saved rule for a position no one has any more (e.g. Logistic after renaming to Logistics)
         h += '<button type="button" class="iba-pa-w' + (cur && cur.t === 'pos' && cur.k === k ? ' on' : '') + '" data-pa-pos="' + esc(k) + '"><span>' + esc(posName[k]) + '</span>' + mark + '</button>';
       });
       h += '<div class="iba-pa-t" style="margin-top:14px">One person</div>';
@@ -375,5 +377,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 
-  window.ibaPageAccess = { VERSION: '18.0.0-p534', PATH: PATH, APPS: APPS, can: can, app: appOn, data: data, shellOk: shellOk, ready: function () { return loaded; }, whenReady: whenReady, open: open, apply: apply, firstOpen: firstOpen, rules: function () { return rules; } };
+  window.ibaPageAccess = { VERSION: '18.0.0-p536', PATH: PATH, APPS: APPS, can: can, app: appOn, data: data, shellOk: shellOk, ready: function () { return loaded; }, whenReady: whenReady, open: open, apply: apply, firstOpen: firstOpen, rules: function () { return rules; } };
 })();

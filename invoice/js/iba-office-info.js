@@ -944,9 +944,21 @@ function guestBuild() {
   }
   return true;
 }
+// p536 (martin: an HR-only account must not see invoices or Material Stock here): Settings > Page access decides.
+// AI Office tab: "IBA Information: Invoice search" and "IBA Information: Material Stock search". No rule = both, as before.
+function paScopes() {
+  const PA = window.ibaPageAccess; let inv = null, mat = null;
+  try { inv = PA && PA.can ? PA.can('office-info') : null; mat = PA && PA.can ? PA.can('office-mat') : null; } catch (_) {}
+  return { invoice: inv !== false, material: mat !== false };
+}
+function allowed() { const a = paScopes(); return a.invoice || a.material; }
 function open(q) {
+  const ok = paScopes();
+  if (!ok.invoice && !ok.material) { try { (window.showToast || window.alert)('IBA Information is not on for your account.'); } catch (_) {} return; }
   if (!(isGuest() ? guestBuild() : build())) return;
   el.hidden = false; setScope('', q || '');
+  el.querySelectorAll('[data-scope]').forEach((b) => { b.hidden = !ok[b.dataset.scope]; });
+  if (!ok.invoice || !ok.material) { setScope(ok.invoice ? 'invoice' : 'material', q || ''); return; }
   el.querySelector('[data-scope="invoice"]').focus();
   if (!isGuest()) loadSent();
 }
@@ -1017,5 +1029,5 @@ function unmount() {
   irisHost = null; el.classList.remove('oi-in-iris'); close();
   const home = document.getElementById('iba-office'); if (home) home.appendChild(el);
 }
-window.ibaOfficeInfo = { folderColor, searchInvoice, unmount, paintCabinetScan, searchMaterial: irisMaterialSearch, open, close, search: (q) => open(q), isReference, isOpen: () => !!(el && !el.hidden) };
+window.ibaOfficeInfo = { allowed, folderColor, searchInvoice, unmount, paintCabinetScan, searchMaterial: irisMaterialSearch, open, close, search: (q) => open(q), isReference, isOpen: () => !!(el && !el.hidden) };
 })();

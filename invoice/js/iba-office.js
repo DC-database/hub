@@ -6369,7 +6369,7 @@ async function btAction(act) {
   if (act === 'payments') { if (window.ibaPayEmail) window.ibaPayEmail.open(''); else log('The Payments report is not loaded on this page.'); return; } // p374
   if (act === 'inv-scans') { if (window.ibaScanBatches?.status('inv')?.state === 'waiting' || setSaved()) return startRina(); log(setRows().length ? '<b>Rina</b>: review the Under Review set and press Save first, then the INV scan list opens.' : '<b>Rina</b>: no Under Review set to scan right now.'); return; } // p372
   if (act === 'desk' && openMyDesk()) return; // p176: My Desk
-  if (GUEST) { if (act === 'desk') { mwCab = null; mwQ = ''; paintMyWork(true); } else if (act === 'look' && window.ibaOffice3DLooks) { const m = staff.find((p) => p.me); if (m) window.ibaOffice3DLooks(m); } return; } // p172
+  if (GUEST) { if (act === 'desk') { mwCab = null; mwQ = ''; paintMyWork(true); } else if (act === 'look') { if (root.classList.contains('iba-real') && window.ibaOfficeReal?.editProfile) window.ibaOfficeReal.editProfile(); else if (window.ibaOffice3DLooks) { const m = staff.find((p) => p.me); if (m) window.ibaOffice3DLooks(m); } } return; } // p172 (p536: realistic Characters window for everyone)
   if (act === 'review-srv-done') return openMyInvoiceTasks('srv done');
   if (act === 'review-in-process') return openMyInvoiceTasks('in process');
   if (act === 'wa-review') return openWhatsAppApprovalReview();

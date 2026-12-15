@@ -5940,7 +5940,7 @@ function profileBust() {
   try {
     const look = lookFor(me), g = look.g === 'f' ? 'f' : 'm', style = outfitFor(me, look), rbl = style.rb || rbLookFor(me, look);
     const rb = !!(RB.avs[rbl] && RB.clips[rbClipKey(rbl)]);
-    if (!rb && style.rb) { rbEnsure(style.rb).catch(() => {}); return ''; }
+    if (!rb) { if (rbl) rbEnsure(rbl).catch(() => {}); return ''; } // p536 (martin): never the old polygon face; wait for the real character
     const key = rb ? 'rb:' + rbl : g + ':' + JSON.stringify(style);
     if (bustCache.has(key)) return bustCache.get(key);
     if (!bustSetup) {
@@ -7488,7 +7488,7 @@ let api = null, loading = null, failed = false, host = null, shown = false, msg 
 const rootEl = () => document.getElementById('iba-office');
 const stageEl = () => document.querySelector('#iba-office .iba-off-stage');
 function isSuper() { try { return !!(window.imIsCurrentUserSuperAdmin && window.imIsCurrentUserSuperAdmin()); } catch (_) { return false; } }
-function enabled() { try { if (localStorage.getItem('iba-office-real-v1') === 'off') return false; } catch (_) {} return !failed && (isSuper() || window.ibaOfficeGuest?.() === true); }
+function enabled() { try { if (localStorage.getItem('iba-office-real-v1') === 'off') return false; } catch (_) {} return !failed; } // p536 (martin): everyone who gets into the office gets the realistic one (HR signed in before Page access had loaded and got the old polygon people)
 function building() { const s = stageEl(); return !!(s && s.classList.contains('iba-off-building')); }
 function setShown(on) {
   if (on === shown) return; shown = on; const r = rootEl(); if (r) r.classList.toggle('iba-real', on); if (host) host.hidden = !on;

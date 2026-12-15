@@ -448,8 +448,18 @@ function style() {
 
 // ---------------------------------------------------------------- window
 let dim = null;
+// p536 (martin): only one form window at a time - opening this one closes New invoice / Add New Job / New Requisition / delivery / the other pop-up
+function closeOtherForms(keep) {
+  try { const m = document.getElementById('standard-job-modal'); if (m && !m.classList.contains('hidden') && window.closeStandardJobModal) window.closeStandardJobModal(); } catch (_) {}
+  try { const t = document.getElementById('transfer-job-modal'); if (t && !t.classList.contains('hidden') && window.closeTransferModal) window.closeTransferModal(); } catch (_) {}
+  try { const ig = document.getElementById('iba-ig-host'); if (ig && getComputedStyle(ig).display !== 'none') window.ibaInvGuide?.close?.(); } catch (_) {}
+  ['iba-dir-dim', 'iba-hr-dim'].forEach((id) => { if (id === keep) return; const d = document.getElementById(id); if (d && !d.hidden) { d.hidden = true; d.innerHTML = ''; } });
+}
+// and the other way round: a side-menu job button (+ Add New Job / + New Invoice / + New Requisition) closes Direct / HR
+document.addEventListener('click', (e) => { const b = e.target && e.target.closest && e.target.closest('[data-iba-nav="wd-add-job"],[data-iba-newinv],[data-iba-newreq],[data-iba-nav="inv-active-job"]'); if (b) closeOtherForms(''); }, true);
 function openWin(html, wide) {
   style();
+  closeOtherForms('iba-dir-dim');
   if (!dim) {
     dim = document.createElement('div'); dim.id = 'iba-dir-dim'; dim.hidden = true;
     dim.addEventListener('mousedown', (e) => { if (e.target === dim) closeWin(); });

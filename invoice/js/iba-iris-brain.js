@@ -542,6 +542,15 @@
   "links": [],
   "words": "window look pop-up modal glass see through dark blue colour background new invoice direct hr page access same look",
   "text": "Since **18.0.0 patch 535** (martin, 15-Dec-2026): every pop-up window on the PC has the **same look**: dark see-through glass with a dark **blue** tint, the wallpaper softly blurred behind it.\n\n- Same for New invoice / Add New Job / New Requisition, New Direct approval, HR windows, Page access, Skill access, ESN windows, the small ask boxes and the older windows.\n- The dim behind a window is light and never blurred.\n- Phones keep their own view.\n\nOne file sets it for all: css/iba-modal-glass.css (the --iba-mg-* values at the top)."
+ },
+ {
+  "id": "ai-office-add-window",
+  "title": "AI Office + window",
+  "who": "all",
+  "status": "ready",
+  "links": [],
+  "words": "plus add window new invoice new job requisition direct delivery hr transfer form list ai office one form at a time change my character shirt iba information ticks",
+  "text": "Since **18.0.0 patch 536** (martin, 15-Dec-2026).\n\n## + window\nThe green **+** above your character in the AI Office opens ONE big window in the middle: the forms you may open on the left (Add New Job, New Invoice, New Requisition, Direct approval, New delivery with Transfer / Restock / Return / Usage, HR transfer request, Invoice entry), the form itself on the right. Pick another form on the left any time: the open one closes. Drag the title to move it, double-click it to centre. x or Esc closes it. The list follows Page access.\n\n## One form at a time\nIn the main system too: opening + Direct or HR closes an open New invoice / Add New Job / New Requisition, and the other way round.\n\n## IBA Information follows Page access\nAI Office tab: **IBA Information: Invoice search** and **IBA Information: Material Stock search**. Only the ticked search shows; nothing ticked = no IBA Information (no wand). No rule = both, as before.\n\n## Change my character\nThe small shirt button next to your picture (bottom left) opens the Characters window. Your picture always uses the realistic character, never the old polygon face. Everyone who enters the office gets the realistic office.\n\nPage access also marks a saved position rule that nobody has any more as **nobody** (e.g. Logistic after renaming people to Logistics): open it and press Back to as before to remove it."
  }
 ];
     // 18.0.0 patch 177: role notes (personality, how IRIS thinks, examples) are for the AI only

@@ -95,6 +95,8 @@ const CSS = `
 #iba-office.iba-hud .hud-me>*{pointer-events:auto}
 #iba-office.iba-hud .hud-me .pl{position:absolute;left:0;bottom:0;width:480px;height:132px;border-radius:0 22px 0 0;border-left:0;border-bottom:0}
 #iba-office.iba-hud .hud-me .vt{position:absolute;left:7px;bottom:14px;writing-mode:vertical-rl;transform:rotate(180deg);font-size:10px;font-weight:800;letter-spacing:.04em;color:#7fe3f0;pointer-events:none}
+#iba-office.iba-hud .hud-me .look{position:absolute;left:150px;bottom:150px;z-index:3;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(20,26,32,.88);color:#3FB8C8;font-size:14px;display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+#iba-office.iba-hud .hud-me .look:hover{background:#3FB8C8;color:#06151a}
 #iba-office.iba-hud .hud-me .who{position:absolute;left:22px;bottom:0;width:150px;height:200px;border:0;padding:0;background:none;display:flex;align-items:flex-end;justify-content:center}
 #iba-office.iba-hud .hud-me .who img{width:150px;height:188px;object-fit:cover;object-position:top;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45));transition:transform .2s}
 #iba-office.iba-hud .hud-me .who:hover img{transform:translateY(-3px)}
@@ -291,9 +293,9 @@ const safe = (f, d) => { try { const v = f(); return v == null ? d : v; } catch 
 
 // ---------- top right tools ----------
 const TOOLS = [
-  ['iris', 'fa-wand-magic-sparkles', 'Ask IRIS', () => can('iris') || !!window.ibaOfficeInfo, 'iris'], // p454: without IRIS the wand opens IBA Information
+  ['iris', 'fa-wand-magic-sparkles', 'Ask IRIS', () => can('iris') || !!(window.ibaOfficeInfo && (!window.ibaOfficeInfo.allowed || window.ibaOfficeInfo.allowed())), 'iris'], // p454: without IRIS the wand opens IBA Information
   ['build', 'fa-hammer', 'Build (the office pauses)', () => can('build')],
-  ['info', 'fa-circle-info', 'IBA Information', () => !!window.ibaOfficeInfo && can('iris')],
+  ['info', 'fa-circle-info', 'IBA Information', () => !!window.ibaOfficeInfo && can('iris') && (!window.ibaOfficeInfo.allowed || window.ibaOfficeInfo.allowed())],
   ['reports', 'fa-chart-column', 'Reports', () => can('reports')],
   ['team', 'fa-users', 'Team', () => true],
   ['log', 'fa-bell', 'Office log', () => true],
@@ -504,7 +506,7 @@ function deliveryOk() {
   return !!navBtn('[data-iba-nav="inv-active-job"]'); // no rule yet: whoever has Inventory in the side menu
 }
 async function deliveryOpen(type) {
-  setPanel(''); jobFormUp('del');
+  safe(() => setPanel('')); jobFormUp('del');
   try { await window.ibaOpenShellPage('inv-active-job'); await window.openTransferModal(type || 'Transfer'); } catch (e) { console.warn('[office] new delivery', e); }
 }
 let jobUp = 0;
@@ -524,17 +526,19 @@ function addOpen(k, sub) {
   addMenu(false);
   if (k === 'del') { deliveryOpen(sub); return; }
   if (k === 'dir') { window.ibaDirect?.openEntry(); return; }
-  if (k === 'hr') { setPanel(''); window.ibaHr?.openEntry(); return; }
-  if (k === 'ie') { setPanel(''); A()?.newEntry?.({}); return; }
+  if (k === 'hr') { safe(() => setPanel('')); window.ibaHr?.openEntry(); return; }
+  if (k === 'ie') { safe(() => setPanel('')); A()?.newEntry?.({}); return; }
   const sel = k === 'inv' ? '[data-iba-newinv]' : k === 'req' ? '[data-iba-newreq]' : '[data-iba-nav="wd-add-job"]:not([data-iba-newinv]):not([data-iba-newreq])';
   const b = navBtn(sel); if (!b) return;
-  setPanel(''); jobFormUp(); b.click();
+  safe(() => setPanel('')); jobFormUp(); b.click();
 }
 function addMenu(force) {
-  let m = els.me.querySelector('.addmenu');
+  let m = els?.me?.querySelector('.addmenu');
   const show = force === undefined ? !m : !!force;
   if (!show) { m?.remove(); return; }
-  if (m) return;
+  if (m || !els?.me) { if (!m && addWinOk()) openAddWin(); return; }
+  // p536 (martin): + opens ONE big window: forms list on the left, the form itself on the right
+  if (addWinOk()) { openAddWin(); return; }
   const items = addItems(); if (!items.length) return;
   m = el('div', 'addmenu hud-glass', items.map(([k, label, ic]) => k === 'del'
     ? `<div class="del"><span><i class="fa-solid ${ic}" aria-hidden="true"></i>${esc(label)}</span><p>${['Transfer', 'Restock', 'Return', 'Usage'].map((t) => `<button type="button" data-add="del" data-sub="${t}">${t}</button>`).join('')}</p></div>`
@@ -543,6 +547,119 @@ function addMenu(force) {
   m.addEventListener('click', (e) => { const b = e.target.closest('[data-add]'); if (b) addOpen(b.dataset.add, b.dataset.sub); });
   els.me.appendChild(m);
 }
+// ---------------------------------------------------------------- p536: Add window
+// martin (15-Dec-2026): "+ in the AI Office = a pane for the tasks and a preview pane for the form".
+// One centred, draggable window. Left = every form this person may open (same list as before, by
+// Page access / skills). Right = the real form, docked inside the window (the app's own forms are
+// used as they are, so saving works exactly like before). Pick another form on the left = the open
+// one closes and the new one docks. × / Esc closes the window and the form in it.
+const AW_GROUP = { job: 'WorkDesk', inv: 'WorkDesk', req: 'WorkDesk', dir: 'WorkDesk', del: 'Inventory', hr: 'HR', ie: 'Invoice Management' };
+const AW_SUB = { job: 'Job entry', inv: 'Invoice job (Reception)', req: 'Purchase request, no PO yet', dir: 'Already SRV\'d, COO / manager', del: 'Transfer · Restock · Return · Usage', hr: 'Manpower to another site', ie: 'Super Admin entry' };
+const AW_CSS = `
+#iba-addwin{position:fixed;z-index:2147480600;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1180px,96vw);height:min(760px,90vh);display:flex;flex-direction:column;border-radius:20px;color:#EAF4F7;font:14px/1.45 Inter,"Segoe UI",Arial,sans-serif;
+ background:linear-gradient(160deg,rgba(16,38,64,.74),rgba(6,16,32,.82));-webkit-backdrop-filter:blur(14px) saturate(1.25);backdrop-filter:blur(14px) saturate(1.25);border:1px solid rgba(130,190,235,.2);box-shadow:0 30px 80px rgba(0,0,0,.5)}
+#iba-addwin *{box-sizing:border-box;min-width:0}
+#iba-addwin .aw-hd{display:flex;align-items:center;gap:12px;padding:12px 14px 12px 18px;border-bottom:1px solid rgba(130,190,235,.14);cursor:move;user-select:none}
+#iba-addwin .aw-hd i.p{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#3FB8C8;color:#06151a;font-size:15px}
+#iba-addwin .aw-hd h2{margin:0;font:700 19px Inter,sans-serif;color:#fff;-webkit-text-fill-color:#fff}
+#iba-addwin .aw-hd small{color:#9FB3C2;-webkit-text-fill-color:#9FB3C2;font-size:12px}
+#iba-addwin .aw-grip{margin-left:auto;color:#8FA3B3;font-size:12px}
+#iba-addwin .aw-x{width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.14);background:none;color:#C9D6E2;font-size:18px;line-height:1;cursor:pointer}
+#iba-addwin .aw-bd{flex:1;display:grid;grid-template-columns:280px 1fr;min-height:0}
+#iba-addwin .aw-list{border-right:1px solid rgba(130,190,235,.14);overflow:auto;padding:8px 10px 12px}
+#iba-addwin .aw-grp{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#8FA3B3;-webkit-text-fill-color:#8FA3B3;margin:12px 6px 6px}
+#iba-addwin .aw-it{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:rgba(4,14,30,.42);border:1px solid transparent;border-radius:12px;padding:8px 10px;margin:0 0 6px;color:#EAF4F7;-webkit-text-fill-color:#EAF4F7;font:600 14px Inter,sans-serif;cursor:pointer}
+#iba-addwin .aw-it:hover{background:rgba(63,184,200,.1)}
+#iba-addwin .aw-it.on{background:rgba(63,184,200,.16);border-color:rgba(63,184,200,.6)}
+#iba-addwin .aw-it>i{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font-size:14px;background:rgba(0,0,0,.28);color:#3FB8C8;flex:none}
+#iba-addwin .aw-it small{display:block;font-weight:400;font-size:11.5px;color:#9FB3C2;-webkit-text-fill-color:#9FB3C2}
+#iba-addwin .aw-subs{display:flex;flex-wrap:wrap;gap:5px;margin:-2px 0 8px 52px}
+#iba-addwin .aw-subs button{height:28px;padding:0 10px;border-radius:99px;border:1px solid rgba(255,255,255,.14);background:none;color:#C9D6E2;-webkit-text-fill-color:#C9D6E2;font:600 12px Inter,sans-serif;cursor:pointer}
+#iba-addwin .aw-subs button.on{background:rgba(63,184,200,.16);border-color:rgba(63,184,200,.55);color:#3FB8C8;-webkit-text-fill-color:#3FB8C8}
+#iba-addwin .aw-pane{position:relative;display:flex;align-items:center;justify-content:center;padding:18px;text-align:center;color:#9FB3C2}
+#iba-addwin .aw-pane b{display:block;color:#EAF4F7;-webkit-text-fill-color:#EAF4F7;font-size:16px;margin-bottom:4px}
+#iba-addwin .aw-pane i{font-size:30px;color:#3FB8C8;margin-bottom:10px;display:block}
+/* the real form, docked in the right pane (rect in --aw-x/y/w/h) */
+@layer iba-ui{
+html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) #standard-job-modal#standard-job-modal,
+html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) #transfer-job-modal#transfer-job-modal{position:fixed!important;inset:auto!important;left:var(--aw-x)!important;top:var(--aw-y)!important;width:var(--aw-w)!important;height:var(--aw-h)!important;padding:0!important;margin:0!important;background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;display:flex;align-items:stretch!important;justify-content:stretch!important;z-index:2147480700!important;overflow:hidden!important}
+html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) #standard-job-modal#standard-job-modal.hidden,
+html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) #transfer-job-modal#transfer-job-modal.hidden{display:none!important}
+html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) :is(#standard-job-modal,#transfer-job-modal)>.modal-container{width:100%!important;max-width:100%!important;height:100%!important;max-height:100%!important;margin:0!important;border-radius:0 0 20px 0!important;border:0!important;box-shadow:none!important;background:transparent!important;background-image:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;transform:none!important;overflow:auto!important}
+html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) :is(#iba-dir-dim,#iba-hr-dim){position:fixed!important;inset:auto!important;left:var(--aw-x)!important;top:var(--aw-y)!important;width:var(--aw-w)!important;height:var(--aw-h)!important;padding:0!important;background:transparent!important;z-index:2147480700!important;align-items:stretch!important;justify-content:stretch!important}
+html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) :is(#iba-dir-dim,#iba-hr-dim)[hidden]{display:none!important}
+html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) :is(.iba-dir-win,.iba-hr-win){width:100%!important;max-width:100%!important;height:100%!important;max-height:100%!important;border-radius:0 0 20px 0!important;border:0!important;box-shadow:none!important;background:transparent!important;background-image:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;animation:none!important}
+html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) #iba-ig-host#iba-ig-host{inset:auto!important;left:var(--aw-x)!important;top:var(--aw-y)!important;width:var(--aw-w)!important;height:var(--aw-h)!important;transform:translateZ(0)!important;z-index:2147480700!important}
+}`;
+let aw = null, awCur = '', awSub = 'Transfer', awTick = 0;
+function addWinOk() { return !!document.body && innerWidth >= 900; }
+function awFormOpen() {
+  const vis = (id) => { const e = document.getElementById(id); return !!(e && !e.hidden && !e.classList.contains('hidden') && getComputedStyle(e).display !== 'none'); };
+  return vis('standard-job-modal') || vis('transfer-job-modal') || vis('iba-ig-host') || vis('iba-dir-dim') || vis('iba-hr-dim') || !!document.getElementById('iba-office-newentry')?.open;
+}
+function awCloseForm() {
+  try { const m = document.getElementById('standard-job-modal'); if (m && !m.classList.contains('hidden') && window.closeStandardJobModal) window.closeStandardJobModal(); } catch (_) {}
+  try { const ig = document.getElementById('iba-ig-host'); if (ig && getComputedStyle(ig).display !== 'none') window.ibaInvGuide?.close?.(); } catch (_) {}
+  try { const t = document.getElementById('transfer-job-modal'); if (t && !t.classList.contains('hidden') && window.closeTransferModal) window.closeTransferModal(); } catch (_) {}
+  ['iba-dir-dim', 'iba-hr-dim'].forEach((id) => { const d = document.getElementById(id); if (d && !d.hidden) { d.hidden = true; d.innerHTML = ''; } });
+  try { document.getElementById('iba-office-newentry')?.close(); } catch (_) {}
+}
+function awPlace() {
+  if (!aw) return;
+  const r = aw.querySelector('.aw-pane').getBoundingClientRect(), b = document.body.style;
+  b.setProperty('--aw-x', r.left + 'px'); b.setProperty('--aw-y', r.top + 'px'); b.setProperty('--aw-w', r.width + 'px'); b.setProperty('--aw-h', r.height + 'px');
+}
+function awPaint() {
+  const items = addItems(); let g = '';
+  aw.querySelector('.aw-list').innerHTML = items.map(([k, label, ic]) => {
+    const grp = AW_GROUP[k] || ''; const head = grp !== g ? `<div class="aw-grp">${esc(grp)}</div>` : ''; g = grp;
+    const subs = k === 'del' && awCur === 'del' ? `<div class="aw-subs">${['Transfer', 'Restock', 'Return', 'Usage'].map((t) => `<button type="button" data-aw="del" data-sub="${t}" class="${t === awSub ? 'on' : ''}">${t}</button>`).join('')}</div>` : '';
+    return head + `<button type="button" class="aw-it${k === awCur ? ' on' : ''}" data-aw="${esc(k)}"><i class="fa-solid ${ic}" aria-hidden="true"></i><span>${esc(label.replace(' (Invoice Management)', ''))}<small>${esc(AW_SUB[k] || '')}</small></span></button>` + subs;
+  }).join('');
+}
+function awPick(k, sub) {
+  awCloseForm();
+  awCur = k; if (sub) awSub = sub;
+  awPaint(); awPlace();
+  document.body.classList.add('iba-aw-dock');
+  addOpen(k, k === 'del' ? awSub : sub);
+}
+function closeAddWin() {
+  if (!aw) return;
+  awCloseForm(); clearInterval(awTick);
+  document.body.classList.remove('iba-aw-dock');
+  aw.remove(); aw = null; awCur = '';
+}
+function openAddWin() {
+  if (aw) { closeAddWin(); return; }
+  if (!document.getElementById('iba-aw-css')) { const st = document.createElement('style'); st.id = 'iba-aw-css'; st.textContent = AW_CSS; document.head.appendChild(st); }
+  const items = addItems(); if (!items.length) return;
+  aw = el('div', '', `<div class="aw-hd"><i class="p fa-solid fa-plus" aria-hidden="true"></i><div><h2>Add</h2><small>Pick a form on the left, fill it on the right</small></div><span class="aw-grip">Drag here to move · double-click to centre</span><button type="button" class="aw-x" aria-label="Close">×</button></div>
+<div class="aw-bd"><div class="aw-list"></div><div class="aw-pane"><div><i class="fa-solid fa-hand-pointer" aria-hidden="true"></i><b>Pick a form on the left</b>It opens here. Pick another one any time.</div></div></div>`);
+  aw.id = 'iba-addwin'; aw.setAttribute('role', 'dialog'); aw.setAttribute('aria-label', 'Add');
+  document.body.appendChild(aw);
+  awCur = ''; awPaint();
+  aw.addEventListener('click', (e) => {
+    if (e.target.closest('.aw-x')) { closeAddWin(); return; }
+    const b = e.target.closest('[data-aw]'); if (b) awPick(b.dataset.aw, b.dataset.sub);
+  });
+  const hd = aw.querySelector('.aw-hd'); let drag = null;
+  hd.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; const r = aw.getBoundingClientRect(); drag = { dx: e.clientX - r.left, dy: e.clientY - r.top }; aw.style.transform = 'none'; aw.style.left = r.left + 'px'; aw.style.top = r.top + 'px'; hd.setPointerCapture(e.pointerId); });
+  hd.addEventListener('pointermove', (e) => { if (!drag) return; aw.style.left = Math.min(Math.max(-aw.offsetWidth + 160, e.clientX - drag.dx), innerWidth - 160) + 'px'; aw.style.top = Math.min(Math.max(0, e.clientY - drag.dy), innerHeight - 60) + 'px'; awPlace(); });
+  hd.addEventListener('pointerup', () => { drag = null; awPlace(); });
+  hd.addEventListener('dblclick', () => { aw.style.left = '50%'; aw.style.top = '50%'; aw.style.transform = 'translate(-50%,-50%)'; awPlace(); });
+  awPlace();
+  // the form closed by itself (saved / Cancel): back to "pick a form"; the office closed: window goes too
+  clearInterval(awTick);
+  awTick = setInterval(() => {
+    if (!aw) { clearInterval(awTick); return; }
+    const off = root(); if (!off || off.hidden) { closeAddWin(); return; }
+    awPlace();
+    if (awCur && !awFormOpen()) { awCur = ''; awPaint(); }
+  }, 500);
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && aw && !awFormOpen()) closeAddWin(); });
+addEventListener('resize', () => awPlace());
 function avatarBubblePositions(count) {
   const positions = [];
   const capacities = [3, 4, 5];
@@ -783,10 +900,12 @@ function mount() {
     els.me = el('div', 'hud hud-me');
     els.me.innerHTML = '<div class="pl hud-glass"></div><span class="vt">IN THE OFFICE</span><div class="thought" role="group" aria-label="Avatar shortcuts"></div>' +
       '<button type="button" class="who" title="Find me" aria-label="Find me"></button>' +
+      '<button type="button" class="look" title="Change my character" aria-label="Change my character"><i class="fa-solid fa-shirt" aria-hidden="true"></i></button>' + // p536 (martin: "how to change my character")
       '<div class="info"><b class="nm"></b><small></small><div class="tiles"></div></div><div class="acts"></div>';
     els.who = els.me.querySelector('.who'); els.nm = els.me.querySelector('.nm'); els.where = els.me.querySelector('.info small');
     els.tiles = els.me.querySelector('.tiles'); els.thought = els.me.querySelector('.thought');
     els.who.addEventListener('click', () => realBtn('Find me')?.click()); // p459 (martin): click your avatar = Find me
+    els.me.querySelector('.look').addEventListener('click', () => { try { window.ibaOfficeReal?.editProfile?.(); } catch (_) {} });
     els.tiles.addEventListener('click', (e) => { const t = e.target.closest('[data-tile]'); if (t) tileClick(t.dataset.tile); });
     els.thought.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-away')) ring(!els.ring.classList.contains('open')); else if (b.hasAttribute('data-inv')) { ring(false); setPanel(''); A()?.openInvoiceTasks?.(); } else if (b.hasAttribute('data-addmenu')) { ring(false); addMenu(); } else if (b.hasAttribute('data-direct')) { ring(false); setPanel(''); const DX = window.ibaDirect; if (DX) DX.openList(); } else if (b.hasAttribute('data-hr')) { ring(false); setPanel(''); window.ibaHr?.openList(); } else { ring(false); openTab(b.dataset.tab); } });
     els.ring = el('div', 'ring'); els.ring.setAttribute('role', 'group'); els.ring.setAttribute('aria-label', 'Character actions'); els.ringName = el('div', 'ringname');
@@ -861,5 +980,5 @@ function tick(now) {
 requestAnimationFrame(tick);
 // p511: Direct approval count changed -> repaint the bubbles above your head
 ['iba-direct-count', 'iba-hr-count', 'iba:skill-access'].forEach((ev) => window.addEventListener(ev, () => { try { if (els && els.thought) { delete els.thought.dataset.k; paintMe(); } } catch (_) {} }));
-window.ibaOfficeHud = { on: () => { try { localStorage.setItem(KEY, 'on'); } catch (_) {} }, off: () => { try { localStorage.setItem(KEY, 'off'); } catch (_) {} unmount(); }, panel: (k) => setPanel(k) };
+window.ibaOfficeHud = { on: () => { try { localStorage.setItem(KEY, 'on'); } catch (_) {} }, off: () => { try { localStorage.setItem(KEY, 'off'); } catch (_) {} unmount(); }, panel: (k) => setPanel(k), addWin: () => openAddWin() };
 })();
