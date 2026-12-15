@@ -1,3 +1,8 @@
+18.0.0 patch 549 - 15-Dec-2026
+1. Main-system HR opens inside the WorkDesk content area, so the preview uses the workspace instead of being squeezed at the right edge. HR headings have readable contrast, and request details stack when the pane is narrow.
+2. HR Transfer uses a compact landscape layout in the main system and AI Office, with transfer details, employees and approvals side by side where they fit. Extra employee results scroll inside their list.
+Files: index.html, js/iba-shell.js, js/iba-hr.js, js/iba-office-hud.js, js/iba-office-boot.js, PATCH.txt.
+
 18.0.0 patch 548 - 15-Dec-2026
 1. AI Office New Delivery shows Transfer, Restock, Return and Usage tabs above the form. A selected tab opens its own form type.
 2. HR Transfer uses a wider, two-column layout in AI Office and the main system. On narrow panes the columns stack.

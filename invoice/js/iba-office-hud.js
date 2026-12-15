@@ -590,6 +590,7 @@ const AW_CSS = `
 #iba-addwin .aw-grip{margin-left:auto;color:#8FA3B3;font-size:12px}
 #iba-addwin .aw-x{width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.14);background:none;color:#C9D6E2;font-size:18px;line-height:1;cursor:pointer}
 #iba-addwin .aw-bd{flex:1;display:grid;grid-template-columns:280px 1fr;min-height:0}
+#iba-addwin:has(.aw-it.on[data-aw='hr']) .aw-bd{grid-template-columns:clamp(155px,18%,220px) minmax(0,1fr)}
 #iba-addwin .aw-list{border-right:1px solid rgba(130,190,235,.14);overflow:auto;padding:8px 10px 12px}
 #iba-addwin .aw-grp{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#8FA3B3;-webkit-text-fill-color:#8FA3B3;margin:12px 6px 6px}
 #iba-addwin .aw-it{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:rgba(4,14,30,.42);border:1px solid transparent;border-radius:12px;padding:8px 10px;margin:0 0 6px;color:#EAF4F7;-webkit-text-fill-color:#EAF4F7;font:600 14px Inter,sans-serif;cursor:pointer}
@@ -612,7 +613,7 @@ body.iba-aw-dock #standard-job-modal.iba-ni-on{--aw-form-width:980px}
 body.iba-aw-dock #transfer-job-modal{--aw-form-width:1040px}
 body.iba-aw-dock #iba-dir-dim{--aw-form-width:660px}
 body.iba-aw-dock #iba-hr-dim{--aw-form-width:760px}
-body.iba-aw-dock #iba-hr-dim:has(.iba-hr-entry){--aw-form-width:1120px}
+body.iba-aw-dock #iba-hr-dim:has(.iba-hr-entry){--aw-form-width:1360px}
 html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) #standard-job-modal#standard-job-modal,
 html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) #transfer-job-modal#transfer-job-modal{position:fixed!important;inset:auto!important;left:var(--aw-x)!important;top:var(--aw-y)!important;width:var(--aw-w)!important;height:var(--aw-h)!important;padding:0!important;margin:0!important;background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;display:flex;align-items:flex-start!important;justify-content:center!important;z-index:2147480700!important;overflow:hidden!important}
 html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) #standard-job-modal#standard-job-modal.hidden,

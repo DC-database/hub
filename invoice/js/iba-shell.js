@@ -1029,7 +1029,8 @@
         home.querySelector("nav").innerHTML = actions.map(([, label, attr]) =>
           '<button type="button" class="btn" ' + attr + '>' + label + '</button>'
         ).join("");
-        if (!hrHome) $("workdesk-view").appendChild(home);
+        const content = $("workdesk-content-area");
+        if (content && home.parentElement !== content) content.appendChild(home);
         setTitle("HR", "Home");
         break;
       }

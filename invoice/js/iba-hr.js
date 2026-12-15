@@ -394,22 +394,51 @@ function printForm(x) {
 const CSS = `
 #iba-hr-dim{position:fixed;inset:0;z-index:2147481500;background:rgba(4,10,16,.55);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
 #iba-hr-dim[hidden]{display:none}
-#iba-hr-home .iba-hr-home-grid{display:grid;grid-template-columns:minmax(170px,220px) minmax(0,1fr);gap:16px;padding:16px;align-items:start}
+#iba-hr-home{width:100%;min-width:0;box-sizing:border-box}
+#iba-hr-home .iba-hr-home-grid{display:grid;grid-template-columns:clamp(155px,17%,220px) minmax(0,1fr);gap:16px;width:100%;box-sizing:border-box;align-items:start}
 #iba-hr-home nav{display:flex;flex-direction:column;gap:8px}
-#iba-hr-home [data-iba-hr-preview]{min-width:0}
+#iba-hr-home [data-iba-hr-preview]{min-width:0;container:hr-preview / inline-size}
 #iba-hr-home #iba-hr-dim{position:static;display:block;z-index:auto;padding:0;background:none}
 #iba-hr-home #iba-hr-dim[hidden]{display:none}
 #iba-hr-home #iba-hr-dim>.iba-hr-win{width:min(760px,100%);height:auto;max-height:min(760px,70vh);margin-inline:auto}
-#iba-hr-home #iba-hr-dim>.iba-hr-entry{width:min(1120px,100%)}
-#iba-hr-home #iba-hr-dim>.iba-hr-win.iba-hr-entry{width:min(1120px,100%);container-type:inline-size}
-.iba-hr-entry-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
-.iba-hr-entry-grid>section{min-width:0}
-.iba-hr-entry-grid h3{margin:0 0 8px;font-size:14px}
-.iba-hr-entry-grid .iba-hr-grid{gap:8px;margin-bottom:8px}
-.iba-hr-entry-grid .iba-hr-hand{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.3fr) auto}
-@container (max-width:710px){.iba-hr-entry-grid{grid-template-columns:minmax(0,1fr);gap:12px}}
-@container (max-width:430px){.iba-hr-entry-grid .iba-hr-grid.g3,.iba-hr-entry-grid .iba-hr-hand{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.iba-hr-win.wide{width:min(1180px,100%);height:auto;max-height:min(760px,70vh)}
+#iba-hr-home #iba-hr-dim>.iba-hr-win.iba-hr-entry{width:min(1360px,100%);max-height:calc(100dvh - var(--iba-shell-header-h,64px) - 44px)}
+#iba-hr-dim>.iba-hr-win.iba-hr-entry{width:min(1360px,100%);container:hr-entry / inline-size;padding:16px 18px}
+.iba-hr-entry-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr) minmax(0,.8fr);grid-template-areas:"details employees approvals";gap:14px;align-items:start}
+.iba-hr-entry-grid>section{min-width:0;padding:12px;border:1px solid rgba(160,200,228,.18);border-radius:12px;background:rgba(7,20,35,.32)}
+.iba-hr-entry-details{grid-area:details}
+.iba-hr-entry-employees{grid-area:employees}
+.iba-hr-entry-approvals{grid-area:approvals}
+.iba-hr-entry-grid h3{margin:0 0 9px;font-size:14px}
+.iba-hr-entry-grid .iba-hr-grid{gap:7px;margin-bottom:8px}
+.iba-hr-entry-grid .iba-hr-signers{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;margin-bottom:8px}
+.iba-hr-entry-grid .iba-hr-f{gap:3px}
+.iba-hr-entry-grid .iba-hr-f :is(input,select){height:34px;min-width:0;padding-inline:8px}
+.iba-hr-entry-grid .iba-hr-f textarea{min-height:48px;padding:5px 8px}
+.iba-hr-entry-grid .iba-hr-hand{grid-template-columns:minmax(0,.7fr) minmax(0,1fr) minmax(0,1.25fr) auto}
+.iba-hr-entry-grid .iba-hr-hand :is(input,button),.iba-hr-entry-grid .iba-hr-task-line button{height:34px;white-space:nowrap}
+.iba-hr-entry-grid .iba-hr-task-line{display:flex;gap:6px}
+.iba-hr-entry-grid [data-chips]{max-height:105px;overflow:auto}
+.iba-hr-entry-grid .iba-hr-pick{max-height:105px}
+.iba-hr-entry .iba-hr-hd{margin-bottom:10px}
+.iba-hr-entry .iba-hr-ft{flex-wrap:wrap}
+@container hr-entry (max-width:940px){
+  .iba-hr-entry-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"details employees" "approvals employees";gap:10px}
+  .iba-hr-entry-grid .iba-hr-signers{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container hr-entry (max-width:540px){
+  .iba-hr-entry-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"details" "employees" "approvals"}
+  .iba-hr-entry-grid .iba-hr-grid.g3,.iba-hr-entry-grid .iba-hr-signers,.iba-hr-entry-grid .iba-hr-hand{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+#iba-hr-home #iba-hr-dim>.iba-hr-win.wide{width:min(1180px,100%);height:auto;max-height:min(760px,70vh)}
+body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E9EEF1!important;-webkit-text-fill-color:#E9EEF1!important}
+#iba-hr-home .iba-hr-hd{flex-wrap:wrap}
+#iba-hr-home .iba-hr-hd h2{border:0;padding:0;margin:0}
+#iba-hr-home .iba-hr-win p{color:#B3C0C8!important;-webkit-text-fill-color:#B3C0C8!important}
+#iba-hr-home .iba-hr-schtop{flex-wrap:wrap}
+@container hr-preview (max-width:620px){
+  #iba-hr-home .iba-hr-win.wide>.iba-hr-two{flex-direction:column;overflow:auto}
+  #iba-hr-home .iba-hr-win.wide :is(.iba-hr-list,.iba-hr-side){flex:none;width:100%;overflow:visible}
+}
 @media(max-width:740px){#iba-hr-home .iba-hr-home-grid{grid-template-columns:minmax(0,1fr)}#iba-hr-home nav{flex-direction:row;flex-wrap:wrap}}
 #iba-hr-dim *{box-sizing:border-box}
 .iba-hr-win{width:min(760px,100%);max-height:calc(100vh - 40px);overflow:auto;background:rgba(32,38,44,.97);border:1px solid rgba(255,255,255,.12);border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.45);padding:20px 22px;color:#E9EEF1;font:14px/1.45 Inter,"Segoe UI",Arial,sans-serif;animation:ibaHrIn .2s ease-out}
@@ -572,9 +601,9 @@ async function openEntry(prefill) {
   const w = openWin(`
     <div class="iba-hr-hd"><h2>New manpower transfer request</h2><span class="iba-hr-pill">HR</span><button type="button" class="iba-hr-x" aria-label="Close">×</button></div>
     <div class="iba-hr-entry-grid">
-    <section aria-label="Transfer details"><h3>Transfer details</h3>
+    <section class="iba-hr-entry-details" aria-label="Transfer details"><h3>Transfer details</h3>
     <div class="iba-hr-grid">
-      <label class="iba-hr-f">Present site (they leave)<select data-f="from"><option value="">Loading sites…</option></select></label>
+      <label class="iba-hr-f">Present site<select data-f="from"><option value="">Loading sites…</option></select></label>
       <label class="iba-hr-f">Transfer to site<select data-f="to"><option value="">Loading sites…</option></select></label>
     </div>
     <div class="iba-hr-grid g3">
@@ -585,27 +614,29 @@ async function openEntry(prefill) {
     <div class="iba-hr-grid g3">
       <label class="iba-hr-f">Requested by<input data-f="rq" value="${esc(p.requestedBy || '')}"></label>
       <label class="iba-hr-f">Title<input data-f="rqt" value="${esc(p.requestedTitle || '')}" placeholder="e.g. Maintenance Engineer"></label>
-      <label class="iba-hr-f">Present direct manpower at site<input data-f="pm" type="number" min="0" value="${esc(p.presentManpower || 0)}"></label>
+      <label class="iba-hr-f">Direct manpower at site<input data-f="pm" type="number" min="0" value="${esc(p.presentManpower || 0)}"></label>
     </div>
-    <div class="iba-hr-grid g3">${STEPS.map((s) => `<label class="iba-hr-f">${esc(s.label)}<select data-sign="${s.k}"><option value="">Loading…</option></select></label>`).join('')}</div>
     </section>
-    <section aria-label="Employees and tasks"><h3>Employees and tasks</h3>
-    <div class="iba-hr-f" style="margin-bottom:12px">Task for the next employee you add (pick an earlier one or type)
-      <span style="display:flex;gap:8px"><input data-task list="iba-hr-tasklist" autocomplete="off" value="${esc((picked[0] && picked[0].task) || '')}"><button type="button" class="iba-hr-btn t" data-allsame>Use for all</button></span>
+    <section class="iba-hr-entry-employees" aria-label="Employees and tasks"><h3>Employees and tasks</h3>
+    <div class="iba-hr-f" style="margin-bottom:12px">Task for the next employee
+      <span class="iba-hr-task-line"><input data-task list="iba-hr-tasklist" autocomplete="off" value="${esc((picked[0] && picked[0].task) || '')}"><button type="button" class="iba-hr-btn t" data-allsame>Use for all</button></span>
       <datalist id="iba-hr-tasklist">${recentTasks().map((t) => `<option value="${esc(t)}">`).join('')}</datalist>
     </div>
-    <div class="iba-hr-f" style="margin-bottom:12px">Employees (each with his own task)
+    <div class="iba-hr-f" style="margin-bottom:12px">Find employees
       <div data-chips></div>
       <input data-q autocomplete="off" placeholder="Type a name, code or designation">
       <div class="iba-hr-pick" data-pick hidden></div>
       <div class="iba-hr-hand"><input data-h="code" placeholder="Code"><input data-h="name" placeholder="Name"><input data-h="designation" placeholder="Designation"><button type="button" class="iba-hr-btn t" data-hand>Add</button></div>
-      <span class="iba-hr-hint" data-emp-hint>Not in the list yet? Type the code, name and designation and press Add.</span>
-    </div>
-    <div class="iba-hr-f" style="margin-bottom:12px">Remind the employee and HR the day before completion by
-      <div class="iba-hr-seg" data-via>${[['email', 'Email'], ['whatsapp', 'WhatsApp'], ['both', 'Both']].map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${(p.notify && p.notify.via || 'email') === k}">${l}</button>`).join('')}</div>
-      <span class="iba-hr-hint">Reminders start in the next update. Email goes by itself; WhatsApp is one tap by HR.</span>
+      <span class="iba-hr-hint" data-emp-hint>Add unlisted employees using the fields above.</span>
     </div>
     <label class="iba-hr-f">Comments (optional)<textarea data-f="cm" rows="2">${esc(p.comments || '')}</textarea></label>
+    </section>
+    <section class="iba-hr-entry-approvals" aria-label="Approvals and reminders"><h3>Approvals and reminders</h3>
+    <div class="iba-hr-signers">${STEPS.map((s) => `<label class="iba-hr-f">${esc(s.label)}<select data-sign="${s.k}"><option value="">Loading…</option></select></label>`).join('')}</div>
+    <div class="iba-hr-f" style="margin-bottom:12px">Reminder method
+      <div class="iba-hr-seg" data-via>${[['email', 'Email'], ['whatsapp', 'WhatsApp'], ['both', 'Both']].map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${(p.notify && p.notify.via || 'email') === k}">${l}</button>`).join('')}</div>
+      <span class="iba-hr-hint">Reminders are planned for a future update.</span>
+    </div>
     </section>
     </div>
     <div class="iba-hr-err" data-err></div>
