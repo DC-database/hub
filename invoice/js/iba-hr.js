@@ -417,10 +417,18 @@ const CSS = `
     filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important
   }
 }
+@layer iba-ui{
+  html body.iba-shell-on #workdesk-view #iba-hr-home #iba-hr-dim:not([hidden]):has(>.iba-hr-entry){
+    display:grid!important;place-items:center!important;grid-template:minmax(0,1fr)/minmax(0,1fr)
+  }
+  html body.iba-shell-on #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim>.iba-hr-win.iba-hr-entry{
+    width:min(1200px,calc(100% - 24px))!important;height:auto!important;
+    max-height:calc(100% - 24px)!important;overflow:auto!important
+  }
+}
 #iba-hr-home .iba-hr-win>.iba-hr-hd{flex:none}
-#iba-hr-home .iba-hr-entry>.iba-hr-entry-grid{flex:1 0 auto}
-#iba-hr-home .iba-hr-entry>.iba-hr-ft{flex:none;margin-top:auto}
-#iba-hr-home .iba-hr-entry{overflow:auto}
+#iba-hr-home .iba-hr-entry>:is(.iba-hr-entry-grid,.iba-hr-err,.iba-hr-ft){flex:none}
+#iba-hr-home .iba-hr-entry>.iba-hr-ft{margin-top:10px}
 #iba-hr-home .iba-hr-win.wide{overflow:hidden}
 #iba-hr-dim>.iba-hr-win.iba-hr-entry{width:min(1360px,100%);container:hr-entry / inline-size;padding:16px 18px}
 .iba-hr-entry-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr) minmax(0,.8fr);grid-template-areas:"details employees approvals";gap:14px;align-items:start}

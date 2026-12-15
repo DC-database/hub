@@ -1,3 +1,7 @@
+18.0.0 patch 552 - 15-Dec-2026
+1. The main-system New Transfer form is centered at its natural height. Cancel and Send to COO sit below the fields. HR Requests and Schedule still fill the pane.
+Files: index.html, js/iba-hr.js, PATCH.txt.
+
 18.0.0 patch 551 - 15-Dec-2026
 1. Main-system HR Requests, Schedule and New Transfer use the full preview pane without a popup shadow or fixed panel size. Removed the HR sidebar instruction banner.
 Files: index.html, js/iba-hr.js, js/iba-shell.js, PATCH.txt.
