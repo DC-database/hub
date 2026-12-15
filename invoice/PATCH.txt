@@ -1,3 +1,10 @@
+18.0.0 patch 540 - 15-Dec-2026
+1. Phone follows Page access: no invoice pages = no Invoice side, no Inventory pages = no Material side; HR side for HR people (switch hidden when only one side).
+2. HR on the phone, view only: Home (waiting, active, ending tomorrow, your signatures), Schedule (now / next / finished), Search, one request with WhatsApp / Email reminder per person.
+3. AI Office: shirt and Arrange buttons moved onto the character's shoulder (they covered a bubble).
+IRIS note: Phone: Page access and HR.
+Files: index.html, js/iba-phone-next.js, js/iba-office-hud.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 539 - 15-Dec-2026
 1. AI Office: Arrange the bubbles above your character (grid button under the shirt): drag to a dot grid, snap, swap; Quick access shortcuts (IRIS / IBA Information, Build, Reports, Team, Office log); Reset; saved per person in this browser.
 2. Back at my desk brings your character back from anywhere (also from the house after walking / driving); camera follows.

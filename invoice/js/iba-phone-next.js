@@ -144,6 +144,12 @@ body.iba-phx #iba-phx{display:flex}
 #iba-phx .folder-orb{display:flex;justify-content:center}
 #iba-phx .folder-orb canvas.orb{width:136px;height:136px;margin:0}
 #iba-phx .side button{position:relative}
+#iba-phx .side[hidden],#iba-phx .side button[hidden]{display:none!important}
+#iba-phx .side[data-n="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+#iba-phx .side[data-n="3"]::before{width:calc(33.333% - 2px)}
+#iba-phx .side[data-pos]::before{transform:translateX(calc(var(--i,0) * 100%))!important}
+#iba-phx .side[data-active="hr"]::before{background:#3FB8C8}
+#iba-phx .side[data-active="hr"] button[aria-pressed=true]{color:#06151a}
 #iba-phx .side-count{position:absolute;top:-7px;right:0;min-width:21px;height:21px;padding:0 4px;border:2px solid #132634;border-radius:99px;background:#F2C14E;color:#182330;font:800 11px/17px Inter,sans-serif}
 #iba-phx .up-count{color:#F2C14E}
 #iba-phx button.up-more{display:block;margin-left:auto;padding:0 6px;min-height:44px;color:#5CD3E3;font-size:13px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
@@ -432,6 +438,7 @@ function build() {
     <div class="side" data-active="inv" role="group" aria-label="Invoice or Material">
       <button type="button" data-side="inv" aria-pressed="true"><i class="fa-solid fa-file-invoice" aria-hidden="true"></i> Invoice<span class="side-count" hidden></span></button>
       <button type="button" data-side="mat" aria-pressed="false"><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i> Material<span class="side-count" hidden></span></button>
+      <button type="button" data-side="hr" aria-pressed="false" hidden><i class="fa-solid fa-people-arrows" aria-hidden="true"></i> HR<span class="side-count" hidden></span></button>
     </div>
     <div class="body" data-body></div>
     <nav class="nav" aria-label="Phone menu">
@@ -897,13 +904,132 @@ function vTasksMat(key) {
 
 // ---------------------------------------------------------------- paint
 function initials() { const n = myName().split(/\s+/).filter(Boolean); return ((n[0] || '?')[0] + (n[1] ? n[1][0] : (n[0] || '').slice(1, 2))).toUpperCase(); }
+// ---------------------------------------------------------------- p540: Page access + HR on the phone
+// martin (15-Dec-2026): the phone follows Settings > Page access: no invoice pages = no Invoice side (and no invoice reads),
+// no Inventory pages = no Material side. HR people get an HR side: view only (home, schedule, search, one request,
+// WhatsApp / email reminder). New requests and paper ticks stay on the PC.
+const PA = () => window.ibaPageAccess || null;
+function hrOk() {
+  const X = H(); if (!X || !X.ready()) return false;
+  if (isSuper()) return true;
+  const P = PA(); const app = P && P.app ? P.app('hr') : null;
+  if (app === true) return true;
+  return !!(X.isHrStaff && X.isHrStaff()) || st.hr.length > 0;
+}
+function sideOk(side) {
+  const P = PA();
+  if (side === 'hr') return hrOk();
+  if (side === 'mat') return !(P && P.data && P.data('material') === false);
+  return !(P && P.data && P.data('invoice') === false);
+}
+st.hrAll = []; st.hrLoaded = false; st.hrLoading = false; st.hrq = ''; st.hrKey = '';
+async function loadHrAll(force) {
+  const X = H(); if (!X || !X.ready() || st.hrLoading || (st.hrLoaded && !force)) return;
+  st.hrLoading = true;
+  try {
+    const [a, b] = await Promise.all([X.loadQueue().catch(() => []), X.loadMine().catch(() => [])]);
+    const seen = new Set(); st.hrAll = [];
+    a.concat(b).forEach((x) => { if (x && !x.deleted && !seen.has(x.key)) { seen.add(x.key); st.hrAll.push(x); } });
+    st.hrAll.sort((x, y) => String(y.startDay || '').localeCompare(String(x.startDay || '')));
+    st.hr = a; st.hrLoaded = true;
+  } catch (e) { console.warn('[phone next] hr list', e); }
+  st.hrLoading = false; if (st.side === 'hr') paint();
+}
+const ymdNow = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const ymdTomorrow = () => { const d = new Date(Date.now() + 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const siteTxt = (s) => [s && s.code, s && s.name].filter(Boolean).join(' · ');
+function hrPeople() {
+  const out = [];
+  st.hrAll.forEach((x) => {
+    if (x.status === 'Rejected') return;
+    Object.keys(x.employees || {}).forEach((k) => { const e = x.employees[k] || {}; out.push({ x, e, k, a: e.startDay || x.startDay || '', b: e.endDay || x.endDay || '' }); });
+  });
+  return out;
+}
+function hrTag(x) {
+  const X = H(), stp = X ? X.stepOf(x) : null;
+  if (stp) return `<span class="tag u">${esc(stp.k === 'md' ? 'MD' : stp.k === 'hrm' ? 'HR Mgr' : stp.label)} to sign</span>`;
+  if (x.status === 'Rejected') return '<span class="tag u">Rejected</span>';
+  if (String(x.endDay || '') === ymdTomorrow()) return '<span class="tag u">Ends tomorrow</span>';
+  if (String(x.endDay || '') < ymdNow()) return '<span class="tag">Done</span>';
+  return `<span class="tag t">${esc(x.status || 'Active')}</span>`;
+}
+function hrRow(x) {
+  const n = Object.keys(x.employees || {}).length;
+  return `<button type="button" class="row" data-hr-open="${esc(x.key)}"><span class="ic">HR</span><span class="m"><b>${esc(x.reqNo || 'HR request')} · ${esc(siteTxt(x.toSite) || 'Transfer')}</b><small>${n} ${n === 1 ? 'person' : 'people'} · ${esc(day(x.startDay))} to ${esc(day(x.endDay))}</small></span>${hrTag(x)}</button>`;
+}
+function vHomeHr() {
+  if (!st.hrLoaded) { loadHrAll(); return greeting('Ask me about any employee, site or transfer.') + '<div class="empty">Loading HR requests…</div>'; }
+  const today = ymdNow(), tom = ymdTomorrow();
+  const active = st.hrAll.filter((x) => x.status !== 'Rejected' && !(H() && H().stepOf(x)) && String(x.startDay || '') <= today && String(x.endDay || '') >= today);
+  const ending = hrPeople().filter((p) => p.b === tom);
+  const waiting = st.hrAll.filter((x) => H() && H().stepOf(x));
+  const tiles = `<button type="button" class="tile" data-hr-list="wait"><span class="n o">${waiting.length}</span><small>Waiting signature</small></button>
+    <button type="button" class="tile" data-go="tasks"><span class="n t">${active.length}</span><small>Active now</small></button>
+    <button type="button" class="tile" data-hr-list="end"><span class="n">${ending.length}</span><small>Ending tomorrow</small></button>`;
+  const mine = st.hr.length ? `<div class="sec"><h3>Needs your signature</h3></div>${st.hr.map(hrCard).join('')}` : '';
+  const endRows = ending.length ? `<div class="sec"><h3>Ending tomorrow</h3></div>${ending.map((p) => `<button type="button" class="row" data-hr-open="${esc(p.x.key)}"><span class="ic">!</span><span class="m"><b>${esc(p.e.name || p.e.code || '—')}</b><small>${esc(siteTxt(p.x.toSite))} · last day ${esc(day(p.b))}</small></span><span class="r" aria-hidden="true">›</span></button>`).join('')}` : '';
+  return `${greeting('Ask me about any employee, site or transfer.')}
+    <div class="tiles">${tiles}</div>${mine}${endRows}
+    <div class="sec"><h3>Latest requests</h3></div>${st.hrAll.slice(0, 6).map(hrRow).join('') || '<div class="empty">No HR requests yet.</div>'}`;
+}
+function vSchedHr() {
+  if (!st.hrLoaded) { loadHrAll(); return '<div class="empty">Loading the schedule…</div>'; }
+  const today = ymdNow();
+  const ppl = hrPeople().sort((p, q) => p.a.localeCompare(q.a));
+  const grp = (t, list) => list.length ? `<div class="sec"><h3>${t}</h3></div>` + list.map((p) => `<button type="button" class="row" data-hr-open="${esc(p.x.key)}"><span class="ic">${esc(String(p.e.name || p.e.code || '?').trim().charAt(0).toUpperCase())}</span><span class="m"><b>${esc(p.e.name || p.e.code || '—')}${p.e.code && p.e.name ? ' · ' + esc(p.e.code) : ''}</b><small>${esc(siteTxt(p.x.toSite))} · ${esc(day(p.a))} to ${esc(day(p.b))}${p.e.task || p.x.task ? ' · ' + esc(p.e.task || p.x.task) : ''}</small></span><span class="r" aria-hidden="true">›</span></button>`).join('') : '';
+  const now = ppl.filter((p) => p.a <= today && p.b >= today), next = ppl.filter((p) => p.a > today), done = ppl.filter((p) => p.b < today).reverse().slice(0, 20);
+  return `<div class="sec" style="margin-top:4px"><h3>Manpower schedule</h3></div>` + (grp('Working now', now) + grp('Next', next) + grp('Finished', done) || '<div class="empty">No one is scheduled yet.</div>');
+}
+function vSearchHr() {
+  if (!st.hrLoaded) loadHrAll();
+  const q = norm(st.hrq);
+  const hits = !q ? [] : st.hrAll.filter((x) => norm([x.reqNo, siteTxt(x.toSite), siteTxt(x.fromSite), x.task, x.createdBy].concat(Object.values(x.employees || {}).flatMap((e) => [e.name, e.code, e.designation, e.task])).join(' ')).includes(q));
+  return `<form class="ask" data-form="hr"><input type="search" name="q" value="${esc(st.hrq)}" placeholder="Name, code, site or HR number" aria-label="Search HR" enterkeyhint="search" autocomplete="off" data-hrq><button type="submit">Find</button></form>`
+    + (!q ? '<div class="empty">Type a name, employee code, site or HR number.</div>' : hits.length ? hits.map(hrRow).join('') : '<div class="empty">Nothing found for that.</div>');
+}
+function vHrDetail() {
+  const x = st.hrAll.find((r) => String(r.key) === String(st.hrKey)) || st.hr.find((r) => String(r.key) === String(st.hrKey));
+  if (!x) return '<button type="button" class="back" data-v="home">‹ Back</button><div class="empty">This request is not loaded.</div>';
+  const X = H(), stp = X ? X.stepOf(x) : null, emps = Object.keys(x.employees || {}).map((k) => Object.assign({ k }, x.employees[k] || {}));
+  const steps = (X ? X.STEPS : []).filter((s) => String((x.signers || {})[s.k] || '').trim()).map((s) => { const sg = (x.signs || {})[s.k]; return `<span class="tag${sg ? ' t' : stp && stp.k === s.k ? ' u' : ''}">${esc(s.label)}${sg ? ' ✓' : ''}</span>`; }).join(' ');
+  return `<button type="button" class="back" data-hr-back>‹ Back</button>
+    <article class="ac"><div class="h"><b>${esc(x.reqNo || 'HR request')}</b>${hrTag(x)}</div>
+    <h4>${esc(siteTxt(x.toSite) || 'Transfer')}</h4><span class="muted">From ${esc(siteTxt(x.fromSite) || '—')} · by ${esc(x.createdBy || 'HR')}</span>
+    <div style="margin:8px 0;display:flex;gap:6px;flex-wrap:wrap">${steps}</div>
+    <div class="meta"><div><small>Start</small><b>${esc(day(x.startDay))}</b></div><div><small>Completion</small><b>${esc(day(x.endDay))}</b></div><div><small>Days</small><b>${esc(x.days != null ? x.days : '—')}</b></div></div>
+    ${x.comments ? `<div class="note">${esc(x.comments)}</div>` : ''}</article>
+    <div class="sec"><h3>People</h3></div>
+    ${emps.map((e) => `<article class="ac"><div class="h"><b>${esc(e.name || e.code || '—')}</b><span class="tag">${esc(e.code || '')}</span></div><span class="muted">${esc(e.designation || '')}${e.task || x.task ? ' · ' + esc(e.task || x.task) : ''}</span>
+      <div class="meta"><div><small>Start</small><b>${esc(day(e.startDay || x.startDay))}</b></div><div><small>Last day</small><b>${esc(day(e.endDay || x.endDay))}</b></div></div>
+      <div class="btns b2"><button type="button" class="btn" data-hr-wa="${esc(x.key)}|${esc(e.k)}">WhatsApp</button><button type="button" class="btn" data-hr-mail="${esc(x.key)}|${esc(e.k)}">Email</button></div></article>`).join('')}`;
+}
+function hrRemindText(x, e) {
+  const last = day(e.endDay || x.endDay), site = siteTxt(x.toSite);
+  return `Reminder from IBA HR: ${e.name || e.code || ''}, your work at ${site || 'the site'} ends on ${last}.${String(e.endDay || x.endDay) === ymdTomorrow() ? ' Tomorrow is your last day there.' : ''} (${x.reqNo || ''})`;
+}
+function hrRemind(kind, ref) {
+  const [key, ek] = String(ref || '').split('|');
+  const x = st.hrAll.find((r) => String(r.key) === key); if (!x) return;
+  const e = (x.employees || {})[ek] || {};
+  const text = hrRemindText(x, e);
+  if (kind === 'wa') { const ph = String(e.mobile || e.phone || '').replace(/[^0-9]/g, ''); window.open('https://wa.me/' + (ph ? ph : '') + '?text=' + encodeURIComponent(text), '_blank', 'noopener'); return; }
+  const to = String(e.email || '').trim();
+  location.href = 'mailto:' + encodeURIComponent(to) + '?subject=' + encodeURIComponent('Reminder: ' + (x.reqNo || 'manpower transfer')) + '&body=' + encodeURIComponent(text);
+}
 function paint() {
   if (!root) return;
   const u = me() || {};
   root.querySelector('[data-who]').textContent = u.Position || myName();
   root.querySelector('[data-menu]').textContent = initials();
   root.querySelector('.side').dataset.active = st.side;
+  if (!sideOk(st.side)) { const first = ['inv', 'mat', 'hr'].find(sideOk); if (first) { st.side = first; root.querySelector('.side').dataset.active = st.side; } }
+  const okSides = ['inv', 'mat', 'hr'].filter(sideOk);
+  root.querySelector('.side').hidden = okSides.length < 2;
+  root.querySelectorAll('[data-side]').forEach((b) => { b.hidden = !sideOk(b.dataset.side); });
+  { const sd = root.querySelector('.side'); sd.dataset.n = String(okSides.length); sd.dataset.pos = '1'; sd.style.setProperty('--i', String(Math.max(0, okSides.indexOf(st.side)))); }
   root.querySelectorAll('[data-side]').forEach((b) => {
+    if (b.dataset.side === 'hr') { b.setAttribute('aria-pressed', String(st.side === 'hr')); return; }
     const mat = b.dataset.side === 'mat', badge = b.querySelector('.side-count');
     b.setAttribute('aria-pressed', String(b.dataset.side === st.side));
     badge.hidden = st.view !== 'approve' || (mat ? canMat() && (!st.stkReady || !!st.stkErr) : !st.invReady || !!st.invErr);
@@ -919,7 +1045,13 @@ function paint() {
   nav.querySelectorAll('[data-v]').forEach((b) => { if (b.dataset.v === st.view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   nav.querySelector('[data-bd=approve]').textContent = apN || '';
   nav.querySelector('[data-bd=tasks]').textContent = tkN || '';
-  const V = m ? { home: vHomeMat, approve: vApproveMat, search: vSearchMat, tasks: vTasksMat } : { home: vHome, approve: vApprove, search: vSearch, tasks: vTasks };
+  const hrS = st.side === 'hr';
+  nav.querySelector('[data-v=search]').lastChild.textContent = hrS ? 'Search' : 'Folders';
+  nav.querySelector('[data-v=tasks]').childNodes.forEach((n) => { if (n.nodeType === 3) n.textContent = hrS ? 'Schedule' : 'Tasks'; });
+  if (hrS) { nav.querySelector('[data-v=approve]').hidden = true; nav.style.gridTemplateColumns = 'repeat(3,minmax(0,1fr))'; nav.querySelector('[data-bd=tasks]').textContent = ''; nav.querySelector('[data-bd=approve]').textContent = ''; }
+  if (hrS && st.view === 'approve') st.view = 'home';
+  const V = hrS ? { home: vHomeHr, approve: vHomeHr, search: vSearchHr, tasks: vSchedHr, hrd: vHrDetail } : m ? { home: vHomeMat, approve: vApproveMat, search: vSearchMat, tasks: vTasksMat } : { home: vHome, approve: vApprove, search: vSearch, tasks: vTasks };
+  if (!V[st.view] && st.view !== 'next' && st.view !== 'detail') st.view = 'home';
   const body = root.querySelector('[data-body]');
   const previousOrb = body.dataset.v ? activeOrb() : null;
   const previousBounds = previousOrb && previousOrb.getBoundingClientRect();
@@ -1121,6 +1253,11 @@ function onClick(e) {
   if (d.noteOk !== undefined) { const n = root.querySelector('[data-note]'); const v = String((n && n.value) || '').trim(); if (!v) { root.querySelector('[data-err]').textContent = 'Please write a note.'; if (n) n.focus(); return; } return shut(v); }
   if (d.menu !== undefined) return menu();
   if (d.side) { if (st.side !== d.side) { st.side = d.side; st.sel.clear(); if (!['approve', 'tasks', 'search', 'home'].includes(st.view)) st.view = 'home'; /* p531 (martin): stay on the same page when switching Invoice / Material */ } paint(); return; }
+  if (d.hrOpen) { st.hrFrom = st.view; st.hrKey = d.hrOpen; return go('hrd'); }
+  if (d.hrBack !== undefined) return go(st.hrFrom && st.hrFrom !== 'hrd' ? st.hrFrom : 'home');
+  if (d.hrWa) return hrRemind('wa', d.hrWa);
+  if (d.hrMail) return hrRemind('mail', d.hrMail);
+  if (d.hrList) { st.hrq = ''; return go(d.hrList === 'end' ? 'tasks' : 'home'); }
   if (d.nextKind) { st.detail = { kind: d.nextKind, key: d.nextKey, from: st.view }; return go('detail'); }
   if (d.v) { if (d.v === 'search') { if (st.side === 'mat') st.mfold = null; } return go(d.v); }
   if (d.go) return go(d.go);
@@ -1167,6 +1304,7 @@ function onSubmit(e) {
   const q = String((f.querySelector('input') || {}).value || '').trim();
   try { document.activeElement && document.activeElement.blur(); } catch (_) {}
   st.view = 'search';
+  if (f.dataset.form === 'hr') { st.hrq = q; paint(); return; }
   if (f.dataset.form === 'mat') runMat(q); else runTrack(q);
 }
 function onInput(e) {

@@ -95,9 +95,9 @@ const CSS = `
 #iba-office.iba-hud .hud-me>*{pointer-events:auto}
 #iba-office.iba-hud .hud-me .pl{position:absolute;left:0;bottom:0;width:480px;height:132px;border-radius:0 22px 0 0;border-left:0;border-bottom:0}
 #iba-office.iba-hud .hud-me .vt{position:absolute;left:7px;bottom:14px;writing-mode:vertical-rl;transform:rotate(180deg);font-size:10px;font-weight:800;letter-spacing:.04em;color:#7fe3f0;pointer-events:none}
-#iba-office.iba-hud .hud-me .look{position:absolute;left:150px;bottom:150px;z-index:3;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(20,26,32,.88);color:#3FB8C8;font-size:14px;display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+#iba-office.iba-hud .hud-me .look{position:absolute;left:44px;bottom:122px;z-index:3;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(20,26,32,.88);color:#3FB8C8;font-size:13px;display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.35)}
 #iba-office.iba-hud .hud-me .look:hover{background:#3FB8C8;color:#06151a}
-#iba-office.iba-hud .hud-me .arr{position:absolute;left:150px;bottom:110px;z-index:3;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(20,26,32,.88);color:#3FB8C8;font-size:14px;display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+#iba-office.iba-hud .hud-me .arr{position:absolute;left:44px;bottom:82px;z-index:3;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(20,26,32,.88);color:#3FB8C8;font-size:13px;display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.35)}
 #iba-office.iba-hud .hud-me .arr:hover,#iba-office.iba-hud .hud-me.arranging .arr{background:#3FB8C8;color:#06151a}
 #iba-office.iba-hud .hud-me.arranging .thought::before{content:"";position:absolute;left:-45px;bottom:35px;width:350px;height:250px;border-radius:18px;background:rgba(6,16,32,.35) radial-gradient(circle,rgba(255,255,255,.45) 2px,transparent 3px) 0 0/50px 50px;border:1px dashed rgba(63,184,200,.5);pointer-events:none}
 #iba-office.iba-hud .hud-me.arranging .thought button{cursor:grab;animation:hudWig .5s ease-in-out infinite alternate}

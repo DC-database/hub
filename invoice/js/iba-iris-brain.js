@@ -560,6 +560,15 @@
   "links": [],
   "words": "arrange bubbles above avatar quick access shortcuts grid drag back to desk go home office header shade side menu hr background",
   "text": "Since **18.0.0 patch 539** (martin, 15-Dec-2026).\n\n## Arrange the bubbles above your character\nThe grid button next to your picture (bottom left, under the shirt) = **Arrange**. A dot grid shows; drag any bubble onto a dot, it snaps; a bubble already on that dot moves to the nearest free one. **Quick access** ticks add shortcuts as bubbles (Ask IRIS / IBA Information, Build, Reports, Team, Office log). **Reset** = back to the normal arc. **Done** ends Arrange. Saved per person on this PC.\n\n## Back to desk\n**Back at my desk** (Character actions, chair icon) now brings your character back to its desk from anywhere, also from the house after walking or driving there (not while the car is driving).\n\n## Look\nThe top header and the side menu have a dark blue shade so they read on any wallpaper. **Settings > Backgrounds** has an **HR** photo: used while an HR window is open and always for HR-only people (until picked it is the WorkDesk photo)."
+ },
+ {
+  "id": "phone-hr-and-access",
+  "title": "Phone: Page access and HR",
+  "who": "all",
+  "status": "ready",
+  "links": [],
+  "words": "phone hr side page access invoice material hidden hr officer schedule search reminder whatsapp email view only",
+  "text": "Since **18.0.0 patch 540** (martin, 15-Dec-2026). The phone (IBA Information) follows **Settings > Page access**:\n- no WorkDesk / Invoice Management pages = no **Invoice** side (and no invoice reads);\n- no Inventory pages = no **Material** side;\n- people with HR (HR pages in Page access, HR staff, or an HR request waiting for their signature) get an **HR** side. With only one side the switch is hidden.\n\n## HR on the phone (view only)\n- **Home:** Waiting signature, Active now, Ending tomorrow; requests waiting for your own signature (Approve / Reject for COO, Managing Director, HR Manager); who ends tomorrow; latest requests.\n- **Schedule:** every person: Working now, Next, Finished, with site and dates (DD-MMM-YY).\n- **Search:** name, employee code, site or HR number.\n- **One request:** signing steps, dates, people; per person **WhatsApp** (opens WhatsApp with the reminder text, to the person's mobile when saved) and **Email** (opens your mail app).\n- New requests and paper ticks stay on the PC.\n\nAlso (patch 540): the shirt (Change my character) and Arrange buttons sit on your character's shoulder, so they don't cover a bubble."
  }
 ];
     // 18.0.0 patch 177: role notes (personality, how IRIS thinks, examples) are for the AI only
