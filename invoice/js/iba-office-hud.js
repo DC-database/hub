@@ -97,6 +97,21 @@ const CSS = `
 #iba-office.iba-hud .hud-me .vt{position:absolute;left:7px;bottom:14px;writing-mode:vertical-rl;transform:rotate(180deg);font-size:10px;font-weight:800;letter-spacing:.04em;color:#7fe3f0;pointer-events:none}
 #iba-office.iba-hud .hud-me .look{position:absolute;left:150px;bottom:150px;z-index:3;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(20,26,32,.88);color:#3FB8C8;font-size:14px;display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.35)}
 #iba-office.iba-hud .hud-me .look:hover{background:#3FB8C8;color:#06151a}
+#iba-office.iba-hud .hud-me .arr{position:absolute;left:150px;bottom:110px;z-index:3;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(20,26,32,.88);color:#3FB8C8;font-size:14px;display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+#iba-office.iba-hud .hud-me .arr:hover,#iba-office.iba-hud .hud-me.arranging .arr{background:#3FB8C8;color:#06151a}
+#iba-office.iba-hud .hud-me.arranging .thought::before{content:"";position:absolute;left:-45px;bottom:35px;width:350px;height:250px;border-radius:18px;background:rgba(6,16,32,.35) radial-gradient(circle,rgba(255,255,255,.45) 2px,transparent 3px) 0 0/50px 50px;border:1px dashed rgba(63,184,200,.5);pointer-events:none}
+#iba-office.iba-hud .hud-me.arranging .thought button{cursor:grab;animation:hudWig .5s ease-in-out infinite alternate}
+#iba-office.iba-hud .hud-me.arranging .thought button.drag{cursor:grabbing;animation:none;z-index:5;box-shadow:0 8px 20px rgba(0,0,0,.45)}
+@keyframes hudWig{from{rotate:-4deg}to{rotate:4deg}}
+#iba-office.iba-hud .hud-me .arrp{position:absolute;left:420px;bottom:150px;z-index:4;width:270px;padding:14px;border-radius:16px;color:#EAF4F7;font-size:13px;pointer-events:auto}
+#iba-office.iba-hud .hud-me .arrp b{display:block;font-size:15px}
+#iba-office.iba-hud .hud-me .arrp small{display:block;color:#9FB3C2;margin:2px 0 10px;white-space:normal;overflow:visible}
+#iba-office.iba-hud .hud-me .arrp .q span{display:block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#8FA3B3;margin-bottom:6px}
+#iba-office.iba-hud .hud-me .arrp label{display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer;color:#EAF4F7;-webkit-text-fill-color:#EAF4F7;font-size:13px;opacity:1}
+#iba-office.iba-hud .hud-me .arrp label i{width:18px;color:#3FB8C8;text-align:center}
+#iba-office.iba-hud .hud-me .arrp p{display:flex;gap:8px;justify-content:flex-end;margin:12px 0 0}
+#iba-office.iba-hud .hud-me .arrp p button{height:34px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:none;color:#EAF4F7;font-weight:700;cursor:pointer}
+#iba-office.iba-hud .hud-me .arrp p button.ok{background:#3FB8C8;border-color:#3FB8C8;color:#06151a}
 #iba-office.iba-hud .hud-me .who{position:absolute;left:22px;bottom:0;width:150px;height:200px;border:0;padding:0;background:none;display:flex;align-items:flex-end;justify-content:center}
 #iba-office.iba-hud .hud-me .who img{width:150px;height:188px;object-fit:cover;object-position:top;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45));transition:transform .2s}
 #iba-office.iba-hud .hud-me .who:hover img{transform:translateY(-3px)}
@@ -660,6 +675,64 @@ function openAddWin() {
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && aw && !awFormOpen()) closeAddWin(); });
 addEventListener('resize', () => awPlace());
+// ---------------------------------------------------------------- p537: arrange the bubbles above your avatar
+const BUB_G = 50, BUB_X0 = -20, BUB_Y0 = 60, BUB_COLS = 7, BUB_ROWS = 5;
+let bubVer = 0, bubCache = null;
+function bubKey() { const me = safe(() => A()?.me(), {}) || {}; return 'iba-hud-bubbles-v1:' + String(me.key || me.name || 'me').toLowerCase(); }
+function bubLayout() {
+  if (bubCache && bubCache.k === bubKey()) return bubCache.v;
+  let v = null; try { v = JSON.parse(localStorage.getItem(bubKey()) || 'null'); } catch (_) {}
+  v = { pos: (v && v.pos) || {}, quick: (v && Array.isArray(v.quick)) ? v.quick : [] };
+  bubCache = { k: bubKey(), v }; return v;
+}
+function bubSave(v) { bubCache = { k: bubKey(), v }; try { localStorage.setItem(bubKey(), JSON.stringify(v)); } catch (_) {} bubVer++; if (els?.thought) els.thought.dataset.k = ''; }
+function bubXY([c, r]) { return [BUB_X0 + c * BUB_G, BUB_Y0 + r * BUB_G]; }
+function bubCell(x, y) { return [Math.max(0, Math.min(BUB_COLS - 1, Math.round((x - BUB_X0) / BUB_G))), Math.max(0, Math.min(BUB_ROWS - 1, Math.round((y - BUB_Y0) / BUB_G)))]; }
+function arrangeOn() { return !!els?.me?.classList.contains('arranging'); }
+function arrange(on) {
+  if (!els?.me) return;
+  els.me.classList.toggle('arranging', on);
+  els.me.querySelector('.arrp')?.remove();
+  if (!on) { bubVer++; els.thought.dataset.k = ''; return; }
+  const L = bubLayout();
+  const opts = TOOLS.filter((x) => x[0] !== 'settings' && safe(() => x[3](), false));
+  const p = el('div', 'arrp hud-glass', `<b>Arrange bubbles</b><small>Drag a bubble to any dot. It snaps into place.</small>
+<div class="q"><span>Quick access: add shortcuts</span>${opts.map(([k, ic, label]) => `<label><input type="checkbox" data-q="${esc(k)}"${L.quick.includes(k) ? ' checked' : ''}><i class="fa-solid ${ic}" aria-hidden="true"></i>${esc(k === 'iris' && !can('iris') ? 'IBA Information' : label)}</label>`).join('')}</div>
+<p><button type="button" data-reset>Reset</button><button type="button" class="ok" data-done>Done</button></p>`);
+  p.addEventListener('change', (e) => { const k = e.target.dataset?.q; if (!k) return; const v = bubLayout(); v.quick = e.target.checked ? [...new Set([...v.quick, k])] : v.quick.filter((x) => x !== k); if (!e.target.checked) delete v.pos['tool:' + k]; bubSave(v); paintNow(); });
+  p.addEventListener('click', (e) => { if (e.target.closest('[data-done]')) arrange(false); else if (e.target.closest('[data-reset]')) { bubSave({ pos: {}, quick: [] }); arrange(false); arrange(true); paintNow(); } });
+  els.me.appendChild(p);
+  bubVer++; els.thought.dataset.k = ''; paintNow();
+}
+function paintNow() { try { paintMe(); } catch (_) {} }
+function bubDragInit() {
+  let d = null;
+  els.thought.addEventListener('pointerdown', (e) => {
+    if (!arrangeOn()) return; const b = e.target.closest('button'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    d = { b, sx: e.clientX, sy: e.clientY, x: parseFloat(b.style.getPropertyValue('--arc-x')) || 0, y: parseFloat(b.style.getPropertyValue('--arc-y')) || 0 };
+    b.classList.add('drag'); b.setPointerCapture(e.pointerId);
+  }, true);
+  els.thought.addEventListener('pointermove', (e) => {
+    if (!d) return; const sc = parseFloat(getComputedStyle(els.thought).scale) || 1;
+    d.b.style.setProperty('--arc-x', (d.x + (e.clientX - d.sx) / sc).toFixed(1) + 'px');
+    d.b.style.setProperty('--arc-y', (d.y - (e.clientY - d.sy) / sc).toFixed(1) + 'px');
+  });
+  const up = () => {
+    if (!d) return; const b = d.b, d0x = d.x, d0y = d.y; d = null; b.classList.remove('drag');
+    const cell = bubCell(parseFloat(b.style.getPropertyValue('--arc-x')) || 0, parseFloat(b.style.getPropertyValue('--arc-y')) || 0);
+    const v = bubLayout(), pos = {}; 
+    // fix every bubble where it is now, so moving one never shuffles the others
+    const taken = new Set([cell.join()]);
+    const freeNear = (c) => { if (!taken.has(c.join())) return c; let best = null, bd = 1e9; for (let r = 0; r < BUB_ROWS; r++) for (let q = 0; q < BUB_COLS; q++) { if (taken.has(q + ',' + r)) continue; const dd = (q - c[0]) ** 2 + (r - c[1]) ** 2; if (dd < bd) { bd = dd; best = [q, r]; } } return best || c; };
+    const others = [...els.thought.querySelectorAll('button[data-bk]')].filter((o) => o !== b);
+    const old = v.pos[b.dataset.bk] || bubCell(d0x, d0y);
+    others.forEach((o) => { const c = v.pos[o.dataset.bk] || bubCell(parseFloat(o.style.getPropertyValue('--arc-x')) || 0, parseFloat(o.style.getPropertyValue('--arc-y')) || 0); const f = c.join() === cell.join() ? freeNear(old) : freeNear(c); pos[o.dataset.bk] = f; taken.add(f.join()); });
+    pos[b.dataset.bk] = cell;
+    v.pos = pos; bubSave(v); paintNow();
+  };
+  els.thought.addEventListener('pointerup', up); els.thought.addEventListener('pointercancel', up);
+}
 function avatarBubblePositions(count) {
   const positions = [];
   const capacities = [3, 4, 5];
@@ -683,17 +756,29 @@ function paintBubbles(tasks, prints, bots) {
   const DX = window.ibaDirect, dirN = safe(() => (DX && DX.count ? DX.count() : 0), 0), dir = dirN > 0; // p516: stamp only when Direct work waits; new entries are in the + menu
   const HX = window.ibaHr, hrN = safe(() => (HX && HX.count ? HX.count() : 0), 0); // p524: HR transfers waiting for my signature (signers) or my paper tick / rejected (HR)
   const adds = safe(() => addItems(), []); // p516 (martin): + menu = Add New Job / New Invoice / New Requisition / Direct, by access
-  const key = JSON.stringify([tabs, n, panel === 'tasks' ? curTab() : '', !!root()?.querySelector('[data-act="away"]'), inv, invN, !!els.ring?.classList.contains('open'), dir, dirN, hrN, adds.map((x) => x[0]).join()]);
+  const extraTools = bubLayout().quick.map((k) => TOOLS.find((x) => x[0] === k)).filter((x) => x && safe(() => x[3](), false));
+  const key = JSON.stringify([bubVer, extraTools.map((x) => x[0]), tabs, n, panel === 'tasks' ? curTab() : '', !!root()?.querySelector('[data-act="away"]'), inv, invN, !!els.ring?.classList.contains('open'), dir, dirN, hrN, adds.map((x) => x[0]).join()]);
   if (els.thought.dataset.k === key) return; els.thought.dataset.k = key;
   els.thought.innerHTML = (inv ? `<button type="button" class="inv" data-inv title="My invoice tasks" aria-label="My invoice tasks"><i class="fa-solid fa-file-invoice" aria-hidden="true"></i><b>${invN ? esc(invN > 99 ? '99+' : invN) : ''}</b></button>` : '') +
     (adds.length ? '<button type="button" class="newinv" data-addmenu title="Add: new job, invoice, requisition, Direct" aria-label="Add"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>' : '') +
     (hrN > 0 ? `<button type="button" class="hr" data-hr title="Manpower transfers (HR)" aria-label="Manpower transfers"><i class="fa-solid fa-people-arrows" aria-hidden="true"></i><b>${esc(hrN > 99 ? '99+' : hrN)}</b></button>` : '') +
     (dir ? `<button type="button" class="direct" data-direct title="Direct approval" aria-label="Direct approval"><i class="fa-solid fa-stamp" aria-hidden="true"></i><b>${dirN ? esc(dirN > 99 ? '99+' : dirN) : ''}</b></button>` : '') + tabs.map(([t, label]) => `<button type="button" data-tab="${esc(t)}" class="${panel === 'tasks' && curTab() === t ? 'on' : ''}" title="${esc(label)}" aria-label="${esc(label)}"><i class="fa-solid ${TAB_ICON[t] || 'fa-circle'}" aria-hidden="true"></i><b>${n[t] ? esc(n[t] > 99 ? '99+' : n[t]) : ''}</b></button>`).join('')
     + (root()?.querySelector('[data-act="away"]') ? `<button type="button" data-away class="${els.ring?.classList.contains('open') ? 'on' : ''}" title="Character actions" aria-label="Character actions"><i class="fa-solid ${els.ring?.classList.contains('open') ? 'fa-xmark' : 'fa-person-running'}" aria-hidden="true"></i></button>` : '');
-  const buttons = els.thought.querySelectorAll('button');
-  avatarBubblePositions(buttons.length).forEach(([x, y], i) => {
-    buttons[i].style.setProperty('--arc-x', x.toFixed(1) + 'px');
-    buttons[i].style.setProperty('--arc-y', y.toFixed(1) + 'px');
+  els.thought.insertAdjacentHTML('beforeend', extraTools.map(([k, ic, label]) => `<button type="button" data-tool="${esc(k)}" title="${esc(label)}" aria-label="${esc(label)}"><i class="fa-solid ${ic}" aria-hidden="true"></i><b></b></button>`).join(''));
+  const buttons = [...els.thought.querySelectorAll('button')];
+  buttons.forEach((b) => { b.dataset.bk = b.hasAttribute('data-inv') ? 'inv' : b.hasAttribute('data-addmenu') ? 'add' : b.hasAttribute('data-hr') ? 'hr' : b.hasAttribute('data-direct') ? 'direct' : b.hasAttribute('data-away') ? 'away' : b.dataset.tool ? 'tool:' + b.dataset.tool : 'tab:' + (b.dataset.tab || ''); });
+  // p537 (martin): bubbles can be arranged on a grid (Arrange); saved per person in this browser. Not placed yet = the old arc.
+  const L = bubLayout(), arranged = Object.keys(L.pos).length > 0;
+  const used = new Set(buttons.map((b) => L.pos[b.dataset.bk]).filter(Boolean).map((c) => c.join()));
+  const arcs = avatarBubblePositions(buttons.length);
+  const near = (c) => { if (!used.has(c.join())) return c; let best = c, bd = 1e9; for (let r = 0; r < BUB_ROWS; r++) for (let q = 0; q < BUB_COLS; q++) { if (used.has(q + ',' + r)) continue; const dd = (q - c[0]) ** 2 + (r - c[1]) ** 2; if (dd < bd) { bd = dd; best = [q, r]; } } return best; };
+  let fi = 0;
+  buttons.forEach((b) => {
+    let c = L.pos[b.dataset.bk];
+    if (!c && arranged) { c = near(bubCell(...(arcs[fi++] || [0, 0]))); used.add(c.join()); } // arranged person: a new bubble takes the nearest free dot
+    const [x, y] = c ? bubXY(c) : (arcs[fi++] || [0, 0]);
+    b.style.setProperty('--arc-x', x.toFixed(1) + 'px');
+    b.style.setProperty('--arc-y', y.toFixed(1) + 'px');
   });
 }
 function tileClick(k) {
@@ -901,13 +986,16 @@ function mount() {
     els.me.innerHTML = '<div class="pl hud-glass"></div><span class="vt">IN THE OFFICE</span><div class="thought" role="group" aria-label="Avatar shortcuts"></div>' +
       '<button type="button" class="who" title="Find me" aria-label="Find me"></button>' +
       '<button type="button" class="look" title="Change my character" aria-label="Change my character"><i class="fa-solid fa-shirt" aria-hidden="true"></i></button>' + // p536 (martin: "how to change my character")
+      '<button type="button" class="arr" title="Arrange the bubbles above me" aria-label="Arrange the bubbles above me"><i class="fa-solid fa-table-cells" aria-hidden="true"></i></button>' + // p537
       '<div class="info"><b class="nm"></b><small></small><div class="tiles"></div></div><div class="acts"></div>';
     els.who = els.me.querySelector('.who'); els.nm = els.me.querySelector('.nm'); els.where = els.me.querySelector('.info small');
     els.tiles = els.me.querySelector('.tiles'); els.thought = els.me.querySelector('.thought');
     els.who.addEventListener('click', () => realBtn('Find me')?.click()); // p459 (martin): click your avatar = Find me
     els.me.querySelector('.look').addEventListener('click', () => { try { window.ibaOfficeReal?.editProfile?.(); } catch (_) {} });
+    els.me.querySelector('.arr').addEventListener('click', () => arrange(!arrangeOn()));
     els.tiles.addEventListener('click', (e) => { const t = e.target.closest('[data-tile]'); if (t) tileClick(t.dataset.tile); });
-    els.thought.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-away')) ring(!els.ring.classList.contains('open')); else if (b.hasAttribute('data-inv')) { ring(false); setPanel(''); A()?.openInvoiceTasks?.(); } else if (b.hasAttribute('data-addmenu')) { ring(false); addMenu(); } else if (b.hasAttribute('data-direct')) { ring(false); setPanel(''); const DX = window.ibaDirect; if (DX) DX.openList(); } else if (b.hasAttribute('data-hr')) { ring(false); setPanel(''); window.ibaHr?.openList(); } else { ring(false); openTab(b.dataset.tab); } });
+    bubDragInit();
+    els.thought.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (arrangeOn()) return; if (b.dataset.tool) { toolClick(b.dataset.tool); return; } if (b.hasAttribute('data-away')) ring(!els.ring.classList.contains('open')); else if (b.hasAttribute('data-inv')) { ring(false); setPanel(''); A()?.openInvoiceTasks?.(); } else if (b.hasAttribute('data-addmenu')) { ring(false); addMenu(); } else if (b.hasAttribute('data-direct')) { ring(false); setPanel(''); const DX = window.ibaDirect; if (DX) DX.openList(); } else if (b.hasAttribute('data-hr')) { ring(false); setPanel(''); window.ibaHr?.openList(); } else { ring(false); openTab(b.dataset.tab); } });
     els.ring = el('div', 'ring'); els.ring.setAttribute('role', 'group'); els.ring.setAttribute('aria-label', 'Character actions'); els.ringName = el('div', 'ringname');
     els.me.append(els.ring, els.ringName);
     els.desk = ib('fa-computer', 'My Desk', () => click('[data-act="mydesk"]'));

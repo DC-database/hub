@@ -103,3 +103,24 @@
     }
   }
 }
+
+/* p537 (martin: "the header and side panel is too see-through, add a little shade"):
+   the top header and the side menu get a dark blue shade so they read on any wallpaper. */
+@media screen and (min-width: 769px) {
+  html body.iba-shell-on:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(.iba-shell-header, .iba-shell-sidebar) {
+    background-color: rgba(6, 16, 32, 0.62) !important;
+    background-image: linear-gradient(180deg, rgba(10, 24, 44, 0.35), rgba(4, 12, 24, 0.35)) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(1.2) !important;
+    backdrop-filter: blur(12px) saturate(1.2) !important;
+  }
+}
+@layer iba-ui {
+  @media screen and (min-width: 769px) {
+    html body.iba-shell-on:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(.iba-shell-header, .iba-shell-sidebar) {
+      background-color: rgba(6, 16, 32, 0.62) !important;
+      background-image: linear-gradient(180deg, rgba(10, 24, 44, 0.35), rgba(4, 12, 24, 0.35)) !important;
+      -webkit-backdrop-filter: blur(12px) saturate(1.2) !important;
+      backdrop-filter: blur(12px) saturate(1.2) !important;
+    }
+  }
+}

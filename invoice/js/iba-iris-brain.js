@@ -551,6 +551,15 @@
   "links": [],
   "words": "plus add window new invoice new job requisition direct delivery hr transfer form list ai office one form at a time change my character shirt iba information ticks",
   "text": "Since **18.0.0 patch 536** (martin, 15-Dec-2026).\n\n## + window\nThe green **+** above your character in the AI Office opens ONE big window in the middle: the forms you may open on the left (Add New Job, New Invoice, New Requisition, Direct approval, New delivery with Transfer / Restock / Return / Usage, HR transfer request, Invoice entry), the form itself on the right. Pick another form on the left any time: the open one closes. Drag the title to move it, double-click it to centre. x or Esc closes it. The list follows Page access.\n\n## One form at a time\nIn the main system too: opening + Direct or HR closes an open New invoice / Add New Job / New Requisition, and the other way round.\n\n## IBA Information follows Page access\nAI Office tab: **IBA Information: Invoice search** and **IBA Information: Material Stock search**. Only the ticked search shows; nothing ticked = no IBA Information (no wand). No rule = both, as before.\n\n## Change my character\nThe small shirt button next to your picture (bottom left) opens the Characters window. Your picture always uses the realistic character, never the old polygon face. Everyone who enters the office gets the realistic office.\n\nPage access also marks a saved position rule that nobody has any more as **nobody** (e.g. Logistic after renaming people to Logistics): open it and press Back to as before to remove it."
+ },
+ {
+  "id": "ai-office-bubbles",
+  "title": "AI Office bubbles, Back to desk, HR background",
+  "who": "all",
+  "status": "ready",
+  "links": [],
+  "words": "arrange bubbles above avatar quick access shortcuts grid drag back to desk go home office header shade side menu hr background",
+  "text": "Since **18.0.0 patch 539** (martin, 15-Dec-2026).\n\n## Arrange the bubbles above your character\nThe grid button next to your picture (bottom left, under the shirt) = **Arrange**. A dot grid shows; drag any bubble onto a dot, it snaps; a bubble already on that dot moves to the nearest free one. **Quick access** ticks add shortcuts as bubbles (Ask IRIS / IBA Information, Build, Reports, Team, Office log). **Reset** = back to the normal arc. **Done** ends Arrange. Saved per person on this PC.\n\n## Back to desk\n**Back at my desk** (Character actions, chair icon) now brings your character back to its desk from anywhere, also from the house after walking or driving there (not while the car is driving).\n\n## Look\nThe top header and the side menu have a dark blue shade so they read on any wallpaper. **Settings > Backgrounds** has an **HR** photo: used while an HR window is open and always for HR-only people (until picked it is the WorkDesk photo)."
  }
 ];
     // 18.0.0 patch 177: role notes (personality, how IRIS thinks, examples) are for the AI only

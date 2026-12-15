@@ -6041,6 +6041,7 @@ async function setAway(what, extra) {
   const a = what ? Object.assign({ what, since: Date.now(), name: meName() }, extra || {}) : null;
   myAway = a; paintAwayBtn(); hidePop();
   if (me) placeAway(me, a, true);
+  if (!a) { try { if (window.ibaOfficeReal?.api?.()?.backToDesk?.()) setTimeout(() => window.dispatchEvent(new Event('iba-office-focus-me')), 300); } catch (_) {} } // p537: from the house / anywhere back to your desk
   if (key) { awayAll[key] = a; const d = mainDb(); if (d) { try { if (a) await d.ref(AWAY_ROOT + '/' + key).set(Object.assign({ what, since: TS(), name: meName() }, extra || {})); else await d.ref(AWAY_ROOT + '/' + key).remove(); } catch (e) { console.warn('Office: away not saved', e); log('Could not save where you are. Check the connection.'); } } }
   log(a ? `You: <b>${esc(awayText(a).replace(/ · .*$/, ''))}</b>.` : 'You are back at your desk.');
   if (!a) { const r = BOTS[0]; const n = (byStatus['Under Review'] || []).length; if (n) setTimeout(() => say(r, `Welcome back! ${n} on your desk`, 3200), 1200); }

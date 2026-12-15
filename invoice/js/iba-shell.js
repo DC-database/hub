@@ -11,14 +11,14 @@
   const PHOTO_LIST_CACHE = "iba-photo-list-v2"; // v2 (patch 154): photos renamed, forget the old list
   const PHOTO_LIST_TTL = 6 * 60 * 60 * 1000;
   const PHOTO_NONE = "none";
-  const GROUPS = ["workdesk", "dashboard", "inventory", "invoice", "login"];
+  const GROUPS = ["workdesk", "dashboard", "inventory", "invoice", "hr", "login"]; // p537: HR has its own photo
   // phone workspace backgrounds (patch 7): one per side, shared like the rest
   // 17.0.0 patch 21: "phone-cover" = small cover screens (Z Flip 7 / 8),
   // its own photo so that view is easy to tell apart (Fold / Duo keep the
   // normal phone photos)
   const PHONE_GROUPS = ["phone-invoice", "phone-inventory", "phone-cover"];
   const ALL_BG_GROUPS = GROUPS.concat(PHONE_GROUPS);
-  const PHONE_FOLLOWS = { "phone-invoice": "invoice", "phone-inventory": "inventory", "dashboard": "workdesk" }; // 18.0.0 patch 22: Dashboard follows WorkDesk until it has its own photo
+  const PHONE_FOLLOWS = { "phone-invoice": "invoice", "phone-inventory": "inventory", "dashboard": "workdesk", "hr": "workdesk" }; // 18.0.0 patch 22: Dashboard follows WorkDesk until it has its own photo
   const BG_SETTINGS_PATH = "system_settings/shell_backgrounds";
   const DEFAULTS = {
     workdesk: PHOTO_BASE + "D-Road.jpg",
@@ -97,6 +97,11 @@
     if (m === "inventory") return "inventory";
     if (m === "invoice" || m === "invoice-management") return "invoice";
     if (m === "login" || m === "home") return "login";
+    // p537 (martin): HR = its own background: while an HR window is open, and always for HR-only people (Page access)
+    try {
+      const hd = document.getElementById("iba-hr-dim"); if (hd && !hd.hidden) return "hr";
+      const PA = window.ibaPageAccess; if (PA && PA.app && PA.app("hr") === true && PA.data("invoice") === false && PA.data("material") === false) return "hr";
+    } catch (_) {}
     const dsec = document.getElementById("wd-dashboard"); // 18.0.0 patch 22 (martin): Dashboard = its own background
     if (dsec && !dsec.classList.contains("hidden") && dsec.offsetParent !== null) return "dashboard";
     return "workdesk";
@@ -108,7 +113,7 @@
     const g = currentGroup();
     if (g === lastPaintGroup) return;
     const was = lastPaintGroup; lastPaintGroup = g;
-    if (was && (g === "dashboard" || was === "dashboard")) paintLayer(storedBg(g));
+    if (was && (g === "dashboard" || was === "dashboard" || g === "hr" || was === "hr")) paintLayer(storedBg(g));
   }, 300);
 
   function paintLayer(src) {

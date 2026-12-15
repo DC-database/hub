@@ -1,3 +1,10 @@
+18.0.0 patch 539 - 15-Dec-2026
+1. AI Office: Arrange the bubbles above your character (grid button under the shirt): drag to a dot grid, snap, swap; Quick access shortcuts (IRIS / IBA Information, Build, Reports, Team, Office log); Reset; saved per person in this browser.
+2. Back at my desk brings your character back from anywhere (also from the house after walking / driving); camera follows.
+3. Header and side menu: dark blue shade (css/iba-modal-glass.css).
+4. Settings > Backgrounds: HR photo (HR window open, or HR-only people); follows WorkDesk until picked.
+IRIS note: AI Office bubbles, Back to desk, HR background (patch 539; 537 = Build Room picker, 538 = phone, other threads).
+Files: index.html, css/iba-modal-glass.css, js/iba-office-hud.js, js/iba-office-real.js, js/iba-office.js, js/iba-office-boot.js, js/iba-shell.js, js/iba-iris-brain.js, PATCH.txt.
 18.0.0 patch 538 - 15-Dec-2026
 1. New phone view, Folders > PO (martin): each entry gets a series number INV-01, INV-02 ... in the order it came in (oldest = INV-01), listed newest first, so the searcher sees the whole PO and knows which invoice is old or current. Also the PO title is readable on the Light screen.
 IRIS note: Phone view (new).
