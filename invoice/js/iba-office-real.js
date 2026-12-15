@@ -1054,6 +1054,15 @@ function stall(x0, x1, zFront, zBack, ryPan) { // toilet cubicle: front panel wi
   const m = (x0 + x1) / 2; X(m, zFront).box(x1 - x0 - .02, 1.9, .04, M.cubicle, 0, .12, 0); X(m, zFront).box(.02, .1, .03, M.chrome, (x1 - x0) / 2 - .18, 1.0, Math.sign(zFront - zBack) * .03);
   wcPan(X(m, zBack + Math.sign(zFront - zBack) * .45, ryPan));
 }
+// p557 (martin: "toilet has no door inside each seat"): the loft toilets get a front with a closed door on each WC, like the old office
+function stallFront(x0, x1, z, out = 1) {
+  const w = x1 - x0, m = (x0 + x1) / 2, dw = Math.min(.66, w - .2), side = (w - dw) / 2, f = X(m, z);
+  for (const s of [-1, 1]) f.box(side - .01, 1.9, .04, M.cubicle, s * (dw / 2 + side / 2), .12, 0); // fixed panels either side
+  f.box(w, .05, .06, M.chrome, 0, 2.02, 0); // top rail
+  f.box(dw - .01, 1.78, .035, M.walnut, 0, .16, out * .012); // the door
+  f.box(.02, .12, .03, M.chrome, dw / 2 - .1, 1.0, out * .04); // handle
+  f.box(.05, .03, .006, M.exitSign, dw / 2 - .1, 1.12, out * .032); // vacant sign
+}
 function stallWall(x, z0, z1) { X(x, (z0 + z1) / 2).box(.04, 1.9, Math.abs(z1 - z0), M.cubicle, 0, .12, 0); }
 
 function execRoom(r) {
@@ -1569,7 +1578,8 @@ function basementCanStand(x, z) {
   const { left, right, back, front } = basementBounds;
   return x > left + .2 && x < right - .2 && z > back + .2 && z < front - .2;
 }
-const loftInfoX = -7.0, loftInfoZ = 5.4, loftInfoRy = PI / 2; // p328 (martin): by the left-wing column between the stairs and Reception, facing across to the Warehouse / Logistics cubicles
+const loftInfoX = -7.0, loftInfoZ = 5.4, loftInfoRy = PI / 2;
+const loftInfoAt = (y = 0) => { const g = LOFT_PIECES?.info, v = V(loftInfoX, 0, loftInfoZ); if (g) g.getWorldPosition(v); v.y = y; return v; }; // p557: where the pod stands now (it can be moved in Build) // p328 (martin): by the left-wing column between the stairs and Reception, facing across to the Warehouse / Logistics cubicles
 let loftPosition = null, loftTrip = null, loftWalking = false, loftLiftY = 0;
 function loftTravelHit(kind, x, y, z, w, h, d) {
   const hit = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }));
@@ -2477,7 +2487,7 @@ function furnishLoft() {
   pantryCounter(X(5.2, -9.55), 2.4); waterCooler(X(7.22, -8.3, -PI / 2)); doorPlate('Pantry', pantryEntry, 0, 1.0);
   roundTable(5.75, -6.4, .6, 4, M.leather); loftObstacle(X(5.75, -6.4), 1.3, 1.3);
   lglass([7.5, BZ0], [7.5, BZ1], 0, GH, 1.25, pantryGlass); const wcDoor = loftDoor([7.5, BZ1], [10, BZ1], 0, GH, .5, true); lwall([10, BZ0], [10, BZ1], 0, GH); doorPlate('Toilets', wcDoor, 0, .9);
-  lwall([8.75, BZ0], [8.75, -6.5], 0, 2.1, M.cubicle, .05); wcPan(X(8.1, -9.4)); wcPan(X(9.4, -9.4)); basin(X(8.1, -4.25, PI)); basin(X(9.4, -4.25, PI));
+  lwall([8.75, BZ0], [8.75, -6.5], 0, 2.1, M.cubicle, .05); wcPan(X(8.1, -9.4)); wcPan(X(9.4, -9.4)); stallFront(7.5, 8.75, -7.95); stallFront(8.75, 10, -7.95); basin(X(8.1, -4.25, PI)); basin(X(9.4, -4.25, PI));
   // IRWIN (back right, bigger): desk, drawers, printer, sofa, TV, the two robot displays, IRIS beside the desk
   doorPlate('IRWIN', loftDoor([10, BZ1], [15, BZ1], 0, GH, .28), 0, 1.0);
   // p284 (martin's diagram): desk at the back facing the door, Irwin between desk and a long drawer on the back wall,
@@ -3077,7 +3087,7 @@ function HOME_CATALOG_REF(k) { return { get label() { return HOME_CATALOG[k].lab
 function officeFurnitureWrap(fn) { // wrap the furniture helpers while furnishLoft draws the office
   const HW = { rug, lSofa, sofa, armchair, coffeeTable, shelf, tvUnit, guestChair, plant, // p435
     workstation, desk, officeChair, credenza, printerBox, waterCooler, serverRack, pantryCounter, roundTable, loftBeanbag, loftCubeBlock, // p436
-    meetingTable, receptionDesk, irwinDrawerBox, deskScreen, procScreen, whiteboard, floorLamp, buildIrwinOfficeRobot, buildIrwinArmour, loftObstacle };
+    meetingTable, receptionDesk, irwinDrawerBox, deskScreen, procScreen, whiteboard, floorLamp, buildIrwinOfficeRobot, buildIrwinArmour, loftObstacle, loftInfoPod };
   const SET = { rug: (f) => { rug = f; }, lSofa: (f) => { lSofa = f; }, sofa: (f) => { sofa = f; }, armchair: (f) => { armchair = f; }, coffeeTable: (f) => { coffeeTable = f; },
     shelf: (f) => { shelf = f; }, tvUnit: (f) => { tvUnit = f; }, guestChair: (f) => { guestChair = f; }, plant: (f) => { plant = f; },
     workstation: (f) => { workstation = f; }, desk: (f) => { desk = f; }, officeChair: (f) => { officeChair = f; }, credenza: (f) => { credenza = f; }, printerBox: (f) => { printerBox = f; },
@@ -3085,9 +3095,9 @@ function officeFurnitureWrap(fn) { // wrap the furniture helpers while furnishLo
     loftBeanbag: (f) => { loftBeanbag = f; }, loftCubeBlock: (f) => { loftCubeBlock = f; }, meetingTable: (f) => { meetingTable = f; }, receptionDesk: (f) => { receptionDesk = f; },
     irwinDrawerBox: (f) => { irwinDrawerBox = f; }, deskScreen: (f) => { deskScreen = f; }, procScreen: (f) => { procScreen = f; }, whiteboard: (f) => { whiteboard = f; },
     floorLamp: (f) => { floorLamp = f; }, buildIrwinOfficeRobot: (f) => { buildIrwinOfficeRobot = f; }, buildIrwinArmour: (f) => { buildIrwinArmour = f; }, // p451
-    loftObstacle: (f) => { loftObstacle = f; } };
+    loftObstacle: (f) => { loftObstacle = f; }, loftInfoPod: (f) => { loftInfoPod = f; } }; // p557: IBA Information moves in Build
   // helpers that take x, z instead of a frame: where the piece stands (for its floor and its id)
-  const AT = { roundTable: (a) => XY(a[0], a[5] || 0, a[1]), loftBeanbag: (a) => XY(a[0], a[4] || 0, a[1], a[3] || 0), loftCubeBlock: (a) => XY(a[0], 0, a[1], a[2] || 0) };
+  const AT = { loftInfoPod: (a) => XY(a[0], 0, a[1], a[2] || 0), roundTable: (a) => XY(a[0], a[5] || 0, a[1]), loftBeanbag: (a) => XY(a[0], a[4] || 0, a[1], a[3] || 0), loftCubeBlock: (a) => XY(a[0], 0, a[1], a[2] || 0) };
   const w = (name) => (...a) => homePiece(name, () => HW[name](...a), AT[name] ? AT[name](a) : a[0], name === 'workstation' ? a[2] : undefined);
   HW.cubeDesk = cubeDesk; HW.cubeCapDesk = cubeCapDesk; HW.cubeCabinet = cubeCabinet; HW.cubePrinter = cubePrinter; // p437 (cubicle kids)
   SET.cubeDesk = (f) => { cubeDesk = f; }; SET.cubeCapDesk = (f) => { cubeCapDesk = f; }; SET.cubeCabinet = (f) => { cubeCabinet = f; }; SET.cubePrinter = (f) => { cubePrinter = f; };
@@ -5302,7 +5312,7 @@ function goView(key) {
   else if (key === 'homebase' && LOFT && loftOwner()) { const [bx, bz] = HP(15, 32); v = { t: [bx, loftStops[-1].y, bz], c: [bx - 5, loftStops[-1].y + 15, bz + 13] }; }
   else if (key === 'drive' && LOFT && loftOwner()) v = { t: [(LX1 + HOX) / 2 + 2, 1, 6], c: [(LX1 + HOX) / 2 - 4, 30, 42] };
   else if (key === 'home' && LOFT && loftOwner()) v = { t: [HOX, 2, HOZ + 1], c: [HOX - 11, 23, HOZ + 27] };
-  else if (key === 'all') v = defaultView(); else if (key === 'info') v = LOFT ? { t: [loftInfoX, 1.4, loftInfoZ], c: [loftInfoX + 4.6, 3.8, loftInfoZ + 1.8] } : { t: [0, .6, HZ], c: [0, 8, HZ + 9] }; else v = roomView(roomById(key));
+  else if (key === 'all') v = defaultView(); else if (key === 'info') v = LOFT ? (() => { const p = loftInfoAt(); return { t: [p.x, 1.4, p.z], c: [p.x + 4.6, 3.8, p.z + 1.8] }; })() : { t: [0, .6, HZ], c: [0, 8, HZ + 9] }; else v = roomView(roomById(key));
   controls.minDistance = v.near ? 3 : 6; loftRoomFocus = !!v.near; // p362: the inside-the-office view sits closer than the usual zoom limit
   fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: V(...v.t), c1: V(...v.c), k: 0 };
 }
@@ -6713,7 +6723,7 @@ function buildRoomLabels() {
   const d = document.createElement('button'); d.type = 'button'; d.className = 'lab zone iba-real-info';
   d.textContent = LOFT ? 'IBA Information' : 'Information'; d.title = 'Search by vendor, invoice, PO or site';
   d.addEventListener('click', () => window.ibaOffice3DSelectKiosk?.());
-  labelsEl.appendChild(d); ROOMLAB.push({ d, pos: LOFT ? V(loftInfoX, 2.15, loftInfoZ) : V(0, 4.1, HZ) });
+  labelsEl.appendChild(d); ROOMLAB.push(LOFT ? { d, get pos() { return loftInfoAt(2.15); } } : { d, pos: V(0, 4.1, HZ) });
 }
 function updateLabs() {
   const w = canvas.clientWidth, h = canvas.clientHeight, dist = camera.position.distanceTo(controls.target);

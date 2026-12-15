@@ -1,3 +1,9 @@
+18.0.0 patch 557 - 15-Dec-2026
+1. AI Office toilets (martin): each WC in the loft Toilets now has a front panel with a closed door (handle and a green vacant sign).
+2. Build office: the IBA Information pod can be picked, moved, turned or removed like other furniture. Its name label and the IBA Information camera view follow it.
+IRIS note: AI Office.
+Files: index.html, js/iba-office-boot.js, js/iba-office-real.js, js/iba-office-homebuild.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 556 - 15-Dec-2026
 1. AI Office seats: a manager or job desk (COO, Accounts 1 ...) now comes before a visitor chair added in Build, so people sit in their own desk chair, not the white chair in front of it.
 IRIS note: HR manpower transfers (seat line).
