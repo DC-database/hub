@@ -111,6 +111,7 @@ body.iba-phx #iba-phx{display:flex}
 #iba-phx button:focus-visible,#iba-phx input:focus-visible,#iba-phx textarea:focus-visible{outline:2px solid #5CD3E3;outline-offset:2px}
 #iba-phx input,#iba-phx textarea{font:inherit;color:#FFFFFF;margin:0;box-shadow:none}
 #iba-phx h2,#iba-phx h3,#iba-phx h4,#iba-phx p{margin:0;color:inherit}
+#iba-phx,#iba-phx *{scrollbar-width:none;-ms-overflow-style:none}#iba-phx::-webkit-scrollbar,#iba-phx ::-webkit-scrollbar{display:none;width:0;height:0}
 #iba-phx .top{display:flex;align-items:center;gap:11px;padding:12px 18px 8px}
 #iba-phx .top b{display:block;font:700 17px "Space Grotesk",Inter,sans-serif}
 #iba-phx .top small{color:#D0DCE5;font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -715,7 +716,7 @@ function hrCard(t) {
   return `<article class="ac" data-card="${esc(k)}"><div class="h"><b>${esc(t.reqNo || '')}</b><span class="tag u">${esc(stp ? stp.label : t.status || '')}</span></div>
     <h4>${esc([t.toSite && t.toSite.code, t.toSite && t.toSite.name].filter(Boolean).join(' · ') || 'Transfer')}</h4><span class="muted">From ${esc([t.fromSite && t.fromSite.code, t.fromSite && t.fromSite.name].filter(Boolean).join(' · ') || '—')} · by ${esc(t.createdBy || 'HR')}</span>
     <div class="meta"><div><small>Start</small><b>${esc(day(t.startDay))}</b></div><div><small>Completion</small><b>${esc(day(t.endDay))}</b></div><div><small>People</small><b>${emps.length}</b></div></div>
-    <div class="note">${esc(t.task || '')}<br>${emps.map((e) => esc([e.code, e.name, e.designation].filter(Boolean).join(' · '))).join('<br>')}</div>
+    <div class="note">${emps.map((e) => '<b>' + esc([e.code, e.name].filter(Boolean).join(' · ')) + '</b> · ' + esc(e.designation || '') + '<br>' + esc(e.task || t.task || '')).join('<br>')}</div>
     <div class="btns b2"><button type="button" class="btn rej" data-hrej="${esc(t.key)}">Reject</button><button type="button" class="btn ok" data-hok="${esc(t.key)}">Approve</button></div></article>`;
 }
 async function approveHr(key) {

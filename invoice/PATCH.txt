@@ -1,3 +1,9 @@
+18.0.0 patch 525 - 15-Dec-2026
+1. HR manpower transfers: each employee now has his own task (no merged task). Type a task and it goes on the next employee added; "Use for all" puts it on everyone; earlier tasks are offered again. Print form shows one task per row; phone and detail show each person's task. Each person also keeps his own start/completion dates.
+2. Phone view: no scroll bars (content uses the full width).
+IRIS note: HR manpower transfers.
+Files: index.html, js/iba-hr.js, js/iba-phone-next.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 524 - 14-Dec-2026
 1. HR manpower transfers (the paper Manpower Transfer Request Form), own Firebase project hr-rec-888f6. HR staff (Settings > Skill access > HR schedule) open straight into the AI Office on a PC, make a request (sites from Site.csv, employees from the list or typed by hand, one task, start + completion, duration = days between), and it goes COO -> Managing Director -> HR Manager. Each signer approves on screen (ESN H-...) or HR ticks "signed on paper". Reject sends a note back to HR. Print form = A4 landscape with the IBA report header.
 2. Signers see it in the AI Office (orange people bubble), as an HR tab in Active Task and on the phone (Approvals > HR). AI Office + menu: HR transfer request.

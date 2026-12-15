@@ -29,7 +29,7 @@
 (function () {
 'use strict';
 if (window.ibaHr) return;
-const VERSION = '18.0.0-p524';
+const VERSION = '18.0.0-p525';
 
 // hr-rec-888f6 (Realtime Database; checked 14-Dec-2026: default us-central1 URL answers "Permission denied" = it exists)
 const CFG = {
@@ -200,13 +200,16 @@ async function nextReqNo() {
 }
 function clean(e) {
   const emps = {};
-  (e.employees || []).forEach((x) => { const code = String(x.code || '').trim(), name = String(x.name || '').trim(); if (code || name) emps[empKey(code || name)] = { code, name, designation: String(x.designation || '').trim() }; });
+  // p525 (martin's boss): the task is per employee (tasks change person by person), not one merged task.
+  // Each person also keeps his own dates, so later one person can be moved / extended alone.
+  (e.employees || []).forEach((x) => { const code = String(x.code || '').trim(), name = String(x.name || '').trim(); if (code || name) emps[empKey(code || name)] = { code, name, designation: String(x.designation || '').trim(), task: String(x.task || e.task || '').trim(), startDay: String(e.startDay || '').trim(), endDay: String(e.endDay || '').trim() }; });
+  const tasks = [...new Set(Object.values(emps).map((x) => x.task).filter(Boolean))];
   const signers = {};
   STEPS.forEach((s) => { const v = String((e.signers || {})[s.k] || '').trim(); if (v) signers[s.k] = v; });
   return {
     fromSite: { code: String((e.fromSite || {}).code || '').trim(), name: String((e.fromSite || {}).name || '').trim() },
     toSite: { code: String((e.toSite || {}).code || '').trim(), name: String((e.toSite || {}).name || '').trim() },
-    task: String(e.task || '').trim(),
+    task: tasks.length === 1 ? tasks[0] : tasks.length ? tasks.length + ' tasks' : '',
     startDay: String(e.startDay || '').trim(),
     endDay: String(e.endDay || '').trim(),
     employees: emps,
@@ -221,7 +224,8 @@ function clean(e) {
 function check(r) {
   if (!r.toSite.code && !r.toSite.name) throw new Error('Choose the site they go to.');
   if (!Object.keys(r.employees).length) throw new Error('Add at least one employee.');
-  if (!r.task) throw new Error('Type the assigned task.');
+  const noTask = Object.values(r.employees).find((x) => !x.task);
+  if (noTask) throw new Error('Type the task for ' + (noTask.name || noTask.code) + '.');
   const d = daysBetween(r.startDay, r.endDay);
   if (!isFinite(d)) throw new Error('Choose the transfer start and completion dates.');
   if (d < 0) throw new Error('The completion date is before the start date.');
@@ -335,14 +339,15 @@ function formHtml(x) {
   const emps = empList(x), n = emps.length, rows = Math.max(n, 8);
   const body = Array.from({ length: rows }, (_, i) => {
     const e = emps[i];
-    if (!e) return '<tr><td>&nbsp;</td><td></td><td></td><td></td>' + (i === 0 ? '<td rowspan="' + rows + '"></td>' : '') + '<td></td><td></td><td></td></tr>';
-    return `<tr><td class="c">${i + 1}</td><td class="c">${esc(e.code)}</td><td>${esc(String(e.name).toUpperCase())}</td><td class="c">${esc(String(e.designation).toUpperCase())}</td>${i === 0 ? `<td rowspan="${rows}" class="task">${esc(x.task)}</td>` : ''}<td class="c">${esc(day(x.startDay))}</td><td class="c">${esc(day(x.endDay))}</td><td class="c">${esc(x.days)}</td></tr>`;
+    if (!e) return '<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
+    const a = e.startDay || x.startDay, b = e.endDay || x.endDay, d = daysBetween(a, b);
+    return `<tr><td class="c">${i + 1}</td><td class="c">${esc(e.code)}</td><td>${esc(String(e.name).toUpperCase())}</td><td class="c">${esc(String(e.designation).toUpperCase())}</td><td class="task">${esc(e.task || x.task || '')}</td><td class="c">${esc(day(a))}</td><td class="c">${esc(day(b))}</td><td class="c">${esc(isFinite(d) ? d : x.days)}</td></tr>`;
   }).join('');
   const css = `@page{size:A4 landscape;margin:9mm 10mm}*{box-sizing:border-box}html,body{margin:0;background:#fff;color:#1f2937;font-family:Arial,Helvetica,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .hd{display:flex;align-items:center;gap:12px;padding-bottom:9px;border-bottom:2px solid #0b3a5b}.hd img{height:34px;width:auto}.hd .ti{margin-left:auto;text-align:right}.hd .ti b{display:block;font-size:13pt;color:#111827}.hd .ti span{display:block;margin-top:2px;font-size:7.5pt;color:#64748b}
 .site{display:flex;justify-content:space-between;gap:12px;margin:12px 0 8px;font-size:9.5pt}.site b{color:#0f172a}
 table{width:100%;border-collapse:collapse;font-size:8.4pt}th{background:#0b3a5b;color:#fff;font-size:7.4pt;text-transform:uppercase;padding:5px 4px;border:1px solid #2a5878}
-td{border:1px solid #9aa5b1;padding:4px 5px;height:19px;vertical-align:middle}td.c{text-align:center}td.task{text-align:center;font-size:9pt}
+td{border:1px solid #9aa5b1;padding:4px 5px;height:19px;vertical-align:middle}td.c{text-align:center}td.task{font-size:8.4pt}
 .tot{display:flex;justify-content:flex-end;margin-top:10px}.tot table{width:auto}.tot td{font-size:8.6pt;padding:4px 10px}
 .rq{margin:14px 0 4px;font-size:9.5pt}.rq small{display:block;margin:2px 0 0 88px;color:#475569}
 .sgs{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;margin-top:18px}.sg{text-align:center}.sp{height:46px;display:flex;align-items:flex-end;justify-content:center}
@@ -414,6 +419,10 @@ const CSS = `
 .iba-hr-chip{display:inline-flex;align-items:center;gap:6px;background:rgba(63,184,200,.14);border-radius:999px;padding:4px 5px 4px 12px;font-size:13px;color:#E9EEF1;-webkit-text-fill-color:#E9EEF1}
 .iba-hr-chip small{color:#9AA7B0;-webkit-text-fill-color:#9AA7B0}
 .iba-hr-chip button{width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.3);color:#E9EEF1;-webkit-text-fill-color:#E9EEF1;cursor:pointer;padding:0}
+.iba-hr-er{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr) 30px;gap:8px;align-items:center;background:rgba(63,184,200,.08);border-radius:10px;padding:6px 6px 6px 10px;margin-bottom:6px}
+.iba-hr-er b{display:block;font-size:13px;color:#E9EEF1;-webkit-text-fill-color:#E9EEF1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.iba-hr-er small{font-size:11px;color:#9AA7B0;-webkit-text-fill-color:#9AA7B0}
+.iba-hr-er input{height:34px;padding:0 10px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.3);color:#fff;-webkit-text-fill-color:#fff;font:13px Inter,sans-serif;width:100%}
+.iba-hr-er button{width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.3);color:#E9EEF1;-webkit-text-fill-color:#E9EEF1;cursor:pointer;padding:0}
 .iba-hr-pick{max-height:180px;overflow:auto;border:1px solid rgba(255,255,255,.1);border-radius:10px;margin-top:6px}
 .iba-hr-pick button{display:flex;gap:10px;width:100%;text-align:left;padding:8px 10px;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.06);color:#E9EEF1;-webkit-text-fill-color:#E9EEF1;font:13px Inter,sans-serif;cursor:pointer}
 .iba-hr-pick button:hover,.iba-hr-pick button:focus{background:rgba(255,255,255,.06)}
@@ -475,6 +484,12 @@ function openWin(html, wide) {
 function closeWin() { if (dim) { dim.hidden = true; dim.innerHTML = ''; } }
 
 // ---------------------------------------------------------------- entry window
+// p525: tasks HR wrote before, offered again (this browser) so a repeated task is one tap
+const TASK_STORE = 'iba-hr-tasks-v1';
+function recentTasks() { try { const v = JSON.parse(localStorage.getItem(TASK_STORE) || '[]'); return Array.isArray(v) ? v.slice(0, 40) : []; } catch (_) { return []; } }
+function saveTasks(list) {
+  try { const old = recentTasks(); const nu = [...new Set(list.map((t) => String(t || '').trim()).filter(Boolean).concat(old))].slice(0, 40); localStorage.setItem(TASK_STORE, JSON.stringify(nu)); } catch (_) {}
+}
 function siteOptions(list, pick) {
   return '<option value="">Choose…</option>' + list.map((s) => `<option value="${esc(s.site)}"${String(s.site) === String(pick || '') ? ' selected' : ''}>${esc(s.site)} · ${esc(s.description)}</option>`).join('');
 }
@@ -483,7 +498,7 @@ async function openEntry(prefill) {
   if (!canEnter()) { toast('Only HR can make transfer requests.'); return; }
   if (!ready()) { toast('The HR database is not connected yet.'); return; }
   const p = prefill || {};
-  const picked = empList(p).map((e) => ({ code: e.code, name: e.name, designation: e.designation }));
+  const picked = empList(p).map((e) => ({ code: e.code, name: e.name, designation: e.designation, task: e.task || p.task || '' }));
   const today = new Date(), iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const w = openWin(`
     <div class="iba-hr-hd"><h2>New manpower transfer request</h2><span class="iba-hr-pill">HR</span><button type="button" class="iba-hr-x" aria-label="Close">×</button></div>
@@ -491,14 +506,17 @@ async function openEntry(prefill) {
       <label class="iba-hr-f">Present site (they leave)<select data-f="from"><option value="">Loading sites…</option></select></label>
       <label class="iba-hr-f">Transfer to site<select data-f="to"><option value="">Loading sites…</option></select></label>
     </div>
-    <div class="iba-hr-f" style="margin-bottom:12px">Employees
-      <div class="iba-hr-chips" data-chips></div>
+    <div class="iba-hr-f" style="margin-bottom:12px">Task for the next employee you add (pick an earlier one or type)
+      <span style="display:flex;gap:8px"><input data-task list="iba-hr-tasklist" autocomplete="off" value="${esc((picked[0] && picked[0].task) || '')}"><button type="button" class="iba-hr-btn t" data-allsame>Use for all</button></span>
+      <datalist id="iba-hr-tasklist">${recentTasks().map((t) => `<option value="${esc(t)}">`).join('')}</datalist>
+    </div>
+    <div class="iba-hr-f" style="margin-bottom:12px">Employees (each with his own task)
+      <div data-chips></div>
       <input data-q autocomplete="off" placeholder="Type a name, code or designation">
       <div class="iba-hr-pick" data-pick hidden></div>
       <div class="iba-hr-hand"><input data-h="code" placeholder="Code"><input data-h="name" placeholder="Name"><input data-h="designation" placeholder="Designation"><button type="button" class="iba-hr-btn t" data-hand>Add</button></div>
       <span class="iba-hr-hint" data-emp-hint>Not in the list yet? Type the code, name and designation and press Add.</span>
     </div>
-    <label class="iba-hr-f" style="margin-bottom:12px">Assigned task<textarea data-f="task" rows="2">${esc(p.task || '')}</textarea></label>
     <div class="iba-hr-grid g3">
       <label class="iba-hr-f">Transfer start<input data-f="start" type="date" value="${esc(p.startDay || iso(today))}"></label>
       <label class="iba-hr-f">Completion<input data-f="end" type="date" value="${esc(p.endDay || '')}"></label>
@@ -531,7 +549,7 @@ async function openEntry(prefill) {
   let all = [];
   const chips = w.querySelector('[data-chips]'), q = w.querySelector('[data-q]'), pick = w.querySelector('[data-pick]');
   const paintChips = () => {
-    chips.innerHTML = picked.map((e, i) => `<span class="iba-hr-chip">${esc(e.name || e.code)} <small>${esc([e.code, e.designation].filter(Boolean).join(' · '))}</small><button type="button" data-rm="${i}" aria-label="Remove">×</button></span>`).join('');
+    chips.innerHTML = picked.map((e, i) => `<div class="iba-hr-er"><span><b>${esc(e.name || e.code)}</b><small>${esc([e.code, e.designation].filter(Boolean).join(' · '))}</small></span><input data-et="${i}" list="iba-hr-tasklist" placeholder="Task" value="${esc(e.task || '')}"><button type="button" data-rm="${i}" aria-label="Remove">×</button></div>`).join('');
     paintTot();
   };
   const paintPick = () => {
@@ -544,13 +562,16 @@ async function openEntry(prefill) {
   };
   employees().then((list) => { all = list || []; const h = w.querySelector('[data-emp-hint]'); if (h && all.length) h.textContent = all.length + ' employees in the list. Not there? Type the code, name and designation and press Add.'; });
   q.addEventListener('input', paintPick);
+  chips.addEventListener('input', (e) => { const i = e.target.dataset && e.target.dataset.et; if (i != null && picked[i]) picked[i].task = e.target.value; });
   w.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.add) { const x = all.find((y) => String(y.code) === b.dataset.add); if (x) picked.push({ code: x.code, name: x.name, designation: x.designation }); q.value = ''; pick.hidden = true; paintChips(); q.focus(); }
+    const topTask = () => w.querySelector('[data-task]').value.trim();
+    if (b.dataset.add) { const x = all.find((y) => String(y.code) === b.dataset.add); if (x) picked.push({ code: x.code, name: x.name, designation: x.designation, task: topTask() }); q.value = ''; pick.hidden = true; paintChips(); q.focus(); }
+    else if (b.hasAttribute('data-allsame')) { const t = topTask(); if (!t) { err.textContent = 'Type the task first.'; return; } picked.forEach((x) => { x.task = t; }); err.textContent = ''; paintChips(); }
     else if (b.dataset.rm) { picked.splice(Number(b.dataset.rm), 1); paintChips(); }
     else if (b.hasAttribute('data-hand')) {
       const h = (k) => w.querySelector('[data-h="' + k + '"]');
-      const x = { code: h('code').value.trim(), name: h('name').value.trim(), designation: h('designation').value.trim() };
+      const x = { code: h('code').value.trim(), name: h('name').value.trim(), designation: h('designation').value.trim(), task: w.querySelector('[data-task]').value.trim() };
       if (!x.name) { err.textContent = 'Type the employee name.'; return; }
       picked.push(x); ['code', 'name', 'designation'].forEach((k) => { h(k).value = ''; }); err.textContent = ''; paintChips();
     } else if (b.dataset.v) { w.querySelectorAll('[data-via] button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }
@@ -581,8 +602,9 @@ async function openEntry(prefill) {
     const via = (w.querySelector('[data-via] [aria-pressed=true]') || {}).dataset;
     b.disabled = true; b.textContent = 'Sending…';
     try {
-      const rec = await create({ fromSite: siteOf(f('from').value), toSite: siteOf(f('to').value), employees: picked, task: f('task').value, startDay: f('start').value, endDay: f('end').value,
+      const rec = await create({ fromSite: siteOf(f('from').value), toSite: siteOf(f('to').value), employees: picked, startDay: f('start').value, endDay: f('end').value,
         requestedBy: f('rq').value, requestedTitle: f('rqt').value, presentManpower: f('pm').value, via: via && via.v, comments: f('cm').value, signers });
+      saveTasks(picked.map((x) => x.task));
       closeWin();
       toast(rec.reqNo + ' sent to ' + rec.attention + ' (' + (stepOf(rec) || {}).label + ')');
     } catch (e) {
@@ -627,8 +649,7 @@ function sideHtml() {
       <div><small>Requested by</small><b>${esc(x.requestedBy || '—')}${x.requestedTitle ? ' · ' + esc(x.requestedTitle) : ''}</b></div>
       <div><small>Made by · on</small><b>${esc(x.createdBy || '—')} · ${esc(day(x.createdAt))}</b></div>
     </div>
-    <div class="iba-hr-note"><b>Task:</b> ${esc(x.task || '')}</div>
-    <table class="iba-hr-emps">${emps.map((e) => `<tr><td>${esc(e.code)}</td><td>${esc(e.name)}</td><td class="m">${esc(e.designation)}</td></tr>`).join('')}</table>
+    <table class="iba-hr-emps">${emps.map((e) => `<tr><td>${esc(e.code)}</td><td>${esc(e.name)}<br><span class="iba-hr-hint">${esc(e.designation)}</span></td><td>${esc(e.task || x.task || '')}</td></tr>`).join('')}</table>
     ${x.comments ? `<div class="iba-hr-note">${esc(x.comments)}</div>` : ''}
     ${STEPS.filter((s) => signs[s.k]).map((s) => `<div class="iba-hr-hint">${esc(s.label)}: ${signs[s.k].how === 'screen' ? 'approved ' + esc(day(signs[s.k].at)) + ' · ' + esc(signs[s.k].esn || '') : 'signed on paper (ticked by ' + esc(signs[s.k].tickedBy || 'HR') + ' ' + esc(day(signs[s.k].at)) + ')'}</div>`).join('')}
     ${x.status === 'Rejected' && x.decision ? `<div class="iba-hr-note" style="margin-top:8px"><b>Rejected by ${esc(x.decision.by)} · ${esc(day(x.decision.at))}:</b> ${esc(x.decision.note || '')}</div>` : ''}
