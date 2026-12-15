@@ -1,3 +1,8 @@
+18.0.0 patch 537 - 15-Dec-2026
+1. Build office by department (martin): a Room picker next to Editing floor. Pick a room (HR, Accounts, QS, Procurement, a manager office...) and the camera goes inside it, the rest of the office is cut away, and only that room's furniture can be picked and dragged (it stays inside the room). A list of the room's pieces lets you pick one by name. "Original for this room" puts back only that room as built. Whole floor = the normal Build view.
+IRIS note: AI Office.
+Files: index.html, js/iba-office-boot.js, js/iba-office-real.js, js/iba-office-homebuild.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 536 - 15-Dec-2026
 1. AI Office + = one big centred window (martin's sample): forms list on the left, the real form docked on the right; pick another form = the open one closes; drag / double-click to centre; x / Esc closes.
 2. One form at a time: + Direct / HR close an open New invoice / Add New Job / New Requisition / delivery, and the other way round.

@@ -3516,6 +3516,18 @@ function homeBuildApi(fromSettings = false) {
         fly.t1.y = height;
       }
     },
+    // p537 (martin): Build office by department - the rooms of a floor, and one room picked = camera inside it, the rest cut away
+    rooms: (floor) => office ? ROOMS.filter((r) => !r.hide && (r.lv || 0) === floor && r.w > 1 && r.d > 1).map((r) => ({ id: r.id, name: r.name, x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1 })) : [],
+    room: (id) => {
+      const r = id ? ROOMS.find((q) => q.id === id) : null;
+      if (!furnitureBuildView) return;
+      furnitureBuildView.room = r || null;
+      if (!r) return;
+      const v = roomView(r);
+      controls.minDistance = v.near ? 3 : 6; loftRoomFocus = !!v.near;
+      fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: V(...v.t), c1: V(...v.c), k: 0 };
+    },
+    home: (p) => p.item.orig && p.home ? { x: p.home.x, z: p.home.z } : null,
     zoom: (step) => {
       fly = null;
       const offset = camera.position.clone().sub(controls.target);
@@ -5175,20 +5187,26 @@ function deptFocusView() {
   fly = { t0: controls.target.clone(), c0: camera.position.clone(), t1: V(...v.t), c1: V(...v.c), k: 0 };
 }
 function deptTick() {
-  const f = deptFocus; if (!f) return; const r = f.r, m = .2, cut = .12;
+  const f = deptFocus; if (!f) return; const r = f.r;
   // keep the camera's turning point inside the room (zoom / spin cannot drift it away)
   if (!fly) { controls.target.x = THREE.MathUtils.clamp(controls.target.x, r.x0, r.x1); controls.target.z = THREE.MathUtils.clamp(controls.target.z, r.z0, r.z1); }
+  roomClip(r, f.y, deptPlanes);
+}
+// p537: one room cut out of the office (My department view, and Build office > Room)
+function roomClip(r, y, planes) {
+  const m = .2, cut = .12;
   // the wall facing the camera is cut just inside its line; the other three stay (a small margin keeps their full thickness)
   const dx = (camera.position.x - r.cx) / (r.w / 2), dz = (camera.position.z - r.cz) / (r.d / 2);
   const front = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'x1' : 'x0') : (dz > 0 ? 'z1' : 'z0');
   const edge = () => m; // p465: every side keeps its wall here; the camera-side wall is cut by deptFrontPlanes (above knee height)
   const at = { x0: [V(1, 0, 0), -(r.x0 + cut)], x1: [V(-1, 0, 0), r.x1 - cut], z0: [V(0, 0, 1), -(r.z0 + cut)], z1: [V(0, 0, -1), r.z1 - cut] }[front];
-  deptFrontPlanes[0].set(at[0], at[1]); deptFrontPlanes[1].set(V(0, -1, 0), f.y + .7); deptFrontClip(true);
-  deptPlanes[0].set(V(1, 0, 0), -(r.x0 - edge('x0'))); deptPlanes[1].set(V(-1, 0, 0), r.x1 + edge('x1'));
-  deptPlanes[2].set(V(0, 0, 1), -(r.z0 - edge('z0'))); deptPlanes[3].set(V(0, 0, -1), r.z1 + edge('z1'));
-  deptPlanes[4].set(V(0, 1, 0), -(f.y - .25)); deptPlanes[5].set(V(0, -1, 0), f.y + 2.6); // floor stays, ceiling goes
-  if (renderer.clippingPlanes !== deptPlanes) renderer.clippingPlanes = deptPlanes;
+  deptFrontPlanes[0].set(at[0], at[1]); deptFrontPlanes[1].set(V(0, -1, 0), y + .7); deptFrontClip(true);
+  planes[0].set(V(1, 0, 0), -(r.x0 - edge('x0'))); planes[1].set(V(-1, 0, 0), r.x1 + edge('x1'));
+  planes[2].set(V(0, 0, 1), -(r.z0 - edge('z0'))); planes[3].set(V(0, 0, -1), r.z1 + edge('z1'));
+  planes[4].set(V(0, 1, 0), -(y - .25)); planes[5].set(V(0, -1, 0), y + 2.6); // floor stays, ceiling goes
+  if (renderer.clippingPlanes !== planes) renderer.clippingPlanes = planes;
 }
+const buildRoomPlanes = [0, 1, 2, 3, 4, 5].map(() => new THREE.Plane());
 // p442 (martin): Build office / Build house shows ONLY the floor being edited: everything below it and above it is cut away
 // (two clipping planes, nothing removed). The floor slab you stand on stays.
 const buildPlanes = [new THREE.Plane(), new THREE.Plane()];
@@ -5196,6 +5214,8 @@ function clipTick() {
   const b = furnitureBuildView;
   if (b && b.floor != null) {
     const ys = b.zone === 'office' ? (f) => loftStops[f]?.y : (f) => HFY[f], y = ys(b.floor), up = ys(b.floor + 1);
+    if (y != null && b.room) { roomClip(b.room, y, buildRoomPlanes); return; } // p537: Build office > Room shows only that room
+    if (deptFrontMats && !deptFocus) deptFrontClip(false);
     if (y != null) {
       buildPlanes[0].set(V(0, 1, 0), -(y - .2)); buildPlanes[1].set(V(0, -1, 0), up != null ? up - .3 : 1e6);
       if (renderer.clippingPlanes !== buildPlanes) renderer.clippingPlanes = buildPlanes;
@@ -5203,6 +5223,7 @@ function clipTick() {
     }
   }
   if (deptFocus) { deptTick(); return; }
+  if (deptFrontMats) deptFrontClip(false);
   if (renderer.clippingPlanes.length) renderer.clippingPlanes = [];
 }
 function setDeptFocus(setupId, locked) {

@@ -36,15 +36,19 @@ const CSS = `
 #iba-office.iba-hb-on :is(.iba-off-top,.iba-off-side,.iba-off-cmd,.iba-real-labels,.iba-real-tod,.iba-real-panel-tab,.iba-real-floor-marker,.iba-real-zoom,.iba-real-stick,.iba-real-acts,.iba-oc-bar,.iba-oc-win){display:none!important}
 #iba-office.iba-hb-on .iba-off-body{grid-template-columns:minmax(0,1fr)}
 `;
-let api = null, panel = null, openBtn = null, sel = null, helper = null, snapshot = null, drag = null, fl = 0, clip = null;
+let api = null, panel = null, openBtn = null, sel = null, helper = null, snapshot = null, drag = null, fl = 0, clip = null, room = null;
 const state = { active: false };
 window.ibaHomeBuild = state;
 function css() { if (document.getElementById('iba-hb-css')) return; const st = document.createElement('style'); st.id = 'iba-hb-css'; st.textContent = CSS; document.head.append(st); }
 function host() { return document.getElementById('iba-office'); }
 function status(t) { if (panel) panel.querySelector('small').textContent = t || ''; }
+// p537 (martin: "edit base on the department"): Build office > Room. Only that room shows and only its furniture can be picked.
+const PROPS = new Set(['deskKeys', 'deskMouse', 'deskComputer', 'deskLight', 'deskPapers', 'deskBin']);
+function inRoom(x, z, r = room, m = .3) { return !r || (x >= r.x0 - m && x <= r.x1 + m && z >= r.z0 - m && z <= r.z1 + m); }
+function roomPieces() { return api.pieces(fl).filter((p) => inRoom(p.item.x, p.item.z)); }
 function ray(e) { const r = api.canvas.getBoundingClientRect(), THREE = api.THREE, rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), api.camera); return rc; }
 function pieceAt(e) {
-  const list = api.pieces(fl);
+  const list = roomPieces();
   const shown = (o) => { for (let x = o; x; x = x.parent) if (x.visible === false) return false; return true; };
   const hits = ray(e).intersectObjects(list.map((p) => p.group), true).filter((h) => h.object.isMesh && h.object.material?.visible !== false && shown(h.object));
   for (const h of hits) { let o = h.object; while (o && !o.userData.homePiece) o = o.parent; if (!o) continue; const p = list.find((q) => q.group === o); if (!p) continue;
@@ -77,9 +81,10 @@ function select(p) {
   accessories.hidden = !choices.length;
   parts.replaceChildren(...[desk, ...choices].filter(Boolean).map((piece) => new Option(label(piece), piece.item.id)));
   if (p) parts.value = p.item.id;
+  if (room) fillRoomPieces();
 }
 function moved() { if (sel) { api.constrainDeskAccessory(sel); api.place(sel); helper?.update(); } }
-function clampInside(item) { const b = api.bounds(fl); item.x = Math.min(b.right - .3, Math.max(b.left + .3, item.x)); item.z = Math.min(b.front - .3, Math.max(b.back + .3, item.z)); }
+function clampInside(item) { const b = room ? { left: room.x0 + .05, right: room.x1 - .05, back: room.z0 + .05, front: room.z1 - .05 } : api.bounds(fl); item.x = Math.min(b.right - .3, Math.max(b.left + .3, item.x)); item.z = Math.min(b.front - .3, Math.max(b.back + .3, item.z)); }
 function onDown(e) {
   if (!state.active || e.target !== api.canvas || (e.pointerType === 'mouse' && e.button !== 0)) return;
   const p = pieceAt(e); if (!p) return; // empty floor: the camera moves as usual
@@ -179,6 +184,37 @@ function add(type) {
     else { api.remove(p.item.id); select(null); status('Could not load ' + def.label + '.'); }
   });
 }
+function fillRoomPieces() {
+  const box = panel.querySelector('[data-room-pieces]'); if (!box) return;
+  box.hidden = !room;
+  if (!room) return;
+  const seen = {}, list = roomPieces().filter((p) => !PROPS.has(p.item.type) && !p.support);
+  const named = list.map((p) => { const n = label(p); seen[n] = (seen[n] || 0) + 1; return [p, n, seen[n]]; });
+  box.replaceChildren(new Option('Pieces in ' + room.name + ' (' + list.length + ')', ''),
+    ...named.map(([p, n, i]) => new Option(seen[n] > 1 ? n + ' ' + i : n, p.item.id)));
+  box.value = sel && list.includes(sel) ? sel.item.id : '';
+}
+function setRoom(id) {
+  if (drag) { drag = null; api.controls.enabled = true; }
+  room = (api.rooms?.(fl) || []).find((r) => r.id === id) || null;
+  select(null);
+  if (room) api.room?.(room.id); else api.overview(fl); // Whole floor: the normal Build view of that floor
+  panel.querySelector('[data-room-reset]').hidden = !room;
+  fillRoomPieces();
+  status(room ? room.name + ': only this room shows. Pick, move, add or remove its furniture.' : '');
+}
+function fillRooms() {
+  const row = panel.querySelector('[data-room-row]'), pick = row.querySelector('select'), rooms = api.rooms?.(fl) || [];
+  pick.replaceChildren(new Option('Whole floor', ''), ...rooms.map((r) => new Option(r.name, r.id)));
+  row.hidden = !rooms.length;
+}
+function roomOriginal() {
+  if (!room) return;
+  const ids = new Set(api.pieces(fl).filter((p) => { const h = api.home(p); return inRoom(p.item.x, p.item.z) || (h && inRoom(h.x, h.z)); }).map((p) => p.item.id));
+  const layout = api.layout().filter((e) => !ids.has(String(e.id)));
+  select(null); api.apply(layout); fillRoomPieces();
+  status(room.name + ' is back to its original layout. Save keeps it, Cancel goes back.');
+}
 function open(fromSettings) {
   const make = window.ibaOfficeHomeApi; if (!make || state.active) return;
   api = make(fromSettings === true); const f = api.floor(); if (f == null) return;
@@ -189,6 +225,8 @@ function open(fromSettings) {
   panel.setAttribute('aria-label', title);
   panel.innerHTML = '<header><h3>' + title + '</h3><label>Editing floor <select data-edit-floor></select></label>' +
     '<button type="button" data-zoom="-1" aria-label="Zoom out">−</button><button type="button" data-zoom="1" aria-label="Zoom in">+</button></header>' +
+    '<div class="hb-row" data-room-row hidden><label>Room <select data-room></select></label><select data-room-pieces aria-label="Pieces in this room" hidden></select>' +
+    '<button type="button" data-room-reset hidden title="Puts back only this room as it was built">Original for this room</button></div>' +
     '<div class="hb-sel" aria-live="polite"></div>' +
     '<div class="hb-tools" role="group" aria-label="Move and rotate selected furniture">' +
     '<button type="button" data-move="-1,0" data-need-sel aria-label="Move left">←</button><button type="button" data-move="0,-1" data-need-sel aria-label="Move up">↑</button>' +
@@ -212,9 +250,15 @@ function open(fromSettings) {
   floorPicker.addEventListener('change', () => {
     if (drag) { drag = null; api.controls.enabled = true; }
     fl = +floorPicker.value;
+    room = null;
     select(null);
     status('');
-    api.overview(fl);
+    fillRooms(); setRoom('');
+  });
+  panel.querySelector('[data-room]').addEventListener('change', (e) => setRoom(e.target.value));
+  panel.querySelector('[data-room-pieces]').addEventListener('change', (e) => {
+    const p = api.pieces(fl).find((q) => q.item.id === e.target.value);
+    if (p) select(p);
   });
   panel.querySelector('[data-desk-accessories] select').addEventListener('change', (e) => {
     const part = api.pieces(fl).find((piece) => piece.item.id === e.target.value);
@@ -245,17 +289,19 @@ function open(fromSettings) {
     else if (b.dataset.monitorMove) nudgeMonitor(...b.dataset.monitorMove.split(',').map((n) => n * .05));
     else if (b.dataset.move) nudge(...b.dataset.move.split(',').map((n) => n * .05));
     else if (b.dataset.zoom) api.zoom(+b.dataset.zoom);
+    else if (b.hasAttribute('data-room-reset')) roomOriginal();
     else if (b.hasAttribute('data-del')) del();
     else if (b.hasAttribute('data-dup')) duplicate(sel);
     else if (b.hasAttribute('data-copy-room-go')) copyRoom(+panel.querySelector('[data-copy-room] select').value);
     else if (b.hasAttribute('data-add')) add(list.value);
     else if (b.hasAttribute('data-cancel')) close(false);
-    else if (b.hasAttribute('data-reset')) { select(null); api.apply(api.defaults()); status('Original layout. Save keeps it, Cancel goes back.'); }
+    else if (b.hasAttribute('data-reset')) { select(null); api.apply(api.defaults()); fillRoomPieces(); status('Original layout. Save keeps it, Cancel goes back.'); }
     else if (b.hasAttribute('data-save')) { b.disabled = true; status('Saving…'); const where = await api.save(); b.disabled = false;
       const what = api.zone === 'office' ? 'Office' : 'House';
       window.ibaOfficeLog?.(where === 'online' ? what + ' layout saved (PC and phone).' : what + ' layout saved on this device only (no connection).'); close(true); }
   });
   (host() || document.body).append(panel);
+  room = null; fillRooms();
   select(null);
   host()?.classList.add('iba-hb-on');
   floorPicker.focus({ preventScroll: true });
@@ -267,7 +313,7 @@ function open(fromSettings) {
 function close(saved) {
   if (!state.active) return;
   if (!saved && snapshot) api.apply(snapshot);
-  select(null); state.active = false; drag = null; api.controls.enabled = true; api.overview(null);
+  select(null); room = null; state.active = false; drag = null; api.controls.enabled = true; api.overview(null);
   panel?.remove(); panel = null; host()?.classList.remove('iba-hb-on');
   if (openBtn?.isConnected && !host()?.hidden) { openBtn.hidden = false; openBtn.focus({ preventScroll: true }); }
   window.removeEventListener('pointerdown', onDown, true); window.removeEventListener('pointermove', onMove, true);
