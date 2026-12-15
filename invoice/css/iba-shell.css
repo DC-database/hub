@@ -3326,3 +3326,26 @@ html body.iba-dash-focus #wd-dashboard .wd-cork-note {
 .iba-wr-card .iba-wr-full { margin-top: 12px; color: #B7C4D1; font-size: 12.5px; }
 .iba-wr-card .iba-wr-status { min-height: 18px; margin: 10px 0 0; color: #5ED6C4; font-size: 12.5px; }
 .iba-wr-acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+
+/* 18.0.0 patch 526 (martin: first-login "Complete Your Account Setup" card unreadable on the bright mountain photo).
+   Darker glass behind the first-login and change-password cards, light text. Inside @layer iba-ui because the glass rule lives there. */
+@layer iba-ui {
+  html body #setup-view#setup-view .form-container,
+  html body #password-view#password-view .form-container {
+    background: rgba(10, 20, 28, 0.72) !important;
+    background-image: none !important;
+    border-color: rgba(63, 184, 200, 0.55) !important;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45) !important;
+  }
+  html body #setup-view#setup-view .form-container :is(h2, p, label, .input-note),
+  html body #password-view#password-view .form-container :is(h2, p, label, .input-note) {
+    color: #f1f5f7 !important;
+    text-shadow: none !important;
+  }
+  html body #setup-view#setup-view .form-container :is(p, .input-note),
+  html body #password-view#password-view .form-container :is(p, .input-note) { color: #c9d6dc !important; }
+  html body #setup-view#setup-view .form-container label,
+  html body #password-view#password-view .form-container label { font-weight: 600 !important; }
+  html body #setup-view#setup-view .form-container .error-message,
+  html body #password-view#password-view .form-container .error-message { color: #ff8a80 !important; }
+}

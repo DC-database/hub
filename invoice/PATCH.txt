@@ -1,3 +1,7 @@
+18.0.0 patch 526 - 15-Dec-2026
+1. First login "Complete Your Account Setup" card (and the change-password card) now has a darker glass with light text, so it is easy to read on bright login photos.
+Files: index.html, css/iba-shell.css, PATCH.txt.
+
 18.0.0 patch 525 - 15-Dec-2026
 1. HR manpower transfers: each employee now has his own task (no merged task). Type a task and it goes on the next employee added; "Use for all" puts it on everyone; earlier tasks are offered again. Print form shows one task per row; phone and detail show each person's task. Each person also keeps his own start/completion dates.
 2. Phone view: no scroll bars (content uses the full width).
