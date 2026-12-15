@@ -810,6 +810,11 @@ async function rejectHr(key) {
   catch (e) { toast('Not rejected: ' + ((e && e.message) || e)); }
   loadInv(true);
 }
+// p565: Manpower side Approve = HR transfers waiting for my signature (same cards as before)
+function vApproveHr() {
+  const nh = st.hr.length;
+  return `<div class="sec" style="margin-top:4px"><h3>Manpower transfers to sign</h3>${st.invLoading || st.hrLoading ? '<span class="muted">Loading…</span>' : ''}</div>` + (nh ? st.hr.map(hrCard).join('') : '<div class="empty">No HR transfer is waiting.</div>');
+}
 function vApprove() {
   if (!canInv()) return '<div class="empty">No invoice approvals for you on the phone.</div>';
   const nu = st.inv.filter(isUrg).length, nn = st.inv.length - nu, nd = st.dir.length, nh = st.hr.length;
@@ -1147,7 +1152,7 @@ function paint() {
   root.querySelectorAll('[data-side]').forEach((b) => { b.hidden = !sideOk(b.dataset.side); });
   { const sd = root.querySelector('.side'); sd.dataset.n = String(okSides.length); sd.dataset.pos = '1'; sd.style.setProperty('--i', String(Math.max(0, okSides.indexOf(st.side)))); }
   root.querySelectorAll('[data-side]').forEach((b) => {
-    if (b.dataset.side === 'hr') { b.setAttribute('aria-pressed', String(st.side === 'hr')); return; }
+    if (b.dataset.side === 'hr') { b.setAttribute('aria-pressed', String(st.side === 'hr')); const bg = b.querySelector('.side-count'); if (bg) { bg.textContent = st.hr.length || ''; bg.hidden = !st.hr.length; } return; }
     const mat = b.dataset.side === 'mat', badge = b.querySelector('.side-count');
     b.setAttribute('aria-pressed', String(b.dataset.side === st.side));
     badge.hidden = st.view !== 'approve' || (mat ? canMat() && (!st.stkReady || !!st.stkErr) : !st.invReady || !!st.invErr);
@@ -1166,9 +1171,8 @@ function paint() {
   const hrS = st.side === 'hr';
   nav.querySelector('[data-v=search]').lastChild.textContent = hrS ? 'Search' : 'Folders';
   nav.querySelector('[data-v=tasks]').childNodes.forEach((n) => { if (n.nodeType === 3) n.textContent = hrS ? 'Schedule' : 'Tasks'; });
-  if (hrS) { nav.querySelector('[data-v=approve]').hidden = true; nav.style.gridTemplateColumns = 'repeat(3,minmax(0,1fr))'; nav.querySelector('[data-bd=tasks]').textContent = ''; nav.querySelector('[data-bd=approve]').textContent = ''; }
-  if (hrS && st.view === 'approve') st.view = 'home';
-  const V = hrS ? { home: vHomeHr, approve: vHomeHr, search: vSearchHr, tasks: vSchedHr, hrd: vHrDetail } : m ? { home: vHomeMat, approve: vApproveMat, search: vSearchMat, tasks: vTasksMat } : { home: vHome, approve: vApprove, search: vSearch, tasks: vTasks };
+  if (hrS) { const hrN = st.hr.length; nav.querySelector('[data-v=approve]').hidden = !hrN && st.view !== 'approve'; nav.style.gridTemplateColumns = 'repeat(' + (nav.querySelector('[data-v=approve]').hidden ? 3 : 4) + ',minmax(0,1fr))'; nav.querySelector('[data-bd=tasks]').textContent = ''; nav.querySelector('[data-bd=approve]').textContent = hrN || ''; }
+  const V = hrS ? { home: vHomeHr, approve: vApproveHr, search: vSearchHr, tasks: vSchedHr, hrd: vHrDetail } : m ? { home: vHomeMat, approve: vApproveMat, search: vSearchMat, tasks: vTasksMat } : { home: vHome, approve: vApprove, search: vSearch, tasks: vTasks };
   if (!V[st.view] && st.view !== 'next' && st.view !== 'detail') st.view = 'home';
   const body = root.querySelector('[data-body]');
   const previousOrb = body.dataset.v ? activeOrb() : null;
@@ -1393,7 +1397,7 @@ function onClick(e) {
   if (d.back) { if (d.back === 'all') { st.fold = null; st.po = null; } else st.po = null; return go('search'); }
   if (d.mf) { st.mfold = d.mf; return go('search'); }
   if (d.mback !== undefined) { st.mfold = null; return go('search'); }
-  if (d.urg) { st.urg = d.urg; st.sel.clear(); return paint(); }
+  if (d.urg) { st.sel.clear(); if (d.urg === 'hr' && sideOk('hr')) { st.side = 'hr'; st.view = 'approve'; st.urg = ''; return paint(); } st.urg = d.urg; return paint(); } // p565 (martin): Manpower tab moves the top switch to Manpower
   if (d.tick) { st.sel.has(d.tick) ? st.sel.delete(d.tick) : st.sel.add(d.tick); return paint(); }
   if (d.all) { const list = d.all === 'i' ? shownInv() : d.all === 'd' ? st.dir : st.stk, keys = list.map((x) => d.all + x.key), on = keys.length && keys.every((k) => st.sel.has(k)); keys.forEach((k) => (on ? st.sel.delete(k) : st.sel.add(k))); return paint(); }
   if (d.many) { const pre = d.many, keys = [...st.sel].filter((k) => k[0] === pre).map((k) => k.slice(1)); return pre === 'i' ? approveInv(keys) : pre === 'd' ? approveDir(keys) : approveStk(keys); }

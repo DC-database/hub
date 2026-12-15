@@ -1,3 +1,8 @@
+18.0.0 patch 565 - 15-Dec-2026
+1. Phone: tapping Manpower in Approve (Urgent | Normal | Direct | Manpower) moves the top switch to Manpower and shows the transfers to sign there (martin). The Manpower side gets an Approve button and a count on the switch while something waits.
+IRIS note: HR manpower transfers.
+Files: index.html, js/iba-phone-next.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 564 - 15-Dec-2026
 1. Employees > Import CSV only ADDS new employee codes (martin). People already in the list, or removed, are never changed; the preview shows new / already in the list. Nobody is deleted.
 2. Request form: the clear x is taken off the two date boxes (it covered the date).
