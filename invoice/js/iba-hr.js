@@ -136,6 +136,41 @@ async function loadMine() {
   const s = await hdb().ref(ROOT).orderByChild('createdBy').equalTo(n).once('value');
   return listOf(s).sort((a, b) => num(b.createdAt) - num(a.createdAt));
 }
+// p559 (martin): the schedule shows EVERY request (HR, COO, MD see all), not only mine / waiting for me.
+// One indexed read: requests that end from about two months ago on (needs ".indexOn": ["endDay"]; without the
+// index Firebase still answers, only slower). null = could not read (rules) -> the schedule falls back to mine + waiting.
+async function loadAll() {
+  if (!ready()) return [];
+  const from = ymd(new Date(Date.now() - 62 * 864e5));
+  try { const s = await hdb().ref(ROOT).orderByChild('endDay').startAt(from).once('value'); return listOf(s).filter((x) => !x.deleted); }
+  catch (e) { console.warn('[hr] schedule read', e); return null; }
+}
+// p559: HR changes one person's dates (extend / shorten / move) or ends his job early. The first dates are kept
+// (origStart / origEnd) so the schedule draws them dashed, and every change is logged under changes/ with the reason.
+async function changeDates(key, k, o) {
+  if (!canEnter()) throw new Error('Only HR can change dates.');
+  const ref = hdb().ref(ROOT + '/' + key), cur = (await ref.once('value')).val();
+  if (!cur || !cur.employees || !cur.employees[k]) throw new Error('This request changed. Please reload.');
+  const e = cur.employees[k], a0 = e.startDay || cur.startDay, b0 = e.endDay || cur.endDay;
+  const a = o.startDay || a0, b = o.endDay || b0, why = String(o.reason || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(a) || !/^\d{4}-\d{2}-\d{2}$/.test(b) || b < a) throw new Error('Check the dates: the last day cannot be before the start.');
+  if (!why) throw new Error('Type the reason.');
+  if (!o.ended && a === a0 && b === b0) throw new Error('The dates did not change.');
+  const P = 'employees/' + k + '/', up = {};
+  if (!e.origStart) up[P + 'origStart'] = a0;
+  if (!e.origEnd) up[P + 'origEnd'] = b0;
+  up[P + 'startDay'] = a; up[P + 'endDay'] = b; up[P + 'days'] = daysBetween(a, b);
+  if (o.ended) up[P + 'ended'] = { day: b, reason: why, by: myName(), at: Date.now() };
+  const ends = Object.keys(cur.employees).map((j) => (j === k ? b : (cur.employees[j].endDay || cur.endDay))).sort();
+  const starts = Object.keys(cur.employees).map((j) => (j === k ? a : (cur.employees[j].startDay || cur.startDay))).sort();
+  up.endDay = ends[ends.length - 1]; up.startDay = starts[0]; up.updatedAt = Date.now();
+  const what = o.ended ? 'ended early on ' + day(b) + ' (was ' + day(b0) + ')'
+    : a !== a0 && b !== b0 ? 'moved from ' + day(a0) + ' - ' + day(b0) + ' to ' + day(a) + ' - ' + day(b)
+    : b !== b0 ? (b > b0 ? 'extended' : 'shortened') + ' from ' + day(b0) + ' to ' + day(b)
+    : 'start moved from ' + day(a0) + ' to ' + day(a);
+  up['changes/' + ref.child('changes').push().key] = { at: Date.now(), by: myName(), code: e.code || '', name: e.name || '', what, reason: why };
+  await ref.update(up);
+}
 // what HR has to act on: paper signatures to tick, rejected requests
 // (every waiting step counts: HR may have to tick a signed paper form)
 function hrTodo(list) { return (list || []).filter((x) => WAITING.includes(x.status) || (x.status === 'Rejected' && x.queueKey)); }
@@ -510,6 +545,7 @@ body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E
 .iba-hr-tabs{margin-left:14px}
 .iba-hr-sch{flex:1;min-height:0;overflow:auto;margin-top:14px;display:flex;flex-direction:column}
 .iba-hr-sch[hidden],.iba-hr-two[hidden]{display:none!important}
+.iba-hr-sch>.iba-hr-gantt,.iba-hr-sch>.iba-hr-schfoot{flex-shrink:0} /* p559: chart keeps every row; the page scrolls */
 .iba-hr-schtop{display:flex;align-items:center;gap:8px;margin-bottom:10px}.iba-hr-schtop>b{min-width:110px;text-align:center;font-size:15px}
 .iba-hr-schtop .iba-hr-btn{height:32px;padding:0 12px}
 .iba-hr-schtop .lg{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:#B3C0C8;-webkit-text-fill-color:#B3C0C8}
@@ -529,6 +565,29 @@ body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E
 .iba-hr-gantt .bar{grid-row:1;height:26px;margin:0 1px;border:0;border-radius:7px;color:#06262b;-webkit-text-fill-color:#06262b;font:600 12px/26px Inter,"Segoe UI",sans-serif;padding:0 8px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .iba-hr-gantt .bar.wait{color:#2a1a00;-webkit-text-fill-color:#2a1a00}.iba-hr-gantt .bar.done{color:#E9EEF1;-webkit-text-fill-color:#E9EEF1}
 .iba-hr-gantt .bar:hover{filter:brightness(1.1)}
+/* p559 (martin's sample): status colours, dashed first dates, red today line, site buttons, Changes + Status colours under the chart */
+.iba-hr-gantt .bar.soon,.iba-hr-schfoot .pl.soon{background:#F7A531;color:#2a1800;-webkit-text-fill-color:#2a1800}
+.iba-hr-gantt .bar.wait,.iba-hr-schfoot .pl.wait{background:#B98A3E;color:#1f1300;-webkit-text-fill-color:#1f1300}
+.iba-hr-gantt .bar.next,.iba-hr-schfoot .pl.next{background:rgba(63,184,200,.12);box-shadow:inset 0 0 0 1.5px #3FB8C8;color:#9fe6ef;-webkit-text-fill-color:#9fe6ef}
+.iba-hr-gantt .bar.end,.iba-hr-schfoot .pl.end{background:#E0645A;color:#fff;-webkit-text-fill-color:#fff}
+.iba-hr-schfoot .pl.act{background:#3FB8C8;color:#06262b;-webkit-text-fill-color:#06262b}.iba-hr-schfoot .pl.done{background:#6B7780;color:#E9EEF1;-webkit-text-fill-color:#E9EEF1}
+.iba-hr-gantt .ghost{grid-row:1;height:26px;margin:0 1px;border:1.5px dashed rgba(233,238,241,.45);border-radius:7px;pointer-events:auto}
+.iba-hr-gantt .days>.tl{grid-row:1;justify-self:center;align-self:stretch;width:2px;margin:-6px 0;background:#E0645A;pointer-events:none;z-index:1}
+.iba-hr-sites{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.iba-hr-sites button{font:600 12px Inter,"Segoe UI",sans-serif;padding:6px 12px;border-radius:18px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#E9EEF1;-webkit-text-fill-color:#E9EEF1;cursor:pointer}
+.iba-hr-sites button[aria-pressed=true]{background:rgba(63,184,200,.2);border-color:#3FB8C8;color:#9fe6ef;-webkit-text-fill-color:#9fe6ef}
+.iba-hr-schfoot{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.iba-hr-schfoot>div{border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 14px;min-width:0}
+.iba-hr-schfoot h4{margin:0 0 10px;font-size:14px;color:#3FB8C8;-webkit-text-fill-color:#3FB8C8}
+.iba-hr-schfoot .chg{background:rgba(255,255,255,.04);border-radius:9px;padding:8px 10px;margin-bottom:8px;display:flex;flex-direction:column;gap:2px}
+.iba-hr-schfoot .chg small{font-size:11px;color:#9AA7B0;-webkit-text-fill-color:#9AA7B0}.iba-hr-schfoot .chg span{font-size:12px;color:#C9D3DA;-webkit-text-fill-color:#C9D3DA}
+.iba-hr-schfoot .lgd>div{display:flex;align-items:center;gap:8px;margin-bottom:7px;font-size:13px}
+.iba-hr-schfoot .pl{display:inline-block;min-width:96px;text-align:center;padding:2px 8px;border-radius:7px;font-size:11px;font-weight:700}
+.iba-hr-schfoot .pl.ghost{border:1.5px dashed rgba(233,238,241,.5);color:#C9D3DA;-webkit-text-fill-color:#C9D3DA}.iba-hr-schfoot .pl.today{border-left:2px solid #E0645A;color:#F3A39C;-webkit-text-fill-color:#F3A39C}
+.iba-hr-chg{margin:8px 0;padding:10px;border:1px solid rgba(63,184,200,.35);border-radius:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.iba-hr-chg .w{grid-column:1/-1}.iba-hr-emps .ch{white-space:nowrap;text-align:right}.iba-hr-emps .ch button{font-size:11px;padding:3px 8px;margin-left:4px}
+.iba-hr-emps .was{display:block;font-size:11px;color:#E0A39C;-webkit-text-fill-color:#E0A39C}
+@media (max-width:900px){.iba-hr-schfoot{grid-template-columns:1fr}}
 .iba-hr-blank{height:100%;min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;color:#B3C0C8;-webkit-text-fill-color:#B3C0C8}
 .iba-hr-blank i{font-size:34px;color:#3FB8C8;-webkit-text-fill-color:#3FB8C8;opacity:.85}
 .iba-hr-blank b{font-size:16px;color:#E9EEF1;-webkit-text-fill-color:#E9EEF1}
@@ -781,7 +840,7 @@ async function openEntry(prefill) {
 }
 
 // ---------------------------------------------------------------- list window (signers + HR)
-const ui = { wait: [], mine: [], sel: null, loading: false, filter: 'open', tab: 'req', month: '' };
+const ui = { wait: [], mine: [], all: [], sel: null, loading: false, filter: 'open', tab: 'req', month: '', site: '', chg: null };
 function tag(x) {
   if (WAITING.includes(x.status)) return `<span class="iba-hr-pill o">${esc(x.status)}</span>`;
   if (x.status === 'Active') return '<span class="iba-hr-pill">Active</span>';
@@ -795,7 +854,7 @@ function rowHtml(x) {
     <span class="c m">${esc(x.task || '')}</span>${tag(x)}</button>`;
 }
 function sideHtml() {
-  const all = ui.wait.concat(ui.mine);
+  const all = ui.wait.concat(ui.mine, ui.all);
   const x = all.find((y) => y.key === ui.sel) || ui.wait[0] || shownMine()[0];
   if (!x) return canEnter()
     ? '<div class="iba-hr-blank"><i class="fa-solid fa-people-arrows" aria-hidden="true"></i><b>No transfer requests yet</b><p>Press <b>+ New request</b> to make the first Manpower Transfer form. It will show here with its signatures.</p><button type="button" class="iba-hr-btn ok" data-new2>+ New request</button></div>'
@@ -806,6 +865,12 @@ function sideHtml() {
   const forMe = st && namedForMe(x.attention) && ui.wait.some((y) => y.key === x.key);
   const hr = canEnter() && x.createdBy && (norm(x.createdBy) === norm(myName()) || isSuper());
   const emps = empList(x);
+  // p559: HR changes dates / ends a job early once the transfer is Active
+  const canChg = canEnter() && x.status === 'Active';
+  const ce = canChg && ui.chg && ui.chg.key === x.key ? (x.employees || {})[ui.chg.k] : null;
+  const chgForm = !ce ? '' : ui.chg.end
+    ? `<div class="iba-hr-chg"><b class="w">End early · ${esc(ce.name || ce.code || '')}</b><label class="iba-hr-f">Last day worked<input type="date" data-cb value="${esc(ymd(new Date()))}"></label><span></span><label class="iba-hr-f w">Reason<input data-cr placeholder="e.g. needed back at site 214"></label><div class="w" style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="iba-hr-btn ghost" data-chgx>Cancel</button><button type="button" class="iba-hr-btn rej" data-chgok="${esc(x.key)}">End early</button></div></div>`
+    : `<div class="iba-hr-chg"><b class="w">Change dates · ${esc(ce.name || ce.code || '')}</b><label class="iba-hr-f">Start<input type="date" data-ca value="${esc(ce.startDay || x.startDay || '')}"></label><label class="iba-hr-f">Last day<input type="date" data-cb value="${esc(ce.endDay || x.endDay || '')}"></label><label class="iba-hr-f w">Reason<input data-cr placeholder="e.g. rain delay"></label><div class="w" style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="iba-hr-btn ghost" data-chgx>Cancel</button><button type="button" class="iba-hr-btn ok" data-chgok="${esc(x.key)}">Save change</button></div></div>`;
   return `<div style="display:flex;gap:8px;align-items:center"><b style="font-size:16px">${esc(x.reqNo || '')}</b>${tag(x)}</div>
     <div class="iba-hr-track">${STEPS.map((s, i) => `<span class="${signs[s.k] ? 'd' : i === idx ? 'c' : ''}"></span>`).join('')}</div>
     <div class="iba-hr-steps">${STEPS.map((s) => `<span>${esc(s.label)}${signs[s.k] ? ' ✓' : ''}</span>`).join('')}</div>
@@ -817,7 +882,9 @@ function sideHtml() {
       <div><small>Requested by</small><b>${esc(x.requestedBy || '—')}${x.requestedTitle ? ' · ' + esc(x.requestedTitle) : ''}</b></div>
       <div><small>Made by · on</small><b>${esc(x.createdBy || '—')} · ${esc(day(x.createdAt))}</b></div>
     </div>
-    <table class="iba-hr-emps">${emps.map((e) => `<tr><td>${esc(e.code)}</td><td>${esc(e.name)}<br><span class="iba-hr-hint">${esc(e.designation)}</span></td><td>${esc(e.task || x.task || '')}</td></tr>`).join('')}</table>
+    <table class="iba-hr-emps">${Object.keys(x.employees || {}).map((k) => { const e = x.employees[k] || {}, a = e.startDay || x.startDay, b = e.endDay || x.endDay;
+      return `<tr><td>${esc(e.code)}</td><td>${esc(e.name)}<br><span class="iba-hr-hint">${esc(e.designation)}</span></td><td>${esc(e.task || x.task || '')}<span class="iba-hr-hint" style="display:block">${esc(day(a))} to ${esc(day(b))}</span>${e.ended ? `<span class="was">Ended early: ${esc(e.ended.reason || '')}</span>` : e.origEnd && e.origEnd !== b ? `<span class="was">Was ${esc(day(e.origStart || a))} to ${esc(day(e.origEnd))}</span>` : ''}</td>${canChg ? `<td class="ch">${e.ended ? '' : `<button type="button" class="iba-hr-btn" data-chg="${esc(k)}">Dates</button><button type="button" class="iba-hr-btn rej" data-endearly="${esc(k)}">End early</button>`}</td>` : ''}</tr>`; }).join('')}</table>
+    ${chgForm}
     ${x.comments ? `<div class="iba-hr-note">${esc(x.comments)}</div>` : ''}
     ${STEPS.filter((s) => signs[s.k]).map((s) => `<div class="iba-hr-hint">${esc(s.label)}: ${signs[s.k].how === 'screen' ? 'approved ' + esc(day(signs[s.k].at)) + ' · ' + esc(signs[s.k].esn || '') : 'signed on paper (ticked by ' + esc(signs[s.k].tickedBy || 'HR') + ' ' + esc(day(signs[s.k].at)) + ')'}</div>`).join('')}
     ${x.status === 'Rejected' && x.decision ? `<div class="iba-hr-note" style="margin-top:8px"><b>Rejected by ${esc(x.decision.by)} · ${esc(day(x.decision.at))}:</b> ${esc(x.decision.note || '')}</div>` : ''}
@@ -848,49 +915,78 @@ function listHtml() {
 }
 // ---------------------------------------------------------------- Schedule (p531, martin): month Gantt chart, one row per employee
 function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-function schedRows() {
+function schedSrc() { // p559: all requests (schedule read) + mine + waiting, one copy each
   const seen = new Set(), out = [];
-  ui.wait.concat(ui.mine).forEach((x) => {
-    if (!x || seen.has(x.key) || x.status === 'Rejected' || x.deleted) return; seen.add(x.key);
+  ui.all.concat(ui.wait, ui.mine).forEach((x) => { if (x && !seen.has(x.key) && x.status !== 'Rejected' && !x.deleted) { seen.add(x.key); out.push(x); } });
+  return out;
+}
+function schedRows() {
+  const out = [];
+  schedSrc().forEach((x) => {
     Object.keys(x.employees || {}).forEach((k) => {
       const e = x.employees[k] || {}, a = e.startDay || x.startDay, b = e.endDay || x.endDay;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(a || '') || !/^\d{4}-\d{2}-\d{2}$/.test(b || '')) return;
-      out.push({ key: x.key, reqNo: x.reqNo || '', status: x.status || '', code: e.code || '', name: e.name || e.code || '—', desig: e.designation || '', task: e.task || x.task || '',
-        site: (x.toSite && (x.toSite.code || x.toSite.name)) || '', a, b });
+      out.push({ key: x.key, k, reqNo: x.reqNo || '', status: x.status || '', code: e.code || '', name: e.name || e.code || '—', desig: e.designation || '', task: e.task || x.task || '',
+        site: (x.toSite && (x.toSite.code || x.toSite.name)) || '', siteName: (x.toSite && x.toSite.name) || '', a, b, oa: e.origStart || '', ob: e.origEnd || '', ended: e.ended || null });
     });
   });
   return out;
 }
+// p559 (martin's sample): Active (teal), Ending soon (orange, last day today / tomorrow), Next (teal outline, made ahead),
+// Waiting for signatures (amber), Completed (grey), Ended early (red). Dashed = the first dates before a change.
+function schedCls(r, today, tom) {
+  if (r.ended) return 'end';
+  if (WAITING.includes(r.status)) return 'wait';
+  if (r.b < today) return 'done';
+  if (r.a > today) return 'next';
+  return r.b <= tom ? 'soon' : 'act';
+}
 function schedHtml() {
-  const now = new Date(), todayS = ymd(now);
+  const now = new Date(), todayS = ymd(now), tomS = ymd(new Date(Date.now() + 864e5));
   if (!/^\d{4}-\d{2}$/.test(ui.month)) ui.month = todayS.slice(0, 7);
   const [Y, M] = ui.month.split('-').map(Number);
   const n = new Date(Y, M, 0).getDate(), first = ui.month + '-01', last = ui.month + '-' + String(n).padStart(2, '0');
   const prev = ymd(new Date(Y, M - 2, 1)).slice(0, 7), next = ymd(new Date(Y, M, 1)).slice(0, 7);
-  const rows = schedRows().filter((r) => r.a <= last && r.b >= first);
-  // one line per employee (his current + next jobs on the same line)
+  const inMonth = (a, b) => a <= last && b >= first;
+  const allRows = schedRows().filter((r) => inMonth(r.a, r.b) || (r.oa && r.ob && inMonth(r.oa, r.ob)));
+  const sites = [...new Set(allRows.map((r) => r.site).filter(Boolean))].sort();
+  if (ui.site && !sites.includes(ui.site)) ui.site = '';
+  const rows = ui.site ? allRows.filter((r) => r.site === ui.site) : allRows;
   const by = new Map();
   rows.forEach((r) => { const k = norm(r.code || r.name); if (!by.has(k)) by.set(k, []); by.get(k).push(r); });
   const people = [...by.values()].sort((p, q) => String(p[0].name).localeCompare(String(q[0].name)));
   const dayN = (s) => Number(s.slice(8, 10));
+  const col = (a, b) => { const s0 = a < first ? 1 : dayN(a), e0 = b > last ? n : dayN(b); return s0 + ' / ' + (e0 + 1); };
   const head = Array.from({ length: n }, (_, i) => { const d = new Date(Y, M - 1, i + 1), wd = d.getDay(); return `<span style="grid-column:${i + 1}" class="${wd === 5 ? 'fri' : ''}${ymd(d) === todayS ? ' now' : ''}">${i + 1}<small>${'SMTWTFS'[wd]}</small></span>`; }).join('');
-  const cls = (r) => r.b < todayS ? 'done' : (r.status === 'Active' ? 'act' : 'wait');
+  const todayCol = todayS.slice(0, 7) === ui.month ? dayN(todayS) : 0;
+  const label = { act: 'Active', soon: 'Ending soon', next: 'Next', wait: 'Waiting for signatures', done: 'Completed', end: 'Ended early' };
   const body = people.map((list) => {
     const p = list[0];
     const bars = list.map((r) => {
-      const s = r.a < first ? 1 : dayN(r.a), e = r.b > last ? n : dayN(r.b);
-      return `<button type="button" class="bar ${cls(r)}" style="grid-column:${s} / ${e + 1}" data-bar="${esc(r.key)}" title="${esc(r.reqNo + ' · ' + r.task + ' · ' + day(r.a) + ' to ' + day(r.b) + ' · ' + r.status)}">${esc(r.task || r.reqNo)}${r.site ? ' · ' + esc(r.site) : ''}</button>`;
+      const c = schedCls(r, todayS, tomS);
+      const ghost = r.oa && r.ob && (r.oa !== r.a || r.ob !== r.b) && inMonth(r.oa, r.ob) ? `<i class="ghost" style="grid-column:${col(r.oa, r.ob)}" title="${esc('First dates: ' + day(r.oa) + ' to ' + day(r.ob))}"></i>` : '';
+      const bar = inMonth(r.a, r.b) ? `<button type="button" class="bar ${c}" style="grid-column:${col(r.a, r.b)}" data-bar="${esc(r.key)}" title="${esc(r.reqNo + ' · ' + r.task + ' · ' + day(r.a) + ' to ' + day(r.b) + ' · ' + label[c] + (r.ended ? ' · ' + (r.ended.reason || '') : ''))}">${c === 'next' ? 'Next: ' : ''}${esc(r.reqNo)} ${esc(r.task || '')}${r.site ? ' · ' + esc(r.site) : ''}${c === 'end' ? ' · ended early' : c === 'done' ? ' · completed' : ''}</button>` : '';
+      return ghost + bar;
     }).join('');
-    return `<div class="who"><b>${esc(p.name)}</b><small>${esc([p.code, p.desig].filter(Boolean).join(' · '))}</small></div><div class="days" style="grid-template-columns:repeat(${n},minmax(26px,1fr))">${bars}</div>`;
+    return `<div class="who"><b>${esc(p.name)}</b><small>${esc([p.code, p.site ? 'Site ' + p.site : p.desig].filter(Boolean).join(' · '))}</small></div><div class="days" style="grid-template-columns:repeat(${n},minmax(26px,1fr))">${bars}${todayCol ? `<i class="tl" style="grid-column:${todayCol}"></i>` : ''}</div>`;
   }).join('');
-  const todayCol = todayS.slice(0, 7) === ui.month ? dayN(todayS) : 0;
+  // Changes: newest first, this month's people (and site)
+  const keys = new Set(rows.map((r) => r.key));
+  const chg = [];
+  schedSrc().forEach((x) => { if (!keys.has(x.key)) return; Object.values(x.changes || {}).forEach((c) => chg.push(Object.assign({ reqNo: x.reqNo || '' }, c))); });
+  chg.sort((p, q) => num(q.at) - num(p.at));
+  const chgHtml = chg.length ? chg.slice(0, 12).map((c) => `<div class="chg"><small>${esc(day(c.at))}${c.by ? ' · ' + esc(c.by) : ''}</small><b>${esc(c.reqNo)} · ${esc(c.name || c.code || '')} ${esc(c.what || '')}.</b>${c.reason ? `<span>Reason: ${esc(c.reason)}</span>` : ''}</div>`).join('')
+    : '<p class="iba-hr-hint">No changes this month. When HR extends, moves or ends a job early, it shows here with the reason.</p>';
+  const legend = [['act', 'working at the site now'], ['soon', 'last day today or tomorrow'], ['next', 'made ahead by HR, starts when the current one ends'], ['wait', 'waiting for signatures'], ['done', 'finished, kept for history'], ['end', 'stopped before completion, with reason']]
+    .map(([k, t]) => `<div><span class="pl ${k}">${label[k]}</span>${t}</div>`).join('') + '<div><span class="pl ghost">Dashed</span>the first dates before a change</div><div><span class="pl today">Red line</span>today</div>';
   return `<div class="iba-hr-schtop"><button type="button" class="iba-hr-btn" data-mon="${prev}" aria-label="Previous month">‹</button><b>${MON[M - 1]} ${Y}</b><button type="button" class="iba-hr-btn" data-mon="${next}" aria-label="Next month">›</button>
       ${todayCol ? '' : `<button type="button" class="iba-hr-btn" data-mon="${todayS.slice(0, 7)}">This month</button>`}
-      <span class="lg"><i class="act"></i>Active<i class="wait"></i>Waiting for signatures<i class="done"></i>Finished</span></div>
+      <span class="iba-hr-sites">${sites.length > 1 ? [''].concat(sites).map((c) => `<button type="button" data-site="${esc(c)}" aria-pressed="${ui.site === c}">${c ? 'Site ' + esc(c) : 'All sites'}</button>`).join('') : ''}</span></div>
     ${people.length ? `<div class="iba-hr-gantt" style="--n:${n}">
       <div class="who hd">Employee</div><div class="days hd" style="grid-template-columns:repeat(${n},minmax(26px,1fr))">${head}${todayCol ? `<i class="today" style="grid-column:${todayCol}"></i>` : ''}</div>
       ${body}</div>`
-      : `<div class="iba-hr-blank"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i><b>No one is scheduled in ${MON[M - 1]} ${Y}</b><p>Transfers show here as bars from start to completion, one line per employee. Use ‹ › for other months.</p></div>`}`;
+      : `<div class="iba-hr-blank"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i><b>No one is scheduled in ${MON[M - 1]} ${Y}</b><p>Transfers show here as bars from start to completion, one line per employee. Use ‹ › for other months.</p></div>`}
+    <div class="iba-hr-schfoot"><div><h4>Changes</h4>${chgHtml}</div><div><h4>Status colours</h4><div class="lgd">${legend}</div></div></div>`;
 }
 function paintList() {
   const w = dim && dim.querySelector('.iba-hr-win.wide');
@@ -904,8 +1000,8 @@ function paintList() {
 async function reloadList() {
   ui.loading = true; paintList();
   try {
-    const [a, b] = await Promise.all([loadQueue(), loadMine()]);
-    ui.wait = a; ui.mine = b;
+    const [a, b, c] = await Promise.all([loadQueue(), loadMine(), canSchedule() ? loadAll() : Promise.resolve([])]);
+    ui.wait = a; ui.mine = b; ui.all = c || [];
     setCounts(a, b);
   } catch (e) { toast((e && e.message) || 'Could not load HR requests.'); }
   ui.loading = false; paintList();
@@ -931,7 +1027,7 @@ async function openList() {
 async function onListClick(ev) {
   const t = ev.target.closest('button'); if (!t) return;
   const d = t.dataset, w = dim.querySelector('.iba-hr-win');
-  const find = (k) => ui.wait.concat(ui.mine).find((x) => x.key === k);
+  const find = (k) => ui.wait.concat(ui.mine, ui.all).find((x) => x.key === k);
   const err = (m) => { const e = w.querySelector('[data-side] [data-err]'); if (e) e.textContent = m; else toast(m); };
   if (d.new2 !== undefined) { if (canEnter()) openEntry(); return; }
   if (d.tab) {
@@ -942,6 +1038,16 @@ async function onListClick(ev) {
     return paintList();
   }
   if (d.mon) { ui.month = d.mon; return paintList(); }
+  if (d.site !== undefined) { ui.site = d.site; return paintList(); }
+  if (d.chg || d.endearly) { ui.chg = { key: ui.sel, k: d.chg || d.endearly, end: !!d.endearly }; return paintList(); }
+  if (d.chgx !== undefined) { ui.chg = null; return paintList(); }
+  if (d.chgok) {
+    const f = w.querySelector('.iba-hr-chg'), v = (q) => String((f && f.querySelector(q) || {}).value || '').trim();
+    t.disabled = true;
+    try { await changeDates(d.chgok, ui.chg.k, ui.chg.end ? { endDay: v('[data-cb]'), reason: v('[data-cr]'), ended: true } : { startDay: v('[data-ca]'), endDay: v('[data-cb]'), reason: v('[data-cr]') }); toast(ui.chg.end ? 'Ended early · logged' : 'Dates changed · logged'); }
+    catch (e) { err((e && e.message) || 'Could not save.'); t.disabled = false; return; }
+    ui.chg = null; ui.sel = d.chgok; return reloadList();
+  }
   if (d.bar) { ui.sel = d.bar; ui.filter = 'all'; return openList(); }
   if (d.open) { ui.sel = d.open; return paintList(); }
   if (d.filter) { ui.filter = d.filter; ui.sel = null; return paintList(); }
@@ -1022,7 +1128,7 @@ function fixMenu() {
     g = document.createElement('li');
     g.className = 'iba-nav-group' + (window.__ibaNavKey === 'hr-home' ? ' is-open' : '');
     g.setAttribute('data-iba-hr-group', '');
-    g.innerHTML = '<button class="iba-nav-btn" data-iba-group-toggle data-iba-sys="hr" type="button">HR</button><ul class="iba-nav-sub"></ul>';
+    g.innerHTML = '<button class="iba-nav-btn" data-iba-group-toggle data-iba-sys="hr" type="button">Manpower (HR)</button><ul class="iba-nav-sub"></ul>';
     list.appendChild(g);
   }
   if (hrFirst && list.firstElementChild !== g) list.prepend(g);
@@ -1058,7 +1164,7 @@ function boot() {
   })(0);
 }
 
-window.ibaHr = { VERSION, CFG, STEPS, ready, canEnter, canList, canSchedule, isHrStaff, loadQueue, loadMine, create, sign, reject, closeRejected, remove,
+window.ibaHr = { VERSION, CFG, STEPS, ready, loadAll, changeDates, schedCls, canEnter, canList, canSchedule, isHrStaff, loadQueue, loadMine, create, sign, reject, closeRejected, remove,
   openEntry, openList, openSchedule, closePreview, printForm, formHtml, refreshCount, statusLine, stepOf, day, daysBetween,
   count: () => counts.wait + counts.hr, counts: () => ({ wait: counts.wait, hr: counts.hr }) };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();

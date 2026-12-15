@@ -520,7 +520,7 @@ function addItems() {
   // p517 (martin): New delivery = the Inventory Transfer / Restock / Return / Usage form, for the people on Skill access "New delivery"
   if (pa('inv-active-job') !== false && deliveryOk()) out.push(['del', 'New delivery', 'fa-truck-fast']);
   // p524 (martin): HR staff make Manpower Transfer Requests from the AI Office
-  if (safe(() => !!(window.ibaHr && window.ibaHr.ready() && window.ibaHr.canEnter()), false)) out.push(['hr', 'HR transfer request', 'fa-people-arrows']);
+  if (safe(() => !!(window.ibaHr && window.ibaHr.ready() && window.ibaHr.canEnter()), false)) out.push(['hr', 'Manpower transfer request', 'fa-people-arrows']);
   if (pa('im-invoice-entry') !== false && safe(() => !!A()?.invoiceTasksOk?.(), false) && A()?.newEntry) out.push(['ie', 'Invoice entry (Invoice Management)', 'fa-file-circle-plus']);
   if (safe(() => window.ibaHr?.isHrStaff(), false)) {
     const order = ['hr', 'job', 'dir', 'del', 'req', 'inv', 'ie'];
@@ -582,7 +582,7 @@ function addMenu(force) {
 // Page access / skills). Right = the real form, docked inside the window (the app's own forms are
 // used as they are, so saving works exactly like before). Pick another form on the left = the open
 // one closes and the new one docks. × / Esc closes the window and the form in it.
-const AW_GROUP = { job: 'WorkDesk', inv: 'WorkDesk', req: 'WorkDesk', dir: 'WorkDesk', del: 'Inventory', hr: 'HR', ie: 'Invoice Management' };
+const AW_GROUP = { job: 'WorkDesk', inv: 'WorkDesk', req: 'WorkDesk', dir: 'WorkDesk', del: 'Inventory', hr: 'Manpower (HR)', ie: 'Invoice Management' };
 const AW_SUB = { job: 'Job entry', inv: 'Invoice job (Reception)', req: 'Purchase request, no PO yet', dir: 'Already SRV\'d, COO / manager', del: 'Transfer · Restock · Return · Usage', hr: 'Manpower to another site', ie: 'Super Admin entry' };
 const AW_CSS = `
 #iba-addwin{position:fixed;z-index:2147480600;left:50%;top:50%;transform:translate(-50%,-50%);width:90vw;height:90vh;display:flex;flex-direction:column;border-radius:20px;color:#EAF4F7;font:14px/1.45 Inter,"Segoe UI",Arial,sans-serif;

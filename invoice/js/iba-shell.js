@@ -1027,7 +1027,7 @@
         document.querySelector('#iba-app-shell [data-iba-hr-group]')?.classList.add("is-open");
         const content = $("workdesk-content-area");
         if (content && home.parentElement !== content) content.appendChild(home);
-        setTitle("HR", "Home");
+        setTitle("Manpower (HR)", "Home");
         lastPaintGroup = "hr";
         paintLayer(storedBg("hr"));
         break;

@@ -1,3 +1,11 @@
+18.0.0 patch 559 - 15-Dec-2026
+1. Manpower (HR) schedule on the PC (martin's sample): site buttons, bars coloured Active / Ending soon / Next / Waiting signatures / Completed / Ended early, dashed first dates after a change, red today line, Changes panel with reasons and a Status colours box. HR sees every request of the last two months.
+2. HR can change one person's dates (extend, shorten, move) or End early from an Active request, with a reason. First dates kept, every change logged.
+3. Phone Manpower tab (was HR): home with counters, search and Needs you (sign, last day tomorrow with WhatsApp / Email, rejected); Schedule = month chart you swipe sideways with site buttons; a request shows the signing steps and Approve / Reject for the signer.
+4. Name: "Manpower (HR)" on the PC (side menu, Page access, AI Office + window, background), "Manpower" on the phone.
+IRIS note: HR manpower transfers.
+Files: index.html, js/iba-hr.js, js/iba-phone-next.js, js/iba-shell.js, js/iba-page-access.js, js/iba-office-hud.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 558 - 15-Dec-2026
 1. PAY PDF (martin): no more Microsoft 365 app sign-in (IBAchat needs admin approval). The receipt opens like INV / SRV: its normal SharePoint link (DC Files > Email PDF) in a new tab with your own IBA sign-in. Irwin's PC still shows it in the preview pane through the helper.
 2. Irwin's PC saves every cheque / bank receipt from the Accounts emails as its own PDF in DC Files\Email PDF (print helper p558, restart the helper once). Existing files are never overwritten.

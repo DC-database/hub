@@ -40,7 +40,7 @@
       // PO Close Out = Super Admin only; Payments = Accounts / Finance admins. Only these two can be narrowed:
       { id: 'im-reporting', name: 'Invoice Records (Admins)', sel: NAV('im-reporting') },
       { id: 'epicore', name: 'Epicore Records (Finance / QS admins)', sel: NAV('epicore') }], fixed: 'Fixed by the system, not ticked here: Invoice Entry, Batch Entry, Summary Note and PO Close Out = Super Admin only; Payments = Accounts / Finance admins.' },
-    { id: 'hr', where: 'main', name: 'HR', data: 'hr', pages: [
+    { id: 'hr', where: 'main', name: 'Manpower (HR)', data: 'hr', pages: [
       { id: 'hr-new', name: '+ HR transfer request', sel: '#iba-app-shell [data-iba-hrreq]' },
       { id: 'hr-list', name: 'HR requests', sel: '#iba-app-shell [data-iba-hrlist]' },
       { id: 'hr-schedule', name: 'Schedule (month chart)', sel: '#iba-app-shell [data-iba-hrsched]' }] },

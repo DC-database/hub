@@ -328,6 +328,70 @@ body.iba-phx #iba-phx{display:flex}
 #iba-phx.light .menu .scr button[aria-pressed=true]{background:#1FA3B5;color:#FFFFFF}
 #iba-phx.light canvas[data-head]{filter:grayscale(.6)}
 #iba-phx.light.iris-in-header canvas[data-head]{filter:none}
+/* p559 Manpower (HR) side: month Gantt, request steps, reminders (martin's phone sample) */
+#iba-phx .tile .n.r{color:#FF8A80}
+#iba-phx .tag.r{color:#FF8A80;border-color:rgba(224,100,90,.55)}
+#iba-phx .note.r{color:#FFD2CD;background:rgba(224,100,90,.18);margin:8px 0 6px}
+#iba-phx .btn.wa{background:#25D366;border-color:#25D366;color:#06210f}
+#iba-phx button.hcard{display:block;width:100%;text-align:left;color:inherit;font:inherit}
+#iba-phx .hmon{display:flex;align-items:center;gap:8px;margin:4px 0 8px}
+#iba-phx .hmon b{font:700 17px/1 "Space Grotesk",Inter,sans-serif;min-width:92px;text-align:center}
+#iba-phx .hmon button{min-width:38px;min-height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.2);font-size:20px;font-weight:700;color:#5CD3E3}
+#iba-phx .hmon button.now{margin-left:auto;font-size:13px;padding:0 12px}
+#iba-phx .seg.hseg{overflow-x:auto;scrollbar-width:none}#iba-phx .seg.hseg::-webkit-scrollbar{display:none}
+#iba-phx .seg.hseg button{flex:1 0 auto;padding:8px 12px}
+#iba-phx .hgw{display:flex;background:#2F4D61;border:1px solid rgba(255,255,255,.18);border-radius:14px;overflow:hidden}
+#iba-phx .hgn{flex:none;width:104px;border-right:1px solid rgba(255,255,255,.18)}
+#iba-phx .hgh,#iba-phx .hgd{height:26px;font-size:10.5px;color:#D0DCE5;display:flex;align-items:center}
+#iba-phx .hgh{padding-left:8px;font-weight:700}
+#iba-phx .hgr,#iba-phx .hgl{height:40px;border-top:1px solid rgba(255,255,255,.12)}
+#iba-phx .hgr{padding:5px 6px 0 8px;line-height:1.15}
+#iba-phx .hgr b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#iba-phx .hgr small{font-size:10.5px;color:#D0DCE5}
+#iba-phx .hgs{overflow-x:auto;flex:1;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+#iba-phx .hgd span{flex:none;width:18px;text-align:center}
+#iba-phx .hgd span.td{color:#FF6B5E;font-weight:700}
+#iba-phx .hgl{position:relative;background:repeating-linear-gradient(90deg,transparent 0 17px,rgba(255,255,255,.06) 17px 18px)}
+#iba-phx .gb{position:absolute;top:10px;height:20px;border-radius:6px;font-style:normal;font-size:10px;font-weight:700;line-height:20px;padding:0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;color:#06151a;background:#5CD3E3;z-index:2}
+#iba-phx .gb.o{background:#F7A531;color:#2a1800}#iba-phx .gb.r{background:#E0645A;color:#fff}#iba-phx .gb.g{background:#8C9BA6;color:#fff}
+#iba-phx .gb.n,#iba-phx .gb.w{background:transparent;border:1.5px solid #5CD3E3;color:#5CD3E3;line-height:17px}
+#iba-phx .gb.w{border-color:#F7A531;color:#F7A531;border-style:dashed}
+#iba-phx .gb.gx{background:transparent;border:1.5px dashed rgba(255,255,255,.45);z-index:1;pointer-events:none}
+#iba-phx .hgl .tl{position:absolute;top:0;bottom:0;width:2px;background:#FF6B5E;z-index:3;pointer-events:none}
+#iba-phx .hhint{font-size:11.5px;color:#D0DCE5;margin:8px 0}
+#iba-phx .hleg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11.5px;color:#D0DCE5;margin-bottom:10px}
+#iba-phx .hleg i{display:inline-block;width:14px;height:9px;border-radius:3px;margin-right:5px;vertical-align:middle;background:#5CD3E3}
+#iba-phx .hleg i.o{background:#F7A531}#iba-phx .hleg i.r{background:#E0645A}#iba-phx .hleg i.g{background:#8C9BA6}#iba-phx .hleg i.n{background:transparent;border:1.5px solid #5CD3E3}#iba-phx .hleg i.w{background:transparent;border:1.5px dashed #F7A531}
+#iba-phx .htrk{display:flex;gap:5px;margin:12px 0 4px}
+#iba-phx .htrk i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.18)}
+#iba-phx .htrk i.d{background:#5CD3E3}#iba-phx .htrk i.c{background:#F7A531}#iba-phx .htrk i.x{background:#E0645A}
+#iba-phx .hstp{display:flex;justify-content:space-between;font-size:11px;color:#D0DCE5;margin-bottom:10px}
+#iba-phx .hstp span{flex:1;text-align:center}#iba-phx .hstp span:first-child{text-align:left}#iba-phx .hstp span:last-child{text-align:right}
+#iba-phx .htask{display:block;margin-bottom:6px}
+#iba-phx .emp{display:grid;grid-template-columns:56px 1fr auto;gap:8px;font-size:13px;padding-top:8px;border-top:1px solid rgba(255,255,255,.12);margin-top:8px}
+#iba-phx .emp span:first-child,#iba-phx .emp span:last-child{color:#D0DCE5;font-size:12px}
+#iba-phx .emp small{display:block;color:#D0DCE5;font-size:11.5px}
+#iba-phx .empd{font-size:12px;color:#D0DCE5;margin:2px 0 4px 64px}
+#iba-phx .empd .was{display:block;color:#AFC0CC;text-decoration:line-through}
+#iba-phx .empd .note{margin:6px 0 0}
+#iba-phx .emp+.empd+.btns{margin-top:6px}
+#iba-phx .hsig{font-size:12px;color:#D0DCE5;margin:4px 2px 12px}
+#iba-phx.light .tile .n.r,#iba-phx.light .tag.r{color:#C0392B}
+#iba-phx.light .tag.r{border-color:rgba(192,57,43,.4)}
+#iba-phx.light .note.r{color:#8E2A20;background:rgba(224,100,90,.12)}
+#iba-phx.light .hmon button{border-color:rgba(15,34,48,.14);color:#1A8FA0;background:#fff}
+#iba-phx.light .hgw{background:#FFFFFF;border-color:rgba(15,34,48,.1)}
+#iba-phx.light .hgn{border-color:rgba(15,34,48,.1)}
+#iba-phx.light .hgr,#iba-phx.light .hgl{border-color:rgba(15,34,48,.08)}
+#iba-phx.light .hgl{background:repeating-linear-gradient(90deg,transparent 0 17px,rgba(15,34,48,.05) 17px 18px)}
+#iba-phx.light .hgh,#iba-phx.light .hgd,#iba-phx.light .hgr small,#iba-phx.light .hhint,#iba-phx.light .hleg,#iba-phx.light .hstp,#iba-phx.light .emp span:first-child,#iba-phx.light .emp span:last-child,#iba-phx.light .emp small,#iba-phx.light .empd,#iba-phx.light .hsig{color:#56697A}
+#iba-phx.light .gb{background:#1FA3B5;color:#fff}#iba-phx.light .gb.o{background:#F7A531;color:#2a1800}#iba-phx.light .gb.r{background:#E0645A}#iba-phx.light .gb.g{background:#9AA7B0}
+#iba-phx.light .gb.n{background:transparent;border-color:#1FA3B5;color:#1A8FA0}#iba-phx.light .gb.w{background:transparent;border-color:#D18A1F;color:#B26F00}
+#iba-phx.light .gb.gx{background:transparent;border-color:rgba(15,34,48,.35)}
+#iba-phx.light .hleg i.t{background:#1FA3B5}#iba-phx.light .hleg i.n{background:transparent;border-color:#1FA3B5}
+#iba-phx.light .htrk i{background:rgba(15,34,48,.12)}#iba-phx.light .htrk i.d{background:#1FA3B5}
+#iba-phx.light .emp{border-color:rgba(15,34,48,.1)}
+#iba-phx.light .empd .was{color:#7D8C98}
 #iba-phx .menu small{display:block;margin:2px 2px 6px;font-size:12px;opacity:.75}
 @media (prefers-reduced-motion:reduce){#iba-phx .view,#iba-phx .sheet{animation:none!important}}
 `;
@@ -438,7 +502,7 @@ function build() {
     <div class="side" data-active="inv" role="group" aria-label="Invoice or Material">
       <button type="button" data-side="inv" aria-pressed="true"><i class="fa-solid fa-file-invoice" aria-hidden="true"></i> Invoice<span class="side-count" hidden></span></button>
       <button type="button" data-side="mat" aria-pressed="false"><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i> Material<span class="side-count" hidden></span></button>
-      <button type="button" data-side="hr" aria-pressed="false" hidden><i class="fa-solid fa-people-arrows" aria-hidden="true"></i> HR<span class="side-count" hidden></span></button>
+      <button type="button" data-side="hr" aria-pressed="false" hidden><i class="fa-solid fa-people-arrows" aria-hidden="true"></i> Manpower<span class="side-count" hidden></span></button>
     </div>
     <div class="body" data-body></div>
     <nav class="nav" aria-label="Phone menu">
@@ -751,7 +815,7 @@ function vApprove() {
   const nu = st.inv.filter(isUrg).length, nn = st.inv.length - nu, nd = st.dir.length, nh = st.hr.length;
   const has = { urgent: nu, normal: nn, direct: nd, hr: nh };
   if (!st.urg || (!has[st.urg] && (nu || nn || nd || nh))) st.urg = nu ? 'urgent' : nn ? 'normal' : nd ? 'direct' : nh ? 'hr' : 'normal';
-  const seg = `<div class="seg"><button type="button" class="u" data-urg="urgent" aria-pressed="${st.urg === 'urgent'}">Urgent<em>${nu || ''}</em></button><button type="button" data-urg="normal" aria-pressed="${st.urg === 'normal'}">Normal<em class="t">${nn || ''}</em></button><button type="button" data-urg="direct" aria-pressed="${st.urg === 'direct'}">Direct<em class="t">${nd || ''}</em></button>${nh ? `<button type="button" data-urg="hr" aria-pressed="${st.urg === 'hr'}">HR<em>${nh}</em></button>` : ''}</div>`;
+  const seg = `<div class="seg"><button type="button" class="u" data-urg="urgent" aria-pressed="${st.urg === 'urgent'}">Urgent<em>${nu || ''}</em></button><button type="button" data-urg="normal" aria-pressed="${st.urg === 'normal'}">Normal<em class="t">${nn || ''}</em></button><button type="button" data-urg="direct" aria-pressed="${st.urg === 'direct'}">Direct<em class="t">${nd || ''}</em></button>${nh ? `<button type="button" data-urg="hr" aria-pressed="${st.urg === 'hr'}">Manpower<em>${nh}</em></button>` : ''}</div>`;
   if (st.urg === 'hr') return `<div class="sec" style="margin-top:4px"><h3>Manpower transfers to sign</h3>${st.invLoading ? '<span class="muted">Loading…</span>' : ''}</div>` + seg + (nh ? st.hr.map(hrCard).join('') : '<div class="empty">No HR transfer is waiting.</div>');
   const dirOn = st.urg === 'direct';
   const sh = dirOn ? st.dir : shownInv();
@@ -927,9 +991,9 @@ async function loadHrAll(force) {
   const X = H(); if (!X || !X.ready() || st.hrLoading || (st.hrLoaded && !force)) return;
   st.hrLoading = true;
   try {
-    const [a, b] = await Promise.all([X.loadQueue().catch(() => []), X.loadMine().catch(() => [])]);
+    const [a, b, c] = await Promise.all([X.loadQueue().catch(() => []), X.loadMine().catch(() => []), X.loadAll && X.canSchedule && X.canSchedule() ? X.loadAll().catch(() => null) : null]);
     const seen = new Set(); st.hrAll = [];
-    a.concat(b).forEach((x) => { if (x && !x.deleted && !seen.has(x.key)) { seen.add(x.key); st.hrAll.push(x); } });
+    a.concat(b, c || []).forEach((x) => { if (x && !x.deleted && !seen.has(x.key)) { seen.add(x.key); st.hrAll.push(x); } });
     st.hrAll.sort((x, y) => String(y.startDay || '').localeCompare(String(x.startDay || '')));
     st.hr = a; st.hrLoaded = true;
   } catch (e) { console.warn('[phone next] hr list', e); }
@@ -942,67 +1006,121 @@ function hrPeople() {
   const out = [];
   st.hrAll.forEach((x) => {
     if (x.status === 'Rejected') return;
-    Object.keys(x.employees || {}).forEach((k) => { const e = x.employees[k] || {}; out.push({ x, e, k, a: e.startDay || x.startDay || '', b: e.endDay || x.endDay || '' }); });
+    Object.keys(x.employees || {}).forEach((k) => { const e = x.employees[k] || {}; out.push({ x, e, k, a: e.startDay || x.startDay || '', b: e.endDay || x.endDay || '', status: x.status || '', ended: e.ended || null, oa: e.origStart || '', ob: e.origEnd || '' }); });
   });
   return out;
 }
 function hrTag(x) {
   const X = H(), stp = X ? X.stepOf(x) : null;
   if (stp) return `<span class="tag u">${esc(stp.k === 'md' ? 'MD' : stp.k === 'hrm' ? 'HR Mgr' : stp.label)} to sign</span>`;
-  if (x.status === 'Rejected') return '<span class="tag u">Rejected</span>';
-  if (String(x.endDay || '') === ymdTomorrow()) return '<span class="tag u">Ends tomorrow</span>';
+  if (x.status === 'Rejected') return '<span class="tag r">Rejected</span>';
+  if (String(x.endDay || '') === ymdTomorrow()) return '<span class="tag r">Ends tomorrow</span>';
   if (String(x.endDay || '') < ymdNow()) return '<span class="tag">Done</span>';
+  if (String(x.startDay || '') > ymdNow()) return '<span class="tag t">Next</span>';
   return `<span class="tag t">${esc(x.status || 'Active')}</span>`;
 }
 function hrRow(x) {
   const n = Object.keys(x.employees || {}).length;
-  return `<button type="button" class="row" data-hr-open="${esc(x.key)}"><span class="ic">HR</span><span class="m"><b>${esc(x.reqNo || 'HR request')} · ${esc(siteTxt(x.toSite) || 'Transfer')}</b><small>${n} ${n === 1 ? 'person' : 'people'} · ${esc(day(x.startDay))} to ${esc(day(x.endDay))}</small></span>${hrTag(x)}</button>`;
+  return `<button type="button" class="row" data-hr-open="${esc(x.key)}"><span class="ic"><i class="fa-solid fa-people-arrows" aria-hidden="true"></i></span><span class="m"><b>${esc(x.reqNo || 'Manpower request')} · ${esc(siteTxt(x.toSite) || 'Transfer')}</b><small>${n} ${n === 1 ? 'person' : 'people'} · ${esc(day(x.startDay))} to ${esc(day(x.endDay))}</small></span>${hrTag(x)}</button>`;
 }
+const hrSearchBox = () => `<form class="ask" data-form="hr"><input type="search" name="q" value="${esc(st.hrq)}" placeholder="Name, code, site or HR number" aria-label="Search manpower" enterkeyhint="search" autocomplete="off" data-hrq><button type="submit">Find</button></form>`;
+// p559 (martin's phone sample): counters, search, "Needs you" (signatures, last day tomorrow with reminder buttons, rejected), then Active
 function vHomeHr() {
-  if (!st.hrLoaded) { loadHrAll(); return greeting('Ask me about any employee, site or transfer.') + '<div class="empty">Loading HR requests…</div>'; }
-  const today = ymdNow(), tom = ymdTomorrow();
-  const active = st.hrAll.filter((x) => x.status !== 'Rejected' && !(H() && H().stepOf(x)) && String(x.startDay || '') <= today && String(x.endDay || '') >= today);
-  const ending = hrPeople().filter((p) => p.b === tom);
-  const waiting = st.hrAll.filter((x) => H() && H().stepOf(x));
+  if (!st.hrLoaded) { loadHrAll(); return greeting('Ask me about any employee, site or transfer.') + '<div class="empty">Loading manpower requests…</div>'; }
+  const today = ymdNow(), tom = ymdTomorrow(), X = H();
+  const active = st.hrAll.filter((x) => x.status !== 'Rejected' && !(X && X.stepOf(x)) && String(x.startDay || '') <= today && String(x.endDay || '') >= today);
+  const ending = hrPeople().filter((p) => p.b === tom && !p.ended);
+  const waiting = st.hrAll.filter((x) => X && X.stepOf(x));
   const tiles = `<button type="button" class="tile" data-hr-list="wait"><span class="n o">${waiting.length}</span><small>Waiting signature</small></button>
-    <button type="button" class="tile" data-go="tasks"><span class="n t">${active.length}</span><small>Active now</small></button>
-    <button type="button" class="tile" data-hr-list="end"><span class="n">${ending.length}</span><small>Ending tomorrow</small></button>`;
-  const mine = st.hr.length ? `<div class="sec"><h3>Needs your signature</h3></div>${st.hr.map(hrCard).join('')}` : '';
-  const endRows = ending.length ? `<div class="sec"><h3>Ending tomorrow</h3></div>${ending.map((p) => `<button type="button" class="row" data-hr-open="${esc(p.x.key)}"><span class="ic">!</span><span class="m"><b>${esc(p.e.name || p.e.code || '—')}</b><small>${esc(siteTxt(p.x.toSite))} · last day ${esc(day(p.b))}</small></span><span class="r" aria-hidden="true">›</span></button>`).join('')}` : '';
+    <button type="button" class="tile" data-go="tasks"><span class="n t">${active.length}</span><small>Active</small></button>
+    <button type="button" class="tile" data-hr-list="end"><span class="n r">${ending.length}</span><small>Ending tomorrow</small></button>`;
+  const meN = norm(myName());
+  const rej = st.hrAll.filter((x) => x.status === 'Rejected' && !x.closed && (!meN || norm(x.createdBy) === meN || (X && X.canEnter && X.canEnter())) && Date.now() - Number((x.decision && x.decision.at) || x.updatedAt || 0) < 14 * 864e5);
+  const signRows = st.hr.map(hrCard).join('');
+  const waitRows = waiting.filter((x) => !st.hr.some((t) => String(t.key) === String(x.key))).map((x) => `<button type="button" class="ac hcard" data-hr-open="${esc(x.key)}"><div class="h"><b>${esc(x.reqNo || '')}</b>${hrTag(x)}</div><span class="muted">Site ${esc(siteTxt(x.toSite) || '—')} · ${Object.keys(x.employees || {}).length} people · ${esc(day(x.startDay))} to ${esc(day(x.endDay))}</span></button>`).join('');
+  const endRows = ending.map((p) => `<article class="ac"><div class="h"><b>${esc(p.e.name || p.e.code || '—')}</b><span class="tag r">Ends tomorrow</span></div><span class="muted">${esc(p.x.reqNo || '')} · Site ${esc(siteTxt(p.x.toSite))} · last day ${esc(day(p.b))}</span>
+      <div class="btns b2"><button type="button" class="btn wa" data-hr-wa="${esc(p.x.key)}|${esc(p.k)}">WhatsApp</button><button type="button" class="btn" data-hr-mail="${esc(p.x.key)}|${esc(p.k)}">Email again</button></div></article>`).join('');
+  const rejRows = rej.map((x) => `<button type="button" class="ac hcard" data-hr-open="${esc(x.key)}"><div class="h"><b>${esc(x.reqNo || '')}</b><span class="tag r">Rejected</span></div><span class="muted">${esc((x.decision && x.decision.by) || '')}${x.decision && x.decision.note ? ': ' + esc(x.decision.note) : ''}</span></button>`).join('');
+  const needs = signRows + endRows + waitRows + rejRows;
   return `${greeting('Ask me about any employee, site or transfer.')}
-    <div class="tiles">${tiles}</div>${mine}${endRows}
-    <div class="sec"><h3>Latest requests</h3></div>${st.hrAll.slice(0, 6).map(hrRow).join('') || '<div class="empty">No HR requests yet.</div>'}`;
+    <div class="tiles">${tiles}</div>${hrSearchBox()}
+    <div class="sec"><h3>Needs you</h3></div>${needs || '<div class="empty">Nothing needs you right now.</div>'}
+    <div class="sec"><h3>Active</h3></div>${active.map(hrRow).join('') || '<div class="empty">No one is on a transfer today.</div>'}`;
 }
+// p559: month Gantt like the desktop schedule. One row per person, swipe sideways, red line = today, tap a bar for the request.
+st.hrMon = ''; st.hrSite = '';
+const HR_DW = 18;
 function vSchedHr() {
   if (!st.hrLoaded) { loadHrAll(); return '<div class="empty">Loading the schedule…</div>'; }
-  const today = ymdNow();
-  const ppl = hrPeople().sort((p, q) => p.a.localeCompare(q.a));
-  const grp = (t, list) => list.length ? `<div class="sec"><h3>${t}</h3></div>` + list.map((p) => `<button type="button" class="row" data-hr-open="${esc(p.x.key)}"><span class="ic">${esc(String(p.e.name || p.e.code || '?').trim().charAt(0).toUpperCase())}</span><span class="m"><b>${esc(p.e.name || p.e.code || '—')}${p.e.code && p.e.name ? ' · ' + esc(p.e.code) : ''}</b><small>${esc(siteTxt(p.x.toSite))} · ${esc(day(p.a))} to ${esc(day(p.b))}${p.e.task || p.x.task ? ' · ' + esc(p.e.task || p.x.task) : ''}</small></span><span class="r" aria-hidden="true">›</span></button>`).join('') : '';
-  const now = ppl.filter((p) => p.a <= today && p.b >= today), next = ppl.filter((p) => p.a > today), done = ppl.filter((p) => p.b < today).reverse().slice(0, 20);
-  return `<div class="sec" style="margin-top:4px"><h3>Manpower schedule</h3></div>` + (grp('Working now', now) + grp('Next', next) + grp('Finished', done) || '<div class="empty">No one is scheduled yet.</div>');
+  const X = H(), today = ymdNow(), tom = ymdTomorrow();
+  if (!/^\d{4}-\d{2}$/.test(st.hrMon)) st.hrMon = today.slice(0, 7);
+  const [Y, M] = st.hrMon.split('-').map(Number), n = new Date(Y, M, 0).getDate();
+  const first = st.hrMon + '-01', last = st.hrMon + '-' + String(n).padStart(2, '0');
+  const mName = new Date(Y, M - 1, 1).toLocaleString('en-GB', { month: 'short' }) + ' ' + Y;
+  const siteOf = (p) => String((p.x.toSite && (p.x.toSite.code || p.x.toSite.name)) || '');
+  const all = hrPeople().filter((p) => /^\d{4}-\d{2}-\d{2}$/.test(p.a) && /^\d{4}-\d{2}-\d{2}$/.test(p.b) && p.a <= last && p.b >= first);
+  const sites = [...new Set(all.map(siteOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  if (st.hrSite && !sites.includes(st.hrSite)) st.hrSite = '';
+  const rows = new Map();
+  all.filter((p) => !st.hrSite || siteOf(p) === st.hrSite).forEach((p) => { const id = String(p.e.code || p.e.name || p.k); if (!rows.has(id)) rows.set(id, { name: p.e.name || p.e.code || '—', code: p.e.code || '', bars: [] }); rows.get(id).bars.push(p); });
+  const list = [...rows.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const dayIx = (d) => d < first ? 0 : d > last ? n - 1 : Number(d.slice(8)) - 1;
+  const pos = (a, b) => { const i = dayIx(a), j = dayIx(b); return `left:${i * HR_DW + 1}px;width:${(j - i + 1) * HR_DW - 2}px`; };
+  const short = (p) => { const stp = X && X.stepOf ? X.stepOf(p.x) : null; return stp ? (stp.k === 'md' ? 'MD' : stp.k === 'hrm' ? 'HR Mgr' : stp.label) : ''; };
+  const MAP = { act: 't', soon: 'o', end: 'r', done: 'g', next: 'n', wait: 'w' };
+  const bar = (p) => {
+    const c = X && X.schedCls ? X.schedCls(p, today, tom) : 'act', site = siteOf(p);
+    const lab = c === 'next' ? 'next: ' + site : c === 'done' ? 'done' : c === 'end' ? 'ended' : c === 'wait' ? 'waits ' + short(p) : (p.x.reqNo || site);
+    const ghost = p.oa && p.ob && (p.oa !== p.a || p.ob !== p.b) && p.oa <= last && p.ob >= first ? `<i class="gb gx" style="${pos(p.oa, p.ob)}" aria-hidden="true"></i>` : '';
+    return ghost + `<button type="button" class="gb ${MAP[c] || 't'}" style="${pos(p.a, p.b)}" data-hr-open="${esc(p.x.key)}" aria-label="${esc((p.e.name || p.e.code || '') + ', ' + (p.x.reqNo || '') + ', ' + day(p.a) + ' to ' + day(p.b))}">${esc(lab)}</button>`;
+  };
+  const tIn = today >= first && today <= last, tl = tIn ? `<i class="tl" style="left:${dayIx(today) * HR_DW + HR_DW / 2 - 1}px"></i>` : '';
+  const days = Array.from({ length: n }, (_, i) => `<span${tIn && i === dayIx(today) ? ' class="td"' : ''}>${i + 1}</span>`).join('');
+  const seg = sites.length > 1 ? `<div class="seg hseg">${[''].concat(sites).map((x) => `<button type="button" data-hr-site="${esc(x)}" aria-pressed="${st.hrSite === x}">${x ? esc(x) : 'All sites'}</button>`).join('')}</div>` : '';
+  const head = `<div class="hmon"><button type="button" data-hr-mon="-1" aria-label="Previous month">‹</button><b>${esc(mName)}</b><button type="button" data-hr-mon="1" aria-label="Next month">›</button>${st.hrMon !== today.slice(0, 7) ? '<button type="button" class="now" data-hr-mon="0">Today</button>' : ''}</div>`;
+  if (!list.length) return head + seg + '<div class="empty">No one is scheduled this month.</div>';
+  if (tIn) setTimeout(() => { const g = root && root.querySelector('.hgs'); if (g && !g.dataset.sc) { g.dataset.sc = '1'; g.scrollLeft = Math.max(0, dayIx(today) * HR_DW - 90); } }, 0);
+  return head + seg + `<div class="hgw"><div class="hgn"><div class="hgh">${esc(mName)}</div>${list.map((r) => `<div class="hgr"><b>${esc(r.name)}</b><small>${esc(r.code)}</small></div>`).join('')}</div>
+    <div class="hgs"><div class="hgd" style="width:${n * HR_DW}px">${days}</div>${list.map((r) => `<div class="hgl" style="width:${n * HR_DW}px">${tl}${r.bars.map(bar).join('')}</div>`).join('')}</div></div>
+    <p class="hhint">Swipe sideways for the whole month. Red line = today. Dashed = first dates before a change. Tap a bar for details.</p>
+    <div class="hleg"><span><i class="t"></i>Active</span><span><i class="o"></i>Ending soon</span><span><i class="n"></i>Next</span><span><i class="w"></i>Waiting signatures</span><span><i class="g"></i>Completed</span><span><i class="r"></i>Ended early</span></div>`;
 }
 function vSearchHr() {
   if (!st.hrLoaded) loadHrAll();
   const q = norm(st.hrq);
   const hits = !q ? [] : st.hrAll.filter((x) => norm([x.reqNo, siteTxt(x.toSite), siteTxt(x.fromSite), x.task, x.createdBy].concat(Object.values(x.employees || {}).flatMap((e) => [e.name, e.code, e.designation, e.task])).join(' ')).includes(q));
-  return `<form class="ask" data-form="hr"><input type="search" name="q" value="${esc(st.hrq)}" placeholder="Name, code, site or HR number" aria-label="Search HR" enterkeyhint="search" autocomplete="off" data-hrq><button type="submit">Find</button></form>`
+  return hrSearchBox()
     + (!q ? '<div class="empty">Type a name, employee code, site or HR number.</div>' : hits.length ? hits.map(hrRow).join('') : '<div class="empty">Nothing found for that.</div>');
 }
 function vHrDetail() {
-  const x = st.hrAll.find((r) => String(r.key) === String(st.hrKey)) || st.hr.find((r) => String(r.key) === String(st.hrKey));
-  if (!x) return '<button type="button" class="back" data-v="home">‹ Back</button><div class="empty">This request is not loaded.</div>';
+  const mine = st.hr.find((r) => String(r.key) === String(st.hrKey));
+  const x = mine || st.hrAll.find((r) => String(r.key) === String(st.hrKey));
+  if (!x) return '<button type="button" class="back" data-hr-back>‹ Back</button><div class="empty">This request is not loaded.</div>';
   const X = H(), stp = X ? X.stepOf(x) : null, emps = Object.keys(x.employees || {}).map((k) => Object.assign({ k }, x.employees[k] || {}));
-  const steps = (X ? X.STEPS : []).filter((s) => String((x.signers || {})[s.k] || '').trim()).map((s) => { const sg = (x.signs || {})[s.k]; return `<span class="tag${sg ? ' t' : stp && stp.k === s.k ? ' u' : ''}">${esc(s.label)}${sg ? ' ✓' : ''}</span>`; }).join(' ');
+  const signs = x.signs || {}, STP = X ? X.STEPS : [], idx = stp ? STP.findIndex((s) => s.k === stp.k) : -1;
+  const trk = STP.length ? `<div class="htrk">${STP.map((s, i) => `<i class="${signs[s.k] ? 'd' : x.status === 'Rejected' && x.decision && x.decision.step === s.st ? 'x' : i === idx ? 'c' : ''}"></i>`).join('')}</div>
+    <div class="hstp">${STP.map((s) => `<span>${esc(s.label)}${signs[s.k] ? ' ✓' : ''}</span>`).join('')}</div>` : '';
+  const signed = STP.filter((s) => signs[s.k]).map((s) => `${esc(s.label)} ${signs[s.k].how === 'screen' ? 'approved' : 'signed on paper'} ${esc(day(signs[s.k].at))}${signs[s.k].esn ? ' · ' + esc(signs[s.k].esn) : ''}`).join('<br>');
+  const tasks = [...new Set(emps.map((e) => e.task || x.task).filter(Boolean))];
+  const today = ymdNow();
+  const person = (e) => {
+    const a = e.startDay || x.startDay, b = e.endDay || x.endDay, moved = e.origStart && e.origEnd && (e.origStart !== a || e.origEnd !== b);
+    const note = e.ended ? `<div class="note r">Ended early ${esc(day(e.ended.day))}${e.ended.reason ? ': ' + esc(e.ended.reason) : ''}</div>` : moved ? `<small class="was">Was ${esc(day(e.origStart))} to ${esc(day(e.origEnd))}</small>` : '';
+    const live = x.status !== 'Rejected' && !stp && !e.ended && String(b) >= today;
+    return `<div class="emp"><span>${esc(e.code || '')}</span><span><b>${esc(e.name || '—')}</b>${tasks.length > 1 && e.task ? '<small>' + esc(e.task) + '</small>' : ''}</span><span>${esc(e.designation || '')}</span></div>
+      <div class="empd">${esc(day(a))} to ${esc(day(b))}${note}</div>
+      ${live ? `<div class="btns b2"><button type="button" class="btn wa" data-hr-wa="${esc(x.key)}|${esc(e.k)}">WhatsApp</button><button type="button" class="btn" data-hr-mail="${esc(x.key)}|${esc(e.k)}">Email again</button></div>` : ''}`;
+  };
   return `<button type="button" class="back" data-hr-back>‹ Back</button>
-    <article class="ac"><div class="h"><b>${esc(x.reqNo || 'HR request')}</b>${hrTag(x)}</div>
-    <h4>${esc(siteTxt(x.toSite) || 'Transfer')}</h4><span class="muted">From ${esc(siteTxt(x.fromSite) || '—')} · by ${esc(x.createdBy || 'HR')}</span>
-    <div style="margin:8px 0;display:flex;gap:6px;flex-wrap:wrap">${steps}</div>
-    <div class="meta"><div><small>Start</small><b>${esc(day(x.startDay))}</b></div><div><small>Completion</small><b>${esc(day(x.endDay))}</b></div><div><small>Days</small><b>${esc(x.days != null ? x.days : '—')}</b></div></div>
-    ${x.comments ? `<div class="note">${esc(x.comments)}</div>` : ''}</article>
-    <div class="sec"><h3>People</h3></div>
-    ${emps.map((e) => `<article class="ac"><div class="h"><b>${esc(e.name || e.code || '—')}</b><span class="tag">${esc(e.code || '')}</span></div><span class="muted">${esc(e.designation || '')}${e.task || x.task ? ' · ' + esc(e.task || x.task) : ''}</span>
-      <div class="meta"><div><small>Start</small><b>${esc(day(e.startDay || x.startDay))}</b></div><div><small>Last day</small><b>${esc(day(e.endDay || x.endDay))}</b></div></div>
-      <div class="btns b2"><button type="button" class="btn" data-hr-wa="${esc(x.key)}|${esc(e.k)}">WhatsApp</button><button type="button" class="btn" data-hr-mail="${esc(x.key)}|${esc(e.k)}">Email</button></div></article>`).join('')}`;
+    <article class="ac"><div class="h"><b>${esc(x.reqNo || 'Manpower request')}</b>${hrTag(x)}</div>
+    <h4>Site ${esc(siteTxt(x.toSite) || '—')}</h4><span class="muted">From ${esc(siteTxt(x.fromSite) || '—')} · by ${esc(x.createdBy || 'HR')}</span>
+    ${trk}
+    <div class="meta"><div><small>Start</small><b>${esc(day(x.startDay))}</b></div><div><small>Completion</small><b>${esc(day(x.endDay))}</b></div><div><small>Duration</small><b>${esc(x.days != null ? x.days + ' days' : '—')}</b></div></div>
+    ${x.status === 'Rejected' && x.decision ? `<div class="note r">Rejected by ${esc(x.decision.by || '')}${x.decision.note ? ': ' + esc(x.decision.note) : ''}</div>` : ''}
+    ${x.comments ? `<div class="note">${esc(x.comments)}</div>` : ''}
+    ${mine ? `<div class="btns b2"><button type="button" class="btn rej" data-hrej="${esc(x.key)}">Reject</button><button type="button" class="btn ok" data-hok="${esc(x.key)}">Approve</button></div>` : ''}</article>
+    <article class="ac">${tasks.length === 1 ? `<b class="htask">${esc(tasks[0])}</b>` : ''}${emps.map(person).join('')}</article>
+    ${signed ? `<p class="hsig">${signed}</p>` : ''}`;
 }
 function hrRemindText(x, e) {
   const last = day(e.endDay || x.endDay), site = siteTxt(x.toSite);
@@ -1261,6 +1379,8 @@ function onClick(e) {
   if (d.hrWa) return hrRemind('wa', d.hrWa);
   if (d.hrMail) return hrRemind('mail', d.hrMail);
   if (d.hrList) { st.hrq = ''; return go(d.hrList === 'end' ? 'tasks' : 'home'); }
+  if (d.hrMon !== undefined) { const k = Number(d.hrMon); if (!k) st.hrMon = ''; else { const [y, m] = (st.hrMon || ymdNow().slice(0, 7)).split('-').map(Number), t = new Date(y, m - 1 + k, 1); st.hrMon = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); } return paint(); }
+  if (d.hrSite !== undefined) { st.hrSite = d.hrSite; return paint(); }
   if (d.nextKind) { st.detail = { kind: d.nextKind, key: d.nextKey, from: st.view }; return go('detail'); }
   if (d.v) { if (d.v === 'search') { if (st.side === 'mat') st.mfold = null; } return go(d.v); }
   if (d.go) return go(d.go);
@@ -1308,7 +1428,7 @@ function onSubmit(e) {
   const q = String((f.querySelector('input') || {}).value || '').trim();
   try { document.activeElement && document.activeElement.blur(); } catch (_) {}
   st.view = 'search';
-  if (f.dataset.form === 'hr') { st.hrq = q; paint(); return; }
+  if (f.dataset.form === 'hr') { st.hrq = q; return go('search'); }
   if (f.dataset.form === 'mat') runMat(q); else runTrack(q);
 }
 function onInput(e) {
