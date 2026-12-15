@@ -17,6 +17,8 @@
 (function () {
 'use strict';
 if (window.ibaOfficeHud) return;
+// p547 (martin): full screen hid every menu and the way back; ☰ Menu next to the search box or Esc brings them back
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; const r = document.getElementById('iba-office'); if (r && !r.hidden && r.classList.contains('iba-real-fold')) { r.classList.remove('iba-real-fold'); e.stopPropagation(); } }, true);
 const KEY = 'iba-office-hud-v1';
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const root = () => document.getElementById('iba-office');
@@ -53,6 +55,9 @@ const CSS = `
 /* p452: the command bar sits in the character panel, with a › drawer of commands (F2 = all my commands) */
 #iba-office.iba-hud.iba-real .iba-off-cmd{left:176px;right:auto;top:auto;bottom:14px;transform:none;width:256px!important;min-width:0;padding:0;background:none;border:0;box-shadow:none;flex-wrap:nowrap;z-index:7}
 #iba-office.iba-hud.iba-real .iba-off-cmd>:not(input){display:none!important}
+#iba-office.iba-hud.iba-real.iba-real-fold .iba-off-cmd>.iba-real-restore{display:flex!important;align-items:center;justify-content:center;flex:0 0 auto;min-width:86px;height:36px;margin-left:6px;padding:0 12px;border-radius:10px;border:1px solid rgba(63,184,200,.6);background:rgba(10,19,27,.78);color:#EAF4F7;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}
+#iba-office.iba-hud.iba-real.iba-real-fold .iba-off-cmd>.iba-real-restore::after{content:' Menu'}
+#iba-office.iba-hud.iba-real.iba-real-fold .iba-off-cmd{width:350px!important}
 #iba-office.iba-hud.iba-real .iba-off-cmd input{flex:1 1 auto;font:500 14px Inter,system-ui,sans-serif;padding:8px 10px;border-radius:10px;border:1px solid rgba(120,202,207,.34);background:rgba(255,255,255,.06);color:#eef2fa}
 #iba-office.iba-hud .hud-slide{left:440px;bottom:14px;width:36px;height:37px;border-radius:10px;border:0;background:rgba(255,255,255,.1);font-size:16px;z-index:7}
 #iba-office.iba-hud .hud-slide.on{background:#3FB8C8;color:#05201C}

@@ -1,3 +1,8 @@
+18.0.0 patch 555 - 15-Dec-2026
+1. AI Office full screen (square button): a "☰ Menu" button now sits next to the search box to bring every menu back, and Esc does the same (before, only the search box was left and there was no way back).
+IRIS note: AI Office bubbles, Back to desk, HR background.
+Files: index.html, js/iba-office-hud.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 554 - 15-Dec-2026
 1. The main-system HR workspace applies its saved HR background immediately, including when opened after Invoice or Inventory.
 Files: index.html, js/iba-shell.js, PATCH.txt.
