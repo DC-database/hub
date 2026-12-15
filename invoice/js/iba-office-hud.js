@@ -311,6 +311,9 @@ const TOOLS = [
   ['iris', 'fa-wand-magic-sparkles', 'Ask IRIS', () => can('iris') || !!(window.ibaOfficeInfo && (!window.ibaOfficeInfo.allowed || window.ibaOfficeInfo.allowed())), 'iris'], // p454: without IRIS the wand opens IBA Information
   ['build', 'fa-hammer', 'Build (the office pauses)', () => can('build')],
   ['info', 'fa-circle-info', 'IBA Information', () => !!window.ibaOfficeInfo && can('iris') && (!window.ibaOfficeInfo.allowed || window.ibaOfficeInfo.allowed())],
+  // p542 (martin): HR people open their requests and the month schedule from the AI Office tool bar (the orange bubble only shows when something waits)
+  ['hrreq', 'fa-people-arrows', 'Manpower transfers (HR requests)', () => !!(window.ibaHr && window.ibaHr.ready() && window.ibaHr.canList && window.ibaHr.canList())],
+  ['hrsch', 'fa-calendar-days', 'Manpower schedule (HR)', () => !!(window.ibaHr && window.ibaHr.ready() && window.ibaHr.canSchedule && window.ibaHr.canSchedule())],
   ['reports', 'fa-chart-column', 'Reports', () => can('reports')],
   ['team', 'fa-users', 'Team', () => true],
   ['log', 'fa-bell', 'Office log', () => true],
@@ -329,6 +332,8 @@ function paintTools() {
   const badge = t.querySelector('[data-k="log"] b'); if (badge) badge.textContent = logUnread ? String(logUnread > 9 ? '9+' : logUnread) : '';
 }
 function toolClick(k) {
+  if (k === 'hrreq') { setPanel(''); window.ibaHr?.openList?.(); return; }
+  if (k === 'hrsch') { setPanel(''); window.ibaHr?.openSchedule?.(); return; }
   if (k === 'info') { window.ibaOfficeInfo?.open?.(); return; }
   if (k === 'iris') { if (can('iris')) window.ibaOfficeOpenIris?.(); else window.ibaOfficeInfo?.open?.(); return; }
   if (k === 'build') { setPanel(''); try { window.ibaHomeBuild?.open?.(); } catch (_) {} if (!window.ibaHomeBuild?.active) click('[data-office-control="build"]'); return; }

@@ -397,6 +397,7 @@ const CSS = `
 #iba-hr-dim *{box-sizing:border-box}
 .iba-hr-win{width:min(760px,100%);max-height:calc(100vh - 40px);overflow:auto;background:rgba(32,38,44,.97);border:1px solid rgba(255,255,255,.12);border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.45);padding:20px 22px;color:#E9EEF1;font:14px/1.45 Inter,"Segoe UI",Arial,sans-serif;animation:ibaHrIn .2s ease-out}
 .iba-hr-win.wide{width:min(1180px,100%);height:min(720px,calc(100vh - 40px));display:flex;flex-direction:column;overflow:hidden}
+@media (min-width:769px){.iba-hr-win.wide{width:90vw;height:90vh;max-width:90vw;max-height:90vh}} /* p542 (martin): requests + schedule use 90% of the screen */
 .iba-hr-win.wide>.iba-hr-two{flex:1;min-height:0;align-items:stretch;margin-top:14px}
 .iba-hr-win.wide .iba-hr-list{overflow:auto;padding-right:4px;scrollbar-width:thin}
 .iba-hr-win.wide .iba-hr-side{overflow:auto;position:static}
@@ -933,7 +934,7 @@ function boot() {
   })(0);
 }
 
-window.ibaHr = { VERSION, CFG, STEPS, ready, canEnter, isHrStaff, loadQueue, loadMine, create, sign, reject, closeRejected, remove,
+window.ibaHr = { VERSION, CFG, STEPS, ready, canEnter, canList, canSchedule, isHrStaff, loadQueue, loadMine, create, sign, reject, closeRejected, remove,
   openEntry, openList, openSchedule, printForm, formHtml, refreshCount, statusLine, stepOf, day, daysBetween,
   count: () => counts.wait + counts.hr, counts: () => ({ wait: counts.wait, hr: counts.hr }) };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();

@@ -57,7 +57,8 @@
         root = document.createElement('div');
         root.id = 'iba-desk'; root.hidden = true; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'My Desk');
         root.innerHTML = '<div class="ibd-top"><div class="ibd-title"><b>My Desk</b><span class="ibd-hello"></span></div>' +
-            '<div class="ibd-ctl"><button type="button" data-d="iris" class="ibd-iris" title="Open IRIS">IRIS</button><button type="button" data-d="refresh">Refresh</button>' +
+            '<div class="ibd-ctl"><button type="button" data-d="hrreq" class="ibd-hrreq" title="Manpower transfers" hidden>HR requests</button><button type="button" data-d="hrsch" class="ibd-hrsch" title="Who works where, month by month" hidden>Schedule</button><button type="button" data-d="refresh">Refresh</button>' + // p542 (martin): IRIS button removed; HR requests + Schedule for HR people
+
             '<button type="button" data-d="invoice-monitor" class="ibd-invoice-monitor" hidden>Open Invoice System</button><button type="button" data-d="office" class="ibd-office">View the office</button><button type="button" data-d="close" class="ibd-x">Close</button></div></div>' +
             '<div class="ibd-tiles" hidden></div><div class="ibd-body"></div><div class="ibd-toast" aria-live="polite"></div>';
         document.body.appendChild(root);
@@ -292,6 +293,8 @@
         if (d.copysrv) return copyText(d.copysrv, b);
         if (d.d === 'close') return close();
         if (d.d === 'refresh') { S.done = {}; return load(true); }
+        if (d.d === 'hrreq') { close(); return window.ibaHr?.openList?.(); }
+        if (d.d === 'hrsch') { close(); return window.ibaHr?.openSchedule?.(); }
         if (d.d === 'iris') {
             if (S.inOffice && window.ibaOfficeOpenIris) { close(); return window.ibaOfficeOpenIris(); }
             return openIris();
@@ -349,6 +352,8 @@
         root.classList.toggle('is-phone', isPhone());
         root.classList.toggle('in-office', S.inOffice);
         root.querySelector('.ibd-invoice-monitor').hidden = !S.inOffice || !window.ibaOfficeOpenInvoiceMonitor;
+        { const H = window.ibaHr, ok = (f) => { try { return !!(H && H.ready() && H[f] && H[f]()); } catch (_) { return false; } };
+          root.querySelector('.ibd-hrreq').hidden = !ok('canList'); root.querySelector('.ibd-hrsch').hidden = !ok('canSchedule'); }
         root.querySelector('.ibd-office').hidden = S.inOffice || (isPhone() && !isSuper()); // the guest office is PC only (p172)
         root.hidden = false; document.body.classList.add('iba-desk-on');
         if (S.at) paint();

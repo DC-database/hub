@@ -6084,9 +6084,12 @@ function takeSeat(ap, a) {
     const rid = loftRoomOf(ap);
     const shared = ['site', 'wh', 'dc'];
     const rooms = shared.includes(rid) ? [rid, ...shared.filter(room => room !== rid)] : [rid];
-    const senior = rid === 'qs' && ap.home && ap.home[0] === 6 && ap.home[1] === 32; // p469: first person of Setup > QS = Senior QS desk
+    // p469: first person of Setup > QS = Senior QS desk. p542 (martin): first person of Setup > HR = the HR head desk
+    // (exec desk with the lamp, labelled 'HR Officer'); before, the HR person took a staff desk facing the head's desk.
+    const HEAD = rid === 'qs' ? 'Senior QS' : rid === 'hr' ? 'HR Officer' : '';
+    const senior = !!HEAD && !!ap.home && (rid === 'qs' ? ap.home[0] === 6 && ap.home[1] === 32 : ap.home[0] === 2 && ap.home[1] === 20);
     const stand = seatStandIns(), whoOf = (s) => s.s.who || stand.get(s) || null; // p480: a replaced named chair keeps its name on the new chair
-    const free = SEATP.filter(s => !s.by && rooms.includes(s.room) && (whoOf(s) !== 'Senior QS' || senior) && (!senior || whoOf(s) === 'Senior QS' || !SEATP.some((q) => !q.by && whoOf(q) === 'Senior QS')));
+    const free = SEATP.filter(s => !s.by && rooms.includes(s.room) && (!HEAD || whoOf(s) !== HEAD || senior) && (!senior || whoOf(s) === HEAD || !SEATP.some((q) => !q.by && q.room === rid && whoOf(q) === HEAD)));
     // p281: workstations carry a label ('Managing Director', 'Accounts 1', 'IRWIN'), not a person's name, so only taking
     // unlabelled seats left 14 people standing. Own seat first (full or first name), then unlabelled, then any free seat
     // that is not named for someone else in the office.

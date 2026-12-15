@@ -1,3 +1,12 @@
+18.0.0 patch 542 - 15-Dec-2026
+1. AI Office tool bar: HR requests and Schedule buttons for HR people (always there; the orange bubble still shows when something waits for you).
+2. HR requests and Schedule windows use 90% of the screen on a PC.
+3. My Desk: IRIS button removed; HR requests and Schedule buttons for HR people.
+4. AI Office seat: the first person in Office setup > HR sits at the HR head desk (the one with the lamp), no longer at a staff desk in front of it.
+5. Accounts without invoice pages (e.g. HR only) no longer get "Your task list is still loading after sign-in" from IRIS or My work.
+IRIS note: HR manpower transfers.
+Files: js/iba-office-hud.js, js/iba-office-real.js, js/iba-office.js, js/iba-desk.js, js/iba-hr.js, js/iba-assistant.js, js/iba-office-boot.js, js/iba-iris-brain.js, index.html
+
 18.0.0 patch 541 - 15-Dec-2026
 1. Header and side menu shade lighter (about half as dark as 539), wallpaper shows through again.
 IRIS note: AI Office bubbles, Back to desk, HR background.

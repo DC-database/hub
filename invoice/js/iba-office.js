@@ -6816,7 +6816,9 @@ function paintMyWork(force) {
     + `<div class="iba-off-mw-s"><input type="search" placeholder="Search my work: PO, vendor, site, status" value="${esc(mwQ)}" aria-label="Search my work"></div>`
     + (mwCab ? `<div class="iba-off-mw-f">Cabinet: <b>${esc(mwCab.title.split('·').pop().trim())}</b> <button type="button" data-mw-all>Show all</button></div>` : '');
   let body;
-  if (!myWork) body = `<p class="iba-off-mw-e">${mwBusy ? 'Reading your Active Task…' : 'Your task list is still loading after sign-in. Press Refresh in a moment.'}</p>`;
+  const noInv = (() => { try { return !!(window.ibaPageAccess && window.ibaPageAccess.data && window.ibaPageAccess.data('invoice') === false); } catch (_) { return false; } })(); // p542: HR-only etc.
+  if (!myWork && noInv) body = `<p class="iba-off-mw-e">No invoice or job tasks for you.</p>`;
+  else if (!myWork) body = `<p class="iba-off-mw-e">${mwBusy ? 'Reading your Active Task…' : 'Your task list is still loading after sign-in. Press Refresh in a moment.'}</p>`;
   else if (!tasks.length && !jobs.length) body = `<p class="iba-off-mw-e">${q || mwCab ? 'Nothing found in your work.' : 'Nothing waiting for you. Well done!'}</p>`;
   else body = (mwShown.length ? `<h4>Invoices (${tasks.length})</h4><ul class="iba-off-mw">${mwShown.map(mwTaskLi).join('')}</ul>` : '')
     + (jobs.length ? `<h4>Transfers (${jobs.length})</h4><ul class="iba-off-mw">${jobs.slice(0, 80).map(mwJobLi).join('')}</ul>` : '');

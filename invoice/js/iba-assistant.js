@@ -842,6 +842,9 @@
     // 15.0.0 patch 25: right after sign-in the task counter needs a few
     // seconds; wait for it (up to 12 s) instead of failing at once.
     async function waitingReady(ms) {
+        // p542 (martin): Page access without invoice data (e.g. HR only) never starts the task counter, so the brief
+        // waited 12 s and said "still loading". Those people simply have no invoice tasks.
+        try { if (window.ibaPageAccess && window.ibaPageAccess.data && window.ibaPageAccess.data('invoice') === false) return { running: true, counts: { task: 0, job: 0 }, tasks: [], jobs: [] }; } catch (_) {}
         let w = waiting();
         const t0 = Date.now();
         while ((!w || !w.running) && Date.now() - t0 < (ms || 12000)) { await wait(400); w = waiting(); }
