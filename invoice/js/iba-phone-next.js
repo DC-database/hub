@@ -232,6 +232,8 @@ body.iba-phx #iba-phx{display:flex}
 #iba-phx .tk{background:#3B5C73;border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:12px 14px;margin-bottom:10px}
 #iba-phx .tk .h{display:flex;justify-content:space-between;gap:8px;align-items:center}
 #iba-phx .tk .h b{font-size:14px}
+#iba-phx .tk .h .ser{display:inline-block;font:800 11px/1 Inter,sans-serif;letter-spacing:.3px;color:#FFB347;background:rgba(255,179,71,.14);border:1px solid rgba(255,179,71,.45);border-radius:6px;padding:4px 6px;margin-right:8px;vertical-align:2px}
+#iba-phx.light .tk .h .ser{color:#B86400;background:#FFF1DD;border-color:rgba(194,111,0,.35)}
 #iba-phx .tk p{margin:4px 0 10px;color:#DCE6ED;font-size:13px}
 #iba-phx .desk{display:flex;gap:10px;align-items:center;font-size:12.5px;color:#D0DCE5;background:#33536A;border:1px dashed rgba(255,255,255,.2);border-radius:10px;padding:8px 10px}
 #iba-phx .desk svg{flex:none}
@@ -794,14 +796,14 @@ function vSearch() {
   const pos = trackPos();
   if (st.po != null && pos[st.po]) {
     const p = pos[st.po], f = DEPTS.find((d) => d.id === st.fold);
-    const items = (p.items || []).filter((it) => !st.fold || deptOf(it) === st.fold);
+    const items = poItems(p);
     const sum = p.po_value || p.invoiced ? `<div class="posum"><div><small>PO value</small><b>${esc(p.po_value || '—')}</b></div><div><small>Invoiced</small><b>${esc(p.invoiced || '—')}</b></div><div><small>Balance</small><b>${esc(p.balance || '—')}</b></div></div>` : '';
     return `<button type="button" class="back" data-back="fold">‹ ${esc(f ? f.name : 'Folders')}</button>
-      <div class="sec" style="margin-top:0"><h3 style="font-size:16px;color:#EAF4F7">PO ${esc(p.po)} · ${esc(p.vendor || '')}</h3></div>${p.site ? `<span class="muted">Site ${esc(p.site)}</span>` : ''}${sum}
+      <div class="sec" style="margin-top:0"><h3 style="font-size:16px;color:inherit">PO ${esc(p.po)} · ${esc(p.vendor || '')}</h3></div>${p.site ? `<span class="muted">Site ${esc(p.site)}</span>` : ''}${sum}
       ${items.map((it, i) => {
         const done = /^(with accounts|paid|approved)$/i.test(String(it.status || ''));
         const sr = isSuper() && it.with && !/^accounts$/i.test(it.with) && !done;
-        return `<div class="tk"><div class="h"><b>${esc(it.invoice_no || 'New entry')}</b><span class="tag${done ? ' t' : ' u'}">${esc(it.status || '')}</span></div>
+        return `<div class="tk"><div class="h"><b><span class="ser">${serial(it._n)}</span>${esc(it.invoice_no || 'New entry')}</b><span class="tag${done ? ' t' : ' u'}">${esc(it.status || '')}</span></div>
           <p>${esc([it.value ? 'QAR ' + it.value : '', it.since || it.entered || '', it.with ? 'with ' + it.with : ''].filter(Boolean).join(' · '))}</p>
           <div class="docs"><button type="button" data-doc="INV" data-i="${i}"${it.pdf || it.invName ? '' : ' disabled'}>INV</button><button type="button" data-doc="SRV" data-i="${i}"${it.srv || it.srvName ? '' : ' disabled'}>SRV</button><button type="button" data-lpo="${esc(p.po)}">LPO</button>${sr ? `<button type="button" class="rm" data-remind="${i}">Remind</button>` : ''}</div></div>`;
       }).join('') || '<div class="empty">Nothing here.</div>'}`;
@@ -1058,8 +1060,17 @@ async function rejectStk(key) {
   try { await T.run(key, 'Rejected', reqQty(t), note, isSuper()); vanish(['m' + key], () => { st.stk = st.stk.filter((x) => x !== t); st.sel.delete('m' + key); paint(); toast('Material request rejected'); }); }
   catch (e) { toast('Not rejected: ' + ((e && e.message) || e)); }
 }
+// p538 (martin): every entry of a PO gets a series number INV-01, INV-02 ... in the order it came in (oldest = 01),
+// shown newest first, so the person sees the whole picture of the PO (which one is old, which is current).
+function poItems(p) {
+  const all = (p && p.items || []).map((it, k) => ({ it, k }));
+  all.sort((a, b) => ((a.it.in_t || 0) - (b.it.in_t || 0)) || (b.k - a.k));
+  all.forEach((x, n) => { x.it._n = n + 1; });
+  return all.reverse().map((x) => x.it).filter((it) => !st.fold || deptOf(it) === st.fold);
+}
+const serial = (n) => 'INV-' + String(n || 0).padStart(2, '0');
 async function remind(i) {
-  const p = trackPos()[st.po], it = p && (p.items || []).filter((x) => !st.fold || deptOf(x) === st.fold)[i];
+  const p = trackPos()[st.po], it = p && poItems(p)[i];
   if (!it || !window.ibaAsks) return;
   const ok = await sheet(`<h4>Remind ${esc(it.with)}?</h4><p>A request card pops up on their screen with a sound: PO ${esc(p.po)} · ${esc(it.invoice_no || '')} · ${esc(it.status || '')}.</p><div class="btns b2"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn or" data-y>Send reminder</button></div>`);
   if (!ok) return;
@@ -1136,7 +1147,7 @@ function onClick(e) {
   if (d.mrej) return rejectStk(d.mrej);
   if (d.pdfurl !== undefined) return openUrl(d.pdfurl);
   if (d.doc) {
-    const p = trackPos()[st.po], it = p && (p.items || []).filter((x) => !st.fold || deptOf(x) === st.fold)[Number(d.i)];
+    const p = trackPos()[st.po], it = p && poItems(p)[Number(d.i)];
     if (!it) return;
     const url = d.doc === 'INV' ? it.pdf : it.srv;
     if (url) return openUrl(url);
