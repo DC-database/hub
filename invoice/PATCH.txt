@@ -1,3 +1,8 @@
+18.0.0 patch 545 - 15-Dec-2026
+1. HR room seats: the head desk (with the lamp) is for the HR Manager / Head HR (by Position), not the first person in Office setup; HR staff sit at the staff desks.
+IRIS note: HR manpower transfers.
+Files: js/iba-office-real.js, js/iba-office-boot.js, js/iba-iris-brain.js, index.html
+
 18.0.0 patch 544 - 15-Dec-2026
 1. The 90% size is for the AI Office only: the + window and the HR requests / Schedule windows use 90% of the screen while the AI Office is open; in the main system the HR windows keep their normal size.
 IRIS note: HR manpower transfers.
