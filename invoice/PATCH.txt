@@ -1,3 +1,8 @@
+18.0.0 patch 535 - 15-Dec-2026
+1. Every pop-up window has one look (martin): dark see-through glass with a dark blue tint, wallpaper softly blurred behind (New invoice / Add New Job / New Requisition, Direct, HR, Page access, Skill access, ESN windows, ask boxes, older windows). The dim behind stays light, no blur. PC only; phones unchanged. One file sets it: css/iba-modal-glass.css.
+IRIS note: Window look (pop-ups).
+Files: index.html, css/iba-modal-glass.css, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 534 - 15-Dec-2026
 1. Page access: pages the system already fixes are no longer tick boxes (martin): Invoice Entry, Batch Entry, Summary Note, PO Close Out = Super Admin only; Payments = Accounts / Finance admins (shown as a note under Invoice Management). Only Invoice Records and Epicore Records can be narrowed there. Accounts people keep Payments and its data even with nothing ticked.
 2. HR Schedule is its own page (martin): side menu HR > Schedule opens the month chart in its own window (no tab in HR requests). Page access has its own tick "Schedule (month chart)" so people can see the schedule without the requests.

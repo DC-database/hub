@@ -1,0 +1,105 @@
+/* ==========================================================================
+   css/iba-modal-glass.css — 18.0.0 patch 535
+   martin (15-Dec-2026): "uniform all the modal look". Every pop-up window
+   (New invoice / Add New Job / New Requisition, Direct approval, HR,
+   Page access / Skill access / ESN windows, the small ask boxes and the
+   classic .modal-overlay windows) uses ONE look: dark see-through glass with
+   a dark BLUE tint, the wallpaper softly blurred behind it.
+   The dim behind a window stays light and is never blurred.
+   Desktop only (phones keep their own view). Rules are written twice:
+   unlayered and inside @layer iba-ui, because the older black-theme files
+   use @layer iba-ui with !important (that beats unlayered !important).
+   Change the look for all windows here: the --iba-mg-* values below.
+   ========================================================================== */
+:root {
+  --iba-mg-bg: linear-gradient(160deg, rgba(16, 38, 64, 0.72) 0%, rgba(6, 16, 32, 0.80) 100%);
+  --iba-mg-blur: blur(14px) saturate(1.25);
+  --iba-mg-border: rgba(130, 190, 235, 0.20);
+  --iba-mg-shadow: 0 28px 70px rgba(0, 0, 0, 0.45);
+  --iba-mg-card: rgba(4, 14, 30, 0.42);
+  --iba-mg-head: rgba(255, 255, 255, 0.035);
+  --iba-mg-foot: rgba(2, 8, 18, 0.28);
+  --iba-mg-dim: rgba(3, 10, 20, 0.40);
+}
+
+@media screen and (min-width: 769px) {
+  /* the window itself */
+  html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(.modal-overlay > .modal-container, #standard-job-modal#standard-job-modal > .modal-container, .iba-dir-win, .iba-hr-win, #iba-esn .iba-esn-box, .iba-pb-box, .iba-lpo-box, .iba-jc-box, .iba-apd-box, .iba-ac-box, .iba-txundo-box, .igd-box, .wd-forward-modal-card) {
+    background: var(--iba-mg-bg) !important;
+    background-color: transparent !important;
+    background-image: var(--iba-mg-bg) !important;
+    -webkit-backdrop-filter: var(--iba-mg-blur) !important;
+    backdrop-filter: var(--iba-mg-blur) !important;
+    border: 1px solid var(--iba-mg-border) !important;
+    box-shadow: var(--iba-mg-shadow) !important;
+  }
+  /* header / body / footer of the classic windows: no own solid colour */
+  html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(.modal-overlay, #standard-job-modal#standard-job-modal) > .modal-container > :is(.modal-header, .modal-content, .modal-body) ,
+  html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) #iba-esn .iba-esn-box > :is(.iba-esn-head, .iba-esn-body) {
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+  }
+  html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(.modal-overlay, #standard-job-modal#standard-job-modal) > .modal-container > .modal-header,
+  html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) #iba-esn .iba-esn-box > .iba-esn-head {
+    background-color: var(--iba-mg-head) !important;
+    border-bottom: 1px solid rgba(130, 190, 235, 0.12) !important;
+  }
+  html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(.modal-overlay, #standard-job-modal#standard-job-modal) > .modal-container > .modal-footer,
+  html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) #iba-esn .iba-esn-box > .iba-esn-foot {
+    background: var(--iba-mg-foot) !important;
+    background-image: none !important;
+    border-top: 1px solid rgba(130, 190, 235, 0.12) !important;
+  }
+  /* cards inside the windows: a little darker blue, still see-through */
+  html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(#standard-job-modal .iba-ni-st, .iba-dir-side, .iba-hr-card, .iba-hr-side) {
+    background: var(--iba-mg-card) !important;
+    background-image: none !important;
+  }
+  /* the dim behind: light, never blurred */
+  html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(#iba-dir-dim, #iba-hr-dim, #iba-esn.iba-esn-ov, .modal-overlay:not(.hidden):not(#standard-job-modal)) {
+    background: var(--iba-mg-dim) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+@layer iba-ui {
+  @media screen and (min-width: 769px) {
+    html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(.modal-overlay > .modal-container, #standard-job-modal#standard-job-modal > .modal-container, .iba-dir-win, .iba-hr-win, #iba-esn .iba-esn-box, .iba-pb-box, .iba-lpo-box, .iba-jc-box, .iba-apd-box, .iba-ac-box, .iba-txundo-box, .igd-box, .wd-forward-modal-card) {
+      background: var(--iba-mg-bg) !important;
+      background-color: transparent !important;
+      background-image: var(--iba-mg-bg) !important;
+      -webkit-backdrop-filter: var(--iba-mg-blur) !important;
+      backdrop-filter: var(--iba-mg-blur) !important;
+      border: 1px solid var(--iba-mg-border) !important;
+      box-shadow: var(--iba-mg-shadow) !important;
+    }
+    html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(.modal-overlay, #standard-job-modal#standard-job-modal) > .modal-container > :is(.modal-header, .modal-content, .modal-body),
+    html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) #iba-esn .iba-esn-box > :is(.iba-esn-head, .iba-esn-body) {
+      background: transparent !important;
+      background-color: transparent !important;
+      background-image: none !important;
+    }
+    html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(.modal-overlay, #standard-job-modal#standard-job-modal) > .modal-container > .modal-header,
+    html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) #iba-esn .iba-esn-box > .iba-esn-head {
+      background-color: var(--iba-mg-head) !important;
+      border-bottom: 1px solid rgba(130, 190, 235, 0.12) !important;
+    }
+    html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(.modal-overlay, #standard-job-modal#standard-job-modal) > .modal-container > .modal-footer,
+    html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) #iba-esn .iba-esn-box > .iba-esn-foot {
+      background: var(--iba-mg-foot) !important;
+      background-image: none !important;
+      border-top: 1px solid rgba(130, 190, 235, 0.12) !important;
+    }
+    html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(#standard-job-modal .iba-ni-st, .iba-dir-side, .iba-hr-card, .iba-hr-side) {
+      background: var(--iba-mg-card) !important;
+      background-image: none !important;
+    }
+    html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(#iba-dir-dim, #iba-hr-dim, #iba-esn.iba-esn-ov, .modal-overlay:not(.hidden):not(#standard-job-modal)) {
+      background: var(--iba-mg-dim) !important;
+      -webkit-backdrop-filter: none !important;
+      backdrop-filter: none !important;
+    }
+  }
+}
