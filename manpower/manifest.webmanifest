@@ -1,0 +1,32 @@
+{
+  "name": "IBA Manpower",
+  "short_name": "IBA Manpower",
+  "description": "My pass and my work schedule",
+  "id": "/manpower/",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#EEF4F7",
+  "theme_color": "#0F2230",
+  "icons": [
+    {
+      "src": "../invoice/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../invoice/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../invoice/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

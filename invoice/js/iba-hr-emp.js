@@ -15,7 +15,7 @@ const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&':
 const norm = (v) => String(v == null ? '' : v).replace(/ /g, ' ').trim().toLowerCase().replace(/\s+/g, ' ');
 const clean = (v) => String(v == null ? '' : v).replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
 const key = (code) => H().empKey(clean(code));
-const meUrl = () => new URL('me.html', location.href.split('#')[0]).href;
+const meUrl = () => new URL('../manpower/', location.href.split('#')[0]).href; // p567: own folder, own app (never inside the invoice app)
 function loginEmail(k, v) { return String(k).toLowerCase().replace(/[^a-z0-9_-]/g, '_') + '.v' + v + '@staff.iba-hr.app'; }
 function profileOf(e) { return { code: e.code || '', name: e.name || '', designation: e.designation || '', site: e.site || '', type: e.type || '', group: e.group || '', at: Date.now() }; }
 

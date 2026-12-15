@@ -1,3 +1,8 @@
+18.0.0 patch 567 - 15-Dec-2026
+1. Employee app moved to its own folder: port.iba.com.qa/manpower/ (martin). It installs as its own "IBA Manpower" app and never opens inside the invoice app on phones that have the invoice app. invoice/me.html now only forwards there; the Employees page QR shows the new address. Employees who already installed the old one: open the new link once and install again.
+IRIS note: HR manpower transfers.
+Files: index.html, me.html, me.webmanifest (removed), js/iba-hr-emp.js, js/iba-iris-brain.js, PATCH.txt; new folder ../manpower/ (index.html, manifest.webmanifest, sw.js).
+
 18.0.0 patch 566 - 15-Dec-2026
 1. Phone Approve is one page for all sides (martin): tabs Urgent | Normal | Direct | Material | Manpower (only the ones you may approve, with counts). Opening Approve lights no side on the top switch; picking a tab lights its side (Urgent / Normal / Direct = Invoice yellow, Material, Manpower). Tapping a side on the top switch while in Approve jumps to its tab. Approve badge = all waiting items.
 IRIS note: HR manpower transfers.
