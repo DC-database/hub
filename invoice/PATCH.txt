@@ -1,3 +1,8 @@
+18.0.0 patch 544 - 15-Dec-2026
+1. The 90% size is for the AI Office only: the + window and the HR requests / Schedule windows use 90% of the screen while the AI Office is open; in the main system the HR windows keep their normal size.
+IRIS note: HR manpower transfers.
+Files: js/iba-office-hud.js, js/iba-hr.js, js/iba-office-boot.js, js/iba-iris-brain.js, index.html
+
 18.0.0 patch 543 - 15-Dec-2026
 1. AI Office seats: people take a free desk chair first; chairs added in Build that are not desk chairs (white C chair, visitor chair, armchair ...) are used only when no desk chair is free (HR sat on a visitor chair in front of the head desk).
 2. Closing the AI Office (×) for people sent straight into it on sign-in (HR only) shows the main system, not the login screen.

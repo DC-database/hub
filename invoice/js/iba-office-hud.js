@@ -576,7 +576,7 @@ function addMenu(force) {
 const AW_GROUP = { job: 'WorkDesk', inv: 'WorkDesk', req: 'WorkDesk', dir: 'WorkDesk', del: 'Inventory', hr: 'HR', ie: 'Invoice Management' };
 const AW_SUB = { job: 'Job entry', inv: 'Invoice job (Reception)', req: 'Purchase request, no PO yet', dir: 'Already SRV\'d, COO / manager', del: 'Transfer · Restock · Return · Usage', hr: 'Manpower to another site', ie: 'Super Admin entry' };
 const AW_CSS = `
-#iba-addwin{position:fixed;z-index:2147480600;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1180px,96vw);height:min(760px,90vh);display:flex;flex-direction:column;border-radius:20px;color:#EAF4F7;font:14px/1.45 Inter,"Segoe UI",Arial,sans-serif;
+#iba-addwin{position:fixed;z-index:2147480600;left:50%;top:50%;transform:translate(-50%,-50%);width:90vw;height:90vh;display:flex;flex-direction:column;border-radius:20px;color:#EAF4F7;font:14px/1.45 Inter,"Segoe UI",Arial,sans-serif;
  background:linear-gradient(160deg,rgba(16,38,64,.74),rgba(6,16,32,.82));-webkit-backdrop-filter:blur(14px) saturate(1.25);backdrop-filter:blur(14px) saturate(1.25);border:1px solid rgba(130,190,235,.2);box-shadow:0 30px 80px rgba(0,0,0,.5)}
 #iba-addwin *{box-sizing:border-box;min-width:0}
 #iba-addwin .aw-hd{display:flex;align-items:center;gap:12px;padding:12px 14px 12px 18px;border-bottom:1px solid rgba(130,190,235,.14);cursor:move;user-select:none}
