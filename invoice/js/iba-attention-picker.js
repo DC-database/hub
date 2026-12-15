@@ -144,6 +144,14 @@
             box.innerHTML = '<span class="iba-attn-text"></span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i>';
             group.appendChild(box);
         }
+        // 18.0.0 patch 563: the box must hold exactly [name text][arrow]. If
+        // anything wrote over it (old painter, other scripts) or added extra
+        // pieces, the name had nowhere to go and the box showed only the arrow.
+        const kids = box.children;
+        if (kids.length !== 2 || !kids[0].classList.contains('iba-attn-text') || kids[1].tagName !== 'I') {
+            box.innerHTML = '<span class="iba-attn-text"></span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i>';
+        }
+        if (box.getAttribute('style')) box.removeAttribute('style'); // the old painter's inline look beats the CSS
         return box;
     }
 
@@ -177,7 +185,8 @@
             }
         }
         const value = formValue();
-        const text = value ? labelFor(value, state.names) : 'Select attention';
+        // 18.0.0 patch 563: never an empty box when a name is picked
+        const text = value ? (String(labelFor(value, state.names) || '').trim() || value) : 'Select attention';
         const span = box.querySelector('.iba-attn-text');
         if (span && span.textContent !== text) span.textContent = text;
         box.classList.toggle('is-empty', !value);
