@@ -149,6 +149,9 @@ body.iba-phx #iba-phx{display:flex}
 #iba-phx .side[data-n="3"]::before{width:calc(33.333% - 2px)}
 #iba-phx .side[data-pos]::before{transform:translateX(calc(var(--i,0) * 100%))!important}
 #iba-phx .side[data-active="hr"]::before{background:#3FB8C8}
+#iba-phx .side[data-active="none"]::before{opacity:0}
+#iba-phx .seg.five button{padding:8px 2px;font-size:12px;min-width:0}
+#iba-phx .seg.five button em{margin-left:2px}
 #iba-phx .side[data-active="hr"] button[aria-pressed=true]{color:#06151a}
 #iba-phx .side-count{position:absolute;top:-7px;right:0;min-width:21px;height:21px;padding:0 4px;border:2px solid #132634;border-radius:99px;background:#F2C14E;color:#182330;font:800 11px/17px Inter,sans-serif}
 #iba-phx .up-count{color:#F2C14E}
@@ -811,22 +814,39 @@ async function rejectHr(key) {
   loadInv(true);
 }
 // p565: Manpower side Approve = HR transfers waiting for my signature (same cards as before)
-function vApproveHr() {
-  const nh = st.hr.length;
-  return `<div class="sec" style="margin-top:4px"><h3>Manpower transfers to sign</h3>${st.invLoading || st.hrLoading ? '<span class="muted">Loading…</span>' : ''}</div>` + (nh ? st.hr.map(hrCard).join('') : '<div class="empty">No HR transfer is waiting.</div>');
+// p566 (martin): ONE Approve page for every side: Urgent | Normal | Direct | Material | Manpower.
+// The top switch lights nothing when you open Approve; picking a tab lights its side (Invoice / Material / Manpower).
+const AP_SIDE = { urgent: 'inv', normal: 'inv', direct: 'inv', mat: 'mat', hr: 'hr' };
+function apTabs() {
+  const nu = canInv() ? st.inv.filter(isUrg).length : 0, nn = canInv() ? st.inv.length - nu : 0, nd = canInv() ? st.dir.length : 0;
+  const nm = canMat() ? st.stk.length : 0, nh = st.hr.length;
+  const tabs = [];
+  if (canInv()) tabs.push(['urgent', 'Urgent', nu, 'u'], ['normal', 'Normal', nn, ''], ['direct', 'Direct', nd, '']);
+  if (canMat()) tabs.push(['mat', 'Material', nm, '']);
+  if (nh || (sideOk('hr') && hrOk())) tabs.push(['hr', 'Manpower', nh, '']);
+  return tabs;
 }
-function vApprove() {
+function apSeg(tabs) {
+  return `<div class="seg ap${tabs.length > 4 ? ' five' : ''}">${tabs.map(([k, l, n, c]) => `<button type="button"${c ? ' class="' + c + '"' : ''} data-urg="${k}" aria-pressed="${st.urg === k}">${l}<em${k === 'urgent' ? '' : ' class="t"'}>${n || ''}</em></button>`).join('')}</div>`;
+}
+function vApproveAll() {
+  const tabs = apTabs();
+  if (!tabs.length) return '<div class="empty">No approvals for you on the phone.</div>';
+  if (!tabs.some((x) => x[0] === st.urg) || (!st.apPick && !(tabs.find((x) => x[0] === st.urg) || [])[2])) { const f = tabs.find((x) => x[2]) || tabs[0]; st.urg = f[0]; }
+  const seg = apSeg(tabs);
+  if (st.urg === 'mat') { const h = vApproveMat(); const i = h.indexOf('</div>') + 6; return h.slice(0, i) + seg + h.slice(i); }
+  if (st.urg === 'hr') return `<div class="sec" style="margin-top:4px"><h3>Manpower transfers to sign</h3>${st.invLoading || st.hrLoading ? '<span class="muted">Loading…</span>' : ''}</div>` + seg + (st.hr.length ? st.hr.map(hrCard).join('') : '<div class="empty">No HR transfer is waiting.</div>');
+  return vApprove(seg);
+}
+function vApprove(seg) {
   if (!canInv()) return '<div class="empty">No invoice approvals for you on the phone.</div>';
   const nu = st.inv.filter(isUrg).length, nn = st.inv.length - nu, nd = st.dir.length, nh = st.hr.length;
-  const has = { urgent: nu, normal: nn, direct: nd, hr: nh };
-  if (!st.urg || (!has[st.urg] && (nu || nn || nd || nh))) st.urg = nu ? 'urgent' : nn ? 'normal' : nd ? 'direct' : nh ? 'hr' : 'normal';
-  const seg = `<div class="seg"><button type="button" class="u" data-urg="urgent" aria-pressed="${st.urg === 'urgent'}">Urgent<em>${nu || ''}</em></button><button type="button" data-urg="normal" aria-pressed="${st.urg === 'normal'}">Normal<em class="t">${nn || ''}</em></button><button type="button" data-urg="direct" aria-pressed="${st.urg === 'direct'}">Direct<em class="t">${nd || ''}</em></button>${nh ? `<button type="button" data-urg="hr" aria-pressed="${st.urg === 'hr'}">Manpower<em>${nh}</em></button>` : ''}</div>`;
-  if (st.urg === 'hr') return `<div class="sec" style="margin-top:4px"><h3>Manpower transfers to sign</h3>${st.invLoading ? '<span class="muted">Loading…</span>' : ''}</div>` + seg + (nh ? st.hr.map(hrCard).join('') : '<div class="empty">No HR transfer is waiting.</div>');
+  seg = seg || apSeg(apTabs());
   const dirOn = st.urg === 'direct';
   const sh = dirOn ? st.dir : shownInv();
   const head = `<div class="sec" style="margin-top:4px"><h3>${dirOn ? 'Direct approvals sent to you' : 'Sent to you For Approval'}</h3>${st.invLoading ? '<span class="muted">Loading…</span>' : ''}</div>`;
   if (st.invErr) return head + `<p class="msg bad">${esc(st.invErr)}</p>`;
-  if (!st.inv.length && !nd && !nh) return head + seg + `<div class="empty">${st.invLoading ? 'Loading your approvals…' : 'Nothing is waiting for your approval.'}</div>`;
+  if (!st.inv.length && !nd) return head + seg + `<div class="empty">${st.invLoading ? 'Loading your approvals…' : 'Nothing is waiting for your approval.'}</div>`;
   if (dirOn) return head + seg + (sh.length ? selBar('d', sh) + sh.map(dirCard).join('') : '<div class="empty">No Direct approval is waiting.</div>');
   return head + seg + (sh.length ? selBar('i', sh) + sh.map(invCard).join('') : `<div class="empty">Nothing ${st.urg} is waiting.</div>`);
 }
@@ -1159,6 +1179,7 @@ function paint() {
     badge.textContent = mat ? (canMat() ? st.stk.length : 0) : apCount();
     b.setAttribute('aria-label', (mat ? 'Material' : 'Invoice') + (badge.hidden ? '' : ', ' + badge.textContent + ' pending'));
   });
+  if (st.view === 'approve' && !st.apPick) { root.querySelector('.side').dataset.active = 'none'; root.querySelectorAll('[data-side]').forEach((b) => b.setAttribute('aria-pressed', 'false')); } // p566: nothing lit until a tab is picked
   const m = st.side === 'mat', canAp = m ? canMat() : canInv();
 
   const apN = m ? st.stk.length : apCount(), tkN = m ? matJobs().length : invTaskCount();
@@ -1171,8 +1192,9 @@ function paint() {
   const hrS = st.side === 'hr';
   nav.querySelector('[data-v=search]').lastChild.textContent = hrS ? 'Search' : 'Folders';
   nav.querySelector('[data-v=tasks]').childNodes.forEach((n) => { if (n.nodeType === 3) n.textContent = hrS ? 'Schedule' : 'Tasks'; });
-  if (hrS) { const hrN = st.hr.length; nav.querySelector('[data-v=approve]').hidden = !hrN && st.view !== 'approve'; nav.style.gridTemplateColumns = 'repeat(' + (nav.querySelector('[data-v=approve]').hidden ? 3 : 4) + ',minmax(0,1fr))'; nav.querySelector('[data-bd=tasks]').textContent = ''; nav.querySelector('[data-bd=approve]').textContent = hrN || ''; }
-  const V = hrS ? { home: vHomeHr, approve: vApproveHr, search: vSearchHr, tasks: vSchedHr, hrd: vHrDetail } : m ? { home: vHomeMat, approve: vApproveMat, search: vSearchMat, tasks: vTasksMat } : { home: vHome, approve: vApprove, search: vSearch, tasks: vTasks };
+  { const ab = nav.querySelector('[data-v=approve]'); ab.hidden = !apTabs().length; nav.style.gridTemplateColumns = 'repeat(' + (ab.hidden ? 3 : 4) + ',minmax(0,1fr))'; nav.querySelector('[data-bd=approve]').textContent = apCount() + (canMat() ? st.stk.length : 0) || ''; } // p566: one Approve for all sides
+  if (hrS) nav.querySelector('[data-bd=tasks]').textContent = '';
+  const V = hrS ? { home: vHomeHr, approve: vApproveAll, search: vSearchHr, tasks: vSchedHr, hrd: vHrDetail } : m ? { home: vHomeMat, approve: vApproveAll, search: vSearchMat, tasks: vTasksMat } : { home: vHome, approve: vApproveAll, search: vSearch, tasks: vTasks };
   if (!V[st.view] && st.view !== 'next' && st.view !== 'detail') st.view = 'home';
   const body = root.querySelector('[data-body]');
   const previousOrb = body.dataset.v ? activeOrb() : null;
@@ -1194,7 +1216,7 @@ function paint() {
   moveIris(previousOrb, nextOrb, previousBounds);
   startOrbs(body);
 }
-function go(v) { st.view = v; paint(); const b = root && root.querySelector('[data-body]'); if (b) b.scrollTop = 0; }
+function go(v) { if (v === 'approve' && st.view !== 'approve') st.apPick = false; st.view = v; paint(); const b = root && root.querySelector('[data-body]'); if (b) b.scrollTop = 0; }
 let tt = 0;
 function toast(t) { const el = root.querySelector('[data-toast]'); el.textContent = t; el.hidden = false; clearTimeout(tt); tt = setTimeout(() => { el.hidden = true; }, 3200); }
 let sheetDone = null;
@@ -1377,6 +1399,7 @@ function onClick(e) {
   if (d.y !== undefined) return shut(d.y || true);
   if (d.noteOk !== undefined) { const n = root.querySelector('[data-note]'); const v = String((n && n.value) || '').trim(); if (!v) { root.querySelector('[data-err]').textContent = 'Please write a note.'; if (n) n.focus(); return; } return shut(v); }
   if (d.menu !== undefined) return menu();
+  if (d.side && st.view === 'approve') { st.side = d.side; st.apPick = true; st.sel.clear(); const tb = apTabs(); const k = d.side === 'mat' ? 'mat' : d.side === 'hr' ? 'hr' : ((tb.find((x) => AP_SIDE[x[0]] === 'inv' && x[2]) || ['urgent'])[0]); if (tb.some((x) => x[0] === k)) st.urg = k; paint(); return; }
   if (d.side) { if (st.side !== d.side) { st.side = d.side; st.sel.clear(); if (!['approve', 'tasks', 'search', 'home'].includes(st.view)) st.view = 'home'; /* p531 (martin): stay on the same page when switching Invoice / Material */ } paint(); return; }
   if (d.hrOpen) { st.hrFrom = st.view; st.hrKey = d.hrOpen; return go('hrd'); }
   if (d.hrBack !== undefined) return go(st.hrFrom && st.hrFrom !== 'hrd' ? st.hrFrom : 'home');
@@ -1397,7 +1420,7 @@ function onClick(e) {
   if (d.back) { if (d.back === 'all') { st.fold = null; st.po = null; } else st.po = null; return go('search'); }
   if (d.mf) { st.mfold = d.mf; return go('search'); }
   if (d.mback !== undefined) { st.mfold = null; return go('search'); }
-  if (d.urg) { st.sel.clear(); if (d.urg === 'hr' && sideOk('hr')) { st.side = 'hr'; st.view = 'approve'; st.urg = ''; return paint(); } st.urg = d.urg; return paint(); } // p565 (martin): Manpower tab moves the top switch to Manpower
+  if (d.urg) { st.sel.clear(); st.urg = d.urg; st.apPick = true; const sd = AP_SIDE[d.urg]; if (sd && sideOk(sd)) st.side = sd; return paint(); } // p566 (martin): the tab lights its side on the top switch
   if (d.tick) { st.sel.has(d.tick) ? st.sel.delete(d.tick) : st.sel.add(d.tick); return paint(); }
   if (d.all) { const list = d.all === 'i' ? shownInv() : d.all === 'd' ? st.dir : st.stk, keys = list.map((x) => d.all + x.key), on = keys.length && keys.every((k) => st.sel.has(k)); keys.forEach((k) => (on ? st.sel.delete(k) : st.sel.add(k))); return paint(); }
   if (d.many) { const pre = d.many, keys = [...st.sel].filter((k) => k[0] === pre).map((k) => k.slice(1)); return pre === 'i' ? approveInv(keys) : pre === 'd' ? approveDir(keys) : approveStk(keys); }
