@@ -1,3 +1,8 @@
+18.0.0 patch 562 - 15-Dec-2026
+1. Employee page (me.html): the bottom bar My pass / My schedule / Profile was pushed below the phone screen by the bigger zoom; the page now fits the screen.
+IRIS note: HR manpower transfers.
+Files: index.html, me.html, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 561 - 15-Dec-2026
 1. Page access > Manpower (HR) gets a tick "Employees (list, CSV import, PINs)": only that person (and the Super Admin) sees and uses the Employees page (martin).
 2. Employee page (me.html) in the phone-view style: IRIS orb, big text and buttons, Site now / Last day / Next tiles, same light colours and bottom bar.
