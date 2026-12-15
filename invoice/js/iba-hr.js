@@ -395,8 +395,8 @@ const CSS = `
 #iba-hr-dim{position:fixed;inset:0;z-index:2147481500;background:rgba(4,10,16,.55);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
 #iba-hr-dim[hidden]{display:none}
 #iba-hr-home{width:100%;min-width:0;box-sizing:border-box}
-#iba-hr-home .iba-hr-home-grid{display:grid;grid-template-columns:clamp(155px,17%,220px) minmax(0,1fr);gap:16px;width:100%;box-sizing:border-box;align-items:start}
-#iba-hr-home nav{display:flex;flex-direction:column;gap:8px}
+#iba-hr-home .iba-hr-home-empty{margin:0 auto;padding:20px 24px;max-width:1360px;color:#D6E3EE;background:linear-gradient(160deg,rgba(20,44,68,.76),rgba(8,18,30,.84));border:1px solid rgba(160,200,228,.22);border-radius:16px}
+#iba-hr-home [data-iba-hr-preview]:has(#iba-hr-dim:not([hidden])) .iba-hr-home-empty{display:none}
 #iba-hr-home [data-iba-hr-preview]{min-width:0;container:hr-preview / inline-size}
 #iba-hr-home #iba-hr-dim{position:static;display:block;z-index:auto;padding:0;background:none}
 #iba-hr-home #iba-hr-dim[hidden]{display:none}
@@ -404,11 +404,12 @@ const CSS = `
 #iba-hr-home #iba-hr-dim>.iba-hr-win.iba-hr-entry{width:min(1360px,100%);max-height:calc(100dvh - var(--iba-shell-header-h,64px) - 44px)}
 #iba-hr-dim>.iba-hr-win.iba-hr-entry{width:min(1360px,100%);container:hr-entry / inline-size;padding:16px 18px}
 .iba-hr-entry-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr) minmax(0,.8fr);grid-template-areas:"details employees approvals";gap:14px;align-items:start}
-.iba-hr-entry-grid>section{min-width:0;padding:12px;border:1px solid rgba(160,200,228,.18);border-radius:12px;background:rgba(7,20,35,.32)}
+.iba-hr-entry-grid>section{min-width:0;padding:0 12px 0 0;border-right:1px solid rgba(160,200,228,.18)}
+.iba-hr-entry-grid>section:last-child{padding-right:0;border-right:0}
 .iba-hr-entry-details{grid-area:details}
 .iba-hr-entry-employees{grid-area:employees}
 .iba-hr-entry-approvals{grid-area:approvals}
-.iba-hr-entry-grid h3{margin:0 0 9px;font-size:14px}
+.iba-hr-entry-grid h3{margin:0 0 12px;font-size:13px;letter-spacing:.02em;color:#C9DFEE}
 .iba-hr-entry-grid .iba-hr-grid{gap:7px;margin-bottom:8px}
 .iba-hr-entry-grid .iba-hr-signers{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;margin-bottom:8px}
 .iba-hr-entry-grid .iba-hr-f{gap:3px}
@@ -419,11 +420,39 @@ const CSS = `
 .iba-hr-entry-grid .iba-hr-task-line{display:flex;gap:6px}
 .iba-hr-entry-grid [data-chips]{max-height:105px;overflow:auto}
 .iba-hr-entry-grid .iba-hr-pick{max-height:105px}
-.iba-hr-entry .iba-hr-hd{margin-bottom:10px}
-.iba-hr-entry .iba-hr-ft{flex-wrap:wrap}
+.iba-hr-entry .iba-hr-hd{margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid rgba(160,200,228,.18)}
+.iba-hr-entry .iba-hr-ft{flex-wrap:wrap;padding-top:10px;border-top:1px solid rgba(160,200,228,.18)}
+@layer iba-ui{
+  html body #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim>.iba-hr-win,
+  html body #iba-hr-dim>.iba-hr-win.iba-hr-entry{
+    background:linear-gradient(160deg,rgba(20,44,68,.9),rgba(8,18,30,.94))!important;
+    border:1px solid rgba(160,200,228,.24)!important;border-radius:16px!important;color:#EDF4F9!important
+  }
+  html body #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim .iba-hr-entry :is(input,select,textarea),
+  html body #iba-hr-dim .iba-hr-entry :is(input,select,textarea){
+    background:#102235!important;color:#EDF4F9!important;-webkit-text-fill-color:#EDF4F9!important;
+    border:1px solid rgba(160,200,228,.27)!important;box-shadow:none!important;color-scheme:dark
+  }
+  html body #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim .iba-hr-entry :is(input,textarea)::placeholder{
+    color:#A5B8C7!important;-webkit-text-fill-color:#A5B8C7!important;opacity:1
+  }
+  html body #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim :is(.iba-hr-btn,.iba-hr-x,.iba-hr-seg button){
+    background:#1A3449!important;border:1px solid rgba(160,200,228,.25)!important;
+    color:#EAF4F8!important;-webkit-text-fill-color:#EAF4F8!important;box-shadow:none!important
+  }
+  html body #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim :is(.iba-hr-btn[aria-pressed=true],.iba-hr-seg button[aria-pressed=true]){
+    background:#205064!important;border-color:#4BA9B5!important;color:#E8FBFF!important;-webkit-text-fill-color:#E8FBFF!important
+  }
+  html body #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim .iba-hr-btn.ok{
+    background:#7FE3D6!important;border-color:#7FE3D6!important;color:#08251F!important;-webkit-text-fill-color:#08251F!important
+  }
+  html body #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim :is(button,input,select,textarea):focus-visible,
+  html body #iba-hr-dim .iba-hr-entry :is(button,input,select,textarea):focus-visible{outline:2px solid #7FE3D6!important;outline-offset:2px}
+}
 @container hr-entry (max-width:940px){
   .iba-hr-entry-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"details employees" "approvals employees";gap:10px}
   .iba-hr-entry-grid .iba-hr-signers{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .iba-hr-entry-grid>section{padding-right:0;border-right:0}
 }
 @container hr-entry (max-width:540px){
   .iba-hr-entry-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"details" "employees" "approvals"}
@@ -439,7 +468,6 @@ body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E
   #iba-hr-home .iba-hr-win.wide>.iba-hr-two{flex-direction:column;overflow:auto}
   #iba-hr-home .iba-hr-win.wide :is(.iba-hr-list,.iba-hr-side){flex:none;width:100%;overflow:visible}
 }
-@media(max-width:740px){#iba-hr-home .iba-hr-home-grid{grid-template-columns:minmax(0,1fr)}#iba-hr-home nav{flex-direction:row;flex-wrap:wrap}}
 #iba-hr-dim *{box-sizing:border-box}
 .iba-hr-win{width:min(760px,100%);max-height:calc(100vh - 40px);overflow:auto;background:rgba(32,38,44,.97);border:1px solid rgba(255,255,255,.12);border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.45);padding:20px 22px;color:#E9EEF1;font:14px/1.45 Inter,"Segoe UI",Arial,sans-serif;animation:ibaHrIn .2s ease-out}
 .iba-hr-win.wide{width:min(1180px,100%);height:min(720px,calc(100vh - 40px));display:flex;flex-direction:column;overflow:hidden}
@@ -960,7 +988,7 @@ function fixMenu() {
   style();
   if (!g) {
     g = document.createElement('li');
-    g.className = 'iba-nav-group';
+    g.className = 'iba-nav-group' + (window.__ibaNavKey === 'hr-home' ? ' is-open' : '');
     g.setAttribute('data-iba-hr-group', '');
     g.innerHTML = '<button class="iba-nav-btn" data-iba-group-toggle data-iba-sys="hr" type="button">HR</button><ul class="iba-nav-sub"></ul>';
     list.appendChild(g);

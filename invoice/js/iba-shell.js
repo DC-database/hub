@@ -1011,24 +1011,17 @@
     switch (key) {
       case "hr-home": {
         const access = window.ibaPageAccess;
-        const actions = [
-          ["hr-list", "HR requests", "data-iba-hrlist"],
-          ["hr-schedule", "Schedule", "data-iba-hrsched"],
-          ["hr-new", "New transfer request", "data-iba-hrreq"]
-        ].filter(([id]) => access?.can(id) === true);
-        if (!actions.length) return;
+        if (!["hr-list", "hr-schedule", "hr-new"].some(id => access?.can(id) === true)) return;
         if (typeof showViewFn === "function") showViewFn("workdesk");
         document.querySelectorAll("#workdesk-view .workdesk-section").forEach(section => section.classList.add("hidden"));
         const home = hrHome || document.createElement("section");
         home.id = "iba-hr-home";
         home.className = "workdesk-section";
         if (!home.querySelector("[data-iba-hr-preview]")) {
-          home.innerHTML = '<div class="iba-hr-home-grid"><nav aria-label="HR"></nav>' +
-            '<div data-iba-hr-preview aria-label="HR preview"></div></div>';
+          home.innerHTML = '<div data-iba-hr-preview aria-label="HR workspace">' +
+            '<p class="iba-hr-home-empty">Choose an HR page from the sidebar.</p></div>';
         }
-        home.querySelector("nav").innerHTML = actions.map(([, label, attr]) =>
-          '<button type="button" class="btn" ' + attr + '>' + label + '</button>'
-        ).join("");
+        document.querySelector('#iba-app-shell [data-iba-hr-group]')?.classList.add("is-open");
         const content = $("workdesk-content-area");
         if (content && home.parentElement !== content) content.appendChild(home);
         setTitle("HR", "Home");
