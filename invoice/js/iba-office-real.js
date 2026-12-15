@@ -6107,6 +6107,8 @@ function takeSeat(ap, a) {
     const named = new Set((G?.people || []).filter((p) => p !== ap).flatMap((p) => [p.name, first(p.name)]));
     const best = free.find(s => whoOf(s) && mine(whoOf(s))) ||
       rooms.map(room => free.find(s => s.room === room && !whoOf(s) && !s.s.extra)).find(Boolean) || // p542 (martin): desk chairs before Build visitor chairs
+      // p556 (martin: "E.Ali sits in the white chair, he has a manager chair"): a desk labelled with a job ('COO', 'Accounts 1') comes before any Build visitor chair
+      rooms.map(room => free.find(s => s.room === room && whoOf(s) && !s.s.extra && !named.has(whoOf(s)) && !named.has(first(whoOf(s))))).find(Boolean) ||
       rooms.map(room => free.find(s => s.room === room && !whoOf(s))).find(Boolean) ||
       rooms.map(room => free.find(s => s.room === room && !named.has(whoOf(s)) && !named.has(first(whoOf(s))))).find(Boolean);
     if (!best) return false; best.by = ap; a.seat = best; a.p.pose = a.p.cute ? 'type' : best.s.pose || 'type'; seat(a.p, best.s.xf); return true; }

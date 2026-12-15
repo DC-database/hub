@@ -1,3 +1,8 @@
+18.0.0 patch 556 - 15-Dec-2026
+1. AI Office seats: a manager or job desk (COO, Accounts 1 ...) now comes before a visitor chair added in Build, so people sit in their own desk chair, not the white chair in front of it.
+IRIS note: HR manpower transfers (seat line).
+Files: index.html, js/iba-office-real.js, js/iba-office-boot.js, PATCH.txt.
+
 18.0.0 patch 555 - 15-Dec-2026
 1. AI Office full screen (square button): a "☰ Menu" button now sits next to the search box to bring every menu back, and Esc does the same (before, only the search box was left and there was no way back).
 IRIS note: AI Office bubbles, Back to desk, HR background.
