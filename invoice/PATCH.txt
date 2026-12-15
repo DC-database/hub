@@ -1,3 +1,7 @@
+18.0.0 patch 569 - 15-Dec-2026
+1. HR Employees has a Sync schedule action to republish recent transfers for the selected employee without resetting their PIN. The employee portal updates from their private schedule copy as changes arrive and shows transfers ended today in history. Super Admins can explicitly show their own test transfers in the selected employee’s mobile Schedule. They’re labelled TEST, excluded from the official pass, and removed from the employee copy when the test is deleted.
+Files: index.html, js/iba-hr.js, js/iba-hr-emp.js, PATCH.txt, ../manpower/index.html.
+
 18.0.0 patch 568 - 15-Dec-2026
 1. IBA Manpower employee app has its own icon (teal people on navy, orange line) instead of the IBA invoice icon (martin). Already installed? Remove it and install again to see the new icon.
 IRIS note: HR manpower transfers.

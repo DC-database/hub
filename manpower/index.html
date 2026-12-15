@@ -186,7 +186,7 @@ function lastDay(j) { return j.ended && j.ended.day ? j.ended.day : j.b; }
 function cls(j) { // t active, o last day today/tomorrow, n next, w waiting approval, g done, r ended early
   var t = today();
   if (waiting(j)) return 'w';
-  if (j.ended && j.ended.day && j.ended.day < t) return 'r';
+  if (j.ended && j.ended.day && j.ended.day <= t) return 'r';
   if (lastDay(j) < t) return 'g';
   if (j.a > t) return 'n';
   return lastDay(j) <= tomorrow() ? 'o' : 't';
@@ -223,10 +223,10 @@ function vSignIn() {
     '<p class="cap">Lost your PIN? Ask HR for a new one. You see only your own pass and schedule.</p>' + installHtml() + '</div></div>';
 }
 function nowJob() {
-  var t = today(), list = jobs().filter(function (j) { return !waiting(j) && j.a <= t && lastDay(j) >= t; });
+  var t = today(), list = jobs().filter(function (j) { return !j.test && !waiting(j) && cls(j) !== 'r' && j.a <= t && lastDay(j) >= t; });
   return list[list.length - 1] || null;
 }
-function nextJob() { var t = today(); return jobs().filter(function (j) { return j.a > t; })[0] || null; }
+function nextJob() { var t = today(); return jobs().filter(function (j) { return !j.test && j.a > t; })[0] || null; }
 function vPass() {
   var p = (st.data && st.data.profile) || {}, j = nowJob(), nx = nextJob(), t = today();
   var band;
@@ -276,13 +276,13 @@ function vSched() {
   var row = function (j) {
     var c = cls(j), moved = j.oa && j.ob && (j.oa !== j.a || j.ob !== j.b);
     var tag = c === 'w' ? 'Waiting approval' : c === 'n' ? 'Next' : c === 'r' ? 'Ended early' : c === 'g' ? 'Done' : c === 'o' ? 'Ending' : 'Now';
-    return '<div class="ac job"><i class="dot ' + c + '"></i><div><b>' + esc(siteTxt(j) || '—') + '<span class="tag">' + tag + '</span></b><small>' + esc(day(j.a)) + ' to ' + esc(day(lastDay(j))) + (j.task ? ' · ' + esc(j.task) : '') + '</small>' +
+    return '<div class="ac job"><i class="dot ' + c + '"></i><div><b>' + esc(siteTxt(j) || '—') + '<span class="tag">' + (j.test ? 'TEST · ' : '') + tag + '</span></b><small>' + esc(day(j.a)) + ' to ' + esc(day(lastDay(j))) + (j.task ? ' · ' + esc(j.task) : '') + '</small>' +
       (moved ? '<small class="was">Was ' + esc(day(j.oa)) + ' to ' + esc(day(j.ob)) + '</small>' : '') +
       (j.ended && j.ended.reason ? '<small class="why">Ended early: ' + esc(j.ended.reason) + '</small>' : '') + '</div></div>';
   };
   var now = list.filter(function (j) { return !waiting(j) && j.a <= t && lastDay(j) >= t; });
   var next = list.filter(function (j) { return j.a > t || (waiting(j) && lastDay(j) >= t); });
-  var done = list.filter(function (j) { return lastDay(j) < t; }).reverse().slice(0, 6);
+  var done = list.filter(function (j) { return cls(j) === 'r' || lastDay(j) < t; }).reverse().slice(0, 6);
   var monName = new Date(Y, M - 1, 1).toLocaleString('en-GB', { month: 'long' }) + ' ' + Y;
   return top('My schedule') + '<div class="body"><div class="view"><div class="mon"><button type="button" data-mon="-1" aria-label="Previous month">‹</button><b>' + esc(monName) + '</b><button type="button" data-mon="1" aria-label="Next month">›</button></div>' +
     '<div class="ac"><div class="cal">' + cells + '</div><div class="leg"><span><i style="background:#5CD3E3"></i>Working</span><span><i style="background:#F7A531"></i>Last day</span><span><i style="border:2px solid #1FA3B5"></i>Next</span><span><i style="background:#DCE3E8"></i>Done</span><span><i style="background:#F6D3CF"></i>Ended early</span></div></div>' +
@@ -306,14 +306,26 @@ window.addEventListener('resize', function () { applyZoom(); });
 if (window.visualViewport) window.visualViewport.addEventListener('resize', applyZoom);
 
 // ---------------------------------------------------------------- data
+var scheduleRef = null;
+function stopSchedule() {
+  if (scheduleRef) scheduleRef.off('value');
+  scheduleRef = null;
+}
 function load() {
-  st.data = null; paint();
-  return db.ref('hr_me/' + st.key).once('value').then(function (s) {
-    st.data = s.val() || { profile: { code: st.key }, jobs: {} };
-    if (!st.data.profile) st.data.profile = { code: st.key };
+  stopSchedule();
+  var code = st.key, user = auth.currentUser;
+  if (!code || !user) return;
+  var ref = db.ref('hr_me/' + code);
+  scheduleRef = ref;
+  ref.on('value', function (s) {
+    if (scheduleRef !== ref || auth.currentUser?.uid !== user.uid) return;
+    st.data = s.val() || { profile: { code: code }, jobs: {} };
+    if (!st.data.profile) st.data.profile = { code: code };
     paint();
-  }).catch(function (e) {
-    console.warn(e);
+  }, function (error) {
+    if (scheduleRef !== ref) return;
+    stopSchedule();
+    console.warn(error);
     st.data = null; st.err = 'Could not open your page. Sign in again, or ask HR for a new PIN.';
     auth.signOut();
   });
@@ -355,7 +367,7 @@ root.addEventListener('click', function (e) {
 });
 auth.onAuthStateChanged(function (u) {
   if (u) { if (st.busy) return; st.key = localStorage.getItem(KEY_STORE) || ''; if (!st.key) { auth.signOut(); return; } if (!st.data) load(); }
-  else { st.data = null; paint(); }
+  else { stopSchedule(); st.data = null; paint(); }
 });
 })();
 </script>

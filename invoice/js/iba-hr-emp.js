@@ -54,14 +54,11 @@ async function givePin(e) {
     throw err;
   } finally { try { await app.delete(); } catch (_) {} }
   // the employee's current jobs, so his page is not empty on day one
-  try { await copyJobs(e.code); } catch (_) {}
+  try { await H().republishEmployeeSchedule(e.code); } catch (error) {
+    X().toast('PIN created. Use Sync schedule to retry publishing transfers.');
+    console.warn('[hr] initial schedule sync', error);
+  }
   return pin;
-}
-async function copyJobs(code) {
-  const db = X().hdb(), s = await db.ref('hr_requests').orderByChild('endDay').startAt(new Date(Date.now() - 62 * 864e5).toISOString().slice(0, 10)).once('value');
-  const want = norm(code); const tasks = [];
-  s.forEach((c) => { const x = c.val() || {}; if (Object.values(x.employees || {}).some((y) => norm(y && y.code) === want)) tasks.push(H().syncMe(c.key, x)); });
-  await Promise.all(tasks);
 }
 
 async function load(force) {
@@ -167,7 +164,7 @@ function editHtml() {
       ${fld('group', 'Group / foreman')}${fld('phone', 'Mobile (WhatsApp)', 'inputmode="tel" placeholder="974..."')}${fld('email', 'Email', 'type="email"')}</div>
     ${pin}
     <div class="iba-hr-err" data-eerr>${esc(st.err)}</div>
-    <div class="iba-hr-ft">${!isNew ? `<button type="button" class="iba-hr-btn rej" data-erm>Remove</button><button type="button" class="iba-hr-btn or" data-epin>${lg ? 'Reset PIN' : 'Give PIN'}</button>` : ''}<span style="flex:1"></span><button type="button" class="iba-hr-btn ghost" data-eclose>Cancel</button><button type="button" class="iba-hr-btn ok" data-esave>Save</button></div></section>`;
+    <div class="iba-hr-ft">${!isNew ? `<button type="button" class="iba-hr-btn rej" data-erm>Remove</button><button type="button" class="iba-hr-btn" data-esync title="Republish recent transfers for this employee">Sync schedule</button><button type="button" class="iba-hr-btn or" data-epin>${lg ? 'Reset PIN' : 'Give PIN'}</button>` : ''}<span style="flex:1"></span><button type="button" class="iba-hr-btn ghost" data-eclose>Cancel</button><button type="button" class="iba-hr-btn ok" data-esave>Save</button></div></section>`;
 }
 function impHtml() {
   const p = st.imp; if (!p) return '';
@@ -222,6 +219,16 @@ async function onClick(ev) {
   if (b.hasAttribute('data-erm')) {
     if (!confirm('Remove ' + (st.sel.name || st.sel.code) + ' from the employee list? Old requests keep the name.')) return;
     try { await removeOne(st.sel); st.list = st.list.filter((x) => key(x.code) !== key(st.sel.code)); st.sel = null; X().toast('Removed from the list'); paint(); } catch (e) { err(e.message || String(e)); }
+    return;
+  }
+  if (b.hasAttribute('data-esync')) {
+    if (st.busy || !st.sel || st.sel.isNew) return;
+    st.busy = true; b.disabled = true; err('');
+    try {
+      const count = await H().republishEmployeeSchedule(st.sel.code);
+      X().toast(count ? 'Employee schedule synced · ' + count + ' transfer(s)' : 'No recent non-test transfers found for this employee code.');
+    } catch (error) { err('Schedule sync failed: ' + (error.message || String(error))); }
+    finally { st.busy = false; b.disabled = false; }
     return;
   }
   if (b.hasAttribute('data-epin')) {

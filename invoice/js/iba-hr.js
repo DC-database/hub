@@ -168,6 +168,38 @@ async function syncMe(key, x) {
     if (Object.keys(up).length) await hdb().ref().update(up);
   } catch (err) { console.warn('[hr] employee copy', err); }
 }
+async function publishTestSchedule(requestKey, employeeKey) {
+  if (!isSuper()) throw new Error('Only the Super Admin can publish a test preview.');
+  const db = hdb();
+  const request = (await db.ref(ROOT + '/' + requestKey).once('value')).val();
+  if (!request?.test || request.status === 'Rejected' || norm(request.createdBy) !== norm(myName())) {
+    throw new Error('Choose one of your own test transfers.');
+  }
+  const code = String(request.employees?.[employeeKey]?.code || '').trim();
+  if (!code) throw new Error('This employee has no code on the transfer.');
+  await db.ref(ME + '/' + empKey(code) + '/jobs/' + requestKey).set({
+    ...meJob(request, employeeKey), test: true
+  });
+}
+async function republishEmployeeSchedule(code) {
+  if (!canEmp()) throw new Error('Only someone with Employees access can sync a schedule.');
+  const employeeCode = String(code || '').trim();
+  if (!employeeCode) throw new Error('Choose an employee first.');
+  const snapshot = await hdb().ref(ROOT).orderByChild('endDay').startAt(ymd(new Date(Date.now() - 62 * 864e5))).once('value');
+  const updates = {};
+  let count = 0;
+  snapshot.forEach((child) => {
+    const request = child.val();
+    if (!request || request.test) return;
+    const employee = Object.keys(request.employees || {}).find((k) => norm(request.employees[k]?.code) === norm(employeeCode));
+    if (!employee) return;
+    const job = request.deleted || request.status === 'Rejected' ? null : meJob(request, employee);
+    updates[ME + '/' + empKey(employeeCode) + '/jobs/' + child.key] = job;
+    if (job) count++;
+  });
+  if (Object.keys(updates).length) await hdb().ref().update(updates);
+  return count;
+}
 async function changeDates(key, k, o) {
   if (!canEnter()) throw new Error('Only HR can change dates.');
   const ref = hdb().ref(ROOT + '/' + key), cur = (await ref.once('value')).val();
@@ -395,9 +427,18 @@ async function remove(entry) {
   const ref = hdb().ref(ROOT + '/' + entry.key);
   const cur = (await ref.once('value')).val();
   if (cur && !cur.test && (cur.signs && Object.keys(cur.signs).length)) throw new Error('Already signed. It can no longer be deleted.');
-  await ref.remove();
+  if (cur?.test) {
+    const updates = { [ROOT + '/' + entry.key]: null };
+    Object.values(cur.employees || {}).forEach((employee) => {
+      const code = String(employee?.code || '').trim();
+      if (code) updates[ME + '/' + empKey(code) + '/jobs/' + entry.key] = null;
+    });
+    await hdb().ref().update(updates);
+  } else {
+    await ref.remove();
+    if (cur) syncMe(entry.key, Object.assign({}, cur, { deleted: true }));
+  }
   bump();
-  if (cur) syncMe(entry.key, Object.assign({}, cur, { deleted: true }));
 }
 
 // ---------------------------------------------------------------- print (A4 landscape, the IBA report header)
@@ -974,6 +1015,7 @@ function sideHtml() {
   const emps = empList(x);
   // p559: HR changes dates / ends a job early once the transfer is Active
   const canChg = canEnter() && x.status === 'Active';
+  const canPreviewTest = isSuper() && x.test && x.status !== 'Rejected' && norm(x.createdBy) === norm(myName());
   const ce = canChg && ui.chg && ui.chg.key === x.key ? (x.employees || {})[ui.chg.k] : null;
   const chgForm = !ce ? '' : ui.chg.end
     ? `<div class="iba-hr-chg"><b class="w">End early · ${esc(ce.name || ce.code || '')}</b><label class="iba-hr-f">Last day worked<input type="date" data-cb value="${esc(ymd(new Date()))}"></label><span></span><label class="iba-hr-f w">Reason<input data-cr placeholder="e.g. needed back at site 214"></label><div class="w" style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="iba-hr-btn ghost" data-chgx>Cancel</button><button type="button" class="iba-hr-btn rej" data-chgok="${esc(x.key)}">End early</button></div></div>`
@@ -990,7 +1032,7 @@ function sideHtml() {
       <div><small>Made by · on</small><b>${esc(x.createdBy || '—')} · ${esc(day(x.createdAt))}</b></div>
     </div>
     <table class="iba-hr-emps">${Object.keys(x.employees || {}).map((k) => { const e = x.employees[k] || {}, a = e.startDay || x.startDay, b = e.endDay || x.endDay;
-      return `<tr><td>${esc(e.code)}</td><td>${esc(e.name)}<br><span class="iba-hr-hint">${esc(e.designation)}</span></td><td>${esc(e.task || x.task || '')}<span class="iba-hr-hint" style="display:block">${esc(day(a))} to ${esc(day(b))}</span>${e.ended ? `<span class="was">Ended early: ${esc(e.ended.reason || '')}</span>` : e.origEnd && e.origEnd !== b ? `<span class="was">Was ${esc(day(e.origStart || a))} to ${esc(day(e.origEnd))}</span>` : ''}</td>${canChg ? `<td class="ch">${e.ended ? '' : `<button type="button" class="iba-hr-btn" data-chg="${esc(k)}">Dates</button><button type="button" class="iba-hr-btn rej" data-endearly="${esc(k)}">End early</button>`}</td>` : ''}</tr>`; }).join('')}</table>
+      return `<tr><td>${esc(e.code)}</td><td>${esc(e.name)}<br><span class="iba-hr-hint">${esc(e.designation)}</span></td><td>${esc(e.task || x.task || '')}<span class="iba-hr-hint" style="display:block">${esc(day(a))} to ${esc(day(b))}</span>${e.ended ? `<span class="was">Ended early: ${esc(e.ended.reason || '')}</span>` : e.origEnd && e.origEnd !== b ? `<span class="was">Was ${esc(day(e.origStart || a))} to ${esc(day(e.origEnd))}</span>` : ''}</td>${canChg || canPreviewTest ? `<td class="ch">${canPreviewTest && e.code ? `<button type="button" class="iba-hr-btn" data-test-preview="${esc(k)}" data-test-request="${esc(x.key)}">Show test on mobile</button>` : ''}${!canChg || e.ended ? '' : `<button type="button" class="iba-hr-btn" data-chg="${esc(k)}">Dates</button><button type="button" class="iba-hr-btn rej" data-endearly="${esc(k)}">End early</button>`}</td>` : ''}</tr>`; }).join('')}</table>
     ${chgForm}
     ${x.comments ? `<div class="iba-hr-note">${esc(x.comments)}</div>` : ''}
     ${STEPS.filter((s) => signs[s.k]).map((s) => `<div class="iba-hr-hint">${esc(s.label)}: ${signs[s.k].how === 'screen' ? 'approved ' + esc(day(signs[s.k].at)) + ' · ' + esc(signs[s.k].esn || '') : 'signed on paper (ticked by ' + esc(signs[s.k].tickedBy || 'HR') + ' ' + esc(day(signs[s.k].at)) + ')'}</div>`).join('')}
@@ -1160,6 +1202,16 @@ async function onListClick(ev) {
   if (d.bar) { ui.sel = d.bar; ui.filter = 'all'; return openList(); }
   if (d.open) { ui.sel = d.open; return paintList(); }
   if (d.filter) { ui.filter = d.filter; ui.sel = null; return paintList(); }
+  if (d.testPreview) {
+    const request = find(d.testRequest);
+    const employee = request?.employees?.[d.testPreview];
+    if (!employee || !confirm('Show this test transfer in the mobile Schedule for ' + (employee.name || employee.code) + '?')) return;
+    t.disabled = true;
+    try { await publishTestSchedule(request.key, d.testPreview); toast('Test published to the selected employee’s Schedule.'); }
+    catch (error) { err(error.message || 'Could not publish the test.'); }
+    finally { t.disabled = false; }
+    return;
+  }
   if (d.print) return printForm(find(d.print));
   if (d.copy) { const x = find(d.copy); if (x) openEntry(x); return; }
   const x = find(d.ok || d.rej || d.paper || d.close || d.del || '');
@@ -1275,7 +1327,7 @@ function boot() {
   })(0);
 }
 
-window.ibaHr = { VERSION, CFG, STEPS, ready, loadAll, changeDates, schedCls, syncMe, empKey, canEmp,
+window.ibaHr = { VERSION, CFG, STEPS, ready, loadAll, changeDates, schedCls, syncMe, republishEmployeeSchedule, empKey, canEmp,
   _x: { hdb, openWin, closeWin, toast, esc, myName, sites, day, norm: (v) => norm(v), dropEmployees: () => { empCache = null; try { localStorage.removeItem(EMP_STORE); } catch (_) {} } }, canEnter, canList, canSchedule, isHrStaff, loadQueue, loadMine, create, sign, reject, closeRejected, remove,
   openEntry, openList, openSchedule, closePreview, printForm, formHtml, refreshCount, statusLine, stepOf, day, daysBetween,
   count: () => counts.wait + counts.hr, counts: () => ({ wait: counts.wait, hr: counts.hr }) };
