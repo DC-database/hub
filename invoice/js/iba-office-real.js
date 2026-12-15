@@ -6083,9 +6083,10 @@ function takeSeat(ap, a) {
   if (LOFT) { // p276: the loft has its own plan: the first free chair of the person's loft room
     const rid = loftRoomOf(ap);
     if (rid === 'hr') {
-      const manager = /\b(manager|head)\b/i.test(String(ap.pos || ''));
+      const position = String(ap.pos || '');
+      const seniorHr = /\b(manager|head)\b|\b(?:hr|human resources?)\s+specialist\b/i.test(position);
       const desk = SEATP.find(entry => !entry.by && entry.room === rid &&
-        (manager ? entry.s.who === 'HR Manager' : /^HR [1-3]$/.test(entry.s.who || '')));
+        (seniorHr ? entry.s.who === 'HR Manager' : /^HR [1-3]$/.test(entry.s.who || '')));
       if (!desk) return false;
       desk.by = ap;
       a.seat = desk;

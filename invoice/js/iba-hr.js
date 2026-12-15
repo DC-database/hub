@@ -400,7 +400,16 @@ const CSS = `
 #iba-hr-home #iba-hr-dim{position:static;display:block;z-index:auto;padding:0;background:none}
 #iba-hr-home #iba-hr-dim[hidden]{display:none}
 #iba-hr-home #iba-hr-dim>.iba-hr-win{width:min(760px,100%);height:auto;max-height:min(760px,70vh);margin-inline:auto}
-#iba-hr-home #iba-hr-dim>.iba-hr-win.wide{width:min(1180px,100%);height:auto;max-height:min(760px,70vh)}
+#iba-hr-home #iba-hr-dim>.iba-hr-entry{width:min(1120px,100%)}
+#iba-hr-home #iba-hr-dim>.iba-hr-win.iba-hr-entry{width:min(1120px,100%);container-type:inline-size}
+.iba-hr-entry-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+.iba-hr-entry-grid>section{min-width:0}
+.iba-hr-entry-grid h3{margin:0 0 8px;font-size:14px}
+.iba-hr-entry-grid .iba-hr-grid{gap:8px;margin-bottom:8px}
+.iba-hr-entry-grid .iba-hr-hand{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.3fr) auto}
+@container (max-width:710px){.iba-hr-entry-grid{grid-template-columns:minmax(0,1fr);gap:12px}}
+@container (max-width:430px){.iba-hr-entry-grid .iba-hr-grid.g3,.iba-hr-entry-grid .iba-hr-hand{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.iba-hr-win.wide{width:min(1180px,100%);height:auto;max-height:min(760px,70vh)}
 @media(max-width:740px){#iba-hr-home .iba-hr-home-grid{grid-template-columns:minmax(0,1fr)}#iba-hr-home nav{flex-direction:row;flex-wrap:wrap}}
 #iba-hr-dim *{box-sizing:border-box}
 .iba-hr-win{width:min(760px,100%);max-height:calc(100vh - 40px);overflow:auto;background:rgba(32,38,44,.97);border:1px solid rgba(255,255,255,.12);border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.45);padding:20px 22px;color:#E9EEF1;font:14px/1.45 Inter,"Segoe UI",Arial,sans-serif;animation:ibaHrIn .2s ease-out}
@@ -522,7 +531,7 @@ function closeOtherForms(keep) {
   try { const ig = document.getElementById('iba-ig-host'); if (ig && getComputedStyle(ig).display !== 'none') window.ibaInvGuide?.close?.(); } catch (_) {}
   ['iba-dir-dim', 'iba-hr-dim'].forEach((id) => { if (id === keep) return; const d = document.getElementById(id); if (d && !d.hidden) { d.hidden = true; d.innerHTML = ''; } });
 }
-function openWin(html, wide) {
+function openWin(html, wide, variant = '') {
   style();
   closeOtherForms('iba-hr-dim');
   if (!dim) {
@@ -534,7 +543,7 @@ function openWin(html, wide) {
     document.querySelector('#iba-hr-home:not(.hidden) [data-iba-hr-preview]');
   const host = preview || document.body;
   if (dim.parentElement !== host) host.appendChild(dim);
-  dim.innerHTML = '<div class="iba-hr-win' + (wide ? ' wide' : '') +
+  dim.innerHTML = '<div class="iba-hr-win' + (wide ? ' wide' : '') + (variant ? ' ' + variant : '') +
     (preview ? '">' : '" role="dialog" aria-modal="true">') + html + '</div>';
   dim.hidden = false;
   const x = dim.querySelector('.iba-hr-x'); if (x) x.onclick = closeWin;
@@ -562,20 +571,11 @@ async function openEntry(prefill) {
   const today = new Date(), iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const w = openWin(`
     <div class="iba-hr-hd"><h2>New manpower transfer request</h2><span class="iba-hr-pill">HR</span><button type="button" class="iba-hr-x" aria-label="Close">×</button></div>
+    <div class="iba-hr-entry-grid">
+    <section aria-label="Transfer details"><h3>Transfer details</h3>
     <div class="iba-hr-grid">
       <label class="iba-hr-f">Present site (they leave)<select data-f="from"><option value="">Loading sites…</option></select></label>
       <label class="iba-hr-f">Transfer to site<select data-f="to"><option value="">Loading sites…</option></select></label>
-    </div>
-    <div class="iba-hr-f" style="margin-bottom:12px">Task for the next employee you add (pick an earlier one or type)
-      <span style="display:flex;gap:8px"><input data-task list="iba-hr-tasklist" autocomplete="off" value="${esc((picked[0] && picked[0].task) || '')}"><button type="button" class="iba-hr-btn t" data-allsame>Use for all</button></span>
-      <datalist id="iba-hr-tasklist">${recentTasks().map((t) => `<option value="${esc(t)}">`).join('')}</datalist>
-    </div>
-    <div class="iba-hr-f" style="margin-bottom:12px">Employees (each with his own task)
-      <div data-chips></div>
-      <input data-q autocomplete="off" placeholder="Type a name, code or designation">
-      <div class="iba-hr-pick" data-pick hidden></div>
-      <div class="iba-hr-hand"><input data-h="code" placeholder="Code"><input data-h="name" placeholder="Name"><input data-h="designation" placeholder="Designation"><button type="button" class="iba-hr-btn t" data-hand>Add</button></div>
-      <span class="iba-hr-hint" data-emp-hint>Not in the list yet? Type the code, name and designation and press Add.</span>
     </div>
     <div class="iba-hr-grid g3">
       <label class="iba-hr-f">Transfer start<input data-f="start" type="date" value="${esc(p.startDay || iso(today))}"></label>
@@ -588,13 +588,28 @@ async function openEntry(prefill) {
       <label class="iba-hr-f">Present direct manpower at site<input data-f="pm" type="number" min="0" value="${esc(p.presentManpower || 0)}"></label>
     </div>
     <div class="iba-hr-grid g3">${STEPS.map((s) => `<label class="iba-hr-f">${esc(s.label)}<select data-sign="${s.k}"><option value="">Loading…</option></select></label>`).join('')}</div>
+    </section>
+    <section aria-label="Employees and tasks"><h3>Employees and tasks</h3>
+    <div class="iba-hr-f" style="margin-bottom:12px">Task for the next employee you add (pick an earlier one or type)
+      <span style="display:flex;gap:8px"><input data-task list="iba-hr-tasklist" autocomplete="off" value="${esc((picked[0] && picked[0].task) || '')}"><button type="button" class="iba-hr-btn t" data-allsame>Use for all</button></span>
+      <datalist id="iba-hr-tasklist">${recentTasks().map((t) => `<option value="${esc(t)}">`).join('')}</datalist>
+    </div>
+    <div class="iba-hr-f" style="margin-bottom:12px">Employees (each with his own task)
+      <div data-chips></div>
+      <input data-q autocomplete="off" placeholder="Type a name, code or designation">
+      <div class="iba-hr-pick" data-pick hidden></div>
+      <div class="iba-hr-hand"><input data-h="code" placeholder="Code"><input data-h="name" placeholder="Name"><input data-h="designation" placeholder="Designation"><button type="button" class="iba-hr-btn t" data-hand>Add</button></div>
+      <span class="iba-hr-hint" data-emp-hint>Not in the list yet? Type the code, name and designation and press Add.</span>
+    </div>
     <div class="iba-hr-f" style="margin-bottom:12px">Remind the employee and HR the day before completion by
       <div class="iba-hr-seg" data-via>${[['email', 'Email'], ['whatsapp', 'WhatsApp'], ['both', 'Both']].map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${(p.notify && p.notify.via || 'email') === k}">${l}</button>`).join('')}</div>
       <span class="iba-hr-hint">Reminders start in the next update. Email goes by itself; WhatsApp is one tap by HR.</span>
     </div>
     <label class="iba-hr-f">Comments (optional)<textarea data-f="cm" rows="2">${esc(p.comments || '')}</textarea></label>
+    </section>
+    </div>
     <div class="iba-hr-err" data-err></div>
-    <div class="iba-hr-ft"><span class="iba-hr-hint" data-tot></span><button type="button" class="iba-hr-btn ghost" data-cancel>Cancel</button><button type="button" class="iba-hr-btn ok" data-send>Send to COO</button></div>`);
+    <div class="iba-hr-ft"><span class="iba-hr-hint" data-tot></span><button type="button" class="iba-hr-btn ghost" data-cancel>Cancel</button><button type="button" class="iba-hr-btn ok" data-send>Send to COO</button></div>`, false, 'iba-hr-entry');
   const f = (k) => w.querySelector('[data-f="' + k + '"]');
   const err = w.querySelector('[data-err]');
   w.querySelector('[data-cancel]').onclick = closeWin;

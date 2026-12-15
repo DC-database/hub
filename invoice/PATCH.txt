@@ -1,3 +1,9 @@
+18.0.0 patch 548 - 15-Dec-2026
+1. AI Office New Delivery shows Transfer, Restock, Return and Usage tabs above the form. A selected tab opens its own form type.
+2. HR Transfer uses a wider, two-column layout in AI Office and the main system. On narrow panes the columns stack.
+3. HR Specialist and Human Resources Specialist positions use the senior HR desk.
+Files: index.html, js/iba-office-hud.js, js/iba-office-boot.js, js/iba-1705-invguide.js, js/iba-hr.js, js/iba-office-real.js, PATCH.txt.
+
 18.0.0 patch 547 - 15-Dec-2026
 1. AI Office green +: form previews keep a width suited to each form and grow only as tall as their contents. Taller forms scroll inside the right pane.
 2. The main system opens HR Requests, Schedule and New Transfer in the HR preview pane beside the HR actions.

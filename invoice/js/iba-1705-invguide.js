@@ -743,9 +743,9 @@
         }
     }
     const ORIG = window.openTransferModal;
-    async function openGuided(type) {
+    async function openGuided(type, options) {
         type = type || 'Transfer';
-        const kept = (CFG[type] && type !== 'Register' && !(S.skip > Date.now())) ? loadMin() : null;
+        const kept = (options?.restoreDraft !== false && CFG[type] && type !== 'Register' && !(S.skip > Date.now())) ? loadMin() : null;
         if (kept) type = kept.type;
         if (!CFG[type] || type === 'Register' || S.skip > Date.now() || typeof ORIG !== 'function') {
             const out = await ORIG.apply(this, arguments);

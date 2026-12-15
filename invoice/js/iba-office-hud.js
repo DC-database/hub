@@ -529,9 +529,9 @@ function deliveryOk() {
   if (d === true || d === false) return d;
   return !!navBtn('[data-iba-nav="inv-active-job"]'); // no rule yet: whoever has Inventory in the side menu
 }
-async function deliveryOpen(type) {
+async function deliveryOpen(type, options) {
   safe(() => setPanel('')); jobFormUp('del');
-  try { await window.ibaOpenShellPage('inv-active-job'); await window.openTransferModal(type || 'Transfer'); } catch (e) { console.warn('[office] new delivery', e); }
+  try { await window.ibaOpenShellPage('inv-active-job'); await window.openTransferModal(type || 'Transfer', options); } catch (e) { console.warn('[office] new delivery', e); }
 }
 let jobUp = 0;
 function jobFormUp(kind) {
@@ -597,9 +597,11 @@ const AW_CSS = `
 #iba-addwin .aw-it.on{background:rgba(63,184,200,.16);border-color:rgba(63,184,200,.6)}
 #iba-addwin .aw-it>i{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font-size:14px;background:rgba(0,0,0,.28);color:#3FB8C8;flex:none}
 #iba-addwin .aw-it small{display:block;font-weight:400;font-size:11.5px;color:#9FB3C2;-webkit-text-fill-color:#9FB3C2}
-#iba-addwin .aw-subs{display:flex;flex-wrap:wrap;gap:5px;margin:-2px 0 8px 52px}
-#iba-addwin .aw-subs button{height:28px;padding:0 10px;border-radius:99px;border:1px solid rgba(255,255,255,.14);background:none;color:#C9D6E2;-webkit-text-fill-color:#C9D6E2;font:600 12px Inter,sans-serif;cursor:pointer}
-#iba-addwin .aw-subs button.on{background:rgba(63,184,200,.16);border-color:rgba(63,184,200,.55);color:#3FB8C8;-webkit-text-fill-color:#3FB8C8}
+#iba-addwin .aw-delivery-tabs{position:absolute;top:12px;left:16px;right:16px;display:flex;justify-content:center;gap:6px;flex-wrap:wrap}
+#iba-addwin .aw-delivery-tabs[hidden]{display:none}
+#iba-addwin .aw-delivery-tabs button{padding:6px 12px;border-radius:8px;border:1px solid rgba(130,190,235,.25);background:#142d42;color:#EAF4F7;font:600 13px Inter,sans-serif;cursor:pointer}
+#iba-addwin .aw-delivery-tabs button[aria-current="true"]{border-color:#3FB8C8;background:#205465}
+#iba-addwin .aw-delivery-tabs button:disabled{cursor:wait;opacity:.7}
 #iba-addwin .aw-pane{position:relative;display:flex;align-items:center;justify-content:center;padding:18px;text-align:center;color:#9FB3C2}
 #iba-addwin .aw-pane b{display:block;color:#EAF4F7;-webkit-text-fill-color:#EAF4F7;font-size:16px;margin-bottom:4px}
 #iba-addwin .aw-pane i{font-size:30px;color:#3FB8C8;margin-bottom:10px;display:block}
@@ -610,6 +612,7 @@ body.iba-aw-dock #standard-job-modal.iba-ni-on{--aw-form-width:980px}
 body.iba-aw-dock #transfer-job-modal{--aw-form-width:1040px}
 body.iba-aw-dock #iba-dir-dim{--aw-form-width:660px}
 body.iba-aw-dock #iba-hr-dim{--aw-form-width:760px}
+body.iba-aw-dock #iba-hr-dim:has(.iba-hr-entry){--aw-form-width:1120px}
 html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) #standard-job-modal#standard-job-modal,
 html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) #transfer-job-modal#transfer-job-modal{position:fixed!important;inset:auto!important;left:var(--aw-x)!important;top:var(--aw-y)!important;width:var(--aw-w)!important;height:var(--aw-h)!important;padding:0!important;margin:0!important;background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;display:flex;align-items:flex-start!important;justify-content:center!important;z-index:2147480700!important;overflow:hidden!important}
 html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) #standard-job-modal#standard-job-modal.hidden,
@@ -620,7 +623,8 @@ html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) :is(#iba-dir-dim
 html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) :is(#iba-dir-dim,#iba-hr-dim) > :is(.iba-dir-win,.iba-hr-win){box-sizing:border-box!important;width:min(100%,var(--aw-form-width))!important;max-width:100%!important;min-height:0!important;height:auto!important;max-height:100%!important;margin:0!important;overflow:auto!important;border-radius:16px!important;border:0!important;box-shadow:none!important;background:transparent!important;background-image:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;animation:none!important}
 html body.iba-aw-dock:not(#iba-aw1):not(#iba-aw2):not(#iba-aw3) #iba-ig-host#iba-ig-host{--iba-ig-preview-height:var(--aw-h);--iba-ig-preview-scrim:transparent;--iba-ig-preview-padding:0px;--iba-ig-preview-align:flex-start;inset:auto!important;left:var(--aw-x)!important;top:var(--aw-y)!important;width:var(--aw-w)!important;height:var(--aw-h)!important;transform:translateZ(0)!important;z-index:2147480700!important}
 }`;
-let aw = null, awCur = '', awSub = 'Transfer', awTick = 0;
+const DELIVERY_TYPES = ['Transfer', 'Restock', 'Return', 'Usage'];
+let aw = null, awCur = '', awSub = 'Transfer', awTick = 0, awOpening = false;
 function addWinOk() { return !!document.body && innerWidth >= 900; }
 function awFormOpen() {
   const vis = (id) => { const e = document.getElementById(id); return !!(e && !e.hidden && !e.classList.contains('hidden') && getComputedStyle(e).display !== 'none'); };
@@ -638,24 +642,49 @@ function awPlace() {
   const r = aw.querySelector('.aw-pane').getBoundingClientRect(), b = document.body.style;
   const inset = 16;
   b.setProperty('--aw-x', (r.left + inset) + 'px');
-  b.setProperty('--aw-y', (r.top + inset) + 'px');
+  const tabs = aw.querySelector('.aw-delivery-tabs');
+  const top = tabs.hidden ? r.top + inset : tabs.getBoundingClientRect().bottom + 12;
+  b.setProperty('--aw-y', top + 'px');
   b.setProperty('--aw-w', Math.max(0, r.width - 2 * inset) + 'px');
-  b.setProperty('--aw-h', Math.max(0, r.height - 2 * inset) + 'px');
+  b.setProperty('--aw-h', Math.max(0, r.bottom - top - inset) + 'px');
 }
 function awPaint() {
   const items = addItems(); let g = '';
   aw.querySelector('.aw-list').innerHTML = items.map(([k, label, ic]) => {
     const grp = AW_GROUP[k] || ''; const head = grp !== g ? `<div class="aw-grp">${esc(grp)}</div>` : ''; g = grp;
-    const subs = k === 'del' && awCur === 'del' ? `<div class="aw-subs">${['Transfer', 'Restock', 'Return', 'Usage'].map((t) => `<button type="button" data-aw="del" data-sub="${t}" class="${t === awSub ? 'on' : ''}">${t}</button>`).join('')}</div>` : '';
-    return head + `<button type="button" class="aw-it${k === awCur ? ' on' : ''}" data-aw="${esc(k)}"><i class="fa-solid ${ic}" aria-hidden="true"></i><span>${esc(label.replace(' (Invoice Management)', ''))}<small>${esc(AW_SUB[k] || '')}</small></span></button>` + subs;
+    return head + `<button type="button" class="aw-it${k === awCur ? ' on' : ''}" data-aw="${esc(k)}"><i class="fa-solid ${ic}" aria-hidden="true"></i><span>${esc(label.replace(' (Invoice Management)', ''))}<small>${esc(AW_SUB[k] || '')}</small></span></button>`;
   }).join('');
+  const tabs = aw.querySelector('.aw-delivery-tabs');
+  tabs.hidden = awCur !== 'del';
+  aw.querySelector('.aw-placeholder').hidden = awCur === 'del';
+  tabs.querySelectorAll('button').forEach(button => {
+    button.disabled = awOpening;
+    button.setAttribute('aria-current', String(button.dataset.sub === awSub));
+  });
 }
-function awPick(k, sub) {
+async function awPick(k, sub) {
+  if (awOpening || (k === 'del' && awCur === 'del' && (!sub || sub === awSub) && awFormOpen())) return;
+  if (k === 'del' && awCur === 'del' && sub && awFormOpen()) {
+    const draft = window.ibaInvGuide?.state?.();
+    if (draft?.busy) return;
+    const hasEntries = draft?.rows?.length || draft?.cur || draft?.v?.from || (draft?.v?.to && draft.type !== 'Return');
+    if (hasEntries &&
+        !confirm('Switch delivery type and discard the current form?')) return;
+  }
   awCloseForm();
-  awCur = k; if (sub) awSub = sub;
+  awCur = k;
+  if (k === 'del') awSub = DELIVERY_TYPES.includes(sub) ? sub : 'Transfer';
+  awOpening = k === 'del';
   awPaint(); awPlace();
   document.body.classList.add('iba-aw-dock');
-  addOpen(k, k === 'del' ? awSub : sub);
+  if (k !== 'del') { addOpen(k, sub); return; }
+  try {
+    await deliveryOpen(awSub, { restoreDraft: false });
+  } finally {
+    awOpening = false;
+    if (aw) { awPaint(); awPlace(); }
+    else awCloseForm();
+  }
 }
 function closeAddWin() {
   if (!aw) return;
@@ -668,7 +697,7 @@ function openAddWin() {
   if (!document.getElementById('iba-aw-css')) { const st = document.createElement('style'); st.id = 'iba-aw-css'; st.textContent = AW_CSS; document.head.appendChild(st); }
   const items = addItems(); if (!items.length) return;
   aw = el('div', '', `<div class="aw-hd"><i class="p fa-solid fa-plus" aria-hidden="true"></i><div><h2>Add</h2><small>Pick a form on the left, fill it on the right</small></div><span class="aw-grip">Drag here to move · double-click to centre</span><button type="button" class="aw-x" aria-label="Close">×</button></div>
-<div class="aw-bd"><div class="aw-list"></div><div class="aw-pane"><div><i class="fa-solid fa-hand-pointer" aria-hidden="true"></i><b>Pick a form on the left</b>It opens here. Pick another one any time.</div></div></div>`);
+<div class="aw-bd"><div class="aw-list"></div><div class="aw-pane"><div class="aw-delivery-tabs" role="group" aria-label="Delivery type" hidden>${DELIVERY_TYPES.map(type => `<button type="button" data-aw="del" data-sub="${type}">${type}</button>`).join('')}</div><div class="aw-placeholder"><i class="fa-solid fa-hand-pointer" aria-hidden="true"></i><b>Pick a form on the left</b>It opens here. Pick another one any time.</div></div></div>`);
   aw.id = 'iba-addwin'; aw.setAttribute('role', 'dialog'); aw.setAttribute('aria-label', 'Add');
   document.body.appendChild(aw);
   awCur = ''; awPaint();
@@ -688,7 +717,7 @@ function openAddWin() {
     if (!aw) { clearInterval(awTick); return; }
     const off = root(); if (!off || off.hidden) { closeAddWin(); return; }
     awPlace();
-    if (awCur && !awFormOpen()) { awCur = ''; awPaint(); }
+    if (awCur && awCur !== 'del' && !awFormOpen()) { awCur = ''; awPaint(); }
   }, 500);
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && aw && !awFormOpen()) closeAddWin(); });
