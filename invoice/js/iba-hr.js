@@ -394,14 +394,34 @@ function printForm(x) {
 const CSS = `
 #iba-hr-dim{position:fixed;inset:0;z-index:2147481500;background:rgba(4,10,16,.55);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
 #iba-hr-dim[hidden]{display:none}
-#iba-hr-home{width:100%;min-width:0;box-sizing:border-box}
-#iba-hr-home .iba-hr-home-empty{margin:0 auto;padding:20px 24px;max-width:1360px;color:#D6E3EE;background:linear-gradient(160deg,rgba(20,44,68,.76),rgba(8,18,30,.84));border:1px solid rgba(160,200,228,.22);border-radius:16px}
-#iba-hr-home [data-iba-hr-preview]:has(#iba-hr-dim:not([hidden])) .iba-hr-home-empty{display:none}
-#iba-hr-home [data-iba-hr-preview]{min-width:0;container:hr-preview / inline-size}
-#iba-hr-home #iba-hr-dim{position:static;display:block;z-index:auto;padding:0;background:none}
-#iba-hr-home #iba-hr-dim[hidden]{display:none}
-#iba-hr-home #iba-hr-dim>.iba-hr-win{width:min(760px,100%);height:auto;max-height:min(760px,70vh);margin-inline:auto}
-#iba-hr-home #iba-hr-dim>.iba-hr-win.iba-hr-entry{width:min(1360px,100%);max-height:calc(100dvh - var(--iba-shell-header-h,64px) - 44px)}
+#iba-hr-home [data-iba-hr-preview]{container:hr-preview / inline-size}
+@layer iba-ui{
+  html body.iba-shell-on #workdesk-view .workdesk-main:has(#iba-hr-home:not(.hidden)){
+    box-sizing:border-box!important;padding:12px!important
+  }
+  html body.iba-shell-on #workdesk-view #workdesk-content-area:has(>#iba-hr-home:not(.hidden)),
+  html body.iba-shell-on #workdesk-view #iba-hr-home,
+  html body.iba-shell-on #workdesk-view #iba-hr-home [data-iba-hr-preview],
+  html body.iba-shell-on #workdesk-view #iba-hr-home #iba-hr-dim{
+    box-sizing:border-box!important;width:100%!important;height:100%!important;
+    min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;
+    margin:0!important;padding:0!important;background:none!important;border:0!important;
+    box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important
+  }
+  html body.iba-shell-on #workdesk-view #iba-hr-home #iba-hr-dim{position:static!important;inset:auto!important;z-index:auto!important;display:block!important}
+  html body.iba-shell-on #workdesk-view #iba-hr-home #iba-hr-dim[hidden]{display:none!important}
+  html body.iba-shell-on #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim>.iba-hr-win{
+    box-sizing:border-box!important;width:100%!important;height:100%!important;
+    min-height:0!important;max-width:none!important;max-height:none!important;margin:0!important;
+    display:flex!important;flex-direction:column!important;box-shadow:none!important;
+    filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important
+  }
+}
+#iba-hr-home .iba-hr-win>.iba-hr-hd{flex:none}
+#iba-hr-home .iba-hr-entry>.iba-hr-entry-grid{flex:1 0 auto}
+#iba-hr-home .iba-hr-entry>.iba-hr-ft{flex:none;margin-top:auto}
+#iba-hr-home .iba-hr-entry{overflow:auto}
+#iba-hr-home .iba-hr-win.wide{overflow:hidden}
 #iba-hr-dim>.iba-hr-win.iba-hr-entry{width:min(1360px,100%);container:hr-entry / inline-size;padding:16px 18px}
 .iba-hr-entry-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr) minmax(0,.8fr);grid-template-areas:"details employees approvals";gap:14px;align-items:start}
 .iba-hr-entry-grid>section{min-width:0;padding:0 12px 0 0;border-right:1px solid rgba(160,200,228,.18)}
@@ -458,7 +478,6 @@ const CSS = `
   .iba-hr-entry-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"details" "employees" "approvals"}
   .iba-hr-entry-grid .iba-hr-grid.g3,.iba-hr-entry-grid .iba-hr-signers,.iba-hr-entry-grid .iba-hr-hand{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-#iba-hr-home #iba-hr-dim>.iba-hr-win.wide{width:min(1180px,100%);height:auto;max-height:min(760px,70vh)}
 body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E9EEF1!important;-webkit-text-fill-color:#E9EEF1!important}
 #iba-hr-home .iba-hr-hd{flex-wrap:wrap}
 #iba-hr-home .iba-hr-hd h2{border:0;padding:0;margin:0}

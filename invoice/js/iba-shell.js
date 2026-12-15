@@ -1018,8 +1018,7 @@
         home.id = "iba-hr-home";
         home.className = "workdesk-section";
         if (!home.querySelector("[data-iba-hr-preview]")) {
-          home.innerHTML = '<div data-iba-hr-preview aria-label="HR workspace">' +
-            '<p class="iba-hr-home-empty">Choose an HR page from the sidebar.</p></div>';
+          home.innerHTML = '<div data-iba-hr-preview aria-label="HR workspace"></div>';
         }
         document.querySelector('#iba-app-shell [data-iba-hr-group]')?.classList.add("is-open");
         const content = $("workdesk-content-area");

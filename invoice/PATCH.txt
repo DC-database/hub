@@ -1,3 +1,7 @@
+18.0.0 patch 551 - 15-Dec-2026
+1. Main-system HR Requests, Schedule and New Transfer use the full preview pane without a popup shadow or fixed panel size. Removed the HR sidebar instruction banner.
+Files: index.html, js/iba-hr.js, js/iba-shell.js, PATCH.txt.
+
 18.0.0 patch 550 - 15-Dec-2026
 1. HR uses the existing main sidebar for Requests, Schedule and New Transfer. The content pane has no duplicate menu. HR Transfer uses dark form controls, a clear primary action, and compact landscape sections styled alongside the other entry forms.
 Files: index.html, js/iba-shell.js, js/iba-hr.js, PATCH.txt.
