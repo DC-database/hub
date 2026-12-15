@@ -331,6 +331,11 @@ body.iba-phx #iba-phx{display:flex}
 #iba-phx.light .menu .scr button[aria-pressed=true]{background:#1FA3B5;color:#FFFFFF}
 #iba-phx.light canvas[data-head]{filter:grayscale(.6)}
 #iba-phx.light.iris-in-header canvas[data-head]{filter:none}
+#iba-phx .hsig-history summary{cursor:pointer;font-size:13px;font-weight:700}
+#iba-phx .hsig-history summary span{font-weight:500;opacity:.7}
+#iba-phx .hsig-history ul{list-style:none;margin:10px 0 0;padding:0}
+#iba-phx .hsig-history li{display:grid;gap:3px;padding:7px 0;font-size:12px;border-top:1px solid rgba(53,86,106,.16)}
+#iba-phx .hsig-history li code{white-space:normal;overflow-wrap:anywhere;user-select:text}
 /* p559 Manpower (HR) side: month Gantt, request steps, reminders (martin's phone sample) */
 #iba-phx .tile .n.r{color:#FF8A80}
 #iba-phx .tag.r{color:#FF8A80;border-color:rgba(224,100,90,.55)}
@@ -378,7 +383,6 @@ body.iba-phx #iba-phx{display:flex}
 #iba-phx .empd .was{display:block;color:#AFC0CC;text-decoration:line-through}
 #iba-phx .empd .note{margin:6px 0 0}
 #iba-phx .emp+.empd+.btns{margin-top:6px}
-#iba-phx .hsig{font-size:12px;color:#D0DCE5;margin:4px 2px 12px}
 #iba-phx.light .tile .n.r,#iba-phx.light .tag.r{color:#C0392B}
 #iba-phx.light .tag.r{border-color:rgba(192,57,43,.4)}
 #iba-phx.light .note.r{color:#8E2A20;background:rgba(224,100,90,.12)}
@@ -387,7 +391,7 @@ body.iba-phx #iba-phx{display:flex}
 #iba-phx.light .hgn{border-color:rgba(15,34,48,.1)}
 #iba-phx.light .hgr,#iba-phx.light .hgl{border-color:rgba(15,34,48,.08)}
 #iba-phx.light .hgl{background:repeating-linear-gradient(90deg,transparent 0 17px,rgba(15,34,48,.05) 17px 18px)}
-#iba-phx.light .hgh,#iba-phx.light .hgd,#iba-phx.light .hgr small,#iba-phx.light .hhint,#iba-phx.light .hleg,#iba-phx.light .hstp,#iba-phx.light .emp span:first-child,#iba-phx.light .emp span:last-child,#iba-phx.light .emp small,#iba-phx.light .empd,#iba-phx.light .hsig{color:#56697A}
+#iba-phx.light .hgh,#iba-phx.light .hgd,#iba-phx.light .hgr small,#iba-phx.light .hhint,#iba-phx.light .hleg,#iba-phx.light .hstp,#iba-phx.light .emp span:first-child,#iba-phx.light .emp span:last-child,#iba-phx.light .emp small,#iba-phx.light .empd{color:#56697A}
 #iba-phx.light .gb{background:#1FA3B5;color:#fff}#iba-phx.light .gb.o{background:#F7A531;color:#2a1800}#iba-phx.light .gb.r{background:#E0645A}#iba-phx.light .gb.g{background:#9AA7B0}
 #iba-phx.light .gb.n{background:transparent;border-color:#1FA3B5;color:#1A8FA0}#iba-phx.light .gb.w{background:transparent;border-color:#D18A1F;color:#B26F00}
 #iba-phx.light .gb.gx{background:transparent;border-color:rgba(15,34,48,.35)}
@@ -1125,7 +1129,10 @@ function vHrDetail() {
   const signs = x.signs || {}, STP = X ? X.STEPS : [], idx = stp ? STP.findIndex((s) => s.k === stp.k) : -1;
   const trk = STP.length ? `<div class="htrk">${STP.map((s, i) => `<i class="${signs[s.k] ? 'd' : x.status === 'Rejected' && x.decision && x.decision.step === s.st ? 'x' : i === idx ? 'c' : ''}"></i>`).join('')}</div>
     <div class="hstp">${STP.map((s) => `<span>${esc(s.label)}${signs[s.k] ? ' ✓' : ''}</span>`).join('')}</div>` : '';
-  const signed = STP.filter((s) => signs[s.k]).map((s) => `${esc(s.label)} ${signs[s.k].how === 'screen' ? 'approved' : 'signed on paper'} ${esc(day(signs[s.k].at))}${signs[s.k].esn ? ' · ' + esc(signs[s.k].esn) : ''}`).join('<br>');
+  const signed = STP.filter((s) => signs[s.k]).map((s) => {
+    const approval = signs[s.k];
+    return `<li><b>${esc(s.label)}</b><span>${approval.how === 'screen' ? 'Approved' : 'Signed on paper'} · ${esc(day(approval.at))}</span>${approval.esn ? '<code>' + esc(approval.esn) + '</code>' : ''}</li>`;
+  });
   const tasks = [...new Set(emps.map((e) => e.task || x.task).filter(Boolean))];
   const today = ymdNow();
   const person = (e) => {
@@ -1145,7 +1152,7 @@ function vHrDetail() {
     ${x.comments ? `<div class="note">${esc(x.comments)}</div>` : ''}
     ${mine ? `<div class="btns b2"><button type="button" class="btn rej" data-hrej="${esc(x.key)}">Reject</button><button type="button" class="btn ok" data-hok="${esc(x.key)}">Approve</button></div>` : ''}</article>
     <article class="ac">${tasks.length === 1 ? `<b class="htask">${esc(tasks[0])}</b>` : ''}${emps.map(person).join('')}</article>
-    ${signed ? `<p class="hsig">${signed}</p>` : ''}`;
+    ${signed.length ? `<details class="ac hsig-history"><summary>Approval history <span>(${signed.length})</span></summary><ul>${signed.join("")}</ul></details>` : ''}`;
 }
 function hrRemindText(x, e) {
   const last = day(e.endDay || x.endDay), site = siteTxt(x.toSite);

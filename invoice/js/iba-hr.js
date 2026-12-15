@@ -257,7 +257,7 @@ function sites() {
   if (!sitesP) sitesP = fetch(SITE_URL + '?v=' + new Date().toISOString().slice(0, 10)).then((r) => r.text()).then(parseCsv).catch((e) => { sitesP = null; console.warn('[hr] Site.csv', e); return []; });
   return sitesP;
 }
-const EMP_STORE = 'iba-hr-employees-v1';
+const EMP_STORE = 'iba-hr-employees-v2';
 let empCache = null;
 async function employees() {
   if (empCache) return empCache;
@@ -269,7 +269,7 @@ async function employees() {
   try {
     const s = await hdb().ref(EMP).once('value');
     const list = [];
-    s.forEach((c) => { const e = c.val() || {}; if (e.removed) return; list.push({ code: String(e.code || c.key), name: String(e.name || e.Name || ''), designation: String(e.designation || e.Designation || ''), site: String(e.site || ''), phone: String(e.phone || e.mobile || ''), email: String(e.email || ''), status: String(e.status || ''), type: String(e.type || ''), direct: String(e.direct || ''), group: String(e.group || '') }); });
+    s.forEach((c) => { const e = c.val() || {}; if (e.removed) return; list.push({ code: String(e.code || c.key), name: String(e.name || e.Name || ''), designation: String(e.designation || e.Designation || ''), site: String(e.site || ''), phone: String(e.phone || e.mobile || ''), email: String(e.email || ''), status: String(e.status || ''), type: String(e.type || ''), direct: String(e.direct || ''), wages: String(e.wages || ''), group: String(e.group || '') }); });
     empCache = list.sort((a, b) => a.name.localeCompare(b.name));
     try { localStorage.setItem(EMP_STORE, JSON.stringify({ v, list: empCache })); } catch (_) {}
   } catch (e) { console.warn('[hr] employees', e); empCache = (stored && stored.list) || []; }
@@ -313,7 +313,9 @@ function clean(e) {
     employees: emps,
     requestedBy: String(e.requestedBy || '').trim(),
     requestedTitle: String(e.requestedTitle || '').trim(),
-    presentManpower: Math.max(0, Math.round(num(e.presentManpower))),
+    presentManpower: manpowerCount(e.presentManpower),
+    presentCN: manpowerCount(e.presentCN),
+    presentIndirect: manpowerCount(e.presentIndirect),
     notify: { via: ['email', 'whatsapp', 'both'].includes(e.via) ? e.via : 'email', daysBefore: 1 }, // martin: the day before completion
     comments: String(e.comments || '').trim(),
     signers
@@ -451,6 +453,22 @@ function signBox(x, s) {
   else if (g && g.how === 'paper') inner = `<span class="ppr">Signed on paper · ${esc(day(g.at))}</span>`;
   return `<div class="sg"><div class="sp">${inner}</div><div class="ln">${esc(s.label)}${who ? '<small>' + esc(who) + '</small>' : ''}</div></div>`;
 }
+const MANPOWER_FIELDS = [
+  { input: 'pm', key: 'presentManpower', label: 'DW' },
+  { input: 'cn', key: 'presentCN', label: 'CN' },
+  { input: 'indirect', key: 'presentIndirect', label: 'Indirect' }
+];
+const manpowerCount = (value) => Math.max(0, Math.round(num(value)));
+function manpowerCategory(employee) {
+  if (norm(employee.direct) === 'indirect') return 'indirect';
+  const wages = norm(employee.wages);
+  if (wages === 'cn') return 'cn';
+  if (wages === 'dw' || /^daily wages?$/.test(wages)) return 'pm';
+  return '';
+}
+function manpowerTotal(request, incoming) {
+  return MANPOWER_FIELDS.reduce((sum, item) => sum + manpowerCount(request[item.key]), incoming);
+}
 function formHtml(x) {
   const emps = empList(x), n = emps.length, rows = Math.max(n, 8);
   const body = Array.from({ length: rows }, (_, i) => {
@@ -476,7 +494,7 @@ td{border:1px solid #9aa5b1;padding:4px 5px;height:19px;vertical-align:middle}td
 <div class="hd"><img src="${LOGO}" alt="" onerror="this.remove()"><div class="ti"><b>Manpower Transfer Request Form</b><span>${esc(x.reqNo || '')} · ${esc(day(Date.now()))}${myName() ? ' · Printed by ' + esc(myName()) : ''}</span></div></div>
 <div class="site"><span>Present Site: <b>${esc(x.fromSite && x.fromSite.code)}</b>${x.fromSite && x.fromSite.name ? ' · ' + esc(x.fromSite.name) : ''}</span><span>Site Name: <b>${esc(x.toSite && x.toSite.name)}</b></span><span>Site Code: <b>${esc(x.toSite && x.toSite.code)}</b></span></div>
 <table><thead><tr><th style="width:4%">SN</th><th style="width:9%">Employee Code</th><th style="width:20%">Employee Name</th><th style="width:13%">Designation</th><th>Assigned Task</th><th style="width:9%">Transfer Start Date</th><th style="width:9%">Completion Date</th><th style="width:6%">Duration</th></tr></thead><tbody>${body}</tbody></table>
-<div class="tot"><table><tr><td>Total Present Direct Manpower at site:</td><td><b>${esc(x.presentManpower || 0)}</b></td></tr><tr><td>Including the above new total:</td><td><b>${esc((num(x.presentManpower) || 0) + n)}</b></td></tr></table></div>
+<div class="tot"><table>${MANPOWER_FIELDS.map(({ key, label }) => `<tr><td>Total Present ${key === "presentManpower" && x.presentCN == null && x.presentIndirect == null ? "Direct" : label} Manpower at site:</td><td><b>${esc(manpowerCount(x[key]))}</b></td></tr>`).join("")}<tr><td>Total (including ${n} incoming):</td><td><b>${esc(manpowerTotal(x, n))}</b></td></tr></table></div>
 <div class="rq">Requested By: <b>${esc(x.requestedBy)}</b>${x.requestedTitle ? '<small>' + esc(x.requestedTitle) + '</small>' : ''}</div>
 <div class="sgs">${STEPS.map((s) => signBox(x, s)).join('')}</div>
 <div class="cm"><b>Comments (if any)</b>${esc(x.comments || '')}${x.decision && x.decision.note ? '<br>Rejected note: ' + esc(x.decision.note) : ''}</div>
@@ -553,6 +571,7 @@ const CSS = `
 .iba-hr-entry-grid .iba-hr-grid{gap:7px;margin-bottom:8px}
 .iba-hr-entry-grid .iba-hr-signers{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;margin-bottom:8px}
 .iba-hr-entry-grid .iba-hr-f{gap:3px}
+.iba-hr-entry-total{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid rgba(160,200,228,.18);font-size:12px}.iba-hr-entry-total output{font-size:16px;font-weight:700}
 .iba-hr-entry-grid .iba-hr-f :is(input,select){height:34px;min-width:0;padding-inline:8px}
 .iba-hr-entry-grid .iba-hr-f textarea{min-height:48px;padding:5px 8px}
 .iba-hr-entry-grid .iba-hr-hand{grid-template-columns:minmax(0,.7fr) minmax(0,1fr) minmax(0,1.25fr) auto}
@@ -823,11 +842,14 @@ async function openEntry(prefill) {
       <label class="iba-hr-f">Completion<input data-f="end" type="date" value="${esc(p.endDay || '')}"></label>
       <label class="iba-hr-f">Duration<input data-f="dur" readonly tabindex="-1"></label>
     </div>
-    <div class="iba-hr-grid g3" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,.9fr);align-items:end">
+    <div class="iba-hr-grid" style="align-items:end">
       <label class="iba-hr-f">Requested by<input data-f="rq" list="iba-hr-rqlist" autocomplete="off" placeholder="Pick or type a name" value="${esc(p.requestedBy || '')}"><datalist id="iba-hr-rqlist"></datalist></label>
       <label class="iba-hr-f" title="Job title of the person who asked for the manpower (printed under his name on the form)">Title<input data-f="rqt" value="${esc(p.requestedTitle || '')}" placeholder="Filled from the person" readonly tabindex="-1" style="opacity:.55;cursor:default"></label>
-      <label class="iba-hr-f" title="Present direct manpower at the site (paper form). Counted from the employee list when you pick the site; you can change it.">Direct manpower at site<input data-f="pm" type="number" min="0" value="${esc(p.presentManpower || 0)}"></label>
     </div>
+    <div class="iba-hr-grid g3" role="group" aria-label="Present manpower at destination site">
+      ${MANPOWER_FIELDS.map(({ input, key, label }) => `<label class="iba-hr-f">Present ${label}<input data-f="${input}" type="number" min="0" step="1" value="${esc(manpowerCount(p[key]))}"></label>`).join("")}
+    </div>
+    <div class="iba-hr-entry-total"><span>Total at site including incoming</span><output data-site-total aria-live="polite">0</output></div>
     </section>
     <section class="iba-hr-entry-employees" aria-label="Employees and tasks"><h3>Employees and tasks</h3>
     <div class="iba-hr-f" style="margin-bottom:12px">Task for the next employee
@@ -905,12 +927,14 @@ async function openEntry(prefill) {
   function paintTot() {
     const d = daysBetween(f('start').value, f('end').value);
     f('dur').value = isFinite(d) ? (d < 0 ? 'Check dates' : d + (d === 1 ? ' day' : ' days')) : '';
-    w.querySelector('[data-tot]').textContent = picked.length + ' employee' + (picked.length === 1 ? '' : 's') + ' · new total at site ' + ((Math.max(0, Math.round(num(f('pm').value))) || 0) + picked.length);
+    const incoming = new Set(picked.map(e => empKey(e.code || e.name))).size;
+    w.querySelector('[data-tot]').textContent = incoming + ' incoming';
+    w.querySelector('[data-site-total]').textContent = manpowerTotal(readManpower(), incoming);
   }
-  ['start', 'end', 'pm'].forEach((k) => f(k).addEventListener('input', paintTot));
-  // p563 (martin): present direct manpower at the site = DIRECT employees of that project number who are not on vacation (from the employee list)
-  let pmTyped = !!(p.presentManpower);
-  f('pm').addEventListener('input', () => { pmTyped = true; });
+  const readManpower = () => Object.fromEntries(MANPOWER_FIELDS.map(({ input, key }) => [key, manpowerCount(f(input).value)]));
+  const pmTyped = new Set(MANPOWER_FIELDS.filter(({ key }) => p[key] != null).map(({ input }) => input));
+  ['start', 'end'].forEach((k) => f(k).addEventListener('input', paintTot));
+  MANPOWER_FIELDS.forEach(({ input }) => f(input).addEventListener('input', () => { pmTyped.add(input); paintTot(); }));
   // p563 (martin): smart count - approved (Active) transfers move people: in on the day = counted at the new site, not at home
   let moves = null;
   loadAll().then((l) => { moves = (l || []).filter((x) => x.status === 'Active' && !x.test); autoPm(); });
@@ -924,9 +948,17 @@ async function openEntry(prefill) {
     return at;
   };
   const autoPm = () => {
-    const code = f('to').value; if (pmTyped || !code || !all.length) return;
+    const code = f('to').value;
+    if (!code || !all.length) return;
     const d = f('start').value || ymd(new Date());
-    f('pm').value = all.filter((e) => /^direct$/i.test(e.direct) && !/vacation/i.test(e.status) && whereOn(e, d) === String(code)).length; paintTot();
+    const counts = { pm: 0, cn: 0, indirect: 0 };
+    all.forEach((employee) => {
+      if (/vacation/i.test(employee.status) || whereOn(employee, d) !== String(code)) return;
+      const input = manpowerCategory(employee);
+      if (input) counts[input]++;
+    });
+    MANPOWER_FIELDS.forEach(({ input }) => { if (!pmTyped.has(input)) f(input).value = counts[input]; });
+    paintTot();
   };
   f('to').addEventListener('change', autoPm); f('start').addEventListener('change', autoPm);
   // p563 (martin): a small x in every box clears just that box
@@ -938,9 +970,9 @@ async function openEntry(prefill) {
     x.onclick = (ev) => {
       ev.preventDefault();
       el.value = '';
-      if (el === f('pm')) { pmTyped = false; autoPm(); if (el.value === '') el.value = 0; }
+      const manpower = MANPOWER_FIELDS.find(({ input }) => el === f(input));
       el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
-      if (el === f('pm')) pmTyped = false;
+      if (manpower) { pmTyped.delete(manpower.input); autoPm(); if (el.value === '') { el.value = 0; paintTot(); } }
       el.focus();
     };
   });
@@ -973,7 +1005,7 @@ async function openEntry(prefill) {
     b.disabled = true; b.textContent = 'Sending…';
     try {
       const rec = await create({ fromSite: siteOf(f('from').value), toSite: siteOf(f('to').value), employees: picked, startDay: f('start').value, endDay: f('end').value,
-        requestedBy: f('rq').value, requestedTitle: f('rqt').value, presentManpower: f('pm').value, via: via && via.v, comments: f('cm').value, signers }, test);
+        requestedBy: f('rq').value, requestedTitle: f('rqt').value, ...readManpower(), via: via && via.v, comments: f('cm').value, signers }, test);
       saveTasks(picked.map((x) => x.task));
       closeWin();
       toast(rec.reqNo + ' sent to ' + rec.attention + ' (' + (stepOf(rec) || {}).label + ')');
