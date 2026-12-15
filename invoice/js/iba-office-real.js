@@ -944,10 +944,13 @@ function workstationSurface(opts = {}) {
   return { w: opts.w || (opts.exec ? 1.9 : 1.5), d, height: .765, top };
 }
 function workstation(xf, who, opts = {}) {
-  const exec = !!opts.exec, { w, d, top } = workstationSurface(opts);
   const upstairs = LOFT && xf.world(0, 0, 0).y >= LMZ - .05;
   const deskModel = LOFT && (who === 'IRWIN' ? 'adjustable-desk' : who === 'Managing Director' ?
     'director-desk' : upstairs ? 'upstairs-desk' : 'downstairs-desk');
+  // p529 (martin): every downstairs desk model has the same short oak top as the QS desks (p503), so screen, keyboard
+  // and mouse go on that top (HR, Accounts, Designer, IT, Procurement and Build workstations sat on the front edge / off it)
+  if (deskModel === 'downstairs-desk') opts.qsTop = true;
+  const exec = !!opts.exec, { w, d, top } = workstationSurface(opts);
   desk(xf, w, d, exec, deskModel);
   const screenZ = top ? top.back + .11 : d / 2 - .35;
   const computer = () => {

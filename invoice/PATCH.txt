@@ -1,3 +1,8 @@
+18.0.0 patch 529 - 15-Dec-2026
+1. AI Office desks (martin): on every ground-floor desk (Accounts, Designer / Architect, HR, IT room, Procurement and workstations added in Build) the monitor, keyboard and mouse now sit on the upper oak top. They were placed for a full-depth desk, so the monitor stood on the front edge and the keyboard and mouse hung off it. Same fix the QS desks got in patch 503.
+IRIS note: AI Office.
+Files: index.html, js/iba-office-boot.js, js/iba-office-real.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 528 - 15-Dec-2026
 1. Password eye: every password box (sign in, first setup, "Make your own password", Settings) has an eye. Click to see what you typed, click again to hide. Hidden again when the form is sent.
 IRIS note: Sign in and passwords.
