@@ -825,7 +825,7 @@ body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E
 .iba-hr-contract-term{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:5px}
 .iba-hr-contract-term>*{min-width:0;width:100%}
 .iba-hr-list{flex:1;min-width:0}
-#iba-hr-dim .iba-hr-win.hr-deploy{width:100%;height:100%;max-width:none;max-height:none;background:none;border:0;box-shadow:none;container:hr-deploy / inline-size}
+#iba-hr-dim .iba-hr-win.hr-deploy{--iba-mg-card:rgba(5,13,25,.84);width:100%;height:100%;max-width:none;max-height:none;background:none;border:0;box-shadow:none;container:hr-deploy / inline-size}
 #iba-hr-dim .hr-deploy.wide [data-deployment]{
   display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden
 }
@@ -834,7 +834,7 @@ body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E
 .hr-deploy-metrics>*,.hr-deploy-panel{background:var(--iba-mg-card,rgba(23,33,48,.88));border:1px solid #344457;border-radius:12px;color:#eaf0f7}
 .hr-deploy-metrics>*{padding:10px 12px;text-align:left;font:inherit}
 .hr-deploy-metrics strong{display:block;font-size:24px;margin-top:4px;font-variant-numeric:tabular-nums}
-.hr-deploy-metrics button[aria-pressed=true]{--iba-mg-card:rgba(25,55,62,.8);background:var(--iba-mg-card);border-color:#63c9bd}
+.hr-deploy-metrics button[aria-pressed=true]{--iba-mg-card:rgba(10,36,43,.9);background:var(--iba-mg-card);border-color:#63c9bd}
 .hr-deploy-grid{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(0,1fr);gap:12px;align-items:stretch;flex:1;min-height:0}
 .hr-deploy-grid.hr-deploy-single{grid-template-columns:minmax(0,1fr)}
 .hr-deploy-panel{overflow:hidden;min-width:0}
