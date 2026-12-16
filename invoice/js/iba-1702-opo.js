@@ -394,8 +394,8 @@
     // ---- 18.0.0 patch 575: auto close when the PO is back in the file -------
     // An open Original PO job (PO Revision) whose PO is Active again in the PO
     // file (progress-po) is set to Completed, so it leaves everyone's Active
-    // Task. Safe guard: only when the job saw the PO out of the file
-    // (opoSeenOut) or the PO was filed on/after the job's day. p579: runs
+    // Task. p580 (Irwin): no extra guard - Active in the file = done, same
+    // as the green Back in file mark. p579: runs
     // only on the Super Admin office PC (ibaOfficeAutomationAllowed: Primary
     // PC, office hours, download guard) every 15 min; jobs from the saved
     // Job Records copy; one indexed progress-po read per open job.
@@ -444,13 +444,11 @@
                 const act = pf.activeOf(val);
                 if (!act) {
                     archive.set(p, { found: false, at: Date.now() });
-                    if (!e0.opoSeenOut) { try { await md.ref('job_entries/' + e0.key + '/opoSeenOut').set(true); e0.opoSeenOut = true; } catch (_) {} }
                     continue;
                 }
                 archive.set(p, { found: true, at: Date.now() });
                 const filed = String((act[1] && (act[1].DateFiled || act[1].dateFiled)) || '').trim();
-                const fd = dayNum(filed), jd = jobDay(e0);
-                if (!e0.opoSeenOut && !(fd && jd && fd >= jd)) continue; // PO never left the file after this job
+                // p580 (Irwin): Active in the file = done, same as the green Back in file mark
                 // fresh copy of the job: still open?
                 let e = null;
                 try { const s = await md.ref('job_entries/' + e0.key).once('value'); e = s.val(); } catch (_) { e = null; }

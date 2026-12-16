@@ -1,3 +1,8 @@
+18.0.0 patch 580 - 16-Dec-2026
+1. Original PO / PO Revision jobs: auto close no longer asks whether the PO really went out. Active in the PO file (the green Back in file mark) = Completed (Irwin). Set the PO Inactive in progress-po when the original goes out, or a new job closes within 15 minutes.
+IRIS note: PO Pull Out
+Files: js/iba-1702-opo.js, js/iba-iris-brain.js, index.html, PATCH.txt
+
 18.0.0 patch 579 - 16-Dec-2026
 1. Jobs typed as "PO Revision" (Other) are treated like Original PO jobs: they close by themselves (Completed) when the PO is Active again in the PO file, and get Back in file / Put back in file in Job Records.
 2. Fewer Firebase reads: the auto close now runs only on the Super Admin office PC (Primary), in office hours, when the download guard allows, using the saved Job Records copy (no big query). It still closes the job for everyone.
