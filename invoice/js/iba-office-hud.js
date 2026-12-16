@@ -523,10 +523,11 @@ function addItems() {
   if (safe(() => !!(window.ibaHr && window.ibaHr.ready() && window.ibaHr.canEnter()), false)) {
     out.push(['hr', 'Manpower transfer request', 'fa-people-arrows']);
     out.push(['hext', 'Manpower extension request', 'fa-calendar-plus']);
+    out.push(['hcontract', 'Contractual deployment request', 'fa-id-card']);
   }
   if (pa('im-invoice-entry') !== false && safe(() => !!A()?.invoiceTasksOk?.(), false) && A()?.newEntry) out.push(['ie', 'Invoice entry (Invoice Management)', 'fa-file-circle-plus']);
   if (safe(() => window.ibaHr?.isHrStaff(), false)) {
-    const order = ['hr', 'hext', 'job', 'dir', 'del', 'req', 'inv', 'ie'];
+    const order = ['hr', 'hext', 'hcontract', 'job', 'dir', 'del', 'req', 'inv', 'ie'];
     out.sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
   }
   return out;
@@ -560,6 +561,7 @@ function addOpen(k, sub) {
   if (k === 'dir') { window.ibaDirect?.openEntry(); return; }
   if (k === 'hr') { safe(() => setPanel('')); window.ibaHr?.openEntry(); return; }
   if (k === 'hext') { safe(() => setPanel('')); window.ibaHr?.openExtension(); return; }
+  if (k === 'hcontract') { safe(() => setPanel('')); window.ibaHr?.openContractual(); return; }
   if (k === 'ie') { safe(() => setPanel('')); A()?.newEntry?.({}); return; }
   const sel = k === 'inv' ? '[data-iba-newinv]' : k === 'req' ? '[data-iba-newreq]' : '[data-iba-nav="wd-add-job"]:not([data-iba-newinv]):not([data-iba-newreq])';
   const b = navBtn(sel); if (!b) return;
@@ -586,8 +588,8 @@ function addMenu(force) {
 // Page access / skills). Right = the real form, docked inside the window (the app's own forms are
 // used as they are, so saving works exactly like before). Pick another form on the left = the open
 // one closes and the new one docks. × / Esc closes the window and the form in it.
-const AW_GROUP = { job: 'WorkDesk', inv: 'WorkDesk', req: 'WorkDesk', dir: 'WorkDesk', del: 'Inventory', hr: 'Manpower (HR)', hext: 'Manpower (HR)', ie: 'Invoice Management' };
-const AW_SUB = { job: 'Job entry', inv: 'Invoice job (Reception)', req: 'Purchase request, no PO yet', dir: 'Already SRV\'d, COO / manager', del: 'Transfer · Restock · Return · Usage', hr: 'Manpower to another site', hext: 'Extend an existing transfer', ie: 'Super Admin entry' };
+const AW_GROUP = { job: 'WorkDesk', inv: 'WorkDesk', req: 'WorkDesk', dir: 'WorkDesk', del: 'Inventory', hr: 'Manpower (HR)', hext: 'Manpower (HR)', hcontract: 'Manpower (HR)', ie: 'Invoice Management' };
+const AW_SUB = { job: 'Job entry', inv: 'Invoice job (Reception)', req: 'Purchase request, no PO yet', dir: 'Already SRV\'d, COO / manager', del: 'Transfer · Restock · Return · Usage', hr: 'Manpower to another site', hext: 'Extend an existing transfer', hcontract: 'Deploy to a site for a fixed term', ie: 'Super Admin entry' };
 const AW_CSS = `
 #iba-addwin{position:fixed;z-index:2147480600;left:50%;top:50%;transform:translate(-50%,-50%);width:90vw;height:90vh;display:flex;flex-direction:column;border-radius:20px;color:#EAF4F7;font:14px/1.45 Inter,"Segoe UI",Arial,sans-serif;
  background:linear-gradient(160deg,rgba(16,38,64,.74),rgba(6,16,32,.82));-webkit-backdrop-filter:blur(14px) saturate(1.25);backdrop-filter:blur(14px) saturate(1.25);border:1px solid rgba(130,190,235,.2);box-shadow:0 30px 80px rgba(0,0,0,.5)}

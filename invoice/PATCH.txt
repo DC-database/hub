@@ -1,3 +1,10 @@
+18.0.0 patch 574 - 16-Dec-2026
+1. HR Employees shows and edits all ten Employee.csv columns alongside PIN status. Editing an employee preserves fields outside the form, including their wage type and Direct / Indirect classification. Vacation start and expected return are editable in each employee record.
+2. The Employees current-site column and COO Manpower by site report use an approved assignment while it is in effect. The report groups deployed employees by site and shows vacationing employees and working employees with no site.
+3. HR and AI Office have a separate Contractual Manpower Deployment Request and print form. The request defaults to a fixed one-year term, with dates HR can adjust before the existing HR sign-off.
+4. Opening HR Employees checks vacation return dates in Qatar time. Due employees switch to Working and HR sees an in-app notice.
+Files: index.html, js/iba-hr-emp.js, js/iba-hr.js, js/iba-page-access.js, js/iba-shell.js, js/iba-office-hud.js, js/iba-office-boot.js, PATCH.txt.
+
 18.0.0 patch 573 - 16-Dec-2026
 1. Reception New invoice: Save invoice asks the invoice type in a pop-up (martin): 1 Normal, 2 Logistic, 3 Advance, 4 IPC (number keys or numpad). One tap saves, the form stays open and empty for the next one. The Group box is removed from the form (HSE gone; the list is Normal / Logistic / Advance / IPC). IPC makes the invoice no. PO.IPC/NN.
 2. Rina routes by the type: IPC = Report (Gio), Logistic = always Imran, Advance = Irwin, Normal = For SRV to the site's Storekeeper / Site DC from the account Site list; 2 or more = the one who last did this vendor and site. Irwin is never picked from history (an advance he did himself made him look like the site person).

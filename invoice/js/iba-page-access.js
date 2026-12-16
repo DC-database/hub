@@ -120,6 +120,7 @@
   }
   function payOk() { try { return typeof canCurrentUserAccessPayments === 'function' && !!canCurrentUserAccessPayments(); } catch (_) { return false; } }
   function shellOk(pageId) {
+    if (pageId === "hr-home" && window.ibaHr?.canDeploymentReport?.()) return true;
     var ids = SHELL[pageId] || [pageId];
     var known = ids.filter(function (i) { return PAGE[i]; });
     if (!known.length) return true;               // a page this window does not list (Settings, Help ...) stays open

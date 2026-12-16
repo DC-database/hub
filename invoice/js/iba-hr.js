@@ -257,7 +257,7 @@ function sites() {
   if (!sitesP) sitesP = fetch(SITE_URL + '?v=' + new Date().toISOString().slice(0, 10)).then((r) => r.text()).then(parseCsv).catch((e) => { sitesP = null; console.warn('[hr] Site.csv', e); return []; });
   return sitesP;
 }
-const EMP_STORE = 'iba-hr-employees-v2';
+const EMP_STORE = 'iba-hr-employees-v4';
 let empCache = null;
 async function employees() {
   if (empCache) return empCache;
@@ -269,7 +269,7 @@ async function employees() {
   try {
     const s = await hdb().ref(EMP).once('value');
     const list = [];
-    s.forEach((c) => { const e = c.val() || {}; if (e.removed) return; list.push({ code: String(e.code || c.key), name: String(e.name || e.Name || ''), designation: String(e.designation || e.Designation || ''), site: String(e.site || ''), phone: String(e.phone || e.mobile || ''), email: String(e.email || ''), status: String(e.status || ''), type: String(e.type || ''), direct: String(e.direct || ''), wages: String(e.wages || ''), group: String(e.group || '') }); });
+    s.forEach((c) => { const e = c.val() || {}; if (e.removed) return; list.push({ code: String(e.code || c.key), name: String(e.name || e.Name || ''), designation: String(e.designation || e.Designation || ''), site: String(e.site || ''), phone: String(e.phone || e.mobile || ''), email: String(e.email || ''), status: String(e.status || ''), vacationStart: String(e.vacationStart || ''), vacationReturn: String(e.vacationReturn || ''), type: String(e.type || ''), direct: String(e.direct || ''), wages: String(e.wages || ''), group: String(e.group || '') }); });
     empCache = list.sort((a, b) => a.name.localeCompare(b.name));
     try { localStorage.setItem(EMP_STORE, JSON.stringify({ v, list: empCache })); } catch (_) {}
   } catch (e) { console.warn('[hr] employees', e); empCache = (stored && stored.list) || []; }
@@ -340,6 +340,7 @@ async function create(e, test) {
   if (!canEnter()) throw new Error('Only HR can make transfer requests.');
   if (test && !isSuper()) throw new Error('Only the Super Admin can send a test.');
   const rec = clean(e);
+  if (e.contractual === true) rec.contractual = true;
   if (test) { STEPS.forEach((s) => { rec.signers[s.k] = me; }); rec.test = true; }
   rec.days = check(rec);
   const first = nextStep(rec);
@@ -535,7 +536,7 @@ function manpowerTotal(request, incoming) {
 }
 function formHtml(x) {
   const emps = empList(x), n = emps.length, rows = Math.max(n, 8);
-  const formTitle = x.extension ? 'Manpower Extension Request Form' : 'Manpower Transfer Request Form';
+  const formTitle = x.extension ? 'Manpower Extension Request Form' : x.contractual ? 'Contractual Manpower Deployment Request Form' : 'Manpower Transfer Request Form';
   const body = Array.from({ length: rows }, (_, i) => {
     const e = emps[i];
     if (!e) return '<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
@@ -937,7 +938,14 @@ async function openExtension(parent) {
     finally { send.disabled = false; }
   };
 }
-async function openEntry(prefill) {
+function contractCompletion(start) {
+  const [year, month, day] = start.split('-').map(Number);
+  const targetYear = year + 1;
+  const last = new Date(targetYear, month, 0).getDate();
+  return ymd(new Date(targetYear, month - 1, Math.min(day, last)));
+}
+function openContractual(prefill) { return openEntry(prefill, true); }
+async function openEntry(prefill, contractual = false) {
   if (!myName()) { toast('Please sign in first.'); return; }
   if (!canEnter()) { toast('Only HR can make transfer requests.'); return; }
   if (!ready()) { toast('The HR database is not connected yet.'); return; }
@@ -945,7 +953,7 @@ async function openEntry(prefill) {
   const picked = empList(p).map((e) => ({ code: e.code, name: e.name, designation: e.designation, task: e.task || p.task || '' }));
   const today = new Date(), iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const w = openWin(`
-    <div class="iba-hr-hd"><h2>New manpower transfer request</h2><span class="iba-hr-pill">HR</span><button type="button" class="iba-hr-x" aria-label="Close">×</button></div>
+    <div class="iba-hr-hd"><h2>${contractual ? "Contractual manpower deployment request" : "New manpower transfer request"}</h2><span class="iba-hr-pill">HR</span><button type="button" class="iba-hr-x" aria-label="Close">×</button></div>
     <div class="iba-hr-entry-grid">
     <section class="iba-hr-entry-details" aria-label="Transfer details"><h3>Transfer details</h3>
     <div class="iba-hr-grid">
@@ -954,7 +962,7 @@ async function openEntry(prefill) {
     </div>
     <div class="iba-hr-grid g3">
       <label class="iba-hr-f">Transfer start<input data-f="start" type="date" value="${esc(p.startDay || iso(today))}"></label>
-      <label class="iba-hr-f">Completion<input data-f="end" type="date" value="${esc(p.endDay || '')}"></label>
+      <label class="iba-hr-f">Completion<input data-f="end" type="date" value="${esc(p.endDay || (contractual ? contractCompletion(p.startDay || iso(today)) : ""))}"></label>
       <label class="iba-hr-f">Duration<input data-f="dur" readonly tabindex="-1"></label>
     </div>
     <div class="iba-hr-grid" style="align-items:end">
@@ -994,7 +1002,7 @@ async function openEntry(prefill) {
   const err = w.querySelector('[data-err]');
   w.querySelector('[data-cancel]').onclick = closeWin;
   // p563 (martin): Clear all = a fresh empty form
-  w.querySelector('[data-clearall]').onclick = () => { if (confirm('Clear the whole form?')) { closeWin(); openEntry(); } };
+  w.querySelector('[data-clearall]').onclick = () => { if (confirm('Clear the whole form?')) { closeWin(); if (contractual) openContractual(); else openEntry(); } };
   let siteList = [];
   sites().then((list) => {
     siteList = list || [];
@@ -1048,6 +1056,13 @@ async function openEntry(prefill) {
   }
   const readManpower = () => Object.fromEntries(MANPOWER_FIELDS.map(({ input, key }) => [key, manpowerCount(f(input).value)]));
   const pmTyped = new Set(MANPOWER_FIELDS.filter(({ key }) => p[key] != null).map(({ input }) => input));
+  let contractDateEdited = !!p.endDay;
+  if (contractual) {
+    f('end').addEventListener('input', () => { contractDateEdited = true; });
+    f('start').addEventListener('change', () => {
+      if (!contractDateEdited && f('start').value) { f('end').value = contractCompletion(f('start').value); paintTot(); }
+    });
+  }
   ['start', 'end'].forEach((k) => f(k).addEventListener('input', paintTot));
   MANPOWER_FIELDS.forEach(({ input }) => f(input).addEventListener('input', () => { pmTyped.add(input); paintTot(); }));
   // p563 (martin): smart count - approved (Active) transfers move people: in on the day = counted at the new site, not at home
@@ -1119,7 +1134,7 @@ async function openEntry(prefill) {
     const via = (w.querySelector('[data-via] [aria-pressed=true]') || {}).dataset;
     b.disabled = true; b.textContent = 'Sending…';
     try {
-      const rec = await create({ fromSite: siteOf(f('from').value), toSite: siteOf(f('to').value), employees: picked, startDay: f('start').value, endDay: f('end').value,
+      const rec = await create({ contractual, fromSite: siteOf(f('from').value), toSite: siteOf(f('to').value), employees: picked, startDay: f('start').value, endDay: f('end').value,
         requestedBy: f('rq').value, requestedTitle: f('rqt').value, ...readManpower(), via: via && via.v, comments: f('cm').value, signers }, test);
       saveTasks(picked.map((x) => x.task));
       closeWin();
@@ -1180,6 +1195,7 @@ function sideHtml() {
     </div>
     <table class="iba-hr-emps">${Object.keys(x.employees || {}).map((k) => { const e = x.employees[k] || {}, a = e.startDay || x.startDay, b = e.endDay || x.endDay;
       return `<tr><td>${esc(e.code)}</td><td>${esc(e.name)}<br><span class="iba-hr-hint">${esc(e.designation)}</span></td><td>${esc(e.task || x.task || '')}<span class="iba-hr-hint" style="display:block">${esc(day(a))} to ${esc(day(b))}</span>${e.ended ? `<span class="was">Ended early: ${esc(e.ended.reason || '')}</span>` : e.origEnd && e.origEnd !== b ? `<span class="was">Was ${esc(day(e.origStart || a))} to ${esc(day(e.origEnd))}</span>` : ''}</td>${canChg || canPreviewTest ? `<td class="ch">${canPreviewTest && e.code ? `<button type="button" class="iba-hr-btn" data-test-preview="${esc(k)}" data-test-request="${esc(x.key)}">Show test on mobile</button>` : ''}${!canChg || e.ended ? '' : `<button type="button" class="iba-hr-btn" data-chg="${esc(k)}">Dates</button><button type="button" class="iba-hr-btn rej" data-endearly="${esc(k)}">End early</button>`}</td>` : ''}</tr>`; }).join('')}</table>
+    ${x.contractual ? '<p class="iba-hr-hint">Contractual deployment</p>' : ''}
     ${x.extension ? `<p class="iba-hr-hint">Extension of ${esc(x.extension.reqNo)}${x.extensionAppliedAt ? ' · Schedule updated' : ''}</p>` : ''}
     ${chgForm}
     ${x.comments ? `<div class="iba-hr-note">${esc(x.comments)}</div>` : ''}
@@ -1426,6 +1442,57 @@ function paintTab() {
 }
 
 // ---------------------------------------------------------------- side menu: HR first for HR staff
+function canDeploymentReport() {
+  return !!myName() && (isSuper() || canEmp() || /^(?:coo|chief operating officer)$/.test(norm(user()?.Position)));
+}
+function deploymentRows(roster, requests, date) {
+  const current = new Map();
+  for (const request of requests) {
+    if (request.status !== 'Active' || request.extension || request.test || !request.toSite?.code) continue;
+    for (const employee of Object.values(request.employees || {})) {
+      const start = employee.startDay || request.startDay;
+      const end = employee.ended?.day || employee.endDay || request.endDay;
+      const code = norm(employee.code);
+      if (!code || !start || !end || start > date || end < date || (employee.ended && end === date)) continue;
+      const old = current.get(code);
+      if (!old || start > old.start || (start === old.start && (request.createdAt || 0) > old.at)) {
+        current.set(code, { site: String(request.toSite.code), start, at: request.createdAt || 0 });
+      }
+    }
+  }
+  return roster.map(employee => {
+    const assignment = current.get(norm(employee.code));
+    const rawSite = String(assignment ? assignment.site : employee.site || '').trim();
+    const currentSite = /^(?:0+|n\/?a|nil|none|unassigned|-+)$/i.test(rawSite) ? '' : rawSite;
+    const vacation = employee.vacationStart && employee.vacationReturn
+      ? employee.vacationStart <= date && date < employee.vacationReturn : /vacation/i.test(employee.status);
+    return { ...employee, currentSite, vacation };
+  });
+}
+async function openDeploymentReport() {
+  if (!canDeploymentReport() || !ready()) return;
+  const w = openWin('<div class="iba-hr-hd"><h2>Manpower by site</h2><button type="button" class="iba-hr-x" aria-label="Close">×</button></div><div class="iba-hr-list" data-deployment>Loading employee and assignment records…</div>', true);
+  const out = w.querySelector('[data-deployment]');
+  const [roster, requests, siteList] = await Promise.all([employees(), loadAll(), sites().catch(() => [])]);
+  if (!w.isConnected) return;
+  if (!requests || !roster.length) { out.textContent = 'The employee or assignment records could not be loaded.'; return; }
+  const date = ymd(new Date()), rows = deploymentRows(roster, requests, date);
+  const groups = new Map(), free = [], vacation = [];
+  rows.forEach(person => {
+    if (person.vacation) { vacation.push(person); return; }
+    if (person.currentSite) {
+      if (!groups.has(person.currentSite)) groups.set(person.currentSite, []);
+      groups.get(person.currentSite).push(person);
+    } else if (/^working$/i.test(person.status)) free.push(person);
+  });
+  const people = list => list.length ? '<ul>' + list.map(p => '<li>' + esc(p.code) + ' · <b>' + esc(p.name) + '</b> · ' + esc(p.designation || '—') + '</li>').join('') + '</ul>' : '<p>None.</p>';
+  const labels = new Map((siteList || []).map(x => [String(x.site), x.description]));
+  const groupRows = [...groups].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
+  const group = (label, list) => '<details><summary><b>' + esc(label) + ' · ' + list.length + '</b></summary>' + people(list) + '</details>';
+  out.innerHTML = '<p class="iba-hr-hint">' + esc(day(date)) + ' · ' + rows.length + ' employee records</p>' +
+    group('Working with no site', free) + group('On vacation', vacation) +
+    groupRows.map(([site, list]) => group('Site ' + site + (labels.get(site) ? ' · ' + labels.get(site) : ''), list)).join('');
+}
 function fixMenu() {
   const list = document.querySelector('#iba-app-shell .iba-nav-list');
   if (!list) return;
@@ -1440,7 +1507,7 @@ function fixMenu() {
     if (first.nextElementSibling !== second) first.after(second);
   }
   let g = list.querySelector(':scope > [data-iba-hr-group]');
-  const show = canEnter() || canList() || canSchedule() || canEmp();
+  const show = canEnter() || canList() || canSchedule() || canEmp() || canDeploymentReport();
   if (!show) { if (g) g.remove(); return; }
   style();
   if (!g) {
@@ -1453,22 +1520,25 @@ function fixMenu() {
   if (hrFirst && list.firstElementChild !== g) list.prepend(g);
   if (!hrFirst && list.lastElementChild !== g) list.append(g);
   const ul = g.querySelector('.iba-nav-sub');
-  const want = (canEnter() ? '<li><button type="button" class="iba-direct-nav" data-iba-hrreq title="New manpower transfer request">+ HR transfer request</button></li><li><button type="button" data-iba-hrext>+ Manpower extension request</button></li>' : '') +
+  const want = (canEnter() ? '<li><button type="button" class="iba-direct-nav" data-iba-hrreq title="New manpower transfer request">+ HR transfer request</button></li><li><button type="button" data-iba-hrext>+ Manpower extension request</button></li><li><button type="button" data-iba-hrcontract>+ Contractual deployment</button></li>' : '') +
     (canEnter() || canList() ? '<li><button type="button" data-iba-hrlist title="Manpower transfers">HR requests</button></li>' : '') +
     (canSchedule() ? '<li><button type="button" data-iba-hrsched title="Who works where, month by month">Schedule</button></li>' : '') +
-    (canEmp() ? '<li><button type="button" data-iba-hremp title="Employee list, CSV import, employee PINs">Employees</button></li>' : '');
+    (canEmp() ? '<li><button type="button" data-iba-hremp title="Employee list, CSV import, employee PINs">Employees</button></li>' : '') +
+    (canDeploymentReport() ? '<li><button type="button" data-iba-hrdeploy>Manpower by site</button></li>' : '');
   if (ul.dataset.k !== want) { ul.innerHTML = want; ul.dataset.k = want; }
 }
 document.addEventListener('click', (e) => {
-  const button = e.target?.closest?.('[data-iba-hrreq],[data-iba-hrext],[data-iba-hrsched],[data-iba-hrlist],[data-iba-hremp]');
+  const button = e.target?.closest?.('[data-iba-hrreq],[data-iba-hrext],[data-iba-hrcontract],[data-iba-hrsched],[data-iba-hrlist],[data-iba-hremp],[data-iba-hrdeploy]');
   if (!button) return;
   e.preventDefault(); e.stopPropagation();
+  const deployment = button.hasAttribute('data-iba-hrdeploy');
   const emp = button.hasAttribute('data-iba-hremp'); // p561: Employees opens in the Manpower (HR) page preview pane like the other HR pages
   const extension = button.hasAttribute('data-iba-hrext');
-  const entry = extension || button.hasAttribute('data-iba-hrreq');
+  const contract = button.hasAttribute('data-iba-hrcontract');
+  const entry = extension || contract || button.hasAttribute('data-iba-hrreq');
   const schedule = button.hasAttribute('data-iba-hrsched');
-  if (emp ? !(canEmp() && window.ibaHrEmp) : entry ? !canEnter() : schedule ? !canSchedule() : !canList()) return;
-  const open = emp ? () => window.ibaHrEmp.open() : extension ? openExtension : entry ? openEntry : schedule ? openSchedule : openList;
+  if (deployment ? !canDeploymentReport() : emp ? !(canEmp() && window.ibaHrEmp) : entry ? !canEnter() : schedule ? !canSchedule() : !canList()) return;
+  const open = deployment ? openDeploymentReport : emp ? () => window.ibaHrEmp.open() : extension ? openExtension : contract ? openContractual : entry ? openEntry : schedule ? openSchedule : openList;
   if (document.body.classList.contains('iba-office-on') || button.closest('#iba-hr-home')) {
     void open();
   } else if (typeof window.ibaOpenShellPage === 'function') {
@@ -1488,7 +1558,7 @@ function boot() {
 
 window.ibaHr = { VERSION, CFG, STEPS, ready, loadAll, changeDates, schedCls, syncMe, republishEmployeeSchedule, empKey, canEmp,
   _x: { hdb, openWin, closeWin, toast, esc, myName, sites, day, norm: (v) => norm(v), dropEmployees: () => { empCache = null; try { localStorage.removeItem(EMP_STORE); } catch (_) {} } }, canEnter, canList, canSchedule, isHrStaff, loadQueue, loadMine, create, sign, reject, closeRejected, remove,
-  openEntry, openExtension, openList, openSchedule, closePreview, printForm, formHtml, refreshCount, statusLine, stepOf, day, daysBetween,
+  canDeploymentReport, deploymentRows, openDeploymentReport, openEntry, openExtension, openContractual, openList, openSchedule, closePreview, printForm, formHtml, refreshCount, statusLine, stepOf, day, daysBetween,
   count: () => counts.wait + counts.hr, counts: () => ({ wait: counts.wait, hr: counts.hr }) };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();
 })();

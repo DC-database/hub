@@ -61,12 +61,48 @@ async function givePin(e) {
   return pin;
 }
 
+function qatarEmployeeDay() {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Qatar', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts();
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return values.year + '-' + values.month + '-' + values.day;
+}
+function vacationReturnDue(employee, date) {
+  return !employee.removed && norm(employee.status) === 'vacation' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(employee.vacationReturn || '') && employee.vacationReturn <= date;
+}
+async function reconcileVacationReturns(db, roster, date = qatarEmployeeDay()) {
+  const due = roster.filter(employee => vacationReturnDue(employee, date));
+  const updated = [];
+  for (const employee of due) {
+    const now = Date.now(), by = X().myName();
+    const ref = db.ref(EMP + '/' + key(employee.code));
+    try {
+      const result = await ref.transaction((current) => {
+        if (current === null) return null;
+        if (!vacationReturnDue(current, date)) return;
+        return { ...current, status: 'WORKING', vacationReturnedAt: now, updatedAt: now, updatedBy: by };
+      });
+      if (result.committed && result.snapshot.val()?.vacationReturnedAt === now) {
+        Object.assign(employee, result.snapshot.val());
+        updated.push(employee);
+      }
+    } catch (error) { console.warn('[hr] vacation return could not be saved', error); }
+  }
+  if (updated.length) {
+    X().dropEmployees();
+    try { await db.ref('hr_meta/employees_v').set(Date.now()); } catch (error) { console.warn('[hr] employee cache version', error); }
+    X().toast(updated.length === 1 ? updated[0].name + ' returned from vacation · Working' : updated.length + ' employees returned from vacation · Working');
+  }
+  return updated;
+}
 async function load(force) {
   if (st.loaded && !force) return;
   const db = X().hdb();
-  const [a, b] = await Promise.all([db.ref(EMP).once('value'), db.ref(LOGIN).once('value').catch(() => null)]);
+  const [a, b, assignments] = await Promise.all([db.ref(EMP).once('value'), db.ref(LOGIN).once('value').catch(() => null), H().loadAll()]);
+  st.assignments = assignments;
   const list = []; st.gone = new Set();
   a.forEach((c) => { const e = c.val() || {}; if (e.removed) { st.gone.add(c.key); return; } list.push(Object.assign({ k: c.key }, e, { code: clean(e.code || c.key), name: clean(e.name), designation: clean(e.designation) })); });
+  await reconcileVacationReturns(db, list);
   st.list = list.sort((x, y) => x.name.localeCompare(y.name));
   st.login = (b && b.val()) || {};
   st.loaded = true;
@@ -75,9 +111,19 @@ async function saveOne(e, isNew) {
   const db = X().hdb(), k = key(e.code);
   if (!clean(e.code) || !clean(e.name)) throw new Error('Type the employee code and name.');
   if (isNew && st.list.some((x) => key(x.code) === k)) throw new Error('Code ' + e.code + ' is already in the list.');
-  const rec = { code: clean(e.code), name: clean(e.name), designation: clean(e.designation), site: clean(e.site), type: clean(e.type), status: clean(e.status) || 'WORKING',
+  const status = clean(e.status).toUpperCase() || 'WORKING';
+  const vacationStart = clean(e.vacationStart), vacationReturn = clean(e.vacationReturn);
+  if (vacationStart || vacationReturn) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(vacationStart) || !/^\d{4}-\d{2}-\d{2}$/.test(vacationReturn) || vacationReturn <= vacationStart) {
+      throw new Error('Enter both vacation dates. Expected return must be after the vacation start.');
+    }
+  } else if (status === 'VACATION' && (isNew || !st.list.some(x => key(x.code) === k && norm(x.status) === 'vacation'))) {
+    throw new Error('Enter the vacation start and expected return dates.');
+  }
+  const rec = { vacationStart, vacationReturn, sn: clean(e.sn), direct: clean(e.direct).toUpperCase(), wages: clean(e.wages).toUpperCase(), code: clean(e.code), name: clean(e.name), designation: clean(e.designation), site: clean(e.site), type: clean(e.type), status,
     group: clean(e.group), phone: clean(e.phone), email: clean(e.email), updatedAt: Date.now(), updatedBy: X().myName() };
-  const up = { [EMP + '/' + k]: rec, 'hr_meta/employees_v': Date.now() };
+  const up = { 'hr_meta/employees_v': Date.now() };
+  Object.entries(rec).forEach(([field, value]) => { up[EMP + '/' + k + '/' + field] = value; });
   if (st.login[k]) up[ME + '/' + k + '/profile'] = profileOf(rec);
   await db.ref().update(up);
   X().dropEmployees();
@@ -103,14 +149,14 @@ function splitCsv(text) {
 function parseEmployees(text) {
   const rows = splitCsv(text); const head = (rows.shift() || []).map(norm);
   const col = (...names) => head.findIndex((h) => names.some((n) => h === n || h.startsWith(n)));
-  const c = { code: col('employee code', 'emp code', 'code'), name: col('employee name', 'name'), des: col('designation'), type: col('type of work'), dir: col('direct'),
+  const c = { sn: col('sn'), code: col('employee code', 'emp code', 'code'), name: col('employee name', 'name'), des: col('designation'), type: col('type of work'), dir: col('direct'),
     wage: col('type of wages'), site: col('project number', 'project', 'site'), status: col('work status', 'status'), group: col('remarks', 'group'), phone: col('mobile', 'phone'), email: col('email') };
   if (c.code < 0 || c.name < 0) throw new Error('The file needs the columns EMPLOYEE CODE and EMPLOYEE NAME.');
   const g = (r, i) => (i >= 0 ? clean(r[i]) : '');
   const out = [], seen = new Set();
   rows.forEach((r) => {
     const code = g(r, c.code), name = g(r, c.name); if (!code || !name || seen.has(key(code))) return; seen.add(key(code));
-    const e = { code, name, designation: g(r, c.des), site: g(r, c.site), type: g(r, c.type).toUpperCase(), direct: g(r, c.dir).toUpperCase(), wages: g(r, c.wage).toUpperCase(), status: g(r, c.status).toUpperCase() || 'WORKING', group: g(r, c.group) };
+    const e = { sn: g(r, c.sn), code, name, designation: g(r, c.des), site: g(r, c.site), type: g(r, c.type).toUpperCase(), direct: g(r, c.dir).toUpperCase(), wages: g(r, c.wage).toUpperCase(), status: g(r, c.status).toUpperCase() || 'WORKING', group: g(r, c.group) };
     if (c.phone >= 0) e.phone = g(r, c.phone); if (c.email >= 0) e.email = g(r, c.email);
     out.push(e);
   });
@@ -118,7 +164,7 @@ function parseEmployees(text) {
 }
 function importPlan(rows) {
   const have = new Map(st.list.map((e) => [key(e.code), e]));
-  const F = ['name', 'designation', 'site', 'type', 'direct', 'wages', 'status', 'group'];
+  const F = ['sn', 'name', 'designation', 'site', 'type', 'direct', 'wages', 'status', 'group'];
   // p564 (martin): import ONLY ADDS new codes; people already in the list (or removed) are never changed - they update their own details
   const plan = { add: [], change: [], same: 0, have: 0, missing: 0, rows };
   rows.forEach((e) => { const k = key(e.code), o = have.get(k); if (!o && !(st.gone && st.gone.has(k))) plan.add.push(e); else { plan.have++; if (o && F.some((f) => clean(o[f]) !== clean(e[f]))) plan.change.push(e); else plan.same++; } });
@@ -148,7 +194,7 @@ function shown() {
     if (st.f === 'vac' && !/vacation/i.test(e.status)) return false;
     if (st.f === 'pin' && !st.login[key(e.code)]) return false;
     if (st.f === 'nopin' && st.login[key(e.code)]) return false;
-    return !q || norm([e.code, e.name, e.designation, e.site, e.group].join(' ')).includes(q);
+    return !q || norm([e.sn, e.code, e.name, e.designation, e.type, e.direct, e.wages, e.site, e.status, e.group].join(' ')).includes(q);
   });
 }
 function editHtml() {
@@ -159,9 +205,9 @@ function editHtml() {
   const pin = st.pin && st.pin.k === k ? `<div class="iba-he-pin"><small>PIN for ${esc(e.name)} (shown only now)</small><b>${esc(st.pin.pin)}</b><span>Code <b>${esc(e.code)}</b> + this PIN on <b>${esc(meUrl().replace(/^https?:\/\//, ''))}</b></span>
       <div><button type="button" class="iba-hr-btn" data-pinwa>WhatsApp to ${esc(e.phone || 'employee')}</button><button type="button" class="iba-hr-btn" data-pinprint>Print slip</button><button type="button" class="iba-hr-btn ghost" data-pinok>Done</button></div></div>` : '';
   return `<section class="iba-he-edit"><div class="iba-hr-hd" style="margin-bottom:10px"><h3>${isNew ? 'New employee' : esc(e.name)}</h3>${!isNew ? `<span class="iba-hr-pill">${lg ? 'PIN given ' + esc(X().day(lg.at)) : 'No PIN yet'}</span>` : ''}<button type="button" class="iba-hr-x" data-eclose aria-label="Close">×</button></div>
-    <div class="iba-hr-grid g3">${fld('code', 'Employee code', isNew ? '' : 'readonly')}${fld('name', 'Name')}${fld('designation', 'Designation')}
-      ${fld('site', 'Project / site')}${sel('type', 'Staff / worker', ['', 'STAFF', 'WORKER'])}${sel('status', 'Work status', ['WORKING', 'VACATION'])}
-      ${fld('group', 'Group / foreman')}${fld('phone', 'Mobile (WhatsApp)', 'inputmode="tel" placeholder="974..."')}${fld('email', 'Email', 'type="email"')}</div>
+    <div class="iba-hr-grid g3">${fld('sn', 'SN')}${fld('code', 'Employee code', isNew ? '' : 'readonly')}${fld('name', 'Name')}${fld('designation', 'Designation')}
+      ${fld('site', 'Project number (base site)')}${fld('type', 'Type of work')}${fld('direct', 'Direct / Indirect')}${fld('wages', 'Type of wages')}${sel('status', 'Work status', [...new Set(['WORKING', 'VACATION', clean(e.status).toUpperCase()].filter(Boolean))])}
+      ${fld('group', 'Remarks / Group name (CN)')}${fld('vacationStart', 'Vacation start', 'type="date"')}${fld('vacationReturn', 'Expected return (first day working)', 'type="date"')}${fld('phone', 'Mobile (WhatsApp)', 'inputmode="tel" placeholder="974..."')}${fld('email', 'Email', 'type="email"')}</div>
     ${pin}
     <div class="iba-hr-err" data-eerr>${esc(st.err)}</div>
     <div class="iba-hr-ft">${!isNew ? `<button type="button" class="iba-hr-btn rej" data-erm>Remove</button><button type="button" class="iba-hr-btn" data-esync title="Republish recent transfers for this employee">Sync schedule</button><button type="button" class="iba-hr-btn or" data-epin>${lg ? 'Reset PIN' : 'Give PIN'}</button>` : ''}<span style="flex:1"></span><button type="button" class="iba-hr-btn ghost" data-eclose>Cancel</button><button type="button" class="iba-hr-btn ok" data-esave>Save</button></div></section>`;
@@ -187,11 +233,12 @@ function paint() {
   const list = shown(), n = st.list.length, pins = Object.keys(st.login).length;
   const segs = [['all', 'All ' + n], ['work', 'Working'], ['vac', 'Vacation'], ['pin', 'PIN given ' + pins], ['nopin', 'No PIN']];
   const top = st.qr ? qrHtml() : st.imp ? impHtml() : editHtml();
-  const rows = list.slice(0, 300).map((e) => { const k = key(e.code), lg = st.login[k]; return `<tr data-ek="${esc(k)}"${st.sel && key(st.sel.code) === k ? ' class="on"' : ''}><td>${esc(e.code)}</td><td><b>${esc(e.name)}</b></td><td>${esc(e.designation)}</td><td>${esc(e.site)}</td><td>${/vacation/i.test(e.status) ? '<span class="o">Vacation</span>' : esc(e.status ? 'Working' : '')}</td><td>${lg ? '<span class="t">✓ ' + esc(X().day(lg.at)) + '</span>' : '<span class="m">—</span>'}</td></tr>`; }).join('');
+  const today = qatarEmployeeDay();
+  const rows = H().deploymentRows(list.slice(0, 300), st.assignments || [], today).map((e) => { const k = key(e.code), lg = st.login[k]; return `<tr data-ek="${esc(k)}"${st.sel && key(st.sel.code) === k ? ' class="on"' : ''}><td>${esc(e.sn || '')}</td><td>${esc(e.code)}</td><td><b>${esc(e.name)}</b></td><td>${esc(e.designation)}</td><td>${esc(e.type || '')}</td><td>${esc(e.direct || '')}</td><td>${esc(e.wages || '')}</td><td>${esc(e.currentSite || 'Unassigned')}</td><td>${/vacation/i.test(e.status) ? '<span class="o">Vacation</span>' : esc(e.status || '')}</td><td>${esc(e.group || '')}</td><td>${lg ? '<span class="t">✓ ' + esc(X().day(lg.at)) + '</span>' : '<span class="m">—</span>'}</td></tr>`; }).join('');
   body.innerHTML = `${top}
     <div class="iba-he-tools"><input type="search" data-eq placeholder="Search code, name, designation, site or group" value="${esc(st.q)}" autocomplete="off"><div class="iba-hr-seg">${segs.map(([k, l]) => `<button type="button" data-ef2="${k}" aria-pressed="${st.f === k}">${esc(l)}</button>`).join('')}</div></div>
     ${!st.loaded ? '<p class="iba-hr-hint">Loading the employee list…</p>' : !n ? '<div class="iba-he-empty"><b>No employees yet</b><p class="iba-hr-hint">Press Import CSV and pick Employee.csv, or + Add one by one.</p></div>'
-      : `<div class="iba-he-tw"><table class="iba-he-t"><thead><tr><th>Code</th><th>Name</th><th>Designation</th><th>Site</th><th>Status</th><th>PIN</th></tr></thead><tbody>${rows || '<tr><td colspan="6" class="m">Nothing found.</td></tr>'}</tbody></table></div>${list.length > 300 ? `<p class="iba-hr-hint">Showing 300 of ${list.length}. Search to narrow.</p>` : ''}`}`;
+      : `<div class="iba-he-tw"><table class="iba-he-t"><thead><tr><th>SN</th><th>Employee code</th><th>Employee name</th><th>Designation</th><th>Type of work</th><th>Direct / Indirect</th><th>Type of wages</th><th>Current site</th><th>Work status</th><th>Remarks / Group name (CN)</th><th>PIN</th></tr></thead><tbody>${rows || '<tr><td colspan="11" class="m">Nothing found.</td></tr>'}</tbody></table></div>${list.length > 300 ? `<p class="iba-hr-hint">Showing 300 of ${list.length}. Search to narrow.</p>` : ''}`}`;
   if (st.qr && typeof QRCode === 'function') { const q = body.querySelector('[data-qr]'); try { new QRCode(q, { text: meUrl(), width: 168, height: 168, correctLevel: QRCode.CorrectLevel.M }); } catch (_) {} }
   const qi = body.querySelector('[data-eq]'); if (qi && st.focusQ) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); st.focusQ = false; }
 }

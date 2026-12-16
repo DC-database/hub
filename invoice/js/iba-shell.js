@@ -1013,7 +1013,7 @@
     switch (key) {
       case "hr-home": {
         const access = window.ibaPageAccess;
-        if (!["hr-list", "hr-schedule", "hr-new"].some(id => access?.can(id) === true)) return;
+        if (!["hr-list", "hr-schedule", "hr-new"].some(id => access?.can(id) === true) && !window.ibaHr?.canDeploymentReport?.()) return;
         window.__ibaActiveModule = "hr";
         document.body.classList.remove("inventory-mode");
         if (typeof showViewFn === "function") showViewFn("workdesk");
