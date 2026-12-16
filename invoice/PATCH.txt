@@ -1,3 +1,7 @@
+18.0.0 patch 581 - 16-Dec-2026
+1. Manpower by Site has headcount cards, site search and sorting, and a selected-site employee roster. The report fits the HR preview pane and stacks its panels at narrow widths.
+Files: index.html, js/iba-hr.js, PATCH.txt.
+
 18.0.0 patch 580 - 16-Dec-2026
 1. Original PO / PO Revision jobs: auto close no longer asks whether the PO really went out. Active in the PO file (the green Back in file mark) = Completed (Irwin). Set the PO Inactive in progress-po when the original goes out, or a new job closes within 15 minutes.
 IRIS note: PO Pull Out

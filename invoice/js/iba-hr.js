@@ -622,6 +622,11 @@ const CSS = `
     max-height:min(760px,calc(100% - 48px))!important;overflow:hidden!important
   }
 }
+@layer iba-ui{
+  html body.iba-shell-on #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim>.iba-hr-win.wide.hr-deploy{
+    width:min(1160px,calc(100% - clamp(24px,4vw,64px)))!important;min-height:0!important
+  }
+}
 #iba-hr-home .iba-hr-win>.iba-hr-hd{flex:none}
 #iba-hr-home .iba-hr-entry>:is(.iba-hr-entry-grid,.iba-hr-err,.iba-hr-ft){flex:none}
 #iba-hr-home .iba-hr-entry>.iba-hr-ft{margin-top:10px}
@@ -806,6 +811,47 @@ body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E
 .iba-hr-err{color:#FCA5A5;-webkit-text-fill-color:#FCA5A5;font-size:13px;min-height:18px;margin-top:6px}
 .iba-hr-two{display:flex;gap:18px;align-items:flex-start}
 .iba-hr-list{flex:1;min-width:0}
+#iba-hr-dim .iba-hr-win.hr-deploy{width:min(calc(100% - 28px),1160px);container:hr-deploy / inline-size}
+.hr-deploy [data-deployment]{min-width:0}
+.hr-deploy-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 16px}
+.hr-deploy-metrics>*,.hr-deploy-panel{background:#172130;border:1px solid #344457;border-radius:12px;color:#eaf0f7}
+.hr-deploy-metrics>*{padding:10px 12px;text-align:left;font:inherit}
+.hr-deploy-metrics strong{display:block;font-size:24px;margin-top:4px;font-variant-numeric:tabular-nums}
+.hr-deploy-metrics button[aria-pressed=true]{background:#19373e;border-color:#63c9bd}
+.hr-deploy-grid{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(0,1fr);gap:12px;align-items:start}
+.hr-deploy-grid.hr-deploy-single{grid-template-columns:minmax(0,1fr)}
+.hr-deploy-panel{overflow:hidden;min-width:0}
+.hr-deploy-panel[hidden]{display:none}
+.hr-deploy-tools{padding:10px 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hr-deploy-tools h3{margin:0 auto 0 0}
+.hr-deploy-tools input,.hr-deploy-tools select{max-width:100%;min-width:0;padding:6px;border:1px solid #48596d;border-radius:6px;background:#101923;color:#fff}
+.hr-deploy-tools input{width:140px}
+.hr-deploy-scroll{max-height:min(400px,46vh);overflow:auto}
+.hr-deploy table{width:100%;border-collapse:collapse}
+.hr-deploy :is(th,td){padding:8px 10px;text-align:left;border-bottom:1px solid #2c3a4d}
+.hr-deploy th{position:sticky;top:0;background:#213044;font-size:12px}
+.hr-deploy :is(th,td):last-child{text-align:right;font-variant-numeric:tabular-nums}
+.hr-deploy td button{background:none;border:0;padding:0;text-align:left;color:inherit;font:inherit;overflow-wrap:anywhere}
+.hr-deploy tr:has(button[aria-pressed=true]){background:#214049}
+.hr-deploy-bar span,.hr-deploy-bar i{display:block;height:5px;border-radius:6px;background:#33485d}
+.hr-deploy-bar i{background:#67c9bf}
+.hr-deploy-count,.hr-deploy-roster{padding:12px;margin:0}
+.hr-deploy-roster h3{margin:4px 0;overflow-wrap:anywhere}
+.hr-deploy-roster ul{padding:0;margin:0;list-style:none}
+.hr-deploy-roster li{padding:8px 4px;border-top:1px solid #2c3a4d;overflow-wrap:anywhere}
+.hr-deploy-roster li span{display:block;color:#b5c5d5;font-size:12px}
+.hr-deploy-total{color:#83e5d9}
+.hr-deploy button{cursor:pointer}
+.hr-deploy button:focus-visible{outline:2px solid #83e5d9;outline-offset:2px}
+@container hr-deploy (max-width:760px){
+  .hr-deploy-grid{grid-template-columns:minmax(0,1fr)}
+  .hr-deploy-grid .hr-deploy-scroll{max-height:250px}
+}
+@container hr-deploy (max-width:520px){
+  .hr-deploy-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hr-deploy .hr-deploy-bar{display:none}
+}
+
 .iba-hr-side{flex:1.6;min-width:0;background:rgba(48,56,63,.55);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:16px;position:sticky;top:0}
 .iba-hr-row{display:grid;grid-template-columns:80px minmax(0,1.4fr) minmax(0,1fr) 130px;gap:8px;align-items:center;padding:10px 12px;border-radius:12px;background:rgba(48,56,63,.7);border:1px solid rgba(255,255,255,.06);margin-bottom:6px;cursor:pointer;font-size:13px;width:100%;text-align:left;color:#E9EEF1;-webkit-text-fill-color:#E9EEF1;font-family:inherit}
 .iba-hr-row.sel{border-color:rgba(63,184,200,.6);background:rgba(63,184,200,.1)}
@@ -1471,7 +1517,7 @@ function deploymentRows(roster, requests, date) {
 }
 async function openDeploymentReport() {
   if (!canDeploymentReport() || !ready()) return;
-  const w = openWin('<div class="iba-hr-hd"><h2>Manpower by site</h2><button type="button" class="iba-hr-x" aria-label="Close">×</button></div><div class="iba-hr-list" data-deployment>Loading employee and assignment records…</div>', true);
+  const w = openWin('<div class="iba-hr-hd"><h2>Manpower by site</h2><button type="button" class="iba-hr-x" aria-label="Close">×</button></div><div class="iba-hr-list" data-deployment>Loading employee and assignment records…</div>', true, 'hr-deploy');
   const out = w.querySelector('[data-deployment]');
   const [roster, requests, siteList] = await Promise.all([employees(), loadAll(), sites().catch(() => [])]);
   if (!w.isConnected) return;
@@ -1485,13 +1531,75 @@ async function openDeploymentReport() {
       groups.get(person.currentSite).push(person);
     } else if (/^working$/i.test(person.status)) free.push(person);
   });
-  const people = list => list.length ? '<ul>' + list.map(p => '<li>' + esc(p.code) + ' · <b>' + esc(p.name) + '</b> · ' + esc(p.designation || '—') + '</li>').join('') + '</ul>' : '<p>None.</p>';
-  const labels = new Map((siteList || []).map(x => [String(x.site), x.description]));
-  const groupRows = [...groups].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
-  const group = (label, list) => '<details><summary><b>' + esc(label) + ' · ' + list.length + '</b></summary>' + people(list) + '</details>';
-  out.innerHTML = '<p class="iba-hr-hint">' + esc(day(date)) + ' · ' + rows.length + ' employee records</p>' +
-    group('Working with no site', free) + group('On vacation', vacation) +
-    groupRows.map(([site, list]) => group('Site ' + site + (labels.get(site) ? ' · ' + labels.get(site) : ''), list)).join('');
+  const labels = new Map((siteList || []).map(site => [String(site.site), site.description]));
+  const deployments = [...groups].map(([code, people]) => ({ code, name: labels.get(code) || 'Site ' + code, people }));
+  const deployed = deployments.reduce((total, site) => total + site.people.length, 0);
+  const largest = Math.max(1, ...deployments.map(site => site.people.length));
+  const byCode = (a, b) => a.code.localeCompare(b.code, undefined, { numeric: true });
+  const metrics = [
+    ['sites', 'Deployed', deployed], ['free', 'Working with no site', free.length], ['vacation', 'On vacation', vacation.length]
+  ];
+  out.innerHTML = `<p class="iba-hr-hint">${esc(day(date))}</p>
+    <div class="hr-deploy-metrics"><div>Employee records<strong>${rows.length}</strong></div>
+      ${metrics.map(([key, label, count]) => `<button type="button" data-deploy-group="${key}" aria-pressed="${key === 'sites'}">${label}<strong>${count}</strong></button>`).join('')}</div>
+    <div class="hr-deploy-grid">
+      <section class="hr-deploy-panel" data-site-panel>
+        <div class="hr-deploy-tools"><h3>Sites</h3><input type="search" placeholder="Find site" aria-label="Find site">
+          <select aria-label="Sort sites"><option value="count">Most employees</option><option value="code">Site code</option></select></div>
+        <div class="hr-deploy-scroll"><table><thead><tr><th>Code</th><th>Site</th><th class="hr-deploy-bar">Relative headcount</th><th>Employees</th></tr></thead><tbody></tbody></table></div>
+        <p class="hr-deploy-count" aria-live="polite"></p>
+      </section>
+      <section class="hr-deploy-panel hr-deploy-roster" aria-label="Employee roster"></section>
+    </div>`;
+  const grid = out.querySelector('.hr-deploy-grid');
+  const table = out.querySelector('tbody');
+  const search = out.querySelector('input');
+  const sort = out.querySelector('select');
+  const rosterPanel = out.querySelector('.hr-deploy-roster');
+  const sitePanel = out.querySelector('[data-site-panel]');
+  const count = out.querySelector('.hr-deploy-count');
+  let selected = '';
+  function showRoster(title, people, siteCode) {
+    rosterPanel.innerHTML = `${siteCode ? `<p class="iba-hr-hint">Site ${esc(siteCode)}</p>` : ''}
+      <h3>${esc(title)}</h3><p class="hr-deploy-total">${people.length} employees</p>
+      ${people.length ? `<ul class="hr-deploy-scroll">${people.map(person => `<li><b>${esc(person.name)}</b><span>${esc(person.code)} · ${esc(person.designation || '—')}</span></li>`).join('')}</ul>` : '<p>No employees in this group.</p>'}`;
+  }
+  function showSites() {
+    const query = norm(search.value);
+    const visible = deployments.filter(site => norm(site.code + ' ' + site.name).includes(query))
+      .sort((a, b) => sort.value === 'code' ? byCode(a, b) : b.people.length - a.people.length || byCode(a, b));
+    const active = visible.find(site => site.code === selected) || visible[0];
+    selected = active?.code || '';
+    table.innerHTML = visible.length ? visible.map(({code, name, people}) => `<tr>
+      <td>${esc(code)}</td><td><button type="button" data-site="${esc(code)}" aria-pressed="${code === selected}">${esc(name)}</button></td>
+      <td class="hr-deploy-bar"><span aria-hidden="true"><i style="width:${100 * people.length / largest}%"></i></span></td><td>${people.length}</td></tr>`).join('')
+      : '<tr><td colspan="4">No matching sites.</td></tr>';
+    count.textContent = visible.length + ' of ' + deployments.length + ' sites';
+    if (active) showRoster(active.name, active.people, active.code);
+    else rosterPanel.innerHTML = '<p>No matching site roster.</p>';
+  }
+  search.addEventListener('input', showSites);
+  sort.addEventListener('change', showSites);
+  table.addEventListener('click', event => {
+    const button = event.target.closest('[data-site]');
+    if (!button) return;
+    const site = deployments.find(site => site.code === button.dataset.site);
+    if (!site) return;
+    selected = site.code;
+    table.querySelectorAll('[data-site]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+    showRoster(site.name, site.people, site.code);
+  });
+  const tabs = [...out.querySelectorAll('[data-deploy-group]')];
+  tabs.forEach(button => button.addEventListener('click', () => {
+    const group = button.dataset.deployGroup;
+    tabs.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+    sitePanel.hidden = group !== 'sites';
+    grid.classList.toggle('hr-deploy-single', group !== 'sites');
+    if (group === 'sites') showSites();
+    else if (group === 'free') showRoster('Working with no site', free);
+    else showRoster('On vacation', vacation);
+  }));
+  showSites();
 }
 function fixMenu() {
   const list = document.querySelector('#iba-app-shell .iba-nav-list');
