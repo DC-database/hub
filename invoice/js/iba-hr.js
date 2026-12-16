@@ -491,6 +491,7 @@ async function closeRejected(entry) {
   bump();
 }
 async function remove(entry) {
+  if (!myName() || !isSuper()) throw new Error('Only Super Admin can delete an HR request.');
   const ref = hdb().ref(ROOT + '/' + entry.key);
   const cur = (await ref.once('value')).val();
   if (cur && !cur.test && (cur.signs && Object.keys(cur.signs).length)) throw new Error('Already signed. It can no longer be deleted.');
@@ -624,8 +625,10 @@ const CSS = `
 }
 @layer iba-ui{
   html body.iba-shell-on #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim>.iba-hr-win.wide.hr-deploy{
-    width:calc(100% - 4px)!important;height:calc(100% - 4px)!important;
-    min-height:0!important;max-height:none!important;box-shadow:none!important
+    width:calc(100% - 28px)!important;height:calc(100% - 16px)!important;
+    min-height:0!important;max-height:none!important;margin-inline:auto!important;
+    background:none!important;border:0!important;box-shadow:none!important;
+    filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important
   }
 }
 #iba-hr-home .iba-hr-win>.iba-hr-hd{flex:none}
@@ -815,14 +818,17 @@ body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E
 .iba-hr-contract-term>*{min-width:0;width:100%}
 .iba-hr-list{flex:1;min-width:0}
 #iba-hr-dim:has(>.hr-deploy){background:none!important;box-shadow:none!important;backdrop-filter:none!important}
-#iba-hr-dim .iba-hr-win.hr-deploy{width:100%;height:100%;max-width:none;max-height:none;box-shadow:none;container:hr-deploy / size}
-.hr-deploy [data-deployment]{min-width:0}
+#iba-hr-dim .iba-hr-win.hr-deploy{width:100%;height:100%;max-width:none;max-height:none;background:none;border:0;box-shadow:none;container:hr-deploy / inline-size}
+#iba-hr-dim .hr-deploy.wide [data-deployment]{
+  display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden
+}
+.hr-deploy [data-deployment]>:not(.hr-deploy-grid){flex:none}
 .hr-deploy-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 16px}
 .hr-deploy-metrics>*,.hr-deploy-panel{background:#172130;border:1px solid #344457;border-radius:12px;color:#eaf0f7}
 .hr-deploy-metrics>*{padding:10px 12px;text-align:left;font:inherit}
 .hr-deploy-metrics strong{display:block;font-size:24px;margin-top:4px;font-variant-numeric:tabular-nums}
 .hr-deploy-metrics button[aria-pressed=true]{background:#19373e;border-color:#63c9bd}
-.hr-deploy-grid{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(0,1fr);gap:12px;align-items:start}
+.hr-deploy-grid{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(0,1fr);gap:12px;align-items:stretch;flex:1;min-height:0}
 .hr-deploy-grid.hr-deploy-single{grid-template-columns:minmax(0,1fr)}
 .hr-deploy-panel{overflow:hidden;min-width:0}
 .hr-deploy-panel[hidden]{display:none}
@@ -833,7 +839,17 @@ body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E
   width:100%!important;min-width:0!important;height:30px!important;min-height:0!important;margin:0!important;
   padding:3px 8px!important;border:1px solid #48596d;border-radius:6px;
 }
-.hr-deploy-scroll{max-height:max(170px,calc(100cqh - 245px));overflow:auto}
+.hr-deploy-roster{display:flex;flex-direction:column;min-height:0}
+.hr-deploy-roster [data-employee-results]{display:flex;flex-direction:column;min-height:0}
+.hr-deploy-roster [data-employee-results]>:not(ul){flex:none}
+#iba-hr-dim .hr-deploy-roster input[data-find-employee]{
+  flex:none;width:100%!important;min-width:0!important;height:30px!important;min-height:0!important;
+  padding:3px 8px!important;margin:0 0 8px!important
+}
+.hr-deploy-roster .hr-deploy-scroll{min-height:0;overflow:auto;overscroll-behavior:contain}
+.hr-deploy-pages{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px}
+.hr-deploy-pages button{min-width:28px;padding:3px 8px}
+.hr-deploy-pages .hr-deploy-count{padding:0}
 .hr-deploy table{width:100%;border-collapse:collapse}
 .hr-deploy :is(th,td){padding:8px 10px;text-align:left;border-bottom:1px solid #2c3a4d}
 .hr-deploy th{position:sticky;top:0;background:#213044;font-size:12px}
@@ -858,8 +874,8 @@ body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E
 .hr-deploy button{cursor:pointer}
 .hr-deploy button:focus-visible{outline:2px solid #83e5d9;outline-offset:2px}
 @container hr-deploy (max-width:760px){
-  .hr-deploy-grid{grid-template-columns:minmax(0,1fr)}
-  .hr-deploy-grid .hr-deploy-scroll{max-height:250px}
+  .hr-deploy-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .hr-deploy-grid.hr-deploy-single{grid-template-rows:minmax(0,1fr)}
 }
 @container hr-deploy (max-width:520px){
   .hr-deploy-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -1344,7 +1360,7 @@ function sideHtml() {
       ${canEnter() && x.extension && x.status === 'Active' && !x.extensionAppliedAt ? `<button type="button" class="iba-hr-btn" data-ext-retry="${esc(x.key)}">Apply approved extension</button>` : ''}
       <button type="button" class="iba-hr-btn t" data-print="${esc(x.key)}">Print form</button>
       ${hr && x.status === 'Rejected' ? `<button type="button" class="iba-hr-btn" data-copy="${esc(x.key)}">Copy to new</button>${x.queueKey ? `<button type="button" class="iba-hr-btn ghost" data-close="${esc(x.key)}">Close</button>` : ''}` : ''}
-      ${hr && (x.test || (x.status === 'For COO' && !Object.keys(signs).length)) ? `<button type="button" class="iba-hr-btn ghost" data-del="${esc(x.key)}">Delete</button>` : ''}
+      ${isSuper() && (x.test || (x.status === 'For COO' && !Object.keys(signs).length)) ? `<button type="button" class="iba-hr-btn ghost" data-del="${esc(x.key)}">Delete</button>` : ''}
     </div>`;
 }
 function shownMine() {
@@ -1634,40 +1650,73 @@ async function openDeploymentReport() {
       <section class="hr-deploy-panel" data-site-panel>
         <div class="hr-deploy-tools"><h3>Sites</h3><div class="hr-deploy-controls"><input type="search" placeholder="Find site" aria-label="Find site">
           <select aria-label="Sort sites"><option value="count">Most employees</option><option value="code">Site code</option></select></div></div>
-        <div class="hr-deploy-scroll"><table><thead><tr><th>Code</th><th>Site</th><th class="hr-deploy-bar">Relative headcount</th><th>Employees</th></tr></thead><tbody></tbody></table></div>
-        <p class="hr-deploy-count" aria-live="polite"></p>
+        <div><table><thead><tr><th>Code</th><th>Site</th><th class="hr-deploy-bar">Relative headcount</th><th>Employees</th></tr></thead><tbody></tbody></table></div>
+        <div class="hr-deploy-pages">
+          <button type="button" data-site-page="-1" aria-label="Previous sites">‹</button>
+          <p class="hr-deploy-count" aria-live="polite"></p>
+          <button type="button" data-site-page="1" aria-label="Next sites">›</button>
+        </div>
       </section>
-      <section class="hr-deploy-panel hr-deploy-roster" aria-label="Employee roster"></section>
+      <section class="hr-deploy-panel hr-deploy-roster" aria-label="Employee roster">
+        <input type="search" data-find-employee placeholder="Find employee" aria-label="Find employee by name or code">
+        <div data-employee-results></div>
+      </section>
     </div>`;
   const grid = out.querySelector('.hr-deploy-grid');
   const table = out.querySelector('tbody');
   const search = out.querySelector('input');
   const sort = out.querySelector('select');
-  const rosterPanel = out.querySelector('.hr-deploy-roster');
+  const rosterPanel = out.querySelector('[data-employee-results]');
+  const employeeSearch = out.querySelector('[data-find-employee]');
   const sitePanel = out.querySelector('[data-site-panel]');
   const count = out.querySelector('.hr-deploy-count');
-  let selected = '';
+  const pageButtons = [...out.querySelectorAll('[data-site-page]')];
+  let selected = '', page = 0, pageSize = 0;
+  function sitesPerPage() {
+    return grid.clientWidth <= 760
+      ? Math.max(1, Math.min(5, Math.floor((grid.clientHeight - 235) / 42)))
+      : Math.max(1, Math.floor((grid.clientHeight - 120) / 42));
+  }
   function showRoster(title, people, siteCode) {
-    rosterPanel.innerHTML = `${siteCode ? `<p class="iba-hr-hint">Site ${esc(siteCode)}</p>` : ''}
-      <h3>${esc(title)}</h3><p class="hr-deploy-total">${people.length} employees</p>
-      ${people.length ? `<ul class="hr-deploy-scroll">${people.map(person => `<li><b>${esc(person.name)}</b><span>${esc(person.code)} · ${esc(person.designation || '—')}</span></li>`).join('')}</ul>` : '<p>No employees in this group.</p>'}`;
+    const query = norm(employeeSearch.value);
+    const matches = query ? rows.filter(person => norm(person.name).includes(query) || norm(person.code).includes(query)) : people;
+    rosterPanel.innerHTML = `${!query && siteCode ? `<p class="iba-hr-hint">Site ${esc(siteCode)}</p>` : ''}
+      <h3>${query ? 'Employee matches' : esc(title)}</h3><p class="hr-deploy-total" aria-live="polite">${matches.length} ${matches.length === 1 ? 'employee' : 'employees'}</p>
+      ${matches.length ? `<ul class="hr-deploy-scroll" tabindex="0" aria-label="Employees">${matches.map(person => `<li><b>${esc(person.name)}</b><span>${esc(person.code)} · ${esc(person.designation || '—')}</span>
+        ${query ? `<span>${person.currentSite ? 'Site ' + esc(person.currentSite) : 'No site'}${person.vacation ? ' · On vacation' : ''}</span>` : ''}</li>`).join('')}</ul>` : `<p>${query ? 'No matching employees.' : 'No employees in this group.'}</p>`}`;
   }
   function showSites() {
     const query = norm(search.value);
     const visible = deployments.filter(site => norm(site.code + ' ' + site.name).includes(query))
       .sort((a, b) => sort.value === 'code' ? byCode(a, b) : b.people.length - a.people.length || byCode(a, b));
-    const active = visible.find(site => site.code === selected) || visible[0];
+    pageSize = sitesPerPage();
+    page = Math.min(page, Math.max(0, Math.ceil(visible.length / pageSize) - 1));
+    const first = page * pageSize;
+    const shown = visible.slice(first, first + pageSize);
+    const active = shown.find(site => site.code === selected) || shown[0];
     selected = active?.code || '';
-    table.innerHTML = visible.length ? visible.map(({code, name, people}) => `<tr>
+    table.innerHTML = shown.length ? shown.map(({code, name, people}) => `<tr>
       <td>${esc(code)}</td><td><button type="button" data-site="${esc(code)}" aria-pressed="${code === selected}">${esc(name)}</button></td>
       <td class="hr-deploy-bar"><span aria-hidden="true"><i style="width:${100 * people.length / largest}%"></i></span></td><td>${people.length}</td></tr>`).join('')
       : '<tr><td colspan="4">No matching sites.</td></tr>';
-    count.textContent = visible.length + ' of ' + deployments.length + ' sites';
+    count.textContent = shown.length ? (first + 1) + '–' + (first + shown.length) + ' of ' + visible.length + ' sites' : '0 sites';
+    pageButtons[0].disabled = page === 0;
+    pageButtons[1].disabled = first + shown.length >= visible.length;
     if (active) showRoster(active.name, active.people, active.code);
-    else rosterPanel.innerHTML = '<p>No matching site roster.</p>';
+    else showRoster('No matching site roster', []);
   }
-  search.addEventListener('input', showSites);
-  sort.addEventListener('change', showSites);
+  const resetPage = () => { page = 0; showSites(); };
+  search.addEventListener('input', resetPage);
+  sort.addEventListener('change', resetPage);
+  pageButtons.forEach(button => button.addEventListener('click', () => {
+    page += Number(button.dataset.sitePage);
+    showSites();
+  }));
+  const resize = new ResizeObserver(() => {
+    if (!w.isConnected) { resize.disconnect(); return; }
+    if (!sitePanel.hidden && sitesPerPage() !== pageSize) showSites();
+  });
+  resize.observe(grid);
   table.addEventListener('click', event => {
     const button = event.target.closest('[data-site]');
     if (!button) return;
@@ -1678,14 +1727,25 @@ async function openDeploymentReport() {
     showRoster(site.name, site.people, site.code);
   });
   const tabs = [...out.querySelectorAll('[data-deploy-group]')];
+  let activeGroup = 'sites';
+  function refreshRoster() {
+    if (activeGroup === 'free') showRoster('Working with no site', free);
+    else if (activeGroup === 'vacation') showRoster('On vacation', vacation);
+    else {
+      const site = deployments.find(entry => entry.code === selected);
+      if (site) showRoster(site.name, site.people, site.code);
+      else showRoster('No matching site roster', []);
+    }
+  }
+  employeeSearch.addEventListener('input', refreshRoster);
   tabs.forEach(button => button.addEventListener('click', () => {
     const group = button.dataset.deployGroup;
+    activeGroup = group;
     tabs.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
     sitePanel.hidden = group !== 'sites';
     grid.classList.toggle('hr-deploy-single', group !== 'sites');
     if (group === 'sites') showSites();
-    else if (group === 'free') showRoster('Working with no site', free);
-    else showRoster('On vacation', vacation);
+    else refreshRoster();
   }));
   showSites();
 }

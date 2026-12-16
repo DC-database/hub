@@ -1,3 +1,10 @@
+18.0.0 patch 587 - 16-Dec-2026
+1. Manpower by Site adds a gap next to the sidebar and removes the shaded outer card.
+2. Headcounts and the site table stay visible while the employee list scrolls. Sites are paged to fit the report.
+3. Find employee searches by name or code across sites and shows the current site and vacation status.
+4. Only Super Admin can delete eligible HR test or unsigned requests from the app, including transfers, extensions, and contractual deployments.
+Files: index.html, js/iba-hr.js, PATCH.txt.
+
 18.0.0 patch 586 - 16-Dec-2026
 1. Direct ESN sticker place follows the signing order, not the job title (martin): the 1st ESN goes in the Middle, the 2nd in the Right bottom corner, the 3rd just above the Right bottom. One approver = one sticker in the Middle. Older entries print the same way.
 IRIS note: Direct Approval
