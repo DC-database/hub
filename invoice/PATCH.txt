@@ -1,3 +1,8 @@
+18.0.0 patch 604 - 16-Dec-2026
+1. Rina offers Review INV scan list before starting and View scan batch while an invoice batch is active. Opening either view does not start renaming.
+2. CEO Approval to SRV Releases checks filename availability, invoice state, and summary membership in parallel before saving. Existing INV and SRV renaming behavior stays the same.
+Files: index.html, js/iba-office-boot.js, js/iba-office.js, PATCH.txt.
+
 18.0.0 patch 603 - 16-Dec-2026
 1. Mobile Manpower Home shows the requester recent COO and final approvals.
 2. Mobile approval tabs respect Invoice, Direct and Inventory page access. An HR approval alone no longer shows Invoice tabs.

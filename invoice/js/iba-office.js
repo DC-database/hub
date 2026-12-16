@@ -2032,13 +2032,14 @@ async function freeSrvName(name, own = []) {
 }
 window.ibaFreeSrvName = freeSrvName;
 let accountsHandoffBusy = false;
-async function saveOfficeAccounts(group, srvName, target) {
+async function saveOfficeAccounts(group, requestedName, target) {
   if (!isSuperNow() || GUEST || accountsHandoffBusy) throw new Error('Another Accounts handoff is active or access is unavailable.');
-  if (!srvName) throw new Error('Enter the SRV filename before sending.');
+  if (!requestedName) throw new Error('Enter the SRV filename before sending.');
   accountsHandoffBusy = true;
   try {
     const { note, items } = group, database = invDb();
-    if (note) {
+    const validateSummary = async () => {
+      if (!note) return;
       const vendors = new Set(items.map(row => norm(poInfo(row.po,row).vendor || row.vendor_name)));
       if (vendors.size !== 1 || vendors.has('')) throw new Error('Confirm that the summary is for one vendor before sending it to Accounts.');
       const getRefs = G('loadInvoiceNoteRefs');
@@ -2047,13 +2048,19 @@ async function saveOfficeAccounts(group, srvName, target) {
       if (indexed.size !== items.length || items.some(r => !indexed.has(uid(r)))) {
         throw new Error('The saved summary membership does not match this preview. Refresh or open the original Summary Note.');
       }
-    }
-    const resolved = await Promise.all(items.map(async row => {
+    };
+    const verifyInvoices = () => Promise.all(items.map(async row => {
       const path = 'invoice_entries/' + uid(row);
       const current = (await database.ref(path).once('value')).val();
       if (!current || norm(current.status) !== 'ceo approval' || norm(window.ibaSumNoteOf?.(current)) !== norm(note)) {
         throw new Error('PO ' + row.po + ' changed. Refresh and review the current records.');
       }
+      return { row, path, current };
+    }));
+    const [srvName, verified] = await Promise.all([
+      freeSrvName(requestedName, items), verifyInvoices(), validateSummary()
+    ]);
+    const resolved = await Promise.all(verified.map(async ({ row, path, current }) => {
       const upd = { status: target, remarks: target, attention: target === 'For Accounts' ? meName() : '', srvName, releaseDate: today(), lastUpdated: TS(),
         updatedAt: TS(), statusChangedAt: TS(), statusQueueAt: TS(), updatedBy: meName(), approvalReturnOpen: false };
       const guard = await window.ibaApprovals?.prepareStatusSave?.(row.po, row.key, current, upd, upd.status);
@@ -2400,7 +2407,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     const row = group.items[0];
     const target = nil ? 'With Accounts' : 'For Accounts';
     if (RELEASE_TABS.includes(k)) {
-      await saveOfficeAccounts(group, nil ? 'NIL' : await freeSrvName(invoiceAccountsName(row, group.note), group.items), target);
+      await saveOfficeAccounts(group, nil ? 'NIL' : invoiceAccountsName(row, group.note), target);
     } else {
       const previous = row.status;
       const saved = await window.ibaAccountsFlow.action(row, nil ? 'nil' : 'wait');
@@ -6233,9 +6240,14 @@ let lastAsks = []; // p482: the bots' asks from the last paint (Bots tab counts)
 function botReviewHtml(only) { // only = a bot's name: just that bot's task tiles (Bots tab)
   const list = setRows(), saved = setSaved(list), nSrv = list.filter((r) => ((SET.saved[skey(uid(r))] || {}).task || guessTask(r).task) === 'For SRV').length;
   // Needs your answer: what any bot is waiting on you for
-  const asks = [];
+  const asks = [], invScan = window.ibaScanBatches?.status('inv');
+  if (invScan?.state === 'waiting') asks.push({
+    b: 'Rina', room: 'Invoice scans',
+    t: invScan.error ? esc(invScan.error) : `<b>${invScan.count || 0} of ${invScan.expected} PDFs</b> detected in 03 - INV.`,
+    btns: '<button type="button" data-bt="inv-scans">View scan batch</button>'
+  });
   if (list.length && btLater !== list.length) asks.push({ b: 'Rina', t: `Under Review set: <b>${list.length} invoice${list.length > 1 ? 's' : ''}</b> (${nSrv} For SRV · ${list.length - nSrv} Report). ${saved ? 'Reviewed and saved. Press Start and I do the rest.' : 'Review the table once, Save, then Start.'}`, room: 'Your desk · ' + (saved ? 'Ready to start' : 'Review first'),
-    btns: `<button type="button" data-bt="set">${saved ? 'Review again' : 'Review the set'}</button><div class="iba-off-btns"><button type="button" class="is-go" data-bt="start" ${saved ? '' : 'disabled title="Review the set and Save first"'}>Start</button><button type="button" class="is-cancel" data-bt="later">Later</button></div>` });
+    btns: `<button type="button" data-bt="set">${saved ? 'Review again' : 'Review the set'}</button>${saved && invScan?.state !== 'waiting' ? '<button type="button" data-bt="inv-scans">Review INV scan list</button>' : ''}<div class="iba-off-btns"><button type="button" class="is-go" data-bt="start" ${saved ? '' : 'disabled title="Review the set and Save first"'}>Start</button><button type="button" class="is-cancel" data-bt="later">Later</button></div>` });
   const amb = prints().filter((x) => x.state === 'staged' && !x.file && x.candidates && x.candidates.length);
   const savedPull = window.ibaPoFile?.savedPullCount?.() || 0;
   const pullPOs = isSuperNow() ? samiPullPOs().sort() : [];
@@ -6311,6 +6323,12 @@ function botsHtml() {
   const strip = `<div class="iba-off-bot-picker" aria-label="Select a bot">${BOTS.map(bot => `<button type="button" data-bt-sel="${bot.name.toLowerCase()}" aria-pressed="${bot === B}">${botAv(bot.name, BOTC[bot.name])}${cnt(bot.name)}<span><b>${esc(bot.name)}</b><small>${esc(btStatus(bot.name))}</small></span></button>`).join('')}</div>`;
   const acts = [`<button type="button" class="iba-off-sm" data-bt="call">Call to my desk</button>`];
   if (B.name === 'Rina') acts.push(`<button type="button" class="iba-off-sm" data-bt="collect" ${collecting ? 'disabled' : ''}>${collecting ? 'Collecting…' : 'Collect now'}</button>`, list.length ? `<button type="button" class="iba-off-sm" data-bt="set">Review the set</button>` : '');
+  if (B.name === 'Rina') {
+    const scan = window.ibaScanBatches?.status('inv');
+    if (scan?.state === 'waiting' || scan?.state === 'saved' || setSaved()) {
+      acts.push(`<button type="button" class="iba-off-sm" data-bt="inv-scans">${scan?.state === 'waiting' ? 'View scan batch' : 'Review INV scan list'}</button>`);
+    }
+  }
   if (B.name === 'Sami' && runWaiting().length) acts.push(`<button type="button" class="iba-off-sm" data-bt="check">Check PDFs now</button>`);
   if (B.name === 'Sami') acts.push('<button type="button" class="iba-off-sm" data-bt="sami-pull">PO Pull Out</button>', '<button type="button" class="iba-off-sm" data-bt="sami-sweep" title="Check every In Process and CEO Approval PO in Progress-PO; Active originals print and become Inactive">Check open POs</button>', '<button type="button" class="iba-off-sm" data-bt="sami-print" title="Pick the printer and print the pull-out now">Print pull-out</button>');
   if (B.name === 'Sami' && (accountsWaitingRows().length || window.ibaScanBatches?.status('srv')?.state === 'waiting')) acts.push(`<button type="button" class="iba-off-sm" data-bt="review-accounts-scans">${window.ibaScanBatches?.status('srv')?.state === 'waiting' ? 'Open SRV scan batch' : `Review SRV Releases (${accountsWaitingRows().length})`}</button>`);
@@ -6418,7 +6436,12 @@ async function btAction(act) {
   if (act === 'invoice-tasks') return openMyInvoiceTasks();
   if (act === 'review-accounts-scans') return openScanBatch('srv');
   if (act === 'payments') { if (window.ibaPayEmail) window.ibaPayEmail.open(''); else log('The Payments report is not loaded on this page.'); return; } // p374
-  if (act === 'inv-scans') { if (window.ibaScanBatches?.status('inv')?.state === 'waiting' || setSaved()) return startRina(); log(setRows().length ? '<b>Rina</b>: review the Under Review set and press Save first, then the INV scan list opens.' : '<b>Rina</b>: no Under Review set to scan right now.'); return; } // p372
+  if (act === 'inv-scans') {
+    const scan = window.ibaScanBatches?.status('inv');
+    if (scan?.state === 'waiting' || scan?.state === 'saved' || setSaved()) return openScanBatch('inv');
+    log(setRows().length ? '<b>Rina</b>: review and save the Under Review set before opening the INV scan list.' : '<b>Rina</b>: no Under Review set to scan right now.');
+    return;
+  }
   if (act === 'desk' && openMyDesk()) return; // p176: My Desk
   if (GUEST) { if (act === 'desk') { mwCab = null; mwQ = ''; paintMyWork(true); } else if (act === 'look') { if (root.classList.contains('iba-real') && window.ibaOfficeReal?.editProfile) window.ibaOfficeReal.editProfile(); else if (window.ibaOffice3DLooks) { const m = staff.find((p) => p.me); if (m) window.ibaOffice3DLooks(m); } } return; } // p172 (p536: realistic Characters window for everyone)
   if (act === 'review-srv-done') return openMyInvoiceTasks('srv done');
