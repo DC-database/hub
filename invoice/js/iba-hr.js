@@ -640,6 +640,15 @@ const CSS = `
     width:min(1200px,calc(100% - 28px))!important
   }
 }
+@layer iba-ui{
+  html body.iba-shell-on #workdesk-view #iba-hr-home #iba-hr-dim[data-hr-page]:not([hidden]):has(>.iba-hr-win[role=region]){
+    place-items:start center!important
+  }
+  html body.iba-shell-on #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim[data-hr-page]>.iba-hr-win.wide[role=region]{
+    width:calc(100% - 28px)!important;height:calc(100% - 24px)!important;
+    min-height:0!important;max-height:none!important;margin-block:12px!important
+  }
+}
 #iba-hr-home .iba-hr-win>.iba-hr-hd{flex:none}
 #iba-hr-home .iba-hr-entry>:is(.iba-hr-entry-grid,.iba-hr-err,.iba-hr-ft){flex:none}
 #iba-hr-home .iba-hr-entry>.iba-hr-ft{margin-top:10px}
@@ -873,7 +882,9 @@ body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E
 .hr-deploy-bar span,.hr-deploy-bar i{display:block;height:5px;border-radius:6px;background:#33485d}
 .hr-deploy-bar i{background:#67c9bf}
 .hr-deploy-roster{padding:12px;margin:0}
-.hr-deploy-roster h3{margin:4px 0;overflow-wrap:anywhere}
+.hr-deploy-roster-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;padding:4px 0 8px}
+.hr-deploy-roster-head h3{margin:0;padding:0;font-size:inherit;overflow-wrap:anywhere}
+.hr-deploy-roster-head span{font-size:12px}
 .hr-deploy-roster ul{padding:0;margin:0;list-style:none}
 .hr-deploy-roster li{padding:8px 4px;border-top:1px solid #2c3a4d;overflow-wrap:anywhere}
 .hr-deploy-roster li span{display:block;color:#b5c5d5;font-size:12px}
@@ -929,23 +940,49 @@ function closeOtherForms(keep) {
   try { const ig = document.getElementById('iba-ig-host'); if (ig && getComputedStyle(ig).display !== 'none') window.ibaInvGuide?.close?.(); } catch (_) {}
   ['iba-dir-dim', 'iba-hr-dim'].forEach((id) => { if (id === keep) return; const d = document.getElementById(id); if (d && !d.hidden) { d.hidden = true; d.innerHTML = ''; } });
 }
-function openWin(html, wide, variant = '') {
+function openWin(html, wide, variant = '', pageTitle = '') {
   style();
   closeOtherForms('iba-hr-dim');
   if (!dim) {
     dim = document.createElement('div'); dim.id = 'iba-hr-dim'; dim.hidden = true;
-    dim.addEventListener('mousedown', (e) => { if (e.target === dim) closeWin(); });
-    dim.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeWin(); });
+    dim.addEventListener('mousedown', (e) => { if (e.target === dim && !dim.hasAttribute('data-hr-page')) closeWin(); });
+    dim.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !dim.hasAttribute('data-hr-page')) closeWin(); });
   }
   const preview = document.body.classList.contains('iba-office-on') ? null :
     document.querySelector('#iba-hr-home:not(.hidden) [data-iba-hr-preview]');
   const host = preview || document.body;
   if (dim.parentElement !== host) host.appendChild(dim);
-  dim.innerHTML = '<div class="iba-hr-win' + (wide ? ' wide' : '') + (variant ? ' ' + variant : '') +
-    (preview ? '">' : '" role="dialog" aria-modal="true">') + html + '</div>';
+  const inlinePage = Boolean(preview && pageTitle);
+  dim.toggleAttribute('data-hr-page', Boolean(pageTitle));
+  dim.innerHTML = '<div class="iba-hr-win' + (wide ? ' wide' : '') + (variant ? ' ' + variant : '') + '">' + html + '</div>';
+  const view = dim.firstElementChild;
+  let close = view.querySelector(':scope > .iba-hr-hd > button[aria-label="Close"]');
+  if (inlinePage) {
+    view.setAttribute('role', 'region');
+    view.setAttribute('aria-label', pageTitle);
+    close?.remove();
+  } else {
+    if (!preview) {
+      view.setAttribute('role', 'dialog');
+      view.setAttribute('aria-modal', 'true');
+      if (pageTitle) view.setAttribute('aria-label', pageTitle);
+    }
+    if (!close && pageTitle) {
+      let header = view.querySelector(':scope > .iba-hr-hd');
+      if (!header) {
+        view.insertAdjacentHTML('afterbegin', '<div class="iba-hr-hd"><h2>' + esc(pageTitle) + '</h2></div>');
+        header = view.firstElementChild;
+      }
+      close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'iba-hr-btn ghost';
+      close.textContent = document.body.classList.contains('iba-office-on') ? 'Back to office' : 'Back';
+      header.appendChild(close);
+    }
+    if (close) close.onclick = closeWin;
+  }
   dim.hidden = false;
-  const x = dim.querySelector('.iba-hr-x'); if (x) x.onclick = closeWin;
-  return dim.firstChild;
+  return view;
 }
 function closeWin() { if (dim) { dim.hidden = true; dim.innerHTML = ''; } }
 function closePreview() { if (dim?.parentElement?.hasAttribute('data-iba-hr-preview')) closeWin(); }
@@ -1491,8 +1528,8 @@ function canSchedule() { return canEnter() || paCan('hr-schedule') === true; }
 function canEmp() { return !!myName() && (isSuper() || paCan('hr-emp') === true); }
 async function openSchedule() {
   if (!ready()) { toast('The HR database is not connected yet.'); return; }
-  const w = openWin(`<div class="iba-hr-hd"><h2>Manpower schedule</h2><span class="iba-hr-pill">HR</span><button type="button" class="iba-hr-x" style="margin-left:auto" aria-label="Close">×</button></div>
-    <div class="iba-hr-sch" data-schview></div>`, true);
+  const w = openWin(`<div class="iba-hr-hd"><h2>Manpower schedule</h2><span class="iba-hr-pill">HR</span></div>
+    <div class="iba-hr-sch" data-schview></div>`, true, '', 'Manpower schedule');
   w.addEventListener('click', onListClick);
   w.addEventListener('change', event => {
     if (!event.target.matches('[data-sched-site]')) return;
@@ -1504,8 +1541,8 @@ async function openSchedule() {
 }
 async function openList() {
   if (!ready()) { toast('The HR database is not connected yet.'); return; }
-  const w = openWin(`<div class="iba-hr-hd"><h2>Manpower transfers</h2><span class="iba-hr-pill">HR</span>${canEnter() ? '<button type="button" class="iba-hr-btn ok" style="margin-left:auto;height:36px" data-new>+ New request</button>' : ''}<button type="button" class="iba-hr-x" style="${canEnter() ? 'margin-left:0' : 'margin-left:auto'}" aria-label="Close">×</button></div>
-    <div class="iba-hr-two" data-reqview><div class="iba-hr-list" data-list></div><div class="iba-hr-side" data-side></div></div>`, true);
+  const w = openWin(`<div class="iba-hr-hd"><h2>Manpower transfers</h2><span class="iba-hr-pill">HR</span>${canEnter() ? '<button type="button" class="iba-hr-btn ok" style="margin-left:auto;height:36px" data-new>+ New request</button>' : ''}</div>
+    <div class="iba-hr-two" data-reqview><div class="iba-hr-list" data-list></div><div class="iba-hr-side" data-side></div></div>`, true, '', 'Manpower transfers');
   ui.tab = 'req';
   const nb = w.querySelector('[data-new]'); if (nb) nb.onclick = () => openEntry();
   w.addEventListener('click', onListClick);
@@ -1640,7 +1677,7 @@ function deploymentRows(roster, requests, date) {
 }
 async function openDeploymentReport() {
   if (!canDeploymentReport() || !ready()) return;
-  const w = openWin('<div class="iba-hr-list" data-deployment role="region" aria-label="Manpower by site">Loading employee and assignment records…</div>', true, 'hr-deploy');
+  const w = openWin('<div class="iba-hr-list" data-deployment>Loading employee and assignment records…</div>', true, 'hr-deploy', 'Manpower by site');
   const out = w.querySelector('[data-deployment]');
   const [roster, requests, siteList] = await Promise.all([employees(), loadAll(), sites().catch(() => [])]);
   if (!w.isConnected) return;
@@ -1686,8 +1723,10 @@ async function openDeploymentReport() {
   function showRoster(title, people, siteCode) {
     const query = norm(employeeSearch.value);
     const matches = query ? rows.filter(person => norm(person.name).includes(query) || norm(person.code).includes(query)) : people;
-    rosterPanel.innerHTML = `${!query && siteCode ? `<p class="iba-hr-hint">Site ${esc(siteCode)}</p>` : ''}
-      <h3>${query ? 'Employee matches' : esc(title)}</h3><p class="hr-deploy-total" aria-live="polite">${matches.length} ${matches.length === 1 ? 'employee' : 'employees'}</p>
+    rosterPanel.innerHTML = `<div class="hr-deploy-roster-head">
+      <h3>${!query && siteCode ? 'Site ' + esc(siteCode) + ' · ' : ''}${query ? 'Employee matches' : esc(title)}</h3>
+      <span class="hr-deploy-total" aria-live="polite">${matches.length} ${matches.length === 1 ? 'employee' : 'employees'}</span>
+      </div>
       ${matches.length ? `<ul class="hr-deploy-scroll" tabindex="0" aria-label="Employees">${matches.map(person => `<li><b>${esc(person.name)}</b><span>${esc(person.code)} · ${esc(person.designation || '—')}</span>
         ${query ? `<span>${person.currentSite ? 'Site ' + esc(person.currentSite) : 'No site'}${person.vacation ? ' · On vacation' : ''}</span>` : ''}</li>`).join('')}</ul>` : `<p>${query ? 'No matching employees.' : 'No employees in this group.'}</p>`}`;
   }

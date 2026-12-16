@@ -1,3 +1,9 @@
+18.0.0 patch 594 - 16-Dec-2026
+1. HR Requests, Schedule, Employees and Manpower by Site fill the main workspace with a small inset and no page-level close button. Their standalone AI Office views have a Back to office button. Escape dismisses the HR request forms.
+2. Manpower by Site shows the site code, name and employee count in one compact roster heading.
+3. +Direct shows filenames without the .pdf suffix in its example and explains that the app adds it automatically.
+Files: index.html, js/iba-direct.js, js/iba-hr.js, js/iba-hr-emp.js, PATCH.txt.
+
 18.0.0 patch 593 - 16-Dec-2026
 1. +Direct fills vendor, site and full PO amount from the GitHub POVALUE2 index, suggests vendors as you type, and includes Irwin in Send to for approval testing. Invoice date remains manual.
 Files: index.html, js/iba-direct.js, PATCH.txt.

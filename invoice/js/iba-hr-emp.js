@@ -310,6 +310,8 @@ function style() {
   const s = document.createElement('style'); s.id = 'iba-he-css';
   s.textContent = `
 .iba-hr-win.iba-he-win{width:min(1100px,100%)}
+.iba-he-win[role=region] > [data-body]{flex:1;min-height:0;overflow:auto}
+.iba-he-win[role=region] .iba-he-tw{max-height:none;overflow:visible}
 .iba-he-edit{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:14px 16px;margin-bottom:14px}
 .iba-he-edit h3{margin:0;font-size:16px;color:#fff;-webkit-text-fill-color:#fff}
 .iba-he-edit .iba-hr-ft{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
@@ -339,7 +341,7 @@ async function open() {
   st.sel = null; st.imp = null; st.qr = false; st.pin = null; st.err = '';
   win = X().openWin(`<div class="iba-hr-hd"><h2>Employees</h2><span class="iba-hr-pill">Manpower</span><span style="margin-left:auto"></span>
     <button type="button" class="iba-hr-btn" data-eqr title="QR code that opens the employee page">Employee app QR</button><button type="button" class="iba-hr-btn" data-eimp>Import CSV</button><button type="button" class="iba-hr-btn ok" data-eadd>+ Add</button>
-    <button type="button" class="iba-hr-x" aria-label="Close">×</button></div><input type="file" accept=".csv,text/csv" data-file hidden><div data-body></div>`, true, 'iba-he-win');
+    </div><input type="file" accept=".csv,text/csv" data-file hidden><div data-body></div>`, true, 'iba-he-win', 'Employees');
   win.addEventListener('click', onClick);
   win.addEventListener('input', (e) => { if (e.target.matches('[data-eq]')) { st.q = e.target.value; st.focusQ = true; paint(); } });
   win.querySelector('[data-file]').addEventListener('change', onFile);

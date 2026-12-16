@@ -567,9 +567,9 @@ async function openEntry(prefill) {
       <label class="iba-dir-f">Amount (QAR)<input data-f="amount" inputmode="decimal" autocomplete="off"></label>
       <label class="iba-dir-f">Invoice date<input data-f="invDate" type="date"></label>
     </div>
-    <label class="iba-dir-f" style="margin-top:12px">PDF file name (one PDF, already in DC Files › Direct Approval)
-      <span class="iba-dir-line"><input data-f="pdfName" autocomplete="off" value="${esc(p.pdfName || '')}" placeholder="e.g. 4471-INV-2291.pdf"><button type="button" class="iba-dir-btn t" data-open-pdf>Open PDF</button></span>
-      <span class="iba-dir-hint">Open PDF checks the name: the PDF should open from OneDrive.</span>
+    <label class="iba-dir-f" style="margin-top:12px">File name (in DC Files › Direct Approval)
+      <span class="iba-dir-line"><input data-f="pdfName" autocomplete="off" value="${esc(p.pdfName || '')}" placeholder="e.g. 4471-INV-2291"><button type="button" class="iba-dir-btn t" data-open-pdf>Open PDF</button></span>
+      <span class="iba-dir-hint">Enter the name shown in OneDrive. The .pdf extension is added automatically.</span>
     </label>
     <div class="iba-dir-grid">
       <label class="iba-dir-f">Send to<select data-f="attention"><option value="">Loading…</option></select></label>
