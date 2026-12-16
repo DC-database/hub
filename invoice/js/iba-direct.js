@@ -356,7 +356,7 @@ html body:not(#iba-no1):not(#iba-no2) #active-task-filters > button.iba-dir-tab 
 @keyframes ibaDirIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .iba-dir-win h2{margin:0;font:700 20px "Space Grotesk",Inter,sans-serif;color:#EAF4F7;-webkit-text-fill-color:#EAF4F7}
 .iba-dir-win h3{margin:16px 0 8px;font-size:13px;font-weight:700;color:#b9c8d3;-webkit-text-fill-color:#b9c8d3}
-.iba-dir-hd{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.iba-dir-hd{display:flex;align-items:center;gap:10px;margin-bottom:14px;cursor:move;user-select:none}
 .iba-dir-pill{font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px;background:rgba(63,184,200,.16);color:#7FE3D6;-webkit-text-fill-color:#7FE3D6}
 .iba-dir-pill.u{background:none;border:1px solid rgba(247,165,49,.5);color:#F7A531;-webkit-text-fill-color:#F7A531}
 .iba-dir-x{margin-left:auto;background:none;border:0;color:#A7B6C4;font-size:22px;line-height:1;cursor:pointer;padding:4px 8px}
@@ -748,12 +748,57 @@ function fixMenu() {
   li.appendChild(b);
   nr.parentElement.after(li);
 }
+// p582 (martin): side menu + Direct opens like + Add New Job / + New Invoice / + New Requisition: it moves to the
+// WorkDesk form page (Inventory or any other page is left), + Direct lights in the menu, the title says WorkDesk › Direct
+// and the Direct window opens alone, centred over the dimmed page. Inside the AI Office / on a phone: as before.
+function directPage() {
+  const body = document.body;
+  if (!body.classList.contains('iba-shell-on') || body.classList.contains('iba-office-on') || onPhone()) return;
+  try { window.__ibaActiveModule = 'workdesk'; window.__ibaNavKey = 'wd-direct'; } catch (_) {}
+  body.classList.remove('inventory-mode', 'iba-shell-nav-open', 'iba-sidebar-peek');
+  try { const jm = $('standard-job-modal'); if (jm && !jm.classList.contains('hidden')) { if (typeof window.closeStandardJobModal === 'function') window.closeStandardJobModal(); else jm.classList.add('hidden'); } } catch (_) {}
+  body.classList.remove('iba-add-job-page');
+  try { if (typeof window.showView === 'function') window.showView('workdesk'); } catch (_) {}
+  document.querySelectorAll('#workdesk-view .workdesk-section').forEach((x) => x.classList.add('hidden'));
+  const hr = $('iba-hr-home'); if (hr) hr.classList.add('hidden');
+  document.querySelectorAll('#iba-app-shell [data-iba-nav].is-active, #iba-app-shell [data-iba-direct].is-active').forEach((x) => x.classList.remove('is-active'));
+  const nb = document.querySelector('#iba-app-shell [data-iba-direct]');
+  if (nb) { nb.classList.add('is-active'); const g = nb.closest('.iba-nav-group'); if (g) g.classList.add('is-open'); }
+  const setT = () => { const t = $('iba-shell-page-title'), d = $('iba-shell-page-detail'); if (t) t.textContent = 'WorkDesk'; if (d) d.textContent = 'Direct'; window.__ibaShellTitle = { group: 'WorkDesk', detail: 'Direct' }; };
+  [0, 40, 160, 400].forEach((ms) => setTimeout(setT, ms));
+}
 document.addEventListener('click', (e) => {
   const t = e.target && e.target.closest && e.target.closest('[data-iba-direct]');
   if (!t) return;
   e.preventDefault(); e.stopPropagation();
+  if (t.closest('#iba-app-shell')) directPage();
   openEntry();
 }, true);
+// leaving: another menu item takes the light back
+document.addEventListener('click', (e) => {
+  const n = e.target && e.target.closest && e.target.closest('#iba-app-shell [data-iba-nav]');
+  if (n) document.querySelectorAll('#iba-app-shell [data-iba-direct].is-active').forEach((x) => x.classList.remove('is-active'));
+}, true);
+// p582: the Direct window moves by its title bar (like the job window); each opening starts centred
+let dirDrag = null;
+document.addEventListener('mousedown', (e) => {
+  if (e.button !== 0 || !e.target.closest) return;
+  const h = e.target.closest('#iba-dir-dim .iba-dir-win > .iba-dir-hd');
+  if (!h || e.target.closest('button, input, select, a, textarea')) return;
+  const w = h.parentElement, tr = String(w.style.translate || '0px 0px').split(' ');
+  dirDrag = { w, sx: e.clientX, sy: e.clientY, x: parseFloat(tr[0]) || 0, y: parseFloat(tr[1]) || 0 };
+  e.preventDefault();
+});
+document.addEventListener('mousemove', (e) => {
+  if (!dirDrag) return;
+  const r = dirDrag.w.getBoundingClientRect(), cx = parseFloat(String(dirDrag.w.style.translate || '0px').split(' ')[0]) || 0, cy = parseFloat(String(dirDrag.w.style.translate || '0px 0px').split(' ')[1]) || 0;
+  const bx = r.left - cx, by = r.top - cy;
+  let x = dirDrag.x + e.clientX - dirDrag.sx, y = dirDrag.y + e.clientY - dirDrag.sy;
+  x = Math.min(Math.max(x, 80 - bx - r.width), innerWidth - 80 - bx); // keep the title bar on screen
+  y = Math.min(Math.max(y, -by), innerHeight - 50 - by);
+  dirDrag.w.style.translate = x + 'px ' + y + 'px';
+});
+document.addEventListener('mouseup', () => { dirDrag = null; });
 
 // ---------------------------------------------------------------- Job Records > Direct Approval (p516, p578 same look as the other tabs)
 // p578 (martin): "all the tabs in Job Records are the same format except Direct Approval - we need uniformity".
@@ -812,6 +857,10 @@ async function showRec(on) {
   if (!REC.on) return;
   document.querySelectorAll('#report-tabs button:not(.iba-dir-rectab)').forEach((b) => b.classList.remove('active'));
   try { window.__wdReportManualTabFilter = false; } catch (_) {}
+  // p582: never leave the page's own table hidden (the p516 panel hid it inline; an old open page may still carry that)
+  try { const old = $('iba-dir-rec'); if (old) old.remove(); } catch (_) {}
+  ['reporting-printable-area', 'job-records-summary-strip'].forEach((id) => { const x = $(id); if (x && x.style.display === 'none') x.style.display = ''; });
+  { const sb = document.querySelector('#wd-reporting .wd-premium-searchbar'); if (sb && sb.style.display === 'none') sb.style.display = ''; }
   if (!was && !REC.busy) REC.list = null; // a fresh click on the tab reads again (same as the other tabs)
   paintRecRows();
   if (!REC.list && !REC.busy) {

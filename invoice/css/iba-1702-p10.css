@@ -538,6 +538,12 @@
   }
   html body.iba-shell-on:not(#iba-p13a):not(#iba-p13b) #wd-reporting > #iba-jr-bulk.is-on-tabs .iba-jr-bulk-n { margin: 0 4px 0 0 !important; font-size: 12px !important; }
   html body.iba-shell-on:not(#iba-p13a):not(#iba-p13b) #wd-reporting > #iba-jr-bulk.is-on-tabs button { height: 28px !important; padding: 0 10px !important; font-size: 12px !important; border-radius: 8px !important; }
+  /* 18.0.0 patch 582 (martin): on a light background photo the bar was unreadable - solid dark buttons like the tab strip */
+  html body.iba-shell-on:not(#iba-p13a):not(#iba-p13b) #wd-reporting > #iba-jr-bulk.is-on-tabs .iba-jr-bulk-n { padding: 5px 10px !important; border-radius: 8px !important; background: rgba(8, 10, 14, 0.86) !important; color: #F2D99A !important; -webkit-text-fill-color: #F2D99A !important; }
+  html body.iba-shell-on:not(#iba-p13a):not(#iba-p13b) #wd-reporting > #iba-jr-bulk.is-on-tabs button { background: rgba(8, 10, 14, 0.86) !important; border-color: rgba(255, 255, 255, 0.28) !important; color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; text-shadow: none !important; }
+  html body.iba-shell-on:not(#iba-p13a):not(#iba-p13b) #wd-reporting > #iba-jr-bulk.is-on-tabs button[data-sel="back"] { background: rgba(10, 48, 34, 0.92) !important; border-color: rgba(95, 211, 160, 0.75) !important; color: #C8F7E0 !important; -webkit-text-fill-color: #C8F7E0 !important; }
+  html body.iba-shell-on:not(#iba-p13a):not(#iba-p13b) #wd-reporting > #iba-jr-bulk.is-on-tabs button.is-danger { background: rgba(70, 18, 14, 0.92) !important; border-color: rgba(239, 138, 122, 0.8) !important; color: #FFE1DB !important; -webkit-text-fill-color: #FFE1DB !important; }
+  html body.iba-shell-on:not(#iba-p13a):not(#iba-p13b) #wd-reporting > #iba-jr-bulk.is-on-tabs button:disabled { opacity: .7 !important; }
   /* tick box in the PO cell */
   html body #job-records-table td input.iba-jr-tick { margin: 0 8px 0 0 !important; }
 }
