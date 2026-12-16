@@ -875,10 +875,20 @@ body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E
 .hr-deploy-roster .hr-deploy-scroll{min-height:0;overflow:auto;overscroll-behavior:contain}
 [data-site-panel]:not([hidden]){display:flex;flex-direction:column;min-height:0}
 .hr-deploy-tools{flex:none}
-.hr-deploy-site-list{min-height:0;overflow:auto;overscroll-behavior:contain}
-.hr-deploy table{width:100%;border-collapse:collapse}
-.hr-deploy :is(th,td){padding:5px 10px;text-align:left;border-bottom:0}
-.hr-deploy th{position:sticky;top:0;background:#213044;font-size:12px}
+.hr-deploy-site-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.hr-deploy table{width:100%;height:min(100%,var(--hr-site-table-height,auto));border-collapse:collapse}
+.hr-deploy thead tr{height:34px}
+.hr-deploy :is(th,td){padding:8px 12px;text-align:left;border-bottom:0}
+.hr-deploy th{position:sticky;top:0;background:#213044;font-size:13px}
+.hr-deploy th:first-child{width:78px}
+.hr-deploy th:last-child{width:100px}
+@layer iba-ui{
+  html body #iba-hr-dim .hr-deploy .hr-deploy-site-list td,
+  html body #iba-hr-dim .hr-deploy .hr-deploy-site-list td button{
+    font-size:15px!important;line-height:1.35!important
+  }
+  html body #iba-hr-dim .hr-deploy .hr-deploy-site-list th{font-size:13px!important}
+}
 .hr-deploy :is(th,td):last-child{text-align:right;font-variant-numeric:tabular-nums}
 @layer iba-ui{
   html body #workdesk-view#workdesk-view #iba-hr-dim .hr-deploy td button,
@@ -1724,6 +1734,7 @@ async function openDeploymentReport() {
     </div>`;
   const grid = out.querySelector('.hr-deploy-grid');
   const table = out.querySelector('tbody');
+  const siteListPanel = table.closest('.hr-deploy-site-list');
   const search = out.querySelector('input');
   const sort = out.querySelector('select');
   const rosterPanel = out.querySelector('[data-employee-results]');
@@ -1746,6 +1757,7 @@ async function openDeploymentReport() {
       .sort((a, b) => sort.value === 'code' ? byCode(a, b) : b.people.length - a.people.length || byCode(a, b));
     const active = visible.find(site => site.code === selected) || visible[0];
     selected = active?.code || '';
+    siteListPanel.style.setProperty('--hr-site-table-height', (34 + Math.max(1, visible.length) * 42) + 'px');
     table.innerHTML = visible.length ? visible.map(({code, name, people}) => `<tr>
       <td>${esc(code)}</td><td><button type="button" data-site="${esc(code)}" aria-pressed="${code === selected}">${esc(name)}</button></td>
       <td class="hr-deploy-bar"><span aria-hidden="true"><i style="width:${100 * people.length / largest}%"></i></span></td><td>${people.length}</td></tr>`).join('')

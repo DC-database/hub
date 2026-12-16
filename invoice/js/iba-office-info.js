@@ -126,7 +126,10 @@ const CSS = `
 #iba-oinfo .oi-detail-header h3{margin:0;font-size:14px}
 #iba-oinfo .oi-detail-header .oi-result-back{margin:0}
 #iba-oinfo .oi-detail-header .oi-ne-btn{background:#2f9e6b;color:#fff;border-color:#2f9e6b;white-space:nowrap}
-#iba-oinfo .oi-result-tabs{display:flex;flex-wrap:nowrap;gap:6px;flex:1 1 0;min-width:120px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#3f697a transparent;padding-bottom:3px;scroll-behavior:smooth} /* p375: many POs = one sliding row, never pushes the totals / list down */
+#iba-oinfo .oi-tab-rail{display:flex;align-items:center;gap:4px;flex:1 1 0;min-width:150px}
+#iba-oinfo .oi-tab-arrow{flex:none;width:28px;height:30px;padding:0;color:#dcf5ff;background:#141d2a;border:1px solid #3f697a;border-radius:7px;cursor:pointer}
+#iba-oinfo .oi-tab-arrow:disabled{opacity:.32;cursor:default}
+#iba-oinfo .oi-result-tabs{display:flex;flex-wrap:nowrap;gap:6px;flex:1 1 0;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#3f697a transparent;padding-bottom:3px;scroll-behavior:smooth} /* p375: many POs = one sliding row, never pushes the totals / list down */
 #iba-oinfo .oi-result-tabs button{flex:none;white-space:nowrap}
 #iba-oinfo .oi-header-detail:has(.oi-result-tabs){flex-wrap:nowrap}
 #iba-oinfo .oi-header-detail:has(.oi-result-tabs)>.oi-detail-header{flex:none}
@@ -134,6 +137,10 @@ const CSS = `
 #iba-oinfo .oi-result-tabs button{color:#dcf5ff;background:#141d2a;border:1px solid #3f697a;border-radius:8px;padding:6px 10px;cursor:pointer}
 #iba-oinfo .oi-result-tabs button[aria-pressed=true]{border:2px solid var(--oi-folder-color,#9ce6f3);background:#29394f}
 #iba-oinfo .oi-result-tabs small{margin-left:5px;color:#c8e3ed}
+@media(max-width:1050px){
+  #iba-oinfo .oi-header-detail:has(.oi-result-tabs){flex-wrap:wrap}
+  #iba-oinfo .oi-tab-rail{flex:1 1 260px}
+}
 #iba-oinfo .oi-result-back{align-self:flex-start;padding:3px 8px}
 @media(max-width:520px){#iba-oinfo[data-stage=iris] .oi-head .oi-t{display:none}#iba-oinfo[data-stage=iris] .oi-orb{width:132px;height:132px}}
 #iba-oinfo .oi-entry[aria-pressed=true]{background:rgba(224,176,79,.18);border-color:#E0B04F}
@@ -157,6 +164,7 @@ const CSS = `
 :is(#iba-oinfo,#iba-office-iris-workspace) .oi-fold::before{content:"";position:absolute;top:-8px;left:0;width:46%;height:12px;border-radius:6px 6px 0 0;background:inherit;filter:brightness(.88)}
 :is(#iba-oinfo,#iba-office-iris-workspace) .oi-fold b{font:800 14px Inter,sans-serif}
 #iba-oinfo .oi-fold small{font-size:11.5px;opacity:.82}
+:is(#iba-oinfo,#iba-office-iris-workspace) .oi-fold .oi-fold-site{font-size:12px;font-weight:650;opacity:1;margin-top:3px}
 :is(#iba-oinfo,#iba-office-iris-workspace) .oi-fold .n{position:absolute;top:8px;right:9px;font:800 12px Inter,sans-serif;background:rgba(0,0,0,.18);border-radius:10px;padding:1px 8px}
 #iba-oinfo .oi-open-folder{display:grid;grid-template-columns:minmax(125px,185px) minmax(0,1fr);gap:16px;align-items:start}
 #iba-oinfo .oi-open-folder .oi-lst{min-width:0;animation:oiIn .25s ease-out both}
@@ -258,6 +266,11 @@ function setStage(stage, state = 'idle') {
   } else { orb?.stop(); orb = null; }
 }
 function info(r) { const d = D(); return d ? d.poInfo(r.po, r) : { vendor: '', site: '' }; }
+function folderSites(values) {
+  const sites = [...new Set(values.map(value => String(value || '').trim().replace(/^Site\s+/i, '')).filter(Boolean))];
+  if (!sites.length) return '';
+  return `<small class="oi-fold-site">${sites.length > 1 ? 'Sites ' : 'Site '}${esc(sites.join(' · '))}</small>`;
+}
 function when(r) { const d = D(); return d ? d.dateOf(r) : 0; }
 function deptOf(r) {
   const s = String(r.status || '').trim();
@@ -425,7 +438,48 @@ function resultTabs(selected, groups) {
   if (exactPoSearch()) return groups.filter((g) => g.rows.some(isSelectedPo)).map((g) => button(g.name, g.rows.filter(isSelectedPo).length, 'data-status-tab', g.id, selected.id === g.id, g.col)).join('');
   return groupPos(selected.rows).map(({ po, rows }) => button('PO ' + po, rows.length, 'data-po-folder', po, String(st.po) === po, selected.col)).join('');
 }
+let tabRailResize = null;
+function tabRail(label, tabs) {
+  return `<div class="oi-tab-rail">
+    <button type="button" class="oi-tab-arrow" aria-label="Scroll tabs left" title="Scroll left" disabled>‹</button>
+    <nav class="oi-result-tabs" aria-label="${esc(label)}">${tabs}</nav>
+    <button type="button" class="oi-tab-arrow" aria-label="Scroll tabs right" title="Scroll right" disabled>›</button>
+  </div>`;
+}
+function bindTabRail() {
+  tabRailResize?.disconnect();
+  const rail = el.querySelector('.oi-header-detail .oi-tab-rail');
+  if (!rail) return;
+  const nav = rail.querySelector('nav');
+  const [back, next] = rail.querySelectorAll('.oi-tab-arrow');
+  const update = () => {
+    back.disabled = nav.scrollLeft < 2;
+    next.disabled = nav.scrollWidth - nav.clientWidth - nav.scrollLeft < 2;
+  };
+  const move = direction => nav.scrollBy({ left: direction * Math.max(50, nav.clientWidth * .8), behavior: 'smooth' });
+  back.addEventListener('click', () => move(-1));
+  next.addEventListener('click', () => move(1));
+  nav.addEventListener('scroll', update, { passive: true });
+  nav.addEventListener('wheel', event => {
+    if (nav.scrollWidth > nav.clientWidth && Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+      const canMove = event.deltaY < 0 ? !back.disabled : !next.disabled;
+      if (canMove) { event.preventDefault(); nav.scrollLeft += event.deltaY; }
+    }
+  }, { passive: false });
+  tabRailResize = new ResizeObserver(update);
+  tabRailResize.observe(nav);
+  requestAnimationFrame(() => {
+    if (!nav.isConnected) return;
+    const active = nav.querySelector('[aria-pressed="true"]');
+    if (active) {
+      const a = active.getBoundingClientRect(), n = nav.getBoundingClientRect();
+      nav.scrollTo({ left: nav.scrollLeft + a.left - n.left - (n.width - a.width) / 2, behavior: 'instant' });
+    }
+    update();
+  });
+}
 function paint() {
+  tabRailResize?.disconnect();
   const left = el.querySelector('.oi-left');
   const vend = el.querySelector('.oi-vend');
   const dirList = st.direct || [];
@@ -444,10 +498,8 @@ function paint() {
     if (st.po) {
       el.querySelector('.oi-header-detail').innerHTML = `<div class="oi-detail-header"><button type="button" class="oi-folder-back oi-result-back" data-po-back aria-label="${exactPoSearch() ? 'Back to status folders' : 'Back to PO folders'}">‹ Back</button>
         <h3>PO ${esc(st.po)} · ${esc(info(curList()[0] || { po: st.po }).vendor || title)}</h3>${neBtn(st.po)}</div>
-        <nav class="oi-result-tabs" aria-label="${exactPoSearch() ? 'Statuses for this PO' : 'POs in this status'}">${resultTabs(selected, groups)}</nav>${PO_SUM}`;
-      { const nav = el.querySelector('.oi-header-detail .oi-result-tabs'); // p375: mouse wheel slides the PO tabs; the open PO stays in view
-        if (nav) { nav.addEventListener('wheel', (e) => { if (nav.scrollWidth > nav.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); nav.scrollLeft += e.deltaY; } }, { passive: false });
-          requestAnimationFrame(() => nav.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' })); } }
+        ${tabRail(exactPoSearch() ? 'Statuses for this PO' : 'POs in this status', resultTabs(selected, groups))}${PO_SUM}`;
+      bindTabRail();
       poSum(st.po);
       left.innerHTML = '<div class="oi-po-layout iba-invtask-layout"><section class="oi-lst iba-invtask-work" aria-label="Invoice entries"></section><section class="oi-preview iba-invtask-preview" aria-label="PDF preview"><div class="oi-acts oi-docs"></div><div class="oi-paper iba-invtask-paper">Select an invoice to preview.</div></section></div>';
       paintList('');
@@ -455,7 +507,7 @@ function paint() {
       const pos = groupPos(selected.rows);
       setStatus(`<b>${esc(title)}</b> · ${selected.rows.length} invoices in ${pos.length} PO${pos.length === 1 ? '' : 's'}.`);
       left.innerHTML = `<button type="button" class="oi-folder-back oi-result-back" aria-label="Back to status folders">‹ Back</button>
-        <div class="oi-folders">${pos.map(({ po, rows }) => `<button type="button" class="oi-fold" data-po-folder="${esc(po)}" style="--oi-folder-color:${selected.col}"><span class="n">${rows.length}</span><b>PO ${esc(po)}</b><small>${esc(info(rows[0]).vendor || '')}</small></button>`).join('')}</div>`;
+        <div class="oi-folders">${pos.map(({ po, rows }) => `<button type="button" class="oi-fold" data-po-folder="${esc(po)}" style="--oi-folder-color:${selected.col}"><span class="n">${rows.length}</span><b>PO ${esc(po)}</b><small>${esc(info(rows[0]).vendor || '')}</small>${folderSites(rows.map(row => info(row).site))}</button>`).join('')}</div>`;
     }
     left.scrollTop = 0;
     el.querySelector('.oi-folder-back')?.focus({ preventScroll: true });
@@ -794,6 +846,7 @@ const G_CSS = `
 #iba-oinfo .oi-g p{color:#B6C0D3;font-size:13px;margin:0 0 14px}`;
 let gTasks = [], gPos = [], guestFolders = [];
 function paintGuestFolders(selected, poIndex = null) {
+  tabRailResize?.disconnect();
   const left = el.querySelector('.oi-left');
   setStage(poIndex === null ? 'iris' : 'detail');
   const folder = guestFolders.find((item) => item.id === selected);
@@ -804,13 +857,15 @@ function paintGuestFolders(selected, poIndex = null) {
     ).join('') + '</div>';
   } else if (poIndex !== null && folder.pos?.includes(poIndex)) {
     const po = gPos[poIndex];
-    el.querySelector('.oi-header-detail').innerHTML = `<div class="oi-detail-header"><button type="button" class="oi-folder-back oi-result-back" data-g-folder="${esc(folder.id)}" aria-label="Back to PO folders">‹ Back</button><h3>PO ${esc(po.po)} · ${esc(po.vendor || '')}</h3>${neBtn(po.po)}</div>${PO_SUM}`;
+    el.querySelector('.oi-header-detail').innerHTML = `<div class="oi-detail-header"><button type="button" class="oi-folder-back oi-result-back" data-g-folder="${esc(folder.id)}" aria-label="Back to PO folders">‹ Back</button><h3>PO ${esc(po.po)} · ${esc(po.vendor || '')}</h3>${neBtn(po.po)}</div>
+      ${tabRail('POs in this status', folder.pos.map(i => `<button type="button" data-g-po="${i}" data-g-dept="${esc(folder.id)}" aria-pressed="${i === poIndex}" style="--oi-folder-color:${folder.col}">PO ${esc(gPos[i].po)}</button>`).join(''))}${PO_SUM}`;
+    bindTabRail();
     poSum(po.po);
     left.innerHTML = `
       <div class="oi-po-layout iba-invtask-layout"><div class="oi-g iba-invtask-work"><ul>${po.items.map((item, i) => `<li${item.kind === 'invoice' ? ` data-g-entry-row="${poIndex}:${i}"` : ''}><div><button type="button" data-g-select="${poIndex}:${i}"${item.kind === 'invoice' ? '' : ' disabled'}>${esc(item.invoice_no || item.label || item.status || 'New entry')}</button><small>${esc([item.status, item.with ? 'with ' + item.with : '', item.value ? 'QAR ' + item.value : ''].filter(Boolean).join(' · '))}</small></div></li>`).join('')}</ul></div>
       <section class="oi-preview iba-invtask-preview" aria-label="PDF preview"><div class="oi-acts oi-docs"></div><div class="oi-paper iba-invtask-paper">Select an invoice to preview.</div></section></div>`;
   } else if (folder.pos) {
-    left.innerHTML = `<button type="button" class="oi-folder-back" data-g-folder="">‹ Back to departments</button><h3>${esc(folder.name)}</h3><div class="oi-folders">${folder.pos.map((i) => `<button type="button" class="oi-fold" data-g-po="${i}" data-g-dept="${esc(folder.id)}" style="background:${folder.col}"><b>PO ${esc(gPos[i].po)}</b><small>${esc(gPos[i].vendor || '')}</small></button>`).join('')}</div>`;
+    left.innerHTML = `<button type="button" class="oi-folder-back" data-g-folder="">‹ Back to departments</button><h3>${esc(folder.name)}</h3><div class="oi-folders">${folder.pos.map((i) => `<button type="button" class="oi-fold" data-g-po="${i}" data-g-dept="${esc(folder.id)}" style="background:${folder.col}"><b>PO ${esc(gPos[i].po)}</b><small>${esc(gPos[i].vendor || '')}</small>${folderSites([gPos[i].site])}</button>`).join('')}</div>`;
   } else {
     left.innerHTML = '<div class="oi-open-folder"><aside><button type="button" class="oi-folder-back" data-g-folder="">‹ Back to folders</button>' +
       '<div class="oi-fold oi-folder-selected" style="background:' + folder.col + '">' + title(folder) + '</div></aside>' +
@@ -962,7 +1017,7 @@ function open(q) {
   el.querySelector('[data-scope="invoice"]').focus();
   if (!isGuest()) loadSent();
 }
-function close() { if (!el) return; referenceRequest++; searching = false; el.hidden = true; orb?.stop(); orb = null; try { window.ibaOfficeKioskBusy = false; } catch (_) {} if (window.ibaPdfPanel) window.ibaPdfPanel.close(); }
+function close() { tabRailResize?.disconnect(); if (!el) return; referenceRequest++; searching = false; el.hidden = true; orb?.stop(); orb = null; try { window.ibaOfficeKioskBusy = false; } catch (_) {} if (window.ibaPdfPanel) window.ibaPdfPanel.close(); }
 window.addEventListener('iba-pay-email', () => { if (el && !el.hidden && el.querySelector('.oi-lst')) { paintList(lastFilter); if (st.po) poSum(st.po); refreshPay(); } }); // p375: payments read in the background
 window.addEventListener('iba-asks-back', () => { if (el && !el.hidden) loadSent(); });
 function paintCabinetScan(host, labels = DEPTS.map(department => department.name)) {
@@ -1025,6 +1080,7 @@ function searchInvoice(q, host, before) {
   return true;
 }
 function unmount() {
+  tabRailResize?.disconnect();
   if (!el || (!irisHost && !el.classList.contains('oi-in-iris'))) return;
   irisHost = null; el.classList.remove('oi-in-iris'); close();
   const home = document.getElementById('iba-office'); if (home) home.appendChild(el);

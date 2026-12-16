@@ -1,3 +1,9 @@
+18.0.0 patch 599 - 16-Dec-2026
+1. IRIS and IBA Information show the site on PO folder cards and add left and right controls to the PO tabs.
+2. The individual employee editor lines up with the Employees table and gives fields more room.
+3. Manpower by Site uses larger type and taller site rows when the panel has space.
+Files: index.html, js/iba-office-boot.js, js/iba-office-info.js, js/iba-hr.js, js/iba-hr-emp.js, PATCH.txt.
+
 18.0.0 patch 598 - 16-Dec-2026
 1. The Super Admin can click a TV in the private Irwin office to watch irwflix.online. My Home keeps both IrwFlix sources, including Tailscale.
 Files: index.html, js/iba-office-boot.js, js/iba-office-real.js, PATCH.txt.

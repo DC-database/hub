@@ -338,11 +338,11 @@ function style() {
 .iba-he-win[role=region] .iba-he-tw{max-height:none;overflow:visible}
 .iba-he-edit{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:14px 16px;margin-bottom:14px}
 .iba-he-edit h3{margin:0;font-size:16px;color:#fff;-webkit-text-fill-color:#fff}
-.iba-he-employee-card{max-width:1100px;margin:0 auto 14px;container:he-editor / inline-size}
+.iba-he-employee-card{width:100%;margin:0 0 14px;container:he-editor / inline-size}
 .iba-he-employee-card .iba-hr-hd{justify-content:space-between;align-items:start;margin-bottom:10px}
 .iba-he-employee-card .iba-hr-hint{margin:3px 0 0}
-.iba-he-editor-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}
-.iba-he-editor-grid>section{background:rgba(8,17,28,.68);border:1px solid #33455a;border-radius:9px;padding:10px;min-width:0}
+.iba-he-editor-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+.iba-he-editor-grid>section{background:rgba(8,17,28,.68);border:1px solid #33455a;border-radius:9px;padding:14px;min-width:0}
 .iba-he-editor-grid h4{margin:0 0 8px;padding:0}
 .iba-he-editor-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .iba-he-editor-fields .iba-hr-f{display:grid;gap:4px;min-width:0;margin:0;padding:0;overflow-wrap:anywhere}
@@ -350,7 +350,7 @@ function style() {
 @layer iba-ui{
   html body #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim .iba-he-employee-card [data-ef],
   html body #iba-hr-dim .iba-he-employee-card [data-ef]{
-    width:100%!important;min-width:0!important;height:32px!important;min-height:0!important;
+    width:100%!important;min-width:0!important;height:36px!important;min-height:0!important;
     margin:0!important;padding:4px 8px!important;color-scheme:dark;
     background:#0e1824!important;color:#edf3fa!important;-webkit-text-fill-color:#edf3fa!important
   }
