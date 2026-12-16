@@ -380,13 +380,35 @@
     } catch (_) { return false; }
   }
   var publishing = false;
+  function indexedPo(path) {
+    const stem = String(path).split('/').pop().replace(/\.pdf$/i, '');
+    const labelled = stem.match(/\b(?:LPO|PO)[\s#:_-]*(\d{5,6})(?!\d)/i);
+    if (labelled) return labelled[1];
+    const tokens = [...new Set(stem.match(/(?<!\d)\d{5,6}(?!\d)/g) || [])];
+    if (tokens.length === 1) return tokens[0];
+    if (tokens.length > 1) return parse(path).po;
+    return '';
+  }
+  async function latestIndexedPaths(paths, timeOf = lpoFileTime) {
+    if (paths.length < 2) return paths;
+    const dates = await Promise.all(paths.map(async path => ({ path, time: await timeOf({ path }) })));
+    if (dates.some(entry => !entry.time)) return paths;
+    dates.sort((a, b) => b.time - a.time || a.path.localeCompare(b.path, undefined, { numeric: true }));
+    return dates.filter(entry => entry.time === dates[0].time).map(entry => entry.path);
+  }
   async function publish(list) {
     if (publishing || !list || !list.length || !lpoSuper()) return;
     var d = lpoDb(); if (!d) return;
     publishing = true;
     try {
-      var map = {};
-      list.forEach(function (path) { var po = parse(path).po; if (!po) return; map[po] = map[po] ? map[po] + '|' + path : path; });
+      const grouped = new Map(), map = {};
+      for (const path of list) {
+        const po = indexedPo(path);
+        if (!po) continue;
+        if (!grouped.has(po)) grouped.set(po, []);
+        grouped.get(po).push(path);
+      }
+      for (const [po, paths] of grouped) map[po] = (await latestIndexedPaths(paths)).join('|');
       var old = (await get('pub')) || {}, upd = {}, n = 0;
       Object.keys(map).forEach(function (po) { if (old[po] !== map[po]) { upd[po] = map[po]; n++; } });
       Object.keys(old).forEach(function (po) { if (!(po in map)) { upd[po] = null; n++; } });

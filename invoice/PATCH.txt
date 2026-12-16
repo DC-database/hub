@@ -1,3 +1,7 @@
+18.0.0 patch 597 - 16-Dec-2026
+1. The office LPO index detects PO numbers in PDF filenames and publishes the most recently modified matching file for mobile. Ties and matches with unavailable timestamps remain available as choices.
+Files: index.html, js/iba-1800-lpo.js, PATCH.txt.
+
 18.0.0 patch 596 - 16-Dec-2026
 1. The employee editor uses compact Employee details, Assignment and Work status sections. Employees and Manpower by Site remove the horizontal row lines.
 2. The Schedule site dropdown is 32 pixels tall.
