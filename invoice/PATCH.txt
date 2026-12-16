@@ -1,3 +1,7 @@
+18.0.0 patch 600 - 16-Dec-2026
+1. Manpower by Site uses light headcount labels and numbers, with a mint count on the selected dark card.
+Files: index.html, js/iba-hr.js, PATCH.txt.
+
 18.0.0 patch 599 - 16-Dec-2026
 1. IRIS and IBA Information show the site on PO folder cards and add left and right controls to the PO tabs.
 2. The individual employee editor lines up with the Employees table and gives fields more room.

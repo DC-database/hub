@@ -854,6 +854,20 @@ body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E
 .hr-deploy-metrics>*{padding:10px 12px;text-align:left;font:inherit}
 .hr-deploy-metrics strong{display:block;font-size:24px;margin-top:4px;font-variant-numeric:tabular-nums}
 .hr-deploy-metrics button[aria-pressed=true]{--iba-mg-card:rgba(10,36,43,.9);background:var(--iba-mg-card);border-color:#63c9bd}
+@layer iba-ui{
+  html body #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim .hr-deploy-metrics button[data-deploy-group],
+  html body #iba-hr-dim .hr-deploy-metrics button[data-deploy-group]{
+    color:#edf5ff!important;-webkit-text-fill-color:currentColor!important
+  }
+  html body #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim .hr-deploy-metrics button[data-deploy-group] strong,
+  html body #iba-hr-dim .hr-deploy-metrics button[data-deploy-group] strong{
+    color:#edf5ff!important;-webkit-text-fill-color:currentColor!important
+  }
+  html body #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim .hr-deploy-metrics button[data-deploy-group][aria-pressed=true] strong,
+  html body #iba-hr-dim .hr-deploy-metrics button[data-deploy-group][aria-pressed=true] strong{
+    color:#a0f4e5!important;-webkit-text-fill-color:currentColor!important
+  }
+}
 .hr-deploy-grid{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(0,1fr);gap:12px;align-items:stretch;flex:1;min-height:0}
 .hr-deploy-grid.hr-deploy-single{grid-template-columns:minmax(0,1fr)}
 .hr-deploy-panel{overflow:hidden;min-width:0}
