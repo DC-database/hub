@@ -489,7 +489,7 @@ function closeWin() { if (dim) { dim.hidden = true; dim.innerHTML = ''; } }
 
 // approvers who can receive a Direct entry: the COO and managers
 const COO_RX = /\b(coo|chief operating officer|chief operations officer)\b/i;
-async function approverChoices() {
+async function approverChoices(includeSuper = false) {
   try { if (typeof ensureApproverDataCached === 'function') await ensureApproverDataCached(); } catch (_) {}
   let data = null;
   try { data = (typeof allApproverData !== 'undefined' && allApproverData) ? allApproverData : null; } catch (_) {}
@@ -502,11 +502,14 @@ async function approverChoices() {
     // martin 14-Dec: the COO and all managers (MEP, Finance Manager, Project Director...); not the Managing Director / CEO
     // p584 (martin): Send to stays COO + managers / directors by position (the approve tick only opens the task tab + records)
     const coo = COO_RX.test(pos);
-    if (!isApproverPos(pos)) return;
     const n = String(u.Name).trim();
-    if (seen.has(n)) return; seen.add(n);
+    if (!isApproverPos(pos) && !(includeSuper && norm(n) === norm(superName()))) return;
+    if (seen.has(norm(n))) return; seen.add(norm(n));
     out.push({ name: n, pos: pos.trim(), coo });
   });
+  if (includeSuper && !seen.has(norm(superName())) && norm(myName()) === norm(superName())) {
+    out.push({ name: myName(), pos: 'Super Admin', coo: false });
+  }
   return out.sort((a, b) => (b.coo - a.coo) || a.name.localeCompare(b.name));
 }
 
@@ -514,11 +517,22 @@ async function approverChoices() {
 // with "Add PO"). Fills vendor, site and the full PO amount (a Direct entry is a one-time payment of the whole PO);
 // every box can still be changed by hand. Also shows order date, buyer and Active / Inactive in progress-po.
 const money2 = (n) => Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const poIndex = () => typeof allPOData === 'undefined' ? null : allPOData;
+function poField(row, ...names) {
+  const field = Object.keys(row).find(key => names.includes(key.trim().replace(/:$/, '').toLowerCase()) && String(row[key] ?? '').trim());
+  return field ? String(row[field]).trim() : '';
+}
+function poVendor(row) {
+  const id = poField(row, 'supplier id');
+  const vendors = typeof allVendorsData === 'undefined' ? null : allVendorsData;
+  const name = poField(row, 'supplier name', 'supplier', 'vendor');
+  return name && !/^n\/?a$/i.test(name) ? name : String(vendors?.[id] || '').trim();
+}
 async function poInfo(po) {
   po = String(po || '').trim();
   if (!po) return null;
   const key = po.toUpperCase();
-  const mem = () => { try { return (typeof allPOData !== 'undefined' && allPOData) ? (allPOData[key] || allPOData[po] || null) : null; } catch (_) { return null; } };
+  const mem = () => poIndex()?.[key] || poIndex()?.[po] || null;
   let d = mem();
   if (!d) { try { if (typeof ensureInvoicePOBaseDataFetched === 'function') { await ensureInvoicePOBaseDataFetched(false); d = mem(); } } catch (_) {} }
   if (!d) { try { if (window.ibaAddPo && typeof window.ibaAddPo.fill === 'function') d = await window.ibaAddPo.fill(key); } catch (_) {} }
@@ -530,11 +544,10 @@ async function poInfo(po) {
     }
   } catch (_) {}
   if (!d) return null;
-  const g = (k) => { if (d[k] != null) return d[k]; const f = Object.keys(d).find((x) => x.trim().toLowerCase() === k.toLowerCase()); return f ? d[f] : ''; };
-  const vendor = String(g('Supplier Name') || g('Supplier Name:') || d.vendor || '').trim();
-  const site = String(g('Project ID') || g('Project ID:') || d.site || '').trim();
-  const amount = num(g('Amount'));
-  return (vendor || site || amount) ? { vendor, site, amount, date: String(g('Order Date') || '').trim(), buyer: String(g('Buyer Name') || '').trim(), state } : null;
+  const vendor = poVendor(d);
+  const site = poField(d, 'project id', 'site');
+  const amount = num(poField(d, 'amount', 'po amount', 'po value'));
+  return (vendor || site || amount) ? { vendor, site, amount, date: poField(d, 'order date'), buyer: poField(d, 'buyer name'), state } : null;
 }
 
 // ---------------------------------------------------------------- entry window
@@ -548,14 +561,14 @@ async function openEntry(prefill) {
     <p class="iba-dir-hint" style="margin:-6px 0 14px">For invoices already SRV'd that only need the COO or a manager. Saved in the Direct database, not in Invoice Records.</p>
     <div class="iba-dir-grid">
       <label class="iba-dir-f">PO number<input data-f="po" autocomplete="off" value="${esc(p.po || '')}"><span class="iba-dir-hint" data-po-hint></span></label>
-      <label class="iba-dir-f">Invoice no.<input data-f="invNo" autocomplete="off"></label>
-      <label class="iba-dir-f">Vendor<input data-f="vendor" autocomplete="off"></label>
+      <label class="iba-dir-f">Invoice no.<input data-f="invNo" autocomplete="off" value="${esc(p.invNo || '')}"></label>
+      <label class="iba-dir-f">Vendor<input data-f="vendor" autocomplete="off" list="iba-dir-vendors"><datalist id="iba-dir-vendors"></datalist></label>
       <label class="iba-dir-f">Site<input data-f="site" autocomplete="off"></label>
       <label class="iba-dir-f">Amount (QAR)<input data-f="amount" inputmode="decimal" autocomplete="off"></label>
       <label class="iba-dir-f">Invoice date<input data-f="invDate" type="date"></label>
     </div>
     <label class="iba-dir-f" style="margin-top:12px">PDF file name (one PDF, already in DC Files › Direct Approval)
-      <span class="iba-dir-line"><input data-f="pdfName" autocomplete="off" placeholder="e.g. 4471-INV-2291.pdf"><button type="button" class="iba-dir-btn t" data-open-pdf>Open PDF</button></span>
+      <span class="iba-dir-line"><input data-f="pdfName" autocomplete="off" value="${esc(p.pdfName || '')}" placeholder="e.g. 4471-INV-2291.pdf"><button type="button" class="iba-dir-btn t" data-open-pdf>Open PDF</button></span>
       <span class="iba-dir-hint">Open PDF checks the name: the PDF should open from OneDrive.</span>
     </label>
     <div class="iba-dir-grid">
@@ -572,29 +585,62 @@ async function openEntry(prefill) {
     window.open(u, '_blank', 'noopener');
   };
   const hint = w.querySelector('[data-po-hint]');
-  let lastPo = '';
-  const look = async () => {
+  let lastPo = '', lookup;
+  const autofillFields = ['vendor', 'site', 'amount'];
+  f('po').addEventListener('input', () => {
+    lastPo = '';
+    lookup = undefined;
+    hint.textContent = '';
+    autofillFields.forEach(key => {
+      const field = f(key);
+      if (field.dataset.auto) { field.value = ''; delete field.dataset.auto; }
+    });
+  });
+  function look() {
     const po = f('po').value.trim();
-    if (!po || po === lastPo) return;
-    lastPo = po; hint.className = 'iba-dir-hint'; hint.textContent = 'Looking up PO ' + po + '…';
-    const r = await poInfo(po);
-    if (f('po').value.trim() !== po) return;
-    if (r) {
-      if (!f('vendor').value.trim() || f('vendor').dataset.auto) { f('vendor').value = r.vendor; f('vendor').dataset.auto = '1'; }
-      if (!f('site').value.trim() || f('site').dataset.auto) { f('site').value = r.site; f('site').dataset.auto = '1'; }
-      if (r.amount > 0 && (!f('amount').value.trim() || f('amount').dataset.auto)) { f('amount').value = money2(r.amount); f('amount').dataset.auto = '1'; }
-      hint.className = 'iba-dir-hint ok';
-      hint.textContent = 'Found: ' + [r.vendor, r.site ? 'Site ' + r.site : '', r.amount > 0 ? 'PO value QAR ' + r.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '', r.date ? 'ordered ' + r.date : '', r.buyer ? 'buyer ' + r.buyer : '', r.state ? r.state + ' in progress-po' : ''].filter(Boolean).join(' · ');
-    } else { hint.className = 'iba-dir-hint bad'; hint.textContent = 'PO not in the PO list. Type the vendor and site.'; }
-  };
+    if (!po || po === lastPo) return lookup;
+    lastPo = po;
+    hint.className = 'iba-dir-hint';
+    hint.textContent = 'Looking up PO ' + po + '…';
+    const pending = poInfo(po).then(r => {
+      if (lookup !== pending || f('po').value.trim() !== po) return;
+      if (r) {
+        if (!f('vendor').value.trim() || f('vendor').dataset.auto) { f('vendor').value = r.vendor; f('vendor').dataset.auto = '1'; }
+        if (!f('site').value.trim() || f('site').dataset.auto) { f('site').value = r.site; f('site').dataset.auto = '1'; }
+        if (r.amount > 0 && (!f('amount').value.trim() || f('amount').dataset.auto)) { f('amount').value = money2(r.amount); f('amount').dataset.auto = '1'; }
+        hint.className = 'iba-dir-hint ok';
+        hint.textContent = 'Found: ' + [r.vendor, r.site ? 'Site ' + r.site : '', r.amount > 0 ? 'PO value QAR ' + r.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '', r.date ? 'ordered ' + r.date : '', r.buyer ? 'buyer ' + r.buyer : '', r.state ? r.state + ' in progress-po' : ''].filter(Boolean).join(' · ');
+      } else { hint.className = 'iba-dir-hint bad'; hint.textContent = 'PO not found. Enter vendor, site and amount.'; }
+    });
+    lookup = pending;
+    return pending;
+  }
   f('po').addEventListener('change', look);
   f('po').addEventListener('blur', look);
-  ['vendor', 'site', 'amount'].forEach((k) => f(k).addEventListener('input', () => { delete f(k).dataset.auto; }));
+  autofillFields.forEach(key => f(key).addEventListener('input', () => { delete f(key).dataset.auto; }));
+  let vendorNames;
+  const suggestVendors = async () => {
+    const query = norm(f('vendor').value);
+    const matches = w.querySelector('#iba-dir-vendors');
+    if (!query) { matches.replaceChildren(); return; }
+    if (!vendorNames) {
+      if (!poIndex() && typeof ensureInvoicePOBaseDataFetched === 'function') {
+        try { await ensureInvoicePOBaseDataFetched(false); } catch (_) {}
+      }
+      const directory = typeof allVendorsData === 'undefined' ? null : allVendorsData;
+      const names = [...Object.values(poIndex() || {}).map(poVendor), ...Object.values(directory || {})];
+      vendorNames = [...new Set(names.filter(name => typeof name === 'string' && name.trim()))].sort();
+    }
+    if (query !== norm(f('vendor').value)) return;
+    matches.innerHTML = vendorNames.filter(name => norm(name).includes(query)).slice(0, 25)
+      .map(name => `<option value="${esc(name)}"></option>`).join('');
+  };
+  f('vendor').addEventListener('input', suggestVendors);
   // p590: the amount box shows commas (12,500.00); create() saves a plain number (num() drops the commas)
   f('amount').addEventListener('blur', () => { const n = num(f('amount').value); if (f('amount').value.trim() && n > 0) f('amount').value = money2(n); });
   setTimeout(() => f('po').focus(), 50);
   if (p.po) look();
-  approverChoices().then((list) => {
+  approverChoices(true).then((list) => {
     const sel = f('attention');
     sel.innerHTML = '<option value="">Choose…</option>' + list.map((a) => `<option value="${esc(a.name)}">${esc(a.name)}${a.pos ? ' · ' + esc(a.pos) : ''}</option>`).join('');
     const coo = list.filter((a) => a.coo);
@@ -608,6 +654,7 @@ async function openEntry(prefill) {
     const d = v('invDate');
     b.disabled = true; b.textContent = 'Sending…';
     try {
+      await look();
       const rec = await create({ po: v('po'), vendor: v('vendor'), site: v('site'), invNo: v('invNo'), invDate: d, amount: v('amount'), pdfName: v('pdfName'), attention: v('attention'), note: v('note') });
       closeWin();
       toast('Sent to ' + rec.attention + ' for approval · PO ' + rec.po);
