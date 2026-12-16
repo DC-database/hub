@@ -1,3 +1,8 @@
+18.0.0 patch 603 - 16-Dec-2026
+1. Mobile Manpower Home shows the requester recent COO and final approvals.
+2. Mobile approval tabs respect Invoice, Direct and Inventory page access. An HR approval alone no longer shows Invoice tabs.
+Files: index.html, js/iba-phone-next.js, PATCH.txt.
+
 18.0.0 patch 602 - 16-Dec-2026
 1. Transfer, Extension and Contractual Deployment can preview the draft print form before submission.
 2. HR manages live requests in the app, and assigned approvers sign them. Super Admin keeps test access and eligible deletion. Firebase rules were not changed.

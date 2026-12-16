@@ -84,11 +84,14 @@ function isCoo() {
   if (!covered.length) return false;
   return Object.values(approversData()).some((a) => a && covered.includes(norm(a.Name)) && COO_RX.test(String(a.Position || '')));
 }
-function canMat() { if (window.ibaPageAccess && window.ibaPageAccess.data('material') === false) return false; return isSuper() || isCoo(); } // p530
+function canMat() { return sideOk('mat') && (isSuper() || isCoo()); }
 const D = () => window.ibaDirect || null; // p511 Direct approval (js/iba-direct.js)
 const H = () => window.ibaHr || null; // p524 HR manpower transfers (js/iba-hr.js)
-const apCount = () => st.inv.length + st.dir.length + st.hr.length;
-function canInv() { const u = me() || {}; return st.inv.length > 0 || st.dir.length > 0 || st.hr.length > 0 || st.invSeen || norm(u.Role) === 'admin' || isSuper(); }
+const invoiceApprovalCount = () => canInv() ? st.inv.length + st.dir.length : 0;
+const apCount = () => invoiceApprovalCount() + st.hr.length;
+function canInv() {
+  return sideOk('inv') && (st.inv.length > 0 || st.dir.length > 0 || st.invSeen || norm(me()?.Role) === 'admin' || isSuper());
+}
 
 // ---------------------------------------------------------------- state
 const st = {
@@ -535,16 +538,16 @@ async function loadInv(force) {
     const R = window.ibaReply;
     const hrP = (H() && H().ready()) ? H().loadQueue().catch((e) => { console.warn('[phone next] hr', e); return st.hr; }) : Promise.resolve([]);
     const [list, qs, dir] = await Promise.all([
-      (window.ibaPageAccess && window.ibaPageAccess.data('invoice') === false) ? Promise.resolve([]) : A().loadMyInvoiceApprovals(), // p530: no invoice pages = no invoice reads
+      sideOk('inv') ? A().loadMyInvoiceApprovals() : Promise.resolve([]),
       (R && R.myQuestions) ? R.myQuestions().catch(() => st.qs) : Promise.resolve([]),
-      (D() && D().ready()) ? D().loadQueue().catch((e) => { console.warn('[phone next] direct', e); return st.dir; }) : Promise.resolve([])
+      (sideOk('inv') && D()?.ready()) ? D().loadQueue().catch((e) => { console.warn('[phone next] direct', e); return st.dir; }) : Promise.resolve([])
     ]);
     st.dir = dir || [];
     st.hr = (await hrP) || [];
     st.inv = (list || []).filter((t) => t && t.kind !== 'ceo'); // CEO Approval is signed on paper: not on the phone
     st.qs = qs || [];
     st.invReady = true;
-    if (st.inv.length || st.dir.length || st.hr.length) st.invSeen = true;
+    if (st.inv.length || st.dir.length) st.invSeen = true;
   } catch (e) {
     console.warn('[phone next] approvals', e);
     st.invErr = 'Could not load your approvals. Tap your initials > Refresh.';
@@ -689,7 +692,7 @@ const amtOf = (t) => t.amountPaid || t.amount || t.invValue || '';
 const money = (v) => { try { return A() ? A().money(v) : fmtQ(num(v)); } catch (_) { return String(v || ''); } };
 
 function vHome() {
-  const tc = invTaskCount(), ap = canInv() ? apCount() : 0;
+  const tc = invTaskCount(), ap = invoiceApprovalCount();
   const tiles = [
     canInv() ? `<button type="button" class="tile" data-go="approve"><span class="n o">${ap}</span><small>Waiting for your approval</small></button>` : `<div class="tile off"><span class="n">–</span><small>No approvals for you</small></div>`,
     `<button type="button" class="tile" data-go="tasks"><span class="n t">${tc}</span><small>Tasks sent to you</small></button>`,
@@ -1012,8 +1015,12 @@ function hrOk() {
 function sideOk(side) {
   const P = PA();
   if (side === 'hr') return hrOk();
-  if (side === 'mat') return !(P && P.data && P.data('material') === false);
-  return !(P && P.data && P.data('invoice') === false);
+  if (side === 'mat') return P?.data?.('material') !== false && P?.app?.('inv') !== false;
+  if (P?.data?.('invoice') === false) return false;
+  if (P?.app?.('im') === false) {
+    return ['wd-newinv', 'wd-direct', 'wd-direct-appr'].some(page => P.can?.(page) === true);
+  }
+  return true;
 }
 st.hrAll = []; st.hrLoaded = false; st.hrLoading = false; st.hrq = ''; st.hrKey = '';
 async function loadHrAll(force) {
@@ -1071,8 +1078,15 @@ function vHomeHr() {
       <div class="btns b2"><button type="button" class="btn wa" data-hr-wa="${esc(p.x.key)}|${esc(p.k)}">WhatsApp</button><button type="button" class="btn" data-hr-mail="${esc(p.x.key)}|${esc(p.k)}">Email again</button></div></article>`).join('');
   const rejRows = rej.map((x) => `<button type="button" class="ac hcard" data-hr-open="${esc(x.key)}"><div class="h"><b>${esc(x.reqNo || '')}</b><span class="tag r">Rejected</span></div><span class="muted">${esc((x.decision && x.decision.by) || '')}${x.decision && x.decision.note ? ': ' + esc(x.decision.note) : ''}</span></button>`).join('');
   const needs = signRows + endRows + waitRows + rejRows;
+  const recentApprovals = st.hrAll
+    .filter(request => !request.test && request.status !== 'Rejected' && norm(request.createdBy) === meN && request.signs?.coo)
+    .map(request => ({ request, at: Math.max(...Object.values(request.signs).map(signature => Number(signature?.at) || 0)) }))
+    .filter(({ at }) => Date.now() - at < 7 * 864e5)
+    .sort((a, b) => b.at - a.at).slice(0, 5)
+    .map(({ request, at }) => `<button type="button" class="row" data-hr-open="${esc(request.key)}"><span class="ic"><i class="fa-solid fa-check" aria-hidden="true"></i></span><span class="m"><b>${esc(request.reqNo)} · ${request.status === 'Active' ? 'Fully approved' : 'COO approved'}</b><small>${esc(siteTxt(request.toSite))} · ${esc(day(at))}</small></span>${hrTag(request)}</button>`).join('');
   return `${greeting('Ask me about any employee, site or transfer.')}
     <div class="tiles">${tiles}</div>${hrSearchBox()}
+    ${recentApprovals ? '<div class="sec"><h3>Recent approvals</h3></div>' + recentApprovals : ''}
     <div class="sec"><h3>Needs you</h3></div>${needs || '<div class="empty">Nothing needs you right now.</div>'}
     <div class="sec"><h3>Active</h3></div>${active.map(hrRow).join('') || '<div class="empty">No one is on a transfer today.</div>'}`;
 }
@@ -1183,7 +1197,7 @@ function paint() {
     const mat = b.dataset.side === 'mat', badge = b.querySelector('.side-count');
     b.setAttribute('aria-pressed', String(b.dataset.side === st.side));
     badge.hidden = st.view !== 'approve' || (mat ? canMat() && (!st.stkReady || !!st.stkErr) : !st.invReady || !!st.invErr);
-    badge.textContent = mat ? (canMat() ? st.stk.length : 0) : apCount();
+    badge.textContent = mat ? (canMat() ? st.stk.length : 0) : invoiceApprovalCount();
     b.setAttribute('aria-label', (mat ? 'Material' : 'Invoice') + (badge.hidden ? '' : ', ' + badge.textContent + ' pending'));
   });
   if (st.view === 'approve' && !st.apPick) { root.querySelector('.side').dataset.active = 'none'; root.querySelectorAll('[data-side]').forEach((b) => b.setAttribute('aria-pressed', 'false')); } // p566: nothing lit until a tab is picked
@@ -1404,6 +1418,7 @@ function onClick(e) {
   if (d.y !== undefined) return shut(d.y || true);
   if (d.noteOk !== undefined) { const n = root.querySelector('[data-note]'); const v = String((n && n.value) || '').trim(); if (!v) { root.querySelector('[data-err]').textContent = 'Please write a note.'; if (n) n.focus(); return; } return shut(v); }
   if (d.menu !== undefined) return menu();
+  if (d.side && !sideOk(d.side)) return;
   if (d.side && st.view === 'approve') { st.side = d.side; st.apPick = true; st.sel.clear(); const tb = apTabs(); const k = d.side === 'mat' ? 'mat' : d.side === 'hr' ? 'hr' : ((tb.find((x) => AP_SIDE[x[0]] === 'inv' && x[2]) || ['urgent'])[0]); if (tb.some((x) => x[0] === k)) st.urg = k; paint(); return; }
   if (d.side) { if (st.side !== d.side) { st.side = d.side; st.sel.clear(); if (!['approve', 'tasks', 'search', 'home'].includes(st.view)) st.view = 'home'; /* p531 (martin): stay on the same page when switching Invoice / Material */ } paint(); return; }
   if (d.hrOpen) { st.hrFrom = st.view; st.hrKey = d.hrOpen; return go('hrd'); }
@@ -1471,7 +1486,7 @@ function onInput(e) {
 }
 
 // ---------------------------------------------------------------- enter / leave
-function refresh() { loadInv(true); loadStk(true); paint(); }
+function refresh() { loadInv(true); loadStk(true); if (st.side === 'hr') loadHrAll(true); paint(); }
 let tick = 0;
 async function enter() {
   if (st.on) return;
@@ -1479,7 +1494,9 @@ async function enter() {
   build();
   document.body.classList.add('iba-phx');
   applyZoom();
-  st.view = 'home'; st.side = 'inv';
+  await PA()?.whenReady?.();
+  if (!st.on) return;
+  st.view = 'home'; st.side = ['inv', 'mat', 'hr'].find(sideOk) || 'inv';
   root.classList.remove('iris-in-header', 'iris-moving');
   delete root.querySelector('[data-body]').dataset.v;
   st.invReady = false; st.stkReady = false;
@@ -1498,7 +1515,7 @@ function leave() {
   if (irisFlight) irisFlight.cancel();
   document.body.classList.remove('iba-phx');
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && st.on) { loadInv(false); loadStk(false); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && st.on) { loadInv(false); loadStk(false); if (st.side === 'hr') loadHrAll(true); } });
 window.addEventListener('iba-pay-email', () => { if (st.on && st.po != null) paint(); }); // p558: PAY buttons once the shared payments list arrives
 window.addEventListener('iba-reply-sent', (e) => { const d = (e && e.detail) || {}; st.qs = st.qs.filter((t) => !(String(t.originalPO) === String(d.po) && String(t.originalKey) === String(d.key))); if (st.on) paint(); });
 
