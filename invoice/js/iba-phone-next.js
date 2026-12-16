@@ -1412,17 +1412,50 @@ async function openLpoPdf(value, button) {
     if (error) error.textContent = files.signInError?.(e) || e.message || 'Could not open the LPO PDF.';
   } finally { button.disabled = false; }
 }
-async function openLpo(po) {
-  let links = [], err = '';
+function lpoLinksHtml(links) {
+  return '<ul>' + links.map(file => `<li><b>${esc(file.label)}</b><div class="btns b2">${window.ibaM365 ? '<button type="button" class="btn ok" data-lpo-pdf="' + esc(file.url) + '">Open PDF</button>' : ''}<a href="${esc(file.url)}" target="_blank" rel="noopener noreferrer">Open file in SharePoint</a></div></li>`).join('') + '</ul>';
+}
+async function searchSharePointLpo(po) {
+  if (!/^\d{5,6}$/.test(po)) return [];
+  const files = await window.ibaM365.searchIn(LPO_FOLDER, po);
+  const exact = new RegExp('(?:^|[^0-9])' + po + '(?![0-9])');
+  return files.filter(file => /\.pdf$/i.test(file.name) && exact.test(file.name))
+    .map(file => ({ label: file.name, url: safeLpoUrl(file.webUrl) })).filter(file => file.url);
+}
+async function searchLpoFromSheet(po, button) {
+  const files = window.ibaM365, panel = button.closest('[data-sheet]');
+  if (!files || !panel) return;
+  const status = panel.querySelector('[data-lpo-error]');
+  const results = panel.querySelector('[data-lpo-results]');
+  button.disabled = true;
+  status.textContent = 'Searching Proc - LPO…';
   try {
-    if (!window.ibaFindLpo?.phoneLinks) throw new Error('LPO lookup is unavailable. Reload the app.');
-    const matches = await Promise.race([window.ibaFindLpo.phoneLinks(po), new Promise((_, no) => setTimeout(() => no(new Error('No answer from the server. Try again.')), 6000))]);
+    if (!files.has()) await files.signIn();
+    const links = await searchSharePointLpo(po);
+    if (!panel.contains(button)) return;
+    results.innerHTML = links.length ? lpoLinksHtml(links) : '';
+    status.textContent = links.length ? '' : 'No PDF filename matches PO ' + po + ' in Proc - LPO.';
+  } catch (error) {
+    status.textContent = files.signInError?.(error) || error.message || 'SharePoint search is unavailable.';
+  } finally { button.disabled = false; }
+}
+async function openLpo(po) {
+  let links = [], indexUnavailable = false;
+  try {
+    if (!window.ibaFindLpo?.phoneLinks) throw new Error('LPO index unavailable');
+    const matches = await Promise.race([window.ibaFindLpo.phoneLinks(po), new Promise((_, no) => setTimeout(() => no(new Error('LPO lookup timed out')), 6000))]);
     links = (matches || []).map(file => ({ label: file.label, url: safeLpoUrl(file.url) })).filter(file => file.url);
-  } catch (e) { err = e.message || 'Could not look up the LPO.'; }
-  const body = links.length
-    ? '<ul>' + links.map(file => `<li><b>${esc(file.label)}</b><div class="btns b2">${window.ibaM365 ? '<button type="button" class="btn ok" data-lpo-pdf="' + esc(file.url) + '">Open PDF</button>' : ''}<a href="${esc(file.url)}" target="_blank" rel="noopener noreferrer">Open file in SharePoint</a></div></li>`).join('') + '</ul>'
-    : `<p>${esc(err || ('No LPO PDF is indexed for PO ' + po + '. Ask the office to refresh the LPO list.'))}</p>`;
-  await sheet(`<h4>LPO · PO ${esc(po)}</h4>${body}<p class="muted" data-lpo-error role="status"></p><div class="btns b1"><button type="button" class="btn" data-x>Close</button></div>`);
+  } catch (_) { indexUnavailable = true; }
+  if (!links.length && window.ibaM365?.has()) {
+    try { links = await searchSharePointLpo(po); } catch (_) {}
+  }
+  const fallback = `${window.ibaM365 ? '<button type="button" class="btn ok" data-lpo-search="' + esc(po) + '">Search SharePoint</button>' : ''}
+    <a href="${LPO_FOLDER}" target="_blank" rel="noopener noreferrer">Open Proc - LPO folder</a>`;
+  const message = indexUnavailable ? 'The filename index is unavailable on this phone.' : 'No LPO filename is indexed for this PO.';
+  await sheet(`<h4>LPO · PO ${esc(po)}</h4>
+    <div data-lpo-results>${links.length ? lpoLinksHtml(links) : '<p>' + message + '</p>'}</div>
+    <p class="muted" data-lpo-error role="status"></p>
+    <div class="btns">${links.length ? '' : fallback}<button type="button" class="btn" data-x>Close</button></div>`);
 }
 
 // ---------------------------------------------------------------- events
@@ -1477,6 +1510,7 @@ function onClick(e) {
     if (window.ibaPdfPanel) { const u = window.ibaPdfPanel.url && window.ibaPdfPanel.url(d.doc, d.doc === 'INV' ? it.invName : it.srvName); if (u) return openUrl(u); }
     return toast('No ' + d.doc + ' PDF for this invoice yet.');
   }
+  if (d.lpoSearch) return searchLpoFromSheet(d.lpoSearch, b);
   if (d.lpoPdf) return openLpoPdf(d.lpoPdf, b);
   if (d.lpo) return openLpo(d.lpo);
   if (d.paypdf) { const [i, k] = d.paypdf.split(':').map(Number); const p = trackPos()[st.po], it = p && poItems(p)[i], x = it && paysOf(p, it)[k]; return x ? openUrl(window.ibaPayEmail.url(x)) : toast('No PAY PDF for this invoice yet.'); }

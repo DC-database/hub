@@ -1,3 +1,7 @@
+18.0.0 patch 595 - 16-Dec-2026
+1. Mobile LPO lookup falls back to an authorized Microsoft 365 search in Proc - LPO when its filename index is unavailable or empty. It shows exact PO-number matches in PDF filenames and offers the SharePoint folder link.
+Files: index.html, js/iba-phone-next.js, PATCH.txt.
+
 18.0.0 patch 594 - 16-Dec-2026
 1. HR Requests, Schedule, Employees and Manpower by Site fill the main workspace with a small inset and no page-level close button. Their standalone AI Office views have a Back to office button. Escape dismisses the HR request forms.
 2. Manpower by Site shows the site code, name and employee count in one compact roster heading.
