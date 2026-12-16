@@ -8,7 +8,7 @@
    the buttons they already have, search and chat. No bots, no setup, no extra Firebase reads. */
 (function () {
     'use strict';
-    var V = '18.0.0-p574', layoutV = V + '-office-copy', loading = null;
+    var V = '18.0.0-p574', layoutV = V + '-office-copy', realV = '18.0.0-p598-office-copy', loading = null;
     window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'iba_office', name: 'IBA Office (guest)', group: 'Office',
         desc: 'Who sees the Office menu. They get their own desk only: their tasks and transfers, the buttons they already have, INV / SRV in the side panel. No bots.', built: 'Only the Super Admin' },
         // p176: who may type "PO report N" / "Vendor report X" in the office (no rule = CEO, COO, Managing Director, Finance by Position)
@@ -72,7 +72,7 @@
               .then(function () { // p460 (martin: "on reload it shows the old style first"): the new menu loads right away, next to the 3D files, so it is ready when the office opens
                 hudLoad = script('js/iba-office-hud.js?v=' + V).catch(function (e) { console.warn('IBA Office: new menu not loaded, old menu kept', e); });
                 return script('js/iba-office-3d.js?v=' + V); })
-              .then(function () { return script('js/iba-office-real.js?v=' + layoutV).catch(function (e) { console.warn('IBA Office: realistic office not loaded, classic office only', e); }); }) // p180
+              .then(function () { return script('js/iba-office-real.js?v=' + realV).catch(function (e) { console.warn('IBA Office: realistic office not loaded, classic office only', e); }); }) // p180
               .then(function () { return script('js/iba-office-arcade.js?v=' + V).catch(function () {}); }) // basement basketball physics + scoreboard
               .then(function () { return script('js/iba-office-basement.js?v=' + V).catch(function () {}); }) // Build basement (move / add furniture)
               .then(function () { return script('js/iba-office-homebuild.js?v=' + layoutV).catch(function () {}); }) // p430: Build house (martin's private house)
@@ -117,7 +117,7 @@
     function warmList() {
         var three = 'https://cdn.jsdelivr.net/npm/three@0.187.0/';
         return ['js/iba-office.js?v=' + layoutV, 'js/iba-office-print.js?v=' + V, 'css/iba-office.css?v=' + V,
-            three + 'build/three.module.js', 'js/iba-office-hud.js?v=' + V, 'js/iba-office-3d.js?v=' + V, 'js/iba-office-real.js?v=' + layoutV,
+            three + 'build/three.module.js', 'js/iba-office-hud.js?v=' + V, 'js/iba-office-3d.js?v=' + V, 'js/iba-office-real.js?v=' + realV,
             'js/iba-office-arcade.js?v=' + V, 'js/iba-office-basement.js?v=' + V, 'js/iba-office-homebuild.js?v=' + layoutV,
             'js/iba-office-info.js?v=' + V + '-lpo-preview'].concat(JSM_ADDONS.map(function (p) { return three + 'examples/jsm/' + p; }));
     }

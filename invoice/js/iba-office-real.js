@@ -3071,15 +3071,15 @@ const OFFICE_CATALOG = {
   printer: { label: 'Printer', build: (xf) => { printerBox(xf); loftObstacle(xf, .8, .65); } },
   cooler: { label: 'Water cooler', build: (xf) => { waterCooler(xf); loftObstacle(xf, .35, .35); } },
   officePlant: { label: 'Office plant (white pot, like the MD office)', build: (xf) => { plant(xf, 1.5, M.potWhite); loftObstacle(xf, .5, .5); } }, // p458 (martin: "the plant in the Managing Director office is the correct plant")
-  wallTv: { label: 'Wall TV (hang it on a wall)', build: (xf) => wallTv(xf, 2.0) }, // p459 (martin: "a TV that can be wall mounted")
-  wallTvBig: { label: 'Wall TV, big 2.6 m', build: (xf) => wallTv(xf, 2.6) },
+  wallTv: { label: 'Wall TV (hang it on a wall)', build: (xf) => officeTv(xf, 2.0, true) }, // p459 (martin: "a TV that can be wall mounted")
+  wallTvBig: { label: 'Wall TV, big 2.6 m', build: (xf) => officeTv(xf, 2.6, true) },
   officePlantSmall: { label: 'Office plant, small (white pot)', build: (xf) => { plant(xf, 1.2, M.potWhite); loftObstacle(xf, .45, .45); } },
   whiteboard: { label: 'Whiteboard', build: (xf) => whiteboard(xf, 1.6) },
   beanbag: { label: 'Bean bag', build: (xf) => { const p = xf.world(); loftBeanbag(p.x, p.z, 0xf07a1a, 0, p.y); } },
   sofa3: HOME_CATALOG_REF('sofa3'), sofa2: HOME_CATALOG_REF('sofa2'), lsofa: HOME_CATALOG_REF('lsofa'), armchair: HOME_CATALOG_REF('armchair'),
   guest: { label: 'Guest chair', build: (xf) => guestChair(xf) },
   coffee: HOME_CATALOG_REF('coffee'), coffeelow: HOME_CATALOG_REF('coffeelow'),
-  tv: { label: 'TV on a cabinet', build: (xf) => { tvUnit(xf, 1.8); loftObstacle(xf, 1.9, .45); } },
+  tv: { label: 'TV on a cabinet', build: (xf) => { officeTv(xf, 1.8); loftObstacle(xf, 1.9, .45); } },
   desk: HOME_CATALOG_REF('desk'), deskBare: BARE_DESK, ...DESK_ACCESSORIES, shelf: HOME_CATALOG_REF('shelf'), plant: HOME_CATALOG_REF('plant'), plantbig: HOME_CATALOG_REF('plantbig'),
   rug: HOME_CATALOG_REF('rug'), rugsmall: HOME_CATALOG_REF('rugsmall')
 };
@@ -3142,7 +3142,7 @@ function homePieceMake(item, fn) {
   const piece = { item: { ...item, x: item.x ?? c.x, z: item.z ?? c.z, r: item.r || 0 }, cx: item.orig ? c.x : 0, cz: item.orig ? c.z : 0, group, box, monitors,
     obstacles: [-1, 0, 1, 2].flatMap((k) => loftFurniture[k].slice(obs0[k]).filter((e) => !homeClaimed.has(e)).map((e) => ({ e, local: e.inverse.clone().invert() }))),
     targets: interactionTargets.slice(int0).filter((t) => !homeClaimed.has(t)).map((t) => ({ t, local: t.xf.m.clone() })),
-    tvs: homeTvs.slice(tv0).map((tv) => ({ tv, corners: tv.corners.map((v) => v.clone()) })), beds, follow: new Map() };
+    tvs: homeTvs.slice(tv0).map((tv) => { tv.group = group; return { tv, corners: tv.corners.map((v) => v.clone()) }; }), beds, follow: new Map() };
   // p480 (martin: "use the new furniture but the program stays"): a chair added in Build is a desk seat too (people sit on it after login)
   if (item.zone === 'office' && !item.orig && /chair|stool/i.test(item.type)) for (const o of piece.targets) if (o.t.kind === 'seat' && !SEATS.some((q) => q.xf === o.t.xf)) SEATS.push({ xf: o.t.xf, who: null, pose: 'type', extra: !/grey|exec|black|office|task/i.test(item.type) }); // p542: a Build visitor chair is taken only when no desk chair is free
   for (const s of SEATS.slice(seats0)) if (!s.built) { const v = new THREE.Vector3().setFromMatrixPosition(s.xf.m); s.built = [v.x, v.y, v.z]; } // where it stood as built (a removed named chair hands its name on)
@@ -4051,27 +4051,49 @@ function homeSleepTick() {
 // ---- p416 (martin): the house TVs play his own IrwFlix (https only: a plain http LAN address is blocked inside the https app)
 const HOME_TV_SOURCES = [['irwflix.online', 'https://irwflix.online/'], ['Tailscale', 'https://irwflix.tailbc4374.ts.net/']];
 const homeTvs = []; let homeTvOn = null, homeTvEl = null;
+function registerTv(xf, w, cy, z, office = false, inset = .06) {
+  const c = xf.world(0, cy, z);
+  loftTravelHit('home tv', c.x, c.y, c.z, w + .1, w * .56 + .1, office ? .22 : w + .1);
+  const hit = loftTravelHits[loftTravelHits.length - 1];
+  if (office) {
+    hit.userData.officeTv = true;
+    hit.quaternion.setFromRotationMatrix(xf.m);
+  }
+  const hw = (w - inset) / 2, hh = (w * .56 - inset) / 2, y = xf.world(0, 0, 0).y;
+  homeTvs.push({ hit, office, fl: y > HFY[2] - .1 ? 2 : y > HFY[1] - .1 ? 1 : 0,
+    corners: [[-hw, hh], [hw, hh], [hw, -hh], [-hw, -hh]].map(([x, yy]) => xf.world(x, cy + yy, z)) });
+}
 function homeTv(xf, w) {
-  tvUnit(xf, w); const c = xf.world(0, 1.0 + w * .28, -.12);
-  loftTravelHit('home tv', c.x, c.y, c.z, w + .1, w * .56 + .1, w + .1); // click the screen to watch
-  const hw = (w - .06) / 2, hh = (w * .56 - .06) / 2, cy = 1.0 + w * .28, y = xf.world(0, 0, 0).y;
-  homeTvs.push({ hit: loftTravelHits[loftTravelHits.length - 1], fl: y > HFY[2] - .1 ? 2 : y > HFY[1] - .1 ? 1 : 0, corners: [[-hw, hh], [hw, hh], [hw, -hh], [-hw, -hh]].map(([x, yy]) => xf.world(x, cy + yy, -.113)) });
+  tvUnit(xf, w);
+  registerTv(xf, w, 1.0 + w * .28, -.113);
+}
+function officeTv(xf, w, wallMounted = false) {
+  if (wallMounted) wallTv(xf, w);
+  else tvUnit(xf, w);
+  if (loftOwner()) registerTv(xf, w, (wallMounted ? 1.05 : 1.0) + w * .28, wallMounted ? .048 : -.113, true, wallMounted ? .05 : .06);
+}
+function privateOfficeTvAt(point) {
+  const r = deptRoomOf('irwin');
+  return !!(loftOwner() && r && point.y >= 0 && point.y < LMZ &&
+    point.x >= r.x0 && point.x <= r.x1 && point.z >= r.z0 && point.z <= r.z1);
 }
 // p421 (martin): the video plays ON the TV screen (a live page laid exactly over the screen); Big screen only if you want
 function homeTvSrc() { let i = 0; try { i = Math.max(0, HOME_TV_SOURCES.findIndex(([n]) => n === localStorage.getItem('iba-home-tv-src'))); } catch (_) {} return i; }
 function homeTvPlay(hit) {
-  const tv = homeTvs.find((t) => t.hit === hit) || homeTvs[0];
-  if (!tv) return;
+  const tv = homeTvs.find((t) => t.hit === hit) || (!hit ? homeTvs.find(t => !t.office) : null);
+  if (!tv || (tv.office && (!tv.group?.visible || !privateOfficeTvAt(tv.corners[0].clone().lerp(tv.corners[2], .5))))) return;
   if (homeTvOn === tv) return; homeTvStop();
   const host = canvas.parentElement; if (!host) return;
   const el = document.createElement('div'); el.className = 'iba-home-tvlive';
   el.innerHTML = '<iframe allow="autoplay; encrypted-media" referrerpolicy="no-referrer"></iframe><div class="iba-tvlive-bar"><button type="button" data-k="big">Big screen</button><button type="button" data-k="src"></button><button type="button" data-k="stop">Turn off</button></div>';
   const frame = el.querySelector('iframe'), src = el.querySelector('[data-k="src"]');
-  const load = (i) => { frame.src = HOME_TV_SOURCES[i][1]; src.textContent = 'Source: ' + HOME_TV_SOURCES[i][0]; try { localStorage.setItem('iba-home-tv-src', HOME_TV_SOURCES[i][0]); } catch (_) {} };
-  el.querySelector('[data-k="big"]').onclick = () => { homeTvStop(); openHomeTv(); };
+  const load = (i) => { frame.src = HOME_TV_SOURCES[i][1]; src.textContent = 'Source: ' + HOME_TV_SOURCES[i][0]; try { if (!tv.office) localStorage.setItem('iba-home-tv-src', HOME_TV_SOURCES[i][0]); } catch (_) {} };
+  el.querySelector('[data-k="big"]').onclick = () => { homeTvStop(); openHomeTv(tv.office); };
   el.querySelector('[data-k="stop"]').onclick = () => homeTvStop();
   src.onclick = () => load((homeTvSrc() + 1) % HOME_TV_SOURCES.length);
-  load(homeTvSrc()); host.appendChild(el); homeTvEl = el; homeTvOn = tv;
+  if (tv.office) { load(0); src.hidden = true; }
+  else load(homeTvSrc());
+  host.appendChild(el); homeTvEl = el; homeTvOn = tv;
   const bar = el.querySelector('.iba-tvlive-bar'); bar.className = 'iba-home-tvctl'; bar.insertAdjacentHTML('afterbegin', '<b>TV</b>'); document.body.appendChild(bar); homeTvBar = bar; // p428: controls under the screen, never over the picture
   homeTvTick();
 }
@@ -4080,7 +4102,13 @@ function homeTvStop() { if (homeTvEl) { const f = homeTvEl.querySelector('iframe
 const HTV_W = 1280, HTV_H = 720, _htv = new THREE.Vector3();
 function homeTvTick() {
   if (!homeTvEl || !homeTvOn) return;
-  const frame = homeTvEl.firstChild, w = canvas.clientWidth, h = canvas.clientHeight, g = homeGroups['f' + homeTvOn.fl];
+  const frame = homeTvEl.firstChild, w = canvas.clientWidth, h = canvas.clientHeight,
+    g = homeTvOn.office ? homeTvOn.group : homeGroups['f' + homeTvOn.fl];
+  const tvCenter = homeTvOn.corners[0].clone().lerp(homeTvOn.corners[2], .5);
+  if (homeTvOn.office && (!g?.visible || !privateOfficeTvAt(tvCenter) ||
+      !deptFocusHas(tvCenter.x, tvCenter.z, .2, tvCenter.y) || homeOutside(controls.target.x, controls.target.z))) {
+    homeTvStop(); return;
+  }
   const q = []; let ok = !g || g.visible;
   for (const c of homeTvOn.corners) { _htv.copy(c).project(camera); if (_htv.z > 1 || _htv.z < -1) ok = false; q.push([(_htv.x + 1) / 2 * w, (1 - _htv.y) / 2 * h]); }
   if (ok) { const xs = q.map((p) => p[0]), ys = q.map((p) => p[1]); if (Math.max(...xs) < 0 || Math.min(...xs) > w || Math.max(...ys) < 0 || Math.min(...ys) > h || Math.max(...xs) - Math.min(...xs) < 24) ok = false; }
@@ -4093,16 +4121,16 @@ function homeTvTick() {
   frame.style.transform = `matrix3d(${a / HTV_W},${d / HTV_W},0,${G / HTV_W},${b / HTV_H},${e / HTV_H},0,${H / HTV_H},0,0,1,0,${x0},${y0},0,1)`; // the page mapped onto the screen corners
   // p428: the TV buttons live in their own bar above the command area (homeTvBar)
 }
-function openHomeTv() {
+function openHomeTv(officeTv = false) {
   const office = document.getElementById('iba-office');
   if (!office || !loftOwner() || document.getElementById('iba-home-tv')) return;
   clearWalkingKeys();
-  let pick = 0; try { pick = Math.max(0, HOME_TV_SOURCES.findIndex(([n]) => n === localStorage.getItem('iba-home-tv-src'))); } catch (_) {}
+  let pick = 0; try { if (!officeTv) pick = Math.max(0, HOME_TV_SOURCES.findIndex(([n]) => n === localStorage.getItem('iba-home-tv-src'))); } catch (_) {}
   const d = document.createElement('dialog'); d.id = 'iba-home-tv'; d.setAttribute('aria-label', 'TV');
   d.innerHTML = '<div class="iba-tv-bar"><b>IrwFlix</b><span class="iba-tv-src"></span><a class="iba-tv-tab" target="_blank" rel="noopener">Open in new tab</a><button type="button" class="iba-tv-x">Close</button></div><iframe allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="no-referrer"></iframe><p class="iba-tv-hint">Blank screen? The site may refuse to show inside another page, or this PC is not on your network / Tailscale. Use Open in new tab.</p>';
   const frame = d.querySelector('iframe'), tab = d.querySelector('.iba-tv-tab'), src = d.querySelector('.iba-tv-src');
-  const show = (i) => { pick = i; frame.src = HOME_TV_SOURCES[i][1]; tab.href = HOME_TV_SOURCES[i][1]; try { localStorage.setItem('iba-home-tv-src', HOME_TV_SOURCES[i][0]); } catch (_) {} src.querySelectorAll('button').forEach((b, k) => b.classList.toggle('on', k === i)); };
-  HOME_TV_SOURCES.forEach(([n], i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.onclick = () => show(i); src.append(b); });
+  const show = (i) => { pick = i; frame.src = HOME_TV_SOURCES[i][1]; tab.href = HOME_TV_SOURCES[i][1]; try { if (!officeTv) localStorage.setItem('iba-home-tv-src', HOME_TV_SOURCES[i][0]); } catch (_) {} src.querySelectorAll('button').forEach((b, k) => b.classList.toggle('on', k === i)); };
+  (officeTv ? HOME_TV_SOURCES.slice(0, 1) : HOME_TV_SOURCES).forEach(([n], i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.onclick = () => show(i); src.append(b); });
   d.querySelector('.iba-tv-x').onclick = () => d.close();
   d.onclose = () => { frame.src = 'about:blank'; d.remove(); }; // stops the video
   office.append(d); show(pick); d.showModal();
@@ -6781,7 +6809,8 @@ function showFloorMarker(event) {
   floorMarkerTimer = setTimeout(() => { floorMarker.hidden = true; }, 850);
 }
 function hitsAt(e) { const r = canvas.getBoundingClientRect(); pick.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
-  const objs = [...people.filter((p) => p.root.visible).map((p) => p.hit), robot && robot.hit, informationAttendant?.hit, irisHit, armourHit, ...loftTravelHits, ...loftArcadeHits, ...deskMonitorHits, ...cabHits].filter(Boolean); const hits = pick.intersectObjects(objs, false).filter(({point}) => deptFocusHas(point.x, point.z, .2, point.y)); // p442: hidden rooms never catch a click
+  const objs = [...people.filter((p) => p.root.visible).map((p) => p.hit), robot && robot.hit, informationAttendant?.hit, irisHit, armourHit, ...loftTravelHits, ...loftArcadeHits, ...deskMonitorHits, ...cabHits].filter(Boolean); const hits = pick.intersectObjects(objs, false).filter(({object, point}) =>
+    deptFocusHas(point.x, point.z, .2, point.y) && (!object.userData.officeTv || (object.parent?.visible && privateOfficeTvAt(point)))); // p442: hidden rooms never catch a click
   if (!LOFT) return hits;
   const floor = currentLoftPosition()?.floor || 0;
   return hits.filter(({point}) => (floor === -1 ? point.y < -.16 : point.y >= -.16) && (floor !== 2 || point.y >= LHT));
@@ -7336,7 +7365,7 @@ function miniMap() {
   const me = meP && (!LOFT || meP.floor === floor) ? { x: meP.x, z: meP.z } : null;
   return { loft: LOFT, floor, az, rooms, people, me, focus: deptFocus ? deptFocus.r.id : null, target: { x: controls.target.x, z: controls.target.z } };
 }
-return { miniMap, roomOf: (id) => deptRoomOf(id)?.id || null, deptFocus: (id, locked) => setDeptFocus(id, locked), deptFocusOn: () => (deptFocus ? deptFocus.id : null), loftLive: () => LOFT && loftPosition && !homeOutside(loftPosition.x, loftPosition.z) && (loftPosition.floor !== -1 && loftTrip?.floor !== -1 || !!window.ibaBasementVisit?.sharing?.()) ? { x: loftPosition.x, y: loftPosition.y, z: loftPosition.z, walking: loftWalking } : null, dispose: () => { if (arcadeDialog?.open) arcadeDialog.close(); if (loftFloorDialog?.open) loftFloorDialog.close(); for (const hit of loftArcadeHits) window.ibaOfficeArcade?.detach?.(hit.userData.arcade); try { RB.mixers.clear(); renderer.dispose(); renderer.forceContextLoss?.(); } catch (_) {} canvas.remove(); labelsEl.remove(); }, loft: LOFT, sitAt: (x, z) => { const me = myRealAvatar(); let best = null, bd = 1e9; for (const t of interactionTargets) { if (t.kind !== 'seat') continue; const w = t.xf.world(0, 0, 0), d = (w.x - x) ** 2 + (w.z - z) ** 2; if (d < bd) { bd = d; best = t; } } if (!me || !best) return null; const w = best.xf.world(0, 0, .6); me.x = w.x - .5 + BX; me.y = w.z - .5 + BZ; me.path = []; interaction = { me, target: best, until: tAcc + 9999 }; return [w.x, w.z]; }, cam: (t, c) => { fly = null; controls.target.set(...t); camera.position.set(...c); controls.update(); }, rbInfo: () => people.filter((p) => p.rb).map((p) => [p.name, p.rb, p.rbCur, +p.root.position.x.toFixed(2), +p.root.position.z.toFixed(2)]), dbg: () => [...ACT.entries()].slice(0, 40).map(([ap, a]) => [ap.name, ap.room, ap.x, ap.y, a.mode, a.seat && a.seat.room, (G.chairs || []).filter((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y)).length, (ap.path || []).length]), start, frame, resize, openRealBuild, closeRealBuild, blocksRealFurniture, profilePortrait, profileBust, editProfile, canvas, labels: labelsEl, goView: (k, now) => { goView(k); if (now && fly) fly.k = .999; }, exitWalkingView: () => { if (walkingView) setWalkingView(false); }, backToDesk: () => { /* p536+ (martin: Back to desk did nothing after walking or driving home): drop the free-walk position so your character goes back to its desk seat */ if (homeDriving && homeDriving()) return false; interaction = null; loftTrip = null; homeSleep = null; homeBedPending = false; loftWalking = false; loftPosition = null; if (walkingView) setWalkingView(false); return true; }, fps: () => FPS, setQuality, quality: () => quality, rebuildNames: () => { buildRoomLabels(); }, setTod: (k) => { todPick = k; setTod(k === 'now' ? todNowDoha() : k, true); todUI(); } };
+return { miniMap, roomOf: (id) => deptRoomOf(id)?.id || null, deptFocus: (id, locked) => setDeptFocus(id, locked), deptFocusOn: () => (deptFocus ? deptFocus.id : null), loftLive: () => LOFT && loftPosition && !homeOutside(loftPosition.x, loftPosition.z) && (loftPosition.floor !== -1 && loftTrip?.floor !== -1 || !!window.ibaBasementVisit?.sharing?.()) ? { x: loftPosition.x, y: loftPosition.y, z: loftPosition.z, walking: loftWalking } : null, dispose: () => { homeTvStop(); document.getElementById('iba-home-tv')?.close(); if (arcadeDialog?.open) arcadeDialog.close(); if (loftFloorDialog?.open) loftFloorDialog.close(); for (const hit of loftArcadeHits) window.ibaOfficeArcade?.detach?.(hit.userData.arcade); try { RB.mixers.clear(); renderer.dispose(); renderer.forceContextLoss?.(); } catch (_) {} canvas.remove(); labelsEl.remove(); }, loft: LOFT, sitAt: (x, z) => { const me = myRealAvatar(); let best = null, bd = 1e9; for (const t of interactionTargets) { if (t.kind !== 'seat') continue; const w = t.xf.world(0, 0, 0), d = (w.x - x) ** 2 + (w.z - z) ** 2; if (d < bd) { bd = d; best = t; } } if (!me || !best) return null; const w = best.xf.world(0, 0, .6); me.x = w.x - .5 + BX; me.y = w.z - .5 + BZ; me.path = []; interaction = { me, target: best, until: tAcc + 9999 }; return [w.x, w.z]; }, cam: (t, c) => { fly = null; controls.target.set(...t); camera.position.set(...c); controls.update(); }, rbInfo: () => people.filter((p) => p.rb).map((p) => [p.name, p.rb, p.rbCur, +p.root.position.x.toFixed(2), +p.root.position.z.toFixed(2)]), dbg: () => [...ACT.entries()].slice(0, 40).map(([ap, a]) => [ap.name, ap.room, ap.x, ap.y, a.mode, a.seat && a.seat.room, (G.chairs || []).filter((c) => c.x === Math.round(ap.x) && c.y === Math.round(ap.y)).length, (ap.path || []).length]), start, frame, resize, openRealBuild, closeRealBuild, blocksRealFurniture, profilePortrait, profileBust, editProfile, canvas, labels: labelsEl, goView: (k, now) => { goView(k); if (now && fly) fly.k = .999; }, exitWalkingView: () => { if (walkingView) setWalkingView(false); }, backToDesk: () => { /* p536+ (martin: Back to desk did nothing after walking or driving home): drop the free-walk position so your character goes back to its desk seat */ if (homeDriving && homeDriving()) return false; interaction = null; loftTrip = null; homeSleep = null; homeBedPending = false; loftWalking = false; loftPosition = null; if (walkingView) setWalkingView(false); return true; }, fps: () => FPS, setQuality, quality: () => quality, rebuildNames: () => { buildRoomLabels(); }, setTod: (k) => { todPick = k; setTod(k === 'now' ? todNowDoha() : k, true); todUI(); } };
 }
 
 // ---------------------------------------------------------------- switch between the realistic office and the classic drawing

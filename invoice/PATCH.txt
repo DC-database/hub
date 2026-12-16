@@ -1,3 +1,7 @@
+18.0.0 patch 598 - 16-Dec-2026
+1. The Super Admin can click a TV in the private Irwin office to watch irwflix.online. My Home keeps both IrwFlix sources, including Tailscale.
+Files: index.html, js/iba-office-boot.js, js/iba-office-real.js, PATCH.txt.
+
 18.0.0 patch 597 - 16-Dec-2026
 1. The office LPO index detects PO numbers in PDF filenames and publishes the most recently modified matching file for mobile. Ties and matches with unavailable timestamps remain available as choices.
 Files: index.html, js/iba-1800-lpo.js, PATCH.txt.
