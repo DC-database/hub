@@ -1,3 +1,8 @@
+18.0.0 patch 572 - 16-Dec-2026
+1. Invoice Entry / Edit Invoice: the Attention box shows only the person's name (the list still shows name, position and site; hover the box for the full line). The box now repairs itself if anything empties it, so a picked name never shows as an empty box with only the arrow (martin's Edit Invoice screenshot).
+IRIS note: Invoice flow.
+Files: index.html, js/iba-attention-picker.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 571 - 15-Dec-2026
 1. HR and AI Office offer a separate Manpower Extension Request linked to a current transfer. The current schedule remains in place until approval, then the original employees’ completion dates update. The extension has its own printable form.
 2. Phone Invoice LPO lists the matching PDF and offers Open PDF through the user’s authorized Microsoft 365 connection. The exact SharePoint file is also available. A missing match is reported in the app.

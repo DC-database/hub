@@ -34,7 +34,7 @@
 (function () {
     'use strict';
 
-    const VERSION = '17.0.0-p15';
+    const VERSION = '18.0.0-p572';
     const $ = (id) => document.getElementById(id);
     // Status the loaded invoice was saved with; while the form still shows that
     // status, its own Attention is kept (no automatic suggestion over it).
@@ -144,7 +144,7 @@
             box.innerHTML = '<span class="iba-attn-text"></span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i>';
             group.appendChild(box);
         }
-        // 18.0.0 patch 563: the box must hold exactly [name text][arrow]. If
+        // 18.0.0 patch 572: the box must hold exactly [name text][arrow]. If
         // anything wrote over it (old painter, other scripts) or added extra
         // pieces, the name had nowhere to go and the box showed only the arrow.
         const kids = box.children;
@@ -185,13 +185,15 @@
             }
         }
         const value = formValue();
-        // 18.0.0 patch 563: never an empty box when a name is picked
-        const text = value ? (String(labelFor(value, state.names) || '').trim() || value) : 'Select attention';
+        // 18.0.0 patch 572 (martin): the box shows only the person's name; the
+        // long "name - position - site" label stays in the list and the tooltip.
+        const full = value ? (String(labelFor(value, state.names) || '').trim() || value) : '';
+        const text = value ? value : 'Select attention';
         const span = box.querySelector('.iba-attn-text');
         if (span && span.textContent !== text) span.textContent = text;
         box.classList.toggle('is-empty', !value);
         box.setAttribute('data-value', value);
-        box.title = value ? text : 'Choose who this invoice goes to';
+        box.title = value ? full : 'Choose who this invoice goes to';
         const menu = $('iba-attention-menu');
         box.setAttribute('aria-expanded', menu ? 'true' : 'false');
     }
@@ -636,6 +638,18 @@
         window.ibaCloseAttentionMenu = function () { if (ctx) return; closeMenu(false); };
         wrapFormFunctions();
         window.ibaAttentionPicker = { VERSION, formValue, writeAttention, paintBox, openMenu, closeMenu, openFor, isOpenFor };
+        // 18.0.0 patch 572: own check, in case an older painter took over the
+        // shared 0.4 s timer and left the box with only its arrow.
+        if (!window.__ibaAttnGuard) {
+            window.__ibaAttnGuard = setInterval(function () {
+                const m = $('im-invoice-entry-modal');
+                const box = $('iba-attention-visible');
+                if (!m || m.classList.contains('hidden') || !box) return;
+                if (window.ibaPaintAttentionBox !== paintBox) window.ibaPaintAttentionBox = paintBox;
+                const span = box.querySelector('.iba-attn-text');
+                if (!span || !span.textContent.trim() || box.getAttribute('style')) { try { paintBox(); } catch (_) {} }
+            }, 700);
+        }
     }
 
     install();
