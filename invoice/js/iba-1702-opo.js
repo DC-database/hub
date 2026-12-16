@@ -16,6 +16,8 @@
    Original PO job records (saved Job Records copy, else one indexed read).
    4) 17.0.5 patch 115: Original PO rows not in the file get "Put back in
       file" (Super Admin): record -> Active + DateFiled today, job deleted.
+   5) 18.0.0 patch 575: open Original PO jobs whose PO is Active again in
+      the PO file are set to Completed automatically (leave Active Task).
    ========================================================================== */
 (function () {
     'use strict';
@@ -386,5 +388,83 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
     else start();
 
-    window.ibaOriginalPO = { inArchive: inArchive, openRevision: openRevision, refresh: () => { archive.clear(); opoJobs = null; paint(); } };
+    // ---- 18.0.0 patch 575: auto close when the PO is back in the file -------
+    // An open Original PO job (PO Revision) whose PO is Active again in the PO
+    // file (progress-po) is set to Completed, so it leaves everyone's Active
+    // Task. Safe guard: only when the job saw the PO out of the file
+    // (opoSeenOut) or the PO was filed on/after the job's day. Runs after
+    // sign-in and every 15 min (per device), one indexed read per open job.
+    const AUTO_EVERY = 15 * 60 * 1000;
+    const AUTO_KEY = 'iba-opo-auto-v1';
+    const MONS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+    function dayNum(v) {
+        if (v == null || v === '') return 0;
+        if (typeof v === 'number' && v > 1e11) { const d = new Date(v); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
+        const t = String(v).trim();
+        let m = /^(\d{1,2})[-\/ ]([A-Za-z]{3})[A-Za-z]*[-\/ ](\d{4})/.exec(t);
+        if (m && MONS[m[2].toLowerCase()] != null) return +m[3] * 10000 + (MONS[m[2].toLowerCase()] + 1) * 100 + +m[1];
+        m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t);
+        if (m) return +m[1] * 10000 + +m[2] * 100 + +m[3];
+        m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(t);
+        if (m) return +m[3] * 10000 + +m[2] * 100 + +m[1];
+        return 0;
+    }
+    function jobDay(e) {
+        const ts = Number(e.createdAt || e.timestamp || 0);
+        return ts > 1e11 ? dayNum(ts) : dayNum(e.date);
+    }
+    function signedIn() { try { return !!(typeof currentApprover !== 'undefined' && currentApprover && currentApprover.Name); } catch (_) { return false; } }
+    let autoBusy = false;
+    async function autoClose(force) {
+        if (autoBusy || !signedIn()) return 0;
+        const pf = window.ibaPoFile, md = mainDb();
+        if (!pf || !md || !progDb()) return 0;
+        let last = 0;
+        try { last = Number(localStorage.getItem(AUTO_KEY) || 0); } catch (_) {}
+        if (!force && Date.now() - last < AUTO_EVERY) return 0;
+        autoBusy = true;
+        try { localStorage.setItem(AUTO_KEY, String(Date.now())); } catch (_) {}
+        let closed = 0;
+        try {
+            const list = (await loadOpoJobs(true)).filter((e) => e && e.key && normPO(e.po) && !isClosed(e));
+            for (const e0 of list) {
+                const p = normPO(e0.po);
+                let val = null;
+                try { val = await pf.lookup(p); } catch (_) { continue; }
+                const act = pf.activeOf(val);
+                if (!act) {
+                    archive.set(p, { found: false, at: Date.now() });
+                    if (!e0.opoSeenOut) { try { await md.ref('job_entries/' + e0.key + '/opoSeenOut').set(true); e0.opoSeenOut = true; } catch (_) {} }
+                    continue;
+                }
+                archive.set(p, { found: true, at: Date.now() });
+                const filed = String((act[1] && (act[1].DateFiled || act[1].dateFiled)) || '').trim();
+                const fd = dayNum(filed), jd = jobDay(e0);
+                if (!e0.opoSeenOut && !(fd && jd && fd >= jd)) continue; // PO never left the file after this job
+                // fresh copy of the job: still open?
+                let e = null;
+                try { const s = await md.ref('job_entries/' + e0.key).once('value'); e = s.val(); } catch (_) { e = null; }
+                if (!e || e.for !== OPO || isClosed(e)) continue;
+                const now = firebase.database.ServerValue.TIMESTAMP;
+                const upd = { remarks: 'Completed', updatedAt: now, updatedBy: 'PO file (auto)', completedBy: 'PO file (auto)', completedAt: now };
+                if (!String(e.details || '').trim()) upd.details = 'Original PO back in file (Active' + (filed ? ', filed ' + filed : '') + '). Closed automatically.';
+                try { await md.ref('job_entries/' + e0.key).update(upd); } catch (_) { continue; }
+                const local = Object.assign({}, e, upd, { key: e0.key, source: 'job_entry', updatedAt: Date.now(), completedAt: Date.now() });
+                try { if (typeof wdWriteWorkdeskJobRecentMarker === 'function') await wdWriteWorkdeskJobRecentMarker(e0.key, local, 'updated'); } catch (_) {}
+                try { if (typeof wdUpsertLocalWorkdeskJobEntryCache === 'function') wdUpsertLocalWorkdeskJobEntryCache(e0.key, local); } catch (_) {}
+                closed++;
+            }
+        } catch (_) {
+        } finally { autoBusy = false; }
+        if (closed) {
+            opoJobs = null;
+            try { if (typeof wdClearWorkdeskDashboardCache === 'function') wdClearWorkdeskDashboardCache(); } catch (_) {}
+            try { if (typeof populateActiveTasks === 'function') populateActiveTasks(); } catch (_) {}
+            try { if (isSuper() && typeof window.ibaToast === 'function') window.ibaToast(closed + ' Original PO job' + (closed === 1 ? '' : 's') + ' completed: PO back in file'); } catch (_) {}
+        }
+        return closed;
+    }
+    setTimeout(function kick() { autoClose(false); setTimeout(kick, 60 * 1000); }, 20 * 1000);
+
+    window.ibaOriginalPO = { inArchive: inArchive, openRevision: openRevision, autoClose: autoClose, dayNum: dayNum, refresh: () => { archive.clear(); opoJobs = null; paint(); } };
 })();

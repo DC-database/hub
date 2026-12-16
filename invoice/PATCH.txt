@@ -1,3 +1,8 @@
+18.0.0 patch 575 - 16-Dec-2026
+1. Original PO jobs (PO Revision) close by themselves: when the PO is Active again in the PO file (progress-po), the job is set to Completed and leaves everyone's Active Task. Only when the PO really went out and came back (seen out of the file while the job was open, or filed on or after the job's date). Runs after sign-in and every 15 min. Put back in file still works.
+IRIS note: PO Pull Out
+Files: js/iba-1702-opo.js, js/iba-iris-brain.js, index.html, PATCH.txt
+
 18.0.0 patch 574 - 16-Dec-2026
 1. HR Employees shows and edits all ten Employee.csv columns alongside PIN status. Editing an employee preserves fields outside the form, including their wage type and Direct / Indirect classification. Vacation start and expected return are editable in each employee record.
 2. The Employees current-site column and COO Manpower by site report use an approved assignment while it is in effect. The report groups deployed employees by site and shows vacationing employees and working employees with no site.
