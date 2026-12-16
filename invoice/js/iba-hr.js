@@ -74,6 +74,10 @@ function A() { return window.ibaApprovals || null; }
 function myNames() { try { if (A()) return A().myNames(); } catch (_) {} return [myName()].filter(Boolean); }
 function namedForMe(att) { try { if (A()) return A().namedForMe(att); } catch (_) {} return norm(att) === norm(myName()); }
 function isSuper() { try { return typeof imIsCurrentUserSuperAdmin === 'function' && !!imIsCurrentUserSuperAdmin(); } catch (_) { return false; } }
+function employeeCode(code) {
+  const value = String(code ?? '').trim();
+  return /^\d+$/.test(value) ? value.padStart(5, '0') : value;
+}
 const empKey = (code) => String(code || '').trim().replace(/[.#$\[\]\/\s]+/g, '_') || ('x' + Date.now());
 
 // p532 (martin): HR is set in Settings > Page access only. The old Skill access row "HR schedule" is gone from the list;
@@ -542,7 +546,7 @@ function formHtml(x) {
     const e = emps[i];
     if (!e) return '<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
     const a = e.startDay || x.startDay, b = e.endDay || x.endDay, d = daysBetween(a, b);
-    return `<tr><td class="c">${i + 1}</td><td class="c">${esc(e.code)}</td><td>${esc(String(e.name).toUpperCase())}</td><td class="c">${esc(String(e.designation).toUpperCase())}</td><td class="task">${esc(e.task || x.task || '')}</td><td class="c">${esc(day(a))}</td><td class="c">${esc(day(b))}</td><td class="c">${esc(isFinite(d) ? d : x.days)}</td></tr>`;
+    return `<tr><td class="c">${i + 1}</td><td class="c">${esc(employeeCode(e.code))}</td><td>${esc(String(e.name).toUpperCase())}</td><td class="c">${esc(String(e.designation).toUpperCase())}</td><td class="task">${esc(e.task || x.task || '')}</td><td class="c">${esc(day(a))}</td><td class="c">${esc(day(b))}</td><td class="c">${esc(isFinite(d) ? d : x.days)}</td></tr>`;
   }).join('');
   const css = `@page{size:A4 landscape;margin:9mm 10mm}*{box-sizing:border-box}html,body{margin:0;background:#fff;color:#1f2937;font-family:Arial,Helvetica,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .hd{display:flex;align-items:center;gap:12px;padding-bottom:9px;border-bottom:2px solid #0b3a5b}.hd img{height:34px;width:auto}.hd .ti{margin-left:auto;text-align:right}.hd .ti b{display:block;font-size:13pt;color:#111827}.hd .ti span{display:block;margin-top:2px;font-size:7.5pt;color:#64748b}
@@ -760,7 +764,13 @@ body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E
 .iba-hr-gantt .ghost{grid-row:1;height:26px;margin:0 1px;border:1.5px dashed rgba(233,238,241,.45);border-radius:7px;pointer-events:auto}
 .iba-hr-gantt .days>.tl{grid-row:1;justify-self:center;align-self:stretch;width:2px;margin:-6px 0;background:#E0645A;pointer-events:none;z-index:1}
 #iba-hr-dim .iba-hr-sites{display:flex;align-items:center;gap:8px;margin-left:auto}
-#iba-hr-dim .iba-hr-sites select{width:min(240px,55vw)!important;min-width:0;min-height:30px;margin:0}
+@layer iba-ui{
+  html body #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim select[data-sched-site],
+  html body #iba-hr-dim select[data-sched-site]{
+    box-sizing:border-box;width:min(240px,55vw)!important;min-width:0;
+    height:32px!important;min-height:0!important;margin:0!important;padding:3px 8px!important
+  }
+}
 .iba-hr-schfoot{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
 .iba-hr-schfoot>div{border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 14px;min-width:0}
 .iba-hr-schfoot h4{margin:0 0 10px;font-size:14px;color:#3FB8C8;-webkit-text-fill-color:#3FB8C8}
@@ -867,7 +877,7 @@ body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E
 .hr-deploy-tools{flex:none}
 .hr-deploy-site-list{min-height:0;overflow:auto;overscroll-behavior:contain}
 .hr-deploy table{width:100%;border-collapse:collapse}
-.hr-deploy :is(th,td){padding:5px 10px;text-align:left;border-bottom:1px solid #2c3a4d}
+.hr-deploy :is(th,td){padding:5px 10px;text-align:left;border-bottom:0}
 .hr-deploy th{position:sticky;top:0;background:#213044;font-size:12px}
 .hr-deploy :is(th,td):last-child{text-align:right;font-variant-numeric:tabular-nums}
 @layer iba-ui{
@@ -1158,9 +1168,9 @@ async function openEntry(prefill, contractual = false) {
     const t = norm(q.value);
     if (!t) { pick.hidden = true; return; }
     const have = new Set(picked.map((e) => norm(e.code)));
-    const hits = all.filter((e) => !have.has(norm(e.code)) && norm([e.code, e.name, e.designation].join(' ')).includes(t)).slice(0, 30);
+    const hits = all.filter((e) => !have.has(norm(e.code)) && norm([e.code, employeeCode(e.code), e.name, e.designation].join(' ')).includes(t)).slice(0, 30);
     pick.hidden = false;
-    pick.innerHTML = hits.length ? hits.map((e) => `<button type="button" data-add="${esc(e.code)}"><b>${esc(e.code)}</b>${esc(e.name)}<em>${esc(e.designation)}${e.site ? ' · site ' + esc(e.site) : ''}${/vacation/i.test(e.status) ? ' · <span class="vac">on vacation</span>' : ''}</em></button>`).join('') : `<div class="iba-hr-hint" style="padding:8px 10px">${all.length ? 'No match. Add by hand below.' : 'The employee list is not uploaded yet. Add by hand below.'}</div>`;
+    pick.innerHTML = hits.length ? hits.map((e) => `<button type="button" data-add="${esc(e.code)}"><b>${esc(employeeCode(e.code))}</b>${esc(e.name)}<em>${esc(e.designation)}${e.site ? ' · site ' + esc(e.site) : ''}${/vacation/i.test(e.status) ? ' · <span class="vac">on vacation</span>' : ''}</em></button>`).join('') : `<div class="iba-hr-hint" style="padding:8px 10px">${all.length ? 'No match. Add by hand below.' : 'The employee list is not uploaded yet. Add by hand below.'}</div>`;
   };
   employees().then((list) => { all = list || []; setTimeout(() => { try { autoPm(); } catch (_) {} }, 0); const h = w.querySelector('[data-emp-hint]'); if (h) h.textContent = all.length ? all.length + ' employees in the list. Type a name, code or designation above.' : 'The employee list is empty: type the code, name and designation and press Add.'; const hr0 = w.querySelector('[data-handrow]'); if (hr0) hr0.hidden = !!all.length; });
   q.addEventListener('input', paintPick);
@@ -1388,7 +1398,7 @@ function sideHtml() {
       <div><small>Made by · on</small><b>${esc(x.createdBy || '—')} · ${esc(day(x.createdAt))}</b></div>
     </div>
     <table class="iba-hr-emps">${Object.keys(x.employees || {}).map((k) => { const e = x.employees[k] || {}, a = e.startDay || x.startDay, b = e.endDay || x.endDay;
-      return `<tr><td>${esc(e.code)}</td><td>${esc(e.name)}<br><span class="iba-hr-hint">${esc(e.designation)}</span></td><td>${esc(e.task || x.task || '')}<span class="iba-hr-hint" style="display:block">${esc(day(a))} to ${esc(day(b))}</span>${e.ended ? `<span class="was">Ended early: ${esc(e.ended.reason || '')}</span>` : e.origEnd && e.origEnd !== b ? `<span class="was">Was ${esc(day(e.origStart || a))} to ${esc(day(e.origEnd))}</span>` : ''}</td>${canChg || canPreviewTest ? `<td class="ch">${canPreviewTest && e.code ? `<button type="button" class="iba-hr-btn" data-test-preview="${esc(k)}" data-test-request="${esc(x.key)}">Show test on mobile</button>` : ''}${!canChg || e.ended ? '' : `<button type="button" class="iba-hr-btn" data-chg="${esc(k)}">Dates</button><button type="button" class="iba-hr-btn rej" data-endearly="${esc(k)}">End early</button>`}</td>` : ''}</tr>`; }).join('')}</table>
+      return `<tr><td>${esc(employeeCode(e.code))}</td><td>${esc(e.name)}<br><span class="iba-hr-hint">${esc(e.designation)}</span></td><td>${esc(e.task || x.task || '')}<span class="iba-hr-hint" style="display:block">${esc(day(a))} to ${esc(day(b))}</span>${e.ended ? `<span class="was">Ended early: ${esc(e.ended.reason || '')}</span>` : e.origEnd && e.origEnd !== b ? `<span class="was">Was ${esc(day(e.origStart || a))} to ${esc(day(e.origEnd))}</span>` : ''}</td>${canChg || canPreviewTest ? `<td class="ch">${canPreviewTest && e.code ? `<button type="button" class="iba-hr-btn" data-test-preview="${esc(k)}" data-test-request="${esc(x.key)}">Show test on mobile</button>` : ''}${!canChg || e.ended ? '' : `<button type="button" class="iba-hr-btn" data-chg="${esc(k)}">Dates</button><button type="button" class="iba-hr-btn rej" data-endearly="${esc(k)}">End early</button>`}</td>` : ''}</tr>`; }).join('')}</table>
     ${x.contractual ? '<p class="iba-hr-hint">Contractual deployment</p>' : ''}
     ${x.extension ? `<p class="iba-hr-hint">Extension of ${esc(x.extension.reqNo)}${x.extensionAppliedAt ? ' · Schedule updated' : ''}</p>` : ''}
     ${chgForm}
@@ -1480,7 +1490,7 @@ function schedHtml() {
       const bar = inMonth(r.a, r.b) ? `<button type="button" class="bar ${c}" style="grid-column:${col(r.a, r.b)}" data-bar="${esc(r.key)}" title="${esc(r.reqNo + ' · ' + r.task + ' · ' + day(r.a) + ' to ' + day(r.b) + ' · ' + label[c] + (r.ended ? ' · ' + (r.ended.reason || '') : ''))}">${c === 'next' ? 'Next: ' : ''}${esc(r.reqNo)} ${esc(r.task || '')}${r.site ? ' · ' + esc(r.site) : ''}${c === 'end' ? ' · ended early' : c === 'done' ? ' · completed' : ''}</button>` : '';
       return ghost + bar;
     }).join('');
-    return `<div class="who"><b>${esc(p.name)}</b><small>${esc([p.code, p.site ? 'Site ' + p.site : p.desig].filter(Boolean).join(' · '))}</small></div><div class="days" style="grid-template-columns:repeat(${n},minmax(26px,1fr))">${bars}${todayCol ? `<i class="tl" style="grid-column:${todayCol}"></i>` : ''}</div>`;
+    return `<div class="who"><b>${esc(p.name)}</b><small>${esc([employeeCode(p.code), p.site ? 'Site ' + p.site : p.desig].filter(Boolean).join(' · '))}</small></div><div class="days" style="grid-template-columns:repeat(${n},minmax(26px,1fr))">${bars}${todayCol ? `<i class="tl" style="grid-column:${todayCol}"></i>` : ''}</div>`;
   }).join('');
   // Changes: newest first, this month's people (and site)
   const keys = new Set(rows.map((r) => r.key));
@@ -1722,12 +1732,12 @@ async function openDeploymentReport() {
   let selected = '';
   function showRoster(title, people, siteCode) {
     const query = norm(employeeSearch.value);
-    const matches = query ? rows.filter(person => norm(person.name).includes(query) || norm(person.code).includes(query)) : people;
+    const matches = query ? rows.filter(person => norm(person.name).includes(query) || norm(person.code).includes(query) || norm(employeeCode(person.code)).includes(query)) : people;
     rosterPanel.innerHTML = `<div class="hr-deploy-roster-head">
       <h3>${!query && siteCode ? 'Site ' + esc(siteCode) + ' · ' : ''}${query ? 'Employee matches' : esc(title)}</h3>
       <span class="hr-deploy-total" aria-live="polite">${matches.length} ${matches.length === 1 ? 'employee' : 'employees'}</span>
       </div>
-      ${matches.length ? `<ul class="hr-deploy-scroll" tabindex="0" aria-label="Employees">${matches.map(person => `<li><b>${esc(person.name)}</b><span>${esc(person.code)} · ${esc(person.designation || '—')}</span>
+      ${matches.length ? `<ul class="hr-deploy-scroll" tabindex="0" aria-label="Employees">${matches.map(person => `<li><b>${esc(person.name)}</b><span>${esc(employeeCode(person.code))} · ${esc(person.designation || '—')}</span>
         ${query ? `<span>${person.currentSite ? 'Site ' + esc(person.currentSite) : 'No site'}${person.vacation ? ' · On vacation' : ''}</span>` : ''}</li>`).join('')}</ul>` : `<p>${query ? 'No matching employees.' : 'No employees in this group.'}</p>`}`;
   }
   function showSites() {
@@ -1840,7 +1850,7 @@ function boot() {
   })(0);
 }
 
-window.ibaHr = { VERSION, CFG, STEPS, ready, loadAll, changeDates, schedCls, syncMe, republishEmployeeSchedule, empKey, canEmp,
+window.ibaHr = { VERSION, CFG, STEPS, ready, loadAll, changeDates, schedCls, syncMe, republishEmployeeSchedule, empKey, employeeCode, canEmp,
   _x: { hdb, openWin, closeWin, toast, esc, myName, sites, day, norm: (v) => norm(v), dropEmployees: () => { empCache = null; try { localStorage.removeItem(EMP_STORE); } catch (_) {} } }, canEnter, canList, canSchedule, isHrStaff, loadQueue, loadMine, create, sign, reject, closeRejected, remove,
   canDeploymentReport, deploymentRows, openDeploymentReport, openEntry, openExtension, openContractual, openList, openSchedule, closePreview, printForm, formHtml, refreshCount, statusLine, stepOf, day, daysBetween,
   count: () => counts.wait + counts.hr, counts: () => ({ wait: counts.wait, hr: counts.hr }) };

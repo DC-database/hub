@@ -1,3 +1,10 @@
+18.0.0 patch 596 - 16-Dec-2026
+1. The employee editor uses compact Employee details, Assignment and Work status sections. Employees and Manpower by Site remove the horizontal row lines.
+2. The Schedule site dropdown is 32 pixels tall.
+3. Numeric employee codes display with at least five digits in HR and the employee app. Stored codes and PIN sign-in stay the same.
+4. Mobile LPO opens the exact file through normal SharePoint when the index returns a filename. If the lookup cannot return a file, the app offers the Proc - LPO folder without an IBA Chat Voice sign-in.
+Files: index.html, js/iba-hr.js, js/iba-hr-emp.js, js/iba-phone-next.js, ../manpower/index.html, PATCH.txt.
+
 18.0.0 patch 595 - 16-Dec-2026
 1. Mobile LPO lookup falls back to an authorized Microsoft 365 search in Proc - LPO when its filename index is unavailable or empty. It shows exact PO-number matches in PDF filenames and offers the SharePoint folder link.
 Files: index.html, js/iba-phone-next.js, PATCH.txt.

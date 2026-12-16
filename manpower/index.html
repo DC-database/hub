@@ -130,6 +130,10 @@ function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padSta
 function today() { return ymd(new Date()); }
 function tomorrow() { return ymd(new Date(Date.now() + 864e5)); }
 function day(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? m[3] + '-' + M3[Number(m[2]) - 1] + '-' + m[1].slice(2) : '—'; }
+function displayCode(code) {
+  var value = String(code == null ? '' : code).trim();
+  return /^\d+$/.test(value) ? value.padStart(5, '0') : value;
+}
 function keyOf(code) { return String(code || '').trim().replace(/[.#$\[\]\/\s]+/g, '_'); }
 function emailOf(k, v) { return String(k).toLowerCase().replace(/[^a-z0-9_-]/g, '_') + '.v' + v + '@staff.iba-hr.app'; }
 function initials(n) { var p = String(n || '?').trim().split(/\s+/); return ((p[0] || '?')[0] + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase(); }
@@ -247,7 +251,7 @@ function vPass() {
     '<div class="tile"><span class="n">' + esc(nx ? (nx.site || '—') : '—') + '</span><small>' + (nx ? 'Next from ' + esc(day(nx.a)) : 'Next') + '</small></div></div>';
   return top('My pass') + '<div class="body"><div class="view">' + hello(first, j ? 'You work at ' + (siteTxt(j) || 'the site') + ' today.' : nx ? 'Your next job starts ' + day(nx.a) + '.' : 'No transfer at the moment.') + tiles +
     '<div class="sec"><h3>My pass</h3></div><div class="pass"><div class="ph1"><span>IBA</span><small>Manpower pass</small></div>' +
-    '<div class="pid"><div class="pic">' + esc(initials(p.name)) + '</div><div><b>' + esc(p.name || '—') + '</b><small>' + esc([p.code, p.designation].filter(Boolean).join(' · ')) + '</small></div></div>' + band +
+    '<div class="pid"><div class="pic">' + esc(initials(p.name)) + '</div><div><b>' + esc(p.name || '—') + '</b><small>' + esc([displayCode(p.code), p.designation].filter(Boolean).join(' · ')) + '</small></div></div>' + band +
     '<div class="pq"><div data-qr></div><div><small>Status</small><b class="ok">' + (j ? 'Approved' : nx && waiting(nx) ? 'Waiting approval' : nx ? 'Approved' : '—') + '</b><small>Last day</small><b class="' + (j && cls(j) === 'o' ? 'due' : '') + '">' + esc(when) + '</b><small>Updated ' + esc(day(t)) + '</small></div></div></div>' +
     (j && cls(j) === 'o' ? '<div class="ac warn" style="margin-top:12px"><b>' + (ld2 === t ? 'Today is your last day at this site.' : 'Tomorrow is your last day at this site.') + '</b>' + (nx ? '<span class="muted">Next: ' + esc(siteTxt(nx)) + ' from ' + esc(day(nx.a)) + '</span>' : '') + '</div>' : '') +
     '<p class="cap">A site engineer can scan the QR to check where you belong today.</p><button type="button" class="refresh" data-refresh>Refresh</button></div></div>';
@@ -292,7 +296,7 @@ function vSched() {
 function vMe() {
   var p = (st.data && st.data.profile) || {};
   var r = function (l, v) { return '<div><span>' + l + '</span><b>' + esc(v || '—') + '</b></div>'; };
-  return top('Profile') + '<div class="body"><div class="view"><div class="ac rows">' + r('Employee code', p.code) + r('Name', p.name) + r('Designation', p.designation) + r('Home site', p.site) + r('Staff / worker', p.type) + r('Group', p.group) + '</div>' +
+  return top('Profile') + '<div class="body"><div class="view"><div class="ac rows">' + r('Employee code', displayCode(p.code)) + r('Name', p.name) + r('Designation', p.designation) + r('Home site', p.site) + r('Staff / worker', p.type) + r('Group', p.group) + '</div>' +
     '<p class="cap">Something wrong? Tell HR. Only HR can change your details or give you a new PIN.</p><button type="button" class="btn ghost" data-out>Sign out</button>' + installHtml() + '</div></div>';
 }
 function paint() {

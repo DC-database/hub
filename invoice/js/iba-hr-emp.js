@@ -14,6 +14,7 @@ const EMP = 'hr_employees', LOGIN = 'hr_login', ME = 'hr_me';
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (v) => String(v == null ? '' : v).replace(/ /g, ' ').trim().toLowerCase().replace(/\s+/g, ' ');
 const clean = (v) => String(v == null ? '' : v).replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
+const displayCode = (code) => H().employeeCode(code);
 const key = (code) => H().empKey(clean(code));
 const meUrl = () => new URL('../manpower/', location.href.split('#')[0]).href; // p567: own folder, own app (never inside the invoice app)
 function loginEmail(k, v) { return String(k).toLowerCase().replace(/[^a-z0-9_-]/g, '_') + '.v' + v + '@staff.iba-hr.app'; }
@@ -194,20 +195,43 @@ function shown() {
     if (st.f === 'vac' && !/vacation/i.test(e.status)) return false;
     if (st.f === 'pin' && !st.login[key(e.code)]) return false;
     if (st.f === 'nopin' && st.login[key(e.code)]) return false;
-    return !q || norm([e.sn, e.code, e.name, e.designation, e.type, e.direct, e.wages, e.site, e.status, e.group].join(' ')).includes(q);
+    return !q || norm([e.sn, e.code, displayCode(e.code), e.name, e.designation, e.type, e.direct, e.wages, e.site, e.status, e.group].join(' ')).includes(q);
   });
 }
 function editHtml() {
   const e = st.sel; if (!e) return '';
   const isNew = !!e.isNew, k = key(e.code), lg = st.login[k];
-  const fld = (f, label, extra = '') => `<label class="iba-hr-f">${label}<input data-ef="${f}" value="${esc(e[f] || '')}" ${extra}></label>`;
+  const fld = (f, label, extra = '') => `<label class="iba-hr-f">${label}<input data-ef="${f}" value="${esc(f === 'code' && !isNew ? displayCode(e.code) : e[f] || '')}" ${extra}></label>`;
   const sel = (f, label, opts) => `<label class="iba-hr-f">${label}<select data-ef="${f}">${opts.map((o) => `<option${clean(e[f]).toUpperCase() === o ? ' selected' : ''}>${o}</option>`).join('')}</select></label>`;
   const pin = st.pin && st.pin.k === k ? `<div class="iba-he-pin"><small>PIN for ${esc(e.name)} (shown only now)</small><b>${esc(st.pin.pin)}</b><span>Code <b>${esc(e.code)}</b> + this PIN on <b>${esc(meUrl().replace(/^https?:\/\//, ''))}</b></span>
       <div><button type="button" class="iba-hr-btn" data-pinwa>WhatsApp to ${esc(e.phone || 'employee')}</button><button type="button" class="iba-hr-btn" data-pinprint>Print slip</button><button type="button" class="iba-hr-btn ghost" data-pinok>Done</button></div></div>` : '';
-  return `<section class="iba-he-edit"><div class="iba-hr-hd" style="margin-bottom:10px"><h3>${isNew ? 'New employee' : esc(e.name)}</h3>${!isNew ? `<span class="iba-hr-pill">${lg ? 'PIN given ' + esc(X().day(lg.at)) : 'No PIN yet'}</span>` : ''}<button type="button" class="iba-hr-x" data-eclose aria-label="Close">×</button></div>
-    <div class="iba-hr-grid g3">${fld('sn', 'SN')}${fld('code', 'Employee code', isNew ? '' : 'readonly')}${fld('name', 'Name')}${fld('designation', 'Designation')}
-      ${fld('site', 'Project number (base site)')}${fld('type', 'Type of work')}${fld('direct', 'Direct / Indirect')}${fld('wages', 'Type of wages')}${sel('status', 'Work status', [...new Set(['WORKING', 'VACATION', clean(e.status).toUpperCase()].filter(Boolean))])}
-      ${fld('group', 'Remarks / Group name (CN)')}${fld('vacationStart', 'Vacation start', 'type="date"')}${fld('vacationReturn', 'Expected return (first day working)', 'type="date"')}${fld('phone', 'Mobile (WhatsApp)', 'inputmode="tel" placeholder="974..."')}${fld('email', 'Email', 'type="email"')}</div>
+  const currentSite = isNew ? '' : H().deploymentRows([e], st.assignments || [], qatarEmployeeDay())[0]?.currentSite;
+  const subtitle = [displayCode(e.code), e.designation, isNew ? '' : 'Current site: ' + (currentSite || 'Unassigned')].filter(Boolean);
+  return `<section class="iba-he-edit iba-he-employee-card">
+    <div class="iba-hr-hd"><div><h3>${isNew ? 'New employee' : esc(e.name)}</h3>
+      ${subtitle.length ? `<p class="iba-hr-hint">${esc(subtitle.join(' · '))}</p>` : ''}</div>
+      ${!isNew ? `<span class="iba-hr-pill">${lg ? 'PIN given ' + esc(X().day(lg.at)) : 'No PIN yet'}</span>` : ''}</div>
+    <div class="iba-he-editor-grid">
+      <section aria-labelledby="he-identity"><h4 id="he-identity">Employee details</h4>
+        <div class="iba-he-editor-fields">
+          ${fld('code', 'Employee code', isNew ? '' : 'readonly')}${fld('sn', 'SN')}
+          ${fld('name', 'Name')}${fld('designation', 'Designation')}
+          ${fld('phone', 'Mobile (WhatsApp)', 'inputmode="tel" placeholder="974..."')}${fld('email', 'Email', 'type="email"')}
+        </div>
+      </section>
+      <section aria-labelledby="he-assignment"><h4 id="he-assignment">Assignment</h4>
+        <div class="iba-he-editor-fields">
+          ${fld('site', 'Base site (project number)')}${fld('type', 'Type of work')}
+          ${fld('direct', 'Direct / Indirect')}${fld('wages', 'Type of wages')}${fld('group', 'Remarks / Group name (CN)')}
+        </div>
+      </section>
+      <section aria-labelledby="he-status"><h4 id="he-status">Work status</h4>
+        <div class="iba-he-editor-fields">
+          ${sel('status', 'Status', [...new Set(['WORKING', 'VACATION', clean(e.status).toUpperCase()].filter(Boolean))])}
+          ${fld('vacationStart', 'Vacation start', 'type="date"')}${fld('vacationReturn', 'Expected return (first day working)', 'type="date"')}
+        </div>
+      </section>
+    </div>
     ${pin}
     <div class="iba-hr-err" data-eerr>${esc(st.err)}</div>
     <div class="iba-hr-ft">${!isNew ? `<button type="button" class="iba-hr-btn rej" data-erm>Remove</button><button type="button" class="iba-hr-btn" data-esync title="Republish recent transfers for this employee">Sync schedule</button><button type="button" class="iba-hr-btn or" data-epin>${lg ? 'Reset PIN' : 'Give PIN'}</button>` : ''}<span style="flex:1"></span><button type="button" class="iba-hr-btn ghost" data-eclose>Cancel</button><button type="button" class="iba-hr-btn ok" data-esave>Save</button></div></section>`;
@@ -215,7 +239,7 @@ function editHtml() {
 function impHtml() {
   const p = st.imp; if (!p) return '';
   if (p.err) return `<section class="iba-he-edit"><b>Import</b><div class="iba-hr-err">${esc(p.err)}</div><div class="iba-hr-ft"><button type="button" class="iba-hr-btn ghost" data-impx>Close</button></div></section>`;
-  const sample = (list) => list.slice(0, 6).map((e) => `<li><b>${esc(e.code)}</b> ${esc(e.name)} <small>${esc(e.designation)}${e.site ? ' · ' + esc(e.site) : ''}</small></li>`).join('');
+  const sample = (list) => list.slice(0, 6).map((e) => `<li><b>${esc(displayCode(e.code))}</b> ${esc(e.name)} <small>${esc(e.designation)}${e.site ? ' · ' + esc(e.site) : ''}</small></li>`).join('');
   return `<section class="iba-he-edit"><div class="iba-hr-hd" style="margin-bottom:8px"><h3>Import ${esc(p.file || 'CSV')}</h3><button type="button" class="iba-hr-x" data-impx aria-label="Close">×</button></div>
     <div class="iba-he-cnt"><div><b>${p.rows.length}</b><small>in the file</small></div><div><b class="t">${p.add.length}</b><small>new</small></div><div><b>${p.have}</b><small>already in the list (not changed)</small></div><div><b>${p.missing}</b><small>in the list, not in the file (kept)</small></div></div>
     ${p.add.length ? `<p class="iba-hr-hint">New, for example:</p><ul class="iba-he-ul">${sample(p.add)}</ul>` : ''}
@@ -234,7 +258,7 @@ function paint() {
   const segs = [['all', 'All ' + n], ['work', 'Working'], ['vac', 'Vacation'], ['pin', 'PIN given ' + pins], ['nopin', 'No PIN']];
   const top = st.qr ? qrHtml() : st.imp ? impHtml() : editHtml();
   const today = qatarEmployeeDay();
-  const rows = H().deploymentRows(list.slice(0, 300), st.assignments || [], today).map((e) => { const k = key(e.code), lg = st.login[k]; return `<tr data-ek="${esc(k)}"${st.sel && key(st.sel.code) === k ? ' class="on"' : ''}><td>${esc(e.sn || '')}</td><td>${esc(e.code)}</td><td><b>${esc(e.name)}</b></td><td>${esc(e.designation)}</td><td>${esc(e.type || '')}</td><td>${esc(e.direct || '')}</td><td>${esc(e.wages || '')}</td><td>${esc(e.currentSite || 'Unassigned')}</td><td>${/vacation/i.test(e.status) ? '<span class="o">Vacation</span>' : esc(e.status || '')}</td><td>${esc(e.group || '')}</td><td>${lg ? '<span class="t">✓ ' + esc(X().day(lg.at)) + '</span>' : '<span class="m">—</span>'}</td></tr>`; }).join('');
+  const rows = H().deploymentRows(list.slice(0, 300), st.assignments || [], today).map((e) => { const k = key(e.code), lg = st.login[k]; return `<tr data-ek="${esc(k)}"${st.sel && key(st.sel.code) === k ? ' class="on"' : ''}><td>${esc(e.sn || '')}</td><td>${esc(displayCode(e.code))}</td><td><b>${esc(e.name)}</b></td><td>${esc(e.designation)}</td><td>${esc(e.type || '')}</td><td>${esc(e.direct || '')}</td><td>${esc(e.wages || '')}</td><td>${esc(e.currentSite || 'Unassigned')}</td><td>${/vacation/i.test(e.status) ? '<span class="o">Vacation</span>' : esc(e.status || '')}</td><td>${esc(e.group || '')}</td><td>${lg ? '<span class="t">✓ ' + esc(X().day(lg.at)) + '</span>' : '<span class="m">—</span>'}</td></tr>`; }).join('');
   body.innerHTML = `${top}
     <div class="iba-he-tools"><input type="search" data-eq placeholder="Search code, name, designation, site or group" value="${esc(st.q)}" autocomplete="off"><div class="iba-hr-seg">${segs.map(([k, l]) => `<button type="button" data-ef2="${k}" aria-pressed="${st.f === k}">${esc(l)}</button>`).join('')}</div></div>
     ${!st.loaded ? '<p class="iba-hr-hint">Loading the employee list…</p>' : !n ? '<div class="iba-he-empty"><b>No employees yet</b><p class="iba-hr-hint">Press Import CSV and pick Employee.csv, or + Add one by one.</p></div>'
@@ -242,7 +266,7 @@ function paint() {
   if (st.qr && typeof QRCode === 'function') { const q = body.querySelector('[data-qr]'); try { new QRCode(q, { text: meUrl(), width: 168, height: 168, correctLevel: QRCode.CorrectLevel.M }); } catch (_) {} }
   const qi = body.querySelector('[data-eq]'); if (qi && st.focusQ) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); st.focusQ = false; }
 }
-function readEdit() { const o = Object.assign({}, st.sel); win.querySelectorAll('[data-ef]').forEach((i) => { o[i.dataset.ef] = i.value; }); return o; }
+function readEdit() { const o = Object.assign({}, st.sel); win.querySelectorAll('[data-ef]:not([readonly])').forEach((i) => { o[i.dataset.ef] = i.value; }); return o; }
 function slipHtml(e, pin) {
   return `<!doctype html><html><head><meta charset="utf-8"><title>PIN slip ${esc(e.code)}</title><style>body{font:14px Arial,sans-serif;margin:30px}.s{border:2px dashed #0b3a5b;border-radius:12px;padding:18px 22px;width:320px}h2{margin:0 0 4px;color:#0b3a5b}b.p{font-size:30px;letter-spacing:6px;display:block;margin:8px 0}small{color:#555}</style></head><body><div class="s"><h2>IBA Manpower</h2><small>Your sign-in for the employee page</small><p>${esc(e.name)}<br>Code: <b>${esc(e.code)}</b></p>PIN<b class="p">${esc(pin)}</b><small>Open ${esc(meUrl())}<br>Keep this PIN private. Lost it? Ask HR for a new one.</small></div><script>print()<\/script></body></html>`;
 }
@@ -314,13 +338,39 @@ function style() {
 .iba-he-win[role=region] .iba-he-tw{max-height:none;overflow:visible}
 .iba-he-edit{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:14px 16px;margin-bottom:14px}
 .iba-he-edit h3{margin:0;font-size:16px;color:#fff;-webkit-text-fill-color:#fff}
+.iba-he-employee-card{max-width:1100px;margin:0 auto 14px;container:he-editor / inline-size}
+.iba-he-employee-card .iba-hr-hd{justify-content:space-between;align-items:start;margin-bottom:10px}
+.iba-he-employee-card .iba-hr-hint{margin:3px 0 0}
+.iba-he-editor-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}
+.iba-he-editor-grid>section{background:rgba(8,17,28,.68);border:1px solid #33455a;border-radius:9px;padding:10px;min-width:0}
+.iba-he-editor-grid h4{margin:0 0 8px;padding:0}
+.iba-he-editor-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.iba-he-editor-fields .iba-hr-f{display:grid;gap:4px;min-width:0;margin:0;padding:0;overflow-wrap:anywhere}
+.iba-he-editor-fields .iba-hr-f:has([data-ef=name],[data-ef=designation],[data-ef=group],[data-ef=status]){grid-column:1/-1}
+@layer iba-ui{
+  html body #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim .iba-he-employee-card [data-ef],
+  html body #iba-hr-dim .iba-he-employee-card [data-ef]{
+    width:100%!important;min-width:0!important;height:32px!important;min-height:0!important;
+    margin:0!important;padding:4px 8px!important;color-scheme:dark;
+    background:#0e1824!important;color:#edf3fa!important;-webkit-text-fill-color:#edf3fa!important
+  }
+}
+.iba-he-employee-card .iba-hr-err:empty{display:none}
+.iba-he-employee-card .iba-hr-ft{border-top:1px solid #33455a;padding-top:9px}
+@container he-editor (max-width:760px){
+  .iba-he-editor-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container he-editor (max-width:500px){
+  .iba-he-editor-grid{grid-template-columns:minmax(0,1fr)}
+}
+
 .iba-he-edit .iba-hr-ft{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .iba-he-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .iba-he-tools input{flex:1;min-width:220px;height:40px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.3);color:#fff;-webkit-text-fill-color:#fff;font:14px Inter,sans-serif;outline:none}
 .iba-he-tw{max-height:52vh;overflow:auto;border:1px solid rgba(255,255,255,.08);border-radius:12px}
 .iba-he-t{width:100%;border-collapse:collapse;font-size:13px}
 .iba-he-t th{position:sticky;top:0;background:#2a3238;text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#9AA7B0;-webkit-text-fill-color:#9AA7B0;padding:8px 10px}
-.iba-he-t td{padding:7px 10px;border-top:1px solid rgba(255,255,255,.06);color:#E9EEF1;-webkit-text-fill-color:#E9EEF1}
+.iba-he-t td{padding:7px 10px;border-top:0!important;border-bottom:0!important;color:#E9EEF1;-webkit-text-fill-color:#E9EEF1}
 .iba-he-t tbody tr{cursor:pointer}.iba-he-t tbody tr:hover td,.iba-he-t tr.on td{background:rgba(63,184,200,.1)}
 .iba-he-t .t,.iba-he-cnt .t{color:#3FB8C8;-webkit-text-fill-color:#3FB8C8}.iba-he-t .o,.iba-he-cnt .o{color:#F7A531;-webkit-text-fill-color:#F7A531}.iba-he-t .m{color:#6F7D86;-webkit-text-fill-color:#6F7D86}
 .iba-he-pin{display:flex;flex-direction:column;gap:4px;background:rgba(247,165,49,.1);border:1px solid rgba(247,165,49,.45);border-radius:12px;padding:12px 14px;margin-top:12px}
