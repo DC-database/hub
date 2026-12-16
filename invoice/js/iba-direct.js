@@ -346,7 +346,7 @@ function stickerHtml(e, a, css, F) {
   const code = qr(pdfUrl(e.pdfName) || a.esn);
   const when = (F.stampWhen && a.at) ? F.stampWhen(a.at) : day(a.at);
   const long = String(a.esn).length > 19;
-  return '<div class="esa" style="' + css + '">' +
+  return '<div class="esa dir" style="' + css + '">' +
     '<div class="q">' + (code ? '<img src="' + code + '" alt="">' : '<span class="noqr">ESN</span>') + '</div>' +
     '<div class="t"><div class="k">APPROVED</div>' +
     '<div class="big">PO ' + esc(e.po) + ' · DIRECT</div>' +
@@ -374,7 +374,8 @@ function printMany(list) {
   const pages = (list || []).filter(Boolean).map((e) => stickerPage(e, F)).filter(Boolean);
   if (!pages.length) { toast('No ESN to print yet.'); return; }
   if (!F || !F.printStickers) { toast('The ESN printer is not loaded. Please refresh.'); return; }
-  F.printStickers(null, pages.join(''));
+  // p585 (martin): Direct stickers have a red border so they never look like an invoice ESN (black)
+  F.printStickers(null, '<style>.esa.dir{border-color:#C62828!important;border-width:0.6mm!important}.esa.dir .q{border-right-color:#C62828!important}.esa.dir .m{border-top-color:#C62828!important}</style>' + pages.join(''));
 }
 const hasEsn = (e) => approvalsOf(e).some((a) => a.esn);
 

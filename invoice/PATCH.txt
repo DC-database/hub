@@ -1,5 +1,6 @@
 18.0.0 patch 585 - 16-Dec-2026
 1. Direct approvals window, "Back to you": Print all ESN (N) prints every approved entry in one print job, one A4 page per entry, in the list order. The rows show their page number (1, 2, 3...). Before printing, the side panel lists the order and tells the user to put the invoice papers in the printer in the same order (page 1 = the first paper = the first PO). Single Print ESN per entry stays.
+2. Direct ESN stickers have a red border (invoice ESNs stay black), so a Direct approval is never mistaken for an invoice ESN.
 IRIS note: Direct Approval
 Files: js/iba-direct.js, js/iba-iris-brain.js, index.html, PATCH.txt
 
