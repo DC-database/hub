@@ -1,3 +1,7 @@
+18.0.0 patch 601 - 16-Dec-2026
+1. Transfer, Extension and Contractual Deployment use Requestor.csv from GitHub for Requested by. Search by employee name or code, and the designation fills Title.
+Files: index.html, js/iba-hr.js, js/iba-hr-emp.js, PATCH.txt.
+
 18.0.0 patch 600 - 16-Dec-2026
 1. Manpower by Site uses light headcount labels and numbers, with a mint count on the selected dark card.
 Files: index.html, js/iba-hr.js, PATCH.txt.

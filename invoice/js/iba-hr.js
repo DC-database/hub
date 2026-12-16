@@ -261,6 +261,81 @@ function sites() {
   if (!sitesP) sitesP = fetch(SITE_URL + '?v=' + new Date().toISOString().slice(0, 10)).then((r) => r.text()).then(parseCsv).catch((e) => { sitesP = null; console.warn('[hr] Site.csv', e); return []; });
   return sitesP;
 }
+function splitCsv(text) {
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; continue; }
+    if (ch === '"') q = true; else if (ch === ',') { row.push(cur); cur = ''; } else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; } else cur += ch;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter((r) => r.some(c => c.trim()));
+}
+function parseRequestors(text) {
+  const rows = splitCsv(String(text || '').replace(/^\uFEFF/, ''));
+  const headers = (rows.shift() || []).map(norm);
+  const columns = ['employee code', 'employee name', 'designation'].map(name => headers.indexOf(name));
+  if (columns.includes(-1)) throw new Error('Requestor.csv needs EMPLOYEE CODE, EMPLOYEE NAME, and DESIGNATION columns.');
+  const people = new Map();
+  for (const row of rows) {
+    const [code, name, title] = columns.map(i => String(row[i] || '').trim());
+    if (code && name) people.set(norm(employeeCode(code)), { code, name, title });
+  }
+  if (!people.size) throw new Error('No requesters found in this CSV.');
+  return [...people.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+let requestorsPromise;
+function loadRequestors() {
+  if (!requestorsPromise) {
+    const url = SITE_URL.replace(/Site\.csv$/, 'Requestor.csv');
+    requestorsPromise = fetch(url, { cache: 'no-cache' }).then(response => {
+      if (!response.ok) throw new Error('Could not load Requestor.csv.');
+      return response.text();
+    }).then(parseRequestors).catch(error => {
+      requestorsPromise = null;
+      throw error;
+    });
+  }
+  return requestorsPromise;
+}
+function requestorFields(p = {}) {
+  return `<label class="iba-hr-f">Requested by<input data-requestor list="iba-hr-requestors" autocomplete="off"
+    placeholder="Name or employee code" value="${esc(p.requestedBy || '')}"><datalist id="iba-hr-requestors"></datalist></label>
+    <label class="iba-hr-f">Title<input data-requestor-title value="${esc(p.requestedTitle || '')}" readonly></label>
+    <span class="iba-hr-hint" style="grid-column:1/-1" role="status" data-requestor-status hidden></span>`;
+}
+function bindRequestorFields(w, prefill) {
+  const name = w.querySelector('[data-requestor]'), title = w.querySelector('[data-requestor-title]');
+  const list = w.querySelector('#iba-hr-requestors'), status = w.querySelector('[data-requestor-status]');
+  let people = [];
+  const label = person => person.name + ' · ' + employeeCode(person.code);
+  const find = value => {
+    const query = norm(value);
+    if (!query) return null;
+    const codeQuery = /^\d+$/.test(query) ? employeeCode(query) : query;
+    const exact = people.filter(person => norm(label(person)) === query || norm(person.name) === query ||
+      norm(employeeCode(person.code)) === codeQuery);
+    return exact.length === 1 ? exact[0] : null;
+  };
+  function show(rows) {
+    people = Array.isArray(rows) ? rows.filter(person => person?.name && person?.code) : [];
+    list.innerHTML = people.map(person => `<option value="${esc(label(person))}">${esc(person.title || '')}</option>`).join('');
+    status.hidden = true;
+    const saved = prefill.requestedCode ? find(prefill.requestedCode) : find(name.value);
+    if (saved && (!name.value || norm(name.value) === norm(prefill.requestedBy))) {
+      name.value = label(saved); title.value = saved.title || '';
+    }
+  }
+  name.addEventListener('input', () => { title.value = find(name.value)?.title || ''; });
+  status.hidden = false;
+  status.textContent = 'Loading requesters…';
+  loadRequestors().then(show).catch(() => { status.textContent = 'Could not load Requestor.csv. Reopen the form to retry.'; });
+  return () => {
+    const person = find(name.value);
+    if (!person) throw new Error(people.length ? 'Choose a requester from Requestor.csv.' : 'Wait for Requestor.csv to load before submitting.');
+    return { requestedBy: person.name, requestedTitle: person.title || '', requestedCode: employeeCode(person.code) };
+  };
+}
 const EMP_STORE = 'iba-hr-employees-v4';
 let empCache = null;
 async function employees() {
@@ -316,6 +391,7 @@ function clean(e) {
     endDay: String(e.endDay || '').trim(),
     employees: emps,
     requestedBy: String(e.requestedBy || '').trim(),
+    requestedCode: String(e.requestedCode || '').trim(),
     requestedTitle: String(e.requestedTitle || '').trim(),
     presentManpower: manpowerCount(e.presentManpower),
     presentCN: manpowerCount(e.presentCN),
@@ -1070,8 +1146,7 @@ async function openExtension(parent) {
     <p class="iba-hr-hint">${esc(parent.reqNo)} · Site ${esc(parent.toSite?.code || '')} · ${esc(parent.toSite?.name || '')}</p>
     <div class="iba-hr-entry-grid"><section class="iba-hr-entry-details"><h3>Extension details</h3>
     <label class="iba-hr-f">New completion date<input type="date" data-ext-end required></label>
-    <label class="iba-hr-f">Requested by<input data-ext-by value="${esc(parent.requestedBy || '')}" required></label>
-    <label class="iba-hr-f">Title<input data-ext-title value="${esc(parent.requestedTitle || '')}"></label>
+    ${requestorFields(parent)}
     <label class="iba-hr-f">Reason<textarea data-ext-reason rows="2" required></textarea></label></section>
     <section class="iba-hr-entry-employees"><h3>Employees to extend</h3>
     ${people.map(([k,e]) => `<div class="iba-hr-pick"><label><input type="checkbox" data-ext-employee value="${esc(k)}" checked> ${esc(e.name || e.code)} · ${esc(day(e.endDay || parent.endDay))}</label><p class="iba-hr-hint">${esc(e.task || parent.task || '')}</p></div>`).join('')}</section>
@@ -1079,6 +1154,7 @@ async function openExtension(parent) {
     ${MANPOWER_FIELDS.map(({ input, key, label }) => `<label class="iba-hr-f">${label}<input data-ext-manpower="${input}" type="number" min="0" value="${manpowerCount(parent[key])}"></label>`).join('')}
     <h3>Signers</h3>${STEPS.filter(step => parent.signers?.[step.k]).map(step => `<p class="iba-hr-hint">${esc(step.label)} · ${esc(parent.signers[step.k])}</p>`).join('')}</section></div>
     <div class="iba-hr-err" data-ext-error></div><div class="iba-hr-ft"><button type="button" class="iba-hr-btn ok" data-ext-send>Send for approval</button></div>`, false, 'iba-hr-entry hr-extension');
+  const requester = bindRequestorFields(w, parent);
   const send = w.querySelector('[data-ext-send]');
   const value = key => w.querySelector('[data-ext-' + key + ']').value.trim();
   send.onclick = async () => {
@@ -1086,7 +1162,7 @@ async function openExtension(parent) {
     const fields = Object.fromEntries(MANPOWER_FIELDS.map(({input,key}) => [key, w.querySelector('[data-ext-manpower="' + input + '"]').value]));
     try {
       const rec = await createExtension(parent.key, [...w.querySelectorAll('[data-ext-employee]:checked')].map(e => e.value), value('end'), value('reason'),
-        { ...fields, requestedBy: value('by'), requestedTitle: value('title') });
+        { ...fields, ...requester() });
       closeWin(); toast(rec.reqNo + ' extension sent for approval.');
     } catch (error) { w.querySelector('[data-ext-error]').textContent = error.message; }
     finally { send.disabled = false; }
@@ -1137,8 +1213,7 @@ async function openEntry(prefill, contractual = false) {
         </div></div>` : '<label class="iba-hr-f">Duration<input data-f="dur" readonly tabindex="-1"></label>'}
     </div>
     <div class="iba-hr-grid" style="align-items:end">
-      <label class="iba-hr-f">Requested by<input data-f="rq" list="iba-hr-rqlist" autocomplete="off" placeholder="Pick or type a name" value="${esc(p.requestedBy || '')}"><datalist id="iba-hr-rqlist"></datalist></label>
-      <label class="iba-hr-f" title="Job title of the person who asked for the manpower (printed under his name on the form)">Title<input data-f="rqt" value="${esc(p.requestedTitle || '')}" placeholder="Filled from the person" readonly tabindex="-1" style="opacity:.55;cursor:default"></label>
+      ${requestorFields(p)}
     </div>
     <div class="iba-hr-grid g3" role="group" aria-label="Present manpower at destination site">
       ${MANPOWER_FIELDS.map(({ input, key, label }) => `<label class="iba-hr-f">Present ${label}<input data-f="${input}" type="number" min="0" step="1" value="${esc(manpowerCount(p[key]))}"></label>`).join("")}
@@ -1336,14 +1411,7 @@ async function openEntry(prefill, contractual = false) {
   });
   paintChips();
   // signers
-  // p563 (martin): Requested by = pick from the app users (engineers first); Title = that person's Position
-  approverList().then((list) => {
-    const eng = (a) => /engineer|supervisor|foreman|manager/i.test(a.pos) ? 0 : 1;
-    const rqList = list.slice().sort((a, b) => eng(a) - eng(b) || a.name.localeCompare(b.name));
-    const dl = w.querySelector('#iba-hr-rqlist'); if (dl) dl.innerHTML = rqList.map((a) => `<option value="${esc(a.name)}">${esc(a.pos)}</option>`).join('');
-    const fill = () => { const a = list.find((x) => norm(x.name) === norm(f('rq').value)); f('rqt').value = a ? a.pos || '' : ''; };
-    f('rq').addEventListener('change', fill); f('rq').addEventListener('input', fill);
-  });
+  const requester = bindRequestorFields(w, p);
   approverList().then((list) => {
     STEPS.forEach((s) => {
       const sel = w.querySelector('[data-sign="' + s.k + '"]');
@@ -1363,7 +1431,7 @@ async function openEntry(prefill, contractual = false) {
     b.disabled = true; b.textContent = 'Sending…';
     try {
       const rec = await create({ contractual, fromSite: siteOf(f('from').value), toSite: siteOf(f('to').value), employees: picked, startDay: f('start').value, endDay: f('end').value,
-        requestedBy: f('rq').value, requestedTitle: f('rqt').value, ...readManpower(), via: via && via.v, comments: f('cm').value, signers }, test);
+        ...requester(), ...readManpower(), via: via && via.v, comments: f('cm').value, signers }, test);
       saveTasks(picked.map((x) => x.task));
       closeWin();
       toast(rec.reqNo + ' sent to ' + rec.attention + ' (' + (stepOf(rec) || {}).label + ')');
@@ -1877,7 +1945,7 @@ function boot() {
 }
 
 window.ibaHr = { VERSION, CFG, STEPS, ready, loadAll, changeDates, schedCls, syncMe, republishEmployeeSchedule, empKey, employeeCode, canEmp,
-  _x: { hdb, openWin, closeWin, toast, esc, myName, sites, day, norm: (v) => norm(v), dropEmployees: () => { empCache = null; try { localStorage.removeItem(EMP_STORE); } catch (_) {} } }, canEnter, canList, canSchedule, isHrStaff, loadQueue, loadMine, create, sign, reject, closeRejected, remove,
+  _x: { hdb, splitCsv, openWin, closeWin, toast, esc, myName, sites, day, norm: (v) => norm(v), dropEmployees: () => { empCache = null; try { localStorage.removeItem(EMP_STORE); } catch (_) {} } }, canEnter, canList, canSchedule, isHrStaff, loadQueue, loadMine, create, sign, reject, closeRejected, remove,
   canDeploymentReport, deploymentRows, openDeploymentReport, openEntry, openExtension, openContractual, openList, openSchedule, closePreview, printForm, formHtml, refreshCount, statusLine, stepOf, day, daysBetween,
   count: () => counts.wait + counts.hr, counts: () => ({ wait: counts.wait, hr: counts.hr }) };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();

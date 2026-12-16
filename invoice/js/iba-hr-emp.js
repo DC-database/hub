@@ -137,18 +137,8 @@ async function removeOne(e) {
 }
 
 // ---------------------------------------------------------------- CSV (Employee.csv from the HR system)
-function splitCsv(text) {
-  const rows = []; let row = [], cur = '', q = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; continue; }
-    if (ch === '"') q = true; else if (ch === ',') { row.push(cur); cur = ''; } else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; } else cur += ch;
-  }
-  if (cur || row.length) { row.push(cur); rows.push(row); }
-  return rows.filter((r) => r.some((c) => clean(c)));
-}
 function parseEmployees(text) {
-  const rows = splitCsv(text); const head = (rows.shift() || []).map(norm);
+  const rows = X().splitCsv(text); const head = (rows.shift() || []).map(norm);
   const col = (...names) => head.findIndex((h) => names.some((n) => h === n || h.startsWith(n)));
   const c = { sn: col('sn'), code: col('employee code', 'emp code', 'code'), name: col('employee name', 'name'), des: col('designation'), type: col('type of work'), dir: col('direct'),
     wage: col('type of wages'), site: col('project number', 'project', 'site'), status: col('work status', 'status'), group: col('remarks', 'group'), phone: col('mobile', 'phone'), email: col('email') };
