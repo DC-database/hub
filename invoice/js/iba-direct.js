@@ -510,16 +510,31 @@ async function approverChoices() {
   return out.sort((a, b) => (b.coo - a.coo) || a.name.localeCompare(b.name));
 }
 
+// p590: PO lookup = POVALUE2.csv (loads it when this PC has not yet), else the PO file (progress-po, POs added
+// with "Add PO"). Fills vendor, site and the full PO amount (a Direct entry is a one-time payment of the whole PO);
+// every box can still be changed by hand. Also shows order date, buyer and Active / Inactive in progress-po.
+const money2 = (n) => Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 async function poInfo(po) {
   po = String(po || '').trim();
   if (!po) return null;
-  let d = null;
-  try { if (typeof getInvoicePurchaseOrderDetails === 'function') d = await getInvoicePurchaseOrderDetails(po); } catch (_) {}
-  try { if ((!d || !Object.keys(d).length) && typeof allPOData !== 'undefined' && allPOData) d = allPOData[po] || null; } catch (_) {}
+  const key = po.toUpperCase();
+  const mem = () => { try { return (typeof allPOData !== 'undefined' && allPOData) ? (allPOData[key] || allPOData[po] || null) : null; } catch (_) { return null; } };
+  let d = mem();
+  if (!d) { try { if (typeof ensureInvoicePOBaseDataFetched === 'function') { await ensureInvoicePOBaseDataFetched(false); d = mem(); } } catch (_) {} }
+  if (!d) { try { if (window.ibaAddPo && typeof window.ibaAddPo.fill === 'function') d = await window.ibaAddPo.fill(key); } catch (_) {} }
+  let state = '';
+  try {
+    if (window.ibaPoFile && typeof window.ibaPoFile.lookup === 'function') {
+      const val = await window.ibaPoFile.lookup(key);
+      if (val && typeof val === 'object') state = window.ibaPoFile.activeOf(val) ? 'Active' : 'Inactive';
+    }
+  } catch (_) {}
   if (!d) return null;
-  const vendor = d['Supplier Name'] || d['Supplier Name:'] || d.vendor || '';
-  const site = d['Project ID'] || d['Project ID:'] || d.site || '';
-  return (vendor || site) ? { vendor: String(vendor).trim(), site: String(site).trim() } : null;
+  const g = (k) => { if (d[k] != null) return d[k]; const f = Object.keys(d).find((x) => x.trim().toLowerCase() === k.toLowerCase()); return f ? d[f] : ''; };
+  const vendor = String(g('Supplier Name') || g('Supplier Name:') || d.vendor || '').trim();
+  const site = String(g('Project ID') || g('Project ID:') || d.site || '').trim();
+  const amount = num(g('Amount'));
+  return (vendor || site || amount) ? { vendor, site, amount, date: String(g('Order Date') || '').trim(), buyer: String(g('Buyer Name') || '').trim(), state } : null;
 }
 
 // ---------------------------------------------------------------- entry window
@@ -567,12 +582,16 @@ async function openEntry(prefill) {
     if (r) {
       if (!f('vendor').value.trim() || f('vendor').dataset.auto) { f('vendor').value = r.vendor; f('vendor').dataset.auto = '1'; }
       if (!f('site').value.trim() || f('site').dataset.auto) { f('site').value = r.site; f('site').dataset.auto = '1'; }
-      hint.className = 'iba-dir-hint ok'; hint.textContent = 'Found: ' + [r.vendor, r.site ? 'Site ' + r.site : ''].filter(Boolean).join(' · ');
+      if (r.amount > 0 && (!f('amount').value.trim() || f('amount').dataset.auto)) { f('amount').value = money2(r.amount); f('amount').dataset.auto = '1'; }
+      hint.className = 'iba-dir-hint ok';
+      hint.textContent = 'Found: ' + [r.vendor, r.site ? 'Site ' + r.site : '', r.amount > 0 ? 'PO value QAR ' + r.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '', r.date ? 'ordered ' + r.date : '', r.buyer ? 'buyer ' + r.buyer : '', r.state ? r.state + ' in progress-po' : ''].filter(Boolean).join(' · ');
     } else { hint.className = 'iba-dir-hint bad'; hint.textContent = 'PO not in the PO list. Type the vendor and site.'; }
   };
   f('po').addEventListener('change', look);
   f('po').addEventListener('blur', look);
-  ['vendor', 'site'].forEach((k) => f(k).addEventListener('input', () => { delete f(k).dataset.auto; }));
+  ['vendor', 'site', 'amount'].forEach((k) => f(k).addEventListener('input', () => { delete f(k).dataset.auto; }));
+  // p590: the amount box shows commas (12,500.00); create() saves a plain number (num() drops the commas)
+  f('amount').addEventListener('blur', () => { const n = num(f('amount').value); if (f('amount').value.trim() && n > 0) f('amount').value = money2(n); });
   setTimeout(() => f('po').focus(), 50);
   if (p.po) look();
   approverChoices().then((list) => {

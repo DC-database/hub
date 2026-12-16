@@ -1,3 +1,8 @@
+18.0.0 patch 590 - 16-Dec-2026
+1. + Direct form: typing the PO fills vendor, site and the amount = full PO value (martin: a Direct entry is a one-time payment of the whole PO, not progress). Lookup = POVALUE2.csv (loaded if this PC has not loaded it yet), else the PO file (progress-po, POs added with Add PO). The line under the PO shows PO value, order date, buyer and Active / Inactive in progress-po. The amount box shows commas (12,500.00) but saves a plain number in Firebase. All boxes stay editable; a box changed by hand is not overwritten. Invoice no. and invoice date are typed by hand.
+IRIS note: Direct Approval
+Files: js/iba-direct.js, js/iba-iris-brain.js, index.html, PATCH.txt
+
 18.0.0 patch 589 - 16-Dec-2026
 1. HR forms and information cards use the shared dark translucent finish. The backdrop remains clear and HR drop shadows are disabled.
 Files: index.html, css/iba-modal-glass.css, js/iba-hr.js, PATCH.txt.
