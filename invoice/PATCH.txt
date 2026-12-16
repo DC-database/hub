@@ -1,3 +1,11 @@
+18.0.0 patch 573 - 16-Dec-2026
+1. Reception New invoice: Save invoice asks the invoice type in a pop-up (martin): 1 Normal, 2 Logistic, 3 Advance, 4 IPC (number keys or numpad). One tap saves, the form stays open and empty for the next one. The Group box is removed from the form (HSE gone; the list is Normal / Logistic / Advance / IPC). IPC makes the invoice no. PO.IPC/NN.
+2. Rina routes by the type: IPC = Report (Gio), Logistic = always Imran, Advance = Irwin, Normal = For SRV to the site's Storekeeper / Site DC from the account Site list; 2 or more = the one who last did this vendor and site. Irwin is never picked from history (an advance he did himself made him look like the site person).
+3. Super Admin number keys (not while typing or with a pop-up open): 1 Invoice Entry, 2 Batch Entry, 3 Summary Note, 4 Invoice Records; AI Office 5 = green + window.
+4. New Job / New Invoice / New Requisition open centred on the whole screen over everything (page dimmed, like Direct) and can be moved by the title bar.
+IRIS note: Reception and invoice routing.
+Files: index.html, js/iba-1705-newinv.js, js/iba-office.js, js/iba-office-boot.js, new js/iba-keys.js, new js/iba-jobwin.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 572 - 16-Dec-2026
 1. Invoice Entry / Edit Invoice: the Attention box shows only the person's name (the list still shows name, position and site; hover the box for the full line). The box now repairs itself if anything empties it, so a picked name never shows as an empty box with only the arrow (martin's Edit Invoice screenshot).
 IRIS note: Invoice flow.

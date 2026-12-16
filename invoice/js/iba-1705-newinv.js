@@ -31,9 +31,9 @@
                 { n: 1, name: 'PO', head: 'PO', help: 'Type the PO number. Site and vendor fill in by themselves.' },
                 { n: 2, name: 'Invoice details', head: 'Invoice', help: 'Type the invoice number, date and amount from the paper.' },
                 { n: 3, name: 'Attachment', head: 'Attachment', help: 'Optional: the file name with .pdf (file in SharePoint Attachments) or the SharePoint link.' },
-                { n: 4, name: 'Send to', head: 'Send to', help: 'Pick the group and add a short note. It goes to Irwin automatically.' }],
+                { n: 4, name: 'Send to', head: 'Send to', help: 'Add a short note if needed. Press Save invoice and pick the type.' }],
             // (Attention is not asked: invoice jobs go to Irwin automatically)
-            need: { 1: ['job-po', 'job-site', 'job-vendor-name'], 2: ['job-ref', 'job-invoice-date', 'job-amount'], 3: [], 4: ['job-group'] },
+            need: { 1: ['job-po', 'job-site', 'job-vendor-name'], 2: ['job-ref', 'job-invoice-date', 'job-amount'], 3: [], 4: [] }, // p573: type asked in a pop-up at Save, not the Group box
             label: { 'job-po': 'PO number', 'job-site': 'Site', 'job-vendor-name': 'Vendor', 'job-ref': 'Invoice no.', 'job-invoice-date': 'Invoice date', 'job-amount': 'Amount', 'job-group': 'Group' } },
         req: { type: 'PR', title: 'New requisition', save: 'Save requisition', done: 'Everything needed is filled. Value, vendor and note are optional.',
             steps: [
@@ -150,6 +150,7 @@
         const foot = m.querySelector('.modal-footer');
         if (foot && !$('iba-ni-next')) { const n = document.createElement('span'); n.id = 'iba-ni-next'; foot.insertBefore(n, foot.lastElementChild); }
         m.classList.add('iba-ni-on');
+        m.classList.toggle('iba-ni-add', !st.edit && st.mode === 'inv'); // p573: Group box hidden, the type pop-up asks it
         m.classList.toggle('iba-ni-req', st.mode === 'req');
         // 17.0.5 patch 124: real pill (the add-job page CSS kills h2::after)
         const tt = $('standard-modal-title');
@@ -176,7 +177,7 @@
         const w = $('iba-ni'); if (w) w.remove();
         const n = $('iba-ni-next'); if (n) n.remove();
         document.querySelectorAll('.iba-ni-glow').forEach((e) => e.classList.remove('iba-ni-glow'));
-        const m = modal(); if (m) m.classList.remove('iba-ni-on', 'iba-ni-ready', 'iba-ni-req');
+        const m = modal(); if (m) m.classList.remove('iba-ni-on', 'iba-ni-ready', 'iba-ni-req', 'iba-ni-add');
         if (st.mode === 'req') ungroupAttention();
     }
 
@@ -483,6 +484,13 @@
                 return;
             }
             if (st.edit) return;   // Update: keep its Attention, no "stay for the next one"
+            // p573 (martin): before saving, Reception picks the type (Normal / Logistic / Advance / IPC)
+            if (st.mode === 'inv' && !st.typeOk) {
+                e.preventDefault(); e.stopImmediatePropagation();
+                typePop(t.closest('#add-job-button'));
+                return;
+            }
+            st.typeOk = false;
             if (st.mode === 'inv') {
                 // no Attention: the app sends invoice jobs to Irwin / his replacement
                 try { if (typeof attentionSelectChoices !== 'undefined' && attentionSelectChoices) attentionSelectChoices.removeActiveItems(); } catch (_) {}
@@ -543,4 +551,68 @@
         sync();
     }
     window.ibaNewInvoice = open;
+
+    // ---- p573 (martin): invoice type pop-up at Save -------------------------------------------
+    // 1 Normal, 2 Logistic, 3 Advance, 4 IPC (number keys or numpad). The choice goes in the Group
+    // box (job.group) and Rina routes by it: IPC = Report (Gio), Logistic = Imran, Advance = Irwin,
+    // Normal = the site's Storekeeper / Site DC. IPC also names the invoice no. PO.IPC/NN.
+    const TYPES = [
+        ['Normal', 'All invoices that are not IPC, Logistic or Advance'],
+        ['Logistic', 'Logistic works invoices'],
+        ['Advance', 'Advance payment'],
+        ['IPC', 'With IPC invoice']];
+    function ipcNo() {
+        const po = cleanPO(val('job-po')), ref = val('job-ref');
+        if (/\.IPC\/\d+/i.test(ref)) return ref;
+        let max = 0;
+        Object.values((st.invsPo === po && st.invs) || {}).forEach((x) => { const m = /\.IPC\/(\d+)/i.exec(String((x && x.invNumber) || '')); if (m) max = Math.max(max, Number(m[1])); });
+        return po + '.IPC/' + String(max + 1).padStart(2, '0');
+    }
+    function typePop(btn) {
+        if (!btn || $('iba-ni-type')) return;
+        if (!$('iba-ni-type-css')) {
+            const s = document.createElement('style'); s.id = 'iba-ni-type-css';
+            s.textContent = '' +
+                '#iba-ni-type{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.25);display:grid;place-items:center}' +
+                '#iba-ni-type .pop{width:min(520px,92vw);background:rgba(20,32,48,.94);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:20px 20px 16px;box-shadow:0 20px 60px rgba(0,0,0,.45);color:#E9EEF1;font-family:inherit}' +
+                '#iba-ni-type h3{margin:0 0 4px;font-size:18px;color:#fff}#iba-ni-type p{margin:0 0 14px;color:#9AA7B0;font-size:13px}' +
+                '#iba-ni-type .g{display:grid;grid-template-columns:1fr 1fr;gap:10px}' +
+                '#iba-ni-type .t{display:flex;align-items:flex-start;gap:12px;text-align:left;padding:14px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#E9EEF1;cursor:pointer;font:inherit;transition:transform .12s,border-color .12s,background .12s}' +
+                '#iba-ni-type .t:hover,#iba-ni-type .t:focus-visible{outline:none;border-color:#3FB8C8;background:rgba(63,184,200,.12);transform:translateY(-2px)}' +
+                '#iba-ni-type .k{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-weight:800;font-style:normal;background:rgba(63,184,200,.18);color:#3FB8C8}' +
+                '#iba-ni-type .t.ipc .k{background:rgba(247,165,49,.18);color:#F7A531}#iba-ni-type .t b{display:block;font-size:16px;margin-bottom:3px;color:#fff}#iba-ni-type .t span{color:#9AA7B0;font-size:12px;line-height:1.4}' +
+                '#iba-ni-type .ft{display:flex;justify-content:space-between;align-items:center;margin-top:14px;color:#9AA7B0;font-size:12px}' +
+                '#iba-ni-type .ft button{background:none;border:1px solid rgba(255,255,255,.15);color:#E9EEF1;border-radius:10px;padding:8px 14px;font:inherit;cursor:pointer}';
+            document.head.appendChild(s);
+        }
+        const d = document.createElement('div'); d.id = 'iba-ni-type';
+        d.innerHTML = '<div class="pop" role="dialog" aria-modal="true" aria-label="Invoice type"><h3>What type is this invoice?</h3><p>' +
+            esc(['PO ' + val('job-po'), val('job-ref'), val('job-amount') ? 'QAR ' + money(val('job-amount')) : ''].filter(Boolean).join(' · ')) + '</p><div class="g">' +
+            TYPES.map((x, i) => '<button type="button" class="t' + (x[0] === 'IPC' ? ' ipc' : '') + '" data-ni-type="' + x[0] + '"><i class="k">' + (i + 1) + '</i><div><b>' + x[0] + '</b><span>' + esc(x[1]) + '</span></div></button>').join('') +
+            '</div><div class="ft"><span>Keys 1-4 · Esc = back to the form</span><button type="button" data-ni-type-x>Back</button></div></div>';
+        document.body.appendChild(d);
+        const close = () => { document.removeEventListener('keydown', key, true); d.remove(); };
+        const pick = (type) => {
+            close();
+            const g = $('job-group');
+            if (g) {
+                if (![...g.options].some((o) => o.value === type)) { const o = document.createElement('option'); o.value = o.textContent = type; g.appendChild(o); }
+                g.value = type; g.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            if (type === 'IPC') { const r = $('job-ref'); if (r) { r.value = ipcNo(); r.dispatchEvent(new Event('input', { bubbles: true })); } }
+            st.typeOk = true;
+            setTimeout(() => { btn.click(); setTimeout(() => { st.typeOk = false; }, 50); }, 30);
+        };
+        const key = (e) => {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
+            const i = ['1', '2', '3', '4'].indexOf(e.key);
+            if (i >= 0) { e.preventDefault(); e.stopPropagation(); pick(TYPES[i][0]); }
+        };
+        document.addEventListener('keydown', key, true);
+        d.addEventListener('click', (e) => {
+            const b = e.target.closest('[data-ni-type]'); if (b) return pick(b.getAttribute('data-ni-type'));
+            if (e.target.closest('[data-ni-type-x]') || e.target === d) close();
+        });
+        setTimeout(() => { const f = d.querySelector('[data-ni-type]'); if (f) f.focus(); }, 30);
+    }
 })();

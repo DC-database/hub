@@ -5515,6 +5515,8 @@ function vendorSiteKey(row) {
   return v && s && v !== 'n/a' && s !== 'n/a' ? JSON.stringify([v, s]) : '';
 }
 function guessTask(r) {
+  // p573 (martin): Reception picks the type; IPC = Report (Gio)
+  if (norm(r.group || r.invoiceGroup) === 'ipc') return { task: 'Report', why: 'Reception marked it IPC' };
   if (/ipc/i.test(String(r.invNumber || '') + ' ' + String(r.invName || ''))) return { task: 'Report', why: 'IPC in the invoice no. / name' };
   const samePo = rows.some(row => row.po === r.po && row.key !== r.key &&
     ([row, ...routingHistory(row)].some(event => /^(report|report approval|report approved)$/i.test(String(event.status || '').trim()))));
@@ -5555,9 +5557,28 @@ async function whoFor(task, r) {
     if (task === 'Report') { const f = G('imBatchFixedAttentionForStatus'); const n = typeof f === 'function' ? f('Report') : ''; return { pick: n || 'Gio', list: [n || 'Gio'], why: 'Report always goes to ' + (n || 'Gio') }; }
     // martin: the bot must KNOW who does SRV for the site: 1) the person you last sent this site to,
     // 2) the person on this site's latest For SRV invoices, 3) only then the normal site routing
-    const previous = priorVendorSrv(r);
-    const learned = srvPersonFor(site);
+    // p573 (martin): the type Reception picked decides. Logistic = always Imran, Advance = Irwin,
+    // Normal = the site's Storekeeper / Site DC from the account Site list (2+ -> history), never Irwin from history
+    const kind = norm(group);
     const cf = G('imBatchGetAttentionCandidatesForSRV'), bf = G('imSrvBestCandidate');
+    const person = (rx) => { const u = approvers().find(a => rx.test(String(a.Name || '').trim())); return u ? String(u.Name).trim() : ''; };
+    if (kind === 'logistic') { const n = person(/^imran\b/i) || 'Imran'; return { pick: n, list: [n], why: 'Logistic works invoices always go to ' + n }; }
+    if (kind === 'advance') { const n = person(/^irwin\b/i) || 'Irwin'; return { pick: n, list: [n], why: 'Advance payments go to ' + n }; }
+    const notMe = (n) => n && !/^irwin\b/i.test(String(n).trim()) && !isReceptionAttention(n);
+    const prevRaw = priorVendorSrv(r), learnRaw = srvPersonFor(site);
+    if (typeof cf === 'function') {
+      const team = (await cf(site, 'Normal')).filter(c => c.name && !c.isFallback && notMe(c.name));
+      const tn = Array.from(new Set(team.map(c => c.name)));
+      const inTeam = (n) => n && tn.some(x => norm(x) === norm(n));
+      if (tn.length === 1) return { pick: tn[0], list: tn, why: tn[0] + ' has site ' + site + ' in the account' };
+      if (tn.length > 1) {
+        const h = (prevRaw && inTeam(prevRaw.name) && prevRaw) || (learnRaw && inTeam(learnRaw.name) && learnRaw) || null;
+        const pk = h ? tn.find(x => norm(x) === norm(h.name)) : ((typeof bf === 'function' && bf(team)) || tn[0]);
+        return { pick: pk, list: [pk, ...tn.filter(x => x !== pk)], why: h ? 'site ' + site + ' users: ' + tn.join(', ') + '; ' + h.why : 'site ' + site + ' users: ' + tn.join(', ') };
+      }
+    }
+    const previous = prevRaw && notMe(prevRaw.name) ? prevRaw : null;
+    const learned = learnRaw && notMe(learnRaw.name) ? learnRaw : null;
     let names = [], route = '';
     if (typeof cf === 'function') {
       const c = (await cf(site, group)).filter(candidate => candidate.name && !isReceptionAttention(candidate.name));
