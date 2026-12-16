@@ -1,3 +1,10 @@
+18.0.0 patch 576 - 16-Dec-2026
+1. AI Office opens faster: its files are kept on each PC. The install helper (sw.js) stores the office code, three.js and the 3D models (furniture, people) in the browser, so opening the office later does not download them again. Code with a ?v= tag is kept until a patch changes the tag; models without a tag open from the PC and are checked in the background at most once an hour. The Build layout file is never stored. index.html, version.json, Firebase and all other files work as before.
+2. On a PC, about 20 s after sign-in, people who may open the AI Office quietly download the office code one file at a time (low priority), so after a patch the office is ready before they open it. Never on a phone.
+RULE for every later patch: a changed office file (js/iba-office*.js, css/iba-office.css, models/) must get a new ?v= tag (V / layoutV in iba-office-boot.js, MODELS_V / FURNITURE_VERSION in iba-office-real.js), otherwise PCs keep the stored old copy.
+IRIS note: AI Office
+Files: sw.js, js/iba-office-boot.js, js/iba-iris-brain.js, index.html, PATCH.txt
+
 18.0.0 patch 575 - 16-Dec-2026
 1. Original PO jobs (PO Revision) close by themselves: when the PO is Active again in the PO file (progress-po), the job is set to Completed and leaves everyone's Active Task. Only when the PO really went out and came back (seen out of the file while the job was open, or filed on or after the job's date). Runs after sign-in and every 15 min. Put back in file still works.
 IRIS note: PO Pull Out

@@ -108,6 +108,39 @@
         }).catch(function (e) { console.warn('Office: could not load', e); })
           .finally(function () { openingOffice = false; });
     }
+    // 18.0.0 patch 576 (martin: "most PCs are slow, keep it on their PC so there is no need to download it"):
+    // on a PC, a little after sign-in, the office code and three.js are fetched quietly one by one; the install
+    // helper (sw.js) keeps them on this PC, so opening the office later does not wait for the download.
+    // Only for people who may open the office, only when sw.js is running, once per page, never on a phone.
+    var JSM_ADDONS = ['controls/OrbitControls.js', 'loaders/GLTFLoader.js', 'environments/RoomEnvironment.js', 'geometries/RoundedBoxGeometry.js', 'utils/BufferGeometryUtils.js', 'utils/SkeletonUtils.js',
+        'postprocessing/EffectComposer.js', 'postprocessing/RenderPass.js', 'postprocessing/GTAOPass.js', 'postprocessing/UnrealBloomPass.js', 'postprocessing/OutputPass.js'];
+    function warmList() {
+        var three = 'https://cdn.jsdelivr.net/npm/three@0.187.0/';
+        return ['js/iba-office.js?v=' + layoutV, 'js/iba-office-print.js?v=' + V, 'css/iba-office.css?v=' + V,
+            three + 'build/three.module.js', 'js/iba-office-hud.js?v=' + V, 'js/iba-office-3d.js?v=' + V, 'js/iba-office-real.js?v=' + layoutV,
+            'js/iba-office-arcade.js?v=' + V, 'js/iba-office-basement.js?v=' + V, 'js/iba-office-homebuild.js?v=' + layoutV,
+            'js/iba-office-info.js?v=' + V + '-lpo-preview'].concat(JSM_ADDONS.map(function (p) { return three + 'examples/jsm/' + p; }));
+    }
+    var warmed = false;
+    function warm() {
+        if (warmed || loading || visualsLoaded) return;
+        try { if (!navigator.serviceWorker || !navigator.serviceWorker.controller || !allowed() || mobileDevice()) return; } catch (_) { return; }
+        warmed = true;
+        var list = warmList(), i = 0;
+        (function next() {
+            if (i >= list.length || loading || visualsLoaded) return;
+            var url = list[i++];
+            fetch(url, { priority: 'low' }).then(function (r) { return r.ok ? r.arrayBuffer() : null; }).catch(function () {})
+                .then(function () { setTimeout(next, 300); });
+        })();
+    }
+    var warmTimer = setInterval(function () {
+        if (warmed) { clearInterval(warmTimer); return; }
+        if (!allowed() || mobileDevice()) return;
+        clearInterval(warmTimer);
+        setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(warm, { timeout: 10000 }); else warm(); }, 15000);
+    }, 5000);
+    window.ibaOfficeWarm = warm;
     function paint() {
         if (!allowed() && window.ibaOffice) window.ibaOffice.close();
     }
