@@ -584,7 +584,7 @@ function printForm(x) {
 
 // ---------------------------------------------------------------- styles (office colours: dark grey glass, teal, orange; no side stripes)
 const CSS = `
-#iba-hr-dim{position:fixed;inset:0;z-index:2147481500;background:none;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
+#iba-hr-dim{--iba-mg-shadow:none;position:fixed;inset:0;z-index:2147481500;background:none;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
 #iba-hr-dim[hidden]{display:none}
 #iba-hr-home [data-iba-hr-preview]{container:hr-preview / inline-size}
 @layer iba-ui{
@@ -670,7 +670,7 @@ const CSS = `
 @layer iba-ui{
   html body #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim>.iba-hr-win,
   html body #iba-hr-dim>.iba-hr-win.iba-hr-entry{
-    background:#172130!important;box-shadow:none!important;
+    background:var(--iba-mg-bg,rgba(23,33,48,.88))!important;box-shadow:none!important;
     border:1px solid rgba(160,200,228,.24)!important;border-radius:16px!important;color:#EDF4F9!important
   }
   html body #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim .iba-hr-entry :is(input,select,textarea),
@@ -831,10 +831,10 @@ body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E
 }
 .hr-deploy [data-deployment]>:not(.hr-deploy-grid){flex:none}
 .hr-deploy-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 16px}
-.hr-deploy-metrics>*,.hr-deploy-panel{background:#172130;border:1px solid #344457;border-radius:12px;color:#eaf0f7}
+.hr-deploy-metrics>*,.hr-deploy-panel{background:var(--iba-mg-card,rgba(23,33,48,.88));border:1px solid #344457;border-radius:12px;color:#eaf0f7}
 .hr-deploy-metrics>*{padding:10px 12px;text-align:left;font:inherit}
 .hr-deploy-metrics strong{display:block;font-size:24px;margin-top:4px;font-variant-numeric:tabular-nums}
-.hr-deploy-metrics button[aria-pressed=true]{background:#19373e;border-color:#63c9bd}
+.hr-deploy-metrics button[aria-pressed=true]{--iba-mg-card:rgba(25,55,62,.8);background:var(--iba-mg-card);border-color:#63c9bd}
 .hr-deploy-grid{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(0,1fr);gap:12px;align-items:stretch;flex:1;min-height:0}
 .hr-deploy-grid.hr-deploy-single{grid-template-columns:minmax(0,1fr)}
 .hr-deploy-panel{overflow:hidden;min-width:0}

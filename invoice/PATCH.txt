@@ -1,3 +1,7 @@
+18.0.0 patch 589 - 16-Dec-2026
+1. HR forms and information cards use the shared dark translucent finish. The backdrop remains clear and HR drop shadows are disabled.
+Files: index.html, css/iba-modal-glass.css, js/iba-hr.js, PATCH.txt.
+
 18.0.0 patch 588 - 16-Dec-2026
 1. HR windows use a solid surface without the shared glass shade or dim overlay. Manpower Transfers and Schedule have larger panels with clearance from the sidebar and header.
 2. The Manpower Extension picker and form are centered with a side gap.
