@@ -624,7 +624,8 @@ const CSS = `
 }
 @layer iba-ui{
   html body.iba-shell-on #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim>.iba-hr-win.wide.hr-deploy{
-    width:min(1160px,calc(100% - clamp(24px,4vw,64px)))!important;min-height:0!important
+    width:calc(100% - 4px)!important;height:calc(100% - 4px)!important;
+    min-height:0!important;max-height:none!important;box-shadow:none!important
   }
 }
 #iba-hr-home .iba-hr-win>.iba-hr-hd{flex:none}
@@ -810,8 +811,11 @@ body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E
 .iba-hr-ft .iba-hr-hint{flex:1}
 .iba-hr-err{color:#FCA5A5;-webkit-text-fill-color:#FCA5A5;font-size:13px;min-height:18px;margin-top:6px}
 .iba-hr-two{display:flex;gap:18px;align-items:flex-start}
+.iba-hr-contract-term{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:5px}
+.iba-hr-contract-term>*{min-width:0;width:100%}
 .iba-hr-list{flex:1;min-width:0}
-#iba-hr-dim .iba-hr-win.hr-deploy{width:min(calc(100% - 28px),1160px);container:hr-deploy / inline-size}
+#iba-hr-dim:has(>.hr-deploy){background:none!important;box-shadow:none!important;backdrop-filter:none!important}
+#iba-hr-dim .iba-hr-win.hr-deploy{width:100%;height:100%;max-width:none;max-height:none;box-shadow:none;container:hr-deploy / size}
 .hr-deploy [data-deployment]{min-width:0}
 .hr-deploy-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 16px}
 .hr-deploy-metrics>*,.hr-deploy-panel{background:#172130;border:1px solid #344457;border-radius:12px;color:#eaf0f7}
@@ -824,15 +828,25 @@ body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E
 .hr-deploy-panel[hidden]{display:none}
 .hr-deploy-tools{padding:10px 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .hr-deploy-tools h3{margin:0 auto 0 0}
-.hr-deploy-tools input,.hr-deploy-tools select{max-width:100%;min-width:0;padding:6px;border:1px solid #48596d;border-radius:6px;background:#101923;color:#fff}
-.hr-deploy-tools input{width:140px}
-.hr-deploy-scroll{max-height:min(400px,46vh);overflow:auto}
+.hr-deploy-controls{display:grid;grid-template-columns:minmax(0,140px) minmax(0,150px);gap:8px;max-width:100%}
+#iba-hr-dim .hr-deploy-controls :is(input,select){
+  width:100%!important;min-width:0!important;height:30px!important;min-height:0!important;margin:0!important;
+  padding:3px 8px!important;border:1px solid #48596d;border-radius:6px;
+}
+.hr-deploy-scroll{max-height:max(170px,calc(100cqh - 245px));overflow:auto}
 .hr-deploy table{width:100%;border-collapse:collapse}
 .hr-deploy :is(th,td){padding:8px 10px;text-align:left;border-bottom:1px solid #2c3a4d}
 .hr-deploy th{position:sticky;top:0;background:#213044;font-size:12px}
 .hr-deploy :is(th,td):last-child{text-align:right;font-variant-numeric:tabular-nums}
-.hr-deploy td button{background:none;border:0;padding:0;text-align:left;color:inherit;font:inherit;overflow-wrap:anywhere}
-.hr-deploy tr:has(button[aria-pressed=true]){background:#214049}
+@layer iba-ui{
+  html body #workdesk-view#workdesk-view #iba-hr-dim .hr-deploy td button,
+  html body #iba-hr-dim .hr-deploy td button{
+    background:transparent!important;border:0!important;box-shadow:none!important;
+    color:inherit!important;-webkit-text-fill-color:currentColor!important;padding:0!important;font-weight:700!important
+  }
+}
+.hr-deploy td button{text-align:left;font:inherit;overflow-wrap:anywhere}
+.hr-deploy td:last-child{font-weight:700}
 .hr-deploy-bar span,.hr-deploy-bar i{display:block;height:5px;border-radius:6px;background:#33485d}
 .hr-deploy-bar i{background:#67c9bf}
 .hr-deploy-count,.hr-deploy-roster{padding:12px;margin:0}
@@ -984,11 +998,23 @@ async function openExtension(parent) {
     finally { send.disabled = false; }
   };
 }
-function contractCompletion(start) {
+function contractCompletion(start, amount = 1, unit = 'years', holidays = new Set()) {
+  if (!start || !Number.isSafeInteger(amount) || amount < 1 || amount > 9999) return '';
   const [year, month, day] = start.split('-').map(Number);
-  const targetYear = year + 1;
-  const last = new Date(targetYear, month, 0).getDate();
-  return ymd(new Date(targetYear, month - 1, Math.min(day, last)));
+  const date = new Date(year, month - 1, day);
+  if (unit === 'days') date.setDate(date.getDate() + amount);
+  else if (unit === 'workdays') {
+    while (amount > 0) {
+      date.setDate(date.getDate() + 1);
+      if (date.getDay() !== 5 && !holidays.has(ymd(date))) amount--;
+    }
+  } else {
+    date.setDate(1);
+    date.setMonth(date.getMonth() + amount * (unit === 'years' ? 12 : 1));
+    const last = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+    date.setDate(Math.min(day, last));
+  }
+  return date.getFullYear() <= 9999 ? ymd(date) : '';
 }
 function openContractual(prefill) { return openEntry(prefill, true); }
 async function openEntry(prefill, contractual = false) {
@@ -1009,7 +1035,12 @@ async function openEntry(prefill, contractual = false) {
     <div class="iba-hr-grid g3">
       <label class="iba-hr-f">Transfer start<input data-f="start" type="date" value="${esc(p.startDay || iso(today))}"></label>
       <label class="iba-hr-f">Completion<input data-f="end" type="date" value="${esc(p.endDay || (contractual ? contractCompletion(p.startDay || iso(today)) : ""))}"></label>
-      <label class="iba-hr-f">Duration<input data-f="dur" readonly tabindex="-1"></label>
+      ${contractual ? `<div class="iba-hr-f">Duration
+        <div class="iba-hr-contract-term">
+          <input data-f="term" type="number" aria-label="Duration amount" min="1" max="9999" step="1" value="${p.endDay ? '' : 1}" ${p.endDay ? 'disabled' : ''}>
+          <select data-f="unit" aria-label="Duration unit"><option value="days">Days</option><option value="workdays">Office working days</option>
+            <option value="months">Months</option><option value="years" ${p.endDay ? '' : 'selected'}>Years</option><option value="manual" ${p.endDay ? 'selected' : ''}>By date</option></select>
+        </div></div>` : '<label class="iba-hr-f">Duration<input data-f="dur" readonly tabindex="-1"></label>'}
     </div>
     <div class="iba-hr-grid" style="align-items:end">
       <label class="iba-hr-f">Requested by<input data-f="rq" list="iba-hr-rqlist" autocomplete="off" placeholder="Pick or type a name" value="${esc(p.requestedBy || '')}"><datalist id="iba-hr-rqlist"></datalist></label>
@@ -1095,18 +1126,75 @@ async function openEntry(prefill, contractual = false) {
   });
   function paintTot() {
     const d = daysBetween(f('start').value, f('end').value);
-    f('dur').value = isFinite(d) ? (d < 0 ? 'Check dates' : d + (d === 1 ? ' day' : ' days')) : '';
+    if (!contractual) f('dur').value = isFinite(d) ? (d < 0 ? 'Check dates' : d + (d === 1 ? ' day' : ' days')) : '';
     const incoming = new Set(picked.map(e => empKey(e.code || e.name))).size;
     w.querySelector('[data-tot]').textContent = incoming + ' incoming';
     w.querySelector('[data-site-total]').textContent = manpowerTotal(readManpower(), incoming);
   }
   const readManpower = () => Object.fromEntries(MANPOWER_FIELDS.map(({ input, key }) => [key, manpowerCount(f(input).value)]));
   const pmTyped = new Set(MANPOWER_FIELDS.filter(({ key }) => p[key] != null).map(({ input }) => input));
-  let contractDateEdited = !!p.endDay;
   if (contractual) {
-    f('end').addEventListener('input', () => { contractDateEdited = true; });
-    f('start').addEventListener('change', () => {
-      if (!contractDateEdited && f('start').value) { f('end').value = contractCompletion(f('start').value); paintTot(); }
+    const term = f('term'), unit = f('unit');
+    const calendar = document.createElement('details');
+    calendar.className = 'iba-hr-f';
+    calendar.innerHTML = `<summary>Office holiday calendar</summary>
+      <p class="iba-hr-hint">Fridays are off. Thursday counts as a working day. For site shifts, use calendar days or enter the completion date.</p>
+      <label>Approved holidays (YYYY-MM-DD, one date per line)
+        <textarea rows="4" aria-label="Approved office holidays" disabled></textarea>
+      </label>
+      <button type="button" class="iba-hr-btn ghost" disabled>Save holiday dates</button>
+      <p class="iba-hr-hint" role="status"></p>`;
+    calendar.hidden = true;
+    term.closest('.iba-hr-grid').after(calendar);
+    const holidayInput = calendar.querySelector('textarea');
+    const holidaySave = calendar.querySelector('button');
+    const holidayNotice = calendar.querySelector('[role="status"]');
+    const holidayRef = hdb().ref(META + '/office_holidays');
+    let holidays = null;
+    holidayNotice.textContent = 'Loading approved holidays…';
+    holidayRef.once('value').then(snapshot => {
+      const dates = snapshot.val();
+      holidays = new Set(Array.isArray(dates) ? dates : []);
+      holidayInput.value = [...holidays].join('\n');
+      holidayInput.disabled = holidaySave.disabled = false;
+      holidayNotice.textContent = holidays.size ? holidays.size + ' approved holiday dates loaded.' : 'No approved holiday dates have been entered.';
+      updateCompletion();
+    }).catch(() => { holidayNotice.textContent = 'Could not load the holiday calendar. Use calendar days or enter the completion date.'; });
+    holidaySave.addEventListener('click', async () => {
+      const dates = [...new Set(holidayInput.value.trim().split(/\s+/).filter(Boolean))].sort();
+      if (dates.some(date => !/^\d{4}-\d{2}-\d{2}$/.test(date) || ymd(new Date(date + 'T12:00:00')) !== date)) {
+        holidayNotice.textContent = 'Enter valid dates in YYYY-MM-DD format.';
+        return;
+      }
+      holidaySave.disabled = true;
+      try {
+        await holidayRef.set(dates);
+        holidays = new Set(dates);
+        holidayNotice.textContent = 'Office holiday calendar saved.';
+        updateCompletion();
+      } catch (_) { holidayNotice.textContent = 'Could not save the holiday calendar.'; }
+      finally { holidaySave.disabled = false; }
+    });
+
+    function updateCompletion() {
+      term.disabled = unit.value === 'manual';
+      calendar.hidden = unit.value !== 'workdays';
+      if (!term.disabled) {
+        f('end').value = unit.value === 'workdays' && !holidays ? '' :
+          contractCompletion(f('start').value, Number(term.value), unit.value, holidays);
+      }
+      paintTot();
+    }
+    f('end').addEventListener('input', () => {
+      unit.value = 'manual';
+      term.disabled = true;
+      calendar.hidden = true;
+    });
+    f('start').addEventListener('input', updateCompletion);
+    term.addEventListener('input', updateCompletion);
+    unit.addEventListener('change', () => {
+      if (!term.value && unit.value !== 'manual') term.value = '1';
+      updateCompletion();
     });
   }
   ['start', 'end'].forEach((k) => f(k).addEventListener('input', paintTot));
@@ -1544,8 +1632,8 @@ async function openDeploymentReport() {
       ${metrics.map(([key, label, count]) => `<button type="button" data-deploy-group="${key}" aria-pressed="${key === 'sites'}">${label}<strong>${count}</strong></button>`).join('')}</div>
     <div class="hr-deploy-grid">
       <section class="hr-deploy-panel" data-site-panel>
-        <div class="hr-deploy-tools"><h3>Sites</h3><input type="search" placeholder="Find site" aria-label="Find site">
-          <select aria-label="Sort sites"><option value="count">Most employees</option><option value="code">Site code</option></select></div>
+        <div class="hr-deploy-tools"><h3>Sites</h3><div class="hr-deploy-controls"><input type="search" placeholder="Find site" aria-label="Find site">
+          <select aria-label="Sort sites"><option value="count">Most employees</option><option value="code">Site code</option></select></div></div>
         <div class="hr-deploy-scroll"><table><thead><tr><th>Code</th><th>Site</th><th class="hr-deploy-bar">Relative headcount</th><th>Employees</th></tr></thead><tbody></tbody></table></div>
         <p class="hr-deploy-count" aria-live="polite"></p>
       </section>

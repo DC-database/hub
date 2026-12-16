@@ -1,3 +1,8 @@
+18.0.0 patch 583 - 16-Dec-2026
+1. Manpower by Site fills the HR preview pane, removes the outside shade and site-name highlights, and puts the compact search and sort controls on the same row.
+2. Contractual deployments calculate completion from calendar days, months, years, or office working days. Office working days skip Fridays and the approved dates HR enters in the shared holiday calendar. Completion can also be entered directly.
+Files: index.html, js/iba-hr.js, PATCH.txt.
+
 18.0.0 patch 582 - 16-Dec-2026
 1. Side menu + Direct opens like + Add New Job / + New Invoice / + New Requisition: from Inventory or any other page it goes to the WorkDesk form page, + Direct lights in the menu, the title says WorkDesk > Direct, and the Direct window opens alone, centred over the dimmed page. The window moves by its title bar and starts centred each time. In the AI Office and on the phone it opens as before.
 2. Job Records, PO Revision tab: the "0 selected / Select back in file / Select all / Clear / Delete selected" bar on the tab line has solid dark buttons, readable on a light background photo (was see-through and too light).
