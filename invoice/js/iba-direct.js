@@ -354,11 +354,10 @@ function stickerHtml(e, a, css, F) {
     '<div class="m">' + esc(when) + '</div></div></div>';
 }
 // every approval on one A4 page, each on its own place (two managers: the second goes Left)
-function printSticker(e) {
-  const F = window.ibaEsnFlow;
+// one A4 page per entry: every approval's sticker in its place
+function stickerPage(e, F) {
   const list = approvalsOf(e).filter((a) => a.esn);
-  if (!list.length) { toast('No ESN to print yet.'); return; }
-  if (!F || !F.printStickers) { toast('The ESN printer is not loaded. Please refresh.'); return; }
+  if (!list.length) return '';
   const used = new Set(), spare = ['M', 'L', 'RM', 'RT'];
   const parts = list.map((a) => {
     let pl = PLACE_CSS[a.place] ? a.place : 'M';
@@ -366,8 +365,18 @@ function printSticker(e) {
     used.add(pl);
     return stickerHtml(e, a, PLACE_CSS[pl], F);
   });
-  F.printStickers(null, '<div class="page">' + parts.join('') + '</div>');
+  return '<div class="page">' + parts.join('') + '</div>';
 }
+function printSticker(e) { printMany([e]); }
+// p585 (martin): Print all ESN = one print job, one page per entry, in the list order (page 1 = first row)
+function printMany(list) {
+  const F = window.ibaEsnFlow;
+  const pages = (list || []).filter(Boolean).map((e) => stickerPage(e, F)).filter(Boolean);
+  if (!pages.length) { toast('No ESN to print yet.'); return; }
+  if (!F || !F.printStickers) { toast('The ESN printer is not loaded. Please refresh.'); return; }
+  F.printStickers(null, pages.join(''));
+}
+const hasEsn = (e) => approvalsOf(e).some((a) => a.esn);
 
 // ---------------------------------------------------------------- styles
 const CSS = `
@@ -416,6 +425,8 @@ html body:not(#iba-no1):not(#iba-no2) #active-task-filters > button.iba-dir-tab 
 .iba-dir-two{display:flex;gap:18px;align-items:flex-start}
 .iba-dir-list{flex:1.45;min-width:0}
 .iba-dir-side{flex:1;min-width:0;background:rgba(20,32,42,.7);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:16px;position:sticky;top:0}
+.iba-dir-ord{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:999px;background:rgba(63,184,200,.2);color:#7FE3D6;-webkit-text-fill-color:#7FE3D6;font-size:12px;font-weight:800}
+.iba-dir-ordlist{margin:0;padding-left:22px;font-size:13px;line-height:1.7;color:#EAF4F7;-webkit-text-fill-color:#EAF4F7}
 .iba-dir-bar{display:flex;align-items:center;gap:10px;background:#1A2C39;border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:6px 6px 6px 10px;margin-bottom:8px;font-size:13px;color:#cfe3ea;-webkit-text-fill-color:#cfe3ea}
 .iba-dir-bar .iba-dir-btn{margin-left:auto;height:36px}
 .iba-dir-row{display:grid;grid-template-columns:30px 64px minmax(0,1.6fr) minmax(0,1fr) 104px 80px 96px;gap:8px;align-items:center;padding:9px 10px;border-radius:12px;background:#1F3342;border:1px solid rgba(255,255,255,.08);margin-bottom:6px;cursor:pointer;font-size:13px}
@@ -597,14 +608,25 @@ function statusTag(e) {
   if (e.status === 'Rejected') return '<span class="iba-dir-tag r">Rejected</span>';
   return '<span class="iba-dir-tag">For Approval</span>'; // martin 14-Dec: no Normal / Urgent for Direct
 }
+function printList() { return ui.back.filter(hasEsn); }
+function printOrder(e) { const i = printList().indexOf(e); return i < 0 ? 0 : i + 1; }
 function rowHtml(e, tickable) {
   const k = esc(e.key);
   return `<div class="iba-dir-row${ui.sel === e.key ? ' sel' : ''}" data-open="${k}">
-    ${tickable ? `<button type="button" class="iba-dir-tick" data-tick="${k}" aria-pressed="${ui.ticks.has(e.key)}" aria-label="Tick"></button>` : '<span></span>'}
+    ${tickable ? `<button type="button" class="iba-dir-tick" data-tick="${k}" aria-pressed="${ui.ticks.has(e.key)}" aria-label="Tick"></button>` : (printOrder(e) ? `<span class="iba-dir-ord" title="Page ${printOrder(e)} in Print all ESN">${printOrder(e)}</span>` : '<span></span>')}
     <b>${esc(e.po)}</b><span class="c">${esc(e.vendor || '—')}</span><span class="c">${esc(e.invNo || '—')}</span>
     <span class="r">${esc(money(e.amount))}</span><span class="m">${esc(day(e.status === 'For Approval' ? e.enteredAt : e.decidedAt))}</span>${statusTag(e)}</div>`;
 }
 function sideHtml() {
+  if (ui.sel === '__printall') {
+    const pl = printList();
+    if (pl.length) return `<div style="display:flex;gap:8px;align-items:center"><span class="iba-dir-pill">Print all ESN</span></div>
+    <h2 style="margin-top:8px">${pl.length} pages, one print</h2>
+    <div class="iba-dir-hint" style="font-size:13px;margin:8px 0 10px;line-height:1.5">Put the invoice papers in the printer in <b>this order</b>. Page 1 prints on the first paper, so the first paper must be <b>PO ${esc(pl[0].po)}</b>. Check the order before you print.</div>
+    <ol class="iba-dir-ordlist">${pl.map((e) => `<li><b>PO ${esc(e.po)}</b> · ${esc(e.invNo || '—')} · ${esc(e.vendor || '')}</li>`).join('')}</ol>
+    <div class="iba-dir-acts" style="margin-top:12px"><button type="button" class="iba-dir-btn ghost" data-printcancel>Cancel</button><button type="button" class="iba-dir-btn ok" data-printgo>Print ${pl.length} pages</button></div>`;
+    ui.sel = null;
+  }
   const all = ui.wait.concat(ui.back);
   const e = all.find((x) => x.key === ui.sel) || all[0];
   if (!e) return '<div class="iba-dir-empty">Nothing here. Direct entries sent to you, and your own entries after a decision, show up here.</div>';
@@ -636,7 +658,8 @@ function listHtml() {
   h += `<h3>Waiting for your approval (${ui.wait.length})</h3>`;
   h += ui.wait.length ? `<div class="iba-dir-bar"><button type="button" class="iba-dir-tick" data-all aria-pressed="${n > 0 && n === ui.wait.length}" aria-label="Tick all"></button>Tick rows to approve together<button type="button" class="iba-dir-btn ok" data-many${n ? '' : ' disabled'}>Approve${n ? ' ' + n + ' · ' + money(tot) : ' ticked'}</button></div>` + hd + ui.wait.map((e) => rowHtml(e, true)).join('')
     : '<div class="iba-dir-empty">Nothing is waiting for you.</div>';
-  if (ui.back.length) h += `<h3>Back to you (${ui.back.length})</h3>` + hd + ui.back.map((e) => rowHtml(e, false)).join('');
+  const pl = printList();
+  if (ui.back.length) h += `<h3>Back to you (${ui.back.length})</h3>` + (pl.length > 1 ? `<div class="iba-dir-bar">Numbers = page order<button type="button" class="iba-dir-btn ok" data-printall>Print all ESN (${pl.length})</button></div>` : '') + hd + ui.back.map((e) => rowHtml(e, false)).join('');
   return h;
 }
 function paintList() {
@@ -684,6 +707,9 @@ async function onListClick(ev) {
   if (d.open) { ui.sel = d.open; return paintList(); }
   if (d.pdf) { const e = find(d.pdf); if (e) window.open(pdfUrl(e.pdfName), '_blank', 'noopener'); return; }
   if (d.print) { return printSticker(find(d.print)); }
+  if (d.printall !== undefined) { ui.sel = '__printall'; return paintList(); }
+  if (d.printcancel !== undefined) { ui.sel = null; return paintList(); }
+  if (d.printgo !== undefined) { printMany(printList()); return; }
   if (d.next) {
     const e = find(d.next), to = String((w.querySelector('[data-next-to]') || {}).value || '');
     if (!e) return;
@@ -965,6 +991,6 @@ function boot() {
   console.info('%cIBA Direct approval ' + VERSION + ' loaded', 'color:#138A97;font-weight:700');
 }
 
-window.ibaDirect = { VERSION, count: () => counts.n, CFG, MAX_APPROVALS, approvalsOf, sendNext, ready, canEnter, canApprove, loadRecords, searchPo, statusLine, loadQueue, loadReturned, create, decide, markDone, remove, pdfUrl, printSticker, openEntry, openList, refreshCount, money, day, loadMine, showRecords: showRec };
+window.ibaDirect = { VERSION, count: () => counts.n, printMany, CFG, MAX_APPROVALS, approvalsOf, sendNext, ready, canEnter, canApprove, loadRecords, searchPo, statusLine, loadQueue, loadReturned, create, decide, markDone, remove, pdfUrl, printSticker, openEntry, openList, refreshCount, money, day, loadMine, showRecords: showRec };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();
 })();

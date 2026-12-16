@@ -1,3 +1,8 @@
+18.0.0 patch 585 - 16-Dec-2026
+1. Direct approvals window, "Back to you": Print all ESN (N) prints every approved entry in one print job, one A4 page per entry, in the list order. The rows show their page number (1, 2, 3...). Before printing, the side panel lists the order and tells the user to put the invoice papers in the printer in the same order (page 1 = the first paper = the first PO). Single Print ESN per entry stays.
+IRIS note: Direct Approval
+Files: js/iba-direct.js, js/iba-iris-brain.js, index.html, PATCH.txt
+
 18.0.0 patch 584 - 16-Dec-2026
 1. Esc closes Add New Job / New Invoice / New Requisition, the same as the Direct window. If a list inside the form is open (vendor suggestions, a dropdown) or the invoice type pop-up is showing, the first Esc closes that and the next Esc closes the form.
 2. Direct Approval access split in two Page access ticks (WorkDesk): "Direct Approval: make entries" (the + Direct form, entries that come back to you, Job Records tab with your own entries; the old tick) and "Direct Approval: approve" (Direct task tab with entries waiting for your signature, Job Records Direct tab with the entries sent to you; no + Direct form). Making entries never gives approving: only the person an entry is sent to can approve it. Send to stays the COO + managers / directors by position. No Page access rule = as before (approve = COO / managers / directors by position).
