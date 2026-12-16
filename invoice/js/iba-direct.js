@@ -242,7 +242,7 @@ async function decide(entry, action, opts) {
   }
   const back = cur.enteredBy || me;
   const dec = { by: me, at: ts(), note };
-  if (esn) { dec.esn = esn; dec.place = await stickerPlace(cur.attention); }
+  if (esn) { dec.esn = esn; dec.place = await stickerPlace(cur.attention, had.length + 1); }
   const r = await ref.transaction((x) => {
     if (x === null) return null; // p564: first run has an empty local copy; null makes Firebase retry with the real record
     if (!x || x.status !== 'For Approval') return; // someone else was faster
@@ -251,6 +251,7 @@ async function decide(entry, action, opts) {
     if (esn) {
       const ap = x.approvals || {}, slot = Object.keys(ap).length + 1;
       if (slot > MAX_APPROVALS) return;
+      dec.place = ORDER_PLACE[slot - 1] || 'RT'; // p586: place follows signing order
       ap[slot] = { by: dec.by, at: dec.at, esn, place: dec.place };
       x.approvals = ap;
       if (!x.esn) x.esn = esn; // the first ESN (write-once in the rules); all ESNs are in approvals
@@ -271,10 +272,12 @@ async function decide(entry, action, opts) {
   return Object.assign({ key: entry.key }, r.snapshot.val());
 }
 
-// Where the ESN sticker goes on the page (martin 14-Dec, as on invoices): a manager = Middle,
-// the COO = always Right bottom; when the COO is away, the stand-in's signature goes just above it (Right middle).
+// Where the ESN sticker goes on the page (p586, martin 16-Dec): by signing order, not by job title.
+// 1st ESN = Middle, 2nd = Right bottom, 3rd = just above Right bottom (Right middle).
+const ORDER_PLACE = ['M', 'RB', 'RM'];
 const PLACE_CSS = { L: 'left:10mm;bottom:20mm;', M: 'left:50%;bottom:20mm;transform:translateX(-50%);', RB: 'right:10mm;bottom:20mm;', RM: 'right:10mm;bottom:39mm;', RT: 'right:10mm;bottom:58mm;' };
-async function stickerPlace(sentTo) {
+async function stickerPlace(sentTo, slot) {
+  if (slot) return ORDER_PLACE[slot - 1] || 'RT';
   const u = user() || {};
   if (COO_RX.test(String(u.Position || ''))) return 'RB';
   let data = null;
@@ -353,18 +356,12 @@ function stickerHtml(e, a, css, F) {
     '<div class="esn"' + (long ? ' style="font-size:' + Math.max(5, 6.7 * 19 / String(a.esn).length).toFixed(2) + 'pt"' : '') + '>' + esc(a.esn) + '</div>' +
     '<div class="m">' + esc(when) + '</div></div></div>';
 }
-// every approval on one A4 page, each on its own place (two managers: the second goes Left)
-// one A4 page per entry: every approval's sticker in its place
+// one A4 page per entry: every approval's sticker in its place.
+// p586: place = signing order (1st Middle, 2nd Right bottom, 3rd above it), also for older entries.
 function stickerPage(e, F) {
   const list = approvalsOf(e).filter((a) => a.esn);
   if (!list.length) return '';
-  const used = new Set(), spare = ['M', 'L', 'RM', 'RT'];
-  const parts = list.map((a) => {
-    let pl = PLACE_CSS[a.place] ? a.place : 'M';
-    if (used.has(pl)) pl = spare.find((x) => !used.has(x)) || pl;
-    used.add(pl);
-    return stickerHtml(e, a, PLACE_CSS[pl], F);
-  });
+  const parts = list.map((a, i) => stickerHtml(e, a, PLACE_CSS[ORDER_PLACE[i] || 'RT'], F));
   return '<div class="page">' + parts.join('') + '</div>';
 }
 function printSticker(e) { printMany([e]); }
