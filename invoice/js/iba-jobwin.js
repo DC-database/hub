@@ -41,4 +41,20 @@
         drag.el.style.setProperty('--jm-x', x + 'px'); drag.el.style.setProperty('--jm-y', y + 'px');
     });
     document.addEventListener('mouseup', () => { drag = null; });
+    // 18.0.0 patch 584 (martin): Esc closes Add New Job / New Invoice / New Requisition, like the Direct window.
+    // An open list inside it (vendor suggestions, a dropdown) or a pop-up on top closes first; the next Esc closes the form.
+    let listOpen = false;
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        listOpen = !!document.querySelector('.vendor-suggest-portal:not(.hidden), #standard-job-modal .choices.is-open, #iba-ni-type');
+    }, true);
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || e.defaultPrevented || listOpen) return;
+        const el = m(); if (!el || el.classList.contains('hidden')) return;
+        const t = e.target;
+        if (t && t !== document.body && t !== document.documentElement && !el.contains(t)) return; // a pop-up of its own had the key
+        if (document.querySelector('#history-modal:not(.hidden), #iba-dir-dim:not([hidden]), #iba-hr-dim:not([hidden])')) return;
+        e.preventDefault();
+        if (typeof window.closeStandardJobModal === 'function') window.closeStandardJobModal(); else el.classList.add('hidden');
+    });
 })();

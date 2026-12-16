@@ -73,6 +73,21 @@ function canEnter() {
   try { const pa = window.ibaPageAccess && window.ibaPageAccess.can ? window.ibaPageAccess.can('wd-direct') : null; if (pa === true || pa === false) return pa; } catch (_) {}
   return !ENTRY_FIRST_NAMES.length || ENTRY_FIRST_NAMES.includes(n.split(' ')[0]);
 }
+// p584 (martin): approvers are a separate Page access tick "Direct Approval: approve" (page id wd-direct-appr):
+// the Direct task tab for entries waiting for them + Job Records > Direct Approval with the entries sent to them.
+// No + Direct form. No Page access rule = as before (COO and managers / directors by position).
+function isApproverPos(pos) {
+  pos = String(pos || '');
+  return /\b(coo|chief operating officer|chief operations officer)\b/i.test(pos) || (/manager|director/i.test(pos) && !/managing director|\bceo\b|chief executive/i.test(pos));
+}
+function canApprove() {
+  const n = norm(myName());
+  if (!n) return false;
+  if (n === norm(superName())) return true;
+  try { const pa = window.ibaPageAccess && window.ibaPageAccess.can ? window.ibaPageAccess.can('wd-direct-appr') : null; if (pa === true || pa === false) return pa; } catch (_) {}
+  const u = user(); return isApproverPos(u && u.Position);
+}
+function canRecords() { return canEnter() || canApprove(); }
 function onPhone() { return document.body.classList.contains('iba-phx') || window.matchMedia('(max-width: 760px)').matches; }
 function toast(msg) {
   let t = $('iba-dir-toast');
@@ -128,6 +143,18 @@ async function loadMine() {
   if (!n || !ready()) return [];
   const s = await ddb().ref(ROOT).orderByChild('enteredBy').equalTo(n).once('value');
   return listOf(s).sort((a, b) => num(b.enteredAt) - num(a.enteredAt));
+}
+// p584: Job Records for an approver = waiting for me + the ones I decided last (decidedFrom) + my own entries if I make them
+async function loadRecords() {
+  const n = myName();
+  if (!n || !ready()) return [];
+  const all = new Map(), add = (l) => (l || []).forEach((x) => { if (x && x.key && !all.has(x.key)) all.set(x.key, x); });
+  if (canEnter()) add(await loadMine());
+  if (canApprove()) {
+    try { add(await loadQueue()); } catch (_) {}
+    for (const nm of myNames()) { try { add(listOf(await ddb().ref(ROOT).orderByChild('decidedFrom').equalTo(nm).once('value'))); } catch (e) { console.warn('[direct] decidedFrom', e); } }
+  }
+  return [...all.values()].sort((a, b) => num(b.enteredAt) - num(a.enteredAt));
 }
 // came back to me after a decision
 async function loadReturned() {
@@ -464,8 +491,9 @@ async function approverChoices() {
     if (norm(u.Status) === 'disabled' || norm(u.Status) === 'inactive') return;
     const pos = String(u.Position || '');
     // martin 14-Dec: the COO and all managers (MEP, Finance Manager, Project Director...); not the Managing Director / CEO
-    const coo = COO_RX.test(pos), mgr = (/manager|director/i.test(pos)) && !/managing director|\bceo\b|chief executive/i.test(pos);
-    if (!coo && !mgr) return;
+    // p584 (martin): Send to stays COO + managers / directors by position (the approve tick only opens the task tab + records)
+    const coo = COO_RX.test(pos);
+    if (!isApproverPos(pos)) return;
     const n = String(u.Name).trim();
     if (seen.has(n)) return; seen.add(n);
     out.push({ name: n, pos: pos.trim(), coo });
@@ -721,7 +749,7 @@ function paintTab() {
   let b = bar.querySelector('.iba-dir-tab');
   // p578: the Direct task tab is for people with Direct access (Page access). A COO / manager who has an entry
   // waiting for his signature still sees it, so approvals never get stuck.
-  if (!counts.n || !(canEnter() || counts.w)) { if (b) b.remove(); return; }
+  if (!counts.n || !(canEnter() || canApprove() || counts.w)) { if (b) b.remove(); return; }
   if (!b) {
     b = document.createElement('button'); b.type = 'button'; b.className = 'iba-dir-tab blink-tab';
     b.addEventListener('click', (e) => { e.preventDefault(); e.stopImmediatePropagation(); openList(); }, true);
@@ -865,7 +893,7 @@ async function showRec(on) {
   paintRecRows();
   if (!REC.list && !REC.busy) {
     REC.busy = true;
-    try { REC.list = await loadMine(); } catch (err) { REC.list = []; toast('Could not load Direct entries: ' + (err && err.message || err)); }
+    try { REC.list = await loadRecords(); } catch (err) { REC.list = []; toast('Could not load Direct entries: ' + (err && err.message || err)); }
     REC.busy = false;
   }
   paintRecRows();
@@ -874,7 +902,7 @@ function paintRecTab() {
   const tabs = $('report-tabs');
   if (!tabs) return;
   const have = tabs.querySelector('.iba-dir-rectab');
-  if (!canEnter() || document.body.classList.contains('inventory-mode')) { if (have) have.remove(); if (REC.on) showRec(false); return; }
+  if (!canRecords() || document.body.classList.contains('inventory-mode')) { if (have) have.remove(); if (REC.on) showRec(false); return; }
   if (!have) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'iba-dir-rectab'; b.textContent = 'Direct Approval';
     tabs.appendChild(b);
@@ -937,6 +965,6 @@ function boot() {
   console.info('%cIBA Direct approval ' + VERSION + ' loaded', 'color:#138A97;font-weight:700');
 }
 
-window.ibaDirect = { VERSION, count: () => counts.n, CFG, MAX_APPROVALS, approvalsOf, sendNext, ready, canEnter, searchPo, statusLine, loadQueue, loadReturned, create, decide, markDone, remove, pdfUrl, printSticker, openEntry, openList, refreshCount, money, day, loadMine, showRecords: showRec };
+window.ibaDirect = { VERSION, count: () => counts.n, CFG, MAX_APPROVALS, approvalsOf, sendNext, ready, canEnter, canApprove, loadRecords, searchPo, statusLine, loadQueue, loadReturned, create, decide, markDone, remove, pdfUrl, printSticker, openEntry, openList, refreshCount, money, day, loadMine, showRecords: showRec };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();
 })();

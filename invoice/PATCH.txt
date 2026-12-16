@@ -1,3 +1,9 @@
+18.0.0 patch 584 - 16-Dec-2026
+1. Esc closes Add New Job / New Invoice / New Requisition, the same as the Direct window. If a list inside the form is open (vendor suggestions, a dropdown) or the invoice type pop-up is showing, the first Esc closes that and the next Esc closes the form.
+2. Direct Approval access split in two Page access ticks (WorkDesk): "Direct Approval: make entries" (the + Direct form, entries that come back to you, Job Records tab with your own entries; the old tick) and "Direct Approval: approve" (Direct task tab with entries waiting for your signature, Job Records Direct tab with the entries sent to you; no + Direct form). Making entries never gives approving: only the person an entry is sent to can approve it. Send to stays the COO + managers / directors by position. No Page access rule = as before (approve = COO / managers / directors by position).
+IRIS note: Invoice flow, Direct Approval
+Files: js/iba-jobwin.js, js/iba-direct.js, js/iba-page-access.js, js/iba-iris-brain.js, index.html, PATCH.txt
+
 18.0.0 patch 583 - 16-Dec-2026
 1. Manpower by Site fills the HR preview pane, removes the outside shade and site-name highlights, and puts the compact search and sort controls on the same row.
 2. Contractual deployments calculate completion from calendar days, months, years, or office working days. Office working days skip Fridays and the approved dates HR enters in the shared holiday calendar. Completion can also be entered directly.
