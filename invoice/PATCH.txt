@@ -1,3 +1,9 @@
+18.0.0 patch 588 - 16-Dec-2026
+1. HR windows use a solid surface without the shared glass shade or dim overlay. Manpower Transfers and Schedule have larger panels with clearance from the sidebar and header.
+2. The Manpower Extension picker and form are centered with a side gap.
+3. Manpower Schedule has a Site dropdown that stays selected when changing months.
+Files: index.html, js/iba-hr.js, css/iba-modal-glass.css, PATCH.txt.
+
 18.0.0 patch 587 - 16-Dec-2026
 1. Manpower by Site adds a gap next to the sidebar and removes the shaded outer card.
 2. Headcounts and the site table stay visible while the employee list scrolls. Sites are paged to fit the report.

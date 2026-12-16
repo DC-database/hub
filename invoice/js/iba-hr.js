@@ -584,7 +584,7 @@ function printForm(x) {
 
 // ---------------------------------------------------------------- styles (office colours: dark grey glass, teal, orange; no side stripes)
 const CSS = `
-#iba-hr-dim{position:fixed;inset:0;z-index:2147481500;background:rgba(4,10,16,.55);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
+#iba-hr-dim{position:fixed;inset:0;z-index:2147481500;background:none;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
 #iba-hr-dim[hidden]{display:none}
 #iba-hr-home [data-iba-hr-preview]{container:hr-preview / inline-size}
 @layer iba-ui{
@@ -618,9 +618,9 @@ const CSS = `
     max-height:calc(100% - 24px)!important;overflow:auto!important
   }
   html body.iba-shell-on #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim>.iba-hr-win.wide{
-    width:min(1360px,calc(100% - clamp(32px,5vw,80px)))!important;height:auto!important;
-    min-height:min(440px,calc(100% - 48px))!important;
-    max-height:min(760px,calc(100% - 48px))!important;overflow:hidden!important
+    width:min(1700px,calc(100% - clamp(28px,3vw,56px)))!important;height:auto!important;
+    min-height:min(550px,calc(100% - 32px))!important;
+    max-height:min(950px,calc(100% - 32px))!important;overflow:hidden!important
   }
 }
 @layer iba-ui{
@@ -629,6 +629,15 @@ const CSS = `
     min-height:0!important;max-height:none!important;margin-inline:auto!important;
     background:none!important;border:0!important;box-shadow:none!important;
     filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important
+  }
+}
+@layer iba-ui{
+  html body.iba-shell-on #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim>.iba-hr-win.hr-extension{
+    width:min(760px,calc(100% - 28px))!important;height:auto!important;
+    max-height:calc(100% - 20px)!important;overflow:auto!important
+  }
+  html body.iba-shell-on #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim>.iba-hr-entry.hr-extension{
+    width:min(1200px,calc(100% - 28px))!important
   }
 }
 #iba-hr-home .iba-hr-win>.iba-hr-hd{flex:none}
@@ -661,7 +670,7 @@ const CSS = `
 @layer iba-ui{
   html body #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim>.iba-hr-win,
   html body #iba-hr-dim>.iba-hr-win.iba-hr-entry{
-    background:linear-gradient(160deg,rgba(20,44,68,.9),rgba(8,18,30,.94))!important;
+    background:#172130!important;box-shadow:none!important;
     border:1px solid rgba(160,200,228,.24)!important;border-radius:16px!important;color:#EDF4F9!important
   }
   html body #workdesk-view#workdesk-view #iba-hr-home #iba-hr-dim .iba-hr-entry :is(input,select,textarea),
@@ -704,7 +713,7 @@ body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E
   #iba-hr-home .iba-hr-win.wide :is(.iba-hr-list,.iba-hr-side){flex:none;width:100%;overflow:visible}
 }
 #iba-hr-dim *{box-sizing:border-box}
-.iba-hr-win{width:min(760px,100%);max-height:calc(100vh - 40px);overflow:auto;background:rgba(32,38,44,.97);border:1px solid rgba(255,255,255,.12);border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.45);padding:20px 22px;color:#E9EEF1;font:14px/1.45 Inter,"Segoe UI",Arial,sans-serif;animation:ibaHrIn .2s ease-out}
+.iba-hr-win{width:min(760px,100%);max-height:calc(100vh - 40px);overflow:auto;background:#172130;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:20px 22px;color:#E9EEF1;font:14px/1.45 Inter,"Segoe UI",Arial,sans-serif;animation:ibaHrIn .2s ease-out}
 .iba-hr-win.wide{width:min(1180px,100%);height:min(720px,calc(100vh - 40px));display:flex;flex-direction:column;overflow:hidden}
 @media (min-width:769px){body.iba-office-on .iba-hr-win.wide{width:90vw;height:90vh;max-width:90vw;max-height:90vh}} /* p542/p544 (martin): in the AI Office requests + schedule use 90% of the screen; main system keeps its size */
 .iba-hr-win.wide>.iba-hr-two{flex:1;min-height:0;align-items:stretch;margin-top:14px}
@@ -741,9 +750,8 @@ body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E
 .iba-hr-schfoot .pl.act{background:#3FB8C8;color:#06262b;-webkit-text-fill-color:#06262b}.iba-hr-schfoot .pl.done{background:#6B7780;color:#E9EEF1;-webkit-text-fill-color:#E9EEF1}
 .iba-hr-gantt .ghost{grid-row:1;height:26px;margin:0 1px;border:1.5px dashed rgba(233,238,241,.45);border-radius:7px;pointer-events:auto}
 .iba-hr-gantt .days>.tl{grid-row:1;justify-self:center;align-self:stretch;width:2px;margin:-6px 0;background:#E0645A;pointer-events:none;z-index:1}
-.iba-hr-sites{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
-.iba-hr-sites button{font:600 12px Inter,"Segoe UI",sans-serif;padding:6px 12px;border-radius:18px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#E9EEF1;-webkit-text-fill-color:#E9EEF1;cursor:pointer}
-.iba-hr-sites button[aria-pressed=true]{background:rgba(63,184,200,.2);border-color:#3FB8C8;color:#9fe6ef;-webkit-text-fill-color:#9fe6ef}
+#iba-hr-dim .iba-hr-sites{display:flex;align-items:center;gap:8px;margin-left:auto}
+#iba-hr-dim .iba-hr-sites select{width:min(240px,55vw)!important;min-width:0;min-height:30px;margin:0}
 .iba-hr-schfoot{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
 .iba-hr-schfoot>div{border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 14px;min-width:0}
 .iba-hr-schfoot h4{margin:0 0 10px;font-size:14px;color:#3FB8C8;-webkit-text-fill-color:#3FB8C8}
@@ -817,7 +825,6 @@ body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E
 .iba-hr-contract-term{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:5px}
 .iba-hr-contract-term>*{min-width:0;width:100%}
 .iba-hr-list{flex:1;min-width:0}
-#iba-hr-dim:has(>.hr-deploy){background:none!important;box-shadow:none!important;backdrop-filter:none!important}
 #iba-hr-dim .iba-hr-win.hr-deploy{width:100%;height:100%;max-width:none;max-height:none;background:none;border:0;box-shadow:none;container:hr-deploy / inline-size}
 #iba-hr-dim .hr-deploy.wide [data-deployment]{
   display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden
@@ -971,7 +978,7 @@ function extensionEmployees(request) {
 async function openExtension(parent) {
   if (!canEnter()) return;
   if (!parent) {
-    const picker = openWin('<div class="iba-hr-hd"><h2>Manpower Extension Request</h2><button type="button" class="iba-hr-x" aria-label="Close">×</button></div><div data-ext-list>Loading active transfers…</div>');
+    const picker = openWin('<div class="iba-hr-hd"><h2>Manpower Extension Request</h2><button type="button" class="iba-hr-x" aria-label="Close">×</button></div><div data-ext-list>Loading active transfers…</div>', false, 'hr-extension');
     const target = picker.querySelector('[data-ext-list]');
     const list = await loadAll();
     if (!picker.isConnected) return;
@@ -1000,7 +1007,7 @@ async function openExtension(parent) {
     <section class="iba-hr-entry-approvals"><h3>Present manpower</h3>
     ${MANPOWER_FIELDS.map(({ input, key, label }) => `<label class="iba-hr-f">${label}<input data-ext-manpower="${input}" type="number" min="0" value="${manpowerCount(parent[key])}"></label>`).join('')}
     <h3>Signers</h3>${STEPS.filter(step => parent.signers?.[step.k]).map(step => `<p class="iba-hr-hint">${esc(step.label)} · ${esc(parent.signers[step.k])}</p>`).join('')}</section></div>
-    <div class="iba-hr-err" data-ext-error></div><div class="iba-hr-ft"><button type="button" class="iba-hr-btn ok" data-ext-send>Send for approval</button></div>`, false, 'iba-hr-entry');
+    <div class="iba-hr-err" data-ext-error></div><div class="iba-hr-ft"><button type="button" class="iba-hr-btn ok" data-ext-send>Send for approval</button></div>`, false, 'iba-hr-entry hr-extension');
   const send = w.querySelector('[data-ext-send]');
   const value = key => w.querySelector('[data-ext-' + key + ']').value.trim();
   send.onclick = async () => {
@@ -1413,9 +1420,12 @@ function schedHtml() {
   const n = new Date(Y, M, 0).getDate(), first = ui.month + '-01', last = ui.month + '-' + String(n).padStart(2, '0');
   const prev = ymd(new Date(Y, M - 2, 1)).slice(0, 7), next = ymd(new Date(Y, M, 1)).slice(0, 7);
   const inMonth = (a, b) => a <= last && b >= first;
-  const allRows = schedRows().filter((r) => inMonth(r.a, r.b) || (r.oa && r.ob && inMonth(r.oa, r.ob)));
-  const sites = [...new Set(allRows.map((r) => r.site).filter(Boolean))].sort();
-  if (ui.site && !sites.includes(ui.site)) ui.site = '';
+  const schedule = schedRows();
+  const allRows = schedule.filter((r) => inMonth(r.a, r.b) || (r.oa && r.ob && inMonth(r.oa, r.ob)));
+  const siteNames = new Map();
+  schedule.forEach(row => { if (row.site && (!siteNames.has(row.site) || row.siteName)) siteNames.set(row.site, row.siteName); });
+  if (ui.site && !siteNames.has(ui.site)) siteNames.set(ui.site, '');
+  const siteCodes = [...siteNames.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   const rows = ui.site ? allRows.filter((r) => r.site === ui.site) : allRows;
   const by = new Map();
   rows.forEach((r) => { const k = norm(r.code || r.name); if (!by.has(k)) by.set(k, []); by.get(k).push(r); });
@@ -1446,11 +1456,15 @@ function schedHtml() {
     .map(([k, t]) => `<div><span class="pl ${k}">${label[k]}</span>${t}</div>`).join('') + '<div><span class="pl ghost">Dashed</span>the first dates before a change</div><div><span class="pl today">Red line</span>today</div>';
   return `<div class="iba-hr-schtop"><button type="button" class="iba-hr-btn" data-mon="${prev}" aria-label="Previous month">‹</button><b>${MON[M - 1]} ${Y}</b><button type="button" class="iba-hr-btn" data-mon="${next}" aria-label="Next month">›</button>
       ${todayCol ? '' : `<button type="button" class="iba-hr-btn" data-mon="${todayS.slice(0, 7)}">This month</button>`}
-      <span class="iba-hr-sites">${sites.length > 1 ? [''].concat(sites).map((c) => `<button type="button" data-site="${esc(c)}" aria-pressed="${ui.site === c}">${c ? 'Site ' + esc(c) : 'All sites'}</button>`).join('') : ''}</span></div>
+      <label class="iba-hr-sites">Site <select data-sched-site><option value="">All sites</option>
+        ${siteCodes.map(code => {
+          const name = siteNames.get(code);
+          return `<option value="${esc(code)}"${ui.site === code ? ' selected' : ''}>${esc(name && name !== code ? code + ' · ' + name : code)}</option>`;
+        }).join('')}</select></label></div>
     ${people.length ? `<div class="iba-hr-gantt" style="--n:${n}">
       <div class="who hd">Employee</div><div class="days hd" style="grid-template-columns:repeat(${n},minmax(26px,1fr))">${head}${todayCol ? `<i class="today" style="grid-column:${todayCol}"></i>` : ''}</div>
       ${body}</div>`
-      : `<div class="iba-hr-blank"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i><b>No one is scheduled in ${MON[M - 1]} ${Y}</b><p>Transfers show here as bars from start to completion, one line per employee. Use ‹ › for other months.</p></div>`}
+      : `<div class="iba-hr-blank"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i><b>No one is scheduled${ui.site ? " at site " + esc(ui.site) : ""} in ${MON[M - 1]} ${Y}</b><p>Transfers show here as bars from start to completion, one line per employee. Use ‹ › for other months.</p></div>`}
     <div class="iba-hr-schfoot"><div><h4>Changes</h4>${chgHtml}</div><div><h4>Status colours</h4><div class="lgd">${legend}</div></div></div>`;
 }
 function paintList() {
@@ -1480,6 +1494,12 @@ async function openSchedule() {
   const w = openWin(`<div class="iba-hr-hd"><h2>Manpower schedule</h2><span class="iba-hr-pill">HR</span><button type="button" class="iba-hr-x" style="margin-left:auto" aria-label="Close">×</button></div>
     <div class="iba-hr-sch" data-schview></div>`, true);
   w.addEventListener('click', onListClick);
+  w.addEventListener('change', event => {
+    if (!event.target.matches('[data-sched-site]')) return;
+    ui.site = event.target.value;
+    paintList();
+    w.querySelector('[data-sched-site]')?.focus();
+  });
   await reloadList();
 }
 async function openList() {
@@ -1505,7 +1525,6 @@ async function onListClick(ev) {
     return paintList();
   }
   if (d.mon) { ui.month = d.mon; return paintList(); }
-  if (d.site !== undefined) { ui.site = d.site; return paintList(); }
   if (d.chg || d.endearly) { ui.chg = { key: ui.sel, k: d.chg || d.endearly, end: !!d.endearly }; return paintList(); }
   if (d.chgx !== undefined) { ui.chg = null; return paintList(); }
   if (d.chgok) {
