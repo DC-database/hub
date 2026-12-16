@@ -27,7 +27,8 @@
       { id: 'wd-add-job', name: '+ Add New Job', sel: NAV('wd-add-job') },
       { id: 'wd-newinv', name: '+ New Invoice', sel: '#iba-app-shell [data-iba-newinv]' },
       { id: 'wd-newreq', name: '+ New Requisition', sel: '#iba-app-shell [data-iba-newreq]' },
-      { id: 'wd-direct', name: '+ Direct', sel: '#iba-app-shell [data-iba-direct]' },
+      // p578 (martin): one tick for all of Direct Approval (was Skill access "Direct Approval (entry)")
+      { id: 'wd-direct', name: 'Direct Approval (+ Direct form, Direct task tab, Job Records tab)', sel: '#iba-app-shell [data-iba-direct]' },
       { id: 'wd-active-task', name: 'Active Task', sel: NAV('wd-active-task') },
       { id: 'wd-job-records', name: 'Job Records', sel: NAV('wd-job-records') }] },
     { id: 'inv', where: 'main', name: 'Inventory', data: 'material', pages: [

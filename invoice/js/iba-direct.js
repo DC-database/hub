@@ -63,15 +63,14 @@ function A() { return window.ibaApprovals || null; }
 function myNames() { try { if (A()) return A().myNames(); } catch (_) {} return [myName()].filter(Boolean); }
 function namedForMe(att) { try { if (A()) return A().namedForMe(att); } catch (_) {} return norm(att) === norm(myName()); }
 function superName() { try { return (typeof SUPER_ADMIN_NAME !== 'undefined' && SUPER_ADMIN_NAME) ? SUPER_ADMIN_NAME : 'Irwin'; } catch (_) { return 'Irwin'; } }
-// p516 (martin): who may add Direct entries is picked in Settings > Skill access ("Direct Approval (entry)").
-// Until that rule is set, the old list (Imran) + the Super Admin keep it.
-window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'direct_entry', name: 'Direct Approval (entry)', group: 'WorkDesk',
-  desc: 'Who may add Direct approval entries (invoices already SRV\'d that only need the COO or a manager). They get + Direct in the side menu, + Direct in the AI Office + menu, and Job Records > Direct Approval with their own entries.', built: 'Super Admin + Imran' }]);
+// p516: who may add Direct entries was picked in Settings > Skill access ("Direct Approval (entry)").
+// p578 (martin): moved to Settings > Page access, WorkDesk "Direct Approval" (page id wd-direct). One tick = the + Direct
+// form, the Active Task Direct tab and Job Records > Direct Approval. No Page access rule for that person = as before (Imran).
 function canEnter() {
   const n = norm(myName());
   if (!n) return false;
   if (n === norm(superName())) return true;
-  try { const r = window.ibaSkillAccess && window.ibaSkillAccess.decide ? window.ibaSkillAccess.decide('direct_entry') : null; if (r === true || r === false) return r; } catch (_) {}
+  try { const pa = window.ibaPageAccess && window.ibaPageAccess.can ? window.ibaPageAccess.can('wd-direct') : null; if (pa === true || pa === false) return pa; } catch (_) {}
   return !ENTRY_FIRST_NAMES.length || ENTRY_FIRST_NAMES.includes(n.split(' ')[0]);
 }
 function onPhone() { return document.body.classList.contains('iba-phx') || window.matchMedia('(max-width: 760px)').matches; }
@@ -416,29 +415,6 @@ html body:not(#iba-no1):not(#iba-no2) #active-task-filters > button.iba-dir-tab 
 .iba-dir-empty{text-align:center;color:#A7B6C4;-webkit-text-fill-color:#A7B6C4;padding:26px 10px;border:1px dashed rgba(255,255,255,.14);border-radius:14px}
 #iba-dir-toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;z-index:2147481600;background:#1F3342;border:1px solid rgba(63,184,200,.5);color:#EAF4F7;padding:10px 16px;border-radius:12px;font:600 14px Inter,sans-serif;transition:opacity .2s,transform .2s;pointer-events:none;max-width:90vw}
 #iba-dir-toast.on{opacity:1;transform:translate(-50%,0)}
-#iba-dir-rec{margin-top:12px;font:500 13px Inter,system-ui,sans-serif;color:#EAF4F7}
-#iba-dir-rec .iba-dir-rechead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
-#iba-dir-rec .iba-dir-rechead>div{flex:1 1 260px;min-width:0}
-#iba-dir-rec .iba-dir-rechead b{display:block;font-size:16px;color:#7FE3D6;-webkit-text-fill-color:#7FE3D6}
-#iba-dir-rec .iba-dir-rechead small{color:#A7B6C4;-webkit-text-fill-color:#A7B6C4}
-#iba-dir-rec input[type=search]{height:36px;min-width:240px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:#0E1B2B;color:#fff;-webkit-text-fill-color:#fff}
-#iba-dir-rec [data-rec-n]{color:#A7B6C4;-webkit-text-fill-color:#A7B6C4;font-size:12px}
-#iba-dir-rec button{height:30px;padding:0 10px;border-radius:8px;border:1px solid rgba(63,184,200,.55);background:rgba(63,184,200,.14);color:#7FE3D6;-webkit-text-fill-color:#7FE3D6;font-weight:700;font-size:12px;cursor:pointer;white-space:nowrap}
-#iba-dir-rec .iba-dir-recwrap{overflow:auto;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(10,16,22,.72)}
-#iba-dir-rec table{width:100%;border-collapse:collapse}
-#iba-dir-rec th{position:sticky;top:0;background:#13212d;text-align:left;font-size:11.5px;color:#A7B6C4;-webkit-text-fill-color:#A7B6C4;padding:9px 10px;font-weight:700}
-#iba-dir-rec td{padding:9px 10px;border-top:1px solid rgba(255,255,255,.07);vertical-align:top;color:#EAF4F7;-webkit-text-fill-color:#EAF4F7}
-#iba-dir-rec .n{text-align:right;white-space:nowrap}
-#iba-dir-rec td.esn{font-family:ui-monospace,Menlo,monospace;font-size:12px;white-space:nowrap}
-#iba-dir-rec td.acts{white-space:nowrap}
-#iba-dir-rec td.acts button+button{margin-left:6px}
-#iba-dir-rec .iba-dir-recnote{margin-top:4px;font-size:12px;color:#c5d3dc;-webkit-text-fill-color:#c5d3dc}
-#iba-dir-rec .iba-dir-recempty{text-align:center;padding:26px 10px;color:#A7B6C4;-webkit-text-fill-color:#A7B6C4}
-#iba-dir-rec .iba-dir-tag.ok{border-color:rgba(63,184,120,.55);color:#8FE3B0;-webkit-text-fill-color:#8FE3B0}
-#iba-dir-rec tr::before,#iba-dir-rec tr::after{content:none!important;display:none!important}
-@layer iba-ui{html body:not(#iba-no1):not(#iba-no2) #iba-dir-rec tr::before,html body:not(#iba-no1):not(#iba-no2) #iba-dir-rec tr::after{content:none!important;display:none!important}}
-#report-tabs .iba-dir-rectab{color:#7FE3D6!important;-webkit-text-fill-color:#7FE3D6!important}
-#report-tabs .iba-dir-rectab.active{color:#06151a!important;-webkit-text-fill-color:#06151a!important;background:#3FB8C8!important}
 @media (max-width:900px){.iba-dir-two{flex-direction:column}.iba-dir-side{width:100%;position:static}.iba-dir-row{grid-template-columns:30px 60px minmax(0,1fr) 96px}.iba-dir-row>:nth-child(4),.iba-dir-row>:nth-child(6),.iba-dir-row>:nth-child(7){display:none}}
 @media (max-width:560px){.iba-dir-grid{grid-template-columns:1fr}}
 `;
@@ -656,7 +632,7 @@ async function reloadList() {
   try {
     const [w, b] = await Promise.all([loadQueue(), loadReturned()]);
     ui.wait = w; ui.back = b;
-    counts.n = w.length + b.length; counts.at = Date.now(); paintTab();
+    counts.n = w.length + b.length; counts.w = w.length; counts.at = Date.now(); paintTab();
     window.dispatchEvent(new CustomEvent('iba-direct-count', { detail: { wait: w.length, back: b.length } }));
   } catch (e) { toast((e && e.message) || 'Could not load Direct approvals.'); }
   ui.loading = false; paintList();
@@ -726,7 +702,7 @@ async function onListClick(ev) {
 }
 
 // ---------------------------------------------------------------- Active Task tab + side menu
-const counts = { n: 0, at: 0, busy: false };
+const counts = { n: 0, w: 0, at: 0, busy: false };
 function bump() { counts.at = 0; setTimeout(refreshCount, 300); REC.list = null; if (REC.on) setTimeout(() => showRec(true), 400); }
 async function refreshCount(force) {
   if (!myName() || !ready() || counts.busy) return;
@@ -743,7 +719,9 @@ async function refreshCount(force) {
 function paintTab() {
   const bar = $('active-task-filters'); if (!bar) return;
   let b = bar.querySelector('.iba-dir-tab');
-  if (!counts.n) { if (b) b.remove(); return; }
+  // p578: the Direct task tab is for people with Direct access (Page access). A COO / manager who has an entry
+  // waiting for his signature still sees it, so approvals never get stuck.
+  if (!counts.n || !(canEnter() || counts.w)) { if (b) b.remove(); return; }
   if (!b) {
     b = document.createElement('button'); b.type = 'button'; b.className = 'iba-dir-tab blink-tab';
     b.addEventListener('click', (e) => { e.preventDefault(); e.stopImmediatePropagation(); openList(); }, true);
@@ -777,62 +755,65 @@ document.addEventListener('click', (e) => {
   openEntry();
 }, true);
 
-// ---------------------------------------------------------------- Job Records > Direct Approval (p516)
-const REC = { on: false, list: null, q: '', busy: false };
-function recPanel() {
-  let p = $('iba-dir-rec');
-  if (!p) {
-    const host = $('reporting-printable-area');
-    if (!host || !host.parentNode) return null;
-    p = document.createElement('div'); p.id = 'iba-dir-rec'; p.hidden = true;
-    host.parentNode.insertBefore(p, host);
-    p.addEventListener('input', (e) => { if (e.target.matches('[data-rec-q]')) { REC.q = e.target.value; paintRecRows(); } });
-    p.addEventListener('click', (e) => {
-      const t = e.target.closest('button'); if (!t) return;
-      const k = t.dataset.recPdf || t.dataset.recPrint || t.dataset.recOpen;
-      const it = (REC.list || []).find((x) => x.key === k);
-      if (t.hasAttribute('data-rec-reload')) { REC.list = null; showRec(true); return; }
-      if (!it) return;
-      if (t.dataset.recPdf) { const u = pdfUrl(it.pdfName); if (u) window.open(u, '_blank', 'noopener'); }
-      else if (t.dataset.recPrint) printSticker(it);
-    });
-  }
-  return p;
+// ---------------------------------------------------------------- Job Records > Direct Approval (p516, p578 same look as the other tabs)
+// p578 (martin): "all the tabs in Job Records are the same format except Direct Approval - we need uniformity".
+// The tab is a normal Job Records tab now: same tab button, same search box, count, summary strip, table, columns and
+// Print as Invoice / IPC / PR... Rows are drawn by the page's own renderReportingTable(); only the row button differs
+// (PDF + Print ESN instead of History, because Direct entries live in their own database).
+const REC = { on: false, list: null, busy: false };
+const recSearch = () => { const i = $('reporting-search'); return i ? String(i.value || '') : ''; };
+function recStatusLabel(e) { return (e.status || 'For Approval') + (e.doneAt ? ' · Done' : ''); }
+function recRow(e) { // a Direct entry in the shape of a Job Records entry
+  const aps = approvalsOf(e), last = aps[aps.length - 1];
+  const esns = aps.filter((a) => a.esn).map((a) => a.esn + (a.by ? ' (' + a.by + ')' : ''));
+  const note = e.status === 'Rejected' ? ((e.decision && e.decision.note) || 'Rejected') : (esns.length ? 'ESN ' + esns.join(', ') : (e.note || ''));
+  return { key: e.key, for: 'Direct', ref: e.invNo || '', site: e.site || '', po: e.po || '', vendorName: e.vendor || '',
+    amount: e.amount, enteredBy: e.enteredBy || '', date: day(e.enteredAt), attention: aps.length ? aps.map((a) => a.by).filter(Boolean).join(', ') : (e.attention || ''),
+    dateResponded: last && last.at ? day(last.at) : (e.decidedAt ? day(e.decidedAt) : ''), note, remarks: recStatusLabel(e), _e: e };
 }
-function recStatus(e) {
-  const done = e.doneAt ? ' · Done' : '';
-  if (e.status === 'Approved') return '<span class="iba-dir-tag ok">Approved' + done + '</span>';
-  if (e.status === 'Rejected') return '<span class="iba-dir-tag r">Rejected' + done + '</span>';
-  return '<span class="iba-dir-tag">For Approval</span>';
+function recFiltered() {
+  const q = norm(recSearch());
+  return (REC.list || []).filter((e) => !q || norm([e.po, e.vendor, e.site, e.invNo, e.pdfName, e.attention, e.status, e.esn, e.enteredBy, approvalsOf(e).map((a) => a.by + ' ' + a.esn).join(' ')].join(' ')).includes(q));
 }
+function recBody() { return $('reporting-table-body') || document.querySelector('#job-records-table tbody'); }
 function paintRecRows() {
-  const p = $('iba-dir-rec'); if (!p) return;
-  const body = p.querySelector('tbody'); if (!body) return;
-  const q = norm(REC.q);
-  const rows = (REC.list || []).filter((e) => !q || norm([e.po, e.vendor, e.site, e.invNo, e.pdfName, e.attention, e.status, e.esn, approvalsOf(e).map((a) => a.by + ' ' + a.esn).join(' ')].join(' ')).includes(q));
-  const cnt = p.querySelector('[data-rec-n]'); if (cnt) cnt.textContent = rows.length + ' of ' + (REC.list || []).length;
-  body.innerHTML = rows.length ? rows.map((e) => {
-    const aps = approvalsOf(e);
-    return '<tr><td>' + esc(day(e.enteredAt)) + '</td><td><b>' + esc(e.po) + '</b></td><td>' + esc(e.vendor || '') + '</td><td>' + esc(e.site || '') + '</td><td>' + esc(e.invNo || '') + '</td>' +
-      '<td class="n">' + esc(money(e.amount)) + '</td>' +
-      '<td>' + (aps.length ? aps.map((a) => esc(a.by) + ' · ' + esc(day(a.at))).join('<br>') : esc(e.attention || '')) + '</td>' +
-      '<td>' + recStatus(e) + (e.status === 'Rejected' && e.decision && e.decision.note ? '<div class="iba-dir-recnote">' + esc(e.decision.note) + '</div>' : '') + '</td>' +
-      '<td class="esn">' + (aps.filter((a) => a.esn).map((a) => esc(a.esn)).join('<br>') || '—') + '</td>' +
-      '<td class="acts"><button type="button" data-rec-pdf="' + esc(e.key) + '" title="' + esc(e.pdfName) + '">PDF</button>' + (aps.some((a) => a.esn) ? '<button type="button" data-rec-print="' + esc(e.key) + '">Print ESN</button>' : '') + '</td></tr>';
-  }).join('') : '<tr><td colspan="10" class="iba-dir-recempty">' + (REC.list && REC.list.length ? 'Nothing matches the search.' : 'No Direct entries made by you yet.') + '</td></tr>';
+  if (!REC.on) return;
+  const body = recBody(); if (!body) return;
+  if (!REC.list) { // first load: same empty-row look as the page
+    body.innerHTML = '<tr><td colspan="12"><div class="wd-modern-empty-row"><i class="fa-solid fa-spinner fa-spin"></i><strong>Loading Direct entries…</strong><span>Only the entries you made.</span></div></td></tr>';
+    return;
+  }
+  const rows = recFiltered().map(recRow);
+  if (typeof renderReportingTable === 'function') renderReportingTable(rows);
+  if (!rows.length) {
+    const td = body.querySelector('.wd-modern-empty-row');
+    if (td) td.innerHTML = '<i class="fa-solid fa-folder-open"></i><strong>' + (REC.list.length ? 'No entries found' : 'No Direct entries made by you yet') + '</strong><span>' + (REC.list.length ? 'Try another search term.' : 'Use + Direct in the side menu to add one.') + '</span>';
+  }
+  // the row button: PDF + Print ESN in place of History (Direct entries have no job history)
+  body.querySelectorAll('tr[data-key]').forEach((tr) => {
+    const r = rows.find((x) => x.key === tr.getAttribute('data-key')); if (!r) return;
+    // not a job_entries row: renamed so the Super Admin row Delete / tick boxes (iba-17-p13, iba-1702-opo) leave it alone
+    tr.removeAttribute('data-key'); tr.setAttribute('data-dir-key', r.key);
+    const h = tr.querySelector('.wd-action-history'); if (!h) return;
+    const hasEsn = approvalsOf(r._e).some((a) => a.esn);
+    h.outerHTML = '<button type="button" class="action-btn wd-row-action wd-action-history wd-history-icon-only" data-rec-pdf="' + esc(r.key) + '" title="Open PDF: ' + esc(r._e.pdfName || '') + '" aria-label="Open PDF"><i class="fa-solid fa-file-pdf"></i></button>' +
+      (hasEsn ? '<button type="button" class="action-btn wd-row-action wd-action-history wd-history-icon-only" data-rec-print="' + esc(r.key) + '" title="Print ESN sticker" aria-label="Print ESN sticker"><i class="fa-solid fa-print"></i></button>' : '');
+  });
+  const first = body.querySelector('tr'); if (first) first.setAttribute('data-iba-dir', '1');
+  // Print Current Report: same header, Direct title
+  const t = $('wd-job-records-print-title'), c = $('wd-job-records-print-category');
+  if (t) t.textContent = 'Direct Approval Job Records Report';
+  if (c) c.textContent = 'Direct Approval';
 }
 async function showRec(on) {
+  const was = REC.on;
   REC.on = !!on;
-  const p = recPanel(), area = $('reporting-printable-area'), strip = $('job-records-summary-strip'), sb = document.querySelector('#wd-reporting .wd-premium-searchbar');
   document.querySelectorAll('#report-tabs .iba-dir-rectab').forEach((b) => b.classList.toggle('active', REC.on));
-  if (REC.on) document.querySelectorAll('#report-tabs button:not(.iba-dir-rectab)').forEach((b) => b.classList.remove('active'));
-  [area, strip, sb].forEach((x) => { if (x) x.style.display = REC.on ? 'none' : ''; });
-  if (!p) return;
-  p.hidden = !REC.on;
   if (!REC.on) return;
-  p.innerHTML = '<div class="iba-dir-rechead"><div><b>Direct Approval</b><small>Only the entries you made. Saved in the Direct database, not in Invoice Records.</small></div>' +
-    '<input type="search" data-rec-q placeholder="Search PO, vendor, site, ESN…" value="' + esc(REC.q) + '"><span data-rec-n></span><button type="button" data-rec-reload>Reload</button></div>' +
-    '<div class="iba-dir-recwrap"><table class="iba-dir-rectable"><thead><tr><th>Entered</th><th>PO</th><th>Vendor</th><th>Site</th><th>Invoice no.</th><th class="n">Amount</th><th>Sent to / approved by</th><th>Status</th><th>ESN</th><th></th></tr></thead><tbody><tr><td colspan="10" class="iba-dir-recempty">Loading…</td></tr></tbody></table></div>';
+  document.querySelectorAll('#report-tabs button:not(.iba-dir-rectab)').forEach((b) => b.classList.remove('active'));
+  try { window.__wdReportManualTabFilter = false; } catch (_) {}
+  if (!was && !REC.busy) REC.list = null; // a fresh click on the tab reads again (same as the other tabs)
+  paintRecRows();
   if (!REC.list && !REC.busy) {
     REC.busy = true;
     try { REC.list = await loadMine(); } catch (err) { REC.list = []; toast('Could not load Direct entries: ' + (err && err.message || err)); }
@@ -851,14 +832,38 @@ function paintRecTab() {
   }
   const b = tabs.querySelector('.iba-dir-rectab');
   b.classList.toggle('active', REC.on);
+  // the page rebuilt its tabs/table while Direct is open: draw Direct again
+  if (REC.on) { const body = recBody(); if (body && !body.querySelector('tr[data-iba-dir]')) paintRecRows(); }
   // a person who only has this tab (no other Job Records) lands on it
   if (!REC.on && !tabs.querySelector('button:not(.iba-dir-rectab)') && $('wd-reporting') && !$('wd-reporting').classList.contains('hidden')) showRec(true);
 }
 document.addEventListener('click', (e) => {
   const t = e.target && e.target.closest && e.target.closest('#report-tabs button');
-  if (!t) return;
-  if (t.classList.contains('iba-dir-rectab')) { e.preventDefault(); e.stopPropagation(); showRec(true); return; }
-  if (REC.on) showRec(false);
+  if (t) {
+    if (t.classList.contains('iba-dir-rectab')) { e.preventDefault(); e.stopPropagation(); showRec(true); return; }
+    if (REC.on) showRec(false);
+    return;
+  }
+  const rb = e.target && e.target.closest && e.target.closest('[data-rec-pdf],[data-rec-print]');
+  if (rb) {
+    e.preventDefault(); e.stopPropagation();
+    const it = (REC.list || []).find((x) => x.key === (rb.dataset.recPdf || rb.dataset.recPrint));
+    if (!it) return;
+    if (rb.dataset.recPdf) { const u = pdfUrl(it.pdfName); if (u) window.open(u, '_blank', 'noopener'); }
+    else printSticker(it);
+    return;
+  }
+  // Clear while Direct is open: empty the search, stay on Direct
+  if (REC.on && e.target && e.target.closest && e.target.closest('#reporting-clear-button')) {
+    e.preventDefault(); e.stopPropagation();
+    const i = $('reporting-search'); if (i) { i.value = ''; i.focus(); }
+    paintRecRows();
+  }
+}, true);
+document.addEventListener('input', (e) => { // the page's own search box searches Direct entries while Direct is open
+  if (!REC.on || !e.target || e.target.id !== 'reporting-search') return;
+  e.stopPropagation();
+  paintRecRows();
 }, true);
 document.addEventListener('click', (e) => { // leaving Job Records closes the Direct view
   const n = e.target && e.target.closest && e.target.closest('[data-iba-nav]');
@@ -875,6 +880,7 @@ function boot() {
   const wr = $('wd-reporting');
   if (wr) new MutationObserver(() => paintRecTab()).observe(wr, { attributes: true, attributeFilter: ['class'] });
   window.addEventListener('iba:skill-access', () => { fixMenu(); paintRecTab(); });
+  window.addEventListener('iba:page-access', () => { fixMenu(); paintRecTab(); });
   (function waitUser(n) {
     if (myName()) { fixMenu(); paintRecTab(); refreshCount(true); return; }
     if (n < 240) setTimeout(() => waitUser(n + 1), 500);

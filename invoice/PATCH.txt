@@ -1,3 +1,9 @@
+18.0.0 patch 578 - 16-Dec-2026
+1. Job Records > Direct Approval now looks and works like the other Job Records tabs: same tab button, the page's own search box, Clear, record count, summary strip, the same table and columns (Job, Ref, Site, PO, Vendor Name, Amount, Entered By, Date Entered, Attention, Date Responded, Note, Status) and Print Current Report. Ref = invoice no., Note = ESNs or the reject note. Row buttons: PDF and Print ESN (no History / Delete / tick boxes, because Direct entries live in their own database).
+2. Direct access moved from Skill access to Page access: Settings > Page access > WorkDesk > "Direct Approval". One tick = the + Direct form, the Active Task Direct tab and the Job Records Direct Approval tab; without it a person sees none of them. A COO / manager who is not ticked still sees the Direct task tab while an entry waits for their signature. A person with no Page access rule: as before (Imran + Super Admin). The Skill access row "Direct Approval (entry)" is gone.
+IRIS note: Direct Approval
+Files: js/iba-direct.js, js/iba-page-access.js, js/iba-iris-brain.js, index.html, PATCH.txt
+
 18.0.0 patch 576 - 16-Dec-2026
 1. AI Office opens faster: its files are kept on each PC. The install helper (sw.js) stores the office code, three.js and the 3D models (furniture, people) in the browser, so opening the office later does not download them again. Code with a ?v= tag is kept until a patch changes the tag; models without a tag open from the PC and are checked in the background at most once an hour. The Build layout file is never stored. index.html, version.json, Firebase and all other files work as before.
 2. On a PC, about 20 s after sign-in, people who may open the AI Office quietly download the office code one file at a time (low priority), so after a patch the office is ready before they open it. Never on a phone.
