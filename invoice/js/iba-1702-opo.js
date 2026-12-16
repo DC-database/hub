@@ -22,6 +22,8 @@
 (function () {
     'use strict';
     const OPO = 'Original PO';
+    // 18.0.0 patch 579: jobs typed as Other "PO Revision" count as Original PO jobs too
+    const isOpoFor = (v) => /^\s*(original po|po revision)\s*$/i.test(String(v == null ? '' : v));
     const ARCHIVE_TTL = 10 * 60 * 1000;
     const JOBS_TTL = 5 * 60 * 1000;
     const archive = new Map();       // po -> { found, at, p }
@@ -63,12 +65,13 @@
         if (opoJobsP) return opoJobsP;
         opoJobsP = (async () => {
             let raw = null;
-            try { if (typeof window.ibaJobsFromPocketWhere === 'function') raw = await window.ibaJobsFromPocketWhere((v) => !!v && v.for === OPO); } catch (_) { raw = null; }
+            try { if (typeof window.ibaJobsFromPocketWhere === 'function') raw = await window.ibaJobsFromPocketWhere((v) => !!v && isOpoFor(v.for)); } catch (_) { raw = null; }
             if (!raw) {
                 const d = mainDb();
                 if (!d) return [];
                 const s = await d.ref('job_entries').orderByChild('for').equalTo(OPO).once('value');
-                raw = (s && s.val()) || {};
+                const s2 = await d.ref('job_entries').orderByChild('for').equalTo('PO Revision').once('value');
+                raw = Object.assign({}, (s && s.val()) || {}, (s2 && s2.val()) || {});
             }
             opoJobs = Object.keys(raw).map((k) => Object.assign({}, raw[k], { key: k }));
             opoJobsAt = Date.now();
@@ -132,7 +135,7 @@
         rows(body).forEach((tr) => {
             if (tr.dataset.ibaOpo) return;
             const kick = tr.querySelector('.wd-table-kicker');
-            const isOpo = currentTab() === OPO || (kick && /original po/i.test(kick.textContent || ''));
+            const isOpo = isOpoFor(currentTab()) || (kick && /original po|po revision/i.test(kick.textContent || ''));
             if (!isOpo) return;
             const cell = tr.querySelector('.wd-po-code');
             const p = normPO(cell && cell.textContent);
@@ -287,7 +290,7 @@
         const t = recordsTable();
         const back = t ? rows(t.body).filter((tr) => tr.dataset.ibaOpo === 'back').length : 0;
         const sb = bar.querySelector('[data-sel="back"]');
-        sb.hidden = currentTab() !== OPO;
+        sb.hidden = !isOpoFor(currentTab());
         sb.innerHTML = '<i class="fa-solid fa-circle-check"></i> Select back in file (' + back + ')';
         sb.disabled = !back;
         rows(t ? t.body : document.createElement('tbody')).forEach((tr) => {
@@ -392,8 +395,10 @@
     // An open Original PO job (PO Revision) whose PO is Active again in the PO
     // file (progress-po) is set to Completed, so it leaves everyone's Active
     // Task. Safe guard: only when the job saw the PO out of the file
-    // (opoSeenOut) or the PO was filed on/after the job's day. Runs after
-    // sign-in and every 15 min (per device), one indexed read per open job.
+    // (opoSeenOut) or the PO was filed on/after the job's day. p579: runs
+    // only on the Super Admin office PC (ibaOfficeAutomationAllowed: Primary
+    // PC, office hours, download guard) every 15 min; jobs from the saved
+    // Job Records copy; one indexed progress-po read per open job.
     const AUTO_EVERY = 15 * 60 * 1000;
     const AUTO_KEY = 'iba-opo-auto-v1';
     const MONS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
@@ -417,6 +422,10 @@
     let autoBusy = false;
     async function autoClose(force) {
         if (autoBusy || !signedIn()) return 0;
+        // p579: Firebase reads - only the Super Admin office PC (Primary) in office hours, download guard ok
+        if (typeof window.ibaOfficeAutomationAllowed === 'function') { if (!window.ibaOfficeAutomationAllowed()) return 0; }
+        else if (!isSuper() || (window.ibaDlMeter && !window.ibaDlMeter.backgroundOk())) return 0;
+        if (typeof window.ibaJobsFromPocketWhere !== 'function') return 0; // jobs only from the saved Job Records copy, never a big query
         const pf = window.ibaPoFile, md = mainDb();
         if (!pf || !md || !progDb()) return 0;
         let last = 0;
@@ -426,7 +435,8 @@
         try { localStorage.setItem(AUTO_KEY, String(Date.now())); } catch (_) {}
         let closed = 0;
         try {
-            const list = (await loadOpoJobs(true)).filter((e) => e && e.key && normPO(e.po) && !isClosed(e));
+            const raw = (await window.ibaJobsFromPocketWhere((v) => !!v && isOpoFor(v.for) && !isClosed(v))) || {};
+            const list = Object.keys(raw).map((k) => Object.assign({}, raw[k], { key: k })).filter((e) => normPO(e.po));
             for (const e0 of list) {
                 const p = normPO(e0.po);
                 let val = null;
@@ -444,7 +454,7 @@
                 // fresh copy of the job: still open?
                 let e = null;
                 try { const s = await md.ref('job_entries/' + e0.key).once('value'); e = s.val(); } catch (_) { e = null; }
-                if (!e || e.for !== OPO || isClosed(e)) continue;
+                if (!e || !isOpoFor(e.for) || isClosed(e)) continue;
                 const now = firebase.database.ServerValue.TIMESTAMP;
                 const upd = { remarks: 'Completed', updatedAt: now, updatedBy: 'PO file (auto)', completedBy: 'PO file (auto)', completedAt: now };
                 if (!String(e.details || '').trim()) upd.details = 'Original PO back in file (Active' + (filed ? ', filed ' + filed : '') + '). Closed automatically.';

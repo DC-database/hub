@@ -1,3 +1,9 @@
+18.0.0 patch 579 - 16-Dec-2026
+1. Jobs typed as "PO Revision" (Other) are treated like Original PO jobs: they close by themselves (Completed) when the PO is Active again in the PO file, and get Back in file / Put back in file in Job Records.
+2. Fewer Firebase reads: the auto close now runs only on the Super Admin office PC (Primary), in office hours, when the download guard allows, using the saved Job Records copy (no big query). It still closes the job for everyone.
+IRIS note: PO Pull Out
+Files: js/iba-1702-opo.js, js/iba-iris-brain.js, index.html, PATCH.txt
+
 18.0.0 patch 578 - 16-Dec-2026
 1. Job Records > Direct Approval now looks and works like the other Job Records tabs: same tab button, the page's own search box, Clear, record count, summary strip, the same table and columns (Job, Ref, Site, PO, Vendor Name, Amount, Entered By, Date Entered, Attention, Date Responded, Note, Status) and Print Current Report. Ref = invoice no., Note = ESNs or the reject note. Row buttons: PDF and Print ESN (no History / Delete / tick boxes, because Direct entries live in their own database).
 2. Direct access moved from Skill access to Page access: Settings > Page access > WorkDesk > "Direct Approval". One tick = the + Direct form, the Active Task Direct tab and the Job Records Direct Approval tab; without it a person sees none of them. A COO / manager who is not ticked still sees the Direct task tab while an entry waits for their signature. A person with no Page access rule: as before (Imran + Super Admin). The Skill access row "Direct Approval (entry)" is gone.
