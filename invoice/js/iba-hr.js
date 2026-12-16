@@ -100,6 +100,13 @@ function isHrStaff() { // HR without the Super Admin (the Super Admin is not sen
   const pa = paCan('hr-new'); if (pa !== null) return pa;
   return skillHr();
 }
+function ownsHrTest(request) {
+  return !!(request?.test && isSuper() && myName() && norm(request.createdBy) === norm(myName()));
+}
+function canMaintainHrRequest(request) { return ownsHrTest(request) || (!request?.test && isHrStaff()); }
+function canSignHrRequest(request) {
+  return (request?.test ? ownsHrTest(request) : !isSuper()) && namedForMe(request?.attention);
+}
 function toast(msg) {
   let t = $('iba-hr-toast');
   if (!t) { t = document.createElement('div'); t.id = 'iba-hr-toast'; document.body.appendChild(t); }
@@ -205,9 +212,9 @@ async function republishEmployeeSchedule(code) {
   return count;
 }
 async function changeDates(key, k, o) {
-  if (!canEnter()) throw new Error('Only HR can change dates.');
   const ref = hdb().ref(ROOT + '/' + key), cur = (await ref.once('value')).val();
   if (!cur || !cur.employees || !cur.employees[k]) throw new Error('This request changed. Please reload.');
+  if (!canMaintainHrRequest(cur)) throw new Error('Only HR can change live request dates.');
   const e = cur.employees[k], a0 = e.startDay || cur.startDay, b0 = e.endDay || cur.endDay;
   const a = o.startDay || a0, b = o.endDay || b0, why = String(o.reason || '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(a) || !/^\d{4}-\d{2}-\d{2}$/.test(b) || b < a) throw new Error('Check the dates: the last day cannot be before the start.');
@@ -417,8 +424,9 @@ function check(r) {
 async function create(e, test) {
   const me = myName();
   if (!me) throw new Error('Please sign in first.');
-  if (!canEnter()) throw new Error('Only HR can make transfer requests.');
-  if (test && !isSuper()) throw new Error('Only the Super Admin can send a test.');
+  if (test ? !isSuper() : !isHrStaff()) {
+    throw new Error(test ? 'Only Super Admin can send a test.' : 'Only HR can submit a live request.');
+  }
   const rec = clean(e);
   if (e.contractual === true) rec.contractual = true;
   if (test) { STEPS.forEach((s) => { rec.signers[s.k] = me; }); rec.test = true; }
@@ -435,9 +443,7 @@ async function create(e, test) {
   syncMe(ref.key, rec);
   return Object.assign({ key: ref.key }, rec);
 }
-async function createExtension(parentKey, selected, endDay, reason, fields) {
-  if (!canEnter()) throw new Error('Only HR can request an extension.');
-  const db = hdb(), parent = (await db.ref(ROOT + '/' + parentKey).once('value')).val();
+function extensionRecord(parentKey, parent, selected, endDay, reason, fields) {
   if (!parent || parent.extension || parent.test || parent.status !== 'Active') throw new Error('Choose an active transfer.');
   const employees = {}, previous = {};
   const today = ymd(new Date());
@@ -454,6 +460,12 @@ async function createExtension(parentKey, selected, endDay, reason, fields) {
   const rec = clean({ ...parent, ...fields, employees: [], startDay, endDay, comments: reason, signers: parent.signers });
   rec.employees = employees;
   rec.extension = { parent: parentKey, reqNo: parent.reqNo || '', previous };
+  return rec;
+}
+async function createExtension(parentKey, selected, endDay, reason, fields) {
+  if (!isHrStaff()) throw new Error('Only HR can request an extension.');
+  const db = hdb(), parent = (await db.ref(ROOT + '/' + parentKey).once('value')).val();
+  const rec = extensionRecord(parentKey, parent, selected, endDay, reason, fields);
   rec.days = check(rec);
   const first = nextStep(rec);
   const ref = db.ref(ROOT).push();
@@ -517,8 +529,8 @@ async function sign(entry, how) {
   if (!cur) throw new Error('This request was deleted.');
   const step = stepOf(cur);
   if (!step) throw new Error('Already ' + (cur.status || 'done') + '.');
-  if (how === 'screen' && !namedForMe(cur.attention)) throw new Error('This request is not waiting for you.');
-  if (how === 'paper' && !canEnter()) throw new Error('Only HR can tick a paper signature.');
+  if (how === 'screen' && !canSignHrRequest(cur)) throw new Error('This request is not waiting for you.');
+  if (how === 'paper' && !canMaintainHrRequest(cur)) throw new Error('Only HR can record live paper signatures.');
   let esn = '', base = '';
   if (how === 'screen') {
     base = await newEsnBase();
@@ -556,7 +568,7 @@ async function reject(entry, note) {
   const r = await ref.transaction((x) => {
     if (x === null) return null; // p564: Firebase first runs a transaction with an empty local copy; answer null so it retries with the real record (was "It changed meanwhile")
     if (!x || !WAITING.includes(x.status)) return;
-    if (!namedForMe(x.attention) && !canEnter()) return;
+    if (!canSignHrRequest(x) && !canMaintainHrRequest(x)) return;
     x.decision = { by: me, at: Date.now(), note, step: x.status };
     x.status = 'Rejected'; x.attention = x.createdBy; x.queueKey = x.createdBy + '|Rejected'; x.updatedAt = Date.now();
     return x;
@@ -567,7 +579,12 @@ async function reject(entry, note) {
   return Object.assign({ key: entry.key }, r.snapshot.val());
 }
 async function closeRejected(entry) {
-  await hdb().ref(ROOT + '/' + entry.key).update({ queueKey: '', closedAt: ts(), closedBy: myName() });
+  const result = await hdb().ref(ROOT + '/' + entry.key).transaction(current => {
+    if (current === null) return null;
+    if (current.status !== 'Rejected' || !canMaintainHrRequest(current) || norm(current.createdBy) !== norm(myName())) return;
+    return { ...current, queueKey: '', closedAt: ts(), closedBy: myName() };
+  });
+  if (!result.committed || !result.snapshot.val()) throw new Error('Only the request owner can close a rejected request.');
   bump();
 }
 async function remove(entry) {
@@ -615,7 +632,7 @@ function manpowerCategory(employee) {
 function manpowerTotal(request, incoming) {
   return MANPOWER_FIELDS.reduce((sum, item) => sum + manpowerCount(request[item.key]), incoming);
 }
-function formHtml(x) {
+function formHtml(x, { draft = false } = {}) {
   const emps = empList(x), n = emps.length, rows = Math.max(n, 8);
   const formTitle = x.extension ? 'Manpower Extension Request Form' : x.contractual ? 'Contractual Manpower Deployment Request Form' : 'Manpower Transfer Request Form';
   const body = Array.from({ length: rows }, (_, i) => {
@@ -638,7 +655,7 @@ td{border:1px solid #9aa5b1;padding:4px 5px;height:19px;vertical-align:middle}td
 .cm{margin-top:16px;border:1px solid #9aa5b1;min-height:42px;padding:5px 7px;font-size:8.6pt}.cm b{display:block;font-size:8pt;color:#475569;margin-bottom:2px}
 @media screen{body{padding:14px}}`;
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(x.reqNo || formTitle)}</title><style>${css}</style></head><body>
-<div class="hd"><img src="${LOGO}" alt="" onerror="this.remove()"><div class="ti"><b>${esc(formTitle)}</b><span>${esc(x.reqNo || '')} · ${esc(day(Date.now()))}${myName() ? ' · Printed by ' + esc(myName()) : ''}</span></div></div>
+<div class="hd"><img src="${LOGO}" alt="" onerror="this.remove()"><div class="ti"><b>${esc(formTitle)}</b><span>${draft ? 'Draft · Before submission' : esc(x.reqNo || '') + ' · ' + esc(day(Date.now())) + (myName() ? ' · Printed by ' + esc(myName()) : '')}</span></div></div>
 <div class="site">${x.extension ? `<span>Original transfer: <b>${esc(x.extension.reqNo)}</b></span>` : `<span>Present Site: <b>${esc(x.fromSite && x.fromSite.code)}</b>${x.fromSite && x.fromSite.name ? " · " + esc(x.fromSite.name) : ""}</span>`}<span>Site Name: <b>${esc(x.toSite && x.toSite.name)}</b></span><span>Site Code: <b>${esc(x.toSite && x.toSite.code)}</b></span></div>
 <table><thead><tr><th style="width:4%">SN</th><th style="width:9%">Employee Code</th><th style="width:20%">Employee Name</th><th style="width:13%">Designation</th><th>Assigned Task</th><th style="width:9%">Transfer Start Date</th><th style="width:9%">Completion Date</th><th style="width:6%">Duration</th></tr></thead><tbody>${body}</tbody></table>
 <div class="tot"><table>${MANPOWER_FIELDS.map(({ key, label }) => `<tr><td>Total Present ${key === "presentManpower" && x.presentCN == null && x.presentIndirect == null ? "Direct" : label} Manpower at site:</td><td><b>${esc(manpowerCount(x[key]))}</b></td></tr>`).join("")}<tr><td>${x.extension ? "Total:" : "Total (including " + n + " incoming):"}</td><td><b>${esc(manpowerTotal(x, x.extension ? 0 : n))}</b></td></tr></table></div>
@@ -646,6 +663,17 @@ td{border:1px solid #9aa5b1;padding:4px 5px;height:19px;vertical-align:middle}td
 <div class="sgs">${STEPS.map((s) => signBox(x, s)).join('')}</div>
 <div class="cm"><b>Comments (if any)</b>${esc(x.comments || '')}${x.decision && x.decision.note ? '<br>Rejected note: ' + esc(x.decision.note) : ''}</div>
 </body></html>`;
+}
+function previewForm(record) {
+  const dialog = document.createElement('dialog');
+  dialog.id = 'iba-hr-print-preview';
+  dialog.setAttribute('aria-label', 'Print preview');
+  dialog.innerHTML = '<div class="iba-hr-preview-bar"><b>Print preview</b><button type="button" class="iba-hr-btn">Back to form</button></div><iframe title="Draft manpower print form" sandbox></iframe>';
+  dialog.querySelector('iframe').srcdoc = formHtml(record, { draft: true });
+  dialog.querySelector('button').onclick = () => dialog.close();
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  document.body.appendChild(dialog);
+  dialog.showModal();
 }
 function printForm(x) {
   if (!x) return;
@@ -666,6 +694,11 @@ function printForm(x) {
 const CSS = `
 #iba-hr-dim{--iba-mg-shadow:none;position:fixed;inset:0;z-index:2147481500;background:none;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
 #iba-hr-dim[hidden]{display:none}
+#iba-hr-print-preview{width:min(1180px,calc(100vw - 32px));height:min(850px,calc(100vh - 32px));border:1px solid #41556b;border-radius:12px;background:#172130;color:#edf5ff;padding:0;overflow:hidden}
+#iba-hr-print-preview[open]{display:flex;flex-direction:column}
+#iba-hr-print-preview::backdrop{background:rgba(5,12,20,.48)}
+#iba-hr-print-preview .iba-hr-preview-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px}
+#iba-hr-print-preview iframe{width:100%;flex:1;min-height:0;border:0;background:#fff}
 #iba-hr-home [data-iba-hr-preview]{container:hr-preview / inline-size}
 @layer iba-ui{
   html body.iba-shell-on #workdesk-view .workdesk-main:has(#iba-hr-home:not(.hidden)){
@@ -1123,7 +1156,7 @@ function extensionEmployees(request) {
   return Object.entries(request.employees || {}).filter(([, e]) => !e.ended && (e.startDay || request.startDay || '') <= today && (e.endDay || request.endDay || '') >= today);
 }
 async function openExtension(parent) {
-  if (!canEnter()) return;
+  if (!isHrStaff()) { toast('Only HR can request a live extension.'); return; }
   if (!parent) {
     const picker = openWin('<div class="iba-hr-hd"><h2>Manpower Extension Request</h2><button type="button" class="iba-hr-x" aria-label="Close">×</button></div><div data-ext-list>Loading active transfers…</div>', false, 'hr-extension');
     const target = picker.querySelector('[data-ext-list]');
@@ -1153,16 +1186,27 @@ async function openExtension(parent) {
     <section class="iba-hr-entry-approvals"><h3>Present manpower</h3>
     ${MANPOWER_FIELDS.map(({ input, key, label }) => `<label class="iba-hr-f">${label}<input data-ext-manpower="${input}" type="number" min="0" value="${manpowerCount(parent[key])}"></label>`).join('')}
     <h3>Signers</h3>${STEPS.filter(step => parent.signers?.[step.k]).map(step => `<p class="iba-hr-hint">${esc(step.label)} · ${esc(parent.signers[step.k])}</p>`).join('')}</section></div>
-    <div class="iba-hr-err" data-ext-error></div><div class="iba-hr-ft"><button type="button" class="iba-hr-btn ok" data-ext-send>Send for approval</button></div>`, false, 'iba-hr-entry hr-extension');
+    <div class="iba-hr-err" data-ext-error></div><div class="iba-hr-ft"><button type="button" class="iba-hr-btn ghost" data-ext-preview>Preview print form</button><button type="button" class="iba-hr-btn ok" data-ext-send>Send for approval</button></div>`, false, 'iba-hr-entry hr-extension');
   const requester = bindRequestorFields(w, parent);
   const send = w.querySelector('[data-ext-send]');
   const value = key => w.querySelector('[data-ext-' + key + ']').value.trim();
+  const error = w.querySelector('[data-ext-error]');
+  const readExtension = () => [
+    parent.key, [...w.querySelectorAll('[data-ext-employee]:checked')].map(e => e.value), value('end'), value('reason'),
+    { ...Object.fromEntries(MANPOWER_FIELDS.map(({input,key}) => [key, w.querySelector('[data-ext-manpower="' + input + '"]').value])), ...requester() }
+  ];
+  w.querySelector('[data-ext-preview]').onclick = () => {
+    error.textContent = '';
+    try {
+      const [key, ...fields] = readExtension();
+      previewForm(extensionRecord(key, parent, ...fields));
+    } catch (e) { error.textContent = e.message; }
+  };
   send.onclick = async () => {
     send.disabled = true;
-    const fields = Object.fromEntries(MANPOWER_FIELDS.map(({input,key}) => [key, w.querySelector('[data-ext-manpower="' + input + '"]').value]));
+    error.textContent = '';
     try {
-      const rec = await createExtension(parent.key, [...w.querySelectorAll('[data-ext-employee]:checked')].map(e => e.value), value('end'), value('reason'),
-        { ...fields, ...requester() });
+      const rec = await createExtension(...readExtension());
       closeWin(); toast(rec.reqNo + ' extension sent for approval.');
     } catch (error) { w.querySelector('[data-ext-error]').textContent = error.message; }
     finally { send.disabled = false; }
@@ -1243,7 +1287,7 @@ async function openEntry(prefill, contractual = false) {
     </section>
     </div>
     <div class="iba-hr-err" data-err></div>
-    <div class="iba-hr-ft"><span class="iba-hr-hint" data-tot></span><button type="button" class="iba-hr-btn ghost" data-clearall title="Empty the whole form and start again">Clear all</button><button type="button" class="iba-hr-btn ghost" data-cancel>Cancel</button>${isSuper() ? '<button type="button" class="iba-hr-btn or" data-send-test title="Test only: you sign as COO, MD and HR Manager. Not shown to employees; delete it after.">Send to me (test)</button>' : ''}<button type="button" class="iba-hr-btn ok" data-send>Send to COO</button></div>`, false, 'iba-hr-entry');
+    <div class="iba-hr-ft"><span class="iba-hr-hint" data-tot></span><button type="button" class="iba-hr-btn ghost" data-clearall title="Empty the whole form and start again">Clear all</button><button type="button" class="iba-hr-btn ghost" data-cancel>Cancel</button>${isSuper() ? '<button type="button" class="iba-hr-btn or" data-send-test title="Test only: you sign as COO, MD and HR Manager. Not shown to employees; delete it after.">Send to me (test)</button>' : ''}<button type="button" class="iba-hr-btn ghost" data-preview-form>Preview print form</button>${isHrStaff() ? '<button type="button" class="iba-hr-btn ok" data-send>Send to COO</button>' : ''}</div>`, false, 'iba-hr-entry');
   const f = (k) => w.querySelector('[data-f="' + k + '"]');
   const err = w.querySelector('[data-err]');
   w.querySelector('[data-cancel]').onclick = closeWin;
@@ -1412,7 +1456,9 @@ async function openEntry(prefill, contractual = false) {
   paintChips();
   // signers
   const requester = bindRequestorFields(w, p);
-  approverList().then((list) => {
+  approverList().then((accounts) => {
+    const adminName = typeof SUPER_ADMIN_NAME === 'undefined' ? 'Irwin' : SUPER_ADMIN_NAME;
+    const list = accounts.filter(account => norm(account.name) !== norm(adminName));
     STEPS.forEach((s) => {
       const sel = w.querySelector('[data-sign="' + s.k + '"]');
       const fit = list.filter((a) => s.rx.test(a.pos));
@@ -1422,16 +1468,24 @@ async function openEntry(prefill, contractual = false) {
     });
   });
   setTimeout(() => q.focus(), 60);
-  const sendIt = async (ev, test) => {
-    const b = ev.currentTarget, label = b.textContent;
-    err.textContent = '';
+  const readEntry = () => {
     const siteOf = (code) => { const s = siteList.find((x) => String(x.site) === String(code)); return { code: code || '', name: s ? s.description : '' }; };
     const signers = {}; STEPS.forEach((s) => { signers[s.k] = w.querySelector('[data-sign="' + s.k + '"]').value; });
     const via = (w.querySelector('[data-via] [aria-pressed=true]') || {}).dataset;
+    return { contractual, fromSite: siteOf(f('from').value), toSite: siteOf(f('to').value), employees: picked, startDay: f('start').value, endDay: f('end').value,
+      ...requester(), ...readManpower(), via: via && via.v, comments: f('cm').value, signers };
+  };
+  w.querySelector('[data-preview-form]').onclick = () => {
+    err.textContent = '';
+    try { previewForm({ ...clean(readEntry()), contractual }); }
+    catch (e) { err.textContent = e.message; }
+  };
+  const sendIt = async (ev, test) => {
+    const b = ev.currentTarget, label = b.textContent;
+    err.textContent = '';
     b.disabled = true; b.textContent = 'Sending…';
     try {
-      const rec = await create({ contractual, fromSite: siteOf(f('from').value), toSite: siteOf(f('to').value), employees: picked, startDay: f('start').value, endDay: f('end').value,
-        ...requester(), ...readManpower(), via: via && via.v, comments: f('cm').value, signers }, test);
+      const rec = await create(readEntry(), test);
       saveTasks(picked.map((x) => x.task));
       closeWin();
       toast(rec.reqNo + ' sent to ' + rec.attention + ' (' + (stepOf(rec) || {}).label + ')');
@@ -1440,7 +1494,8 @@ async function openEntry(prefill, contractual = false) {
       b.disabled = false; b.textContent = label;
     }
   };
-  w.querySelector('[data-send]').onclick = (ev) => sendIt(ev, false);
+  const send = w.querySelector('[data-send]');
+  if (send) send.onclick = ev => sendIt(ev, false);
   const tb = w.querySelector('[data-send-test]'); if (tb) tb.onclick = (ev) => sendIt(ev, true);
 }
 
@@ -1468,11 +1523,12 @@ function sideHtml() {
   ui.sel = x.key;
   const st = stepOf(x), signs = x.signs || {};
   const idx = st ? STEPS.indexOf(st) : (x.status === 'Active' ? STEPS.length : -1);
-  const forMe = st && namedForMe(x.attention) && ui.wait.some((y) => y.key === x.key);
-  const hr = canEnter() && x.createdBy && (norm(x.createdBy) === norm(myName()) || isSuper());
+  const forMe = st && canSignHrRequest(x) && ui.wait.some(y => y.key === x.key);
+  const maintain = canMaintainHrRequest(x);
+  const hr = maintain && norm(x.createdBy) === norm(myName());
   const emps = empList(x);
   // p559: HR changes dates / ends a job early once the transfer is Active
-  const canChg = canEnter() && x.status === 'Active' && !x.extension;
+  const canChg = maintain && x.status === 'Active' && !x.extension;
   const canPreviewTest = isSuper() && x.test && x.status !== 'Rejected' && norm(x.createdBy) === norm(myName());
   const ce = canChg && ui.chg && ui.chg.key === x.key ? (x.employees || {})[ui.chg.k] : null;
   const chgForm = !ce ? '' : ui.chg.end
@@ -1503,7 +1559,7 @@ function sideHtml() {
       ${forMe ? `<button type="button" class="iba-hr-btn rej" data-rej="${esc(x.key)}">Reject</button><button type="button" class="iba-hr-btn ok" data-ok="${esc(x.key)}">Approve</button>` : ''}
       ${hr && st ? `<button type="button" class="iba-hr-btn or" data-paper="${esc(x.key)}">${esc(st.label)} signed on paper</button>` : ''}
       ${canChg && !x.test ? `<button type="button" class="iba-hr-btn" data-ext-open="${esc(x.key)}">Request extension</button>` : ''}
-      ${canEnter() && x.extension && x.status === 'Active' && !x.extensionAppliedAt ? `<button type="button" class="iba-hr-btn" data-ext-retry="${esc(x.key)}">Apply approved extension</button>` : ''}
+      ${maintain && x.extension && x.status === 'Active' && !x.extensionAppliedAt ? `<button type="button" class="iba-hr-btn" data-ext-retry="${esc(x.key)}">Apply approved extension</button>` : ''}
       <button type="button" class="iba-hr-btn t" data-print="${esc(x.key)}">Print form</button>
       ${hr && x.status === 'Rejected' ? `<button type="button" class="iba-hr-btn" data-copy="${esc(x.key)}">Copy to new</button>${x.queueKey ? `<button type="button" class="iba-hr-btn ghost" data-close="${esc(x.key)}">Close</button>` : ''}` : ''}
       ${isSuper() && (x.test || (x.status === 'For COO' && !Object.keys(signs).length)) ? `<button type="button" class="iba-hr-btn ghost" data-del="${esc(x.key)}">Delete</button>` : ''}
@@ -1689,7 +1745,12 @@ async function onListClick(ev) {
   if (d.extOpen) return openExtension(find(d.extOpen));
   if (d.extRetry && canEnter()) {
     t.disabled = true;
-    try { const request = find(d.extRetry); if (!request) return; await applyExtension(request.key, request); await reloadList(); }
+    try {
+      const request = find(d.extRetry);
+      if (!request || !canMaintainHrRequest(request)) throw new Error('Only HR can apply a live extension.');
+      await applyExtension(request.key, request);
+      await reloadList();
+    }
     catch (error) { err(error.message); }
     finally { t.disabled = false; }
     return;
@@ -1908,7 +1969,7 @@ function fixMenu() {
   if (hrFirst && list.firstElementChild !== g) list.prepend(g);
   if (!hrFirst && list.lastElementChild !== g) list.append(g);
   const ul = g.querySelector('.iba-nav-sub');
-  const want = (canEnter() ? '<li><button type="button" class="iba-direct-nav" data-iba-hrreq title="New manpower transfer request">+ HR transfer request</button></li><li><button type="button" data-iba-hrext>+ Manpower extension request</button></li><li><button type="button" data-iba-hrcontract>+ Contractual deployment</button></li>' : '') +
+  const want = (canEnter() ? '<li><button type="button" class="iba-direct-nav" data-iba-hrreq title="New manpower transfer request">+ HR transfer request</button></li>' + (isHrStaff() ? '<li><button type="button" data-iba-hrext>+ Manpower extension request</button></li>' : '') + '<li><button type="button" data-iba-hrcontract>+ Contractual deployment</button></li>' : '') +
     (canEnter() || canList() ? '<li><button type="button" data-iba-hrlist title="Manpower transfers">HR requests</button></li>' : '') +
     (canSchedule() ? '<li><button type="button" data-iba-hrsched title="Who works where, month by month">Schedule</button></li>' : '') +
     (canEmp() ? '<li><button type="button" data-iba-hremp title="Employee list, CSV import, employee PINs">Employees</button></li>' : '') +

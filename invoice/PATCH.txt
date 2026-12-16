@@ -1,3 +1,8 @@
+18.0.0 patch 602 - 16-Dec-2026
+1. Transfer, Extension and Contractual Deployment can preview the draft print form before submission.
+2. HR manages live requests in the app, and assigned approvers sign them. Super Admin keeps test access and eligible deletion. Firebase rules were not changed.
+Files: index.html, js/iba-hr.js, PATCH.txt.
+
 18.0.0 patch 601 - 16-Dec-2026
 1. Transfer, Extension and Contractual Deployment use Requestor.csv from GitHub for Requested by. Search by employee name or code, and the designation fills Title.
 Files: index.html, js/iba-hr.js, js/iba-hr-emp.js, PATCH.txt.
