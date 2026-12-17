@@ -1,3 +1,8 @@
+18.0.0 patch 607 - 17-Dec-2026
+1. AI Office New invoice entry: the saved invoice now shows in the office cabinets, My invoice tasks and IRIS right away. Before, the main system had it but the office showed it only after its next refresh (every 3 minutes, only in office hours), and a refresh asked while another was running was dropped.
+2. New invoice entry accepts a new PO that is already in Progress-PO but not yet in the PO list (POVALUE2), the same as Invoice Entry. One read for that PO only.
+Files: index.html, js/iba-office.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 606 - 17-Dec-2026
 1. Settings > Page access > Mobile controls Invoice, Material and Manpower sections for each position or person. Invoice and Material still require their corresponding Main system access.
 2. Manpower by Site opens a Site report in the same page. Group deployed employees by designation or wage type and print the full roster in landscape.

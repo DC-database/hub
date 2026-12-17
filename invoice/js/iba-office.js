@@ -967,7 +967,7 @@ if (!window.IBA_OFFICE_LAYOUT) { try { relinkSpots(); } catch (e) { console.warn
 if (window.IBA_OFFICE_LAYOUT) { try { if (!applyLayout(window.IBA_OFFICE_LAYOUT)) { console.warn('Office: the saved layout file is not for this plan, using the original layout'); relinkSpots(); } } catch (e) { console.warn('Office: saved layout failed, using the original', e); applyLayout(LAYOUT_ORIG); } }
 let rows = [];          // flat invoices
 let byStatus = {}, byAtt = {};
-let loadedAt = 0, loading = false;
+let loadedAt = 0, loading = false, loadAgain = null; // p607: a refresh asked during a load runs right after it
 // last change of an invoice = newest of its dates and history lines
 function dateOf(r) {
   if (r.__t != null) return r.__t; let t = 0;
@@ -993,7 +993,8 @@ async function guestInformationRows() {
   return officeInvoiceRows(result?.data);
 }
 async function loadData(quiet, background = false) {
-  if (loading) return; loading = true;
+  if (loading) { loadAgain = { quiet: !!(quiet && (!loadAgain || loadAgain.quiet)), background: !!(background && (!loadAgain || loadAgain.background)) }; return; }
+  loading = true;
   if (!quiet) Q('.iba-off-load').hidden = false;
   try {
     let data = null, fromCache = false;
@@ -1018,7 +1019,20 @@ async function loadData(quiet, background = false) {
     try { if (data && !fromCache) sumcAuto(); } catch (error) { console.warn('Rafi summary close', error); } // p383: was the 14th monthly lock
     log(`Cabinets filled: <b>${out.length.toLocaleString()}</b> invoices read from the saved copy.`);
   } catch (e) { console.warn('Office: load failed', e); log('Could not read the invoices. Try Refresh.'); }
-  finally { loading = false; Q('.iba-off-load').hidden = true; }
+  finally { loading = false; Q('.iba-off-load').hidden = true;
+    if (loadAgain) { const a = loadAgain; loadAgain = null; setTimeout(() => loadData(a.quiet, a.background), 0); } }
+}
+// p607 (martin): an invoice saved in the office (New invoice entry) shows in the cabinets, desks and IRIS right away,
+// without waiting for the 3-minute refresh. Then one quiet delta refresh (changed POs only, never the whole list).
+function officeUpsert(po, key, inv) {
+  if (!po || !key || !inv || typeof inv !== 'object') return;
+  const r = { ...inv, po, key };
+  const drop = (list) => { if (!list) return; const i = list.findIndex((x) => x.po === po && x.key === key); if (i >= 0) list.splice(i, 1); };
+  drop(rows); Object.values(byStatus).forEach(drop); Object.values(byAtt).forEach(drop);
+  rows.unshift(r);
+  const s = String(r.status || '').trim(); (byStatus[s] = byStatus[s] || []).unshift(r);
+  const a = norm(r.attention); if (a && !CLOSED.test(s)) (byAtt[a] = byAtt[a] || []).unshift(r);
+  try { paintSum(); } catch (_) {}
 }
 function rtpN() { try { return window.ibaOfficePrint ? window.ibaOfficePrint.count() : 0; } catch (_) { return 0; } }
 function cabRows(c) {
@@ -4579,6 +4593,7 @@ function neToday() { const d = new Date(); return d.getFullYear() + '-' + String
 function nePo(v) { return String(v == null ? '' : v).trim().toUpperCase().replace(/^PO[\s#:-]*/i, ''); }
 function neNo(v) { const n = String(v == null ? '' : v); try { if (window.ibaReception?.normNo) return window.ibaReception.normNo(n); } catch (_) {} return n.trim().toLowerCase(); }
 function nePoRow(po) { const all = G('allPOData'); return (all && po && all[po]) || null; }
+async function nePoFind(po) { if (!po) return null; const p = nePoRow(po); if (p) return p; try { return await poFromFile(po); } catch (_) { return null; } } // p607
 function openNewEntry(opts = {}) {
   if (!isSuperNow() || GUEST || root.hidden) return;
   document.getElementById('iba-office-newentry')?.remove();
@@ -4600,7 +4615,7 @@ function openNewEntry(opts = {}) {
     '<p class="ne-msg" role="status"></p><footer><button type="submit" class="ne-save">Save</button><button type="button" data-close>Cancel (Esc)</button></footer></form>';
   const f = dialog.querySelector('form'), F = (n) => f.elements[n], msg = dialog.querySelector('.ne-msg'), vendor = dialog.querySelector('.ne-vendor');
   const note = (t, bad) => { msg.textContent = t || ''; msg.classList.toggle('is-bad', !!bad); };
-  let paidTouched = false;
+  let paidTouched = false, poLook = 0;
   F('date').value = neToday();
   F('po').value = nePo(opts.po || ''); F('inv').value = String(opts.inv || '').trim();
   function showVendor() {
@@ -4608,8 +4623,14 @@ function openNewEntry(opts = {}) {
     F('po').classList.remove('is-bad');
     if (!po) { vendor.textContent = ''; return; }
     const info = poInfo(po);
-    vendor.textContent = p ? (info.vendor || 'Vendor not on the PO') + (info.site ? ' · Site ' + info.site : '') : 'PO ' + po + ' is not in the PO list yet. Add it in Invoice Entry first.';
-    vendor.classList.toggle('is-bad', !p);
+    vendor.textContent = p ? (info.vendor || 'Vendor not on the PO') + (info.site ? ' · Site ' + info.site : '') : 'Checking PO ' + po + '…';
+    vendor.classList.toggle('is-bad', false);
+    if (p) return;
+    clearTimeout(poLook); poLook = setTimeout(async () => { // p607: a new PO (added in Progress-PO, not in POVALUE2 yet)
+      const got = await nePoFind(po); if (nePo(F('po').value) !== po) return;
+      if (got) { showVendor(); return; }
+      vendor.textContent = 'PO ' + po + ' is not in the PO list or Progress-PO yet. Add it in Invoice Entry first.'; vendor.classList.add('is-bad');
+    }, 450);
   }
   function needPo() { const po = nePo(F('po').value); if (po) return po; F('po').classList.add('is-bad'); F('po').placeholder = 'Type the PO first'; F('po').focus(); return ''; }
   F('po').addEventListener('input', showVendor);
@@ -4637,7 +4658,7 @@ function openNewEntry(opts = {}) {
     const d = { po: nePo(F('po').value), inv: F('inv').value.trim(), val: F('val').value.trim(), paid: F('paid').value.trim(), date: F('date').value, status: F('status').value, att: F('att').value.trim(), details: F('details').value.trim(), nil: !!F('nil').checked };
     const money = (v) => !v || /^-?[\d,]*\.?\d*$/.test(v.replace(/\s/g, ''));
     if (!d.po) { needPo(); return; }
-    if (!nePoRow(d.po)) { note('PO ' + d.po + ' is not in the PO list yet. Add it in Invoice Entry first.', true); return; }
+    if (!(await nePoFind(d.po))) { note('PO ' + d.po + ' is not in the PO list or Progress-PO yet. Add it in Invoice Entry first.', true); return; }
     if (!d.inv || !d.val || !d.date) { note('Please fill in Invoice no., Value and Invoice date.', true); return; }
     if (!money(d.val) || !money(d.paid)) { note('Value and Amt Paid must be numbers.', true); return; }
     if (d.att && people.length && !people.some((p) => norm(p.value) === norm(d.att))) { note('Attention "' + d.att + '" is not a person in the list. Pick one from the list.', true); return; }
@@ -4690,6 +4711,7 @@ async function saveNewEntry(d, note) {
     const row = after[key];
     log(`New entry saved: <b>PO ${esc(d.po)}</b> · ${esc(d.inv)} · ${esc(row.invEntryID || '')} · ${esc(row.status || d.status)}${d.nil ? ' · nil (no scan)' : ''}${row.attention ? ' · ' + esc(row.attention) : ''}`);
     irisSay('Saved. PO ' + d.po + ', ' + (row.status || d.status) + '.');
+    officeUpsert(d.po, key, row); setTimeout(() => loadData(true), 1500); // p607
     return 'saved';
   }
   // not saved: Invoice Entry said why (a message box), or is waiting for an answer - show it, never leave him stuck
