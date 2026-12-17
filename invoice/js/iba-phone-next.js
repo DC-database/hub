@@ -59,10 +59,12 @@ function cachedMode() { try { return localStorage.getItem(LS) === 'old' ? 'old' 
 function saveMode(v) { try { localStorage.setItem(LS, v === 'old' ? 'old' : 'new'); } catch (_) {} }
 function localOff() { try { return sessionStorage.getItem(OFF_LS) === '1'; } catch (_) { return false; } }
 function wanted() {
+  if (!isSuper() && ['inv', 'mat', 'hr'].some(side => PA()?.mobile?.(mobilePages[side]) === false)) return true;
   if (isSuper() && localOff()) return false;
   return cachedMode() !== 'old'; // p510: new view is the default; 'old' = old view for everyone
 }
 async function ready(ms) { // read the switch once (a few bytes); the cached value is used if Firebase is slow
+  await window.ibaPageAccess?.whenReady?.();
   const d = mainDb(); if (!d) return cachedMode();
   try {
     const v = await Promise.race([d.ref(PATH).once('value').then((s) => s.val()), new Promise((ok) => setTimeout(() => ok(undefined), ms || 2500))]);
@@ -88,7 +90,7 @@ function canMat() { return sideOk('mat') && (isSuper() || isCoo()); }
 const D = () => window.ibaDirect || null; // p511 Direct approval (js/iba-direct.js)
 const H = () => window.ibaHr || null; // p524 HR manpower transfers (js/iba-hr.js)
 const invoiceApprovalCount = () => canInv() ? st.inv.length + st.dir.length : 0;
-const apCount = () => invoiceApprovalCount() + st.hr.length;
+const apCount = () => invoiceApprovalCount() + (sideOk('hr') ? st.hr.length : 0);
 function canInv() {
   return sideOk('inv') && (st.inv.length > 0 || st.dir.length > 0 || st.invSeen || norm(me()?.Role) === 'admin' || isSuper());
 }
@@ -543,10 +545,10 @@ async function loadInv(force) {
   st.invLoading = true; st.invErr = '';
   try {
     const R = window.ibaReply;
-    const hrP = (H() && H().ready()) ? H().loadQueue().catch((e) => { console.warn('[phone next] hr', e); return st.hr; }) : Promise.resolve([]);
+    const hrP = (PA()?.mobile?.('phone-manpower') !== false && H()?.ready()) ? H().loadQueue().catch((e) => { console.warn('[phone next] hr', e); return st.hr; }) : Promise.resolve([]);
     const [list, qs, dir] = await Promise.all([
       sideOk('inv') ? A().loadMyInvoiceApprovals() : Promise.resolve([]),
-      (R && R.myQuestions) ? R.myQuestions().catch(() => st.qs) : Promise.resolve([]),
+      (sideOk('inv') && R?.myQuestions) ? R.myQuestions().catch(() => st.qs) : Promise.resolve([]),
       (sideOk('inv') && D()?.ready()) ? D().loadQueue().catch((e) => { console.warn('[phone next] direct', e); return st.dir; }) : Promise.resolve([])
     ]);
     st.dir = dir || [];
@@ -847,7 +849,7 @@ function apTabs() {
   const tabs = [];
   if (canInv()) tabs.push(['urgent', 'Urgent', nu, 'u'], ['normal', 'Normal', nn, ''], ['direct', 'Direct', nd, '']);
   if (canMat()) tabs.push(['mat', 'Material', nm, '']);
-  if (nh || (sideOk('hr') && hrOk())) tabs.push(['hr', 'Manpower', nh, '']);
+  if (sideOk('hr')) tabs.push(['hr', 'Manpower', nh, '']);
   return tabs;
 }
 function apSeg(tabs) {
@@ -1022,6 +1024,7 @@ function initials() { const n = myName().split(/\s+/).filter(Boolean); return ((
 // no Inventory pages = no Material side. HR people get an HR side: view only (home, schedule, search, one request,
 // WhatsApp / email reminder). New requests and paper ticks stay on the PC.
 const PA = () => window.ibaPageAccess || null;
+const mobilePages = { inv: 'phone-invoice', mat: 'phone-material', hr: 'phone-manpower' };
 function hrOk() {
   const X = H(); if (!X || !X.ready()) return false;
   if (isSuper()) return true;
@@ -1031,6 +1034,7 @@ function hrOk() {
 }
 function sideOk(side) {
   const P = PA();
+  if (P?.mobile?.(mobilePages[side]) === false) return false;
   if (side === 'hr') return hrOk();
   if (side === 'mat') return P?.data?.('material') !== false && P?.app?.('inv') !== false;
   if (P?.data?.('invoice') === false) return false;
@@ -1041,7 +1045,7 @@ function sideOk(side) {
 }
 st.hrAll = []; st.hrLoaded = false; st.hrLoading = false; st.hrq = ''; st.hrKey = '';
 async function loadHrAll(force) {
-  const X = H(); if (!X || !X.ready() || st.hrLoading || (st.hrLoaded && !force)) return;
+  const X = H(); if (!sideOk('hr') || !X || !X.ready() || st.hrLoading || (st.hrLoaded && !force)) return;
   st.hrLoading = true;
   try {
     const [a, b, c] = await Promise.all([X.loadQueue().catch(() => []), X.loadMine().catch(() => []), X.loadAll && X.canSchedule && X.canSchedule() ? X.loadAll().catch(() => null) : null]);
@@ -1207,10 +1211,19 @@ function paint() {
   root.querySelector('[data-who]').textContent = u.Position || myName();
   root.querySelector('[data-menu]').textContent = initials();
   root.querySelector('.side').dataset.active = st.side;
-  if (!sideOk(st.side)) { const first = ['inv', 'mat', 'hr'].find(sideOk); if (first) { st.side = first; root.querySelector('.side').dataset.active = st.side; } }
   const okSides = ['inv', 'mat', 'hr'].filter(sideOk);
+  if (!okSides.includes(st.side)) {
+    st.side = okSides[0] || '';
+    st.view = 'home';
+    root.querySelector('.side').dataset.active = st.side;
+  }
   root.querySelector('.side').hidden = okSides.length < 2;
   root.querySelectorAll('[data-side]').forEach((b) => { b.hidden = !sideOk(b.dataset.side); });
+  root.querySelector('.nav').hidden = !okSides.length;
+  if (!okSides.length) {
+    root.querySelector('[data-body]').innerHTML = '<div class="view"><div class="empty">No mobile sections are available.</div></div>';
+    return;
+  }
   { const sd = root.querySelector('.side'); sd.dataset.n = String(okSides.length); sd.dataset.pos = '1'; sd.style.setProperty('--i', String(Math.max(0, okSides.indexOf(st.side)))); }
   root.querySelectorAll('[data-side]').forEach((b) => {
     if (b.dataset.side === 'hr') { b.setAttribute('aria-pressed', String(st.side === 'hr')); const bg = b.querySelector('.side-count'); if (bg) { bg.textContent = st.hr.length || ''; bg.hidden = !st.hr.length; } return; }
@@ -1236,7 +1249,7 @@ function paint() {
   { const ab = nav.querySelector('[data-v=approve]'); ab.hidden = !apTabs().length; nav.style.gridTemplateColumns = 'repeat(' + (ab.hidden ? 3 : 4) + ',minmax(0,1fr))'; nav.querySelector('[data-bd=approve]').textContent = apCount() + (canMat() ? st.stk.length : 0) || ''; } // p566: one Approve for all sides
   if (hrS) nav.querySelector('[data-bd=tasks]').textContent = '';
   const V = hrS ? { home: vHomeHr, approve: vApproveAll, search: vSearchHr, tasks: vSchedHr, hrd: vHrDetail } : m ? { home: vHomeMat, approve: vApproveAll, search: vSearchMat, tasks: vTasksMat } : { home: vHome, approve: vApproveAll, search: vSearch, tasks: vTasks };
-  if (!V[st.view] && st.view !== 'next' && st.view !== 'detail') st.view = 'home';
+  if (!V[st.view] && (hrS || !['next', 'detail'].includes(st.view))) st.view = 'home';
   const body = root.querySelector('[data-body]');
   const previousOrb = body.dataset.v ? activeOrb() : null;
   const previousBounds = previousOrb && previousOrb.getBoundingClientRect();
@@ -1506,7 +1519,7 @@ function onInput(e) {
 }
 
 // ---------------------------------------------------------------- enter / leave
-function refresh() { loadInv(true); loadStk(true); if (st.side === 'hr') loadHrAll(true); paint(); }
+function refresh() { paint(); loadInv(true); loadStk(true); if (st.side === 'hr') loadHrAll(true); }
 let tick = 0;
 async function enter() {
   if (st.on) return;
@@ -1537,6 +1550,13 @@ function leave() {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && st.on) { loadInv(false); loadStk(false); if (st.side === 'hr') loadHrAll(true); } });
 window.addEventListener('iba-pay-email', () => { if (st.on && st.po != null) paint(); }); // p558: PAY buttons once the shared payments list arrives
+window.addEventListener('iba:page-access', () => {
+  if (!st.on) return;
+  if (!sideOk('inv')) { st.inv = []; st.dir = []; st.qs = []; st.invSeen = false; }
+  if (!sideOk('mat')) st.stk = [];
+  if (PA()?.mobile?.('phone-manpower') === false) { st.hr = []; st.hrAll = []; st.hrLoaded = false; }
+  refresh();
+});
 window.addEventListener('iba-reply-sent', (e) => { const d = (e && e.detail) || {}; st.qs = st.qs.filter((t) => !(String(t.originalPO) === String(d.po) && String(t.originalKey) === String(d.key))); if (st.on) paint(); });
 
 // ---------------------------------------------------------------- Settings › Phone view (Super Admin, PC)

@@ -55,6 +55,11 @@
       { id: 'brief-company', name: 'Company invoices: In Process and approvals (Admins)' },
       { id: 'brief-material', name: 'Material transfers and Active Job' }
     ], fixed: 'Brief permissions are separate from search and pages. Each section also needs its matching main-system data access.' },
+    { id: 'mobile', where: 'mobile', name: 'Mobile sections', data: '', pages: [
+      { id: 'phone-invoice', name: 'Invoice and Direct approvals' },
+      { id: 'phone-material', name: 'Material and Inventory' },
+      { id: 'phone-manpower', name: 'Manpower and HR approvals' }
+    ], fixed: 'Invoice and Material also require their Main system permissions. An assigned HR approval can appear in Manpower when this mobile section is enabled.' },
     { id: 'off', where: 'office', name: 'AI Office', data: '', pages: [
       { id: 'office', name: 'Enter the AI Office (PC)' },
       // p536 (martin): IBA Information searches only what is ticked here
@@ -107,6 +112,19 @@
   function myRule() { if (isSuper()) return null; var u = user(); if (!u) return null; return ruleFor(myKey(), u.Position); }
   // true / false when a rule decides, null = no rule (as before)
   var HR_NEW_PAGES = ['hr-extension', 'hr-contract', 'hr-deployment'];
+  var PHONE_PAGES = ['phone-invoice', 'phone-material', 'phone-manpower'];
+  function mobileValue(p, id) {
+    if (p[id] === 0 || p[id] === false) return false;
+    if (id === 'phone-manpower') return true;
+    if (id === 'phone-material') return APP.inv.pages.some(function (page) { return !!p[page.id]; });
+    return APP.im.pages.some(function (page) { return !!p[page.id]; }) ||
+      ['wd-newinv', 'wd-direct', 'wd-direct-appr'].some(function (page) { return !!p[page]; });
+  }
+  function mobile(id) {
+    if (isSuper()) return true;
+    var rule = myRule();
+    return rule ? mobileValue(rule.p, id) : null;
+  }
   function pageValue(pages, id, position) {
     if (Object.prototype.hasOwnProperty.call(pages, id)) return !!pages[id];
     if (id === 'hr-extension' || id === 'hr-contract') return !!pages['hr-new'];
@@ -260,7 +278,7 @@
   }
   function posKey(pos) { return norm(pos).replace(/[.#$\/\[\]]/g, '_'); }
   // "as before" = every main-system page except HR (HR and the AI Office were never for everyone)
-  function allPages() { var o = {}; Object.keys(PAGE).forEach(function (k) { var a = PAGE[k].app; if (a !== 'hr' && a !== 'off') o[k] = 1; }); return o; }
+  function allPages() { var o = {}; Object.keys(PAGE).forEach(function (k) { var a = PAGE[k].app; if (a !== 'hr' && a !== 'off' && a !== 'mobile') o[k] = 1; }); return o; }
   function paintHrPermissions(sec) {
     var guide = $('iba-hr-access-guide'), hr = window.ibaHr;
     if (!user() || !(isSuper() || hr?.canList() || hr?.canSchedule() || hr?.canEmp() || hr?.canDeploymentReport() ||
@@ -343,12 +361,14 @@
       var position = cur.t === 'pos' ? posName[cur.k] : ppl.find(function (person) { return person.key === cur.k; })?.position;
       e = { ...e, p: { ...e.p } };
       HR_NEW_PAGES.forEach(function (id) { e.p[id] = pageValue(e.p, id, position); });
+      PHONE_PAGES.forEach(function (id) { e.p[id] = mobileValue(e.p, id); });
       var note = e.from === 'today' ? '<div class="iba-pa-note today"><b>' + esc(label()) + '</b> has no rule yet: sees the app as before. Change a tick to give ' + (cur.t === 'pos' ? 'this position' : 'this person') + ' own pages.</div>'
         : e.from === 'position' ? '<div class="iba-pa-note">Uses the pages of the position. Change a tick to give this person his own pages.</div>'
         : '<div class="iba-pa-note">Own pages. Only what is ticked shows and is downloaded.</div>';
       var h = '<div class="iba-pa-tabs"><button type="button" data-pa-tab="main" class="' + (tab === 'main' ? 'on' : '') + '">Main system</button>' +
         '<button type="button" data-pa-tab="office" class="' + (tab === 'office' ? 'on' : '') + '">AI Office</button>' +
-        '<button type="button" data-pa-tab="brief" class="' + (tab === 'brief' ? 'on' : '') + '">Brief</button><span></span>' +
+        '<button type="button" data-pa-tab="brief" class="' + (tab === 'brief' ? 'on' : '') + '">Brief</button>' +
+        '<button type="button" data-pa-tab="mobile" class="' + (tab === 'mobile' ? 'on' : '') + '">Mobile</button><span></span>' +
         (e.from === 'own' ? '<button type="button" class="iba-pa-reset" data-pa-reset>' + (cur.t === 'pos' ? 'Back to as before' : 'Back to position') + '</button>' : '') + '</div>' + note;
       APPS.forEach(function (a) {
         if (a.where !== tab) return;
@@ -357,7 +377,7 @@
           '<div class="iba-pa-pg' + (n ? '' : ' off') + '">' + a.pages.map(function (p) { return '<label><input type="checkbox" data-pa-pg="' + p.id + '"' + (e.p[p.id] ? ' checked' : '') + '>' + esc(p.name) + '</label>'; }).join('') + '</div>' +
           (a.fixed ? '<div class="iba-pa-fix">' + esc(a.fixed) + '</div>' : '') + '</div>';
       });
-      if (tab === 'office') h += '<div class="iba-pa-note">The AI Office + window shows only the forms ticked in the Main system. Phones follow the Main system: no Invoice pages = no Invoice / Material tabs on the phone.</div>';
+      if (tab === 'office') h += '<div class="iba-pa-note">The AI Office + window shows only the forms ticked in the Main system.</div>';
       Tr.innerHTML = h;
     }
     function drawSide() {
@@ -395,8 +415,8 @@
         if (!draft.ppl[who.key]) { var e = effective(); draft.ppl[who.key] = { name: who.name, p: JSON.parse(JSON.stringify(e.p)) }; }
         all(); return;
       }
-      if (t.matches('[data-pa-app]')) { var s = own(), a = APP[t.getAttribute('data-pa-app')]; a.pages.forEach(function (p) { if (t.checked) s.p[p.id] = 1; else if (HR_NEW_PAGES.includes(p.id)) s.p[p.id] = 0; else delete s.p[p.id]; }); all(); return; }
-      if (t.matches('[data-pa-pg]')) { var s2 = own(), id = t.getAttribute('data-pa-pg'); if (t.checked) s2.p[id] = 1; else if (HR_NEW_PAGES.includes(id)) s2.p[id] = 0; else delete s2.p[id]; all(); return; }
+      if (t.matches('[data-pa-app]')) { var s = own(), a = APP[t.getAttribute('data-pa-app')]; a.pages.forEach(function (p) { if (t.checked) s.p[p.id] = 1; else if (HR_NEW_PAGES.includes(p.id) || PHONE_PAGES.includes(p.id)) s.p[p.id] = 0; else delete s.p[p.id]; }); all(); return; }
+      if (t.matches('[data-pa-pg]')) { var s2 = own(), id = t.getAttribute('data-pa-pg'); if (t.checked) s2.p[id] = 1; else if (HR_NEW_PAGES.includes(id) || PHONE_PAGES.includes(id)) s2.p[id] = 0; else delete s2.p[id]; all(); return; }
     });
     function save() {
       var d = mainDb(); if (!d) { W.err('Not connected. Try again.'); return; }
@@ -421,5 +441,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 
-  window.ibaPageAccess = { VERSION: '18.0.0-p536', PATH: PATH, APPS: APPS, can: can, app: appOn, data: data, shellOk: shellOk, ready: function () { return loaded; }, whenReady: whenReady, open: open, apply: apply, firstOpen: firstOpen, rules: function () { return rules; } };
+  window.ibaPageAccess = { VERSION: '18.0.0-p536', PATH: PATH, APPS: APPS, can: can, app: appOn, data: data, mobile: mobile, shellOk: shellOk, ready: function () { return loaded; }, whenReady: whenReady, open: open, apply: apply, firstOpen: firstOpen, rules: function () { return rules; } };
 })();

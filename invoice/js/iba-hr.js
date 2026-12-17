@@ -1185,6 +1185,25 @@ html body #iba-hr-dim .iba-hr-request-nav button[aria-pressed=true]{font-weight:
 .hr-deploy-roster-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;padding:4px 0 8px}
 .hr-deploy-roster-head h3{margin:0;padding:0;font-size:inherit;overflow-wrap:anywhere}
 .hr-deploy-roster-head span{font-size:12px}
+#iba-hr-dim [data-deployment] > [hidden]{display:none!important}
+#iba-hr-dim [data-deployment] > .hr-site-report{flex:1;min-height:0;overflow:auto;padding:12px;border:1px solid rgba(210,220,234,.22);border-radius:10px;background:rgba(17,23,35,.86)}
+.hr-site-report-tools,.hr-site-report-heading{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding-bottom:10px}
+.hr-site-report-tools label{display:flex;align-items:center;gap:6px;margin-left:auto}
+.hr-site-report-tools select{width:auto;border:1px solid #617489;border-radius:5px;font:inherit;color-scheme:dark}
+.hr-site-report-heading{border-bottom:1px solid rgba(210,220,234,.22);font-size:13px}
+.hr-site-report-heading strong{font-size:17px}
+.hr-site-report-overview{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:8px 0}
+.hr-site-report-chart{display:block;width:min(100%,480px);height:auto;margin:auto}
+.hr-site-report-overview .hr-chart-summary{width:min(100%,410px);margin:0 0 0 auto;font-size:12px}
+.hr-chart-summary table{width:100%;border-collapse:collapse}
+.hr-chart-summary caption{text-align:left;font-weight:700;padding-bottom:4px}
+.hr-chart-summary :is(th,td){text-align:left;padding:3px 7px;border-bottom:1px solid rgba(210,220,234,.22)}
+.hr-chart-summary .hr-chart-number{text-align:right;font-variant-numeric:tabular-nums}
+.hr-chart-summary :is(th,td):nth-child(3){border-left:1px solid rgba(210,220,234,.3)}
+.hr-chart-summary p{margin:5px 0 0}
+.hr-site-report-table{width:100%;border-collapse:collapse;font-size:13px}
+.hr-site-report-table :is(td,th){text-align:left;padding:7px;border-bottom:1px solid rgba(210,220,234,.18);overflow-wrap:anywhere}
+#iba-hr-dim .hr-site-report thead th{background:#263d55;color:#fff;-webkit-text-fill-color:#fff;font:600 12px/1.4 Inter,system-ui,sans-serif;padding:7px 9px;border-bottom:1px solid #617489}
 .hr-deploy-roster ul{padding:0;margin:0;list-style:none}
 .hr-deploy-roster li{padding:8px 4px;border-top:1px solid #2c3a4d;overflow-wrap:anywhere}
 .hr-deploy-roster li span{display:block;color:#b5c5d5;font-size:12px}
@@ -2108,7 +2127,8 @@ function deploymentRows(roster, requests, date) {
       if (!code || !start || !end || start > date || end < date || (employee.ended && end === date)) continue;
       const old = current.get(code);
       if (!old || start > old.start || (start === old.start && (request.createdAt || 0) > old.at)) {
-        current.set(code, { site: String(request.toSite.code), start, at: request.createdAt || 0 });
+        current.set(code, { site: String(request.toSite.code), start, end,
+          reference: request.reqNo || '', type: request.contractual ? 'Contractual' : 'Transfer', at: request.createdAt || 0 });
       }
     }
   }
@@ -2118,8 +2138,136 @@ function deploymentRows(roster, requests, date) {
     const currentSite = /^(?:0+|n\/?a|nil|none|unassigned|-+)$/i.test(rawSite) ? '' : rawSite;
     const vacation = employee.vacationStart && employee.vacationReturn
       ? employee.vacationStart <= date && date < employee.vacationReturn : /vacation/i.test(employee.status);
-    return { ...employee, currentSite, vacation };
+    return { ...employee, currentSite, vacation, assignment };
   });
+}
+function siteReportChart(slices, total) {
+  if (!total) return '';
+  const colors = ['#77543f', '#355d76', '#526747', '#695575', '#916847', '#536b71', '#535a65'];
+  const center = [250, 110], inner = 39;
+  const point = (r, angle) => [center[0] + r * Math.cos(angle), center[1] + r * Math.sin(angle)];
+  let start = -Math.PI / 2;
+  const sectors = slices.map(({ label, count }, i) => {
+    const angle = count * Math.PI * 2 / total;
+    const end = start + Math.min(angle, Math.PI * 2 - 0.00001), middle = start + angle / 2;
+    const r = i % 2 ? 83 : 89, large = angle > Math.PI ? 1 : 0;
+    const path = `M${point(r,start)} A${r},${r} 0 ${large} 1 ${point(r,end)} L${point(inner,end)} A${inner},${inner} 0 ${large} 0 ${point(inner,start)} Z`;
+    start += angle;
+    return { label, count, path, middle, r, color: colors[i] };
+  });
+  const callouts = [true, false].flatMap(left => {
+    const side = sectors.filter(s => (Math.cos(s.middle) < 0) === left)
+      .sort((a, b) => Math.sin(a.middle) - Math.sin(b.middle));
+    return side.map((s, i) => {
+      const [x, y] = point(s.r - 1, s.middle);
+      const labelY = center[1] + (i - (side.length - 1) / 2) * 31;
+      const boxX = left ? 26 : 388, elbow = left ? 150 : 350, edge = left ? boxX + 86 : boxX;
+      const label = s.label.length > 16 ? s.label.slice(0, 15) + '…' : s.label;
+      return `<g><title>${esc(s.label)} · ${s.count}</title><path d="M${x},${y} H${elbow} V${labelY} H${edge}" fill="none" stroke="${s.color}"/>
+        <rect x="${boxX}" y="${labelY - 9}" width="86" height="18" rx="9" fill="${s.color}"/>
+        <text x="${boxX + 43}" y="${labelY + 3}" fill="white" font-size="9">${esc(label)}</text></g>`;
+    });
+  });
+  return `<svg class="hr-site-report-chart" viewBox="0 0 500 220" role="img" aria-label="${esc(slices.map(group => group.label + ' ' + group.count).join(', '))}" text-anchor="middle" font-family="system-ui,sans-serif">
+    ${callouts.join('')}${sectors.map(s => {
+      const [x,y] = point((s.r + inner) / 2,s.middle);
+      return `<path d="${s.path}" fill="${s.color}"/>${s.count / total >= .025 ? `<text x="${x}" y="${y + 4}" fill="white" font-size="13" font-weight="700">${s.count}</text>` : ''}`;
+    }).join('')}<circle cx="250" cy="110" r="38" fill="#222b38"/><text x="250" y="111" fill="white" font-size="23" font-weight="700">${total}</text>
+    <text x="250" y="128" fill="#e1e5ec" font-size="10">deployed</text></svg>`;
+}
+function buildSiteReport(site, date, mode) {
+  const groupOf = person => {
+    const value = String((mode === 'wage' ? person.wages : person.designation) || '').trim();
+    return (value || (mode === 'wage' ? 'Unspecified wage' : 'Unspecified designation')).toUpperCase();
+  };
+  const counts = new Map();
+  const people = [...site.people].sort((a,b) => groupOf(a).localeCompare(groupOf(b)) || String(a.name).localeCompare(String(b.name)));
+  const rows = people.map((person,i) => {
+    const group = groupOf(person);
+    counts.set(group, (counts.get(group) || 0) + 1);
+    const assignment = person.assignment;
+    return `<tr><td>${i + 1}</td><td>${esc(employeeCode(person.code))}</td><td>${esc(person.name)}</td><td>${esc(person.designation || '—')}</td>
+      <td>${esc(person.wages || '—')}</td><td>${assignment ? esc([assignment.type, assignment.reference].filter(Boolean).join(' · ')) : 'Base site'}</td>
+      <td>${assignment ? esc(day(assignment.end)) : '—'}</td></tr>`;
+  });
+  const groups = [...counts].map(([label, count]) => ({ label, count })).sort((a,b) => b.count - a.count || a.label.localeCompare(b.label));
+  const top = groups.length > 6 ? groups.slice(0, 5) : groups;
+  const remaining = groups.slice(top.length);
+  const slices = remaining.length ? [...top, {
+    label: 'Other groups', count: remaining.reduce((sum, entry) => sum + entry.count, 0)
+  }] : top;
+  const split = Math.ceil(slices.length / 2), groupName = mode === 'wage' ? 'wage types' : 'designations';
+  const cells = entry => entry ? `<td>${esc(entry.label)}</td><td class="hr-chart-number">${entry.count}</td>` : '<td></td><td></td>';
+  const summary = remaining.length ? [...top, {
+    label: `Other ${groupName} (combined)`, count: slices.at(-1).count
+  }] : top;
+  const summaryRows = summary.slice(0, split).map((entry,i) => `<tr>${cells(entry)}${cells(summary[i + split])}</tr>`).join('');
+  const groupHeading = mode === 'wage' ? 'Wage type' : 'Designation';
+  const header = `<header class="hr-site-report-heading"><strong>Manpower by Site Report</strong><span>${esc(site.code + ' · ' + site.name)}</span><span>${esc(day(date))}</span></header>`;
+  const overview = `<div class="hr-site-report-overview">${siteReportChart(slices, people.length)}
+    <div class="hr-chart-summary"><table><caption>${remaining.length ? 'Top 5 ' + groupName + ' + others' : 'Headcount by ' + groupHeading.toLowerCase()}</caption>
+      <thead><tr><th scope="col">${groupHeading}</th><th scope="col" class="hr-chart-number">Employees</th>
+      <th scope="col">${groupHeading}</th><th scope="col" class="hr-chart-number">Employees</th></tr></thead>
+      <tbody>${summaryRows}</tbody></table>
+      ${remaining.length ? `<p>See the full breakdown below for all ${groups.length} ${groupName}.</p>` : ''}
+    </div></div>`;
+  const table = visible => `<table class="hr-site-report-table"><thead><tr>${['No.','Code','Employee','Designation','Wage','Assignment','Through']
+    .map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${visible.join('')}</tbody></table>`;
+  return { header, overview, rows, table, groups, mode };
+}
+function printSiteReport(report) {
+  const popup = window.open('', '_blank', 'width=1050,height=760');
+  if (!popup) { toast('Allow pop-ups to open the print preview.'); return; }
+  popup.opener = null;
+  const pages = [];
+  for (let start = 0; start < report.rows.length;) {
+    const end = start + (start === 0 ? 10 : 22);
+    pages.push(`<section>${report.header}${start === 0 ? report.overview : ''}${report.table(report.rows.slice(start, end))}</section>`);
+    start = end;
+  }
+  if (report.groups.length > 6) {
+    const label = report.mode === 'wage' ? 'Wage type' : 'Designation';
+    const cells = group => group ? `<td>${esc(group.label)}</td><td class="hr-headcount">${group.count}</td>` : '<td></td><td></td>';
+    for (let start = 0; start < report.groups.length; start += 32) {
+      const chunk = report.groups.slice(start, start + 32);
+      const split = Math.ceil(chunk.length / 2);
+      const breakdown = chunk.slice(0, split).map((group, index) => `<tr>${cells(group)}${cells(chunk[index + split])}</tr>`).join('');
+      pages.push(`<section class="hr-site-report-breakdown">${report.header}
+        <div class="hr-breakdown-title"><h2>All ${report.groups.length} ${report.mode === 'wage' ? 'wage types' : 'designations'}</h2><span>Total deployed <strong>${report.rows.length}</strong></span></div>
+        <table><colgroup><col><col class="hr-count-column"><col><col class="hr-count-column"></colgroup>
+          <thead><tr><th scope="col">${label}</th><th scope="col" class="hr-headcount">Employees</th>
+            <th scope="col">${label}</th><th scope="col" class="hr-headcount">Employees</th></tr></thead>
+          <tbody>${breakdown}</tbody></table></section>`);
+    }
+  }
+  popup.document.open();
+  popup.document.write(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Manpower by Site Report</title>
+    <style>@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font:12px system-ui;color:#141b26;margin:12px}
+    section+section{break-before:page}.hr-site-report-heading{display:flex;align-items:baseline;gap:12px;border-bottom:1px solid #777;padding:0 0 5px}
+    .hr-site-report-heading strong{font-size:17px}.hr-site-report-overview{display:grid;grid-template-columns:150mm minmax(0,1fr);align-items:center;gap:5mm;margin:2mm 0}
+    .hr-site-report-chart{width:100%;height:51mm}
+    table{width:100%;border-collapse:collapse}th,td{text-align:left;border-bottom:1px solid #b6bdc7;padding:5px 6px}tr{break-inside:avoid}
+    .hr-chart-summary{width:min(100%,105mm);justify-self:end;font-size:11px}
+    .hr-chart-summary caption{text-align:left;font-weight:700;padding-bottom:4px}
+    .hr-chart-summary :is(th,td){padding:3px 7px;border-bottom:1px solid #c3cad4}
+    .hr-chart-summary :is(th,td):nth-child(3){border-left:1px solid #aeb7c4}
+    .hr-chart-summary .hr-chart-number{text-align:right;font-variant-numeric:tabular-nums}
+    .hr-chart-summary p{margin:5px 0 0}
+    .hr-breakdown-title{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:5mm 0 3mm}
+    .hr-breakdown-title h2{margin:0;font-size:16px}.hr-breakdown-title strong{margin-left:5px;font-size:14px}
+    .hr-site-report-breakdown table{table-layout:fixed;border:1px solid #aeb7c4;font-size:12px}
+    .hr-site-report-breakdown .hr-count-column{width:84px}
+    .hr-site-report-breakdown :is(th,td){padding:7px 10px;overflow-wrap:anywhere}
+    .hr-site-report-breakdown :is(th,td):nth-child(3){border-left:1px solid #aeb7c4}
+    .hr-site-report-breakdown thead th:nth-child(3){border-left-color:#687e95}
+    .hr-site-report-breakdown tbody tr:nth-child(even){background:#f6f7f9}
+    .hr-site-report-breakdown .hr-headcount{text-align:right;font-variant-numeric:tabular-nums}
+    .hr-site-report-breakdown td.hr-headcount{font-weight:700}
+    .hr-site-report-breakdown th,.hr-site-report-breakdown tbody tr{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    thead th,.hr-chart-summary thead th,.hr-site-report-breakdown thead th{background:#263d55;color:#fff;font:600 11px/1.4 system-ui,sans-serif;padding:5px 9px;border-bottom:1px solid #617489;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    @media print{body{margin:0}button{display:none}.hr-site-report-overview{grid-template-columns:137mm minmax(0,1fr)}.hr-site-report-chart{width:137mm}}</style>
+    <button type="button" onclick="window.print()">Print / Save PDF</button>${pages.join('')}</html>`);
+  popup.document.close();
 }
 async function openDeploymentReport() {
   if (!canDeploymentReport() || !ready()) return;
@@ -2128,7 +2276,11 @@ async function openDeploymentReport() {
   const [roster, requests, siteList] = await Promise.all([employees(), loadAll(), sites().catch(() => [])]);
   if (!w.isConnected) return;
   if (!requests || !roster.length) { out.textContent = 'The employee or assignment records could not be loaded.'; return; }
-  const date = ymd(new Date()), rows = deploymentRows(roster, requests, date);
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Qatar', year: 'numeric', month: '2-digit', day: '2-digit' })
+    .formatToParts(new Date()).filter(part => part.type !== 'literal');
+  const asOf = Object.fromEntries(date.map(part => [part.type, part.value]));
+  const siteDay = `${asOf.year}-${asOf.month}-${asOf.day}`;
+  const rows = deploymentRows(roster, requests, siteDay);
   const groups = new Map(), free = [], vacation = [];
   rows.forEach(person => {
     if (person.vacation) { vacation.push(person); return; }
@@ -2157,7 +2309,12 @@ async function openDeploymentReport() {
         <input type="search" data-find-employee placeholder="Find employee" aria-label="Find employee by name or code">
         <div data-employee-results></div>
       </section>
-    </div>`;
+    </div><section class="hr-site-report" data-site-report hidden>
+      <div class="hr-site-report-tools"><button type="button" class="iba-hr-btn" data-site-report-back>Back to sites</button>
+        <label>Group by <select data-site-report-mode style="box-sizing:border-box!important;height:30px!important;min-height:30px!important;max-height:30px!important;padding:0 8px!important"><option value="designation">Designation</option><option value="wage">Wage type</option></select></label>
+        <button type="button" class="iba-hr-btn" data-site-report-print>Print / Save PDF</button></div>
+      <div data-site-report-content></div>
+    </section>`;
   const grid = out.querySelector('.hr-deploy-grid');
   const table = out.querySelector('tbody');
   const siteListPanel = table.closest('.hr-deploy-site-list');
@@ -2166,6 +2323,9 @@ async function openDeploymentReport() {
   const rosterPanel = out.querySelector('[data-employee-results]');
   const employeeSearch = out.querySelector('[data-find-employee]');
   const sitePanel = out.querySelector('[data-site-panel]');
+  const reportPanel = out.querySelector('[data-site-report]');
+  const reportMode = reportPanel.querySelector('[data-site-report-mode]');
+  let report = null;
   let selected = '';
   function showRoster(title, people, siteCode) {
     const query = norm(employeeSearch.value);
@@ -2173,6 +2333,7 @@ async function openDeploymentReport() {
     rosterPanel.innerHTML = `<div class="hr-deploy-roster-head">
       <h3>${!query && siteCode ? 'Site ' + esc(siteCode) + ' · ' : ''}${query ? 'Employee matches' : esc(title)}</h3>
       <span class="hr-deploy-total" aria-live="polite">${matches.length} ${matches.length === 1 ? 'employee' : 'employees'}</span>
+      ${!query && siteCode ? '<button type="button" class="iba-hr-btn" data-site-report-open>Site report</button>' : ''}
       </div>
       ${matches.length ? `<ul class="hr-deploy-scroll" tabindex="0" aria-label="Employees">${matches.map(person => `<li><b>${esc(person.name)}</b><span>${esc(employeeCode(person.code))} · ${esc(person.designation || '—')}</span>
         ${query ? `<span>${person.currentSite ? 'Site ' + esc(person.currentSite) : 'No site'}${person.vacation ? ' · On vacation' : ''}</span>` : ''}</li>`).join('')}</ul>` : `<p>${query ? 'No matching employees.' : 'No employees in this group.'}</p>`}`;
@@ -2214,6 +2375,28 @@ async function openDeploymentReport() {
     }
   }
   employeeSearch.addEventListener('input', refreshRoster);
+  function showSiteReport() {
+    const site = deployments.find(entry => entry.code === selected);
+    if (!site) return;
+    report = buildSiteReport(site, siteDay, reportMode.value);
+    reportPanel.querySelector('[data-site-report-content]').innerHTML = report.header + report.overview + report.table(report.rows);
+  }
+  rosterPanel.addEventListener('click', event => {
+    if (!event.target.closest('[data-site-report-open]')) return;
+    showSiteReport();
+    grid.hidden = true;
+    out.querySelector('.hr-deploy-metrics').hidden = true;
+    reportPanel.hidden = false;
+    reportPanel.querySelector('[data-site-report-back]').focus();
+  });
+  reportMode.addEventListener('change',showSiteReport);
+  reportPanel.querySelector('[data-site-report-print]').onclick = () => { if (report) printSiteReport(report); };
+  reportPanel.querySelector('[data-site-report-back]').onclick = () => {
+    reportPanel.hidden = true;
+    grid.hidden = false;
+    out.querySelector('.hr-deploy-metrics').hidden = false;
+    rosterPanel.querySelector('[data-site-report-open]')?.focus();
+  };
   tabs.forEach(button => button.addEventListener('click', () => {
     const group = button.dataset.deployGroup;
     activeGroup = group;

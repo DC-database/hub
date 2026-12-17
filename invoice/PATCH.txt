@@ -1,3 +1,9 @@
+18.0.0 patch 606 - 17-Dec-2026
+1. Settings > Page access > Mobile controls Invoice, Material and Manpower sections for each position or person. Invoice and Material still require their corresponding Main system access.
+2. Manpower by Site opens a Site report in the same page. Group deployed employees by designation or wage type and print the full roster in landscape.
+3. The report chart shows the five largest groups plus a combined count for the others when more than six groups exist. The full breakdown lists each group, and continuation pages repeat their headers.
+Files: index.html, js/iba-hr.js, js/iba-page-access.js, js/iba-phone-next.js, PATCH.txt.
+
 18.0.0 patch 605 - 17-Dec-2026
 1. HR Requests groups transfers, extensions and contractual deployments. Completed and closed requests load by the selected completion month.
 2. COO review shows numbered employees with designations grouped by CW or DW and can waive the Managing Director signature. HR can record a Managing Director paper signature.
