@@ -1187,7 +1187,8 @@ function vHrDetail() {
     <div class="meta"><div><small>Start</small><b>${esc(day(x.startDay))}</b></div><div><small>Completion</small><b>${esc(day(x.endDay))}</b></div><div><small>Duration</small><b>${esc(x.days != null ? x.days + ' days' : '—')}</b></div></div>
     ${x.status === 'Rejected' && x.decision ? `<div class="note r">Rejected by ${esc(x.decision.by || '')}${x.decision.note ? ': ' + esc(x.decision.note) : ''}</div>` : ''}
     ${x.comments ? `<div class="note">${esc(x.comments)}</div>` : ''}
-    ${mine ? `<div class="btns b2"><button type="button" class="btn rej" data-hrej="${esc(x.key)}">Reject</button><button type="button" class="btn ok" data-hok="${esc(x.key)}">Approve</button></div>` : ''}</article>
+    ${mine ? `<div class="btns b2"><button type="button" class="btn rej" data-hrej="${esc(x.key)}">Reject</button><button type="button" class="btn ok" data-hok="${esc(x.key)}">Approve</button></div>` : ''}
+    ${!mine && X && X.canRemindSigner && X.canRemindSigner(x) ? `<p class="muted">Waiting for ${esc(X.signerOf(x).name)} (${esc(X.signerOf(x).st.label)}). The reminder sends a link to the approval page; they approve in the app.</p><div class="btns b2"><button type="button" class="btn wa" data-hr-rem-wa="${esc(x.key)}">Remind on WhatsApp</button><button type="button" class="btn" data-hr-rem-mail="${esc(x.key)}">Remind by email</button></div>` : ''}</article>
     <article class="ac">${tasks.length === 1 ? `<b class="htask">${esc(tasks[0])}</b>` : ''}${hrWageGroups(emps, person)}</article>
     ${x.mdWaiver ? `<p class="note">Managing Director signature marked not required by ${esc(x.mdWaiver.by)} · ${esc(day(x.mdWaiver.at))}</p>` : ''}
     ${signed.length ? `<details class="ac hsig-history"><summary>Approval history <span>(${signed.length})</span></summary><ul>${signed.join("")}</ul></details>` : ''}`;
@@ -1456,6 +1457,7 @@ function onClick(e) {
   if (d.side) { if (st.side !== d.side) { st.side = d.side; st.sel.clear(); if (!['approve', 'tasks', 'search', 'home'].includes(st.view)) st.view = 'home'; /* p531 (martin): stay on the same page when switching Invoice / Material */ } paint(); return; }
   if (d.hrOpen) { st.hrFrom = st.view; st.hrKey = d.hrOpen; return go('hrd'); }
   if (d.hrBack !== undefined) return go(st.hrFrom && st.hrFrom !== 'hrd' ? st.hrFrom : 'home');
+  if (d.hrRemWa || d.hrRemMail) { const x = st.hrAll.find((r) => String(r.key) === String(d.hrRemWa || d.hrRemMail)); if (x && H()) { try { const w = H().remindSigner(x, d.hrRemWa ? 'wa' : 'mail'); if (w) toast(w); } catch (er) { toast(er.message); } } return; } // p608
   if (d.hrWa) return hrRemind('wa', d.hrWa);
   if (d.hrMail) return hrRemind('mail', d.hrMail);
   if (d.hrList) { st.hrq = ''; return go(d.hrList === 'end' ? 'tasks' : 'home'); }
@@ -1537,6 +1539,14 @@ async function enter() {
   try { if (typeof ensureApproverDataCached === 'function') await ensureApproverDataCached(); } catch (_) {}
   await Promise.all([loadInv(true), loadStk(true)]);
   // WhatsApp approval link (?go=approve) lands on Approve
+  // p608: HR reminder link (?go=approve&hr=<key>) lands on Approve > Manpower with that request on top
+  let goHr = '';
+  try { if (H() && H().peekGoHr && H().peekGoHr()) { goHr = H().takeGoHr() || ''; if (P() && P().goApprove) P().goApprove(); } } catch (_) {}
+  if (goHr) {
+    const i = st.hr.findIndex((x) => String(x.key) === goHr);
+    if (i >= 0) { st.hr.unshift(st.hr.splice(i, 1)[0]); st.view = 'approve'; st.urg = 'hr'; st.apPick = true; if (sideOk('hr')) st.side = 'hr'; }
+    else { try { st.hrKey = goHr; st.hrFrom = 'home'; st.side = sideOk('hr') ? 'hr' : st.side; await loadHrAll(true); if (st.hrAll.some((x) => String(x.key) === goHr)) st.view = 'hrd'; else toast('That HR request is no longer waiting for you.'); } catch (_) {} }
+  } else
   try { if (P() && P().goApprove && P().goApprove() && st.inv.length) st.view = 'approve'; } catch (_) {}
   paint();
   clearInterval(tick);

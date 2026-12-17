@@ -445,6 +445,41 @@ async function approverList() {
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+// p608 (martin): HR was confused by "Email / WhatsApp" on the new request form (thought the COO could approve by email).
+// Now the reminder buttons show only AFTER the request is sent, on the request itself, while it waits for a signature.
+// The message carries a link (?go=approve&hr=<key>) that opens the approval page for THIS request:
+// phone = Approve > Manpower card, PC = HR Requests with the request selected. Approving is always done in the app.
+const GO_HR_KEY = 'iba-go-hr-v1';
+function approvalLink(x) { return location.origin + location.pathname + '?go=approve&hr=' + encodeURIComponent(x.key); }
+function signerOf(x) { const st = stepOf(x); return st ? { st, name: (x.signers && x.signers[st.k]) || x.attention || st.label } : null; }
+function canRemindSigner(x) { return !!(x && !x.cancelled && !x.deleted && signerOf(x) && canMaintainHrRequest(x)); }
+function signerContact(name) {
+  let data = null;
+  try { data = (typeof allApproverData !== 'undefined' && allApproverData) ? allApproverData : null; } catch (_) {}
+  try { if (!data && typeof allApproverDataCache !== 'undefined') data = allApproverDataCache; } catch (_) {}
+  const u = Object.values(data || {}).find((a) => a && a.Name && norm(a.Name) === norm(name)) || {};
+  const d = String(u.Mobile || u.Phone || u.mobile || '').replace(/[^0-9]/g, '');
+  return { mobile: d.length === 8 ? '974' + d : d, email: String(u.Email || u.email || '').trim() };
+}
+function reminderText(x) {
+  const s = signerOf(x), n = empList(x).length, what = x.extension ? 'manpower extension request' : x.contractual ? 'contractual manpower request' : 'manpower transfer request';
+  const site = [x.toSite && x.toSite.code, x.toSite && x.toSite.name].filter(Boolean).join(' · ');
+  return `Dear ${s.name},\n\nReminder from IBA HR: ${what} ${x.reqNo || ''} is waiting for your approval (${s.st.label}).\n` +
+    `${site ? 'Site ' + site + ' · ' : ''}${n} employee${n === 1 ? '' : 's'} · ${day(x.startDay)} to ${day(x.endDay)}\n\n` +
+    `Open it here to approve or reject in the IBA app:\n${approvalLink(x)}\n\nThank you,\n${myName() || 'HR'}`;
+}
+function remindSigner(x, kind) {
+  if (!canRemindSigner(x)) throw new Error('This request is not waiting for a signature.');
+  const s = signerOf(x), c = signerContact(s.name), text = reminderText(x);
+  if (kind === 'wa') { window.open('https://wa.me/' + c.mobile + '?text=' + encodeURIComponent(text), '_blank', 'noopener'); return c.mobile ? '' : 'No WhatsApp number saved for ' + s.name + ': pick the chat in WhatsApp.'; }
+  location.href = 'mailto:' + encodeURIComponent(c.email) + '?subject=' + encodeURIComponent('Approval reminder: ' + (x.reqNo || 'HR request')) + '&body=' + encodeURIComponent(text);
+  return c.email ? '' : 'No email saved for ' + s.name + ': type the address in your mail app.';
+}
+function takeGoHr() {
+  try { const v = sessionStorage.getItem(GO_HR_KEY) || ''; if (v) sessionStorage.removeItem(GO_HR_KEY); const [key, t] = v.split('|'); return key && Date.now() - Number(t || 0) < 30 * 60000 ? key : ''; } catch (_) { return ''; }
+}
+function peekGoHr() { try { return !!sessionStorage.getItem(GO_HR_KEY); } catch (_) { return false; } }
+
 // ---------------------------------------------------------------- writes
 async function nextReqNo(request) {
   const series = request.extension ? 'EXT' : request.contractual ? 'CTR' : 'TRF';
@@ -452,9 +487,11 @@ async function nextReqNo(request) {
   if (!result.committed) throw new Error('Could not reserve the request number. Try again.');
   return 'HR-' + series + '-' + String(result.snapshot.val()).padStart(4, '0');
 }
-const WAGE_TYPES = ['CW', 'DW'];
+// p608 (martin / HR): the wage type is CN (not CW). Old records saved as CW read as CN.
+const WAGE_TYPES = ['CN', 'DW'];
 function wageType(value) {
-  const wage = String(value || '').trim().toUpperCase();
+  let wage = String(value || '').trim().toUpperCase();
+  if (wage === 'CW') wage = 'CN';
   return WAGE_TYPES.includes(wage) ? wage : '';
 }
 function wageGroups(employees) {
@@ -474,7 +511,7 @@ function wageField(attr, value) {
 }
 function checkLiveWages(record) {
   const missing = empList(record).find(employee => !wageType(employee.wages));
-  if (missing) throw new Error('Choose CW or DW for ' + (missing.name || employeeCode(missing.code)) + '.');
+  if (missing) throw new Error('Choose CN or DW for ' + (missing.name || employeeCode(missing.code)) + '.');
 }
 async function saveNewHrRequest(ref, record, rosterEdits) {
   const updates = { [ROOT + '/' + ref.key]: record };
@@ -485,7 +522,7 @@ async function saveNewHrRequest(ref, record, rosterEdits) {
       if (!employee.code || !wage) return;
       const path = EMP + '/' + empKey(employee.code);
       const existing = (await db.ref(path).once('value')).val();
-      if (!existing || existing.removed || wageType(existing.wages) === wage) return;
+      if (!existing || existing.removed || String(existing.wages || '').trim().toUpperCase() === wage) return; // p608: also turns an old CW into CN
       updates[path + '/wages'] = wage;
       updates[path + '/updatedAt'] = ts();
       updates[path + '/updatedBy'] = myName();
@@ -767,7 +804,7 @@ const manpowerCount = (value) => Math.max(0, Math.round(num(value)));
 function manpowerCategory(employee) {
   if (norm(employee.direct) === 'indirect') return 'indirect';
   const wages = norm(employee.wages);
-  if (wages === 'cn') return 'cn';
+  if (wages === 'cn' || wages === 'cw') return 'cn'; // p608: old CW = CN
   if (wages === 'dw' || /^daily wages?$/.test(wages)) return 'pm';
   return '';
 }
@@ -1394,6 +1431,7 @@ async function openExtension(parent) {
     try {
       const rec = await createExtension(...readExtension());
       closeWin(); toast(rec.reqNo + ' extension sent for approval.');
+      if (rec && rec.key && canList()) openList({ selected: rec }).catch(() => {}); // p608: show it with its reminder buttons
     } catch (error) { w.querySelector('[data-ext-error]').textContent = error.message; }
     finally { send.disabled = false; }
   };
@@ -1464,13 +1502,10 @@ async function openEntry(prefill, contractual = false) {
     </div>
     <label class="iba-hr-f">Comments (optional)<textarea data-f="cm" rows="2">${esc(p.comments || '')}</textarea></label>
     </section>
-    <section class="iba-hr-entry-approvals" aria-label="Approvals and reminders"><h3>Approvals and reminders</h3>
+    <section class="iba-hr-entry-approvals" aria-label="Approvals"><h3>Approvals</h3>
     ${isSuper() ? `<p class="iba-hr-hint">Test approval · ${esc(myName())}</p>` : `
     <div class="iba-hr-signers">${STEPS.map((s) => `<label class="iba-hr-f">${esc(s.label)}<select data-sign="${s.k}"><option value="">Loading…</option></select></label>`).join('')}</div>
-    <div class="iba-hr-f" style="margin-bottom:12px">Reminder method
-      <div class="iba-hr-seg" data-via>${[['email', 'Email'], ['whatsapp', 'WhatsApp'], ['both', 'Both']].map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${(p.notify && p.notify.via || 'email') === k}">${l}</button>`).join('')}</div>
-      <span class="iba-hr-hint">Reminders are planned for a future update.</span>
-    </div>`}
+    <p class="iba-hr-hint">After you send, open the request in HR Requests to remind the signer by email or WhatsApp (the message links to the approval page).</p>`}
     </section>
     </div>
     <div class="iba-hr-err" data-err></div>
@@ -1698,6 +1733,7 @@ async function openEntry(prefill, contractual = false) {
       saveTasks(picked.map((x) => x.task));
       closeWin();
       toast(rec.reqNo + ' sent to ' + rec.attention + ' (' + (stepOf(rec) || {}).label + ')');
+      if (rec.key && canList()) openList({ selected: rec }).catch(() => {}); // p608: show the sent request with its reminder buttons
     } catch (e) {
       err.textContent = (e && e.message) || 'Could not save. Please try again.';
       b.disabled = false; b.textContent = label;
@@ -1781,6 +1817,7 @@ function sideHtml() {
     ${x.comments ? `<div class="iba-hr-note">${esc(x.comments)}</div>` : ''}
     ${STEPS.filter((s) => signs[s.k]).map((s) => `<div class="iba-hr-hint">${esc(s.label)}: ${signs[s.k].how === 'screen' ? 'approved ' + esc(day(signs[s.k].at)) + ' · ' + esc(signs[s.k].esn || '') : 'signed on paper (ticked by ' + esc(signs[s.k].tickedBy || 'HR') + ' ' + esc(day(signs[s.k].at)) + ')'}</div>`).join('')}
     ${x.status === 'Rejected' && x.decision ? `<div class="iba-hr-note" style="margin-top:8px"><b>Rejected by ${esc(x.decision.by)} · ${esc(day(x.decision.at))}:</b> ${esc(x.decision.note || '')}</div>` : ''}
+    ${canRemindSigner(x) ? `<p class="iba-hr-hint">Waiting for ${esc(signerOf(x).name)} (${esc(signerOf(x).st.label)}). The reminder only sends a link: ${esc(signerOf(x).name)} approves in the app.</p>` : ''}
     <div class="iba-hr-err" data-err></div>
     ${x.mdWaiver ? `<p class="iba-hr-hint">Managing Director signature marked not required by ${esc(x.mdWaiver.by)} · ${esc(day(x.mdWaiver.at))}</p>` : ''}
     ${forMe && canWaiveMd(x) ? '<label><input type="checkbox" data-waive-md> Managing Director signature not required</label>' : ''}
@@ -1788,6 +1825,7 @@ function sideHtml() {
     <div class="iba-hr-acts">
       ${forMe ? `<button type="button" class="iba-hr-btn rej" data-rej="${esc(x.key)}">Reject</button><button type="button" class="iba-hr-btn ok" data-ok="${esc(x.key)}">Approve</button>` : ''}
       ${hr && st ? `<button type="button" class="iba-hr-btn or" data-paper="${esc(x.key)}">${esc(st.label)} signed on paper</button>` : ''}
+      ${canRemindSigner(x) ? `<button type="button" class="iba-hr-btn" data-remind-mail="${esc(x.key)}" title="Email ${esc(signerOf(x).name)} a link to the approval page">Remind ${esc(signerOf(x).st.label)} by email</button><button type="button" class="iba-hr-btn" data-remind-wa="${esc(x.key)}" title="WhatsApp ${esc(signerOf(x).name)} a link to the approval page">Remind by WhatsApp</button>` : ''}
       ${canExtendRequest(x) ? `<button type="button" class="iba-hr-btn" data-ext-open="${esc(x.key)}">${x.test ? 'Test extension' : 'Request extension'}</button>` : ''}
       ${maintain && x.extension && x.status === 'Active' && !x.extensionAppliedAt ? `<button type="button" class="iba-hr-btn" data-ext-retry="${esc(x.key)}">Apply approved extension</button>` : ''}
       <button type="button" class="iba-hr-btn t" data-print="${esc(x.key)}">Print form</button>
@@ -1960,6 +1998,7 @@ async function openList({ extensionsOnly = false, selected } = {}) {
   ui.selectedSchedule = selected || null;
   ui.historyMonth = '';
   w.addEventListener('click', onListClick);
+  try { if (typeof ensureApproverDataCached === 'function') ensureApproverDataCached().catch(() => {}); } catch (_) {} // p608: signer email / mobile for reminders
   w.querySelector('[data-request-status]').addEventListener('change', event => {
     ui.filter = event.target.value;
     ui.sel = null;
@@ -1972,6 +2011,11 @@ async function onListClick(ev) {
   const d = t.dataset, w = dim.querySelector('.iba-hr-win');
   const find = (k) => ui.wait.concat(ui.mine, ui.all, ui.history || []).find((x) => x.key === k);
   const err = (m) => { const e = w.querySelector('[data-side] [data-err]'); if (e) e.textContent = m; else toast(m); };
+  if (d.remindMail || d.remindWa) { // p608
+    const x = find(d.remindMail || d.remindWa); if (!x) return;
+    try { const warn = remindSigner(x, d.remindWa ? 'wa' : 'mail'); err(warn || ''); } catch (e) { err(e.message); }
+    return;
+  }
   if (d.tab) {
     ui.tab = d.tab;
     w.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === ui.tab)));
@@ -2464,11 +2508,22 @@ document.addEventListener('click', (e) => {
     void open();
   }
 }, true);
+// p608: reminder link (?go=approve&hr=<key>) opened on a PC = HR Requests with that request selected (phone: js/iba-phone-next.js)
+async function openGoHrOnPc() {
+  const phone = (() => { try { if (typeof isMobileViewport === 'function') return !!isMobileViewport(); } catch (_) {} return (window.innerWidth || 0) <= 900; })();
+  if (phone || !peekGoHr()) return;
+  const key = takeGoHr(); if (!key) return;
+  try {
+    const x = (await hdb().ref(ROOT + '/' + key).once('value')).val();
+    if (!x || x.deleted) { toast('That HR request is no longer available.'); return; }
+    if (canList()) await openList({ selected: { key, ...x } });
+  } catch (e) { console.warn('[hr] reminder link', e); }
+}
 function boot() {
   window.addEventListener('iba:skill-access', () => { fixMenu(); refreshCount(true); });
   window.addEventListener('iba:page-access', () => { fixMenu(); });
   (function waitUser(n) {
-    if (myName() && ready()) { fixMenu(); refreshCount(true); setInterval(() => { fixMenu(); refreshCount(); }, 15000); return; }
+    if (myName() && ready()) { fixMenu(); refreshCount(true); setInterval(() => { fixMenu(); refreshCount(); }, 15000); openGoHrOnPc(); return; }
     if (n < 600) setTimeout(() => waitUser(n + 1), 1000);
   })(0);
 }
@@ -2476,6 +2531,6 @@ function boot() {
 window.ibaHr = { VERSION, CFG, STEPS, ready, loadAll, changeDates, schedCls, syncMe, republishEmployeeSchedule, empKey, employeeCode, wageGroups, canEmp, canEditEmployees, canSaveEmployee,
   _x: { hdb, splitCsv, openWin, closeWin, toast, esc, myName, sites, day, norm: (v) => norm(v), dropEmployees: () => { empCache = null; try { localStorage.removeItem(EMP_STORE); } catch (_) {} } }, canEnter, canUseHrForm, canList, canSchedule, isHrStaff, isApproverPosition, loadQueue, loadMine, create, canWaiveMd, sign, reject, closeRejected, remove,
   canDeploymentReport, deploymentRows, openDeploymentReport, openEntry, openExtension, openContractual, openList, openSchedule, closePreview, printForm, formHtml, refreshCount, statusLine, stepOf, day, daysBetween,
-  count: () => counts.wait + counts.hr, counts: () => ({ wait: counts.wait, hr: counts.hr }) };
+  remindSigner, canRemindSigner, signerOf, takeGoHr, peekGoHr, count: () => counts.wait + counts.hr, counts: () => ({ wait: counts.wait, hr: counts.hr }) };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();
 })();

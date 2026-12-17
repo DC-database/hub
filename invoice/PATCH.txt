@@ -1,3 +1,9 @@
+18.0.0 patch 608 - 17-Dec-2026
+1. HR request wage type is now CN or DW (HR: it is CN, not CW). Old requests and employees saved as CW show as CN, and the employee list's CN employees are no longer shown as "Wage not recorded" in the request form. Sending a request turns an employee's old CW into CN.
+2. The new request form no longer shows Email / WhatsApp / Both (HR thought the COO could approve by email or WhatsApp). After Send to COO (or an extension is sent) HR Requests opens on that request.
+3. While a request waits for a signature, HR sees "Remind COO by email" and "Remind by WhatsApp" on the request (PC HR Requests and the phone Manpower request page; the label follows the step). The message carries a link to the approval page: phone = Approve > Manpower with that request on top, PC = HR Requests with it selected. The signer still approves in the app. Email and mobile come from the user list.
+Files: index.html, js/iba-hr.js, js/iba-phone.js, js/iba-phone-next.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 607 - 17-Dec-2026
 1. AI Office New invoice entry: the saved invoice now shows in the office cabinets, My invoice tasks and IRIS right away. Before, the main system had it but the office showed it only after its next refresh (every 3 minutes, only in office hours), and a refresh asked while another was running was dropped.
 2. New invoice entry accepts a new PO that is already in Progress-PO but not yet in the PO list (POVALUE2), the same as Invoice Entry. One read for that PO only.

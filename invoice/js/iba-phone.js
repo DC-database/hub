@@ -383,6 +383,8 @@
         if (/^approv/i.test(sp.get('go') || '')) {
             sessionStorage.setItem(GO_KEY, String(Date.now()));
             sp.delete('go');
+            // 18.0.0 patch 608: HR reminder link also names the request (&hr=<key>); js/iba-hr.js + iba-phone-next.js open it
+            if (sp.get('hr')) { sessionStorage.setItem('iba-go-hr-v1', String(sp.get('hr')).slice(0, 64) + '|' + Date.now()); sp.delete('hr'); }
             var q = sp.toString();
             history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '') + location.hash);
         }
