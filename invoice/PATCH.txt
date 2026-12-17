@@ -1,3 +1,8 @@
+18.0.0 patch 609 - 17-Dec-2026
+1. Sending an invoice or summary note to SRV Releases (Space, F, or ticked invoices) no longer checks the DC Files\SRV folder, so each send is instant again. Patch 607 still waited up to 4 seconds for that check. Only names that other invoices are already waiting for get -2, -3.
+2. The folder check now happens once, when you press Confirm and start in Sami's SRV scan batch. If an SRV name is already a PDF in DC Files\SRV, nothing starts and the batch says which PDF it is.
+Files: index.html, js/iba-office.js, js/iba-scan-batches.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 608 - 17-Dec-2026
 1. HR request wage type is now CN or DW (HR: it is CN, not CW). Old requests and employees saved as CW show as CN, and the employee list's CN employees are no longer shown as "Wage not recorded" in the request form. Sending a request turns an employee's old CW into CN.
 2. The new request form no longer shows Email / WhatsApp / Both (HR thought the COO could approve by email or WhatsApp). After Send to COO (or an extension is sent) HR Requests opens on that request.

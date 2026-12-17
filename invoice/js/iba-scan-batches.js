@@ -55,7 +55,12 @@
     starting.add(kind);
     try {
       // p449: SRV OCR naming (any order); p450 (martin): unless this batch is set to name by list order
-      const reply = await arm(kind, { ...state, rows });
+      let reply;
+      try { reply = await arm(kind, { ...state, rows }); }
+      catch (error) { // p607: the SRV folder is checked here (Confirm and start), not when each invoice is sent
+        if (kind === 'srv' && String(error.message).includes('destination file already exists')) throw new Error('This SRV name is already a PDF in DC Files\\SRV: ' + error.message.split(': ').pop() + '. Nothing was started. Check that PDF, then rename or remove it before you start again.');
+        throw error;
+      }
       state.rows = rows;
       state.id = reply.id; save(kind, state);
       if (workflow.started) {

@@ -2031,30 +2031,17 @@ function invoiceAccountsName(row, note) {
 }
 // p409: the SRV name must be new: not an SRV PDF that is already in DC Files\SRV, and not a name another invoice is
 // already waiting for in SRV Releases (two notes of one vendor on one day). Else add -2, -3 ...
-// p607 (martin: each SRV Releases add took ~20 s): the folder check asks the print helper, which re-reads the whole
-// OneDrive DC Files\SRV folder (all subfolders) when its list is older than 60 s; the page waited up to the helper's
-// 20 s limit for every invoice. Now: the check starts when the invoice is selected (before Space), its answer is kept
-// 2 min, Space waits for it at most 4 s, and a helper that did not answer in time is not asked again for 10 min.
-// An unchecked name is still safe: the helper refuses to rename a scan onto a PDF that already exists.
-const srvSeen = new Map(); let srvSlowUntil = 0;
-function srvFileCheck(cand) {
-  const k = norm(cand), c = srvSeen.get(k); if (c && Date.now() - c.at < 120000) return c.p;
-  const p = window.ibaOfficePrint.findSrvPdf(cand, { timeout: 25000 }).catch((e) => {
-    srvSeen.delete(k); if (/in time/i.test(String(e && e.message))) srvSlowUntil = Date.now() + 600000; throw e; });
-  srvSeen.set(k, { at: Date.now(), p }); return p;
-}
-async function freeSrvName(name, own = [], waitMs = 4000) {
+// p607 (martin): sending to SRV Releases (Space, F, ticked) never asks the print helper or reads DC Files\SRV: that read
+// of the whole OneDrive SRV folder made every add take ~20 s. Here only the names other invoices are already waiting
+// for are skipped (-2, -3). The folder is checked once, when you press Confirm and start in Sami's SRV scan batch:
+// the helper refuses a name that is already a PDF in DC Files\SRV and the batch says which one.
+async function freeSrvName(name, own = []) {
   const base = normalizeScanPdfName(name); if (!base || norm(base) === 'nil') return base;
   const mine = new Set(own);
   const waiting = (n) => rows.some((r) => !mine.has(r) && norm(r.status) === 'for accounts' && norm(r.srvName) === norm(n));
   for (let i = 1; i <= 9; i++) {
     const cand = i === 1 ? base : base + '-' + i;
-    if (waiting(cand)) continue;
-    if (!window.ibaOfficePrint?.findSrvPdf || Date.now() < srvSlowUntil) return cand; // helper off or slow: cannot check the folder
-    let file = null;
-    try { file = await Promise.race([srvFileCheck(cand), new Promise((r) => setTimeout(() => r(undefined), waitMs))]); } catch (_) { return cand; }
-    if (file === undefined) { console.info('[IBA Office] SRV folder check still running, using ' + cand); return cand; }
-    if (!file) return cand;
+    if (!waiting(cand)) return cand;
   }
   return base + '-' + Date.now().toString().slice(-4);
 }
@@ -2584,7 +2571,6 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     if (key === 'a') { openSendTo(groups[0], 0, groups); return; }
     busy = true;
     const done = [], failed = [];
-    if (!RECEIPT_TABS.includes(tab)) groups.forEach((g) => freeSrvName(invoiceAccountsName(g.items[0], ''), g.items, 30000).catch(() => {})); // p607: all SRV folder checks at once
     try {
       for (const g of groups) {
         const row = g.items[0];
@@ -2685,7 +2671,6 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     }
     if (!group.note && EDIT_TABS.includes(tab)) button(action, 'Edit amounts (E)', () => editAmounts(group, 0));
     if (canOpenAccounts(group, tab) && RELEASE_TABS.includes(tab)) {
-      freeSrvName(invoiceAccountsName(row, group.note), group.items, 30000).catch(() => {}); // p607: start the SRV folder check now, so Space does not wait
       button(action, 'SRV Releases (Space)', () => releaseNow(group, 0, tab));
       button(action, 'NIL / other options', () => showAccountsOptions(group, 0, tab));
       if (group.note && tab === 'summary') for (const item of group.items) { // p407: S = this one invoice single
