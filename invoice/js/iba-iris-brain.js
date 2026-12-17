@@ -535,6 +535,17 @@
   "text": "Since **18.0.0 patch 530** (martin, 15-Dec-2026). Settings > **Page access** (Super Admin only). One place that decides what each position or person can open, and so what their browser downloads.\n\n## Three rules\n1. **Pages = you tick.** Tabs **Main system** (WorkDesk, Inventory, Invoice Management, HR) and **AI Office** (enter the office, IBA Information). Tick an app, then only the pages inside it. Not ticked = never shown and **never downloaded**:\n   - no WorkDesk and no Invoice Management pages = no jobs, invoices, invoice task counts or Help Center are read\n   - no Inventory pages = nothing from the material database\n   - the AI Office **+** window offers only forms whose page is ticked\n   - pages the system already fixes are not ticked here (patch 534): Invoice Entry, Batch Entry, Summary Note, PO Close Out = Super Admin only; Payments = Accounts / Finance admins\n2. **Approvals come from the Position.** HR transfers waiting for his signature and Direct approvals sent to him show without a tick. Invoice / job approvals need **Active Task** ticked.\n3. **No rule = as before.** A position or person without a rule sees the app exactly as before patch 530. A person's own rule wins over his position's rule. The Super Admin always has everything.\n\n## How to use\n- Pick a **position** on the left (or **Add a person**), change ticks, **Save**. People get it at their next sign-in or refresh.\n- **Back to as before** removes the rule.\n- The right side shows what that position gets: menu, approvals, downloads.\n\n## HR\nHR has its own **HR** group in the side menu: **+ HR transfer request** and **HR requests**. An HR-only person lands in the main system’s HR home on a PC and reads nothing from invoices or inventory.\n\nSkill access stays for IRIS skills and small switches, sorted into Main system, AI Office and IRIS skills (patch 533). Saved in system_settings/page_access."
  },
  {
+ "id": "moving-background",
+ "title": "Moving background",
+ "who": "all",
+ "status": "ready",
+ "links": [
+  "Window look (pop-ups)"
+ ],
+ "words": "moving background video rain thunder weather snow still photo off on default settings my background everyone else",
+ "text": "Since **18.0.0 patch 610** (martin, 17-Dec-2026): the moving background (page video, rain, snow, thunder and the other weather) is **off by default for everyone**. People see the page's still photo.\n\n- The Super Admin decides. Settings > My background has two switches:\n  - **Me**: turns the moving background on or off for the Super Admin's own screen on this PC.\n  - **Everyone else**: Off (still photo, the default) or On. Saved online for everyone (system_settings/shell_backgrounds/movingForAll).\n- When Everyone else is On, people see the video and weather the Super Admin picked, and people with the \"Background: Moving / Still switch\" skill (Accounts by default) can still turn it off for their own screen.\n- Which video and weather each page gets is still set in Settings > Shell Backgrounds > Moving background. Preview there always plays, even when your own switch is off.\n- Light speed mode, phones' Z Flip cover screen and \"reduce motion\" on the PC still keep the background still.\n\nRelated: [[Window look (pop-ups)]]"
+},
+ {
   "id": "window-look",
   "title": "Window look (pop-ups)",
   "who": "all",

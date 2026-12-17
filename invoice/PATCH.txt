@@ -1,3 +1,9 @@
+18.0.0 patch 610 - 17-Dec-2026
+1. The moving background (page video, rain, snow, thunder and the other weather) is now off by default for everyone. Everyone sees the page's still photo.
+2. Super Admin: Settings > My background has two switches. "Me" turns the moving background on for your own screen on this PC. "Everyone else" (Off by default) turns it on for all other users, saved online.
+3. When Everyone else is On, it works as before: people see the video and weather you picked, and people with the Moving / Still switch can still turn it off for themselves. Preview in Shell Backgrounds always plays.
+Files: index.html, js/iba-1800-still.js, js/iba-1705-rain.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 609 - 17-Dec-2026
 1. Sending an invoice or summary note to SRV Releases (Space, F, or ticked invoices) no longer checks the DC Files\SRV folder, so each send is instant again. Patch 607 still waited up to 4 seconds for that check. Only names that other invoices are already waiting for get -2, -3.
 2. The folder check now happens once, when you press Confirm and start in Sami's SRV scan batch. If an SRV name is already a PDF in DC Files\SRV, nothing starts and the batch says which PDF it is.
