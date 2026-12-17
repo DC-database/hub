@@ -62,6 +62,8 @@
     ], fixed: 'Invoice and Material also require their Main system permissions. An assigned HR approval can appear in Manpower when this mobile section is enabled.' },
     { id: 'off', where: 'office', name: 'AI Office', data: '', pages: [
       { id: 'office', name: 'Enter the AI Office (PC)' },
+      // p611 (martin): Overview = see the whole office; unticked = only their own room (My department). No rule yet = Office setup tick
+      { id: 'office-overview', name: 'AI Office: see the whole office (Overview). Unticked = own room only' },
       // p536 (martin): IBA Information searches only what is ticked here
       { id: 'office-info', name: 'IBA Information: Invoice search' },
       { id: 'office-mat', name: 'IBA Information: Material Stock search' }] }
@@ -128,6 +130,7 @@
   function pageValue(pages, id, position) {
     if (Object.prototype.hasOwnProperty.call(pages, id)) return !!pages[id];
     if (id === 'hr-extension' || id === 'hr-contract') return !!pages['hr-new'];
+    if (id === 'office-overview') return null; // p611: not set yet = Office setup "Can view other offices" decides
     if (id === 'hr-deployment') return !!pages['hr-emp'] || !!window.ibaHr?.isApproverPosition(position);
     return false;
   }
@@ -415,8 +418,8 @@
         if (!draft.ppl[who.key]) { var e = effective(); draft.ppl[who.key] = { name: who.name, p: JSON.parse(JSON.stringify(e.p)) }; }
         all(); return;
       }
-      if (t.matches('[data-pa-app]')) { var s = own(), a = APP[t.getAttribute('data-pa-app')]; a.pages.forEach(function (p) { if (t.checked) s.p[p.id] = 1; else if (HR_NEW_PAGES.includes(p.id) || PHONE_PAGES.includes(p.id)) s.p[p.id] = 0; else delete s.p[p.id]; }); all(); return; }
-      if (t.matches('[data-pa-pg]')) { var s2 = own(), id = t.getAttribute('data-pa-pg'); if (t.checked) s2.p[id] = 1; else if (HR_NEW_PAGES.includes(id) || PHONE_PAGES.includes(id)) s2.p[id] = 0; else delete s2.p[id]; all(); return; }
+      if (t.matches('[data-pa-app]')) { var s = own(), a = APP[t.getAttribute('data-pa-app')]; a.pages.forEach(function (p) { if (t.checked) s.p[p.id] = 1; else if (HR_NEW_PAGES.includes(p.id) || PHONE_PAGES.includes(p.id) || p.id === 'office-overview') s.p[p.id] = 0; else delete s.p[p.id]; }); all(); return; }
+      if (t.matches('[data-pa-pg]')) { var s2 = own(), id = t.getAttribute('data-pa-pg'); if (t.checked) s2.p[id] = 1; else if (HR_NEW_PAGES.includes(id) || PHONE_PAGES.includes(id) || id === 'office-overview') s2.p[id] = 0; else delete s2.p[id]; all(); return; }
     });
     function save() {
       var d = mainDb(); if (!d) { W.err('Not connected. Try again.'); return; }
@@ -441,5 +444,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 
-  window.ibaPageAccess = { VERSION: '18.0.0-p536', PATH: PATH, APPS: APPS, can: can, app: appOn, data: data, mobile: mobile, shellOk: shellOk, ready: function () { return loaded; }, whenReady: whenReady, open: open, apply: apply, firstOpen: firstOpen, rules: function () { return rules; } };
+  window.ibaPageAccess = { VERSION: '18.0.0-p611', PATH: PATH, APPS: APPS, can: can, app: appOn, data: data, mobile: mobile, shellOk: shellOk, ready: function () { return loaded; }, whenReady: whenReady, open: open, apply: apply, firstOpen: firstOpen, rules: function () { return rules; } };
 })();

@@ -871,7 +871,12 @@ async function loadPresence(quiet) {
 // p442 (martin): everyone opens straight into My department (their own room); Office setup > "Can view other offices" ticked = whole office
 // (only their own room is drawn, js/iba-office-real.js). The Super Admin always sees the whole office.
 function mySetupRoom() { const m = staff.find((p) => p.me && !p.visitor); return m ? (m.dept === 'draft' ? 'draft' : m.room) : isSuperNow() ? 'me' : null; }
-function deptOnly() { const id = mySetupRoom(); return id && cfg && !(cfg.viewAll && cfg.viewAll[id]) ? id : null; } // default = only your own room; ticked = whole office
+function deptOnly() { const id = mySetupRoom(); if (!id || !cfg) return null;
+  // p611 (martin): Settings > Page access > AI Office "see the whole office (Overview)" decides for that position / person;
+  // not set there = Office setup "Can view other offices" (default = only your own room; ticked = whole office)
+  let pa = null; try { pa = window.ibaPageAccess?.can?.('office-overview'); } catch (_) {}
+  if (pa === true) return null; if (pa === false) return id;
+  return !(cfg.viewAll && cfg.viewAll[id]) ? id : null; }
 // Super Admin: Your office unticked = opens on your office, not locked (My office / Overview switch back). Staff: locked.
 function deptFocusApply() { const id = deptOnly(), locked = !!id && !isSuperNow();
   try { window.ibaOfficeReal?.focusDept?.(id, locked); } catch (_) {}

@@ -1,3 +1,7 @@
+18.0.0 patch 611 - 17-Dec-2026
+1. Settings > Page access > AI Office has "AI Office: see the whole office (Overview)". Ticked = that position or person sees the whole office (Overview). Unticked = only their own room. Not set yet = Office setup "Can view other offices" decides, as before. The Super Admin always sees the whole office.
+Files: index.html, js/iba-page-access.js, js/iba-office.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 610 - 17-Dec-2026
 1. The moving background (page video, rain, snow, thunder and the other weather) is now off by default for everyone. Everyone sees the page's still photo.
 2. Super Admin: Settings > My background has two switches. "Me" turns the moving background on for your own screen on this PC. "Everyone else" (Off by default) turns it on for all other users, saved online.
