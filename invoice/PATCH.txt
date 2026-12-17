@@ -1,3 +1,7 @@
+18.0.0 patch 612 - 17-Dec-2026
+1. HR Requests: Status is now Pending (default) / Active / Completed & closed. The old "Active & pending" mix is gone so HR focuses on what still needs a signature; Active requests (nothing left to do until they end) are one pick away. Pending and Active show their counts. Opening a request from a link or after sending lands on the right view.
+Files: index.html, js/iba-hr.js, js/iba-iris-brain.js, PATCH.txt.
+
 18.0.0 patch 611 - 17-Dec-2026
 1. Settings > Page access > AI Office has "AI Office: see the whole office (Overview)". Ticked = that position or person sees the whole office (Overview). Unticked = only their own room. Not set yet = Office setup "Can view other offices" decides, as before. The Super Admin always sees the whole office.
 Files: index.html, js/iba-page-access.js, js/iba-office.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.

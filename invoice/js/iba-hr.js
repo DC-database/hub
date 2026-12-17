@@ -1745,19 +1745,20 @@ async function openEntry(prefill, contractual = false) {
 }
 
 // ---------------------------------------------------------------- list window (signers + HR)
-const ui = { wait: [], mine: [], all: [], sel: null, loading: false, filter: 'open', tab: 'req', month: '', site: '', chg: null };
+const ui = { wait: [], mine: [], all: [], sel: null, loading: false, filter: 'pending', tab: 'req', month: '', site: '', chg: null };
 const requestTypes = [['transfer', 'Transfers'], ['extension', 'Extensions'], ['contract', 'Contractual']];
 function requestType(x) { return x.extension ? 'extension' : x.contractual ? 'contract' : 'transfer'; }
 function completedRequest(x) {
   return !!(x.cancelled || (x.status === 'Rejected' && !x.queueKey) ||
     (x.status === 'Active' && x.endDay < ymd(new Date())));
 }
-function requestListRows() {
-  const source = ui.filter === 'history' ? ui.history : [...ui.all, ...ui.mine, ...ui.wait];
+// p612 (martin): Pending and Active are separate views (no "Active & pending"); HR works on Pending, opens Active when needed.
+function requestListRows(filter = ui.filter) {
+  const source = filter === 'history' ? ui.history : [...ui.all, ...ui.mine, ...ui.wait];
   return [...new Map((source || []).filter(x => !x.deleted && (!x.test || ownsHrTest(x)) &&
-    completedRequest(x) === (ui.filter === 'history') &&
-    (ui.filter !== 'active' || x.status === 'Active') &&
-    (ui.filter !== 'pending' || WAITING.includes(x.status) || (x.status === 'Rejected' && x.queueKey)) &&
+    completedRequest(x) === (filter === 'history') &&
+    (filter !== 'active' || x.status === 'Active') &&
+    (filter !== 'pending' || WAITING.includes(x.status) || (x.status === 'Rejected' && x.queueKey)) &&
     (ui.requestType === requestType(x))).map(x => [x.key, x])).values()]
     .sort((a, b) => Number(ui.wait.some(x => x.key === b.key)) - Number(ui.wait.some(x => x.key === a.key)) ||
       (b.createdAt || 0) - (a.createdAt || 0));
@@ -1931,7 +1932,10 @@ function paintList() {
     button.setAttribute('aria-pressed', String(button.dataset.requestKind === ui.requestType));
   });
   const status = w.querySelector('[data-request-status]');
-  if (status) status.value = ui.filter;
+  if (status) {
+    status.value = ui.filter;
+    [['pending', 'Pending'], ['active', 'Active']].forEach(([k, l]) => { const o = status.querySelector('option[value="' + k + '"]'); if (o) o.textContent = l + ' (' + requestListRows(k).length + ')'; });
+  }
   const L = w.querySelector('[data-list]'), S = w.querySelector('[data-side]');
   if (L) L.innerHTML = listHtml();
   if (S) S.innerHTML = sideHtml();
@@ -1986,14 +1990,14 @@ async function openList({ extensionsOnly = false, selected } = {}) {
     <div class="iba-hr-request-nav">
       <nav aria-label="Request type">${requestTypes.map(([key, label]) => `<button type="button" style="background:transparent!important;color:#edf1f6!important;-webkit-text-fill-color:#edf1f6!important" data-request-kind="${key}">${label}</button>`).join('')}</nav>
       <label class="iba-hr-request-status">Status <select data-request-status style="background:#202631!important;color:#edf1f6!important;-webkit-text-fill-color:#edf1f6!important">
-        <option value="open">Active &amp; pending</option><option value="active">Active</option><option value="pending">Pending</option><option value="history">Completed &amp; closed</option>
+        <option value="pending">Pending</option><option value="active">Active</option><option value="history">Completed &amp; closed</option>
       </select></label>
     </div>
     <div class="iba-hr-two" data-reqview><div class="iba-hr-list" data-list></div><div class="iba-hr-side" data-side></div></div>`, true, '', 'HR Requests');
   ui.tab = 'req';
   ui.requestType = selected ? requestType(selected) : extensionsOnly ? 'extension' : 'transfer';
   ui.sel = selected?.key || null;
-  ui.filter = selected && completedRequest(selected) ? 'history' : 'open';
+  ui.filter = selected && completedRequest(selected) ? 'history' : selected && selected.status === 'Active' ? 'active' : 'pending';
   ui.history = ui.filter === 'history' ? [selected] : [];
   ui.selectedSchedule = selected || null;
   ui.historyMonth = '';
