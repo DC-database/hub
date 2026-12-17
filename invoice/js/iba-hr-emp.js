@@ -38,6 +38,7 @@ function newPin() {
   return String(100000 + (a[0] % 900000));
 }
 async function givePin(e) {
+  if (!H().canEditEmployees()) throw new Error('Only HR can change employee records.');
   const db = X().hdb(), k = key(e.code);
   const cur = (await db.ref(LOGIN + '/' + k).once('value')).val() || {};
   const v = (Number(cur.v) || 0) + 1, pin = newPin();
@@ -103,15 +104,20 @@ async function load(force) {
   st.assignments = assignments;
   const list = []; st.gone = new Set();
   a.forEach((c) => { const e = c.val() || {}; if (e.removed) { st.gone.add(c.key); return; } list.push(Object.assign({ k: c.key }, e, { code: clean(e.code || c.key), name: clean(e.name), designation: clean(e.designation) })); });
-  await reconcileVacationReturns(db, list);
+  if (H().canEditEmployees()) await reconcileVacationReturns(db, list);
   st.list = list.sort((x, y) => x.name.localeCompare(y.name));
   st.login = (b && b.val()) || {};
   st.loaded = true;
 }
 async function saveOne(e, isNew) {
-  const db = X().hdb(), k = key(e.code);
   if (!clean(e.code) || !clean(e.name)) throw new Error('Type the employee code and name.');
-  if (isNew && st.list.some((x) => key(x.code) === k)) throw new Error('Code ' + e.code + ' is already in the list.');
+  const db = X().hdb(), k = key(e.code), ref = db.ref(EMP + '/' + k);
+  const stored = isNew ? null : (await ref.once('value')).val();
+  if (!H().canSaveEmployee(stored, isNew)) throw new Error('This employee record is read-only for Super Admin.');
+  if (!isNew && (!stored || stored.removed)) throw new Error('This employee is no longer available.');
+  if (isNew && [...st.list.map(x => x.code), ...st.gone || []].some(code => displayCode(code) === displayCode(e.code))) {
+    throw new Error('Code ' + displayCode(e.code) + ' is already in the list.');
+  }
   const status = clean(e.status).toUpperCase() || 'WORKING';
   const vacationStart = clean(e.vacationStart), vacationReturn = clean(e.vacationReturn);
   if (vacationStart || vacationReturn) {
@@ -123,14 +129,23 @@ async function saveOne(e, isNew) {
   }
   const rec = { vacationStart, vacationReturn, sn: clean(e.sn), direct: clean(e.direct).toUpperCase(), wages: clean(e.wages).toUpperCase(), code: clean(e.code), name: clean(e.name), designation: clean(e.designation), site: clean(e.site), type: clean(e.type), status,
     group: clean(e.group), phone: clean(e.phone), email: clean(e.email), updatedAt: Date.now(), updatedBy: X().myName() };
+  if (isNew) {
+    if (!H().canEditEmployees()) rec.testProfileOwner = X().myName();
+    const result = await ref.transaction(current => current === null ? rec : undefined);
+    if (!result.committed) throw new Error('Code ' + displayCode(e.code) + ' is already in the list.');
+    X().dropEmployees();
+    await db.ref('hr_meta/employees_v').set(Date.now());
+    return rec;
+  }
   const up = { 'hr_meta/employees_v': Date.now() };
   Object.entries(rec).forEach(([field, value]) => { up[EMP + '/' + k + '/' + field] = value; });
   if (st.login[k]) up[ME + '/' + k + '/profile'] = profileOf(rec);
   await db.ref().update(up);
   X().dropEmployees();
-  return rec;
+  return { ...stored, ...rec };
 }
 async function removeOne(e) {
+  if (!H().canEditEmployees()) throw new Error('Only HR can change employee records.');
   const k = key(e.code);
   await X().hdb().ref().update({ [EMP + '/' + k + '/removed']: true, [EMP + '/' + k + '/updatedAt']: Date.now(), 'hr_meta/employees_v': Date.now() });
   X().dropEmployees();
@@ -164,6 +179,7 @@ function importPlan(rows) {
   return plan;
 }
 async function applyImport(plan) {
+  if (!H().canEditEmployees()) throw new Error('Only HR can change employee records.');
   const db = X().hdb(), me = X().myName(), now = Date.now(), up = {};
   const have = new Map(st.list.map((e) => [key(e.code), e]));
   plan.add.forEach((e) => {
@@ -190,16 +206,21 @@ function shown() {
 }
 function editHtml() {
   const e = st.sel; if (!e) return '';
-  const isNew = !!e.isNew, k = key(e.code), lg = st.login[k];
-  const fld = (f, label, extra = '') => `<label class="iba-hr-f">${label}<input data-ef="${f}" value="${esc(f === 'code' && !isNew ? displayCode(e.code) : e[f] || '')}" ${extra}></label>`;
-  const sel = (f, label, opts) => `<label class="iba-hr-f">${label}<select data-ef="${f}">${opts.map((o) => `<option${clean(e[f]).toUpperCase() === o ? ' selected' : ''}>${o}</option>`).join('')}</select></label>`;
+  const isNew = !!e.isNew, k = key(e.code), lg = st.login[k], writable = H().canSaveEmployee(e, isNew), manage = H().canEditEmployees();
+  const fld = (f, label, extra = '') => `<label class="iba-hr-f">${label}<input data-ef="${f}" value="${esc(f === 'code' && !isNew ? displayCode(e.code) : e[f] || '')}" ${extra} ${!writable && f !== 'code' ? 'readonly' : ''}></label>`;
+  const sel = (f, label, opts) => `<label class="iba-hr-f">${label}<select data-ef="${f}" ${writable ? '' : 'disabled'}>${opts.map((o) => `<option${clean(e[f]).toUpperCase() === o ? ' selected' : ''}>${o}</option>`).join('')}</select></label>`;
   const pin = st.pin && st.pin.k === k ? `<div class="iba-he-pin"><small>PIN for ${esc(e.name)} (shown only now)</small><b>${esc(st.pin.pin)}</b><span>Code <b>${esc(e.code)}</b> + this PIN on <b>${esc(meUrl().replace(/^https?:\/\//, ''))}</b></span>
       <div><button type="button" class="iba-hr-btn" data-pinwa>WhatsApp to ${esc(e.phone || 'employee')}</button><button type="button" class="iba-hr-btn" data-pinprint>Print slip</button><button type="button" class="iba-hr-btn ghost" data-pinok>Done</button></div></div>` : '';
   const currentSite = isNew ? '' : H().deploymentRows([e], st.assignments || [], qatarEmployeeDay())[0]?.currentSite;
   const subtitle = [displayCode(e.code), e.designation, isNew ? '' : 'Current site: ' + (currentSite || 'Unassigned')].filter(Boolean);
+  const recent = isNew ? [] : (st.assignments || []).flatMap(request => {
+    const match = Object.values(request.employees || {}).find(person => displayCode(person.code) === displayCode(e.code));
+    return match ? [{ request, match }] : [];
+  }).sort((a, b) => String(b.match.startDay || b.request.startDay).localeCompare(String(a.match.startDay || a.request.startDay)));
   return `<section class="iba-he-edit iba-he-employee-card">
-    <div class="iba-hr-hd"><div><h3>${isNew ? 'New employee' : esc(e.name)}</h3>
+    <div class="iba-hr-hd"><div><h3>${isNew ? (manage ? 'New employee' : 'New test employee') : esc(e.name)}</h3>
       ${subtitle.length ? `<p class="iba-hr-hint">${esc(subtitle.join(' · '))}</p>` : ''}</div>
+      ${e.testProfileOwner ? '<span class="iba-hr-pill">Test profile</span>' : ''}
       ${!isNew ? `<span class="iba-hr-pill">${lg ? 'PIN given ' + esc(X().day(lg.at)) : 'No PIN yet'}</span>` : ''}</div>
     <div class="iba-he-editor-grid">
       <section aria-labelledby="he-identity"><h4 id="he-identity">Employee details</h4>
@@ -222,9 +243,17 @@ function editHtml() {
         </div>
       </section>
     </div>
+    ${isNew ? '' : `<details><summary>Recent deployment history</summary>
+      ${recent.length ? `<ul>${recent.map(({request, match}) => `<li><b>${esc(request.reqNo)}</b> ·
+        ${esc([request.toSite?.code,request.toSite?.name].filter(Boolean).join(' · '))} ·
+        ${esc(X().day(match.startDay || request.startDay))} to ${esc(X().day(match.endDay || request.endDay))}
+        · ${esc(request.cancelled ? 'Cancelled' : match.ended ? 'Ended early' : H().statusLine(request))}
+        ${request.cancelled?.reason || match.ended?.reason ? `<br>${esc(request.cancelled?.reason || match.ended?.reason)}` : ''}
+        </li>`).join('')}</ul>` : '<p>No recent deployments.</p>'}
+    </details>`}
     ${pin}
     <div class="iba-hr-err" data-eerr>${esc(st.err)}</div>
-    <div class="iba-hr-ft">${!isNew ? `<button type="button" class="iba-hr-btn rej" data-erm>Remove</button><button type="button" class="iba-hr-btn" data-esync title="Republish recent transfers for this employee">Sync schedule</button><button type="button" class="iba-hr-btn or" data-epin>${lg ? 'Reset PIN' : 'Give PIN'}</button>` : ''}<span style="flex:1"></span><button type="button" class="iba-hr-btn ghost" data-eclose>Cancel</button><button type="button" class="iba-hr-btn ok" data-esave>Save</button></div></section>`;
+    ${writable ? `<div class="iba-hr-ft">${!isNew && manage ? `<button type="button" class="iba-hr-btn rej" data-erm>Remove</button><button type="button" class="iba-hr-btn" data-esync title="Republish recent transfers for this employee">Sync schedule</button><button type="button" class="iba-hr-btn or" data-epin>${lg ? 'Reset PIN' : 'Give PIN'}</button>` : ''}<span style="flex:1"></span><button type="button" class="iba-hr-btn ghost" data-eclose>Cancel</button><button type="button" class="iba-hr-btn ok" data-esave>Save</button></div>` : '<div class="iba-hr-ft"><button type="button" class="iba-hr-btn ghost" data-eclose>Back to employees</button></div>'}</section>`;
 }
 function impHtml() {
   const p = st.imp; if (!p) return '';
@@ -248,7 +277,7 @@ function paint() {
   const segs = [['all', 'All ' + n], ['work', 'Working'], ['vac', 'Vacation'], ['pin', 'PIN given ' + pins], ['nopin', 'No PIN']];
   const top = st.qr ? qrHtml() : st.imp ? impHtml() : editHtml();
   const today = qatarEmployeeDay();
-  const rows = H().deploymentRows(list.slice(0, 300), st.assignments || [], today).map((e) => { const k = key(e.code), lg = st.login[k]; return `<tr data-ek="${esc(k)}"${st.sel && key(st.sel.code) === k ? ' class="on"' : ''}><td>${esc(e.sn || '')}</td><td>${esc(displayCode(e.code))}</td><td><b>${esc(e.name)}</b></td><td>${esc(e.designation)}</td><td>${esc(e.type || '')}</td><td>${esc(e.direct || '')}</td><td>${esc(e.wages || '')}</td><td>${esc(e.currentSite || 'Unassigned')}</td><td>${/vacation/i.test(e.status) ? '<span class="o">Vacation</span>' : esc(e.status || '')}</td><td>${esc(e.group || '')}</td><td>${lg ? '<span class="t">✓ ' + esc(X().day(lg.at)) + '</span>' : '<span class="m">—</span>'}</td></tr>`; }).join('');
+  const rows = H().deploymentRows(list.slice(0, 300), st.assignments || [], today).map((e) => { const k = key(e.code), lg = st.login[k]; return `<tr data-ek="${esc(k)}"${st.sel && key(st.sel.code) === k ? ' class="on"' : ''}><td>${esc(e.sn || '')}</td><td>${esc(displayCode(e.code))}</td><td><b>${esc(e.name)}</b>${e.testProfileOwner ? ' <span class="iba-hr-pill">Test</span>' : ''}</td><td>${esc(e.designation)}</td><td>${esc(e.type || '')}</td><td>${esc(e.direct || '')}</td><td>${esc(e.wages || '')}</td><td>${esc(e.currentSite || 'Unassigned')}</td><td>${/vacation/i.test(e.status) ? '<span class="o">Vacation</span>' : esc(e.status || '')}</td><td>${esc(e.group || '')}</td><td>${lg ? '<span class="t">✓ ' + esc(X().day(lg.at)) + '</span>' : '<span class="m">—</span>'}</td></tr>`; }).join('');
   body.innerHTML = `${top}
     <div class="iba-he-tools"><input type="search" data-eq placeholder="Search code, name, designation, site or group" value="${esc(st.q)}" autocomplete="off"><div class="iba-hr-seg">${segs.map(([k, l]) => `<button type="button" data-ef2="${k}" aria-pressed="${st.f === k}">${esc(l)}</button>`).join('')}</div></div>
     ${!st.loaded ? '<p class="iba-hr-hint">Loading the employee list…</p>' : !n ? '<div class="iba-he-empty"><b>No employees yet</b><p class="iba-hr-hint">Press Import CSV and pick Employee.csv, or + Add one by one.</p></div>'
@@ -266,13 +295,14 @@ async function onClick(ev) {
   const err = (m) => { st.err = m || ''; const el = win.querySelector('[data-eerr],[data-ierr]'); if (el) el.textContent = st.err; };
   if (d.ek) { const e = st.list.find((x) => key(x.code) === d.ek); st.sel = e ? Object.assign({}, e) : null; st.imp = null; st.qr = false; st.err = ''; if (st.pin && st.pin.k !== d.ek) st.pin = null; paint(); win.scrollTop = 0; return; }
   if (d.ef2) { st.f = d.ef2; return paint(); }
-  if (b.hasAttribute('data-eadd')) { st.sel = { isNew: true, status: 'WORKING' }; st.imp = null; st.qr = false; st.err = ''; return paint(); }
+  if (!H().canEditEmployees() && b.matches('[data-eimp],[data-erm],[data-esync],[data-epin],[data-impok]')) return;
+  if (b.hasAttribute('data-eadd') && H().canSaveEmployee(null, true)) { st.sel = { isNew: true, status: 'WORKING' }; st.imp = null; st.qr = false; st.err = ''; return paint(); }
   if (b.hasAttribute('data-eimp')) return win.querySelector('[data-file]').click();
   if (b.hasAttribute('data-eqr')) { st.qr = true; st.sel = null; st.imp = null; return paint(); }
   if (b.hasAttribute('data-qrx') || b.hasAttribute('data-impx') || b.hasAttribute('data-eclose') || b.hasAttribute('data-pinok')) { st.qr = false; st.imp = null; if (!b.hasAttribute('data-pinok')) st.sel = null; st.pin = null; st.err = ''; return paint(); }
   if (b.hasAttribute('data-qrprint')) { const img = win.querySelector('[data-qr] img, [data-qr] canvas'); const src = img ? (img.tagName === 'CANVAS' ? img.toDataURL() : img.src) : ''; const w = window.open('', '_blank'); if (w) { w.document.write(`<!doctype html><title>Employee app QR</title><body style="font:16px Arial;text-align:center;margin-top:40px"><h2 style="color:#0b3a5b">IBA Manpower - employee page</h2><img src="${src}" width="260"><p>Scan with the phone camera, sign in with your employee code and PIN.</p><p style="color:#555">${esc(meUrl())}</p><script>setTimeout(print,300)<\/script>`); w.document.close(); } return; }
   if (b.hasAttribute('data-esave')) {
-    if (st.busy) return; st.busy = true; b.disabled = true; err('');
+    if (!st.sel || !H().canSaveEmployee(st.sel, !!st.sel.isNew) || st.busy) return; st.busy = true; b.disabled = true; err('');
     try { const isNew = !!st.sel.isNew, rec = await saveOne(readEdit(), isNew); const k = key(rec.code); const i = st.list.findIndex((x) => key(x.code) === k); if (i >= 0) st.list[i] = Object.assign({ k }, rec); else st.list.push(Object.assign({ k }, rec)); st.list.sort((x, y) => x.name.localeCompare(y.name)); st.sel = Object.assign({}, rec); X().toast('Saved · ' + rec.name); paint(); }
     catch (e) { err(e.message || String(e)); } finally { st.busy = false; b.disabled = false; }
     return;
@@ -309,6 +339,7 @@ async function onClick(ev) {
   }
 }
 async function onFile(ev) {
+  if (!H().canEditEmployees()) return;
   const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return;
   try {
     let text = await f.text();
@@ -380,7 +411,7 @@ async function open() {
   style();
   st.sel = null; st.imp = null; st.qr = false; st.pin = null; st.err = '';
   win = X().openWin(`<div class="iba-hr-hd"><h2>Employees</h2><span class="iba-hr-pill">Manpower</span><span style="margin-left:auto"></span>
-    <button type="button" class="iba-hr-btn" data-eqr title="QR code that opens the employee page">Employee app QR</button><button type="button" class="iba-hr-btn" data-eimp>Import CSV</button><button type="button" class="iba-hr-btn ok" data-eadd>+ Add</button>
+    <button type="button" class="iba-hr-btn" data-eqr title="QR code that opens the employee page">Employee app QR</button>${H().canEditEmployees() ? '<button type="button" class="iba-hr-btn" data-eimp>Import CSV</button><button type="button" class="iba-hr-btn ok" data-eadd>+ Add</button>' : H().canSaveEmployee(null, true) ? '<button type="button" class="iba-hr-btn ok" data-eadd>+ Add test employee</button>' : '<span class="iba-hr-pill">Read only</span>'}
     </div><input type="file" accept=".csv,text/csv" data-file hidden><div data-body></div>`, true, 'iba-he-win', 'Employees');
   win.addEventListener('click', onClick);
   win.addEventListener('input', (e) => { if (e.target.matches('[data-eq]')) { st.q = e.target.value; st.focusQ = true; paint(); } });

@@ -44,6 +44,9 @@
       { id: 'epicore', name: 'Epicore Records (Finance / QS admins)', sel: NAV('epicore') }], fixed: 'Fixed by the system, not ticked here: Invoice Entry, Batch Entry, Summary Note and PO Close Out = Super Admin only; Payments = Accounts / Finance admins.' },
     { id: 'hr', where: 'main', name: 'Manpower (HR)', data: 'hr', pages: [
       { id: 'hr-new', name: '+ HR transfer request', sel: '#iba-app-shell [data-iba-hrreq]' },
+      { id: 'hr-extension', name: '+ Manpower extension request', sel: '#iba-app-shell [data-iba-hrext]' },
+      { id: 'hr-contract', name: '+ Contractual deployment', sel: '#iba-app-shell [data-iba-hrcontract]' },
+      { id: 'hr-deployment', name: 'Manpower by Site (view)', sel: '#iba-app-shell [data-iba-hrdeploy]' },
       { id: 'hr-list', name: 'HR requests', sel: '#iba-app-shell [data-iba-hrlist]' },
       { id: 'hr-schedule', name: 'Schedule (month chart)', sel: '#iba-app-shell [data-iba-hrsched]' },
       { id: 'hr-emp', name: 'Employees (list, CSV import, PINs)', sel: '#iba-app-shell [data-iba-hremp]' }] },
@@ -61,7 +64,7 @@
   var PAGE = {}; APPS.forEach(function (a) { a.pages.forEach(function (p) { p.app = a.id; PAGE[p.id] = p; }); });
   var APP = {}; APPS.forEach(function (a) { APP[a.id] = a; });
   // shell page ids -> our page ids (the three "+" buttons share wd-add-job)
-  var SHELL = { 'hr-home': ['hr-new', 'hr-list', 'hr-schedule', 'hr-emp'], 'wd-add-job': ['wd-add-job', 'wd-newinv', 'wd-newreq'] };
+  var SHELL = { 'hr-home': ['hr-new', 'hr-extension', 'hr-contract', 'hr-list', 'hr-schedule', 'hr-emp', 'hr-deployment'], 'wd-add-job': ['wd-add-job', 'wd-newinv', 'wd-newreq'] };
 
   // ---------------------------------------------------------------- who / rules
   function user() { try { return (typeof currentApprover !== 'undefined' && currentApprover) || window.currentApprover || null; } catch (_) { return window.currentApprover || null; } }
@@ -103,15 +106,22 @@
   }
   function myRule() { if (isSuper()) return null; var u = user(); if (!u) return null; return ruleFor(myKey(), u.Position); }
   // true / false when a rule decides, null = no rule (as before)
+  var HR_NEW_PAGES = ['hr-extension', 'hr-contract', 'hr-deployment'];
+  function pageValue(pages, id, position) {
+    if (Object.prototype.hasOwnProperty.call(pages, id)) return !!pages[id];
+    if (id === 'hr-extension' || id === 'hr-contract') return !!pages['hr-new'];
+    if (id === 'hr-deployment') return !!pages['hr-emp'] || !!window.ibaHr?.isApproverPosition(position);
+    return false;
+  }
   function can(id) {
     if (isSuper()) return true;
     var r = myRule(); if (!r) return null;
-    return !!r.p[id];
+    return pageValue(r.p, id, user()?.Position);
   }
   function appOn(appId) {
     var a = APP[appId]; if (!a) return null;
     var r = myRule(); if (!r) return isSuper() ? true : null;
-    return a.pages.some(function (p) { return !!r.p[p.id]; });
+    return a.pages.some(function (p) { return can(p.id) === true; });
   }
   // data guard: 'invoice' (WorkDesk + Invoice Management), 'material' (Inventory). false = never read it.
   function data(kind) {
@@ -122,7 +132,7 @@
   }
   function payOk() { try { return typeof canCurrentUserAccessPayments === 'function' && !!canCurrentUserAccessPayments(); } catch (_) { return false; } }
   function shellOk(pageId) {
-    if (pageId === "hr-home" && window.ibaHr?.canDeploymentReport?.()) return true;
+    if (pageId === "hr-home" && window.ibaHr && (window.ibaHr.canList() || window.ibaHr.canSchedule() || window.ibaHr.canDeploymentReport())) return true;
     var ids = SHELL[pageId] || [pageId];
     var known = ids.filter(function (i) { return PAGE[i]; });
     if (!known.length) return true;               // a page this window does not list (Settings, Help ...) stays open
@@ -209,8 +219,8 @@
     (function go() {
       var mobile = false; try { mobile = !!(window.ibaOfficeMobileDevice && window.ibaOfficeMobileDevice()); } catch (_) {}
       if (!mobile && can('office') !== false && typeof window.ibaOfficeOpen === 'function' && window.ibaOfficeGuest && (isSuper() || window.ibaOfficeGuest())) { try { window.ibaOfficeOpen(); } catch (_) {} return; }
-      if (window.ibaHr && window.ibaHr.openList && (can('hr-list') === true || can('hr-new') === true)) { try { window.ibaHr.openList(); } catch (_) {} return; }
-      if (window.ibaHr && window.ibaHr.openSchedule && can('hr-schedule') === true) { try { window.ibaHr.openSchedule(); } catch (_) {} return; }
+      if (window.ibaHr?.canList()) { try { window.ibaHr.openList(); } catch (_) {} return; }
+      if (window.ibaHr?.canSchedule()) { try { window.ibaHr.openSchedule(); } catch (_) {} return; }
       if (++tries < 8) { setTimeout(go, 700); return; }
       try { (window.ibaToast || alert)('Your account has no pages yet. Please ask the Super Admin for Page access.'); } catch (_) {}
     })();
@@ -251,8 +261,27 @@
   function posKey(pos) { return norm(pos).replace(/[.#$\/\[\]]/g, '_'); }
   // "as before" = every main-system page except HR (HR and the AI Office were never for everyone)
   function allPages() { var o = {}; Object.keys(PAGE).forEach(function (k) { var a = PAGE[k].app; if (a !== 'hr' && a !== 'off') o[k] = 1; }); return o; }
+  function paintHrPermissions(sec) {
+    var guide = $('iba-hr-access-guide'), hr = window.ibaHr;
+    if (!user() || !(isSuper() || hr?.canList() || hr?.canSchedule() || hr?.canEmp() || hr?.canDeploymentReport() ||
+      hr?.canUseHrForm?.('extension') || hr?.canUseHrForm?.('contract') || hr?.canEnter())) {
+      guide?.remove();
+      return;
+    }
+    if (guide) return;
+    guide = document.createElement('details');
+    guide.id = 'iba-hr-access-guide';
+    guide.className = 'settings-card';
+    guide.innerHTML = '<summary><b>ⓘ HR roles and permissions</b></summary>' +
+      '<p><strong>Super Admin</strong> can review live HR records, run clearly marked tests with one self-approval, and delete eligible test or unsigned requests. Live request editing and approvals stay with HR and assigned approvers. Employee edits are limited to their test profiles and codes 00117 and 00131.</p>' +
+      '<p><strong>Approvers</strong> can approve or reject requests assigned to them. Page access can give them HR Requests, Schedule, and Manpower by Site. The assigned COO can mark the Managing Director signature as not required.</p>' +
+      '<p><strong>HR / HR Specialist</strong> can use the request forms, manage live assignments, and maintain employee records according to the permissions granted in Page access. The request shows who created it, and schedule changes record who made them.</p>' +
+      '<p>These controls apply inside the IBA app. Firebase database rules are separate.</p>';
+    sec.appendChild(guide);
+  }
   function paintCard() {
     var sec = $('settings-form') || $('wd-settings'); if (!sec) return;
+    paintHrPermissions(sec);
     var card = $('iba-pa-settings-card');
     if (!isSuper()) { if (card) card.remove(); return; }
     if (!card) {
@@ -311,6 +340,9 @@
     function drawTree() {
       if (!cur) { Tr.innerHTML = '<p>No positions found yet. Wait a moment and open again.</p>'; return; }
       var e = effective();
+      var position = cur.t === 'pos' ? posName[cur.k] : ppl.find(function (person) { return person.key === cur.k; })?.position;
+      e = { ...e, p: { ...e.p } };
+      HR_NEW_PAGES.forEach(function (id) { e.p[id] = pageValue(e.p, id, position); });
       var note = e.from === 'today' ? '<div class="iba-pa-note today"><b>' + esc(label()) + '</b> has no rule yet: sees the app as before. Change a tick to give ' + (cur.t === 'pos' ? 'this position' : 'this person') + ' own pages.</div>'
         : e.from === 'position' ? '<div class="iba-pa-note">Uses the pages of the position. Change a tick to give this person his own pages.</div>'
         : '<div class="iba-pa-note">Own pages. Only what is ticked shows and is downloaded.</div>';
@@ -363,8 +395,8 @@
         if (!draft.ppl[who.key]) { var e = effective(); draft.ppl[who.key] = { name: who.name, p: JSON.parse(JSON.stringify(e.p)) }; }
         all(); return;
       }
-      if (t.matches('[data-pa-app]')) { var s = own(), a = APP[t.getAttribute('data-pa-app')]; a.pages.forEach(function (p) { if (t.checked) s.p[p.id] = 1; else delete s.p[p.id]; }); all(); return; }
-      if (t.matches('[data-pa-pg]')) { var s2 = own(), id = t.getAttribute('data-pa-pg'); if (t.checked) s2.p[id] = 1; else delete s2.p[id]; all(); return; }
+      if (t.matches('[data-pa-app]')) { var s = own(), a = APP[t.getAttribute('data-pa-app')]; a.pages.forEach(function (p) { if (t.checked) s.p[p.id] = 1; else if (HR_NEW_PAGES.includes(p.id)) s.p[p.id] = 0; else delete s.p[p.id]; }); all(); return; }
+      if (t.matches('[data-pa-pg]')) { var s2 = own(), id = t.getAttribute('data-pa-pg'); if (t.checked) s2.p[id] = 1; else if (HR_NEW_PAGES.includes(id)) s2.p[id] = 0; else delete s2.p[id]; all(); return; }
     });
     function save() {
       var d = mainDb(); if (!d) { W.err('Not connected. Try again.'); return; }

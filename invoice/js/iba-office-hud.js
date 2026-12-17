@@ -520,10 +520,11 @@ function addItems() {
   // p517 (martin): New delivery = the Inventory Transfer / Restock / Return / Usage form, for the people on Skill access "New delivery"
   if (pa('inv-active-job') !== false && deliveryOk()) out.push(['del', 'New delivery', 'fa-truck-fast']);
   // p524 (martin): HR staff make Manpower Transfer Requests from the AI Office
-  if (safe(() => !!(window.ibaHr && window.ibaHr.ready() && window.ibaHr.canEnter()), false)) {
-    out.push(['hr', 'Manpower transfer request', 'fa-people-arrows']);
-    out.push(['hext', 'Manpower extension request', 'fa-calendar-plus']);
-    out.push(['hcontract', 'Contractual deployment request', 'fa-id-card']);
+  const hr = window.ibaHr;
+  if (safe(() => !!hr?.ready(), false)) {
+    if (hr.canEnter()) out.push(['hr', 'Manpower transfer request', 'fa-people-arrows']);
+    if (hr.canUseHrForm?.('extension')) out.push(['hext', 'Manpower extension request', 'fa-calendar-plus']);
+    if (hr.canUseHrForm?.('contract')) out.push(['hcontract', 'Contractual deployment request', 'fa-id-card']);
   }
   if (pa('im-invoice-entry') !== false && safe(() => !!A()?.invoiceTasksOk?.(), false) && A()?.newEntry) out.push(['ie', 'Invoice entry (Invoice Management)', 'fa-file-circle-plus']);
   if (safe(() => window.ibaHr?.isHrStaff(), false)) {

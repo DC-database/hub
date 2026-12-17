@@ -1,3 +1,10 @@
+18.0.0 patch 605 - 17-Dec-2026
+1. HR Requests groups transfers, extensions and contractual deployments. Completed and closed requests load by the selected completion month.
+2. COO review shows numbered employees with designations grouped by CW or DW and can waive the Managing Director signature. HR can record a Managing Director paper signature.
+3. HR can move a deployment that has yet to start or cancel a current deployment with a recorded reason. Employee details show recent deployment history.
+4. Page access covers the HR views and forms. Super Admin can review live requests and run test requests with employees 00117 and 00131.
+Files: index.html, js/iba-hr.js, js/iba-hr-emp.js, js/iba-page-access.js, js/iba-phone-next.js, js/iba-office-boot.js, js/iba-office-hud.js, PATCH.txt.
+
 18.0.0 patch 604 - 16-Dec-2026
 1. Rina offers Review INV scan list before starting and View scan batch while an invoice batch is active. Opening either view does not start renaming.
 2. CEO Approval to SRV Releases checks filename availability, invoice state, and summary membership in parallel before saving. Existing INV and SRV renaming behavior stays the same.

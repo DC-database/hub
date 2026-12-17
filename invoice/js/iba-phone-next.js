@@ -383,6 +383,13 @@ body.iba-phx #iba-phx{display:flex}
 #iba-phx .emp span:first-child,#iba-phx .emp span:last-child{color:#D0DCE5;font-size:12px}
 #iba-phx .emp small{display:block;color:#D0DCE5;font-size:11.5px}
 #iba-phx .empd{font-size:12px;color:#D0DCE5;margin:2px 0 4px 64px}
+#iba-phx .hr-wage-group{min-width:0;margin:10px 0}
+#iba-phx .hr-wage-title{display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-size:13px}
+#iba-phx .hr-person{display:grid;grid-template-columns:26px minmax(0,1fr);gap:8px;margin:6px 0;padding:8px 0;border-top:1px solid rgba(120,145,164,.25)}
+#iba-phx .hr-person-num{font-weight:700;font-variant-numeric:tabular-nums;color:inherit}
+#iba-phx .hr-person-body{min-width:0;overflow-wrap:anywhere}
+#iba-phx .hr-person-body>small{display:block;margin-top:3px}
+#iba-phx .hr-person-body .empd{margin:4px 0}
 #iba-phx .empd .was{display:block;color:#AFC0CC;text-decoration:line-through}
 #iba-phx .empd .note{margin:6px 0 0}
 #iba-phx .emp+.empd+.btns{margin-top:6px}
@@ -794,20 +801,30 @@ function dirCard(t) {
     <div class="btns"><button type="button" class="btn pdf" data-pdfurl="${esc(pdf || '')}"${pdf ? '' : ' disabled'}>PDF</button><button type="button" class="btn rej" data-drej="${esc(t.key)}">Reject</button><button type="button" class="btn ok" data-dok="${esc(t.key)}">Approve</button></div></article>`;
 }
 // p524: HR manpower transfer request waiting for my signature (COO / Managing Director / HR Manager)
+function hrWageGroups(employees, render) {
+  return H().wageGroups(employees).map(group =>
+    `<section class="hr-wage-group"><div class="hr-wage-title note"><b>${esc(group.label)}</b><span>${group.employees.length} ${group.employees.length === 1 ? 'employee' : 'employees'}</span></div>
+      ${group.employees.map(employee => `<div class="hr-person"><span class="hr-person-num">${employee.number}.</span><div class="hr-person-body">
+        <b>${esc(employee.name || '—')}</b><small class="muted">${esc([H().employeeCode(employee.code), employee.designation].filter(Boolean).join(' · '))}</small>
+        ${render(employee)}</div></div>`).join('')}</section>`).join('');
+}
 function hrCard(t) {
   const k = 'h' + t.key, emps = Object.values(t.employees || {}), X = H(), stp = X ? X.stepOf(t) : null;
   return `<article class="ac" data-card="${esc(k)}"><div class="h"><b>${esc(t.reqNo || '')}</b><span class="tag u">${esc(stp ? stp.label : t.status || '')}</span></div>
     <h4>${esc([t.toSite && t.toSite.code, t.toSite && t.toSite.name].filter(Boolean).join(' · ') || 'Transfer')}</h4><span class="muted">From ${esc([t.fromSite && t.fromSite.code, t.fromSite && t.fromSite.name].filter(Boolean).join(' · ') || '—')} · by ${esc(t.createdBy || 'HR')}</span>
     <div class="meta"><div><small>Start</small><b>${esc(day(t.startDay))}</b></div><div><small>Completion</small><b>${esc(day(t.endDay))}</b></div><div><small>People</small><b>${emps.length}</b></div></div>
-    <div class="note">${emps.map((e) => '<b>' + esc([e.code, e.name].filter(Boolean).join(' · ')) + '</b> · ' + esc(e.designation || '') + '<br>' + esc(e.task || t.task || '')).join('<br>')}</div>
+    ${hrWageGroups(emps, e => `<small>${esc(e.task || t.task || '')}</small>`)}
     <div class="btns b2"><button type="button" class="btn rej" data-hrej="${esc(t.key)}">Reject</button><button type="button" class="btn ok" data-hok="${esc(t.key)}">Approve</button></div></article>`;
 }
 async function approveHr(key) {
   const t = st.hr.find((x) => String(x.key) === String(key)); if (!t || !H()) return;
-  const ok = await sheet(`<h4>Approve ${esc(t.reqNo || 'this transfer')}?</h4><p>${esc(Object.keys(t.employees || {}).length)} people to ${esc((t.toSite && t.toSite.code) || '')} · ${esc(day(t.startDay))} to ${esc(day(t.endDay))}. An ESN is registered.</p><div class="btns b2"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn ok" data-y>Approve</button></div>`);
-  if (!ok) return;
+  const pending = sheet(`<h4>Approve ${esc(t.reqNo || 'this transfer')}?</h4><p>${esc(Object.keys(t.employees || {}).length)} people to ${esc((t.toSite && t.toSite.code) || '')} · ${esc(day(t.startDay))} to ${esc(day(t.endDay))}. An ESN is registered.</p>
+    ${H().canWaiveMd?.(t) ? '<label><input type="checkbox" data-waive-md> Managing Director signature not required</label>' : ''}
+    <div class="btns b2"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn ok" data-y>Approve</button></div>`);
+  const checkbox = root.querySelector('[data-sheet] [data-waive-md]');
+  if (!(await pending)) return;
   try {
-    const stp = H().stepOf(t), r = await H().sign(t, 'screen');
+    const stp = H().stepOf(t), r = await H().sign(t, 'screen', { waiveMd: Boolean(checkbox?.checked) });
     vanish(['h' + t.key], () => { st.hr = st.hr.filter((x) => x !== t); paint(); toast('Approved · ' + ((stp && r.signs && r.signs[stp.k] && r.signs[stp.k].esn) || 'ESN registered')); });
   } catch (e) { toast('Not approved: ' + ((e && e.message) || e)); }
   loadInv(true);
@@ -1041,7 +1058,7 @@ const siteTxt = (s) => [s && s.code, s && s.name].filter(Boolean).join(' · ');
 function hrPeople() {
   const out = [];
   st.hrAll.forEach((x) => {
-    if (x.status === 'Rejected' || x.extension) return;
+    if (x.status === 'Rejected' || x.cancelled || x.extension) return;
     Object.keys(x.employees || {}).forEach((k) => { const e = x.employees[k] || {}; out.push({ x, e, k, a: e.startDay || x.startDay || '', b: e.endDay || x.endDay || '', status: x.status || '', ended: e.ended || null, oa: e.origStart || '', ob: e.origEnd || '' }); });
   });
   return out;
@@ -1049,6 +1066,7 @@ function hrPeople() {
 function hrTag(x) {
   const X = H(), stp = X ? X.stepOf(x) : null;
   if (stp) return `<span class="tag u">${esc(stp.k === 'md' ? 'MD' : stp.k === 'hrm' ? 'HR Mgr' : stp.label)} to sign</span>`;
+  if (x.cancelled) return '<span class="tag r">Cancelled</span>';
   if (x.status === 'Rejected') return '<span class="tag r">Rejected</span>';
   if (String(x.endDay || '') === ymdTomorrow()) return '<span class="tag r">Ends tomorrow</span>';
   if (String(x.endDay || '') < ymdNow()) return '<span class="tag">Done</span>';
@@ -1064,7 +1082,7 @@ const hrSearchBox = () => `<form class="ask" data-form="hr"><input type="search"
 function vHomeHr() {
   if (!st.hrLoaded) { loadHrAll(); return greeting('Ask me about any employee, site or transfer.') + '<div class="empty">Loading manpower requests…</div>'; }
   const today = ymdNow(), tom = ymdTomorrow(), X = H();
-  const active = st.hrAll.filter((x) => !x.extension && x.status !== 'Rejected' && !(X && X.stepOf(x)) && String(x.startDay || '') <= today && String(x.endDay || '') >= today);
+  const active = st.hrAll.filter((x) => !x.extension && !x.cancelled && x.status !== 'Rejected' && !(X && X.stepOf(x)) && String(x.startDay || '') <= today && String(x.endDay || '') >= today);
   const ending = hrPeople().filter((p) => p.b === tom && !p.ended);
   const waiting = st.hrAll.filter((x) => X && X.stepOf(x));
   const tiles = `<button type="button" class="tile" data-hr-list="wait"><span class="n o">${waiting.length}</span><small>Waiting signature</small></button>
@@ -1079,7 +1097,8 @@ function vHomeHr() {
   const rejRows = rej.map((x) => `<button type="button" class="ac hcard" data-hr-open="${esc(x.key)}"><div class="h"><b>${esc(x.reqNo || '')}</b><span class="tag r">Rejected</span></div><span class="muted">${esc((x.decision && x.decision.by) || '')}${x.decision && x.decision.note ? ': ' + esc(x.decision.note) : ''}</span></button>`).join('');
   const needs = signRows + endRows + waitRows + rejRows;
   const recentApprovals = st.hrAll
-    .filter(request => !request.test && request.status !== 'Rejected' && norm(request.createdBy) === meN && request.signs?.coo)
+    .filter(request => !request.test && !request.cancelled && request.status !== 'Rejected' && request.signs?.coo &&
+      (norm(request.createdBy) === meN || Object.values(request.signs).some(signature => norm(signature?.by) === meN)))
     .map(request => ({ request, at: Math.max(...Object.values(request.signs).map(signature => Number(signature?.at) || 0)) }))
     .filter(({ at }) => Date.now() - at < 7 * 864e5)
     .sort((a, b) => b.at - a.at).slice(0, 5)
@@ -1152,8 +1171,8 @@ function vHrDetail() {
   const person = (e) => {
     const a = e.startDay || x.startDay, b = e.endDay || x.endDay, moved = e.origStart && e.origEnd && (e.origStart !== a || e.origEnd !== b);
     const note = e.ended ? `<div class="note r">Ended early ${esc(day(e.ended.day))}${e.ended.reason ? ': ' + esc(e.ended.reason) : ''}</div>` : moved ? `<small class="was">Was ${esc(day(e.origStart))} to ${esc(day(e.origEnd))}</small>` : '';
-    const live = x.status !== 'Rejected' && !stp && !e.ended && String(b) >= today;
-    return `<div class="emp"><span>${esc(e.code || '')}</span><span><b>${esc(e.name || '—')}</b>${tasks.length > 1 && e.task ? '<small>' + esc(e.task) + '</small>' : ''}</span><span>${esc(e.designation || '')}</span></div>
+    const live = x.status !== 'Rejected' && !x.cancelled && !stp && !e.ended && String(b) >= today;
+    return `${tasks.length > 1 && e.task ? '<small>' + esc(e.task) + '</small>' : ''}
       <div class="empd">${esc(day(a))} to ${esc(day(b))}${note}</div>
       ${live ? `<div class="btns b2"><button type="button" class="btn wa" data-hr-wa="${esc(x.key)}|${esc(e.k)}">WhatsApp</button><button type="button" class="btn" data-hr-mail="${esc(x.key)}|${esc(e.k)}">Email again</button></div>` : ''}`;
   };
@@ -1165,7 +1184,8 @@ function vHrDetail() {
     ${x.status === 'Rejected' && x.decision ? `<div class="note r">Rejected by ${esc(x.decision.by || '')}${x.decision.note ? ': ' + esc(x.decision.note) : ''}</div>` : ''}
     ${x.comments ? `<div class="note">${esc(x.comments)}</div>` : ''}
     ${mine ? `<div class="btns b2"><button type="button" class="btn rej" data-hrej="${esc(x.key)}">Reject</button><button type="button" class="btn ok" data-hok="${esc(x.key)}">Approve</button></div>` : ''}</article>
-    <article class="ac">${tasks.length === 1 ? `<b class="htask">${esc(tasks[0])}</b>` : ''}${emps.map(person).join('')}</article>
+    <article class="ac">${tasks.length === 1 ? `<b class="htask">${esc(tasks[0])}</b>` : ''}${hrWageGroups(emps, person)}</article>
+    ${x.mdWaiver ? `<p class="note">Managing Director signature marked not required by ${esc(x.mdWaiver.by)} · ${esc(day(x.mdWaiver.at))}</p>` : ''}
     ${signed.length ? `<details class="ac hsig-history"><summary>Approval history <span>(${signed.length})</span></summary><ul>${signed.join("")}</ul></details>` : ''}`;
 }
 function hrRemindText(x, e) {
