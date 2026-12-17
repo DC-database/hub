@@ -1,7 +1,8 @@
 18.0.0 patch 607 - 17-Dec-2026
 1. AI Office New invoice entry: the saved invoice now shows in the office cabinets, My invoice tasks and IRIS right away. Before, the main system had it but the office showed it only after its next refresh (every 3 minutes, only in office hours), and a refresh asked while another was running was dropped.
 2. New invoice entry accepts a new PO that is already in Progress-PO but not yet in the PO list (POVALUE2), the same as Invoice Entry. One read for that PO only.
-Files: index.html, js/iba-office.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
+3. My invoice tasks, CEO Approval / Summary Notes -> SRV Releases: each add took about 20 seconds. The page waited for the print helper to check that the SRV name is not already a PDF in DC Files\SRV; the helper re-reads the whole OneDrive SRV folder (all subfolders) when its list is older than 60 seconds, and the page waited up to 20 seconds. Now the check starts as soon as the invoice is selected (ticked invoices all at once), its answer is kept 2 minutes, Space waits for it at most 4 seconds, and a helper that did not answer in time is skipped for 10 minutes. The helper still refuses to rename a scan onto an existing PDF.
+Files: index.html, js/iba-office.js, js/iba-office-print.js, js/iba-office-boot.js, js/iba-iris-brain.js, PATCH.txt.
 
 18.0.0 patch 606 - 17-Dec-2026
 1. Settings > Page access > Mobile controls Invoice, Material and Manpower sections for each position or person. Invoice and Material still require their corresponding Main system access.

@@ -214,9 +214,9 @@ async function findPdf(x) {
   const j = await helper('/find?name=' + encodeURIComponent(name + '.pdf') + '&prefix=' + encodeURIComponent(prefix));
   return { found: j.found || null, how: j.how || '', candidates: j.candidates || [], problem: j.found ? '' : (j.candidates && j.candidates.length ? 'No PDF with exactly this name. Pick the right one.' : 'No PDF with this name in DC Files\\INVOICE.') };
 }
-async function findSrvPdf(name) {
+async function findSrvPdf(name, opts) { // p607: opts.timeout (the SRV name check must not hold Space for 20 s)
   const expected = String(name || '').trim().replace(/\.pdf$/i, '') + '.pdf';
-  const result = await helper('/find?kind=srv&name=' + encodeURIComponent(expected));
+  const result = await helper('/find?kind=srv&name=' + encodeURIComponent(expected), opts && opts.timeout ? { timeout: opts.timeout } : undefined);
   return result.how === 'exact' && result.found ? result.found.split(/[\\/]/).pop() : null;
 }
 function scanBatch(body) {
