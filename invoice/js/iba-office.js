@@ -5009,7 +5009,11 @@ root.addEventListener('click', (e) => {
   else if (act === 'zin') zoom = Math.min(1, zoom + .25);
   else if (act === 'zout') zoom = Math.max(0, zoom - .25);
   else if (act === 'me' || act === 'all') { zoom = act === 'me' ? 1 : 0; try { localStorage.setItem(START_KEY, act); } catch (_) {} log(act === 'me' ? 'Opens on your office from now on.' : 'Opens on the whole office from now on.'); }
-  else if (act === 'myroom') { zoom = 1; const id = mySetupRoom(); if (id) { const locked = !canOverview(); try { window.ibaOfficeReal?.focusDept?.(locked || !window.ibaOfficeReal?.deptOn?.() ? id : null, locked); } catch (_) {} return; } window.dispatchEvent(new Event('iba-office-focus-me')); }
+  else if (act === 'myroom') {
+    zoom = 1;
+    if (mySetupRoom()) deptFocusApply();
+    else window.dispatchEvent(new Event('iba-office-focus-me'));
+  }
   else if (act === 'mydesk') openMyDesk();
   else if (act === 'iris') window.ibaOfficeOpenIris();
   else if (act === 'refresh') { if (GUEST) loadMyWork(false); else loadData().then(botsReport); }

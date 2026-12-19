@@ -415,8 +415,8 @@ function paintSeg() {
 }
 function segBtn(v, label) {
   const b = btn(label, label, () => {
-    if (v === 'over') { if (R()?.deptOn?.()) click('[data-act="myroom"]'); else realBtn('Overview')?.click(); }
-    else if (v === 'mine') { if (!R()?.deptOn?.()) click('[data-act="myroom"]'); }
+    if (v === 'over') showWholeOffice();
+    else if (v === 'mine') click('[data-act="myroom"]');
     setTimeout(paintSeg, 60);
   });
   b.dataset.v = v; return b;
@@ -1006,7 +1006,10 @@ function welcomeTick(r) {
   const late = performance.now() - welcome.t0 > 25000; // never trap anyone: after 25 s the buttons work anyway
   if ((ready || late) && !welcome.ready) {
     welcome.ready = true; welcome.el.classList.add('ready'); try { welcome.orb?.set('speak'); setTimeout(() => welcome?.orb?.set('idle'), 2600); } catch (_) {}
-    welcome.el.querySelectorAll('.go button').forEach((b) => { b.disabled = false; });
+    const [mine, all] = welcome.el.querySelectorAll('.go button');
+    mine.disabled = false;
+    all.hidden = safe(() => !!A()?.locked(), true);
+    all.disabled = all.hidden;
     welcome.el.querySelector('p').textContent = 'Your office is ready. Where do you want to go?';
     welcome.el.querySelector('.bar').hidden = true;
     welcome.el.querySelector('.go .main')?.focus({ preventScroll: true });
@@ -1016,8 +1019,13 @@ function welcomeTick(r) {
 function welcomeGo(where) {
   if (!welcome) return; const w = welcome; welcome = null;
   document.removeEventListener('keydown', w.key, true);
-  try { if (where === 'mine') { if (!R()?.deptOn?.()) click('[data-act="myroom"]'); } else if (R()?.deptOn?.()) click('[data-act="myroom"]'); } catch (_) {}
+  // Enter keeps the opening camera at the assigned room without enabling room-only view.
+  if (where === 'all') showWholeOffice();
   w.el.classList.add('out'); setTimeout(() => { try { w.orb?.stop(); } catch (_) {} w.el.remove(); }, 750);
+}
+function showWholeOffice() {
+  if (safe(() => !!A()?.locked(), true)) return;
+  window.ibaOfficeReal?.focusDept?.(null, false, { unclipped: true });
 }
 function welcomeDrop() { if (!welcome) return; document.removeEventListener('keydown', welcome.key, true); try { welcome.orb?.stop(); } catch (_) {} welcome.el.remove(); welcome = null; }
 

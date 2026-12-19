@@ -7654,12 +7654,12 @@ function deptApply() {
     const view = deptWant;
     if (view?.unclipped && !view.locked) {
       if (api.deptFocusOn()) api.deptFocus(null);
-      api.goView(api.roomOf(view.id) || 'all');
+      api.goView((view.id && api.roomOf(view.id)) || 'all');
     } else if (view) api.deptFocus(view.id, view.locked);
     else if (api.deptFocusOn()) api.deptFocus(null);
   } catch (e) { console.warn('My department view', e); }
 }
-window.ibaOfficeReal = { focusDept(id, locked, { unclipped = false } = {}) { deptWant = id ? { id, locked: !!locked, unclipped } : null; if (ready) deptApply(); }, deptOn: () => api?.deptFocusOn?.() || null, miniMap: () => (ready && api?.miniMap ? api.miniMap() : null), // p448
+window.ibaOfficeReal = { focusDept(id, locked, { unclipped = false } = {}) { deptWant = id || unclipped ? { id, locked: !!locked, unclipped } : null; if (ready) deptApply(); }, deptOn: () => api?.deptFocusOn?.() || null, miniMap: () => (ready && api?.miniMap ? api.miniMap() : null), // p448
  roomOf: (id) => (api?.roomOf ? api.roomOf(id) : null),
  visit() { restart(); }, swappable: () => loftSwappableRooms(), isLoft: () => !!api?.loft, on() { try { localStorage.removeItem('iba-office-real-v1'); } catch (_) {} if (failed) { host?.remove(); host = null; msg = null; shown = false; api = null; loading = null; ready = false; failed = false; } const s = window.ibaOffice3DState && window.ibaOffice3DState(); if (s && !api) begin(s); }, off() { try { localStorage.setItem('iba-office-real-v1', 'off'); } catch (_) {} setShown(false); }, api: () => api, profilePortrait: () => api?.profilePortrait(), profileBust: () => api?.profileBust?.() || '', editProfile: (who) => { if (shown) api?.editProfile(who); }, view: () => (loftWanted() ? 'loft' : 'realistic'), setView(v) { if (!isSuper()) return; try { localStorage.removeItem('iba-office-real-v1'); localStorage.setItem(VIEW_KEY, v === 'loft' ? 'loft' : 'realistic'); } catch (_) {} restart(); }, quality: () => api?.quality(), setQuality(mode) { if (isSuper()) api?.setQuality(mode); } };
 })();

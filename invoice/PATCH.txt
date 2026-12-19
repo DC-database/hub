@@ -1,3 +1,8 @@
+18.0.0 patch 617 - 19-Dec-2026
+1. The AI Office welcome screen and My office button preserve whole-office visibility for users with Overview access. The camera can aim at their office while the rest of the floor remains available when zooming out.
+2. Room-only view remains in effect for users without Overview access.
+Files: index.html, js/iba-office-boot.js, js/iba-office.js, js/iba-office-hud.js, js/iba-office-real.js, PATCH.txt.
+
 18.0.0 patch 616 - 19-Dec-2026
 1. AI Office opens with the camera aimed at the assigned office. Super Admin and users with Overview access can zoom out to see the rest of the office. Users without Overview remain in room-only view.
 Files: index.html, js/iba-office-boot.js, js/iba-office.js, js/iba-office-real.js, PATCH.txt.
