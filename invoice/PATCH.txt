@@ -1,3 +1,7 @@
+18.0.0 patch 616 - 19-Dec-2026
+1. AI Office opens with the camera aimed at the assigned office. Super Admin and users with Overview access can zoom out to see the rest of the office. Users without Overview remain in room-only view.
+Files: index.html, js/iba-office-boot.js, js/iba-office.js, js/iba-office-real.js, PATCH.txt.
+
 18.0.0 patch 615 - 19-Dec-2026
 1. Settings > Page access > Tool permissions opens the Material Stock, ESN Printing and LPO Email permission lists. Their standalone Settings cards were removed.
 2. The existing grants and permission checks apply from the moved editors. Page access prompts users to save pending changes before opening a separate list.

@@ -871,8 +871,8 @@ async function loadPresence(quiet) {
 function mySetupRoom() { const m = staff.find((p) => p.me && !p.visitor); return m ? (m.dept === 'draft' ? 'draft' : m.room) : isSuperNow() ? 'me' : null; }
 function canOverview() { return isSuperNow() || window.ibaPageAccess?.can?.('office-overview') === true; }
 function deptFocusApply() {
-  const id = isSuperNow() ? null : mySetupRoom(), locked = !!id && !canOverview();
-  try { window.ibaOfficeReal?.focusDept?.(id, locked); } catch (_) {}
+  const id = mySetupRoom(), overview = canOverview(), locked = !!id && !overview;
+  try { window.ibaOfficeReal?.focusDept?.(id, locked, { unclipped: overview }); } catch (_) {}
   if (locked && !deptToldAt) { deptToldAt = Date.now(); log('Your office opens on <b>your own room</b> (My department). Ask the Super Admin if you need to see the other offices.'); } }
 let deptToldAt = 0;
 function myRoom() { const m = staff.find((p) => p.me); return m ? m.room : 'me'; }
@@ -6985,7 +6985,7 @@ async function open() {
   timers.push(setInterval(idleTick, 3000), setInterval(paintSum, 5000));
   if (!setLoaded && !window.ibaOfficeViewOnly?.()) loadSet().then(() => paintBots(true)); // p428: no bot settings read on a phone
   if (!cfg) { await loadCfg(); log('Office opened.'); }
-  deptFocusApply(); // p442: Super Admin = whole office, or only your office when Your office is unticked (never locked)
+  deptFocusApply();
   await loadPresence(true); try { ocPills(); ocWatchPublic(); } catch (_) {}
   liveStart(); // p250
   timers.push(setInterval(() => { if (!document.hidden) loadPresence(false); }, 60000));
