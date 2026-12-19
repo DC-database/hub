@@ -4640,6 +4640,12 @@ function openNewEntry(opts = {}) {
   }
   function needPo() { const po = nePo(F('po').value); if (po) return po; F('po').classList.add('is-bad'); F('po').placeholder = 'Type the PO first'; F('po').focus(); return ''; }
   F('po').addEventListener('input', showVendor);
+  window.ibaPackingSlip?.mount({ input: F('inv'), amount: F('val'), getPO: () => F('po').value,
+    anchor: F('inv').closest('label'), after: true,
+    applySupplier: entry => {
+      vendor.textContent = [entry.vendorName, entry.supplierId].filter(Boolean).join(' · ');
+      vendor.classList.remove('is-bad');
+    } });
   F('val').addEventListener('input', () => { if (!paidTouched) F('paid').value = F('val').value; });
   F('paid').addEventListener('input', () => { paidTouched = true; });
   dialog.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', async () => {
@@ -4662,6 +4668,7 @@ function openNewEntry(opts = {}) {
   f.addEventListener('submit', async (e) => {
     e.preventDefault(); if (newEntryBusy) return;
     const d = { po: nePo(F('po').value), inv: F('inv').value.trim(), val: F('val').value.trim(), paid: F('paid').value.trim(), date: F('date').value, status: F('status').value, att: F('att').value.trim(), details: F('details').value.trim(), nil: !!F('nil').checked };
+    d.packingSlip = window.ibaPackingSlip?.selected(F('inv'), d.po);
     const money = (v) => !v || /^-?[\d,]*\.?\d*$/.test(v.replace(/\s/g, ''));
     if (!d.po) { needPo(); return; }
     if (!(await nePoFind(d.po))) { note('PO ' + d.po + ' is not in the PO list or Progress-PO yet. Add it in Invoice Entry first.', true); return; }
@@ -4702,6 +4709,7 @@ async function saveNewEntry(d, note) {
   if (G('currentlyEditingInvoiceKey')) { const rf = G('resetInvoiceForm'); if (typeof rf === 'function') rf(); await NE_WAIT(300); }
   window.importedJobHistory = null;
   setF('im-inv-no', d.inv); setF('im-inv-value', d.val.replace(/[,\s]/g, '')); setF('im-amount-paid', (d.paid || d.val).replace(/[,\s]/g, ''));
+  window.ibaPackingSlip?.transfer(document.getElementById('im-inv-no'), d.packingSlip);
   setF('im-invoice-date', d.date);
   if (typeof window.imApplyQuickStatus === 'function') window.imApplyQuickStatus(d.status); else setF('im-status', d.status);
   await NE_WAIT(700); // the status picks its usual Attention first

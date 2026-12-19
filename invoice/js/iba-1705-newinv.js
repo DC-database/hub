@@ -144,6 +144,15 @@
         // when it starts with http, so a name with .pdf or a full share link both work
         const at = $('job-attachment'); if (at) { st.saved.attPh = at.placeholder; at.placeholder = st.mode === 'inv' ? 'e.g. INV-50213.pdf or SharePoint link' : 'e.g. 20418.pdf or SharePoint link'; }
         const ref = $('job-ref'); if (ref && st.mode === 'inv') { st.saved.refPh = ref.placeholder; ref.placeholder = 'Type the invoice number…'; }
+        if (st.mode === 'inv' && !st.edit) {
+            const packing = window.ibaPackingSlip?.mount({ input: ref, amount: $('job-amount'), getPO: () => val('job-po'),
+                enabled: () => st.on && st.mode === 'inv' && !st.edit,
+                applySupplier: entry => {
+                    if (entry.vendorName) $('job-vendor-name').value = entry.vendorName;
+                    if (entry.supplierId) $('job-vendor-id').value = entry.supplierId;
+                } });
+            if (packing) { st.packing = packing; packing.style.display = 'flex'; }
+        }
         ['job-po', 'job-ref', 'job-amount', 'job-vendor-name', 'job-vendor-id', 'job-attachment'].forEach((id) => { const el = $(id); if (el) el.setAttribute('autocomplete', 'off'); });
         const add = $('add-job-button'); if (add) { st.saved.add = add.innerHTML; add.innerHTML = '<i class="fa-solid fa-check"></i> ' + C().save; }
         const upd = $('update-job-button'); if (upd && st.edit) { st.saved.upd = upd.innerHTML; upd.innerHTML = '<i class="fa-solid fa-check"></i> Update'; }
@@ -161,6 +170,7 @@
     function off() {
         if (!st.on) return;
         st.on = false;
+        if (st.packing) st.packing.style.display = 'none';
         st.moved.slice().reverse().forEach((x) => {
             if (x.mark && x.mark.parentNode) { x.mark.parentNode.insertBefore(x.el, x.mark); x.mark.remove(); }
             else if (!x.mark && x.el.parentNode) x.el.remove();

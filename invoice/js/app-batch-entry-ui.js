@@ -388,6 +388,12 @@ async function handleAddPOToBatch() {
         `;
         
         batchTableBody.appendChild(row);
+        window.ibaPackingSlip?.mount({
+            input: row.querySelector('[name="invNumber"]'),
+            amount: row.querySelector('[name="invValue"]'),
+            getPO: () => poNumber,
+            anchor: row.querySelector('.batch-card-body')
+        });
 
         const attnBtn = row.querySelector('.batch-attention-btn');
         if (attnBtn) {

@@ -1,3 +1,7 @@
+18.0.0 patch 613 - 19-Dec-2026
+1. Find packing slip in Invoice Entry, New Invoice, Batch Entry and AI Office New Entry. Select a slip for the current PO to fill the invoice number, sum its Extended Cost lines, and use the CSV supplier name and ID. Enter the invoice date separately.
+Files: index.html, app.js, js/iba-invoice-packing-slip.js, js/app-batch-entry-ui.js, js/app-invoice-entry-search.js, js/iba-1705-newinv.js, js/iba-office-boot.js, js/iba-office.js, PATCH.txt.
+
 18.0.0 patch 612 - 17-Dec-2026
 1. HR Requests: Status is now Pending (default) / Active / Completed & closed. The old "Active & pending" mix is gone so HR focuses on what still needs a signature; Active requests (nothing left to do until they end) are one pick away. Pending and Active show their counts. Opening a request from a link or after sending lands on the right view.
 Files: index.html, js/iba-hr.js, js/iba-iris-brain.js, PATCH.txt.

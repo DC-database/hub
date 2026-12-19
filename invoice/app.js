@@ -4724,6 +4724,7 @@ async function handleAddInvoiceRun(e) {
     imApplyRetentionInvoiceNoRuleToForm();
     const formData = new FormData(imNewInvoiceForm);
     const invoiceData = Object.fromEntries(formData.entries());
+    const packingSlip = window.ibaPackingSlip?.selected(document.getElementById('im-inv-no'), currentPO);
 
     // 11.7.2: Preserve the WorkDesk/PO invoice Group in the permanent invoice.
     const invoiceGroup = (typeof imGetCurrentInvoiceEntryGroup === 'function')
@@ -4860,6 +4861,8 @@ async function handleAddInvoiceRun(e) {
 
     // Persist vendor/site on the invoice record as a fallback (prevents N/A if PO lookup fails)
     const _poDetailsForInv = (allPOData && allPOData[currentPO]) ? allPOData[currentPO] : {};
+    if (packingSlip?.vendorName) invoiceData.vendor_name = packingSlip.vendorName;
+    if (packingSlip?.supplierId) invoiceData.vendor_id = packingSlip.supplierId;
     invoiceData.vendor_name = invoiceData.vendor_name || _poDetailsForInv['Supplier Name'] || _poDetailsForInv['Supplier Name:'] || '';
     invoiceData.vendor_id = invoiceData.vendor_id || _poDetailsForInv['Supplier ID'] || _poDetailsForInv['Supplier ID:'] || _poDetailsForInv['Vendor ID'] || '';
     invoiceData.site_name = invoiceData.site_name || _poDetailsForInv['Project ID'] || _poDetailsForInv['Project ID:'] || '';
@@ -6119,8 +6122,11 @@ async function imBatchSaveRun() {
             }
         } else {
             invoiceData.invEntryID = invEntryID;
-            invoiceData.vendor_name = vendorFull;
-            if (poDetails) invoiceData.vendor_id = invoiceData.vendor_id || poDetails['Supplier ID'] || poDetails['Vendor ID'] || '';
+            const slip = window.ibaPackingSlip?.selected(row.querySelector('[name="invNumber"]'), poNumber);
+            invoiceData.vendor_name = slip?.vendorName || vendorFull;
+            invoiceData.vendor_id = slip?.supplierId || poDetails?.['Supplier ID'] || poDetails?.['Vendor ID'] || '';
+            if (slip?.vendorName) invoiceData.vendorName = slip.vendorName;
+            if (slip?.supplierId) invoiceData.vendorId = slip.supplierId;
             invoiceData.po_number = poNumber;
             invoiceData.site_name = siteForName;
             invoiceData.enteredAt = firebase.database.ServerValue.TIMESTAMP;

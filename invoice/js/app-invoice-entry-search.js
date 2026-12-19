@@ -129,6 +129,7 @@ function imResetInvoicePOFileActionState(options = {}) {
 window.imResetInvoicePOFileActionState = imResetInvoicePOFileActionState;
 
 function resetInvoiceForm() {
+    window.ibaPackingSlip?.transfer(document.getElementById('im-inv-no'), null);
     // 11.8.8: A fresh/new invoice must never retain the previous checked folder state.
     // If the same PO still has a confirmed file record, keep the action available
     // but restore it to its normal unselected folder icon.
