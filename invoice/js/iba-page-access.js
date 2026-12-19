@@ -326,6 +326,7 @@
     var posCount = {}, posName = {};
     ppl.forEach(function (p) { if (!p.position) return; var k = posKey(p.position); posCount[k] = (posCount[k] || 0) + 1; posName[k] = posName[k] || p.position; });
     var draft = JSON.parse(JSON.stringify(rules || {})); draft.pos = draft.pos || {}; draft.ppl = draft.ppl || {};
+    var savedDraft = JSON.stringify({ pos: draft.pos, ppl: draft.ppl });
     Object.keys(draft.pos).forEach(function (k) { if (!posName[k]) posName[k] = draft.pos[k].name || k; });
     var positions = Object.keys(posName).sort(function (a, b) { return posName[a].localeCompare(posName[b]); });
     var cur = positions.length ? { t: 'pos', k: positions[0] } : null, tab = 'main';
@@ -337,7 +338,7 @@
     W.w.querySelector('.iba-esn-box').classList.add('iba-pa-box');
     var Wh = W.w.querySelector('[data-pa-who]'), Tr = W.w.querySelector('[data-pa-tree]'), Sd = W.w.querySelector('[data-pa-side]');
     function slot() { if (!cur) return null; return cur.t === 'pos' ? draft.pos[cur.k] : draft.ppl[cur.k]; }
-    function label() { if (!cur) return ''; return cur.t === 'pos' ? posName[cur.k] : ((draft.ppl[cur.k] && draft.ppl[cur.k].name) || cur.k); }
+    function label() { if (!cur) return ''; return cur.t === 'pos' ? posName[cur.k] : (draft.ppl[cur.k]?.name || ppl.find(function (person) { return person.key === cur.k; })?.name || cur.k); }
     // what this one sees now: own rule, else (for a person) his position's rule, else everything (as before)
     function effective() {
       var s = slot(); if (s && s.p) return { p: s.p, from: 'own' };
@@ -354,6 +355,9 @@
       Object.keys(draft.ppl).forEach(function (k) {
         h += '<button type="button" class="iba-pa-w' + (cur && cur.t === 'ppl' && cur.k === k ? ' on' : '') + '" data-pa-ppl="' + esc(k) + '"><span>' + esc(draft.ppl[k].name || k) + '</span><em>own pages</em></button>';
       });
+      if (cur?.t === 'ppl' && !draft.ppl[cur.k]) {
+        h += '<button type="button" class="iba-pa-w on" data-pa-ppl="' + esc(cur.k) + '"><span>' + esc(label()) + '</span></button>';
+      }
       h += '<input class="iba-pa-add" list="iba-pa-names" placeholder="Add a person…" data-pa-find>';
       Wh.innerHTML = h;
     }
@@ -370,7 +374,8 @@
       var h = '<div class="iba-pa-tabs"><button type="button" data-pa-tab="main" class="' + (tab === 'main' ? 'on' : '') + '">Main system</button>' +
         '<button type="button" data-pa-tab="office" class="' + (tab === 'office' ? 'on' : '') + '">AI Office</button>' +
         '<button type="button" data-pa-tab="brief" class="' + (tab === 'brief' ? 'on' : '') + '">Brief</button>' +
-        '<button type="button" data-pa-tab="mobile" class="' + (tab === 'mobile' ? 'on' : '') + '">Mobile</button><span></span>' +
+        '<button type="button" data-pa-tab="mobile" class="' + (tab === 'mobile' ? 'on' : '') + '">Mobile</button>' +
+        '<button type="button" data-pa-tab="operations" class="' + (tab === 'operations' ? 'on' : '') + '">Tool permissions</button><span></span>' +
         (e.from === 'own' ? '<button type="button" class="iba-pa-reset" data-pa-reset>' + (cur.t === 'pos' ? 'Back to as before' : 'Back to position') + '</button>' : '') + '</div>' + note;
       APPS.forEach(function (a) {
         if (a.where !== tab) return;
@@ -381,6 +386,14 @@
       });
       if (tab === 'office') h += '<div class="iba-pa-note">Page access controls Office entry and Overview. Room assignments are managed in Office Setup.</div>' +
         '<div class="settings-action-row"><button type="button" class="secondary-btn" data-pa-info-all>Manage IBA Information — All sites</button></div>';
+      if (tab === 'operations') h += '<div class="iba-pa-note">These permissions are assigned to named people. Each list saves independently.</div>' +
+        '<div class="iba-pa-app"><div class="iba-pa-ah"><b>Material Stock</b></div><div class="settings-action-row">' +
+        '<button type="button" class="secondary-btn" data-pa-operation="inventory">Choose Material Stock tools</button></div></div>' +
+        '<div class="iba-pa-app"><div class="iba-pa-ah"><b>ESN Printing</b></div><div class="settings-action-row">' +
+        '<button type="button" class="secondary-btn" data-pa-operation="esn">Who can print ESN</button></div></div>' +
+        '<div class="iba-pa-app"><div class="iba-pa-ah"><b>LPO Emails</b></div><div class="settings-action-row">' +
+        '<button type="button" class="secondary-btn" data-pa-operation="lpo">Who can send LPO emails</button>' +
+        '<button type="button" class="secondary-btn" data-pa-operation="lpo-mail">Open LPO emails</button></div></div>';
       Tr.innerHTML = h;
     }
     function drawSide() {
@@ -404,6 +417,23 @@
     W.w.addEventListener('click', function (ev) {
       var t = ev.target;
       if (t.closest('[data-pa-info-all]')) { window.ibaInformationAccess?.openSettings(); return; }
+      var operation = t.closest('[data-pa-operation]')?.dataset.paOperation;
+      if (operation) {
+        var handler = { inventory: window.ibaInvPerm?.open, esn: window.ibaEsnFlow?.openSettings,
+          lpo: window.ibaLpoMail?.openSettings, 'lpo-mail': window.ibaLpoMail?.open }[operation];
+        if (!handler) { W.err('This tool has not loaded. Try again.'); return; }
+        if (JSON.stringify({ pos: draft.pos, ppl: draft.ppl }) !== savedDraft) {
+          W.err('Save your Page access changes before opening another permission list.');
+          return;
+        }
+        W.close();
+        Promise.resolve().then(function () {
+          return operation === 'inventory' ? handler(cur?.t === 'ppl' ? cur.k : undefined) : handler();
+        }).catch(function () {
+          (window.ibaToast || alert)('Could not open this permissions list.');
+        });
+        return;
+      }
       var b = t.closest('[data-pa-pos]'); if (b) { cur = { t: 'pos', k: b.getAttribute('data-pa-pos') }; all(); return; }
       b = t.closest('[data-pa-ppl]'); if (b) { cur = { t: 'ppl', k: b.getAttribute('data-pa-ppl') }; all(); return; }
       b = t.closest('[data-pa-tab]'); if (b) { tab = b.getAttribute('data-pa-tab'); drawTree(); return; }
@@ -416,7 +446,6 @@
         var v = norm(t.value), who = ppl.find(function (p) { return norm(p.name + ' - ' + (p.position || '')) === v || norm(p.name) === v; });
         if (!who) { W.err('Pick a name from the list.'); return; }
         W.err(''); cur = { t: 'ppl', k: who.key };
-        if (!draft.ppl[who.key]) { var e = effective(); draft.ppl[who.key] = { name: who.name, p: JSON.parse(JSON.stringify(e.p)) }; }
         all(); return;
       }
       if (t.matches('[data-pa-app]')) { var s = own(), a = APP[t.getAttribute('data-pa-app')]; a.pages.forEach(function (p) { if (t.checked) s.p[p.id] = 1; else if (HR_NEW_PAGES.includes(p.id) || PHONE_PAGES.includes(p.id) || p.id === 'office-overview') s.p[p.id] = 0; else delete s.p[p.id]; }); all(); return; }

@@ -1,3 +1,8 @@
+18.0.0 patch 615 - 19-Dec-2026
+1. Settings > Page access > Tool permissions opens the Material Stock, ESN Printing and LPO Email permission lists. Their standalone Settings cards were removed.
+2. The existing grants and permission checks apply from the moved editors. Page access prompts users to save pending changes before opening a separate list.
+Files: index.html, js/iba-page-access.js, js/iba-1702-esn.js, js/iba-1705-invperm.js, js/iba-1714-settabs.js, js/iba-lpo-mail.js, PATCH.txt.
+
 18.0.0 patch 614 - 19-Dec-2026
 1. Settings > Page access > AI Office controls Office entry and whole-office Overview for each position or person. Office Setup handles room assignments. Reapply access in Page access for users who relied on the previous Skill Access or room checkbox.
 2. Manage IBA Information All Sites access from the same AI Office settings tab. Microsoft verification and existing permissions are retained.

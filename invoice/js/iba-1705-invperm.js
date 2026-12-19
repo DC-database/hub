@@ -220,37 +220,6 @@
         } catch (e) { w.querySelector('.iba-esn-err').textContent = 'Could not reset: ' + ((e && e.message) || e); }
     }
 
-    // ---- Settings card (Super Admin) -------------------------------------------
-    function paintCard() {
-        const sec = $('settings-form') || $('wd-settings');
-        if (!sec) return;
-        let card = $('iba-invperm-card');
-        if (!isSuper()) { if (card) card.remove(); return; }
-        if (card) return;
-        card = document.createElement('div');
-        card.id = 'iba-invperm-card';
-        card.className = 'settings-card';
-        card.innerHTML = '<div class="settings-card-header"><div class="settings-card-icon"><i class="fa-solid fa-boxes-stacked"></i></div><div>' +
-            '<h2>Inventory permissions</h2><p>Super Admin only. Tick which Material Stock functions each person may use (Register, Edit, Upload, Stock Report, Site stock, Merge, Stock Check ...). Untouched people keep the default.</p></div></div>' +
-            '<div class="settings-action-row"><button class="primary-btn" type="button" data-ip-open><i class="fa-solid fa-user-gear"></i> Open</button></div>';
-        const esn = $('iba-esn-settings-card');
-        const before = $('iba-shell-bg-settings') || $('iba-login-opening-settings');
-        if (esn && esn.parentElement) esn.parentElement.insertBefore(card, esn.nextSibling);
-        else if (before && before.parentElement) before.parentElement.insertBefore(card, before);
-        else sec.appendChild(card);
-        card.addEventListener('click', (e) => { if (e.target.closest('[data-ip-open]')) { e.preventDefault(); open(); } });
-    }
-    (function watchSettings() {
-        const sec = $('wd-settings');
-        if (!sec) { setTimeout(watchSettings, 1000); return; }
-        let was = false;
-        new MutationObserver(() => {
-            const o = !sec.classList.contains('hidden');
-            if (o && !was) setTimeout(paintCard, 300);
-            was = o;
-        }).observe(sec, { attributes: true, attributeFilter: ['class'] });
-        if (!sec.classList.contains('hidden')) paintCard();
-    })();
     // start reading my own choices once signed in
     (function waitUser(n) {
         if (myKey() && mainDb()) { watchMine(); watchAll(); return; }

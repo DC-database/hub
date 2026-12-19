@@ -753,7 +753,6 @@
                     await mainDb().ref(SET_PATH + '/' + k).remove();
                 } else return;
                 await loadMailers(true);
-                paintCard();
                 q.value = '';
                 paintCur(); paintAdd();
             } catch (err) { W.err('Not saved: ' + ((err && err.message) || err)); }
@@ -766,48 +765,6 @@
         return W.closed;
     }
 
-    // Settings card (Super Admin), under "Who can print ESN"
-    async function paintCard() {
-        const sec = $('settings-form') || $('wd-settings');
-        if (!sec) return;
-        let card = $('iba-lpo-settings-card');
-        if (!isSuper()) { if (card) card.remove(); return; }
-        if (!card) {
-            card = document.createElement('div');
-            card.id = 'iba-lpo-settings-card';
-            card.className = 'settings-card';
-            card.innerHTML = '<div class="settings-card-header"><div class="settings-card-icon"><i class="fa-solid fa-envelope-open-text"></i></div><div>' +
-                '<h2>Who can send LPO emails</h2><p>Super Admin only. People on this list can make the LPO emails to vendors (one Outlook email per PO).</p></div></div>' +
-                '<p class="iba-lpo-card-sum">Loading…</p>' +
-                '<div class="settings-action-row"><button class="primary-btn" type="button" data-lpo-open-list><i class="fa-solid fa-user-pen"></i> Open the list</button>' +
-                '<button class="secondary-btn" type="button" data-lpo-open-mail><i class="fa-solid fa-envelope-open-text"></i> LPO emails</button></div>';
-            const esnCard = $('iba-esn-settings-card');
-            const before = $('iba-shell-bg-settings') || $('iba-login-opening-settings');
-            if (esnCard && esnCard.parentElement) esnCard.insertAdjacentElement('afterend', card);
-            else if (before && before.parentElement) before.parentElement.insertBefore(card, before);
-            else sec.appendChild(card);
-            card.addEventListener('click', (e) => {
-                if (e.target.closest('[data-lpo-open-list]')) { e.preventDefault(); openSettings(); }
-                if (e.target.closest('[data-lpo-open-mail]')) { e.preventDefault(); open(); }
-            });
-        }
-        const sum = card.querySelector('.iba-lpo-card-sum');
-        const list = await loadMailers();
-        const keys = Object.keys(list || {});
-        sum.innerHTML = !keys.length ? 'Nobody yet: only the <b>Super Admin</b> uses LPO emails.'
-            : '<b>' + keys.length + '</b> ' + (keys.length === 1 ? 'person' : 'people') + ': ' + keys.map((k) => esc(list[k].name || k)).join(', ');
-    }
-    (function watchSettings() {
-        const sec = $('wd-settings');
-        if (!sec) { setTimeout(watchSettings, 1000); return; }
-        let was = false;
-        new MutationObserver(() => {
-            const openNow = !sec.classList.contains('hidden');
-            if (openNow && !was) setTimeout(paintCard, 300); // after the ESN card
-            was = openNow;
-        }).observe(sec, { attributes: true, attributeFilter: ['class'] });
-        if (!sec.classList.contains('hidden')) setTimeout(paintCard, 300);
-    })();
     // the list once after sign-in (a few bytes) so the assistant chip knows
     (function waitUser(n) {
         if (user() && user().Name) { loadMailers(); return; }

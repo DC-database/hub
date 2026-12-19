@@ -803,7 +803,6 @@
                     await mainDb().ref(SET_PATH + '/' + k).remove();
                 } else return;
                 await loadPrinters(true);
-                paintSettingsCard();
                 q.value = '';
                 paintCur(); paintAdd();
             } catch (err) { W.err('Not saved: ' + ((err && err.message) || err)); }
@@ -925,56 +924,11 @@
         if (n < 240) setTimeout(() => waitUser(n + 1), 500);
     })(0);
 
-    // 17.0.2 patch 16: the same list from Settings (Super Admin card)
-    async function paintSettingsCard() {
-        const sec = $('settings-form') || $('wd-settings');
-        if (!sec) return;
-        let card = $('iba-esn-settings-card');
-        if (!isSuper()) { if (card) card.remove(); return; }
-        if (!card) {
-            card = document.createElement('div');
-            card.id = 'iba-esn-settings-card';
-            card.className = 'settings-card';
-            card.innerHTML = '<div class="settings-card-header"><div class="settings-card-icon"><i class="fa-solid fa-stamp"></i></div><div>' +
-                '<h2>Who can print ESN</h2><p>Super Admin only. People on this list print the ESN of invoices their engineer approved (site Approval) and then press Ready.</p></div></div>' +
-                '<p class="iba-esn-card-sum">Loading…</p>' +
-                '<div class="settings-action-row"><button class="primary-btn" type="button" data-esn-open-list><i class="fa-solid fa-user-pen"></i> Open the list</button></div>';
-            const before = $('iba-shell-bg-settings') || $('iba-login-opening-settings');
-            const actions = sec.querySelector('.main-settings-actions');
-            if (before && before.parentElement) before.parentElement.insertBefore(card, before);
-            else if (actions && actions.parentElement) actions.parentElement.insertBefore(card, actions);
-            else sec.appendChild(card);
-            card.addEventListener('click', (e) => { if (e.target.closest('[data-esn-open-list]')) { e.preventDefault(); openSettings(); } });
-        }
-        const sum = card.querySelector('.iba-esn-card-sum');
-        const list = await loadPrinters();
-        const people = await approvers();
-        const byKey = {};
-        people.forEach((p) => { byKey[p.key] = p; });
-        const keys = Object.keys(list || {});
-        const bad = keys.filter((k) => { const p = byKey[k]; return !matches(list[k], p ? { Name: p.name, Mobile: p.mobile } : null); });
-        sum.innerHTML = !keys.length ? 'Nobody yet: only <b>' + esc(superName()) + '</b> prints ESN.'
-            : '<b>' + keys.length + '</b> ' + (keys.length === 1 ? 'person' : 'people') + ': ' + keys.map((k) => esc((byKey[k] && byKey[k].name) || list[k].name)).join(', ') +
-              (bad.length ? ' · <span class="iba-esn-card-bad">' + bad.length + ' with changed details (printing off)</span>' : '');
-    }
-    // paint the card whenever Settings opens
-    (function watchSettings() {
-        const sec = $('wd-settings');
-        if (!sec) { setTimeout(watchSettings, 1000); return; }
-        let was = false;
-        new MutationObserver(() => {
-            const open = !sec.classList.contains('hidden');
-            if (open && !was) paintSettingsCard();
-            was = open;
-        }).observe(sec, { attributes: true, attributeFilter: ['class'] });
-        if (!sec.classList.contains('hidden')) paintSettingsCard();
-    })();
-
     window.ibaEsnPrinters = openSettings;
     window.ibaEsnFlow = {
         VERSION, returnTo, allowedSync, allowedFresh, loadPrinters, meAllowed,
         openApproval, sendForApproval, printWindow, printForTask, ready, extra, sendBack, openSettings,
-        approvalBtnHtml, rowActionsHtml, choose, markPrinted, meAllowedSync, taskIds, openWin, approvers, isSuper, basketPages, printPages, placeName, stampWhen, addTimes, repaintRows, paintSettingsCard, briefActs, briefHandles, briefAct, stickerA, printStickers
+        approvalBtnHtml, rowActionsHtml, choose, markPrinted, meAllowedSync, taskIds, openWin, approvers, isSuper, basketPages, printPages, placeName, stampWhen, addTimes, repaintRows, briefActs, briefHandles, briefAct, stickerA, printStickers
     };
     console.info('%cIBA ESN flow ' + VERSION + ' loaded', 'color:#138A97;font-weight:700');
 })();
