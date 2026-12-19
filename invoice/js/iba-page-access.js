@@ -130,13 +130,12 @@
   function pageValue(pages, id, position) {
     if (Object.prototype.hasOwnProperty.call(pages, id)) return !!pages[id];
     if (id === 'hr-extension' || id === 'hr-contract') return !!pages['hr-new'];
-    if (id === 'office-overview') return null; // p611: not set yet = Office setup "Can view other offices" decides
     if (id === 'hr-deployment') return !!pages['hr-emp'] || !!window.ibaHr?.isApproverPosition(position);
     return false;
   }
   function can(id) {
     if (isSuper()) return true;
-    var r = myRule(); if (!r) return null;
+    var r = myRule(); if (!r) return id === 'office' || id === 'office-overview' ? false : null;
     return pageValue(r.p, id, user()?.Position);
   }
   function appOn(appId) {
@@ -380,7 +379,8 @@
           '<div class="iba-pa-pg' + (n ? '' : ' off') + '">' + a.pages.map(function (p) { return '<label><input type="checkbox" data-pa-pg="' + p.id + '"' + (e.p[p.id] ? ' checked' : '') + '>' + esc(p.name) + '</label>'; }).join('') + '</div>' +
           (a.fixed ? '<div class="iba-pa-fix">' + esc(a.fixed) + '</div>' : '') + '</div>';
       });
-      if (tab === 'office') h += '<div class="iba-pa-note">The AI Office + window shows only the forms ticked in the Main system.</div>';
+      if (tab === 'office') h += '<div class="iba-pa-note">Page access controls Office entry and Overview. Room assignments are managed in Office Setup.</div>' +
+        '<div class="settings-action-row"><button type="button" class="secondary-btn" data-pa-info-all>Manage IBA Information — All sites</button></div>';
       Tr.innerHTML = h;
     }
     function drawSide() {
@@ -403,6 +403,7 @@
     }
     W.w.addEventListener('click', function (ev) {
       var t = ev.target;
+      if (t.closest('[data-pa-info-all]')) { window.ibaInformationAccess?.openSettings(); return; }
       var b = t.closest('[data-pa-pos]'); if (b) { cur = { t: 'pos', k: b.getAttribute('data-pa-pos') }; all(); return; }
       b = t.closest('[data-pa-ppl]'); if (b) { cur = { t: 'ppl', k: b.getAttribute('data-pa-ppl') }; all(); return; }
       b = t.closest('[data-pa-tab]'); if (b) { tab = b.getAttribute('data-pa-tab'); drawTree(); return; }

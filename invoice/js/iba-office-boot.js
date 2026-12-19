@@ -2,25 +2,22 @@
    Tiny: every 2 s it checks if the signed-in user is the Super Admin and shows/hides the button.
    The office itself (js/iba-office.js + css/iba-office.css) is downloaded only on the first click,
    so nothing of the office runs for anyone else. Open from the console: window.ibaOfficeOpen()
-   18.0.0 patch 172 (martin): the Super Admin can also turn the office on for chosen people / positions in
-   Skill access ("IBA Office" row, system_settings/skill_access/iba_office, same window as the skills).
+   The Super Admin can also turn the office on for selected people or positions in Page access.
    Those people get a GUEST office: their own tasks only (Active Task + Active Job, already loaded),
    the buttons they already have, search and chat. No bots, no setup, no extra Firebase reads. */
 (function () {
     'use strict';
     var V = '18.0.0-p574', hudV = '18.0.0-p605', layoutV = V + '-office-copy', realV = '18.0.0-p598-office-copy', loading = null;
-    window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([{ id: 'iba_office', name: 'IBA Office (guest)', group: 'Office',
-        desc: 'Who sees the Office menu. They get their own desk only: their tasks and transfers, the buttons they already have, INV / SRV in the side panel. No bots.', built: 'Only the Super Admin' },
+    window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([
         // p176: who may type "PO report N" / "Vendor report X" in the office (no rule = CEO, COO, Managing Director, Finance by Position)
         { id: 'office_report', name: 'Office: PO / Vendor report', group: 'Office',
         desc: 'PO and vendor reports inside the office (A4, history, totals). Each report reads only the POs asked for. Also shows the Reports button in the office dock.', built: 'Super Admin, CEO, COO, Managing Director, Finance' }]);
     function isSuper() {
         try { if (window.ibaTestAs) return false; return typeof imIsCurrentUserSuperAdmin === 'function' && !!imIsCurrentUserSuperAdmin(); } catch (_) { return false; }
     }
-    // p172: Super Admin = full office; a person ticked in Skill access "IBA Office" = guest office
+    // Super Admin gets the full office; Page access grants the guest office.
     function isGuest() {
-        // p524 (martin): HR staff (Skill access "HR schedule") get the guest office too: they land in it on sign-in
-        try { if (isSuper()) return false; var P = window.ibaPageAccess, pc = P && P.can ? P.can('office') : null; if (pc !== null) return pc; var a = window.ibaSkillAccess; return !!(a && a.decide && (a.decide('iba_office') === true)); } catch (_) { return false; }
+        try { return !isSuper() && window.ibaPageAccess?.can?.('office') === true; } catch (_) { return false; }
     }
     // p488 (martin): phone / tablet = no AI Office for anyone except the Super Admin, even people ticked in Skill access.
     // Desktop keeps the guest office for the people he allowed.
@@ -47,7 +44,7 @@
             .then(function () {
                 if (window.ibaOffice?.ready) return;
                 return script('js/iba-office-layout.js?t=' + Date.now()).catch(function () { window.IBA_OFFICE_LAYOUT ||= null; })
-                    .then(function () { return script('js/iba-office.js?v=18.0.0-p613-office-copy'); });
+                    .then(function () { return script('js/iba-office.js?v=18.0.0-p614-office-copy'); });
             })
             .then(function () { if (!window.ibaOfficePrint) return script('js/iba-office-print.js?v=18.0.0-p607'); })
             .catch(function (e) { coreLoading = null; throw e; });
@@ -116,7 +113,7 @@
         'postprocessing/EffectComposer.js', 'postprocessing/RenderPass.js', 'postprocessing/GTAOPass.js', 'postprocessing/UnrealBloomPass.js', 'postprocessing/OutputPass.js'];
     function warmList() {
         var three = 'https://cdn.jsdelivr.net/npm/three@0.187.0/';
-        return ['js/iba-office.js?v=18.0.0-p613-office-copy', 'js/iba-office-print.js?v=18.0.0-p607', 'css/iba-office.css?v=' + V,
+        return ['js/iba-office.js?v=18.0.0-p614-office-copy', 'js/iba-office-print.js?v=18.0.0-p607', 'css/iba-office.css?v=' + V,
             three + 'build/three.module.js', 'js/iba-office-hud.js?v=' + hudV, 'js/iba-office-3d.js?v=' + V, 'js/iba-office-real.js?v=' + realV,
             'js/iba-office-arcade.js?v=' + V, 'js/iba-office-basement.js?v=' + V, 'js/iba-office-homebuild.js?v=' + layoutV,
             'js/iba-office-info.js?v=18.0.0-p599'].concat(JSM_ADDONS.map(function (p) { return three + 'examples/jsm/' + p; }));

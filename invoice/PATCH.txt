@@ -1,3 +1,8 @@
+18.0.0 patch 614 - 19-Dec-2026
+1. Settings > Page access > AI Office controls Office entry and whole-office Overview for each position or person. Office Setup handles room assignments. Reapply access in Page access for users who relied on the previous Skill Access or room checkbox.
+2. Manage IBA Information All Sites access from the same AI Office settings tab. Microsoft verification and existing permissions are retained.
+Files: index.html, js/iba-page-access.js, js/iba-1800-skillaccess.js, js/iba-office-boot.js, js/iba-office.js, PATCH.txt.
+
 18.0.0 patch 613 - 19-Dec-2026
 1. Find packing slip in Invoice Entry, New Invoice, Batch Entry and AI Office New Entry. Select a slip for the current PO to fill the invoice number, sum its Extended Cost lines, and use the CSV supplier name and ID. Enter the invoice date separately.
 Files: index.html, app.js, js/iba-invoice-packing-slip.js, js/app-batch-entry-ui.js, js/app-invoice-entry-search.js, js/iba-1705-newinv.js, js/iba-office-boot.js, js/iba-office.js, PATCH.txt.
