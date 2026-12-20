@@ -1,3 +1,6 @@
+18.0.0 patch 623 - 20-Dec-2026
+1. Direct Approval deletion now retries against the saved record when the Firebase transaction starts with an empty local cache. The Super Admin and status checks still apply.
+
 18.0.0 patch 622 - 20-Dec-2026
 1. Super Admin can permanently delete completed Direct entries from Job Records. The linked PDF and issued ESN number remain.
 2. DN accepts signed receipts from For SRV and SRV Done. Draft rows can be removed and batches can be cancelled before publishing.

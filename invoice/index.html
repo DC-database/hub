@@ -3904,11 +3904,9 @@ html.iba-preview-shell #wd-activetask.hidden { display:block !important; }
 <script src="js/iba-entry-po-mirror.js?v=18.0.0"></script>
 <script>
       window.IBA_SYSTEM_VERSION = '18.0.0';
- window.IBA_PATCH = '622'; window.IBA_PATCH_DATE = '20-Dec-2026'; // bump on every upload (Settings > System Version)
-      window.IBA_CURRENT_PATCH_NOTES = { patch: '622', text: [
-          'Super Admin can permanently delete completed Direct entries from Job Records after confirmation.',
-          'Add signed receipts to DN Waiting from For SRV or SRV Done. You can remove draft rows or cancel a batch before publishing.',
-          'The DN helper fixes fingerprint checks and PDF replacement in the Windows background worker.'
+ window.IBA_PATCH = '623'; window.IBA_PATCH_DATE = '20-Dec-2026'; // bump on every upload (Settings > System Version)
+      window.IBA_CURRENT_PATCH_NOTES = { patch: '623', text: [
+          'Direct Approval deletion now lets Firebase retry when the local transaction cache is empty. The app still checks that the record is eligible and has not changed before deleting it.'
       ].join('\n\n') };
       window.IBA_VERSION_CHECK_URL = './version.json';
     </script>
@@ -3993,7 +3991,7 @@ html.iba-preview-shell #wd-activetask.hidden { display:block !important; }
 <script src="js/iba-1705-msmenu.js?v=18.0.0"></script>
 <script src="js/iba-1705-trfix.js?v=18.0.0-p182"></script>
 <script src="js/iba-1705-place.js?v=18.0.0"></script>
-<script src="js/iba-direct.js?v=18.0.0-direct-completed-delete"></script>
+<script src="js/iba-direct.js?v=18.0.0-direct-delete-retry"></script>
 <script src="js/iba-hr.js?v=18.0.0-hr-pipeline-history-layout"></script>
 <script src="js/iba-hr-emp.js?v=18.0.0-p605"></script>
 <script src="js/iba-pw-eye.js?v=18.0.0-p528"></script>

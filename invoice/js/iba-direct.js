@@ -335,6 +335,9 @@ async function remove(entry) {
   const cur = (await ref.once('value')).val();
   if (!canDeleteDirect(cur)) throw new Error('Only unsigned pending or completed Direct entries can be deleted.');
   const result = await ref.transaction(current => {
+    // An uncached Firebase transaction can start with null. Submit it so the
+    // server can retry the callback with the actual record before deleting.
+    if (current === null) return null;
     if (!canDeleteDirect(current) || current.status !== cur.status || current.doneAt !== cur.doneAt) return;
     return null;
   }, undefined, false);
@@ -1067,7 +1070,11 @@ document.addEventListener('click', async (e) => {
         REC.list = REC.list.filter(entry => entry.key !== it.key);
         paintRecRows();
         toast('Direct entry deleted.');
-      } catch (error) { toast(error.message); rb.disabled = false; }
+      } catch (error) {
+        console.warn('[Direct Approval] Delete did not complete:', error?.code || '', error?.message || error);
+        toast(error?.message || 'Could not delete the Direct entry.');
+        rb.disabled = false;
+      }
     }
     return;
   }
