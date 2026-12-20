@@ -114,7 +114,19 @@ function isHrTestEmployee(code) { return HR_TEST_EMPLOYEES.has(employeeCode(code
 function ownsHrTest(request) {
   return !!(request?.test && isSuper() && myName() && norm(request.createdBy) === norm(myName()));
 }
-function canMaintainHrRequest(request) { return ownsHrTest(request) || (!request?.test && isHrStaff()); }
+function canMaintainHrRequest(request) { return !!request && !request.removed && (ownsHrTest(request) || (!request.test && isHrStaff())); }
+function canScheduleRelease(request) {
+  const u = user();
+  return ownsHrTest(request) || (!request?.test && !isSuper() && !!u?.key &&
+    norm(u.Name) === 'mufahim asraf' && String(u.Mobile || '').replace(/\D/g, '').replace(/^(?:00)?974(?=\d{8}$)/, '') === '50992102' &&
+    norm(u.Position) === 'hr' && norm(u.Role) === 'admin');
+}
+function awaitingRelease(x) { return x?.status === 'Active' && x.requireScheduleRelease === true && !x.scheduleRelease; }
+function scheduledDeployment(x) { return x?.status === 'Active' && !awaitingRelease(x) && !x.cancelled && !x.deleted && !x.removed; }
+function employeeScheduleVisible(x) {
+  return !x.removed && !x.deleted && !x.cancelled && !x.returnedForDates && x.status !== 'Rejected' &&
+    (scheduledDeployment(x) || (!x.requireScheduleRelease && WAITING.includes(x.status)));
+}
 function canSignHrRequest(request) {
   return (request?.test ? ownsHrTest(request) : !isSuper()) && namedForMe(request?.attention);
 }
@@ -185,7 +197,7 @@ async function syncMe(key, x, { strict = false } = {}) {
     const up = {};
     Object.keys(x.employees || {}).forEach((k) => {
       const code = String((x.employees[k] || {}).code || '').trim(); if (!code) return;
-    up[ME + '/' + empKey(code) + '/jobs/' + key] = x.status === 'Rejected' || x.deleted || x.cancelled ? null : meJob(x, k);
+      up[ME + '/' + empKey(code) + '/jobs/' + key] = employeeScheduleVisible(x) ? meJob(x, k) : null;
     });
     if (Object.keys(up).length) await hdb().ref().update(up);
   } catch (err) { if (strict) throw err; console.warn('[hr] employee copy', err); }
@@ -216,7 +228,7 @@ async function republishEmployeeSchedule(code) {
     if (!request || request.test || request.extension) return;
     const employee = Object.keys(request.employees || {}).find((k) => norm(request.employees[k]?.code) === norm(employeeCode));
     if (!employee) return;
-    const job = request.deleted || request.cancelled || request.status === 'Rejected' ? null : meJob(request, employee);
+    const job = employeeScheduleVisible(request) ? meJob(request, employee) : null;
     updates[ME + '/' + empKey(employeeCode) + '/jobs/' + child.key] = job;
     if (job) count++;
   });
@@ -226,7 +238,7 @@ async function republishEmployeeSchedule(code) {
 async function changeDates(key, k, o) {
   const ref = hdb().ref(ROOT + '/' + key), cur = (await ref.once('value')).val();
   if (!cur || !cur.employees || !cur.employees[k]) throw new Error('This request changed. Please reload.');
-  if (!canMaintainHrRequest(cur) || cur.cancelled) throw new Error('Only HR can change dates on an open request.');
+  if (!canMaintainHrRequest(cur) || !scheduledDeployment(cur)) throw new Error('Only HR can change dates on a released deployment.');
   const e = cur.employees[k], a0 = e.startDay || cur.startDay, b0 = e.endDay || cur.endDay;
   const a = o.startDay || a0, b = o.endDay || b0, why = String(o.reason || '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(a) || !/^\d{4}-\d{2}-\d{2}$/.test(b) || b < a) throw new Error('Check the dates: the last day cannot be before the start.');
@@ -250,19 +262,26 @@ async function changeDates(key, k, o) {
 }
 // what HR has to act on: paper signatures to tick, rejected requests
 // (every waiting step counts: HR may have to tick a signed paper form)
-function hrTodo(list) { return (list || []).filter((x) => WAITING.includes(x.status) || (x.status === 'Rejected' && x.queueKey)); }
+function hrTodo(list) {
+  return (list || []).filter(x => !x.deleted && requestStage(x) === 'pending' && ownPendingAction(x) &&
+    !(stepOf(x) && canSignHrRequest(x)));
+}
 
-function stepOf(x) { return STEPS.find((s) => s.st === x.status) || null; }
+function stepOf(x) { return !x || x.returnedForDates || x.removed || x.deleted || x.cancelled ? null : STEPS.find((s) => s.st === x.status) || null; }
 function nextStep(x, after) {
   const i = after ? STEPS.findIndex((s) => s.k === after) + 1 : 0;
-  for (let j = i; j < STEPS.length; j++) { if (!(STEPS[j].k === 'md' && x.mdWaiver) && String((x.signers || {})[STEPS[j].k] || '').trim()) return STEPS[j]; }
+  for (let j = i; j < STEPS.length; j++) {
+    const step = STEPS[j];
+    if ((step.k === 'md' && x.mdWaiver) || (step.k === 'hrm' && x.requireScheduleRelease)) continue;
+    if (String((x.signers || {})[step.k] || '').trim()) return step;
+  }
   return null;
 }
 async function cancelDeployment(key, reason) {
   const db = hdb(), path = ROOT + '/' + key;
   const request = (await db.ref(path).once('value')).val();
-  if (!request || !canMaintainHrRequest(request) || request.status !== 'Active' ||
-      request.extension || request.cancelled || request.deleted || request.endDay < ymd(new Date())) {
+  if (!scheduledDeployment(request) || !canMaintainHrRequest(request) ||
+      request.extension || request.endDay < hrDay()) {
     throw new Error('Only an open, approved transfer or contractual deployment can be cancelled.');
   }
   const note = reason.trim();
@@ -280,7 +299,7 @@ async function cancelDeployment(key, reason) {
 }
 async function moveDeployment(key, start, reason) {
   const ref = hdb().ref(ROOT + '/' + key);
-  const today = ymd(new Date()), note = reason.trim();
+  const today = hrDay(), note = reason.trim();
   const parsed = new Date(start + 'T00:00:00Z');
   if (!/^20\d{2}-\d{2}-\d{2}$/.test(start) || !Number.isFinite(+parsed) ||
       parsed.toISOString().slice(0, 10) !== start || start < today || !note) {
@@ -289,7 +308,7 @@ async function moveDeployment(key, start, reason) {
   await ref.once('value');
   const at = Date.now(), by = myName(), changeKey = ref.child('changes').push().key;
   const result = await ref.transaction(request => {
-    if (!request || !canMaintainHrRequest(request) || request.status !== 'Active' ||
+    if (!scheduledDeployment(request) || !canMaintainHrRequest(request) ||
         request.extension || request.cancelled || request.deleted || request.startDay < today ||
         Object.values(request.employees || {}).some(employee => employee.ended)) return;
     const offset = daysBetween(request.startDay, start);
@@ -314,6 +333,9 @@ async function moveDeployment(key, start, reason) {
   await syncMe(key, result.snapshot.val(), { strict: true });
 }
 function statusLine(x) {
+  if (x.removed) return 'Removed';
+  if (x.returnedForDates) return 'Returned for changes';
+  if (awaitingRelease(x)) return 'Ready for HR to schedule';
   if (x.cancelled) return 'Cancelled';
   const s = stepOf(x);
   if (s) return s.st + ' · with ' + (x.attention || s.label);
@@ -589,6 +611,7 @@ async function create(e, test) {
     rec.signers = { coo: me };
     rec.test = true;
   }
+  rec.requireScheduleRelease = true;
   rec.days = check(rec);
   if (!test) checkLiveWages(rec);
   const first = nextStep(rec);
@@ -604,7 +627,7 @@ async function create(e, test) {
   return Object.assign({ key: ref.key }, rec);
 }
 function canExtendRequest(parent) {
-  return !!(parent && !parent.cancelled && !parent.extension && parent.status === 'Active' &&
+  return !!(scheduledDeployment(parent) && !parent.extension &&
     (parent.test ? ownsHrTest(parent) : !isSuper() && canUseHrForm('extension')));
 }
 function extensionRecord(parentKey, parent, selected, endDay, reason, fields) {
@@ -635,6 +658,7 @@ async function createExtension(parentKey, selected, endDay, reason, fields) {
   if (!canUseHrForm('extension')) throw new Error('Manpower Extension access is required.');
   const db = hdb(), parent = (await db.ref(ROOT + '/' + parentKey).once('value')).val();
   const rec = extensionRecord(parentKey, parent, selected, endDay, reason, fields);
+  rec.requireScheduleRelease = true;
   rec.days = check(rec);
   if (!rec.test) checkLiveWages(rec);
   const first = nextStep(rec);
@@ -647,13 +671,13 @@ async function createExtension(parentKey, selected, endDay, reason, fields) {
   return rec;
 }
 async function applyExtension(key, entry) {
-  if (entry.status !== 'Active' || !entry.extension || entry.extensionAppliedAt) return;
+  if (!scheduledDeployment(entry) || !entry.extension || entry.extensionAppliedAt) return;
   const db = hdb(), ref = db.ref(ROOT + '/' + entry.extension.parent);
   const now = Date.now();
   const firstChange = 'extension-' + key + '-' + Object.keys(entry.employees)[0];
   const result = await ref.transaction((parent) => {
     if (parent === null) return null;
-    if (!parent || parent.cancelled || parent.status !== 'Active' || !!parent.test !== !!entry.test ||
+    if (!scheduledDeployment(parent) || !!parent.test !== !!entry.test ||
         (entry.test && (!ownsHrTest(entry) || !ownsHrTest(parent)))) return;
     if (parent.changes?.[firstChange]) return parent;
     for (const [k, date] of Object.entries(entry.extension.previous)) {
@@ -715,7 +739,10 @@ async function sign(entry, how, { waiveMd = false } = {}) {
   const sgn = how === 'screen' ? { by: me, at: Date.now(), how, esn } : { by: cur.attention || '', at: Date.now(), how, tickedBy: me };
   const r = await ref.transaction((x) => {
     if (x === null) return null; // p564: Firebase first runs a transaction with an empty local copy; answer null so it retries with the real record (was "It changed meanwhile")
-    if (!x || x.status !== step.st || (how === 'screen' && !canSignHrRequest(x)) ||
+    if (!x || stepOf(x)?.st !== step.st || (x.revision?.at || 0) !== (cur.revision?.at || 0) ||
+        (how === 'paper' && step.k === 'coo' && x.requireScheduleRelease) ||
+        (how === 'paper' && step.k === 'md' && x.requireScheduleRelease && !x.mdPrintOpenedAt) ||
+        (how === 'screen' && !canSignHrRequest(x)) ||
         (how === 'paper' && !canMaintainHrRequest(x)) || (waiveMd && !canWaiveMd(x))) return;
     x.signs = x.signs || {};
     x.signs[step.k] = sgn;
@@ -733,7 +760,7 @@ async function sign(entry, how, { waiveMd = false } = {}) {
   if (base) { try { await hdb().ref(ESN_ROOT + '/' + base).update({ esn, req: entry.key, reqNo: cur.reqNo || '', by: me, usedAt: ts() }); } catch (_) {} }
   bump();
   const saved = r.snapshot.val();
-  if (saved.extension) {
+  if (saved.extension && scheduledDeployment(saved)) {
     try { await applyExtension(entry.key, saved); } catch (error) { toast('Signed. Schedule update pending: ' + error.message); }
   } else syncMe(entry.key, saved);
   return Object.assign({ key: entry.key }, saved);
@@ -745,8 +772,8 @@ async function reject(entry, note) {
   const ref = hdb().ref(ROOT + '/' + entry.key);
   const r = await ref.transaction((x) => {
     if (x === null) return null; // p564: Firebase first runs a transaction with an empty local copy; answer null so it retries with the real record (was "It changed meanwhile")
-    if (!x || !WAITING.includes(x.status)) return;
-    if (!canSignHrRequest(x) && !canMaintainHrRequest(x)) return;
+    if (!stepOf(x) || x.status !== entry.status || (x.revision?.at || 0) !== (entry.revision?.at || 0)) return;
+    if (!canSignHrRequest(x)) return;
     x.decision = { by: me, at: Date.now(), note, step: x.status };
     x.status = 'Rejected'; x.attention = x.createdBy; x.queueKey = x.createdBy + '|Rejected'; x.updatedAt = Date.now();
     return x;
@@ -765,11 +792,80 @@ async function closeRejected(entry) {
   if (!result.committed || !result.snapshot.val()) throw new Error('Only the request owner can close a rejected request.');
   bump();
 }
+async function updateHrWorkflow(key, update, error) {
+  const ref = hdb().ref(ROOT + '/' + key);
+  await ref.once('value');
+  const result = await ref.transaction(x => x && !x.deleted && !x.removed ? update(x) : undefined);
+  if (!result.committed || !result.snapshot.val()) throw new Error(error);
+  bump();
+  return result.snapshot.val();
+}
+async function releaseHrSchedule(key) {
+  const x = await updateHrWorkflow(key, request => {
+    if (!awaitingRelease(request) || !canScheduleRelease(request) || request.cancelled) return;
+    return { ...request, scheduleRelease: { by: myName(), at: Date.now() } };
+  }, 'This request must be ready, and only the designated HR account can release it.');
+  if (x.extension) await applyExtension(key, x);
+  else await syncMe(key, x, { strict: true });
+  return x;
+}
+async function markMdPrint(key) {
+  return updateHrWorkflow(key, x => {
+    if (x.status !== 'For MD' || !canMaintainHrRequest(x) || norm(x.createdBy) !== norm(myName())) return;
+    return { ...x, mdPrintOpenedAt: Date.now() };
+  }, 'Only the submitting HR user can open the MD paper-signature step.');
+}
+async function returnHrDates(key, reason) {
+  reason = String(reason || '').trim();
+  if (!reason) throw new Error('Enter a reason for returning the request.');
+  await updateHrWorkflow(key, x => {
+    if (x.status !== 'For COO' || x.extension || x.returnedForDates || Object.keys(x.signs || {}).length || !canSignHrRequest(x)) return;
+    return { ...x, queueKey: '', returnedForDates: { reason, by: myName(), at: Date.now() } };
+  }, 'Only the assigned COO can return an unsigned transfer or contractual deployment.');
+}
+async function resubmitHrDates(key, start, end, reason) {
+  const dateValid = value => /^20\d{2}-\d{2}-\d{2}$/.test(value) && new Date(value + 'T00:00:00Z').toJSON()?.slice(0, 10) === value;
+  if (!dateValid(start) || !dateValid(end) || start > end) throw new Error('Choose valid start and completion dates.');
+  await updateHrWorkflow(key, x => {
+    if (!x.returnedForDates || !canMaintainHrRequest(x) || norm(x.createdBy) !== norm(myName())) return;
+    const employees = Object.fromEntries(Object.entries(x.employees || {}).map(([id, row]) =>
+      [id, { ...row, startDay: start, endDay: end, days: daysBetween(start, end) }]));
+    const revision = { start: x.startDay, end: x.endDay, newStart: start, newEnd: end, reason, by: myName(), at: Date.now(), returned: x.returnedForDates };
+    return { ...x, startDay: start, endDay: end, days: daysBetween(start, end), employees, revision,
+      changes: { ...(x.changes || {}), ['resubmitted-' + revision.at]: { ...revision, what: 'Dates changed and resubmitted' } },
+      returnedForDates: null, attention: x.signers.coo, queueKey: x.signers.coo + '|Waiting' };
+  }, 'Only the submitting HR user can resubmit a request returned by the COO.');
+}
+async function requestHrRemoval(key, reason) {
+  await updateHrWorkflow(key, x => {
+    if (!canMaintainHrRequest(x) || x.status !== 'Active' || !Object.keys(x.signs || {}).length || x.removalRequest?.status === 'Pending') return;
+    return { ...x, queueKey: 'HR|Removal', removalRequest: { status: 'Pending', reason, by: myName(), at: Date.now() } };
+  }, 'Only HR can request removal of a signed request.');
+}
+async function decideHrRemoval(key, approve) {
+  const x = await updateHrWorkflow(key, request => {
+    if (!isSuper() || request.removalRequest?.status !== 'Pending') return;
+    if (approve && request.extension && request.extensionAppliedAt) {
+      throw new Error('A previously applied extension must be corrected on its original request before removal.');
+    }
+    const decision = { by: myName(), at: Date.now() };
+    return { ...request, queueKey: '', removalRequest: { ...request.removalRequest, status: approve ? 'Approved' : 'Declined', decision },
+      ...(approve ? { removed: decision, queueKey: '' } : {}) };
+  }, 'Only Super Admin can decide a pending HR removal request.');
+  if (approve) await syncMe(key, x, { strict: true });
+}
 async function remove(entry) {
-  if (!myName() || !isSuper()) throw new Error('Only Super Admin can delete an HR request.');
+  if (!myName()) throw new Error('Sign in before deleting a request.');
   const ref = hdb().ref(ROOT + '/' + entry.key);
   const cur = (await ref.once('value')).val();
-  if (cur && !cur.test && (cur.signs && Object.keys(cur.signs).length)) throw new Error('Already signed. It can no longer be deleted.');
+  if (cur && !cur.test) {
+    await updateHrWorkflow(entry.key, x => {
+      if (!isHrStaff() || x.status !== 'For COO' || Object.keys(x.signs || {}).length || norm(x.createdBy) !== norm(myName())) return;
+      return { ...x, removed: { by: myName(), at: Date.now() }, queueKey: '' };
+    }, 'Only the submitting HR user can discard an unsigned request.');
+    return;
+  }
+  if (!ownsHrTest(cur)) throw new Error('Only the owner can delete a test request.');
   if (cur?.test) {
     const updates = { [ROOT + '/' + entry.key]: null };
     Object.values(cur.employees || {}).forEach((employee) => {
@@ -871,6 +967,19 @@ function printForm(x) {
 
 // ---------------------------------------------------------------- styles (office colours: dark grey glass, teal, orange; no side stripes)
 const CSS = `
+.iba-hr-next{padding:10px 12px;margin:8px 0;border:1px solid #51647a;border-radius:9px}
+.iba-hr-next p{margin:4px 0 8px}
+.iba-hr-stages{display:flex;flex-wrap:wrap;width:fit-content;max-width:100%;gap:4px;margin:10px 0 16px;padding:4px;border:1px solid #ffffff24;border-radius:10px;background:#0a132466}
+.iba-hr-stages button{display:inline-flex;align-items:center;gap:8px;min-height:34px;padding:5px 12px;font-size:13px;font-weight:600;white-space:nowrap;--stage-bg:transparent;--stage-text:#c5d0df;--stage-border:transparent}
+.iba-hr-stages button:hover{--stage-bg:#ffffff0d;--stage-text:#f4f7fc}
+.iba-hr-stages button[aria-pressed="true"]{--stage-bg:#ffffff16;--stage-text:#f4f7fc;--stage-border:#ffffff35}
+.iba-hr-stages button:focus-visible{outline:2px solid #a2d6e1!important;outline-offset:2px}
+.iba-hr-stage-count{color:#aab9cc;font-size:12px;font-variant-numeric:tabular-nums}
+.iba-hr-stage-action{min-width:18px;padding:1px 4px;border-radius:12px;background:#f2c578;color:#1b2331;-webkit-text-fill-color:#1b2331;text-align:center;font-size:11px;line-height:16px}
+.iba-hr-progress{width:100%;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;height:8px;margin:7px 0 4px;--fill-color:#b6c2cf}
+.iba-hr-progress.scheduled{--fill-color:#efbd77}.iba-hr-progress.ongoing{--fill-color:#76d1a0}.iba-hr-progress.cancelled{--fill-color:#e78080}
+.iba-hr-progress span{border-radius:2px;background:linear-gradient(to right,var(--fill-color) var(--fill),#43546a var(--fill))}
+.iba-hr-queue{padding:8px;margin:0 0 10px;border:1px solid #506177;border-radius:8px}.iba-hr-queue h3{margin:0 0 8px}.iba-hr-queue summary{cursor:pointer;padding:5px}
 #iba-hr-dim{--iba-mg-shadow:none;position:fixed;inset:0;z-index:2147481500;background:none;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
 #iba-hr-dim[hidden]{display:none}
 #iba-hr-print-preview{width:min(1180px,calc(100vw - 32px));height:min(850px,calc(100vh - 32px));border:1px solid #41556b;border-radius:12px;background:#172130;color:#edf5ff;padding:0;overflow:hidden}
@@ -1018,8 +1127,27 @@ body.iba-shell-on #workdesk-view #iba-hr-home .iba-hr-win :is(h2,h3,h4){color:#E
 .iba-hr-win.wide{width:min(1180px,100%);height:min(720px,calc(100vh - 40px));display:flex;flex-direction:column;overflow:hidden}
 @media (min-width:769px){body.iba-office-on .iba-hr-win.wide{width:90vw;height:90vh;max-width:90vw;max-height:90vh}} /* p542/p544 (martin): in the AI Office requests + schedule use 90% of the screen; main system keeps its size */
 .iba-hr-win.wide>.iba-hr-two{flex:1;min-height:0;align-items:stretch;margin-top:14px}
+.iba-hr-win.wide>.iba-hr-two[data-reqview]{margin-top:0}
 .iba-hr-win.wide .iba-hr-list{overflow:auto;padding-right:4px;scrollbar-width:thin}
 .iba-hr-win.wide .iba-hr-side{overflow:auto;position:static}
+.iba-hr-request-list{display:flex;flex:1;flex-direction:column;min-width:0;min-height:0}
+.iba-hr-request-list>nav,.iba-hr-request-list>.iba-hr-request-nav,.iba-hr-request-list>.iba-hr-hd{flex:none}
+.iba-hr-request-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
+.iba-hr-request-row>.iba-hr-row{min-width:0}
+.iba-hr-request-row>.iba-hr-btn{white-space:nowrap}
+.iba-hr-win.wide .iba-hr-request-preview{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.iba-hr-request-preview>[data-side]{min-height:0;overflow:auto;scrollbar-width:thin}
+.iba-hr-approval-summary{display:flex;flex:none;flex-wrap:wrap;gap:4px 18px;margin:0 0 10px;padding:0 0 8px;border-bottom:1px solid #ffffff20;color:#ced8e6;font-size:12px;overflow-wrap:anywhere}
+.iba-hr-approval-summary[hidden]{display:none}
+@media (max-width:900px){
+  .iba-hr-win.wide>.iba-hr-two[data-reqview]{overflow:auto}
+  .iba-hr-win.wide [data-reqview]>*,.iba-hr-win.wide [data-reqview] .iba-hr-list{flex:none;width:100%;overflow:visible}
+  .iba-hr-request-preview>[data-side]{overflow:visible}
+}
+@container hr-preview (max-width:620px){
+  #iba-hr-home .iba-hr-win.wide :is(.iba-hr-request-list,.iba-hr-request-preview){flex:none;width:100%}
+  .iba-hr-request-preview>[data-side]{overflow:visible}
+}
 .iba-hr-tabs{margin-left:14px}
 .iba-hr-sch{flex:1;min-height:0;overflow:auto;margin-top:14px;display:flex;flex-direction:column}
 .iba-hr-sch[hidden],.iba-hr-two[hidden]{display:none!important}
@@ -1115,8 +1243,12 @@ html body #iba-hr-dim .iba-hr-request-nav button[aria-pressed=true]{font-weight:
 #iba-hr-dim .iba-hr-request-status{display:flex;align-items:center;gap:8px;color:#d4dbe5;font-size:13px;margin-bottom:6px}
 #iba-hr-dim .iba-hr-request-status select{width:auto;min-height:32px;font:inherit;padding:3px 24px 3px 8px;border:1px solid rgba(220,225,235,.3);border-radius:5px;color-scheme:dark}
 #iba-hr-dim .iba-hr-request-nav button:focus-visible{outline:2px solid #75dfd3;outline-offset:3px}
-#iba-hr-dim .iba-hr-history-picker{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-#iba-hr-dim .iba-hr-history-picker label{margin:0}
+#iba-hr-dim .iba-hr-history-picker{display:flex;align-items:flex-end;gap:8px 12px;flex-wrap:wrap;margin:0 0 12px;padding:11px 12px;border:1px solid #ffffff24;border-radius:10px;background:#10192b80}
+#iba-hr-dim .iba-hr-history-picker label{display:grid;gap:4px;flex:1 1 115px;min-width:0;margin:0;color:#d1dbea;font-size:12px;font-weight:600}
+#iba-hr-dim .iba-hr-history-picker label:first-child{flex-basis:155px}
+#iba-hr-dim .iba-hr-history-picker :is(input,select,button){box-sizing:border-box;height:34px;min-height:34px;margin:0!important;padding:0 9px!important;border-radius:6px!important;font-size:13px}
+#iba-hr-dim .iba-hr-history-picker :is(input,select){width:100%;color-scheme:dark}
+#iba-hr-dim .iba-hr-history-message{margin:0;padding:8px 2px;color:#c4cfdf;font-size:13px}
 .iba-hr-chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
 .iba-hr-chip{display:inline-flex;align-items:center;gap:6px;background:rgba(63,184,200,.14);border-radius:999px;padding:4px 5px 4px 12px;font-size:13px;color:#E9EEF1;-webkit-text-fill-color:#E9EEF1}
 .iba-hr-chip small{color:#9AA7B0;-webkit-text-fill-color:#9AA7B0}
@@ -1378,7 +1510,7 @@ async function openExtension(parent) {
     const list = await loadAll();
     if (!picker.isConnected) return;
     if (!list) { target.textContent = 'Could not load active transfers.'; return; }
-    const candidates = list.filter(x => !x.cancelled && x.status === 'Active' && !x.test && !x.extension && extensionEmployees(x).length)
+    const candidates = list.filter(x => scheduledDeployment(x) && !x.test && !x.extension && extensionEmployees(x).length)
       .sort((a,b) => String(a.endDay).localeCompare(String(b.endDay)));
     target.innerHTML = candidates.length ? candidates.map(x => `<div class="iba-hr-ft"><button type="button" class="iba-hr-btn" data-pick-extension="${esc(x.key)}">${esc(x.reqNo)} · ${esc(x.toSite?.code || '')} ${esc(x.toSite?.name || '')} · ends ${esc(day(x.endDay))}</button></div>`).join('') : 'No active transfers are available to extend.';
     target.onclick = (event) => {
@@ -1749,56 +1881,106 @@ const ui = { wait: [], mine: [], all: [], sel: null, loading: false, filter: 'pe
 const requestTypes = [['transfer', 'Transfers'], ['extension', 'Extensions'], ['contract', 'Contractual']];
 function requestType(x) { return x.extension ? 'extension' : x.contractual ? 'contract' : 'transfer'; }
 function completedRequest(x) {
-  return !!(x.cancelled || (x.status === 'Rejected' && !x.queueKey) ||
-    (x.status === 'Active' && x.endDay < ymd(new Date())));
+  return ['completed', 'cancelled', 'removed', 'rejected'].includes(requestStage(x));
+}
+function hrDay() { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Qatar', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
+function requestStage(x, today = hrDay()) {
+  if (x.removed) return 'removed';
+  if (x.cancelled) return 'cancelled';
+  if (x.status === 'Rejected') return x.queueKey ? 'pending' : 'rejected';
+  if (!scheduledDeployment(x)) return 'pending';
+  if (x.endDay < today) return 'completed';
+  return x.startDay > today ? 'scheduled' : 'ongoing';
+}
+const stageLabel = { pending: 'Pending approval', scheduled: 'Scheduled', ongoing: 'Ongoing', completed: 'Completed', cancelled: 'Cancelled', rejected: 'Rejected', removed: 'Removed' };
+function requestStatusText(x) {
+  if (x.returnedForDates) return 'Returned for changes';
+  if (awaitingRelease(x)) return 'Ready for HR to schedule';
+  const stage = requestStage(x);
+  if (stage === 'pending' && WAITING.includes(x.status)) return x.status;
+  return stage === 'ongoing' && x.endDay === hrDay() ? 'Expiring today' : stageLabel[stage];
+}
+function ownPendingAction(x) {
+  if (x.removed || x.cancelled) return false;
+  if (canSignHrRequest(x) && !!stepOf(x)) return true;
+  if (awaitingRelease(x)) return canScheduleRelease(x);
+  return canMaintainHrRequest(x) && norm(x.createdBy) === norm(myName()) &&
+    (x.returnedForDates || x.status === 'For MD' || x.status === 'Rejected');
 }
 // p612 (martin): Pending and Active are separate views (no "Active & pending"); HR works on Pending, opens Active when needed.
 function requestListRows(filter = ui.filter) {
   const source = filter === 'history' ? ui.history : [...ui.all, ...ui.mine, ...ui.wait];
   return [...new Map((source || []).filter(x => !x.deleted && (!x.test || ownsHrTest(x)) &&
-    completedRequest(x) === (filter === 'history') &&
-    (filter !== 'active' || x.status === 'Active') &&
-    (filter !== 'pending' || WAITING.includes(x.status) || (x.status === 'Rejected' && x.queueKey)) &&
+    (filter === 'removal' ? x.removalRequest?.status === 'Pending' :
+      filter === 'history' ? completedRequest(x) && (!ui.historyOutcome || requestStage(x) === ui.historyOutcome) : requestStage(x) === filter) &&
     (ui.requestType === requestType(x))).map(x => [x.key, x])).values()]
-    .sort((a, b) => Number(ui.wait.some(x => x.key === b.key)) - Number(ui.wait.some(x => x.key === a.key)) ||
+    .sort((a, b) => filter === 'ongoing' ? String(a.endDay).localeCompare(String(b.endDay)) :
+      filter === 'scheduled' ? String(a.startDay).localeCompare(String(b.startDay)) :
+      Number(ownPendingAction(b)) - Number(ownPendingAction(a)) ||
       (b.createdAt || 0) - (a.createdAt || 0));
 }
 function tag(x) {
-  if (x.cancelled) return '<span class="iba-hr-pill r">Cancelled</span>';
-  if (x.test) return `<span class="iba-hr-pill r">TEST · ${esc(x.status || '')}</span>`;
-  if (WAITING.includes(x.status)) return `<span class="iba-hr-pill o">${esc(x.status)}</span>`;
-  if (x.status === 'Active') return '<span class="iba-hr-pill">Active</span>';
-  if (x.status === 'Rejected') return '<span class="iba-hr-pill r">Rejected</span>';
-  return `<span class="iba-hr-pill g">${esc(x.status || '')}</span>`;
+  const stage = requestStage(x), tone = ['cancelled', 'rejected', 'removed'].includes(stage) ? 'r' : ['scheduled', 'pending'].includes(stage) ? 'o' : 'g';
+  return `<span class="iba-hr-pill ${tone}">${x.test ? 'TEST · ' : ''}${esc(requestStatusText(x))}</span>`;
 }
 function rowHtml(x, selected) {
   const n = empList(x).length;
-  return `<button type="button" class="iba-hr-row" style="background:transparent!important;color:#e9eef1!important;-webkit-text-fill-color:#e9eef1!important" aria-current="${selected}" data-open="${esc(x.key)}"><b>${esc(x.reqNo || '—')}</b>
+  const mdPaper = x.requireScheduleRelease && stepOf(x)?.k === 'md' &&
+    canMaintainHrRequest(x) && norm(x.createdBy) === norm(myName());
+  const firstPrint = mdPaper && !x.mdPrintOpenedAt;
+  const printLabel = firstPrint ? 'Print for MD' : mdPaper ? 'Reprint' : 'Print';
+  return `<div class="iba-hr-request-row"><button type="button" class="iba-hr-row" style="background:transparent!important;color:#e9eef1!important;-webkit-text-fill-color:#e9eef1!important" aria-current="${selected}" data-open="${esc(x.key)}"><b>${esc(x.reqNo || '—')}</b>
     <span class="c">${esc((x.toSite && (x.toSite.code + ' · ' + x.toSite.name)) || '—')}<br><span class="m">${n} employee${n === 1 ? '' : 's'} · ${esc(day(x.startDay))} to ${esc(day(x.endDay))}</span></span>
-    <span class="request-state">${x.test ? 'Test · ' : ''}${esc(x.cancelled ? 'Cancelled' : completedRequest(x) && x.status === 'Active' ? 'Completed' : x.status || '')}</span></button>`;
+    <span class="request-state">${x.test ? 'Test · ' : ''}${esc(requestStatusText(x))}</span></button>
+    <button type="button" class="iba-hr-btn ${firstPrint ? 'ok' : 't'}" ${firstPrint ? 'data-md-print' : 'data-print'}="${esc(x.key)}" aria-label="${esc(printLabel + ' ' + (x.reqNo || 'request'))}">${printLabel}</button></div>`;
+}
+function lifecycleHtml(x) {
+  const stage = requestStage(x), today = hrDay();
+  if (!['scheduled', 'ongoing', 'completed', 'cancelled'].includes(stage)) return '';
+  const duration = daysBetween(x.startDay, x.endDay) + 1;
+  const cutoff = stage === 'cancelled' && x.cancelled?.at ? new Date(x.cancelled.at).toLocaleDateString('sv-SE', { timeZone: 'Asia/Qatar' }) : today;
+  const percent = stage === 'completed' ? 100 : stage === 'scheduled' || !Number.isFinite(duration) || duration <= 0 ? 0 :
+    Math.floor(100 * Math.min(duration, Math.max(0, daysBetween(x.startDay, cutoff))) / duration);
+  const remaining = daysBetween(today, x.startDay);
+  const label = stage === 'scheduled' ? 'Starts in ' + remaining + (remaining === 1 ? ' day' : ' days') :
+    stage === 'ongoing' ? percent + '% of scheduled time elapsed' : stageLabel[stage];
+  return `<div class="iba-hr-next"><b>${esc(label)}</b><div class="iba-hr-progress ${stage}" role="progressbar" aria-label="Scheduled time elapsed" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}">
+    ${Array.from({length:10}, (_, i) => `<span style="--fill:${Math.max(0, Math.min(100, (percent-i*10)*10))}%"></span>`).join('')}</div>
+    <small>${stage === 'scheduled' ? 'Commences ' + esc(day(x.startDay)) : stage === 'ongoing' ? esc(x.endDay === today ? 'Expiring today' : 'Ends ' + day(x.endDay)) : ''}</small></div>`;
 }
 function sideHtml() {
   const rows = requestListRows();
-  const x = rows.find(y => y.key === ui.sel) || rows[0];
+  const x = rows.find(y => y.key === ui.sel) || (ui.filter === 'pending' ? rows.find(ownPendingAction) : rows[0]);
   if (!x && ui.filter === 'history') return '<div class="iba-hr-empty">Choose a month to see completed and closed requests.</div>';
   if (!x) return '<div class="iba-hr-empty">Select a request to view its details.</div>';
   ui.sel = x.key;
   const st = stepOf(x), signs = x.signs || {};
-  const idx = st ? STEPS.indexOf(st) : (x.status === 'Active' ? STEPS.length : -1);
+  const idx = st ? STEPS.indexOf(st) : -1;
   const forMe = st && canSignHrRequest(x) && ui.wait.some(y => y.key === x.key);
   const maintain = canMaintainHrRequest(x);
   const hr = maintain && norm(x.createdBy) === norm(myName());
   const emps = empList(x);
   // p559: HR changes dates / ends a job early once the transfer is Active
-  const canChg = maintain && x.status === 'Active' && !x.extension && !x.cancelled;
+  const canChg = maintain && scheduledDeployment(x) && !x.extension;
+  const mdPaper = hr && st?.k === 'md' && x.requireScheduleRelease;
+  const canRelease = awaitingRelease(x) && canScheduleRelease(x);
+  const nextAction = mdPaper ? `<div class="iba-hr-next"><b>${x.mdPrintOpenedAt ? 'Next step · Verify signed paper' : 'Next step · Print the form for the Managing Director'}</b>
+    <p>${x.mdPrintOpenedAt ? 'Wait for the signed form before recording the signature.' : 'Use Print form for MD in the request list and send it for signature.'}</p>
+    ${x.mdPrintOpenedAt ? `<button type="button" class="iba-hr-btn ok" data-paper="${esc(x.key)}">Record MD paper signature</button>` : ''}</div>`
+    : awaitingRelease(x) ? `<div class="iba-hr-next"><b>Next step · Confirm deployment</b><p>${canRelease ? 'Confirm the approved dates to release this deployment to the schedule.' : 'Waiting for Mufahim Asraf to confirm the deployment.'}</p>
+      ${canRelease ? `<button type="button" class="iba-hr-btn ok" data-release-schedule="${esc(x.key)}">Proceed to schedule</button>` : ''}</div>`
+    : x.returnedForDates ? `<div class="iba-hr-next"><b>Returned for changes</b><p>${esc(x.returnedForDates.reason)}</p>
+      ${hr ? `<button type="button" class="iba-hr-btn ok" data-resubmit-dates="${esc(x.key)}">Update dates and resubmit</button>` : ''}</div>` : lifecycleHtml(x);
   const canPreviewTest = isSuper() && x.test && !x.cancelled && x.status !== 'Rejected' && norm(x.createdBy) === norm(myName());
   const ce = canChg && ui.chg && ui.chg.key === x.key ? (x.employees || {})[ui.chg.k] : null;
   const chgForm = !ce ? '' : ui.chg.end
     ? `<div class="iba-hr-chg"><b class="w">End early · ${esc(ce.name || ce.code || '')}</b><label class="iba-hr-f">Last day worked<input type="date" data-cb value="${esc(ymd(new Date()))}"></label><span></span><label class="iba-hr-f w">Reason<input data-cr placeholder="e.g. needed back at site 214"></label><div class="w" style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="iba-hr-btn ghost" data-chgx>Cancel</button><button type="button" class="iba-hr-btn rej" data-chgok="${esc(x.key)}">End early</button></div></div>`
     : `<div class="iba-hr-chg"><b class="w">Change dates · ${esc(ce.name || ce.code || '')}</b><label class="iba-hr-f">Start<input type="date" data-ca value="${esc(ce.startDay || x.startDay || '')}"></label><label class="iba-hr-f">Last day<input type="date" data-cb value="${esc(ce.endDay || x.endDay || '')}"></label><label class="iba-hr-f w">Reason<input data-cr placeholder="e.g. rain delay"></label><div class="w" style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="iba-hr-btn ghost" data-chgx>Cancel</button><button type="button" class="iba-hr-btn ok" data-chgok="${esc(x.key)}">Save change</button></div></div>`;
   return `<div style="display:flex;gap:8px;align-items:center"><b style="font-size:16px">${esc(x.reqNo || '')}</b>${tag(x)}</div>
-    <div class="iba-hr-track">${STEPS.map((s, i) => `<span class="${signs[s.k] ? 'd' : i === idx ? 'c' : ''}"></span>`).join('')}</div>
-    <div class="iba-hr-steps">${STEPS.map((s) => `<span>${esc(s.label)}${signs[s.k] ? ' ✓' : ''}</span>`).join('')}</div>
+    <div class="iba-hr-track">${STEPS.map((s, i) => `<span class="${signs[s.k] || s.k === 'md' && x.mdWaiver || s.k === 'hrm' && x.scheduleRelease ? 'd' : i === idx || s.k === 'hrm' && awaitingRelease(x) ? 'c' : ''}"></span>`).join('')}</div>
+    <div class="iba-hr-steps">${STEPS.map((s) => `<span>${s.k === 'hrm' && x.requireScheduleRelease ? (x.scheduleRelease ? 'HR · Deployment confirmed ✓' : 'HR confirmation') : esc(s.label) + (signs[s.k] ? ' ✓' : s.k === 'md' && x.mdWaiver ? ' · Waived' : '')}</span>`).join('')}</div>
+    ${nextAction}
+    ${x.revision ? `<div class="iba-hr-note">Originally ${esc(day(x.revision.start))} – ${esc(day(x.revision.end))}. Revised to ${esc(day(x.revision.newStart))} – ${esc(day(x.revision.newEnd))}. ${esc(x.revision.reason)}</div>` : ''}
     <div class="iba-hr-meta">
       <div><small>From site</small><b>${esc([x.fromSite && x.fromSite.code, x.fromSite && x.fromSite.name].filter(Boolean).join(' · ') || '—')}</b></div>
       <div><small>To site</small><b>${esc([x.toSite && x.toSite.code, x.toSite && x.toSite.name].filter(Boolean).join(' · ') || '—')}</b></div>
@@ -1816,38 +1998,72 @@ function sideHtml() {
     ${chgForm}
     ${x.cancelled ? `<div class="iba-hr-note"><b>Cancelled by ${esc(x.cancelled.by)} · ${esc(day(x.cancelled.at))}</b><br>${esc(x.cancelled.reason)}</div>` : ''}
     ${x.comments ? `<div class="iba-hr-note">${esc(x.comments)}</div>` : ''}
-    ${STEPS.filter((s) => signs[s.k]).map((s) => `<div class="iba-hr-hint">${esc(s.label)}: ${signs[s.k].how === 'screen' ? 'approved ' + esc(day(signs[s.k].at)) + ' · ' + esc(signs[s.k].esn || '') : 'signed on paper (ticked by ' + esc(signs[s.k].tickedBy || 'HR') + ' ' + esc(day(signs[s.k].at)) + ')'}</div>`).join('')}
     ${x.status === 'Rejected' && x.decision ? `<div class="iba-hr-note" style="margin-top:8px"><b>Rejected by ${esc(x.decision.by)} · ${esc(day(x.decision.at))}:</b> ${esc(x.decision.note || '')}</div>` : ''}
     ${canRemindSigner(x) ? `<p class="iba-hr-hint">Waiting for ${esc(signerOf(x).name)} (${esc(signerOf(x).st.label)}). The reminder only sends a link: ${esc(signerOf(x).name)} approves in the app.</p>` : ''}
     <div class="iba-hr-err" data-err></div>
-    ${x.mdWaiver ? `<p class="iba-hr-hint">Managing Director signature marked not required by ${esc(x.mdWaiver.by)} · ${esc(day(x.mdWaiver.at))}</p>` : ''}
     ${forMe && canWaiveMd(x) ? '<label><input type="checkbox" data-waive-md> Managing Director signature not required</label>' : ''}
     ${forMe ? `<label class="iba-hr-f" style="margin-bottom:10px">Note (needed to reject)<textarea rows="2" data-note></textarea></label>` : ''}
     <div class="iba-hr-acts">
-      ${forMe ? `<button type="button" class="iba-hr-btn rej" data-rej="${esc(x.key)}">Reject</button><button type="button" class="iba-hr-btn ok" data-ok="${esc(x.key)}">Approve</button>` : ''}
-      ${hr && st ? `<button type="button" class="iba-hr-btn or" data-paper="${esc(x.key)}">${esc(st.label)} signed on paper</button>` : ''}
+      ${forMe ? `<button type="button" class="iba-hr-btn rej" data-rej="${esc(x.key)}">Reject</button><button type="button" class="iba-hr-btn ok" data-ok="${esc(x.key)}">Approve</button>
+        ${st.k === 'coo' && !x.extension && !Object.keys(signs).length ? `<button type="button" class="iba-hr-btn" data-return-dates="${esc(x.key)}">Return to HR for changes</button>` : ''}` : ''}
+      ${hr && st && !mdPaper && (!x.requireScheduleRelease || st.k !== 'coo') ? `<button type="button" class="iba-hr-btn or" data-paper="${esc(x.key)}">${esc(st.label)} signed on paper</button>` : ''}
       ${canRemindSigner(x) ? `<button type="button" class="iba-hr-btn" data-remind-mail="${esc(x.key)}" title="Email ${esc(signerOf(x).name)} a link to the approval page">Remind ${esc(signerOf(x).st.label)} by email</button><button type="button" class="iba-hr-btn" data-remind-wa="${esc(x.key)}" title="WhatsApp ${esc(signerOf(x).name)} a link to the approval page">Remind by WhatsApp</button>` : ''}
       ${canExtendRequest(x) ? `<button type="button" class="iba-hr-btn" data-ext-open="${esc(x.key)}">${x.test ? 'Test extension' : 'Request extension'}</button>` : ''}
-      ${maintain && x.extension && x.status === 'Active' && !x.extensionAppliedAt ? `<button type="button" class="iba-hr-btn" data-ext-retry="${esc(x.key)}">Apply approved extension</button>` : ''}
-      <button type="button" class="iba-hr-btn t" data-print="${esc(x.key)}">Print form</button>
+      ${maintain && x.extension && scheduledDeployment(x) && !x.extensionAppliedAt ? `<button type="button" class="iba-hr-btn" data-ext-retry="${esc(x.key)}">Apply approved extension</button>` : ''}
       ${canChg && x.endDay >= ymd(new Date()) ? `<button type="button" class="iba-hr-btn rej" data-cancel-deployment="${esc(x.key)}">Cancel deployment</button>` : ''}
       ${canChg && x.startDay >= ymd(new Date()) ? `<button type="button" class="iba-hr-btn" data-move-deployment="${esc(x.key)}">Move start date</button>` : ''}
       ${hr && x.status === 'Rejected' ? `<button type="button" class="iba-hr-btn" data-copy="${esc(x.key)}">Copy to new</button>${x.queueKey ? `<button type="button" class="iba-hr-btn ghost" data-close="${esc(x.key)}">Close</button>` : ''}` : ''}
-      ${isSuper() && (x.test || (x.status === 'For COO' && !Object.keys(signs).length)) ? `<button type="button" class="iba-hr-btn ghost" data-del="${esc(x.key)}">Delete</button>` : ''}
+      ${ownsHrTest(x) || hr && x.status === 'For COO' && !Object.keys(signs).length ? `<button type="button" class="iba-hr-btn ghost" data-del="${esc(x.key)}">Delete unsigned request</button>` : ''}
+      ${maintain && !x.test && x.status === 'Active' && Object.keys(signs).length && x.removalRequest?.status !== 'Pending' ? `<button type="button" class="iba-hr-btn ghost" data-request-removal="${esc(x.key)}">Request deletion</button>` : ''}
+      ${x.removalRequest?.status === 'Pending' ? `<div class="iba-hr-note">Removal requested by ${esc(x.removalRequest.by)} · ${esc(x.removalRequest.reason)}</div>` : ''}
+      ${isSuper() && ui.filter === 'removal' && x.removalRequest?.status === 'Pending' ? `<button type="button" class="iba-hr-btn rej" data-approve-removal="${esc(x.key)}">Approve removal</button><button type="button" class="iba-hr-btn ghost" data-decline-removal="${esc(x.key)}">Decline</button>` : ''}
     </div>`;
 }
 function listHtml() {
   if (ui.loading && !ui.wait.length && !ui.mine.length) return '<div class="iba-hr-empty">Loading…</div>';
   const rows = requestListRows();
-  const selected = rows.find(x => x.key === ui.sel) || rows[0];
-  return `${ui.filter === 'history' ? `<div class="iba-hr-history-picker"><label class="iba-hr-f">Completion month <input type="month" data-history-month value="${esc(ui.historyMonth || '')}"></label><button type="button" class="iba-hr-btn" data-load-history>Load month</button></div>` : ''}
+  const own = ui.filter === 'pending' ? rows.filter(ownPendingAction) : [];
+  const selected = rows.find(x => x.key === ui.sel) || (ui.filter === 'pending' ? own[0] : rows[0]);
+  if (ui.filter === 'pending') {
+    const waiting = rows.filter(x => !ownPendingAction(x));
+    const sections = entries => {
+      const groups = new Map();
+      for (const x of entries) {
+        const label = requestStatusText(x);
+        if (!groups.has(label)) groups.set(label, []);
+        groups.get(label).push(x);
+      }
+      return [...groups].map(([label, group]) => `<section><h4>${esc(label)}</h4>${group.map(x => rowHtml(x, x === selected)).join('')}</section>`).join('');
+    };
+    return `<section class="iba-hr-queue"><h3>Needs your action (${own.length})</h3>${sections(own) || '<p>No requests need your action.</p>'}</section>
+      ${waiting.length ? `<details class="iba-hr-queue" ${waiting.some(x => x === selected) ? 'open' : ''}><summary>Waiting on others (${waiting.length})</summary>${sections(waiting)}</details>` : ''}`;
+  }
+  if (ui.filter === 'history') {
+    const fieldStyle = 'background:#111b2a!important;color:#edf1f6!important;-webkit-text-fill-color:#edf1f6!important;border:1px solid #ffffff30!important';
+    const [year, month] = (ui.historyMonth || '').split('-');
+    const resultMonth = year ? MON[Number(month) - 1] + ' ' + year + ' · ' : '';
+    const message = !ui.historyMonth && !ui.history.length ? 'Choose a completion month to view history.' : resultMonth + (
+      rows.length ? rows.length + (rows.length === 1 ? ' request' : ' requests') : 'No requests match these filters.');
+    return `<div class="iba-hr-history-picker">
+      <label>Completion month<input type="month" style="${fieldStyle}" data-history-month value="${esc(ui.historyDraft || ui.historyMonth || hrDay().slice(0, 7))}"></label>
+      <label>Outcome<select style="${fieldStyle}" data-history-outcome><option value="">All outcomes</option>${['completed','cancelled','rejected','removed'].map(stage => `<option value="${stage}" ${ui.historyOutcome === stage ? 'selected' : ''}>${stageLabel[stage]}</option>`).join('')}</select></label>
+      <button type="button" class="iba-hr-btn" data-load-history>Load month</button>
+    </div><p class="iba-hr-history-message" role="status">${message}</p>
+    ${rows.map(row => rowHtml(row, row === selected)).join('')}`;
+  }
+  return `
     ${rows.length ? rows.map(row => rowHtml(row, row === selected)).join('') : '<div class="iba-hr-empty">No requests to show.</div>'}`;
 }
 // ---------------------------------------------------------------- Schedule (p531, martin): month Gantt chart, one row per employee
 function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function schedSrc() { // p559: all requests (schedule read) + mine + waiting, one copy each
   const seen = new Set(), out = [];
-  ui.all.concat(ui.wait, ui.mine).forEach((x) => { if (x && !x.extension && !seen.has(x.key) && x.status !== 'Rejected' && !x.deleted && !x.cancelled) { seen.add(x.key); out.push(x); } });
+  ui.all.concat(ui.wait, ui.mine).forEach((x) => {
+    if (x && !x.extension && !seen.has(x.key) && (scheduledDeployment(x) ||
+      (!x.requireScheduleRelease && !x.returnedForDates && !x.removed && !x.cancelled && WAITING.includes(x.status)))) {
+      seen.add(x.key); out.push(x);
+    }
+  });
   return out;
 }
 function schedRows() {
@@ -1931,14 +2147,37 @@ function paintList() {
   w.querySelectorAll('[data-request-kind]').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.requestKind === ui.requestType));
   });
-  const status = w.querySelector('[data-request-status]');
-  if (status) {
-    status.value = ui.filter;
-    [['pending', 'Pending'], ['active', 'Active']].forEach(([k, l]) => { const o = status.querySelector('option[value="' + k + '"]'); if (o) o.textContent = l + ' (' + requestListRows(k).length + ')'; });
-  }
+  w.querySelectorAll('[data-request-filter]').forEach(button => {
+    const key = button.dataset.requestFilter;
+    button.setAttribute('aria-pressed', String(key === ui.filter));
+    const rows = requestListRows(key);
+    const action = key === 'pending' ? rows.filter(ownPendingAction).length : 0;
+    const total = button.querySelector('[data-stage-count]');
+    if (total) { total.textContent = rows.length; total.hidden = rows.length === 0; }
+    const badge = button.querySelector('[data-stage-action]');
+    if (badge) { badge.textContent = action; badge.hidden = action === 0; badge.setAttribute('aria-label', action + ' need your action'); }
+  });
   const L = w.querySelector('[data-list]'), S = w.querySelector('[data-side]');
   if (L) L.innerHTML = listHtml();
   if (S) S.innerHTML = sideHtml();
+  const request = L && requestListRows().find(x => x.key === ui.sel);
+  const approvalSummary = w.querySelector('[data-approval-summary]');
+  if (approvalSummary) {
+    const approvals = [];
+    for (const step of STEPS) {
+      const signature = request?.signs?.[step.k];
+      if (!signature) continue;
+      const detail = signature.how === 'screen'
+        ? ['Approved ' + day(signature.at), signature.esn].filter(Boolean).join(' · ')
+        : 'Signed on paper · Recorded by ' + (signature.tickedBy || 'HR') + ' · ' + day(signature.at);
+      approvals.push(`<span><b>${esc(step.label)}</b> · ${esc(detail)}</span>`);
+    }
+    if (request?.mdWaiver) {
+      approvals.push(`<span><b>Managing Director</b> · Signature waived by ${esc(request.mdWaiver.by)} · ${esc(day(request.mdWaiver.at))}</span>`);
+    }
+    approvalSummary.hidden = approvals.length === 0;
+    approvalSummary.innerHTML = approvals.join('');
+  }
   const sv = w.querySelector('[data-schview]'); if (sv) sv.innerHTML = schedHtml();
   if (!w.querySelector('[data-list]')) return;
 }
@@ -1946,10 +2185,12 @@ async function reloadList() {
   ui.loading = true; paintList();
   try {
     const listPage = !!dim?.querySelector('[data-reqview]');
-    const active = async () => listOf(await hdb().ref(ROOT).orderByChild('endDay').startAt(ymd(new Date())).once('value'));
-    const [a, b, c] = await Promise.all([loadQueue(), listPage ? Promise.resolve([]) : loadMine(),
-      listPage ? (isSuper() || isHrStaff() || canSchedule() ? active() : Promise.resolve([])) : canSchedule() ? loadAll() : Promise.resolve([])]);
-    ui.wait = a; ui.mine = b; ui.all = c || [];
+    const active = async () => listOf(await hdb().ref(ROOT).orderByChild('endDay').startAt(hrDay()).once('value'));
+    const removal = async () => listOf(await hdb().ref(ROOT).orderByChild('queueKey').equalTo('HR|Removal').once('value'));
+    const [a, b, c, deletions] = await Promise.all([loadQueue(), !listPage || isHrStaff() || isSuper() ? loadMine() : [],
+      listPage ? (isSuper() || isHrStaff() || canSchedule() ? active() : []) : canSchedule() ? loadAll() : [],
+      listPage && isSuper() ? removal() : []]);
+    ui.wait = a; ui.mine = listPage ? b.filter(x => requestStage(x) === 'pending') : b; ui.all = [...(c || []), ...deletions];
     if (listPage && ui.selectedSchedule && !ui.all.some(x => x.key === ui.selectedSchedule.key)) ui.all.push(ui.selectedSchedule);
     ui.selectedSchedule = null;
     setCounts(a, listPage ? ui.all.filter(x => !x.cancelled && norm(x.createdBy) === norm(myName())) : b);
@@ -1986,25 +2227,33 @@ async function openSchedule() {
 async function openList({ extensionsOnly = false, selected } = {}) {
   if (!canList()) return;
   if (!ready()) { toast('The HR database is not connected yet.'); return; }
-  const w = openWin(`<div class="iba-hr-hd"><h2>HR Requests</h2></div>
+  const w = openWin(`<div class="iba-hr-two" data-reqview><div class="iba-hr-request-list">
+    <div class="iba-hr-hd"><h2>HR Requests</h2></div>
     <div class="iba-hr-request-nav">
       <nav aria-label="Request type">${requestTypes.map(([key, label]) => `<button type="button" style="background:transparent!important;color:#edf1f6!important;-webkit-text-fill-color:#edf1f6!important" data-request-kind="${key}">${label}</button>`).join('')}</nav>
-      <label class="iba-hr-request-status">Status <select data-request-status style="background:#202631!important;color:#edf1f6!important;-webkit-text-fill-color:#edf1f6!important">
-        <option value="pending">Pending</option><option value="active">Active</option><option value="history">Completed &amp; closed</option>
-      </select></label>
     </div>
-    <div class="iba-hr-two" data-reqview><div class="iba-hr-list" data-list></div><div class="iba-hr-side" data-side></div></div>`, true, '', 'HR Requests');
+    <nav class="iba-hr-stages" aria-label="Request stage">${['pending', 'scheduled', 'ongoing', 'history', ...(isSuper() ? ['removal'] : [])].map(key => `<button type="button" data-request-filter="${key}" style="background:var(--stage-bg)!important;color:var(--stage-text)!important;-webkit-text-fill-color:currentColor!important;border:1px solid var(--stage-border)!important;border-radius:6px!important;box-shadow:none!important">${key === 'history' ? 'History' : stageLabel[key] || 'Deletion requests'}${key === 'pending' ? '<span class="iba-hr-stage-action" data-stage-action hidden></span>' : key === 'history' ? '' : '<span class="iba-hr-stage-count" data-stage-count hidden></span>'}</button>`).join('')}</nav>
+    <div class="iba-hr-list" data-list></div></div><div class="iba-hr-side iba-hr-request-preview">
+    <header class="iba-hr-approval-summary" data-approval-summary hidden></header>
+    <div data-side></div></div></div>`, true, '', 'HR Requests');
   ui.tab = 'req';
   ui.requestType = selected ? requestType(selected) : extensionsOnly ? 'extension' : 'transfer';
   ui.sel = selected?.key || null;
-  ui.filter = selected && completedRequest(selected) ? 'history' : selected && selected.status === 'Active' ? 'active' : 'pending';
+  ui.filter = selected ? completedRequest(selected) ? 'history' : requestStage(selected) : 'pending';
   ui.history = ui.filter === 'history' ? [selected] : [];
   ui.selectedSchedule = selected || null;
   ui.historyMonth = '';
+  ui.historyDraft = '';
+  ui.historyOutcome = '';
   w.addEventListener('click', onListClick);
   try { if (typeof ensureApproverDataCached === 'function') ensureApproverDataCached().catch(() => {}); } catch (_) {} // p608: signer email / mobile for reminders
-  w.querySelector('[data-request-status]').addEventListener('change', event => {
-    ui.filter = event.target.value;
+  w.addEventListener('change', event => {
+    if (event.target.matches('[data-history-month]')) {
+      ui.historyDraft = event.target.value;
+      return;
+    }
+    if (!event.target.matches('[data-history-outcome]')) return;
+    ui.historyOutcome = event.target.value;
     ui.sel = null;
     paintList();
   });
@@ -2040,6 +2289,7 @@ async function onListClick(ev) {
   if (d.bar) return openList({ selected: find(d.bar) });
   if (d.open) { ui.sel = d.open; return paintList(); }
   if (d.requestKind) { ui.requestType = d.requestKind; ui.sel = null; return paintList(); }
+  if (d.requestFilter) { ui.filter = d.requestFilter; ui.sel = null; ui.chg = null; return paintList(); }
   if (d.loadHistory !== undefined) {
     const month = w.querySelector('[data-history-month]').value;
     if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)) return err('Choose a completion month.');
@@ -2050,6 +2300,7 @@ async function onListClick(ev) {
       ui.history = listOf(snapshot).filter(x => isSuper() || isHrStaff() || canSchedule() ||
         norm(x.createdBy) === norm(myName()) || Object.values(x.signers || {}).some(namedForMe));
       ui.historyMonth = month;
+      ui.historyDraft = month;
       ui.sel = null;
       paintList();
     } catch (error) { err(error.message || 'Could not load history.'); }
@@ -2071,7 +2322,7 @@ async function onListClick(ev) {
     t.disabled = true;
     try {
       const request = find(d.extRetry);
-      if (!request || !canMaintainHrRequest(request)) throw new Error('Only HR can apply a live extension.');
+      if (!scheduledDeployment(request) || !canMaintainHrRequest(request)) throw new Error('Only HR can apply a released extension.');
       await applyExtension(request.key, request);
       await reloadList();
     }
@@ -2101,11 +2352,34 @@ async function onListClick(ev) {
     return;
   }
   if (d.copy) { const x = find(d.copy); if (x) openEntry(x); return; }
-  const x = find(d.ok || d.rej || d.paper || d.close || d.del || '');
+  const x = find(d.ok || d.rej || d.paper || d.close || d.del || d.mdPrint || d.releaseSchedule ||
+    d.returnDates || d.resubmitDates || d.requestRemoval || d.approveRemoval || d.declineRemoval || '');
   if (!x) return;
   t.disabled = true;
   try {
-    if (d.ok) {
+    if (d.mdPrint) {
+      printForm(x);
+      await markMdPrint(x.key);
+    } else if (d.releaseSchedule) {
+      if (!confirm('Proceed to schedule ' + x.reqNo + '?')) return;
+      const released = await releaseHrSchedule(x.key);
+      ui.filter = completedRequest(released) ? 'history' : requestStage(released);
+      if (ui.filter === 'history') ui.history = [released];
+    } else if (d.returnDates || d.resubmitDates || d.requestRemoval) {
+      const start = d.resubmitDates ? window.prompt('Start date (YYYY-MM-DD)', x.startDay) : '';
+      if (start === null) return;
+      const end = d.resubmitDates ? window.prompt('Completion date (YYYY-MM-DD)', x.endDay) : '';
+      if (end === null) return;
+      const reason = window.prompt(d.requestRemoval ? 'Why should this request be removed?' : 'Why are the dates changing?');
+      if (reason === null) return;
+      if (!reason.trim()) throw new Error('Enter a reason to continue.');
+      if (d.returnDates) await returnHrDates(x.key, reason.trim());
+      else if (d.resubmitDates) await resubmitHrDates(x.key, start.trim(), end.trim(), reason.trim());
+      else await requestHrRemoval(x.key, reason.trim());
+    } else if (d.approveRemoval || d.declineRemoval) {
+      if (!confirm((d.approveRemoval ? 'Approve removal of ' : 'Decline removal of ') + x.reqNo + '?')) return;
+      await decideHrRemoval(x.key, !!d.approveRemoval);
+    } else if (d.ok) {
       const waiveMd = Boolean(t.closest('.iba-hr-side')?.querySelector('[data-waive-md]')?.checked);
       const activeStep = stepOf(x), r = await sign(x, 'screen', { waiveMd });
       toast('Approved · ESN ' + (r.signs?.[activeStep?.k]?.esn || 'saved'));
@@ -2117,10 +2391,11 @@ async function onListClick(ev) {
     } else if (d.paper) {
       const st = stepOf(x);
       if (!confirm((st ? st.label : 'The signer') + ' signed the printed form of ' + (x.reqNo || 'this request') + '?')) { t.disabled = false; return; }
-      const r = await sign(x, 'paper'); toast(r.status === 'Active' ? (r.reqNo + ' is Active') : (r.reqNo + ' · now ' + r.status));
+      const r = await sign(x, 'paper'); toast(r.reqNo + ' · ' + requestStatusText(r));
     } else if (d.close) { await closeRejected(x); toast('Closed · ' + (x.reqNo || '')); }
     else if (d.del) { if (!confirm('Delete ' + (x.reqNo || 'this request') + '?')) { t.disabled = false; return; } await remove(x); ui.sel = null; toast('Deleted'); }
-  } catch (e) { err((e && e.message) || 'Could not save.'); t.disabled = false; return; }
+  } catch (e) { err((e && e.message) || 'Could not save.'); return; }
+  finally { t.disabled = false; }
   ui.sel = x.key;
   return reloadList();
 }
@@ -2167,7 +2442,7 @@ function canDeploymentReport() {
 function deploymentRows(roster, requests, date) {
   const current = new Map();
   for (const request of requests) {
-    if (request.status !== 'Active' || request.cancelled || request.extension || request.test || !request.toSite?.code) continue;
+    if (!scheduledDeployment(request) || request.extension || request.test || !request.toSite?.code) continue;
     for (const employee of Object.values(request.employees || {})) {
       const start = employee.startDay || request.startDay;
       const end = employee.ended?.day || employee.endDay || request.endDay;
@@ -2534,7 +2809,7 @@ function boot() {
 
 window.ibaHr = { VERSION, CFG, STEPS, ready, loadAll, changeDates, schedCls, syncMe, republishEmployeeSchedule, empKey, employeeCode, wageGroups, canEmp, canEditEmployees, canSaveEmployee,
   _x: { hdb, splitCsv, openWin, closeWin, toast, esc, myName, sites, day, norm: (v) => norm(v), dropEmployees: () => { empCache = null; try { localStorage.removeItem(EMP_STORE); } catch (_) {} } }, canEnter, canUseHrForm, canList, canSchedule, isHrStaff, isApproverPosition, loadQueue, loadMine, create, canWaiveMd, sign, reject, closeRejected, remove,
-  canDeploymentReport, deploymentRows, openDeploymentReport, openEntry, openExtension, openContractual, openList, openSchedule, closePreview, printForm, formHtml, refreshCount, statusLine, stepOf, day, daysBetween,
-  remindSigner, canRemindSigner, signerOf, takeGoHr, peekGoHr, count: () => counts.wait + counts.hr, counts: () => ({ wait: counts.wait, hr: counts.hr }) };
+  canDeploymentReport, deploymentRows, openDeploymentReport, openEntry, openExtension, openContractual, openList, openSchedule, closePreview, printForm, formHtml, refreshCount, statusLine, stepOf, scheduledDeployment, awaitingRelease, day, daysBetween,
+  remindSigner, canRemindSigner, signerOf, returnHrDates, takeGoHr, peekGoHr, count: () => counts.wait + counts.hr, counts: () => ({ wait: counts.wait, hr: counts.hr }) };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();
 })();

@@ -816,7 +816,21 @@ function hrCard(t) {
     <h4>${esc([t.toSite && t.toSite.code, t.toSite && t.toSite.name].filter(Boolean).join(' · ') || 'Transfer')}</h4><span class="muted">From ${esc([t.fromSite && t.fromSite.code, t.fromSite && t.fromSite.name].filter(Boolean).join(' · ') || '—')} · by ${esc(t.createdBy || 'HR')}</span>
     <div class="meta"><div><small>Start</small><b>${esc(day(t.startDay))}</b></div><div><small>Completion</small><b>${esc(day(t.endDay))}</b></div><div><small>People</small><b>${emps.length}</b></div></div>
     ${hrWageGroups(emps, e => `<small>${esc(e.task || t.task || '')}</small>`)}
-    <div class="btns b2"><button type="button" class="btn rej" data-hrej="${esc(t.key)}">Reject</button><button type="button" class="btn ok" data-hok="${esc(t.key)}">Approve</button></div></article>`;
+    <div class="btns b2"><button type="button" class="btn rej" data-hrej="${esc(t.key)}">Reject</button><button type="button" class="btn ok" data-hok="${esc(t.key)}">Approve</button></div>
+    ${stp?.k === 'coo' && !t.extension && !Object.keys(t.signs || {}).length ? `<button type="button" class="btn" data-hreturn="${esc(t.key)}">Return to HR for changes</button>` : ''}</article>`;
+}
+async function returnHr(key) {
+  const request = st.hr.find(x => String(x.key) === String(key));
+  if (!request || !H()) return;
+  const reason = await noteSheet(`Return ${esc(request.reqNo || 'this request')} to HR?`, 'Tell HR what dates need to change.');
+  if (reason == null) return;
+  try {
+    await H().returnHrDates(key, reason);
+    st.hr = st.hr.filter(x => x !== request);
+    paint();
+    toast('Returned to HR for changes');
+    loadInv(true);
+  } catch (error) { toast(error.message || 'Could not return the request.'); }
 }
 async function approveHr(key) {
   const t = st.hr.find((x) => String(x.key) === String(key)); if (!t || !H()) return;
@@ -1062,7 +1076,8 @@ const siteTxt = (s) => [s && s.code, s && s.name].filter(Boolean).join(' · ');
 function hrPeople() {
   const out = [];
   st.hrAll.forEach((x) => {
-    if (x.status === 'Rejected' || x.cancelled || x.extension) return;
+    if (x.status === 'Rejected' || x.cancelled || x.extension || x.removed || x.returnedForDates ||
+      (x.requireScheduleRelease && !H()?.scheduledDeployment(x))) return;
     Object.keys(x.employees || {}).forEach((k) => { const e = x.employees[k] || {}; out.push({ x, e, k, a: e.startDay || x.startDay || '', b: e.endDay || x.endDay || '', status: x.status || '', ended: e.ended || null, oa: e.origStart || '', ob: e.origEnd || '' }); });
   });
   return out;
@@ -1086,7 +1101,7 @@ const hrSearchBox = () => `<form class="ask" data-form="hr"><input type="search"
 function vHomeHr() {
   if (!st.hrLoaded) { loadHrAll(); return greeting('Ask me about any employee, site or transfer.') + '<div class="empty">Loading manpower requests…</div>'; }
   const today = ymdNow(), tom = ymdTomorrow(), X = H();
-  const active = st.hrAll.filter((x) => !x.extension && !x.cancelled && x.status !== 'Rejected' && !(X && X.stepOf(x)) && String(x.startDay || '') <= today && String(x.endDay || '') >= today);
+  const active = st.hrAll.filter((x) => !x.extension && X?.scheduledDeployment(x) && String(x.startDay || '') <= today && String(x.endDay || '') >= today);
   const ending = hrPeople().filter((p) => p.b === tom && !p.ended);
   const waiting = st.hrAll.filter((x) => X && X.stepOf(x));
   const tiles = `<button type="button" class="tile" data-hr-list="wait"><span class="n o">${waiting.length}</span><small>Waiting signature</small></button>
@@ -1482,6 +1497,7 @@ function onClick(e) {
   if (d.dok) return approveDir([d.dok]);
   if (d.hok) return approveHr(d.hok);
   if (d.hrej) return rejectHr(d.hrej);
+  if (d.hreturn) return returnHr(d.hreturn);
   if (d.drej) return rejectDir(d.drej);
   if (d.ok) return approveInv([d.ok]);
   if (d.rej) return rejectInv(d.rej);

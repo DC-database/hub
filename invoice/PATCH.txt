@@ -1,3 +1,8 @@
+18.0.0 patch 618
+1. HR Requests separates pending approval, scheduled, ongoing and history. New requests require HR to confirm deployment after approval. The Managing Director paper-signature step opens the print form before asking HR to record the signature.
+2. HR Requests shows approval details at the top of the preview and a Print button on each row. History loads a selected month on request. Signed request removal uses the Super Admin review queue.
+3. Ana's DN batch preview lets you select invoices in SRV Done, press D and review the exact filenames before exporting the OCR list. The standalone DN helper can prepare combined PDFs. In-app OCR and Send to COO are pending.
+
 18.0.0 patch 617 - 19-Dec-2026
 1. The AI Office welcome screen and My office button preserve whole-office visibility for users with Overview access. The camera can aim at their office while the rest of the floor remains available when zooming out.
 2. Room-only view remains in effect for users without Overview access.
