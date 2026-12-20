@@ -1833,6 +1833,9 @@ async function sumcCommit() {
           const r = rows.find((x) => String(x.po) === it.po && String(x.key) === it.key); if (r) r.summaryNote = g.note;
         }
         try { await window.saveInvoiceNoteToIndex?.(g.note, { po: it.po, invoiceKey: it.key, vendor: g.vendor, status: 'CEO Approval', invValue: inv.invValue, source: 'office-rafi' }); } catch (_) {}
+        try {
+          await G('updateInvoiceTaskLookup')?.(it.po, it.key, { ...inv, summaryNote: g.note }, inv.attention, { skipPaymentReadySync: true });
+        } catch (error) { console.warn('[Rafi summary] Active note lookup update failed', it.po, error); }
         keep.push(it);
       }
       g.items = keep; g.saved = keep.length > 1;
@@ -1841,6 +1844,7 @@ async function sumcCommit() {
     set.saved = true; set.savedAt = Date.now(); await sumcSave();
     try { if (oldNames.size && window.imPruneEmptyInvoiceNotes) await window.imPruneEmptyInvoiceNotes([...oldNames]); } catch (_) {}
     window.__imInvoiceReportingDirty = true;
+    void window.ibaSummaryBatch?.refreshActive(true);
     log(`Rafi saved ${set.groups.length} combined summary note${set.groups.length === 1 ? '' : 's'}${oldNames.size ? ` and removed ${oldNames.size} old note name${oldNames.size === 1 ? '' : 's'}` : ''}. Start printing is open.` + (skipped.length ? ` Left out (no longer CEO Approval): ${skipped.map(esc).join(', ')}.` : ''));
   } catch (e) { alert('Not all notes were saved: ' + (e.message || e)); }
   finally { sumcBusy = false; }

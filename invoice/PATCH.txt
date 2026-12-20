@@ -1,3 +1,7 @@
+18.0.0 patch 620 - 20-Dec-2026
+1. Current note suggestions now search for the vendor or note you type and show the latest eligible match.
+2. Rafi refreshes the active-note lookup after saving combined summaries.
+
 18.0.0 patch 619 - 20-Dec-2026
 1. Ana's DN batch shows invoice priority and routing choices. The local helper matches new SRV receipt scans, combines them with the exact OneDrive invoice files, and verifies the batch before routing it.
 2. COO Approval is a separate step. Other approvers can route to In Process or save their ESN digitally before the handoff to the COO. Normal and Urgent approvals are grouped by vendor and site on desktop and phone.

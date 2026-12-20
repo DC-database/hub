@@ -2,7 +2,7 @@
    js/iba-1800-sumnote.js — 18.0.0 patch 105 (martin)
    The Summary note has its own field (invoice.summaryNote); Note = remarks.
    - Summary Note page: own suggestion lists.
-       Current note  = (p439) ONE suggestion: the latest note made that is not With Accounts.
+       Current note  = latest eligible note matching the typed vendor or note.
        Previous note = the same vendor's 3 newest earlier notes already With Accounts
                        (or Paid); the newest is filled in for you (you can change it).
      Any older note can still be typed by its full name.
@@ -27,12 +27,17 @@
         const html = (items || []).map((t) => '<option value="' + esc(t) + '"></option>').join('');
         if (dl.__html !== html) { dl.innerHTML = html; dl.__html = html; }
     }
-    function currentOptions() { try { return SB().currentOptions ? SB().currentOptions(1) : []; } catch (_) { return []; } } // p439: one suggestion only
+    function currentOptions(query = '') { try { return SB().currentOptions ? SB().currentOptions(1, query) : []; } catch (_) { return []; } }
     function previousOptions(cur) { try { return SB().previousOptions ? SB().previousOptions(cur, 3) : []; } catch (_) { return []; } }
     // 18.0.0 patch 160 (martin): Previous = the vendor's newest finished note (With Accounts / Paid);
     // Current list = notes active now (For Summary / CEO Approval / In Process), read when the box is used
 
-    function withActive(fn) { try { if (SB().refreshActive) SB().refreshActive().then(fn).catch(() => null); } catch (_) {} }
+    let activeAt = 0;
+    function withActive(fn) {
+        if (!SB().refreshActive || Date.now() - activeAt < 60000) return;
+        activeAt = Date.now();
+        SB().refreshActive().then(fn).catch(() => null);
+    }
     // 18.0.0 patch 398: also pick up notes made since the last check (small read: only notes used
     // since then, at most once a minute) so a note just made in Batch is suggested right away
     let notesAt = 0;
@@ -54,8 +59,8 @@
         const cl = list('iba-sn-cur-list'), pl = list('iba-sn-prev-list');
         cur.setAttribute('list', 'iba-sn-cur-list');
         prev.setAttribute('list', 'iba-sn-prev-list');
-        const fillCur = () => fill(cl, currentOptions());
-        const fillCurFresh = () => { fillCur(); withFresh(fillCur); }; // p439: no active-status download, only the few notes made since the last check
+        const fillCur = () => fill(cl, currentOptions(cur.value));
+        const fillCurFresh = () => { fillCur(); withFresh(fillCur); withActive(fillCur); };
         let previousRequest = 0;
         const autoPrev = async () => {
             const chosen = cur.value.trim(), request = ++previousRequest;

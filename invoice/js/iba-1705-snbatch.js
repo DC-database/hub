@@ -235,10 +235,11 @@
     // plus the active notes; newest made first, one per vendor. No extra download.
     let lastCur = { active: 0, known: 0, out: 0 };
     // martin (12-Dec): only ONE suggestion = the latest note made that is not With Accounts (limit 1)
-    function currentOptions(limit) {
+    function currentOptions(limit, query = '') {
         const meta = noteMeta();
         const seen = new Set(), pool = [];
         const act = activeKeys();
+        const search = String(query).trim().toLowerCase().replace(/\s+/g, ' ');
         const add = (t, isActive) => {
             const s = String(t || '').replace(/\s+/g, ' ').trim(), k = s.toLowerCase();
             if (!s || seen.has(k)) return;
@@ -254,9 +255,12 @@
             if (m.done && !(act && act.has(t.toLowerCase()))) return; // already With Accounts / Paid
             if (Math.max(usedAt(t), dateOf(t)) >= since) add(t, false);
         });
-        pool.sort((a, b) => (b.when - a.when) || (b.act - a.act) || a.text.localeCompare(b.text));
+        const matches = search ? pool.filter(note =>
+            [note.text, note.vname].some(value => String(value || '').toLowerCase().replace(/\s+/g, ' ').includes(search))
+        ) : pool;
+        matches.sort((a, b) => (search ? b.act - a.act : 0) || (b.when - a.when) || (b.act - a.act) || a.text.localeCompare(b.text));
         const out = [];
-        pool.forEach((n) => { if (!out.some((x) => sameVendor(x, n))) out.push(n); });
+        matches.forEach((n) => { if (!out.some((x) => sameVendor(x, n))) out.push(n); });
         lastCur = { active: active ? active.length : -1, known: known.length, out: out.length };
         return out.slice(0, limit > 0 ? limit : out.length).map((x) => x.text);
     }
