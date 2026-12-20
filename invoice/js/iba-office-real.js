@@ -21,10 +21,20 @@ const MODELS_V = '18.0.0-p180';
 let SHIM = null; const MODC = new Map();
 function shimURL() { if (!SHIM) { const T = window.THREE, keys = Object.keys(T).filter((k) => /^[A-Za-z_$][\w$]*$/.test(k)); SHIM = URL.createObjectURL(new Blob([`const T = window.THREE; export const { ${keys.join(', ')} } = T;`], { type: 'text/javascript' })); } return SHIM; }
 function modBlob(url) { if (MODC.has(url)) return MODC.get(url);
-  const pr = (async () => { const r = await fetch(url); if (!r.ok) throw new Error('Could not load ' + url); let src = await r.text();
-    for (const m of [...src.matchAll(/from\s*(['"])(\.{1,2}\/[^'"]+)\1/g)]) { const b = await modBlob(new URL(m[2], url).href); src = src.split(m[1] + m[2] + m[1]).join("'" + b + "'"); }
+  const pr = (async () => {
+    const fallback = url.startsWith('https://cdn.jsdelivr.net/npm/three@') ? url.replace('https://cdn.jsdelivr.net/npm/', 'https://unpkg.com/') : '';
+    let source = url, response;
+    for (const candidate of [url, fallback].filter(Boolean)) {
+      try { response = await fetch(candidate); } catch (_) { continue; }
+      if (response.ok) { source = candidate; break; }
+    }
+    if (!response?.ok) throw new Error('Could not load 3D module ' + new URL(url).pathname.split('/').pop());
+    let src = await response.text();
+    for (const m of [...src.matchAll(/from\s*(['"])(\.{1,2}\/[^'"]+)\1/g)]) { const b = await modBlob(new URL(m[2], source).href); src = src.split(m[1] + m[2] + m[1]).join("'" + b + "'"); }
     src = src.replace(/from\s*(['"])three\1/g, "from '" + shimURL() + "'"); return URL.createObjectURL(new Blob([src], { type: 'text/javascript' })); })();
-  MODC.set(url, pr); return pr; }
+  MODC.set(url, pr);
+  pr.catch(() => { if (MODC.get(url) === pr) MODC.delete(url); });
+  return pr; }
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 async function createScene() {
@@ -7578,6 +7588,11 @@ function begin(state) {
   if (loading || failed || !enabled()) return; const st = stageEl(); if (!st) return;
   if (!document.getElementById('iba-real-css')) { const s = document.createElement('style'); s.id = 'iba-real-css'; s.textContent = CSS; document.head.appendChild(s); }
   host = document.createElement('div'); host.className = 'iba-real-host'; st.appendChild(host); setShown(true);
+  if (location.protocol === 'file:' && /\/HR-local-preview\/invoice\//i.test(location.pathname)) {
+    failed = true;
+    say('<b>Open the local HTTP preview to load AI Office</b><p>Chrome blocks the 3D models when this page opens directly from disk.</p><a href="http://127.0.0.1:8442/invoice/">Open local preview</a>');
+    return;
+  }
   say('<b>Opening the office…</b>Loading the building and the people (first time only)<i></i>', .05);
   loading = createScene().then((a) => { api = a; return a.start(host, state, (p) => say('<b>Opening the office…</b>Loading the building and the people (first time only)<i></i>', .1 + p * .85)); })
     .then(() => { if (msg) { msg.remove(); msg = null; } addSwitches(); window.ibaOfficeRefreshProfile?.(); })
@@ -7619,7 +7634,8 @@ function addSwitches() {
 function showRealOfficeFailure(error) {
   failed = true;
   console.error('IBA Office could not load the Realistic view', error);
-  say('<b>Realistic Office could not load</b><button type="button" data-retry-office>Retry</button>');
+  const detail = String(error?.message || error || '').slice(0, 240);
+  say(`<b>Realistic Office could not load</b>${detail ? `<div style="padding:8px 0;overflow-wrap:anywhere">${esc(detail)}</div>` : ''}<button type="button" data-retry-office>Retry</button>`);
   msg?.querySelector('[data-retry-office]')?.addEventListener('click', () => window.ibaOfficeReal?.on());
 }
 const oldInit = window.ibaOffice3DInit, oldFrame = window.ibaOffice3DFrame;

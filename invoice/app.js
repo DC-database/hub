@@ -4448,7 +4448,9 @@ async function updateInvoiceTaskLookup(poNumber, invoiceKey, invoiceData, oldAtt
             note: invoiceData.note || '',
             summaryNote: invoiceData.summaryNote || null, // 18.0.0 patch 105
             // 17.0.5 patch 150: ⚡ urgent approval flag
-            urgent: invoiceData.urgent === true ? true : null,
+            urgent: invoiceData.dnStep ? invoiceData.urgent === true : invoiceData.urgent === true ? true : null,
+            dnStep: invoiceData.dnStep || null,
+            dnCoo: invoiceData.dnCoo || null,
             urgentBy: invoiceData.urgent === true ? (invoiceData.urgentBy || null) : null,
             urgentAt: invoiceData.urgent === true ? (invoiceData.urgentAt || null) : null,
 

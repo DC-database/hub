@@ -3863,8 +3863,8 @@ html.iba-preview-shell #wd-activetask.hidden { display:block !important; }
 <script src="js/app-utils.js?v=18.0.0-p522"></script>
 <script src="js/app-vacation.js?v=18.0.0"></script>
 <script src="js/app-dom-refs.js?v=18.0.0"></script>
-<script src="app.js?v=18.0.0-p613"></script>
-<script src="js/iba-approvals.js?v=18.0.0-p102"></script>
+<script src="app.js?v=18.0.0-coo-workflow-preview"></script>
+<script src="js/iba-approvals.js?v=18.0.0-coo-workflow-preview"></script>
 <script src="js/app-time-clock.js?v=18.0.0-p130"></script>
 <script src="js/app-domain-migration-notice.js?v=18.0.0"></script>
 <script src="js/iba-page-surfaces.js?v=18.0.0"></script>
@@ -3878,7 +3878,7 @@ html.iba-preview-shell #wd-activetask.hidden { display:block !important; }
 <script src="js/app-payments.js?v=18.0.0"></script>
 <script src="js/app-invoice-records.js?v=18.0.0-p441"></script>
 <script src="js/app-po-closeout.js?v=18.0.0-p130"></script>
-<script src="js/app-active-tasks.js?v=18.0.0-p445"></script>
+<script src="js/app-active-tasks.js?v=18.0.0-coo-workflow-preview"></script>
 <script src="js/app-workdesk-dashboard.js?v=18.0.0"></script>
 <script src="js/app-general-announcement.js?v=18.0.0-p130"></script>
 <script src="js/app-workdesk-reporting.js?v=18.0.0-p57"></script>
@@ -3904,13 +3904,18 @@ html.iba-preview-shell #wd-activetask.hidden { display:block !important; }
 <script src="js/iba-entry-po-mirror.js?v=18.0.0"></script>
 <script>
       window.IBA_SYSTEM_VERSION = '18.0.0';
- window.IBA_PATCH = '617'; window.IBA_PATCH_DATE = '19-Dec-2026'; // bump on every upload (Settings > System Version)
+ window.IBA_PATCH = '619'; window.IBA_PATCH_DATE = '20-Dec-2026'; // bump on every upload (Settings > System Version)
+      window.IBA_CURRENT_PATCH_NOTES = { patch: '619', text: [
+          'Ana can prepare and route a DN batch after the signed SRV receipts are matched and combined with the OneDrive invoices.',
+          'COO Approval is a separate step. The first approval can move to In Process after printing or go to the COO after its ESN is saved digitally. Desktop and mobile approvals group Normal and Urgent invoices by vendor and site.',
+          'Rafi has Combine summaries now. Review and save the proposed notes before printing.'
+      ].join('\n\n') };
       window.IBA_VERSION_CHECK_URL = './version.json';
     </script>
 <script src="js/iba-inv-active-job.js?v=18.0.0"></script>
 <script src="js/iba-shell.js?v=18.0.0-p574"></script>
 <script src="js/iba-phone.js?v=18.0.0-p608"></script>
-<script src="js/iba-phone-next.js?v=18.0.0-hr-pipeline-preview"></script>
+<script src="js/iba-phone-next.js?v=18.0.0-coo-workflow-preview"></script>
 <script src="js/iba-live-counts.js?v=18.0.0-p530"></script>
 <script src="js/iba-task-check.js?v=18.0.0-p105"></script>
 <script src="js/iba-print.js?v=18.0.0"></script>
@@ -3995,7 +4000,7 @@ html.iba-preview-shell #wd-activetask.hidden { display:block !important; }
 <script src="js/iba-1705-recv.js?v=18.0.0-p60"></script>
 <script src="js/iba-1705-watch.js?v=18.0.0-p360"></script>
 <script src="js/iba-1705-ret.js?v=18.0.0-p382"></script>
-<script src="js/iba-1705-urgtick.js?v=18.0.0"></script>
+<script src="js/iba-1705-urgtick.js?v=18.0.0-coo-workflow-preview"></script>
 <script src="js/iba-1705-histto.js?v=18.0.0"></script>
 <script src="js/iba-1705-pocard.js?v=18.0.0"></script>
 <script src="js/iba-1705-txundo.js?v=18.0.0"></script>
@@ -4011,7 +4016,7 @@ html.iba-preview-shell #wd-activetask.hidden { display:block !important; }
 <script src="js/iba-1705-photonames.js?v=18.0.0"></script>
 <script src="js/iba-1705-newinv.js?v=18.0.0-p613"></script>
 <script src="js/iba-1705-invguide.js?v=18.0.0-p548"></script>
-<script src="js/iba-1705-ver.js?v=18.0.0-p285"></script>
+<script src="js/iba-1705-ver.js?v=18.0.0-p619-notes"></script>
 <script src="js/iba-1703-desk.js?v=18.0.0"></script>
 <script src="js/iba-1703-p4.js?v=18.0.0"></script>
 <script src="js/iba-weekly-report.js?v=18.0.0"></script>
@@ -4026,7 +4031,7 @@ html.iba-preview-shell #wd-activetask.hidden { display:block !important; }
 <script src="js/iba-1709-pwd.js?v=18.0.0-p395"></script>
 <script src="js/iba-1800-pwsave.js?v=18.0.0-p164"></script>
 <script src="js/iba-1714-settabs.js?v=18.0.0-p615"></script>
-<script src="js/iba-office-boot.js?v=18.0.0-dn-list-preview"></script>
+<script src="js/iba-office-boot.js?v=18.0.0-p619-office-retry"></script>
 <script src="js/iba-keys.js?v=18.0.0-p573"></script>
 <script src="js/iba-jobwin.js?v=18.0.0-p584"></script>
 </div>    <script src="js/app-approval-print.js?v=18.0.0"></script>

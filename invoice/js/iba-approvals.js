@@ -106,6 +106,7 @@
     function waitingKind(rec) {
         const st = statusNorm(rec && (rec.status || rec.remarks));
         if (st === 'for approval') return 'approval';
+        if (st === 'coo approval') return 'coo';
         if (st === 'ceo approval') return 'ceo';
         return '';
     }
@@ -156,10 +157,11 @@
     // (any capitals; "urgently" counts too). Everything else is Normal.
     // 17.0.5 patch 150: urgent is also a flag (⚡ Urgent tick), only while For Approval
     function isUrgent(t) {
+        if (t?.dnStep && typeof t.urgent === 'boolean') return t.urgent;
         if (typeof window.ibaIsUrgent === 'function') return window.ibaIsUrgent(t);
         return /\burgent/i.test(String((t && (t.note || t.invoiceNote)) || ''));
     }
-    function isApprovalStatus(s) { const n = statusNorm(s); return n === 'for approval' || n === 'ceo approval'; }
+    function isApprovalStatus(s) { const n = statusNorm(s); return n === 'for approval' || n === 'coo approval' || n === 'ceo approval'; }
 
     // 15.0.0 patch 9: background writes that a refresh must wait for.
     const backgroundWrites = new Set();
@@ -343,6 +345,11 @@
             updates.esn = esn;
             updates.approvalCount = count;
         }
+        if (action === 'Approved' && inv.dnStep === 'coo') {
+            updates.urgent = false;
+            updates.urgentAt = null;
+            updates.urgentBy = null;
+        }
         if (inv.approvalFlow === 'site') {
             updates.esnState = (back && action === 'Approved') ? 'approved' : null;
             updates.esnPrintedAt = null;
@@ -390,14 +397,14 @@
         updates = updates || {};
         const ns = statusNorm(newStatus);
         const os = statusNorm(original.status || original.remarks);
-        if (ns === 'for approval') {
+        if (ns === 'for approval' || ns === 'coo approval') {
             if (key) {
                 const used = await countApprovals(po, key);
                 if (used >= MAX_APPROVALS) {
                     return { ok: false, message: `This invoice already has ${MAX_APPROVALS} approvals. It cannot be sent for another approval.` };
                 }
             }
-            if (os !== 'for approval') {
+            if (os !== ns) {
                 updates.approvalRequestedBy = myName() || 'System';
                 updates.approvalRequestedAt = ts();
             }
@@ -472,7 +479,8 @@
                     invName: inv.invName || c.row.invName || '',
                     note: inv.note || '',
                     // 18.0.0 patch 98: carry the ⚡ Urgent tick (phone Urgent | Normal tabs)
-                    urgent: inv.urgent === true ? true : null,
+                    urgent: inv.dnStep ? inv.urgent === true : inv.urgent === true ? true : null,
+                    dnStep: inv.dnStep || '',
                     urgentBy: inv.urgentBy || '',
                     urgentAt: inv.urgentAt || 0,
                     invoiceDate: inv.invoiceDate || c.row.date || '',
@@ -702,7 +710,7 @@
         const d = ensureDialog();
         dialogTask = task;
         const kind = waitingKind(task);
-        d.querySelector('#iba-apd-kicker').textContent = kind === 'ceo' ? 'CEO Approval' : 'For Approval';
+        d.querySelector('#iba-apd-kicker').textContent = kind === 'ceo' ? 'CEO Approval' : kind === 'coo' ? 'COO Approval' : 'For Approval';
         d.querySelector('#iba-apd-title').textContent = task.vendorName || 'Invoice';
         const ids = taskIds(task);
         const amount = task.amountPaid || task.amount || '';
@@ -971,7 +979,7 @@
         const all = snap.val() || {};
         const keys = Object.keys(all).filter((k) => all[k] && typeof all[k] === 'object');
         if (!keys.length) return { po, missing: true, groups: [] };
-        const fa = keys.filter((k) => statusNorm(all[k].status) === 'for approval');
+        const fa = keys.filter((k) => ['for approval', 'coo approval'].includes(statusNorm(all[k].status)));
         const other = keys.filter((k) => fa.indexOf(k) < 0).map((k) => `${all[k].invEntryID || all[k].invNumber || k} is ${all[k].status || 'without a status'}`);
         if (!fa.length) return { po, none: true, other, groups: [] };
         let toName = String(to || '').trim();
@@ -994,6 +1002,7 @@
     // Row decoration for the Active Task table (called by app-active-tasks.js)
     function rowActionsHtml(task) {
         if (!task || !isOpenReturn(task)) return '';
+        if (task.dnStep === 'review-to-coo' && statusNorm(task.status || task.remarks) === 'approved') return 'Waiting for ESN attachment';
         const ids = taskIds(task);
         const approved = statusNorm(task.status || task.remarks) === 'approved';
         let html = '';
@@ -1019,6 +1028,29 @@
         console.info(`%cIBA approvals ${VERSION} loaded`, 'color:#138A97;font-weight:700');
     }
 
+    function groupInvoiceApprovals(rows) {
+        const vendors = new Map();
+        const compare = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+        for (const row of rows) {
+            const label = String(row.vendorName || '').trim().replace(/\s+/g, ' ') || 'Unknown vendor';
+            const key = label.toLowerCase();
+            if (!vendors.has(key)) vendors.set(key, { label, rows: [] });
+            vendors.get(key).rows.push(row);
+        }
+        const groups = [], singles = [];
+        for (const vendor of [...vendors.values()].sort((a, b) => compare(a.label, b.label))) {
+            if (vendor.rows.length === 1 || vendor.label === 'Unknown vendor') { singles.push(...vendor.rows); continue; }
+            const sites = new Map();
+            for (const row of vendor.rows) {
+                const site = String(row.site || '').trim() || 'Site not recorded';
+                if (!sites.has(site)) sites.set(site, []);
+                sites.get(site).push(row);
+            }
+            groups.push({ ...vendor, sites: [...sites].sort(([a], [b]) => compare(a, b)) });
+        }
+        if (singles.length) groups.push({ label: 'Single-invoice vendors', rows: singles, sites: [['', singles]] });
+        return groups;
+    }
     window.ibaApprovals = {
         VERSION, MAX_APPROVALS,
         statusNorm, attentionNames, namedForMe, myNames, senderName, isCEOUser,
@@ -1028,7 +1060,7 @@
         openDialog, closeDialog, printStamp, sendWhatsApp, decisionToast, toast, processReturned,
         rowActionsHtml, returnNoteText,
         settle, refreshAfterDecision, isUrgent, isApprovalStatus,
-        whatsAppTo, phoneOf, shareForApproval, approvalReminder, approvalMessage
+        whatsAppTo, phoneOf, shareForApproval, approvalReminder, approvalMessage, groupInvoiceApprovals
     };
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });

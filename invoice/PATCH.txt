@@ -1,3 +1,8 @@
+18.0.0 patch 619 - 20-Dec-2026
+1. Ana's DN batch shows invoice priority and routing choices. The local helper matches new SRV receipt scans, combines them with the exact OneDrive invoice files, and verifies the batch before routing it.
+2. COO Approval is a separate step. Other approvers can route to In Process or save their ESN digitally before the handoff to the COO. Normal and Urgent approvals are grouped by vendor and site on desktop and phone.
+3. Rafi has Combine summaries now, with a separate review, save and print step. The CEO list also has Review & combine now.
+
 18.0.0 patch 618
 1. HR Requests separates pending approval, scheduled, ongoing and history. New requests require HR to confirm deployment after approval. The Managing Director paper-signature step opens the print form before asking HR to record the signature.
 2. HR Requests shows approval details at the top of the preview and a Print button on each row. History loads a selected month on request. Signed request removal uses the Super Admin review queue.

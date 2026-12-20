@@ -381,6 +381,7 @@ const WD_ACTIVE_EXACT_INVOICE_STATUS_MAP = {
     // and participate in the same count/blink/color logic as other direct Attention tasks.
     // 12.5.3: Shared All-queue fallback restores missing For Approval pointers.
     'for approval': 'For Approval',
+    'coo approval': 'COO Approval',
     // 14.0.0 patch 5: CEO Approval is the CEO's personal approval queue.
     'ceo approval': 'CEO Approval',
     'po close out': 'PO Close Out',
@@ -793,6 +794,7 @@ function renderWorkdeskActiveTaskTable(tasks) {
     // with counts instead of a dropdown, so every date with entries is seen.
     const apvRules = window.ibaApprovals || null;
     const isApprovalTab = !!(apvRules && apvRules.isApprovalStatus && apvRules.isApprovalStatus(currentActiveTaskFilter));
+    const groupApprovals = !!apvRules?.groupInvoiceApprovals && ['for approval', 'coo approval'].includes(apvRules.statusNorm(currentActiveTaskFilter));
     let urgencyHtml = '';
     let queueTasks = statusFilteredTasks;
     if (isApprovalTab) {
@@ -831,13 +833,13 @@ function renderWorkdeskActiveTaskTable(tasks) {
             dateTabsEl.innerHTML = `
                 <div class="wd-at-queue wd-at-queue-tabs" data-tone="${tone}">
                     ${urgencyHtml}
-                    ${chips ? `<div class="wd-at-date-tabs" role="tablist">${chips}</div>` : ''}
+                    ${chips && !groupApprovals ? `<div class="wd-at-date-tabs" role="tablist">${chips}</div>` : ''}
                 </div>`;
         }
     }
 
     const selectedDateGroup = dateGroups.find(g => g.key === wdActiveTaskSelectedDateKey) || dateGroups[0];
-    const filteredTasks = selectedDateGroup ? selectedDateGroup.tasks.slice().sort(wdActiveTaskCompareQueue) : [];
+    const filteredTasks = groupApprovals ? queueTasks : selectedDateGroup ? selectedDateGroup.tasks.slice().sort(wdActiveTaskCompareQueue) : [];
 
     const tableHead = document.querySelector('#wd-activetask table thead');
     if (tableHead) {
@@ -869,7 +871,7 @@ function renderWorkdeskActiveTaskTable(tasks) {
                     userPos.indexOf('ceo') !== -1 ||
                     userRole === 'admin';
 
-    filteredTasks.forEach(function(task) {
+    const renderTask = function(task, checkbox) {
         const row = document.createElement('tr');
         row.setAttribute('data-key', task.key);
         row.className = 'wd-modern-row tone-' + wdUiStatusTone(task.remarks || 'Pending') + (task.isUrgent === true ? ' wd-row-urgent' : ' wd-row-calm');
@@ -918,7 +920,7 @@ function renderWorkdeskActiveTaskTable(tasks) {
             actionsCell.innerHTML = esnActions;
         } else if (apv && apv.isOpenReturn(task)) {
             actionsCell.innerHTML = apv.rowActionsHtml(task);
-        } else if (task.remarks === 'For Approval' && (isManager || namedApprover)) {
+        } else if (['For Approval', 'COO Approval'].includes(task.remarks) && (isManager || namedApprover)) {
             const approveBtn = document.createElement('button');
             approveBtn.className = 'action-btn approve-btn wd-row-action wd-action-approve';
             approveBtn.innerHTML = '<i class="fa-solid fa-check"></i>';
@@ -961,9 +963,74 @@ function renderWorkdeskActiveTaskTable(tasks) {
             actionsCell.innerHTML = actionsHTML;
         }
 
+        if (checkbox) row.firstElementChild.prepend(checkbox, ' ');
         row.appendChild(actionsCell);
         activeTaskTableBody.appendChild(row);
-    });
+    };
+    if (!groupApprovals) { filteredTasks.forEach(task => renderTask(task)); return; }
+
+    function approvalHeading(label, controls = []) {
+        const tr = document.createElement('tr');
+        tr.className = 'wd-approval-group';
+        const cell = tr.insertCell();
+        cell.colSpan = 10;
+        const title = document.createElement('strong');
+        title.textContent = label;
+        cell.append(title, ...controls);
+        activeTaskTableBody.appendChild(tr);
+    }
+
+    let approving = false;
+    for (const group of apvRules.groupInvoiceApprovals(filteredTasks)) {
+        const selectable = new Map();
+        for (const task of group.rows) {
+            if (task.source !== 'invoice' || !apvRules.canDecide(task)) continue;
+            const box = document.createElement('input');
+            box.type = 'checkbox';
+            box.setAttribute('aria-label', 'Select invoice ' + (task.ref || task.po));
+            box.addEventListener('click', event => event.stopPropagation());
+            selectable.set(task, box);
+        }
+        const all = document.createElement('input');
+        all.type = 'checkbox';
+        const label = document.createElement('label');
+        label.style.marginInline = '12px';
+        label.append(all, ' Select all ' + selectable.size);
+        const approve = document.createElement('button');
+        approve.type = 'button';
+        approve.textContent = 'Approve selected';
+        const boxes = [...selectable.values()];
+        function updateSelection() {
+            const count = boxes.filter(box => box.checked).length;
+            all.checked = boxes.length > 0 && count === boxes.length;
+            all.indeterminate = count > 0 && count < boxes.length;
+            approve.disabled = count === 0;
+            approve.textContent = count ? 'Approve ' + count : 'Approve selected';
+        }
+        all.onchange = () => { boxes.forEach(box => { box.checked = all.checked; }); updateSelection(); };
+        boxes.forEach(box => { box.onchange = updateSelection; });
+        approve.onclick = async () => {
+            const tasks = [...selectable].filter(([, box]) => box.checked).map(([task]) => task);
+            if (approving || !tasks.length || !window.confirm('Approve ' + tasks.length + ' invoice(s) in ' + group.label + '?')) return;
+            approving = true;
+            approve.disabled = true;
+            const failures = [];
+            try {
+                for (const task of tasks) {
+                    try { await apvRules.decide(task, 'Approved', { note: '' }); }
+                    catch (error) { failures.push('PO ' + task.po + ' · ' + error.message); }
+                }
+                if (failures.length) window.alert(failures.join('\n'));
+                await apvRules.refreshAfterDecision();
+            } finally { approving = false; updateSelection(); }
+        };
+        updateSelection();
+        approvalHeading(group.label + ' · ' + group.rows.length, selectable.size ? [label, approve] : []);
+        for (const [site, rows] of group.sites) {
+            if (site) approvalHeading('Site ' + site);
+            rows.forEach(task => renderTask(task, selectable.get(task)));
+        }
+    }
 }
 
 function renderWorkdeskMobileActiveTasks(tasks) {
@@ -1285,7 +1352,7 @@ async function wdLoadPersonalInvoiceLookupTasksForActiveTask(names = [], forceRe
                     // Rejected decisions that went back to the sender. Those were lost
                     // from Irwin's list when the old system cleaned it.
                     const normStatus = wdActiveTaskQueueStatusNorm(rawTaskStatus);
-                    if (!isForApproval && !['ceo approval', 'approved', 'rejected'].includes(normStatus)) continue;
+                    if (!isForApproval && !['coo approval', 'ceo approval', 'approved', 'rejected'].includes(normStatus)) continue;
 
                     const rawAttention = task.attention || task.Attention || task.assignedTo || '';
                     const matchedOwner = uniqueNames.find(name =>
@@ -1973,7 +2040,7 @@ window.wdFocusActiveTask = async function (m) {
 // index Firebase would download the whole list for each filtered read, so
 // then the old single full read is kept. Any error -> the old full read.
 // ==========================================================================
-const WD_APPROVAL_ROW_STATUSES = ['For Approval', 'CEO Approval', 'Approved', 'Rejected'];
+const WD_APPROVAL_ROW_STATUSES = ['For Approval', 'COO Approval', 'CEO Approval', 'Approved', 'Rejected'];
 const WD_ALL_STATUS_INDEX_KEY = 'IBA_ALL_STATUS_INDEX_V1';
 async function wdAllStatusIndexed() {
     let memo = null;

@@ -1784,7 +1784,7 @@ function sumcOpen(remake) {
   if (!isSuperNow() || GUEST) { log('The summary set is for Super Admins.'); return; }
   if (!sumcLoaded) { sumcLoad().then(() => sumcOpen(remake)); return; }
   const due = sumCloseDue();
-  if (remake) { const date = SUMC && !SUMC.baseline && !SUMC.saved ? SUMC.date : due.today; SUMC = { date, madeAt: Date.now(), by: meName(), saved: false, groups: sumcPlan(date) }; sumcSave().catch(() => {}); }
+  if (remake) { const date = due.today; SUMC = { date, madeAt: Date.now(), by: meName(), saved: false, groups: sumcPlan(date) }; sumcSave().catch(() => {}); }
   const set = SUMC;
   showList('Rafi · Summary set' + (set ? ' · ' + sumcLabel(set.date) : ''),
     `Every 2 business weeks. All CEO Approval invoices of the same vendor go into one new summary note; old notes on hold are merged and their names removed. Single invoices are left untouched. Next closing day: ${due.next ? sumcLabel(due.next) : '-'}.`, [], false);
@@ -1887,9 +1887,10 @@ function openCeoList(tab = 'combine') {
   const G2 = ceoListGroups(), cnt = (k) => G2[k].reduce((s, x) => s + x.items.length, 0);
   showList('Rafi · CEO list', 'Every invoice in CEO Approval, by vendor. Combine = the vendor has 2 or more: keep them for the combined summary note. Single = only one: it can go to the CEO on its own now.', [], false);
   const panel = Q('.iba-off-popb');
-  panel.innerHTML = `<div class="iba-off-tabs"><button type="button" data-ceo-tab="combine" class="${tab === 'combine' ? 'on' : ''}">Combine · ${G2.combine.length} vendors · ${cnt('combine')} inv.</button><button type="button" data-ceo-tab="single" class="${tab === 'single' ? 'on' : ''}">Single · ${cnt('single')} inv.</button><button type="button" class="iba-off-sm" data-ceo-print>Print this tab</button></div><div class="iba-off-rows">${ceoListTable(G2[tab], tab)}</div>`;
+  panel.innerHTML = `<div class="iba-off-tabs"><button type="button" data-ceo-tab="combine" class="${tab === 'combine' ? 'on' : ''}">Combine · ${G2.combine.length} vendors · ${cnt('combine')} inv.</button><button type="button" data-ceo-tab="single" class="${tab === 'single' ? 'on' : ''}">Single · ${cnt('single')} inv.</button>${tab === 'combine' ? '<button type="button" class="iba-off-sm" data-ceo-collect>Review &amp; combine now</button>' : ''}<button type="button" class="iba-off-sm" data-ceo-print>Print this tab</button></div><div class="iba-off-rows">${ceoListTable(G2[tab], tab)}</div>`;
   panel.querySelectorAll('[data-ceo-tab]').forEach((b) => b.addEventListener('click', () => openCeoList(b.dataset.ceoTab)));
   panel.querySelector('[data-ceo-print]').addEventListener('click', () => ceoListPrint(tab));
+  panel.querySelector('[data-ceo-collect]')?.addEventListener('click', () => sumcOpen(true));
 }
 function openOfficeBatch(posText, summary) {
   if (!isSuperNow() || GUEST) { log('Batch Entry is available to Super Admins.'); return; }
@@ -2130,24 +2131,191 @@ const RECEIPT_TABS = ['report', 'approved', 'srv done', 'in process'];
 const RELEASE_TABS = ['ceo approval', 'summary']; // p392 (martin): CEO Approval done -> Space = SRV Releases; F only skips CEO Approval
 function dnQueueKey() { return 'iba-dn-waiting:' + window.ibaSessionLock.id(); }
 function readDnQueue() { return JSON.parse(localStorage.getItem(dnQueueKey()) || '[]'); }
-function openAnaDnBatch() {
+function dnActiveKey() { return dnQueueKey() + ':active'; }
+function readDnActive() { return JSON.parse(localStorage.getItem(dnActiveKey()) || 'null'); }
+let dnPolling = false;
+let dnMessage = '';
+let dnReview = [];
+const dnApprover = 'E.Ali';
+async function dnRecords(batch) {
+  return Promise.all(batch.rows.map(async ([po, amount, filename, priority, key, firstApprover, afterFirst]) => {
+    if (!/^\d{4,7}$/.test(po) || !key || /[.#$\[\]/]/.test(key)) throw new Error('Remove older DN rows and add them again from SRV Done.');
+    const path = 'invoice_entries/' + po + '/' + key;
+    const original = (await invDb().ref(path).once('value')).val();
+    const expected = String(original?.invName || '').trim().replace(/\.pdf$/i, '') + '.pdf';
+    const savedAmount = Number(String(original?.amountPaid ?? '').replace(/,/g, ''));
+    if (!original || expected !== filename || !Number.isFinite(savedAmount) || savedAmount.toFixed(2) !== Number(amount).toFixed(2)) {
+      throw new Error('Invoice details changed for ' + filename + '. Review the DN batch.');
+    }
+    return { po, key, path, original, priority, firstApprover, afterFirst };
+  }));
+}
+async function markDnWaiting(batch) {
+  const records = await dnRecords(batch), updates = {};
+  for (const record of records) {
+    const { path, original } = record;
+    if (norm(original.status) === 'dn waiting' && original.dnBatchId === batch.id) continue;
+    if (norm(original.status) !== 'srv done') throw new Error('Only SRV Done invoices can enter this DN batch.');
+    Object.assign(updates, { [path + '/status']: 'DN Waiting', [path + '/remarks']: 'DN Waiting', [path + '/dnBatchId']: batch.id,
+      [path + '/dnOriginalAttention']: original.attention || '', [path + '/updatedAt']: TS() });
+  }
+  if (Object.keys(updates).length) await invDb().ref().update(updates);
+}
+async function routeDnBatch(batch, preflightOnly = false) {
+  const records = await dnRecords(batch), updates = {}, moved = [];
+  for (const { po, key, path, original, priority, firstApprover, afterFirst } of records) {
+    if (original.dnApprovalBatchId === batch.id) continue;
+    if (norm(original.status) !== 'dn waiting' || original.dnBatchId !== batch.id) {
+      throw new Error('PO ' + po + ' is no longer waiting in this DN batch.');
+    }
+    const urgent = priority === 'Urgent';
+    const to = firstApprover || dnApprover;
+    const next = to === dnApprover ? 'coo' : afterFirst === 'coo' ? 'review-to-coo' : 'review-to-process';
+    const status = next === 'coo' ? 'COO Approval' : 'For Approval';
+    const fields = { status, remarks: status, attention: to, urgent, dnStep: next, dnCoo: dnApprover, approvalFlow: null, esnState: null,
+      urgentBy: urgent ? meName() : null, urgentAt: urgent ? TS() : null, statusQueueAt: TS(),
+      statusChangedAt: TS(), updatedAt: TS(), updatedBy: meName(), lastUpdated: TS(), dnApprovalBatchId: batch.id };
+    const guard = await window.ibaApprovals.prepareStatusSave(po, key, original, fields, fields.status);
+    if (!guard.ok) throw new Error('PO ' + po + ' · ' + guard.message);
+    for (const [field, value] of Object.entries(fields)) updates[path + '/' + field] = value;
+    moved.push({ po, key, to, status });
+  }
+  if (preflightOnly) return;
+  if (Object.keys(updates).length) await invDb().ref().update(updates);
+  const indexed = await Promise.allSettled(records.map(async ({ po, key, path, original }) => {
+    const saved = (await invDb().ref(path).once('value')).val();
+    await G('updateInvoiceTaskLookup')?.(po, key, saved, original.dnOriginalAttention || original.attention);
+  }));
+  if (indexed.some(result => result.status === 'rejected')) throw new Error('The batch was saved For Approval. Retrying the approval task index.');
+  await Promise.allSettled(moved.map(({ po, key, to, status }) => window.logInvoiceHistory?.(po, key, status, 'Verified DN batch sent to ' + to)));
+}
+async function pollAnaDnBatch() {
+  const active = readDnActive();
+  if (!active || dnPolling || !isSuperNow() || GUEST || !window.ibaOfficePrint?.dnBatch) return;
+  dnPolling = true;
+  const request = action => window.ibaOfficePrint.dnBatch({ id: active.id, action,
+    ...(action === 'start' ? { rows: active.rows.map(([PO, Amount, Filename, Priority]) => ({ PO, Amount, Filename, Priority })) } : {}) });
+  try {
+    if (!active.started) {
+      await request('start');
+      await markDnWaiting(active);
+      active.started = true;
+      localStorage.setItem(dnActiveKey(), JSON.stringify(active));
+    }
+    const result = await request('status');
+    if (result.state === 'ready') {
+      await routeDnBatch(active, true);
+      await request('publish');
+      dnMessage = 'Saving the verified PDFs to OneDrive.';
+    } else if (result.state === 'published') {
+      await routeDnBatch(active);
+      localStorage.removeItem(dnActiveKey());
+      localStorage.removeItem(dnQueueKey());
+      dnMessage = active.rows.length + ' invoices sent to their approval queues using the saved routes.';
+    } else if (result.state === 'review' || result.state === 'error') {
+      dnReview = (result.rows || []).filter(row => row.Status !== 'Ready');
+      dnMessage = result.error || dnReview.map(row => row.Scan + ' · ' + row.Status).join('\n');
+      active.retry = true;
+      localStorage.setItem(dnActiveKey(), JSON.stringify(active));
+    } else {
+      dnMessage = result.state === 'waiting' ? result.received + ' of ' + result.expected + ' new DN scans received. Ana waits for the exact count.' :
+        result.state === 'publishing' ? 'Saving the verified PDFs to OneDrive.' : 'Reading scans and preparing combined PDFs.';
+    }
+  } catch (error) {
+    dnMessage = error.message;
+  } finally {
+    dnPolling = false;
+    const status = document.querySelector('[data-dn-status]');
+    if (status) status.textContent = dnMessage;
+    const retry = document.querySelector('[data-dn-retry]');
+    if (retry) retry.hidden = !readDnActive()?.retry;
+    const review = document.querySelector('[data-dn-review]');
+    const reviewText = JSON.stringify(dnReview);
+    if (review && review.dataset.rows !== reviewText) {
+      review.dataset.rows = reviewText;
+      review.innerHTML = dnReview.filter(row => row.Status === 'Ambiguous PO and amount' && row.Candidates).map(row =>
+        `<label style="display:block;margin:6px 0">${esc(row.Scan)} <select data-dn-match="${esc(row.Scan)}"><option value="">Choose the invoice PDF</option>
+        ${row.Candidates.split('|').map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('')}</select></label>`).join('');
+    }
+  }
+}
+setInterval(() => { if (isSuperNow() && !GUEST) void pollAnaDnBatch(); }, 4000);
+async function openAnaDnBatch() {
   if (!isSuperNow() || GUEST) return;
-  const rows = readDnQueue();
+  const active = readDnActive();
+  const rows = active?.rows || readDnQueue();
+  let approvers = [];
+  try { approvers = await window.ibaEsnFlow?.approvers?.() || []; } catch (_) {}
+  if (document.querySelector('[data-ana-dn-batch]')) return;
+  const names = [...new Set([dnApprover, ...approvers.map(person => person.name), ...rows.map(row => row[5])].filter(Boolean))];
   const batch = document.createElement('dialog');
+  batch.setAttribute('data-ana-dn-batch', '');
   batch.innerHTML = `<h2>Ana · DN batch</h2>${rows.length ?
-    `<table><thead><tr><th>PO</th><th>Amount to pay</th><th>Invoice PDF</th></tr></thead><tbody>${rows.map(row =>
-      `<tr><td>${esc(row[0])}</td><td>${esc(row[1])}</td><td>${esc(row[2])}</td></tr>`).join('')}</tbody></table>`
+    `<table><thead><tr><th>PO</th><th>Amount to pay</th><th>Invoice PDF</th><th>Priority</th><th>Attention</th><th>After first approval</th></tr></thead><tbody>${rows.map((row, index) =>
+      `<tr><td>${esc(row[0])}</td><td>${esc(row[1])}</td><td>${esc(row[2])}</td><td><fieldset style="display:flex;gap:8px;border:0;padding:0;margin:0" aria-label="Priority for ${esc(row[2])}">
+      <label><input type="radio" name="dn-priority-${index}" value="Normal" data-dn-priority="${index}" ${row[3] === 'Urgent' ? '' : 'checked'}> Normal</label>
+      <label><input type="radio" name="dn-priority-${index}" value="Urgent" data-dn-priority="${index}" ${row[3] === 'Urgent' ? 'checked' : ''}> Urgent</label></fieldset></td>
+      <td><select aria-label="Attention for ${esc(row[2])}" data-dn-attention="${index}">${names.map(name => `<option value="${esc(name)}" ${name === (row[5] || dnApprover) ? 'selected' : ''}>${esc(name === dnApprover ? 'Direct to COO · ' + name : name)}</option>`).join('')}</select></td>
+      <td><select aria-label="After first approval for ${esc(row[2])}" data-dn-next="${index}" ${(!row[5] || row[5] === dnApprover) ? 'disabled' : ''}><option value="process">In Process</option><option value="coo" ${row[6] === 'coo' ? 'selected' : ''}>COO Approval</option></select></td></tr>`).join('')}</tbody></table>`
     : '<p>Tick invoices in SRV Done and press D to add them here.</p>'}
+    <p data-dn-status role="status" style="white-space:pre-line">${esc(dnMessage)}</p><div data-dn-review></div>
     <form method="dialog"><button type="submit">Close</button>
-      <button type="button" data-dn-confirm ${rows.length ? '' : 'disabled'}>Confirm and export DN list</button></form>`;
-  batch.style.cssText = 'max-width:min(760px,90vw);max-height:80vh;overflow:auto;background:#162131;color:#edf3fa;border:1px solid #42566d;border-radius:12px;padding:20px';
-  batch.querySelector('[data-dn-confirm]').onclick = () => exportDnCsv(rows);
+      <button type="button" data-dn-export ${rows.length ? '' : 'disabled'}>Export DN list</button>
+      <button type="button" data-dn-retry ${active?.retry ? '' : 'hidden'}>Retry DN batch</button>
+      <button type="button" data-dn-confirm ${rows.length && !active ? '' : 'disabled'}>Confirm and start</button></form>`;
+  batch.style.cssText = 'max-width:min(1100px,94vw);max-height:80vh;overflow:auto;background:#162131;color:#edf3fa;border:1px solid #42566d;border-radius:12px;padding:20px';
+  batch.addEventListener('change', event => {
+    const choice = event.target.closest('[data-dn-priority],[data-dn-attention],[data-dn-next]');
+    if (!choice) return;
+    const { dnPriority, dnAttention, dnNext } = choice.dataset;
+    if (dnPriority !== undefined) rows[Number(dnPriority)][3] = choice.value;
+    if (dnAttention !== undefined) {
+      rows[Number(dnAttention)][5] = choice.value;
+      batch.querySelector('[data-dn-next="' + dnAttention + '"]').disabled = choice.value === dnApprover;
+    }
+    if (dnNext !== undefined) rows[Number(dnNext)][6] = choice.value;
+    localStorage.setItem(dnQueueKey(), JSON.stringify(rows));
+  });
+  if (active) batch.querySelectorAll('[data-dn-priority],[data-dn-attention],[data-dn-next]').forEach(input => { input.disabled = true; });
+  batch.querySelector('[data-dn-export]').onclick = () => exportDnCsv(rows);
+  batch.querySelector('[data-dn-retry]').onclick = async event => {
+    const state = readDnActive();
+    if (!state?.retry || dnPolling) return;
+    event.currentTarget.hidden = true;
+    try {
+      const choices = [...batch.querySelectorAll('[data-dn-match]')].map(select => ({ Scan: select.dataset.dnMatch, Filename: select.value }));
+      if (choices.some(choice => !choice.Filename) || new Set(choices.map(choice => choice.Filename)).size !== choices.length) {
+        throw new Error('Choose a different invoice PDF for each ambiguous scan.');
+      }
+      await routeDnBatch(state, true);
+      await window.ibaOfficePrint.dnBatch({ id: state.id, action: 'retry', choices });
+      dnReview = [];
+      delete state.retry;
+      localStorage.setItem(dnActiveKey(), JSON.stringify(state));
+      await pollAnaDnBatch();
+    } catch (error) {
+      batch.querySelector('[data-dn-status]').textContent = error.message;
+      batch.querySelector('[data-dn-retry]').hidden = false;
+    }
+  };
+  batch.querySelector('[data-dn-confirm]').onclick = async event => {
+    if (readDnActive()) return;
+    if (!rows.every(row => row[4])) { batch.querySelector('[data-dn-status]').textContent = 'Rebuild this list from SRV Done to include its invoice IDs.'; return; }
+    if (!confirm('Start watching for ' + rows.length + ' new DN scans? After every PDF is saved, send each invoice to its selected approver.')) return;
+    localStorage.setItem(dnActiveKey(), JSON.stringify({ id: crypto.randomUUID(), rows }));
+    event.currentTarget.disabled = true;
+    batch.querySelectorAll('[data-dn-priority],[data-dn-attention],[data-dn-next]').forEach(input => { input.disabled = true; });
+    await pollAnaDnBatch();
+  };
   batch.addEventListener('close', () => batch.remove(), { once: true });
   document.body.append(batch);
   batch.showModal();
+  if (active) void pollAnaDnBatch();
 }
 function exportDnCsv(rows) {
-  const csv = [['PO', 'Amount', 'Filename'], ...rows].map(row => row.map(value => '"' + value.replace(/"/g, '""') + '"').join(',')).join('\r\n');
+  const csv = [['PO', 'Amount', 'Filename', 'Priority'], ...rows.map(([po, amount, filename, priority]) =>
+    [po, amount, filename, priority === 'Urgent' ? 'Urgent' : 'Normal'])].map(row =>
+    row.map(value => '"' + value.replace(/"/g, '""') + '"').join(',')).join('\r\n');
   const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
@@ -2599,6 +2767,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     }
   }
   function queueDnInvoices() {
+    if (readDnActive()) { openAnaDnBatch(); return; }
     const invoices = tickedGroups('srv done').map(group => group.items[0]);
     const rows = invoices.map(row => {
       const filename = String(row.invName || '').trim();
@@ -2611,7 +2780,11 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     }
     try {
       const pending = new Map(readDnQueue().map(row => [row[2].toLowerCase(), row]));
-      rows.forEach(row => pending.set(row[2].toLowerCase(), row));
+      rows.forEach((row, index) => {
+        const name = row[2].toLowerCase();
+        const previous = pending.get(name);
+        pending.set(name, [...row, previous?.[3] || 'Normal', invoices[index].key, previous?.[5] || dnApprover, previous?.[6] || 'process']);
+      });
       localStorage.setItem(dnQueueKey(), JSON.stringify([...pending.values()]));
       setNote('Added ' + rows.length + ' selected invoices to Ana’s DN batch.', 'ok');
       openAnaDnBatch();
@@ -6429,6 +6602,7 @@ function botsHtml() {
   if (B.name === 'Rafi') acts.push(
     `<button type="button" class="iba-off-sm" data-bt="rafi-summary">Summary notes (${waitingSummaryCount()})</button>`,
     '<button type="button" class="iba-off-sm" data-bt="ceo-list">CEO list</button>', // p387
+    '<button type="button" class="iba-off-sm" data-bt="rafi-combine-now">Combine summaries now</button>',
     `<button type="button" class="iba-off-sm" data-bt="rafi-close">Summary set${SUMC && !SUMC.saved && SUMC.groups?.length ? ' (' + SUMC.groups.length + ')' : ''} · next ${esc(sumcLabel(sumCloseDue().next || sumCloseDue().today))}</button>`, // p383: one schedule
     '<button type="button" class="iba-off-sm" data-bt="rtp">Ready to Print</button>');
   const prof = `<div class="iba-off-prof" style="--c:${c}"><button type="button" class="iba-off-port" data-bt="${B.name === 'Rina' ? 'set' : 'none'}" title="${B.name === 'Rina' ? 'Open the Under Review set' : esc(B.name)}">${faceUrl(B.name) ? `<img src="${faceUrl(B.name)}" alt="">` : botFace(c)}</button><div><h4>${B.name === 'Rina' ? `<button type="button" class="iba-off-link" data-bt="set">${esc(B.name)}</button>` : esc(B.name)} <small>${esc(B.tag)}</small></h4><div class="iba-off-role">${esc(BOTROLE[B.name] || B.role)}</div><span class="iba-off-live"><i></i>LIVE · <span data-bot="${esc(B.name)}">${esc(btStatus(B.name))}</span></span><div class="iba-off-acts">${acts.join('')}</div></div></div>`;
@@ -6574,6 +6748,7 @@ async function btAction(act) {
     return;
   }
   if (act === 'rafi-close') return sumcOpen(); // p383
+  if (act === 'rafi-combine-now') return sumcOpen(true);
   if (act === 'ceo-list') return openCeoList(); // p387
   if (act === 'rafi-summary' && isSuperNow()) {
     rafiSummaryLater = '';

@@ -6,7 +6,10 @@ param(
     [string]$InvoiceFolder = 'C:\Users\Irwin\OneDrive - IBA\DC Files\INVOICE',
     [string]$OcrModule = 'D:\IBA OFFICE\print-helper\iba-scan-batch.ps1',
     [string]$Python = 'python',
-    [switch]$Publish
+    [switch]$Publish,
+    [switch]$ConfirmedBatch,
+    [string[]]$ScanNames,
+    [hashtable]$MatchOverrides = @{}
 )
 
 $ErrorActionPreference = 'Stop'
@@ -33,7 +36,7 @@ if ($Publish) {
     $rows = @(Import-Csv -LiteralPath $manifest)
     $ready = @($rows | Where-Object Status -eq 'Ready')
     if (!$ready.Count) { throw 'There are no reviewed PDFs to publish.' }
-    if (!($PSCmdlet.ShouldContinue("Replace $($ready.Count) invoice PDF(s) with the reviewed DN copies?", 'Publish DN batch'))) { return }
+    if (!$ConfirmedBatch -and !($PSCmdlet.ShouldContinue("Replace $($ready.Count) invoice PDF(s) with the reviewed DN copies?", 'Publish DN batch'))) { return }
     foreach ($row in $ready) {
         $target = Resolve-Invoice $row.Filename
         $prepared = Join-Path $workspace $row.Filename
@@ -82,7 +85,9 @@ foreach ($row in @(Import-Csv -LiteralPath $List)) {
 }
 if (!$names.Count) { throw 'The DN list is empty.' }
 
-$scans = @(Get-ChildItem -LiteralPath $source -File | Where-Object Name -Match '^DN_[^\.]+\.pdf$')
+$scans = @(Get-ChildItem -LiteralPath $source -File | Where-Object {
+    $_.Name -match '^DN_[^\.]+\.pdf$' -and (!$ScanNames -or $ScanNames -contains $_.Name)
+})
 if (!$scans.Count) { throw 'No DN_*.pdf scans found.' }
 $matches = foreach ($scan in $scans) {
     $scanHash = Get-Fingerprint $scan.FullName
@@ -91,6 +96,15 @@ $matches = foreach ($scan in $scans) {
     $amount = [regex]::Match($text, '(?im)\bAmount\s+to\s+be\s+paid\s*[:]?\s*(?:QA?R\s*)?([0-9][0-9,]*(?:\.\d{1,2})?)(?![\d.])').Groups[1].Value
     $key = Get-MatchKey $po $amount
     [pscustomobject]@{ Scan = $scan; ScanHash = $scanHash; Key = $key; PO = $po; Amount = $amount }
+}
+$reserved = @{}
+foreach ($match in $matches) {
+    if (!$MatchOverrides.ContainsKey($match.Scan.Name)) { continue }
+    $name = [string]$MatchOverrides[$match.Scan.Name]
+    if (!$match.Key -or $reserved.ContainsKey($name) -or $name -notin @($targets[$match.Key] | ForEach-Object Filename)) {
+        throw "Manual match must use a unique invoice with the same PO and amount: $($match.Scan.Name)"
+    }
+    $reserved[$name] = $match.Scan.Name
 }
 
 $null = New-Item -ItemType Directory -Path $workspace
@@ -116,19 +130,23 @@ if len(PdfReader(output, strict=True).pages) != 1 + len(original.pages):
 '@
 
 $report = foreach ($match in $matches) {
-    $entry = [ordered]@{ Scan = $match.Scan.Name; PO = $match.PO; Amount = $match.Amount; Filename = ''; Status = ''; InvoiceHash = ''; PreparedHash = '' }
+    $entry = [ordered]@{ Scan = $match.Scan.Name; PO = $match.PO; Amount = $match.Amount; Filename = ''; Priority = ''; Status = ''; InvoiceHash = ''; PreparedHash = ''; Candidates = '' }
     $candidates = if ($match.Key) { $targets[$match.Key] }
+    $entry.Candidates = @($candidates | ForEach-Object Filename) -join '|'
+    $manual = $MatchOverrides.ContainsKey($match.Scan.Name)
+    if ($manual) { $candidates = @($candidates | Where-Object Filename -eq $MatchOverrides[$match.Scan.Name]) }
     if (!$candidates) { $entry.Status = 'No matching PO and amount' }
-    elseif (@($candidates).Count -ne 1 -or @($matches | Where-Object Key -eq $match.Key).Count -ne 1) {
+    elseif (!$manual -and (@($candidates).Count -ne 1 -or @($matches | Where-Object Key -eq $match.Key).Count -ne 1)) {
         $entry.Status = 'Ambiguous PO and amount'
     } else {
         $entry.Filename = $candidates.Filename
+        $entry.Priority = if ($candidates.Priority -eq 'Urgent') { 'Urgent' } else { 'Normal' }
         try {
             $invoice = Resolve-Invoice $entry.Filename
             $output = Join-Path $workspace $entry.Filename
             $entry.InvoiceHash = Get-Fingerprint $invoice
             if ((Get-Fingerprint $match.Scan.FullName) -ne $match.ScanHash) { throw 'Scan changed during OCR.' }
-            & $Python -c $merge $match.Scan.FullName $invoice $output
+            $merge | & $Python - $match.Scan.FullName $invoice $output
             if ($LASTEXITCODE) { throw 'PDF merge failed.' }
             if ((Get-Fingerprint $invoice) -ne $entry.InvoiceHash) { throw 'Invoice changed during merge.' }
             $entry.PreparedHash = Get-Fingerprint $output

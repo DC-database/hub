@@ -61,10 +61,17 @@
     // p285 (martin): "Patch notes" shows only what changed in THIS patch, not the whole history (full file one click away)
     async function notes() {
         const v = mine(); let text = '';
-        try { text = await (await fetch('PATCH.txt?ibaVer=' + Date.now(), { cache: 'no-store' })).text(); } catch (_) {}
+        if (location.protocol !== 'file:') {
+            try {
+                const response = await fetch('PATCH.txt?ibaVer=' + Date.now(), { cache: 'no-store' });
+                if (response.ok) text = await response.text();
+            } catch (_) {}
+        }
         const parts = text.split(/\r?\n(?=\d+\.\d+\.\d+ patch )/);
         const head = (b) => (b.match(/^\d+\.\d+\.\d+ patch (\S+)/) || [])[1];
-        const block = parts.find((b) => head(b.trim()) === v.patch) || parts[0] || 'No patch notes found.';
+        const inline = window.IBA_CURRENT_PATCH_NOTES;
+        const block = parts.find((b) => head(b.trim()) === v.patch) ||
+            (inline?.patch === v.patch ? inline.text : '') || 'No patch notes found.';
         document.getElementById('iba-ver-notes')?.remove();
         const d = document.createElement('div'); d.id = 'iba-ver-notes';
         d.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(5,10,18,.6);display:grid;place-items:center;padding:16px';

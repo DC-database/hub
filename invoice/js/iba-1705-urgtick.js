@@ -16,11 +16,12 @@
     'use strict';
 
     var WORD = /\burgent/i;
-    var FOR_APPROVAL = /^for approval$/i;
+    var FOR_APPROVAL = /^(?:for|coo) approval$/i;
     function forApproval(s) { return FOR_APPROVAL.test(String(s || '').trim()); }
     // the one rule every screen uses
     function isUrgentItem(x) {
         if (!x) return false;
+        if (x.dnStep && typeof x.urgent === 'boolean') return x.urgent && forApproval(x.status || x.invoiceStatus || x.remarks);
         if (x.urgent === true) return forApproval(x.status || x.invoiceStatus || x.remarks);
         return WORD.test(String(x.note || x.invoiceNote || ''));
     }

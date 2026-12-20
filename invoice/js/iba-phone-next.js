@@ -583,7 +583,7 @@ function liveTasks() { const l = live(); return (l && l.tasks) ? l.tasks.slice()
 function liveJobs() { const l = live(); return (l && l.jobs) ? l.jobs.slice().sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0)) : []; }
 function asks() { try { return (window.ibaAsks ? window.ibaAsks.list() : []).filter((a) => a && (a.state === 'new' || a.state === 'yes') && a.status !== 'game'); } catch (_) { return []; } }
 // invoice-side tasks: Active task rows that are not For Approval (those are in Approve) and not inventory
-function invTasks() { return liveTasks().filter((t) => !/^for approval$|^ceo approval$/i.test(String(t.status || '').trim())); }
+function invTasks() { return liveTasks().filter((t) => !/^(for approval|coo approval|ceo approval)$/i.test(String(t.status || '').trim())); }
 function invTaskCount() { return asks().length + st.qs.length + invTasks().length; }
 function matJobs() { return liveJobs(); }
 
@@ -603,7 +603,7 @@ function deptOf(it) {
   if (/^(with accounts|paid|epicore close|epicor closed)$/i.test(s)) return 'acc';
   if (/^new entry$/i.test(s)) return 'rec';
   if (/^in process$/i.test(s)) return 'mgmt';
-  if (/^(for approval|ceo approval|approved|rejected)$/i.test(s)) return 'approval';
+  if (/^(for approval|coo approval|ceo approval|approved|rejected)$/i.test(s)) return 'approval';
   if (/^(under review|for accounts)$/i.test(s)) return 'me';
   return 'qs';
 }
@@ -888,7 +888,14 @@ function vApprove(seg) {
   if (st.invErr) return head + `<p class="msg bad">${esc(st.invErr)}</p>`;
   if (!st.inv.length && !nd) return head + seg + `<div class="empty">${st.invLoading ? 'Loading your approvals…' : 'Nothing is waiting for your approval.'}</div>`;
   if (dirOn) return head + seg + (sh.length ? selBar('d', sh) + sh.map(dirCard).join('') : '<div class="empty">No Direct approval is waiting.</div>');
-  return head + seg + (sh.length ? selBar('i', sh) + sh.map(invCard).join('') : `<div class="empty">Nothing ${st.urg} is waiting.</div>`);
+  if (!sh.length) return head + seg + `<div class="empty">Nothing ${st.urg} is waiting.</div>`;
+  const groups = A().groupInvoiceApprovals(sh);
+  const selected = sh.filter(row => st.sel.has('i' + row.key));
+  const amount = selected.reduce((total, row) => total + num(amtOf(row)), 0);
+  return head + seg + `<div class="selbar"><button type="button" class="btn ok go" data-many="i" ${selected.length ? '' : 'disabled'}>Approve${selected.length ? ' ' + selected.length + ' · ' + fmtQ(amount) : ''}</button></div>` +
+    groups.map((group, index) => `<section style="margin-bottom:16px"><div class="sec" style="flex-wrap:wrap;gap:6px">
+      <h3>${esc(group.label)}</h3><button type="button" class="all" data-inv-group="${index}" aria-pressed="${group.rows.every(row => st.sel.has('i' + row.key))}">Select all ${group.rows.length}</button>
+      </div>${group.sites.map(([site, rows]) => `<div>${site ? `<div class="muted" style="padding:4px 0">Site ${esc(site)}</div>` : ''}${rows.map(invCard).join('')}</div>`).join('')}</section>`).join('');
 }
 function reqQty(t) { const a = parseFloat(t.approvedQty); if (isFinite(a) && a > 0) return a; const o = parseFloat(t.orderedQty != null ? t.orderedQty : t.requiredQty); return isFinite(o) ? o : 0; }
 function qtyText(v) { const n = parseFloat(v); if (!isFinite(n)) return '0'; return Number.isInteger(n) ? String(n) : n.toLocaleString('en-US', { maximumFractionDigits: 3 }); }
@@ -1493,7 +1500,15 @@ function onClick(e) {
   if (d.urg) { st.sel.clear(); st.urg = d.urg; st.apPick = true; const sd = AP_SIDE[d.urg]; if (sd && sideOk(sd)) st.side = sd; return paint(); } // p566 (martin): the tab lights its side on the top switch
   if (d.tick) { st.sel.has(d.tick) ? st.sel.delete(d.tick) : st.sel.add(d.tick); return paint(); }
   if (d.all) { const list = d.all === 'i' ? shownInv() : d.all === 'd' ? st.dir : st.stk, keys = list.map((x) => d.all + x.key), on = keys.length && keys.every((k) => st.sel.has(k)); keys.forEach((k) => (on ? st.sel.delete(k) : st.sel.add(k))); return paint(); }
-  if (d.many) { const pre = d.many, keys = [...st.sel].filter((k) => k[0] === pre).map((k) => k.slice(1)); return pre === 'i' ? approveInv(keys) : pre === 'd' ? approveDir(keys) : approveStk(keys); }
+  if (d.invGroup !== undefined) {
+    const group = A().groupInvoiceApprovals(shownInv())[Number(d.invGroup)];
+    if (!group) return;
+    const keys = group.rows.map(row => 'i' + row.key);
+    const selected = keys.every(key => st.sel.has(key));
+    keys.forEach(key => selected ? st.sel.delete(key) : st.sel.add(key));
+    return paint();
+  }
+  if (d.many) { const pre = d.many, keys = pre === 'i' ? shownInv().filter(t => st.sel.has('i' + t.key)).map(t => t.key) : [...st.sel].filter((k) => k[0] === pre).map((k) => k.slice(1)); return pre === 'i' ? approveInv(keys) : pre === 'd' ? approveDir(keys) : approveStk(keys); }
   if (d.dok) return approveDir([d.dok]);
   if (d.hok) return approveHr(d.hok);
   if (d.hrej) return rejectHr(d.hrej);
