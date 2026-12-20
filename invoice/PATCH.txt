@@ -1,3 +1,8 @@
+18.0.0 patch 622 - 20-Dec-2026
+1. Super Admin can permanently delete completed Direct entries from Job Records. The linked PDF and issued ESN number remain.
+2. DN accepts signed receipts from For SRV and SRV Done. Draft rows can be removed and batches can be cancelled before publishing.
+3. The DN helper handles fingerprint checks and PDF replacement in the Windows background worker. Real Windows OCR, matching, combining, and saving were verified using sample PDFs.
+
 18.0.0 patch 621 - 20-Dec-2026
 1. Pending Direct Approval requests have a WhatsApp reminder that opens the Direct approval queue on mobile.
 2. Super Admin can delete unsigned pending Direct entries in Job Records.

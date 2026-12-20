@@ -2133,6 +2133,7 @@ async function saveOfficeAccounts(group, requestedName, target) {
 let invoiceTaskWindow;
 const RECEIPT_TABS = ['report', 'approved', 'srv done', 'in process'];
 const RELEASE_TABS = ['ceo approval', 'summary']; // p392 (martin): CEO Approval done -> Space = SRV Releases; F only skips CEO Approval
+const DN_SOURCE_TABS = ['for srv', 'srv done'];
 function dnQueueKey() { return 'iba-dn-waiting:' + window.ibaSessionLock.id(); }
 function readDnQueue() { return JSON.parse(localStorage.getItem(dnQueueKey()) || '[]'); }
 function dnActiveKey() { return dnQueueKey() + ':active'; }
@@ -2159,9 +2160,10 @@ async function markDnWaiting(batch) {
   for (const record of records) {
     const { path, original } = record;
     if (norm(original.status) === 'dn waiting' && original.dnBatchId === batch.id) continue;
-    if (norm(original.status) !== 'srv done') throw new Error('Only SRV Done invoices can enter this DN batch.');
+    if (!DN_SOURCE_TABS.includes(norm(original.status))) throw new Error('Only For SRV or SRV Done invoices can enter this DN batch.');
     Object.assign(updates, { [path + '/status']: 'DN Waiting', [path + '/remarks']: 'DN Waiting', [path + '/dnBatchId']: batch.id,
-      [path + '/dnOriginalAttention']: original.attention || '', [path + '/updatedAt']: TS() });
+      [path + '/dnOriginalAttention']: original.attention || '', [path + '/dnOriginalStatus']: original.status,
+      [path + '/dnOriginalRemarks']: original.remarks || '', [path + '/updatedAt']: TS() });
   }
   if (Object.keys(updates).length) await invDb().ref().update(updates);
 }
@@ -2193,6 +2195,23 @@ async function routeDnBatch(batch, preflightOnly = false) {
   if (indexed.some(result => result.status === 'rejected')) throw new Error('The batch was saved For Approval. Retrying the approval task index.');
   await Promise.allSettled(moved.map(({ po, key, to, status }) => window.logInvoiceHistory?.(po, key, status, 'Verified DN batch sent to ' + to)));
 }
+async function cancelAnaDnBatch(batch) {
+  const records = await dnRecords(batch);
+  await window.ibaOfficePrint.dnBatch({ id: batch.id, action: 'cancel' });
+  const updates = {};
+  for (const { path, original } of records) {
+    if (norm(original.status) !== 'dn waiting' || original.dnBatchId !== batch.id) continue;
+    Object.assign(updates, {
+      [path + '/status']: original.dnOriginalStatus || 'SRV Done', [path + '/remarks']: original.dnOriginalRemarks ?? 'SRV Done',
+      [path + '/dnBatchId']: null, [path + '/dnOriginalAttention']: null, [path + '/dnOriginalRemarks']: null, [path + '/dnOriginalStatus']: null,
+      [path + '/updatedAt']: TS()
+    });
+  }
+  if (Object.keys(updates).length) await invDb().ref().update(updates);
+  localStorage.removeItem(dnActiveKey());
+  dnReview = [];
+  dnMessage = 'Batch cancelled. Invoices returned to their previous status. Your draft list and original scans are available.';
+}
 async function pollAnaDnBatch() {
   const active = readDnActive();
   if (!active || dnPolling || !isSuperNow() || GUEST || !window.ibaOfficePrint?.dnBatch) return;
@@ -2216,6 +2235,8 @@ async function pollAnaDnBatch() {
       localStorage.removeItem(dnActiveKey());
       localStorage.removeItem(dnQueueKey());
       dnMessage = active.rows.length + ' invoices sent to their approval queues using the saved routes.';
+    } else if (result.state === 'cancelled') {
+      dnMessage = 'Batch cancelled by the helper. Use Cancel batch to return the invoices to their previous status.';
     } else if (result.state === 'review' || result.state === 'error') {
       dnReview = (result.rows || []).filter(row => row.Status !== 'Ready');
       dnMessage = result.error || dnReview.map(row => row.Scan + ' · ' + row.Status).join('\n');
@@ -2255,17 +2276,19 @@ async function openAnaDnBatch() {
   const batch = document.createElement('dialog');
   batch.setAttribute('data-ana-dn-batch', '');
   batch.innerHTML = `<h2>Ana · DN batch</h2>${rows.length ?
-    `<table><thead><tr><th>PO</th><th>Amount to pay</th><th>Invoice PDF</th><th>Priority</th><th>Attention</th><th>After first approval</th></tr></thead><tbody>${rows.map((row, index) =>
+    `<table><thead><tr><th>PO</th><th>Amount to pay</th><th>Invoice PDF</th><th>Priority</th><th>Attention</th><th>After first approval</th>${active ? '' : '<th>Action</th>'}</tr></thead><tbody>${rows.map((row, index) =>
       `<tr><td>${esc(row[0])}</td><td>${esc(row[1])}</td><td>${esc(row[2])}</td><td><fieldset style="display:flex;gap:8px;border:0;padding:0;margin:0" aria-label="Priority for ${esc(row[2])}">
       <label><input type="radio" name="dn-priority-${index}" value="Normal" data-dn-priority="${index}" ${row[3] === 'Urgent' ? '' : 'checked'}> Normal</label>
       <label><input type="radio" name="dn-priority-${index}" value="Urgent" data-dn-priority="${index}" ${row[3] === 'Urgent' ? 'checked' : ''}> Urgent</label></fieldset></td>
       <td><select aria-label="Attention for ${esc(row[2])}" data-dn-attention="${index}">${names.map(name => `<option value="${esc(name)}" ${name === (row[5] || dnApprover) ? 'selected' : ''}>${esc(name === dnApprover ? 'Direct to COO · ' + name : name)}</option>`).join('')}</select></td>
-      <td><select aria-label="After first approval for ${esc(row[2])}" data-dn-next="${index}" ${(!row[5] || row[5] === dnApprover) ? 'disabled' : ''}><option value="process">In Process</option><option value="coo" ${row[6] === 'coo' ? 'selected' : ''}>COO Approval</option></select></td></tr>`).join('')}</tbody></table>`
-    : '<p>Tick invoices in SRV Done and press D to add them here.</p>'}
+      <td><select aria-label="After first approval for ${esc(row[2])}" data-dn-next="${index}" ${(!row[5] || row[5] === dnApprover) ? 'disabled' : ''}><option value="process">In Process</option><option value="coo" ${row[6] === 'coo' ? 'selected' : ''}>COO Approval</option></select></td>
+      ${active ? '' : `<td><button type="button" data-dn-remove="${index}" aria-label="Remove ${esc(row[2])} from this draft">Remove</button></td>`}</tr>`).join('')}</tbody></table>`
+    : '<p>In For SRV or SRV Done, select invoices with a signed receipt and press D to add them here.</p>'}
     <p data-dn-status role="status" style="white-space:pre-line">${esc(dnMessage)}</p><div data-dn-review></div>
     <form method="dialog"><button type="submit">Close</button>
       <button type="button" data-dn-export ${rows.length ? '' : 'disabled'}>Export DN list</button>
       <button type="button" data-dn-retry ${active?.retry ? '' : 'hidden'}>Retry DN batch</button>
+      ${active ? '<button type="button" data-dn-cancel>Cancel batch</button>' : ''}
       <button type="button" data-dn-confirm ${rows.length && !active ? '' : 'disabled'}>Confirm and start</button></form>`;
   batch.style.cssText = 'max-width:min(1100px,94vw);max-height:80vh;overflow:auto;background:#162131;color:#edf3fa;border:1px solid #42566d;border-radius:12px;padding:20px';
   batch.addEventListener('change', event => {
@@ -2282,6 +2305,25 @@ async function openAnaDnBatch() {
   });
   if (active) batch.querySelectorAll('[data-dn-priority],[data-dn-attention],[data-dn-next]').forEach(input => { input.disabled = true; });
   batch.querySelector('[data-dn-export]').onclick = () => exportDnCsv(rows);
+  batch.addEventListener('click', event => {
+    const remove = event.target.closest('[data-dn-remove]');
+    if (!remove || readDnActive()) return;
+    rows.splice(Number(remove.dataset.dnRemove), 1);
+    localStorage.setItem(dnQueueKey(), JSON.stringify(rows));
+    const count = document.querySelector('[data-dn-open] small');
+    if (count) count.textContent = rows.length + ' waiting';
+    batch.close();
+    void openAnaDnBatch();
+  });
+  const cancel = batch.querySelector('[data-dn-cancel]');
+  if (cancel) cancel.onclick = async () => {
+    if (dnPolling || !confirm('Cancel this DN batch and return its invoices to their previous status?')) return;
+    dnPolling = true;
+    cancel.disabled = true;
+    try { await cancelAnaDnBatch(active); batch.close(); void openAnaDnBatch(); }
+    catch (error) { batch.querySelector('[data-dn-status]').textContent = error.message; cancel.disabled = false; }
+    finally { dnPolling = false; }
+  };
   batch.querySelector('[data-dn-retry]').onclick = async event => {
     const state = readDnActive();
     if (!state?.retry || dnPolling) return;
@@ -2346,11 +2388,11 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   const notice = q('[role=status]');
   let tab = initial, selection, busy = false;
   const ticked = new Set(); // p408 (martin): ticked invoices (uid) for one Space / A on several invoices of a PO
-  const TICK_TABS = [...RECEIPT_TABS, 'ceo approval'];
+  const TICK_TABS = [...RECEIPT_TABS, 'for srv', 'ceo approval'];
   const EDIT_TABS = ['report', 'approved', 'srv done', 'in process', 'ceo approval']; // p457 (martin: site cut the amount before In Process): Report, Approved and SRV Done too // p409 (martin): correct Invoice Value / Amount Paid before sending
   const canTick = (group, k) => TICK_TABS.includes(k) && !group.note;
   function tickedGroups(k) { return groupsFor(k, '').filter(g => canTick(g, k) && ticked.has(uid(g.items[0]))); }
-  const statusTabs = ['report', 'approved', 'srv done', 'in process', 'ceo approval', 'for accounts'];
+  const statusTabs = ['report', 'approved', 'for srv', 'srv done', 'in process', 'ceo approval', 'for accounts'];
   function button(host, label, run) {
     const el = document.createElement('button'); el.type = 'button'; el.textContent = label;
     el.addEventListener('click',run); host.append(el); return el;
@@ -2382,7 +2424,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   }
   const TAB_ORDER = [...statusTabs.slice(0, -1), 'summary', 'for accounts', 'other'];
   const TAB_COLOR = { report: '#7FB05A', approved: '#E0B04F', 'srv done': '#5CC6C6', 'in process': '#A88BE0', 'ceo approval': '#D9A441', summary: '#8FB8DE' };
-  const TAB_NAME = { report: 'Report', approved: 'Approved', 'srv done': 'SRV Done', 'in process': 'In Process', 'ceo approval': 'CEO Approval', summary: 'Summary Notes', 'for accounts': 'SRV Releases', other: 'Other Open Invoices' };
+  const TAB_NAME = { report: 'Report', approved: 'Approved', 'for srv': 'For SRV', 'srv done': 'SRV Done', 'in process': 'In Process', 'ceo approval': 'CEO Approval', summary: 'Summary Notes', 'for accounts': 'SRV Releases', other: 'Other Open Invoices' };
   function useTab(k) { // p312: a search hit from another tab: work in that tab without leaving the results
     if (tab === k) return; tab = k;
     for (const el of q('nav').querySelectorAll('button')) el.setAttribute('aria-pressed', String(el.dataset.task === k));
@@ -2391,6 +2433,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   function helpFor(k) {
     const keys = RECEIPT_TABS.includes(k) ? ['Space = confirm to ' + RECEIPT_NEXT[k], 'A = for approval', 'X = tick several', 'E = edit amounts'] : RELEASE_TABS.includes(k) ? (k === 'summary' ? ['Type the summary note name or a PO in it, Enter, then Space = whole note to SRV Releases', 'S = one invoice single (out of the note)'] : ['Space = SRV Releases (single invoices only)', 'X = tick several', 'E = edit amounts']) : [];
     if (k === 'srv done') keys.splice(1, 0, 'D = add to DN Waiting');
+    if (k === 'for srv') keys.push('Signed receipt received? D = add to DN Waiting', 'X = tick several');
     if (k === 'other') keys.push('Space = In Process');
     if (TAB_ORDER.includes(k) && !RELEASE_TABS.includes(k)) keys.push(k === 'for accounts' ? 'F = SRV Releases options' : 'F = skip CEO Approval → SRV Releases');
     return [...keys, '↑/↓ = move'].join(' · ');
@@ -2756,12 +2799,15 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     if (ticked.has(id)) ticked.delete(id); else ticked.add(id);
     buildList(index + 1); // p457 (martin): after X or a click on the box, go to the next entry
     const n = tickedGroups(tab).length;
-    setNote(n ? n + ' ticked · Space = all to ' + (RECEIPT_NEXT[tab] || 'SRV Releases (single)') + (RECEIPT_TABS.includes(tab) ? ' · A = all for approval' : '') : 'No invoices ticked.', 'ok');
+    setNote(n ? n + ' ticked · ' + (tab === 'for srv' ? 'D = add to DN Waiting' :
+      'Space = all to ' + (RECEIPT_NEXT[tab] || 'SRV Releases (single)') + (RECEIPT_TABS.includes(tab) ? ' · A = all for approval' : '')) : 'No invoices ticked.', 'ok');
     if (n) { // p457 (martin): a button too, so the ticked ones go without picking one of them first
       const go = document.createElement('button'); go.type = 'button'; go.className = 'iba-invtask-tickgo';
-      go.textContent = 'Send ' + n + ' to ' + (RECEIPT_NEXT[tab] || 'SRV Releases') + ' (Space)';
-      go.onclick = () => runTicked(' '); notice.append(' ', go);
-      if (tab === 'srv done') {
+      if (tab !== 'for srv') {
+        go.textContent = 'Send ' + n + ' to ' + (RECEIPT_NEXT[tab] || 'SRV Releases') + ' (Space)';
+        go.onclick = () => runTicked(' '); notice.append(' ', go);
+      }
+      if (DN_SOURCE_TABS.includes(tab)) {
         const dn = document.createElement('button');
         dn.type = 'button';
         dn.className = 'iba-invtask-tickgo';
@@ -2773,8 +2819,9 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   }
   function queueDnInvoices() {
     if (readDnActive()) { openAnaDnBatch(); return; }
-    const invoices = tickedGroups('srv done').map(group => group.items[0]);
-    if (!invoices.length && tab === 'srv done' && selection?.items.length === 1 && norm(selection.items[0].status) === 'srv done') {
+    if (!DN_SOURCE_TABS.includes(tab)) return;
+    const invoices = tickedGroups(tab).map(group => group.items[0]);
+    if (!invoices.length && selection?.items.length === 1 && norm(selection.items[0].status) === tab) {
       invoices.push(selection.items[0]);
     }
     const rows = invoices.map(row => {
@@ -2906,7 +2953,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       showFile(row,'INV');
     }
     if (!group.note && EDIT_TABS.includes(tab)) button(action, 'Edit amounts (E)', () => editAmounts(group, 0));
-    if (!group.note && tab === 'srv done') button(action, 'Add to DN Waiting (D)', queueDnInvoices);
+    if (!group.note && DN_SOURCE_TABS.includes(tab)) button(action, 'Add to DN Waiting (D)', queueDnInvoices);
     if (canOpenAccounts(group, tab) && RELEASE_TABS.includes(tab)) {
       button(action, 'SRV Releases (Space)', () => releaseNow(group, 0, tab));
       button(action, 'NIL / other options', () => showAccountsOptions(group, 0, tab));
@@ -3090,12 +3137,12 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   dialog.addEventListener('keydown', event => { // p457 (martin): ticked invoices + Space anywhere in the window (not while typing) = send them all
     if (event.key.toLowerCase() === 'd' && !event.defaultPrevented && !event.isComposing && !event.repeat &&
         !event.ctrlKey && !event.metaKey && !event.altKey && !event.target.closest('input,textarea,select,[contenteditable="true"]') &&
-        tab === 'srv done' && (tickedGroups(tab).length || selection?.items.length === 1)) {
+        DN_SOURCE_TABS.includes(tab) && (tickedGroups(tab).length || selection?.items.length === 1)) {
       event.preventDefault();
       if (!busy) queueDnInvoices();
       return;
     }
-    if (event.key !== ' ' || event.defaultPrevented || event.isComposing || event.repeat || event.ctrlKey || event.metaKey || event.altKey || !ticked.size || !tickedGroups(tab).length ||
+    if (event.key !== ' ' || tab === 'for srv' || event.defaultPrevented || event.isComposing || event.repeat || event.ctrlKey || event.metaKey || event.altKey || !ticked.size || !tickedGroups(tab).length ||
         event.target.closest('input, textarea, select, [contenteditable], .iba-srv-release-choice, .iba-invtask-sendto')) return;
     event.preventDefault(); runTicked(' ');
   });

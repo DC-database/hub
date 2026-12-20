@@ -29,7 +29,16 @@ function Resolve-Invoice([string]$name) {
 }
 
 function Get-Fingerprint([string]$path) {
-    (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+    $stream = [IO.File]::OpenRead((Resolve-LongPath $path))
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '') }
+    finally { $sha.Dispose(); $stream.Dispose() }
+}
+function Resolve-LongPath([string]$path) {
+    $full = [IO.Path]::GetFullPath($path)
+    if ($full.StartsWith('\\?\')) { return $full }
+    if ($full.StartsWith('\\')) { return '\\?\UNC\' + $full.Substring(2) }
+    return '\\?\' + $full
 }
 
 if ($Publish) {
@@ -48,13 +57,13 @@ if ($Publish) {
         $target = Resolve-Invoice $row.Filename
         if ((Get-Fingerprint $target) -eq $row.PreparedHash) { continue }
         $temporary = Join-Path $destination ('.dn-' + [guid]::NewGuid().ToString('N') + '.pdf')
-        $backup = Join-Path $workspace ('Original - ' + $row.Filename)
+        $backup = Join-Path $workspace ('Original-' + $row.InvoiceHash + '.pdf')
         try {
-            Copy-Item -LiteralPath (Join-Path $workspace $row.Filename) -Destination $temporary
+            [IO.File]::Copy((Resolve-LongPath (Join-Path $workspace $row.Filename)), (Resolve-LongPath $temporary))
             if ((Get-Fingerprint $target) -ne $row.InvoiceHash) { throw "OneDrive PDF changed: $($row.Filename)" }
-            [IO.File]::Replace($temporary, $target, $backup)
+            [IO.File]::Replace((Resolve-LongPath $temporary), (Resolve-LongPath $target), (Resolve-LongPath $backup))
         } finally {
-            if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary }
+            [IO.File]::Delete((Resolve-LongPath $temporary))
         }
     }
     Write-Output "Published $($ready.Count) DN PDF(s). Verify the existing invoice links before sending for approval."

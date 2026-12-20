@@ -34,10 +34,20 @@ function Invoke-IbaDnBatch($body) {
         @{ rows = $rows; scanFolder = $script:IbaDnSource; invoiceFolder = $Folder; started = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() } |
             ConvertTo-Json -Depth 6 -Compress | Set-Content -LiteralPath $statePath -Encoding UTF8
     }
-    if (!(Test-Path -LiteralPath $statePath)) { throw 'DN batch not found on this PC.' }
+    if (!(Test-Path -LiteralPath $statePath)) {
+        if ($body.action -eq 'cancel') { return @{ ok = $true; state = 'cancelled' } }
+        throw 'DN batch not found on this PC.'
+    }
     $batch = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
-    if ($body.action -notin @('start','status','publish','retry')) { throw 'Unknown DN action.' }
+    if ($body.action -notin @('start','status','publish','retry','cancel')) { throw 'Unknown DN action.' }
     $result = if (Test-Path -LiteralPath $resultPath) { Get-Content -LiteralPath $resultPath -Raw | ConvertFrom-Json }
+    $job = if (Test-Path -LiteralPath $jobPath) { Get-Content -LiteralPath $jobPath -Raw | ConvertFrom-Json }
+    if ($body.action -eq 'cancel') {
+        if ($job.action -eq 'publish' -or $result.state -eq 'published') { throw 'Publishing already started. Finish or retry publishing this batch.' }
+        if (!$result -and $job -and (Get-Process -Id $job.pid -ErrorAction SilentlyContinue)) { throw 'OCR is still running. Wait until it finishes before cancelling.' }
+        @{ state = 'cancelled' } | ConvertTo-Json -Compress | Set-Content -LiteralPath $resultPath -Encoding UTF8
+        return @{ ok = $true; state = 'cancelled' }
+    }
     if ($body.action -eq 'retry') {
         if ($result.state -notin @('review', 'error')) { throw 'Only a DN batch on hold can be retried.' }
         $previous = Get-Content -LiteralPath $jobPath -Raw | ConvertFrom-Json
@@ -62,7 +72,11 @@ function Invoke-IbaDnBatch($body) {
     if ($result) { return @{ ok = $true; state = $result.state; rows = $result.rows; error = $result.error } }
     if (Test-Path -LiteralPath $jobPath) {
         $job = Get-Content -LiteralPath $jobPath -Raw | ConvertFrom-Json
-        if (!(Get-Process -Id $job.pid -ErrorAction SilentlyContinue)) { throw 'The DN worker stopped before returning a result.' }
+        if (!(Get-Process -Id $job.pid -ErrorAction SilentlyContinue)) {
+            $result = @{ state = 'error'; error = 'The DN worker stopped before returning a result. Retry the batch.' }
+            $result | ConvertTo-Json -Compress | Set-Content -LiteralPath $resultPath -Encoding UTF8
+            return @{ ok = $true; state = $result.state; error = $result.error }
+        }
         return @{ ok = $true; state = $(if ($job.action -eq 'publish') { 'publishing' } else { 'processing' }) }
     }
     if ($body.action -eq 'publish') { throw 'The DN batch is not ready to publish.' }

@@ -333,14 +333,18 @@ async function remove(entry) {
   if (norm(myName()) !== norm(superName())) throw new Error('Only Super Admin can delete a Direct entry.');
   const ref = ddb().ref(ROOT + '/' + entry.key);
   const cur = (await ref.once('value')).val();
-  if (!cur || !canDeleteDirect(cur)) throw new Error('Only pending Direct entries without an approval can be deleted.');
-  const result = await ref.transaction(current => canDeleteDirect(current) ? null : undefined, undefined, false);
+  if (!canDeleteDirect(cur)) throw new Error('Only unsigned pending or completed Direct entries can be deleted.');
+  const result = await ref.transaction(current => {
+    if (!canDeleteDirect(current) || current.status !== cur.status || current.doneAt !== cur.doneAt) return;
+    return null;
+  }, undefined, false);
   if (!result.committed) throw new Error('This Direct entry changed. Refresh before trying again.');
   bump();
 }
 function canDeleteDirect(entry) {
-  return !!entry && norm(myName()) === norm(superName()) && entry.status === 'For Approval' &&
-    !entry.decision && !approvalsOf(entry).length;
+  if (!entry || norm(myName()) !== norm(superName())) return false;
+  if (entry.status === 'For Approval') return !entry.decision && !approvalsOf(entry).length;
+  return !!entry.doneAt && (entry.status === 'Approved' || entry.status === 'Rejected');
 }
 function canRemindDirect(entry) {
   return !!entry?.attention && entry.status === 'For Approval' &&
@@ -1056,7 +1060,7 @@ document.addEventListener('click', async (e) => {
     if (rb.dataset.recPdf) { const u = pdfUrl(it.pdfName); if (u) window.open(u, '_blank', 'noopener'); }
     else if (rb.dataset.recPrint) printSticker(it);
     else if (rb.dataset.recRemind) { try { await remindDirect(it); } catch (error) { toast(error.message); } }
-    else if (canDeleteDirect(it) && confirm('Delete Direct entry for PO ' + it.po + ' · invoice ' + (it.invNo || '—') + '?')) {
+    else if (canDeleteDirect(it) && confirm('Permanently delete the Direct entry for PO ' + it.po + ' · invoice ' + (it.invNo || '—') + '?')) {
       rb.disabled = true;
       try {
         await remove(it);

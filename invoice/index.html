@@ -3904,11 +3904,11 @@ html.iba-preview-shell #wd-activetask.hidden { display:block !important; }
 <script src="js/iba-entry-po-mirror.js?v=18.0.0"></script>
 <script>
       window.IBA_SYSTEM_VERSION = '18.0.0';
- window.IBA_PATCH = '621'; window.IBA_PATCH_DATE = '20-Dec-2026'; // bump on every upload (Settings > System Version)
-      window.IBA_CURRENT_PATCH_NOTES = { patch: '621', text: [
-          'Direct Approval has a WhatsApp reminder that opens the request in the mobile Direct approval queue.',
-          'Super Admin can delete unsigned pending Direct records from Job Records.',
-          'My Invoice Tasks shows DN Waiting beside SRV Done, with an Add to DN Waiting button and D shortcut.'
+ window.IBA_PATCH = '622'; window.IBA_PATCH_DATE = '20-Dec-2026'; // bump on every upload (Settings > System Version)
+      window.IBA_CURRENT_PATCH_NOTES = { patch: '622', text: [
+          'Super Admin can permanently delete completed Direct entries from Job Records after confirmation.',
+          'Add signed receipts to DN Waiting from For SRV or SRV Done. You can remove draft rows or cancel a batch before publishing.',
+          'The DN helper fixes fingerprint checks and PDF replacement in the Windows background worker.'
       ].join('\n\n') };
       window.IBA_VERSION_CHECK_URL = './version.json';
     </script>
@@ -3993,7 +3993,7 @@ html.iba-preview-shell #wd-activetask.hidden { display:block !important; }
 <script src="js/iba-1705-msmenu.js?v=18.0.0"></script>
 <script src="js/iba-1705-trfix.js?v=18.0.0-p182"></script>
 <script src="js/iba-1705-place.js?v=18.0.0"></script>
-<script src="js/iba-direct.js?v=18.0.0-direct-reminder-preview"></script>
+<script src="js/iba-direct.js?v=18.0.0-direct-completed-delete"></script>
 <script src="js/iba-hr.js?v=18.0.0-hr-pipeline-history-layout"></script>
 <script src="js/iba-hr-emp.js?v=18.0.0-p605"></script>
 <script src="js/iba-pw-eye.js?v=18.0.0-p528"></script>
@@ -4031,7 +4031,7 @@ html.iba-preview-shell #wd-activetask.hidden { display:block !important; }
 <script src="js/iba-1709-pwd.js?v=18.0.0-p395"></script>
 <script src="js/iba-1800-pwsave.js?v=18.0.0-p164"></script>
 <script src="js/iba-1714-settabs.js?v=18.0.0-p615"></script>
-<script src="js/iba-office-boot.js?v=18.0.0-dn-waiting-shortcut"></script>
+<script src="js/iba-office-boot.js?v=18.0.0-dn-batch-recovery-preview"></script>
 <script src="js/iba-keys.js?v=18.0.0-p573"></script>
 <script src="js/iba-jobwin.js?v=18.0.0-p584"></script>
 </div>    <script src="js/app-approval-print.js?v=18.0.0"></script>
