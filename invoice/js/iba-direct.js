@@ -154,6 +154,12 @@ async function loadRecords() {
     try { add(await loadQueue()); } catch (_) {}
     for (const nm of myNames()) { try { add(listOf(await ddb().ref(ROOT).orderByChild('decidedFrom').equalTo(nm).once('value'))); } catch (e) { console.warn('[direct] decidedFrom', e); } }
   }
+  if (norm(n) === norm(superName())) {
+    try {
+      const approvers = await approverChoices(true);
+      add(await byQueue([...new Set(approvers.map(person => person.name + '|For Approval'))]));
+    } catch (error) { console.warn('[direct] pending records', error); }
+  }
   return [...all.values()].sort((a, b) => num(b.enteredAt) - num(a.enteredAt));
 }
 // came back to me after a decision
@@ -324,11 +330,34 @@ async function markDone(entry) {
   bump();
 }
 async function remove(entry) {
+  if (norm(myName()) !== norm(superName())) throw new Error('Only Super Admin can delete a Direct entry.');
   const ref = ddb().ref(ROOT + '/' + entry.key);
   const cur = (await ref.once('value')).val();
-  if (cur && cur.status !== 'For Approval') throw new Error('Already ' + cur.status + '. It can no longer be deleted.');
-  await ref.remove();
+  if (!cur || !canDeleteDirect(cur)) throw new Error('Only pending Direct entries without an approval can be deleted.');
+  const result = await ref.transaction(current => canDeleteDirect(current) ? null : undefined, undefined, false);
+  if (!result.committed) throw new Error('This Direct entry changed. Refresh before trying again.');
   bump();
+}
+function canDeleteDirect(entry) {
+  return !!entry && norm(myName()) === norm(superName()) && entry.status === 'For Approval' &&
+    !entry.decision && !approvalsOf(entry).length;
+}
+function canRemindDirect(entry) {
+  return !!entry?.attention && entry.status === 'For Approval' &&
+    (norm(myName()) === norm(superName()) || (canEnter() && norm(entry.enteredBy) === norm(myName())));
+}
+async function remindDirect(entry) {
+  if (!canRemindDirect(entry)) throw new Error('Only the sender or Super Admin can remind a pending Direct approver.');
+  const current = (await ddb().ref(ROOT + '/' + entry.key).once('value')).val();
+  if (!canRemindDirect(current)) throw new Error('This Direct entry is no longer waiting for approval.');
+  const approvals = A();
+  if (!approvals?.whatsAppTo) throw new Error('WhatsApp sharing is unavailable.');
+  const link = 'https://port.iba.com.qa/invoice/?go=approve&direct=' + encodeURIComponent(entry.key);
+  return approvals.whatsAppTo(current.attention, [
+    'Hello ' + current.attention + ',', '', 'A Direct invoice is pending your approval.',
+    'PO ' + current.po + ' · Invoice ' + (current.invNo || '—') + (current.vendor ? ' · ' + current.vendor : ''),
+    'Amount: QAR ' + money(current.amount), '', 'Open Direct Approval: ' + link, '', 'Thank you,', myName()
+  ].join('\n'));
 }
 
 // ---------------------------------------------------------------- ESN sticker
@@ -666,7 +695,7 @@ async function openEntry(prefill) {
 }
 
 // ---------------------------------------------------------------- desktop list window
-const ui = { wait: [], back: [], sel: null, ticks: new Set(), loading: false };
+const ui = { wait: [], back: [], sent: [], sel: null, ticks: new Set(), loading: false };
 function statusTag(e) {
   if (e.status === 'Approved') return '<span class="iba-dir-tag t">Approved</span>';
   if (e.status === 'Rejected') return '<span class="iba-dir-tag r">Rejected</span>';
@@ -691,25 +720,28 @@ function sideHtml() {
     <div class="iba-dir-acts" style="margin-top:12px"><button type="button" class="iba-dir-btn ghost" data-printcancel>Cancel</button><button type="button" class="iba-dir-btn ok" data-printgo>Print ${pl.length} pages</button></div>`;
     ui.sel = null;
   }
-  const all = ui.wait.concat(ui.back);
+  const all = ui.wait.concat(ui.back, ui.sent);
   const e = all.find((x) => x.key === ui.sel) || all[0];
-  if (!e) return '<div class="iba-dir-empty">Nothing here. Direct entries sent to you, and your own entries after a decision, show up here.</div>';
+  if (!e) return '<div class="iba-dir-empty">No pending or returned Direct entries.</div>';
   ui.sel = e.key;
-  const mine = e.status === 'For Approval';
+  const pending = e.status === 'For Approval';
+  const mine = pending && namedForMe(e.attention);
   const dec = e.decision || {};
-  return `<div style="display:flex;gap:8px;align-items:center"><span class="iba-dir-pill">Direct</span>${mine ? '' : statusTag(e)}</div>
+  return `<div style="display:flex;gap:8px;align-items:center"><span class="iba-dir-pill">Direct</span>${statusTag(e)}</div>
     <h2 style="margin-top:8px">${esc(e.vendor || 'Vendor')}</h2>
     <div class="iba-dir-amt">${esc(money(e.amount))} <small>QAR</small></div>
     <div class="iba-dir-meta"><div><small>PO</small><b>${esc(e.po)}</b></div><div><small>Invoice</small><b>${esc(e.invNo || '—')}</b></div>
       <div><small>Site</small><b>${esc(e.site || '—')}</b></div><div><small>Sent by · on</small><b>${esc(e.enteredBy || '—')} · ${esc(day(e.enteredAt))}</b></div>
-      ${e.invDate ? `<div><small>Invoice date</small><b>${esc(day(e.invDate))}</b></div>` : ''}${mine ? '' : `<div><small>${esc(e.status)} by · on</small><b>${esc(dec.by || '—')} · ${esc(day(e.decidedAt))}</b></div>`}</div>
+      ${e.invDate ? `<div><small>Invoice date</small><b>${esc(day(e.invDate))}</b></div>` : ''}${pending ? '' : `<div><small>${esc(e.status)} by · on</small><b>${esc(dec.by || '—')} · ${esc(day(e.decidedAt))}</b></div>`}</div>
     ${e.note ? `<div class="iba-dir-note">${esc(e.note)}</div>` : ''}
-    ${!mine && dec.note ? `<div class="iba-dir-note"><b>Note:</b> ${esc(dec.note)}</div>` : ''}
+    ${!pending && dec.note ? `<div class="iba-dir-note"><b>Note:</b> ${esc(dec.note)}</div>` : ''}
     ${approvalsOf(e).length ? `<div class="iba-dir-note"><b>Approvals ${approvalsOf(e).length} of ${MAX_APPROVALS}</b>${approvalsOf(e).map((a) => `<br>${esc(a.by)} · ${esc(day(a.at))} · ${esc(a.esn)}`).join('')}</div>` : ''}
     <button type="button" class="iba-dir-btn t" style="width:100%;margin-bottom:10px" data-pdf="${esc(e.key)}">Open PDF · ${esc(e.pdfName || '')}</button>
     <div class="iba-dir-err" data-err></div>
     ${mine ? `<label class="iba-dir-f">Note (needed to reject)<textarea rows="2" data-note></textarea></label>
       <div class="iba-dir-acts"><button type="button" class="iba-dir-btn rej" data-rej="${esc(e.key)}">Reject</button><button type="button" class="iba-dir-btn ok" data-ok="${esc(e.key)}">Approve</button></div>`
+    : pending ? `<p class="iba-dir-hint">Waiting for ${esc(e.attention)}.</p>
+      ${canRemindDirect(e) ? `<button type="button" class="iba-dir-btn t" data-direct-remind="${esc(e.key)}"><i class="fa-brands fa-whatsapp"></i> Remind on WhatsApp</button>` : ''}`
     : `${e.status === 'Approved' && approvalsOf(e).length < MAX_APPROVALS ? `<label class="iba-dir-f">Send to the next approver (optional)<span class="iba-dir-line"><select data-next-to><option value="">Loading…</option></select><button type="button" class="iba-dir-btn t" data-next="${esc(e.key)}">Send</button></span></label>` : ''}
       <div class="iba-dir-acts">${approvalsOf(e).length ? `<button type="button" class="iba-dir-btn t" data-print="${esc(e.key)}">Print ESN</button>` : '<span></span>'}<button type="button" class="iba-dir-btn ok" data-done="${esc(e.key)}">Done</button></div>`}`;
 }
@@ -724,6 +756,7 @@ function listHtml() {
     : '<div class="iba-dir-empty">Nothing is waiting for you.</div>';
   const pl = printList();
   if (ui.back.length) h += `<h3>Back to you (${ui.back.length})</h3>` + (pl.length > 1 ? `<div class="iba-dir-bar">Numbers = page order<button type="button" class="iba-dir-btn ok" data-printall>Print all ESN (${pl.length})</button></div>` : '') + hd + ui.back.map((e) => rowHtml(e, false)).join('');
+  if (ui.sent.length) h += `<h3>Sent by you · Awaiting approval (${ui.sent.length})</h3>` + hd + ui.sent.map(e => rowHtml(e, false)).join('');
   return h;
 }
 function paintList() {
@@ -739,14 +772,15 @@ function paintList() {
       nx.innerHTML = '<option value="">Choose…</option>' + list.filter((a) => !done.has(norm(a.name))).map((a) => `<option value="${esc(a.name)}">${esc(a.name)}${a.pos ? ' · ' + esc(a.pos) : ''}</option>`).join('');
     });
   }
-  if (!ui.wait.concat(ui.back).length) w.querySelector('[data-side]').style.display = 'none';
+  if (!ui.wait.concat(ui.back, ui.sent).length) w.querySelector('[data-side]').style.display = 'none';
   else w.querySelector('[data-side]').style.display = '';
 }
 async function reloadList() {
   ui.loading = true; paintList();
   try {
-    const [w, b] = await Promise.all([loadQueue(), loadReturned()]);
+    const [w, b, sent] = await Promise.all([loadQueue(), loadReturned(), canEnter() ? loadMine() : []]);
     ui.wait = w; ui.back = b;
+    ui.sent = sent.filter(entry => entry.status === 'For Approval' && !namedForMe(entry.attention));
     counts.n = w.length + b.length; counts.w = w.length; counts.at = Date.now(); paintTab();
     window.dispatchEvent(new CustomEvent('iba-direct-count', { detail: { wait: w.length, back: b.length } }));
   } catch (e) { toast((e && e.message) || 'Could not load Direct approvals.'); }
@@ -764,11 +798,12 @@ async function openList() {
 async function onListClick(ev) {
   const t = ev.target.closest('button, .iba-dir-row'); if (!t) return;
   const d = t.dataset, w = dim.querySelector('.iba-dir-win');
-  const find = (k) => ui.wait.concat(ui.back).find((x) => x.key === k);
+  const find = (k) => ui.wait.concat(ui.back, ui.sent).find((x) => x.key === k);
   const err = (m) => { const e = w.querySelector('[data-side] [data-err]'); if (e) e.textContent = m; else toast(m); };
   if (d.tick) { ev.stopPropagation(); ui.ticks.has(d.tick) ? ui.ticks.delete(d.tick) : ui.ticks.add(d.tick); return paintList(); }
   if (d.all !== undefined) { const on = ui.wait.length && ui.wait.every((x) => ui.ticks.has(x.key)); ui.wait.forEach((x) => (on ? ui.ticks.delete(x.key) : ui.ticks.add(x.key))); return paintList(); }
   if (d.open) { ui.sel = d.open; return paintList(); }
+  if (d.directRemind) { try { await remindDirect(find(d.directRemind)); } catch (error) { err(error.message); } return; }
   if (d.pdf) { const e = find(d.pdf); if (e) window.open(pdfUrl(e.pdfName), '_blank', 'noopener'); return; }
   if (d.print) { return printSticker(find(d.print)); }
   if (d.printall !== undefined) { ui.sel = '__printall'; return paintList(); }
@@ -960,7 +995,9 @@ function paintRecRows() {
     const h = tr.querySelector('.wd-action-history'); if (!h) return;
     const hasEsn = approvalsOf(r._e).some((a) => a.esn);
     h.outerHTML = '<button type="button" class="action-btn wd-row-action wd-action-history wd-history-icon-only" data-rec-pdf="' + esc(r.key) + '" title="Open PDF: ' + esc(r._e.pdfName || '') + '" aria-label="Open PDF"><i class="fa-solid fa-file-pdf"></i></button>' +
-      (hasEsn ? '<button type="button" class="action-btn wd-row-action wd-action-history wd-history-icon-only" data-rec-print="' + esc(r.key) + '" title="Print ESN sticker" aria-label="Print ESN sticker"><i class="fa-solid fa-print"></i></button>' : '');
+      (hasEsn ? '<button type="button" class="action-btn wd-row-action wd-action-history wd-history-icon-only" data-rec-print="' + esc(r.key) + '" title="Print ESN sticker" aria-label="Print ESN sticker"><i class="fa-solid fa-print"></i></button>' : '') +
+      (canRemindDirect(r._e) ? '<button type="button" class="action-btn wd-row-action" data-rec-remind="' + esc(r.key) + '" title="Remind on WhatsApp" aria-label="Remind on WhatsApp"><i class="fa-brands fa-whatsapp"></i></button>' : '') +
+      (canDeleteDirect(r._e) ? '<button type="button" class="action-btn wd-row-action wd-action-reject" data-rec-delete="' + esc(r.key) + '" title="Delete Direct entry" aria-label="Delete Direct entry"><i class="fa-solid fa-trash"></i></button>' : '');
   });
   const first = body.querySelector('tr'); if (first) first.setAttribute('data-iba-dir', '1');
   // Print Current Report: same header, Direct title
@@ -1004,20 +1041,30 @@ function paintRecTab() {
   // a person who only has this tab (no other Job Records) lands on it
   if (!REC.on && !tabs.querySelector('button:not(.iba-dir-rectab)') && $('wd-reporting') && !$('wd-reporting').classList.contains('hidden')) showRec(true);
 }
-document.addEventListener('click', (e) => {
+document.addEventListener('click', async (e) => {
   const t = e.target && e.target.closest && e.target.closest('#report-tabs button');
   if (t) {
     if (t.classList.contains('iba-dir-rectab')) { e.preventDefault(); e.stopPropagation(); showRec(true); return; }
     if (REC.on) showRec(false);
     return;
   }
-  const rb = e.target && e.target.closest && e.target.closest('[data-rec-pdf],[data-rec-print]');
+  const rb = e.target && e.target.closest && e.target.closest('[data-rec-pdf],[data-rec-print],[data-rec-remind],[data-rec-delete]');
   if (rb) {
     e.preventDefault(); e.stopPropagation();
-    const it = (REC.list || []).find((x) => x.key === (rb.dataset.recPdf || rb.dataset.recPrint));
+    const it = (REC.list || []).find((x) => x.key === (rb.dataset.recPdf || rb.dataset.recPrint || rb.dataset.recRemind || rb.dataset.recDelete));
     if (!it) return;
     if (rb.dataset.recPdf) { const u = pdfUrl(it.pdfName); if (u) window.open(u, '_blank', 'noopener'); }
-    else printSticker(it);
+    else if (rb.dataset.recPrint) printSticker(it);
+    else if (rb.dataset.recRemind) { try { await remindDirect(it); } catch (error) { toast(error.message); } }
+    else if (canDeleteDirect(it) && confirm('Delete Direct entry for PO ' + it.po + ' · invoice ' + (it.invNo || '—') + '?')) {
+      rb.disabled = true;
+      try {
+        await remove(it);
+        REC.list = REC.list.filter(entry => entry.key !== it.key);
+        paintRecRows();
+        toast('Direct entry deleted.');
+      } catch (error) { toast(error.message); rb.disabled = false; }
+    }
     return;
   }
   // Clear while Direct is open: empty the search, stay on Direct

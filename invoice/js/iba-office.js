@@ -2390,6 +2390,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   }
   function helpFor(k) {
     const keys = RECEIPT_TABS.includes(k) ? ['Space = confirm to ' + RECEIPT_NEXT[k], 'A = for approval', 'X = tick several', 'E = edit amounts'] : RELEASE_TABS.includes(k) ? (k === 'summary' ? ['Type the summary note name or a PO in it, Enter, then Space = whole note to SRV Releases', 'S = one invoice single (out of the note)'] : ['Space = SRV Releases (single invoices only)', 'X = tick several', 'E = edit amounts']) : [];
+    if (k === 'srv done') keys.splice(1, 0, 'D = add to DN Waiting');
     if (k === 'other') keys.push('Space = In Process');
     if (TAB_ORDER.includes(k) && !RELEASE_TABS.includes(k)) keys.push(k === 'for accounts' ? 'F = SRV Releases options' : 'F = skip CEO Approval → SRV Releases');
     return [...keys, '↑/↓ = move'].join(' · ');
@@ -2773,6 +2774,9 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   function queueDnInvoices() {
     if (readDnActive()) { openAnaDnBatch(); return; }
     const invoices = tickedGroups('srv done').map(group => group.items[0]);
+    if (!invoices.length && tab === 'srv done' && selection?.items.length === 1 && norm(selection.items[0].status) === 'srv done') {
+      invoices.push(selection.items[0]);
+    }
     const rows = invoices.map(row => {
       const filename = String(row.invName || '').trim();
       const amount = String(row.amountPaid ?? '').replace(/,/g, '').trim();
@@ -2790,6 +2794,8 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
         pending.set(name, [...row, previous?.[3] || 'Normal', invoices[index].key, previous?.[5] || dnApprover, previous?.[6] || 'process']);
       });
       localStorage.setItem(dnQueueKey(), JSON.stringify([...pending.values()]));
+      const count = q('[data-dn-open] small');
+      if (count) count.textContent = pending.size + ' waiting';
       setNote('Added ' + rows.length + ' selected invoices to Ana’s DN batch.', 'ok');
       openAnaDnBatch();
     } catch (error) { setNote(error.message || 'Could not save the DN batch.', 'err'); }
@@ -2900,6 +2906,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       showFile(row,'INV');
     }
     if (!group.note && EDIT_TABS.includes(tab)) button(action, 'Edit amounts (E)', () => editAmounts(group, 0));
+    if (!group.note && tab === 'srv done') button(action, 'Add to DN Waiting (D)', queueDnInvoices);
     if (canOpenAccounts(group, tab) && RELEASE_TABS.includes(tab)) {
       button(action, 'SRV Releases (Space)', () => releaseNow(group, 0, tab));
       button(action, 'NIL / other options', () => showAccountsOptions(group, 0, tab));
@@ -2932,11 +2939,17 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     });
     tabButton.dataset.task = key;
     // p322 (martin): tab = where the invoice IS now (big); the next step is small underneath; found count badge
-    tabButton.innerHTML = '<b>' + esc(label) + '</b>' + (RECEIPT_NEXT[key] ? '<small>Space → ' + esc(RECEIPT_NEXT[key]) + '</small>' : '<small>view</small>') + '<i class="iba-invtask-hits" hidden></i>';
+    tabButton.innerHTML = '<b>' + esc(label) + '</b>' + (key === 'srv done' ? '<small>Space → In Process · D → DN</small>' : RECEIPT_NEXT[key] ? '<small>Space → ' + esc(RECEIPT_NEXT[key]) + '</small>' : '<small>view</small>') + '<i class="iba-invtask-hits" hidden></i>';
     tabButton.style.setProperty('--fold', TAB_COLOR[key] || '#3880a4');
   }
+  const dnOpen = button(q('nav'), '', () => openAnaDnBatch());
+  dnOpen.setAttribute('data-dn-open', '');
+  dnOpen.title = 'Review DN invoices and choose their approval route';
+  dnOpen.innerHTML = '<b>DN Waiting</b><small>' + readDnQueue().length + ' waiting</small>';
+  dnOpen.style.setProperty('--fold', '#5CC6C6');
+  q('[data-task="srv done"]')?.after(dnOpen);
   function markTabs(term) { // p322: tabs where the search found invoices light up in their colour with the count
-    for (const el of q('nav').querySelectorAll('button')) {
+    for (const el of q('nav').querySelectorAll('button[data-task]')) {
       const n = term ? groupsFor(el.dataset.task, term).length : 0, badge = el.querySelector('.iba-invtask-hits');
       el.classList.toggle('is-found', n > 0); if (badge) { badge.hidden = !n; badge.textContent = n; }
     }
@@ -3077,7 +3090,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   dialog.addEventListener('keydown', event => { // p457 (martin): ticked invoices + Space anywhere in the window (not while typing) = send them all
     if (event.key.toLowerCase() === 'd' && !event.defaultPrevented && !event.isComposing && !event.repeat &&
         !event.ctrlKey && !event.metaKey && !event.altKey && !event.target.closest('input,textarea,select,[contenteditable="true"]') &&
-        tab === 'srv done' && tickedGroups(tab).length) {
+        tab === 'srv done' && (tickedGroups(tab).length || selection?.items.length === 1)) {
       event.preventDefault();
       if (!busy) queueDnInvoices();
       return;

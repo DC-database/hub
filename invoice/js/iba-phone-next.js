@@ -1573,7 +1573,20 @@ async function enter() {
   // p608: HR reminder link (?go=approve&hr=<key>) lands on Approve > Manpower with that request on top
   let goHr = '';
   try { if (H() && H().peekGoHr && H().peekGoHr()) { goHr = H().takeGoHr() || ''; if (P() && P().goApprove) P().goApprove(); } } catch (_) {}
-  if (goHr) {
+  let goDirect = '';
+  try {
+    const [key, at] = (sessionStorage.getItem('iba-go-direct-v1') || '').split('|');
+    sessionStorage.removeItem('iba-go-direct-v1');
+    if (key && Date.now() - Number(at) < 30 * 60000) goDirect = key;
+  } catch (_) {}
+  if (goDirect && !goHr) {
+    P()?.goApprove?.();
+    const i = st.dir.findIndex(entry => String(entry.key) === goDirect);
+    if (i >= 0) {
+      st.dir.unshift(st.dir.splice(i, 1)[0]);
+      st.view = 'approve'; st.urg = 'direct'; st.apPick = true; st.side = 'inv';
+    } else toast('That Direct request is no longer waiting for you.');
+  } else if (goHr) {
     const i = st.hr.findIndex((x) => String(x.key) === goHr);
     if (i >= 0) { st.hr.unshift(st.hr.splice(i, 1)[0]); st.view = 'approve'; st.urg = 'hr'; st.apPick = true; if (sideOk('hr')) st.side = 'hr'; }
     else { try { st.hrKey = goHr; st.hrFrom = 'home'; st.side = sideOk('hr') ? 'hr' : st.side; await loadHrAll(true); if (st.hrAll.some((x) => String(x.key) === goHr)) st.view = 'hrd'; else toast('That HR request is no longer waiting for you.'); } catch (_) {} }

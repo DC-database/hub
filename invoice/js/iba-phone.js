@@ -385,6 +385,7 @@
             sp.delete('go');
             // 18.0.0 patch 608: HR reminder link also names the request (&hr=<key>); js/iba-hr.js + iba-phone-next.js open it
             if (sp.get('hr')) { sessionStorage.setItem('iba-go-hr-v1', String(sp.get('hr')).slice(0, 64) + '|' + Date.now()); sp.delete('hr'); }
+            if (sp.get('direct')) { sessionStorage.setItem('iba-go-direct-v1', String(sp.get('direct')).slice(0, 64) + '|' + Date.now()); sp.delete('direct'); }
             var q = sp.toString();
             history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '') + location.hash);
         }

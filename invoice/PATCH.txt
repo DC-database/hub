@@ -1,3 +1,8 @@
+18.0.0 patch 621 - 20-Dec-2026
+1. Pending Direct Approval requests have a WhatsApp reminder that opens the Direct approval queue on mobile.
+2. Super Admin can delete unsigned pending Direct entries in Job Records.
+3. My Invoice Tasks shows DN Waiting beside SRV Done and an Add to DN Waiting button for selected invoices.
+
 18.0.0 patch 620 - 20-Dec-2026
 1. Current note suggestions now search for the vendor or note you type and show the latest eligible match.
 2. Rafi refreshes the active-note lookup after saving combined summaries.
