@@ -87,42 +87,11 @@ function defaultPlace(coo, occupied) {
   const choices = coo ? RIGHT_SLOTS : ['M', ...RIGHT_SLOTS];
   return choices.find(place => !occupied.includes(place)) || '';
 }
+// p626 DNA (Delivery Note Approval): DNA invoices never get a sticker. js/iba-office-dna.js stamps their ESN on the
+// DN page of the combined PDF instead. Only a CEO decision on a DNA invoice follows the normal Ready to Print path.
+function dnaSkip(r) { return !!(r && r.dna && (r.approvalDecision || {}).kind !== 'ceo'); } // r.dna = record, or true on a task-index row
 function wants(r) {
-  if (r?.dnStep === 'review-to-coo') return false;
-  return r && norm(r.status) === 'approved' && String(r.esn || '').trim() && r.approvalFlow !== 'site' && !r.esnState && (forMe(r.attention) || retainedCooApproval(r));
-}
-function needsDnStamp(r) { return r?.dnStep === 'review-to-coo' && norm(r.status) === 'approved' && !!r.esn; }
-function needsDnHandoff(r) { return needsDnStamp(r) || !!r?.dnCooIndexPending; }
-
-async function finishDnIndex(ref, row, invoice) {
-  const lookup = G('updateInvoiceTaskLookup');
-  if (!lookup) throw new Error('The invoice task index is unavailable.');
-  await lookup(row.po, row.key, invoice, invoice.dnCooIndexPending.previousAttention);
-  await ref.child('dnCooIndexPending').transaction(current =>
-    current?.esn === invoice.dnCooIndexPending.esn ? null : undefined, undefined, false);
-  G('updateLocalInvoiceCache')?.(row.po, row.key, { ...invoice, dnCooIndexPending: null });
-}
-
-async function forwardStampedDn(row) {
-  const ref = invDb().ref(`invoice_entries/${row.po}/${row.key}`);
-  const invoice = (await ref.once('value')).val();
-  if (invoice?.dnCooIndexPending) return finishDnIndex(ref, row, invoice);
-  if (!needsDnStamp(invoice)) return;
-  const target = invoice.dnCoo || 'E.Ali';
-  const at = Date.now();
-  const updates = { status: 'COO Approval', remarks: 'COO Approval', attention: target, dnStep: 'coo',
-    dnReviewerEsn: invoice.esn, dnCooIndexPending: { esn: invoice.esn, previousAttention: invoice.attention || '' },
-    approvalReturnOpen: false, statusChangedAt: at, statusQueueAt: at, updatedAt: at, updatedBy: me(), lastUpdated: at };
-  const gate = await window.ibaApprovals.prepareStatusSave(row.po, row.key, invoice, updates, updates.status);
-  if (!gate.ok) throw new Error(gate.message);
-  await saveDnStamp({ ...invoice, po: row.po, key: row.key, approver: invoice.last_approver }, 'M');
-  const result = await ref.transaction(current => {
-    if (needsDnStamp(current) && current.esn === invoice.esn && current.invName === invoice.invName) return { ...current, ...updates };
-  }, undefined, false);
-  if (!result.committed) throw new Error('Invoice changed after the DN stamp was saved.');
-  const saved = result.snapshot.val();
-  await window.logInvoiceHistory?.(row.po, row.key, 'COO Approval', 'First ESN saved digitally; sent to ' + target);
-  await finishDnIndex(ref, row, saved);
+  return r && !dnaSkip(r) && norm(r.status) === 'approved' && String(r.esn || '').trim() && r.approvalFlow !== 'site' && !r.esnState && (forMe(r.attention) || retainedCooApproval(r));
 }
 
 // ---------------------------------------------------------------- queue
@@ -168,7 +137,7 @@ async function handoffPrinted(row) {
     if (!current) return current;
     if (current.officeEsnHandoff?.esn === row.esn) return current;
     if (!wants(current) || String(current.esn).trim() !== row.esn) return;
-    if (isCooApproval(current) || current.dnStep === 'coo') return current;
+    if (isCooApproval(current)) return current;
     return { ...current, status: 'In Process', remarks: 'In Process', attention: coo.Name.trim(),
       statusChangedAt: at, statusQueueAt: at, updatedAt: at, lastUpdated: at, updatedBy: me(), approvalReturnOpen: false,
       officeEsnHandoff: { esn: row.esn, previousAttention: current.attention || '', at },
@@ -195,12 +164,11 @@ async function stage(r, why, autoPrint) {
   let inv = r; try { const s = (await invDb().ref(`invoice_entries/${r.po}/${r.key}`).once('value')).val(); if (s) inv = Object.assign({ po: r.po, key: r.key }, s); } catch (_) {}
   if (!wants(inv) || String(inv.esn).trim() !== esn) return false;
   const pi = (ctx && ctx.poInfo) ? ctx.poInfo(r.po, inv) : {};
-  const coo = isCooApproval(inv) || inv.dnStep === 'coo';
+  const coo = isCooApproval(inv);
   const res = await mainDb().ref(`${ROOT}/${id}`).transaction((cur) => {
     if (cur && cur.esn === esn) return; // already staged / printed / skipped for this ESN
     const occupied = occupiedPlaces(cur?.state === 'printed' ? cur : cur?.prev ? { ...cur.prev, occupied: cur.occupied } : null);
-    const place = inv.dnStep === 'coo' ? 'RB' : inv.dnStep === 'review-to-process' ? 'M' : defaultPlace(coo, occupied);
-    return { esn, state: 'staged', place, occupied, po: String(r.po), key: String(r.key), invNumber: inv.invNumber || '', invName: inv.invName || '', invEntryID: inv.invEntryID || '',
+    return { esn, state: 'staged', place: defaultPlace(coo, occupied), occupied, po: String(r.po), key: String(r.key), invNumber: inv.invNumber || '', invName: inv.invName || '', invEntryID: inv.invEntryID || '',
       vendor: pi.vendor || inv.vendorName || '', site: String(pi.site || inv.site || ''), value: inv.invValue || '', approver: inv.last_approver || '', approvals: slots(inv), autoPrint: !!autoPrint,
       stagedAt: Date.now(), stagedBy: why || 'bot', prev: cur && cur.state === 'printed' ? { esn: cur.esn || '', printedAt: cur.printedAt || 0, place: cur.place || '' } : null };
   });
@@ -218,9 +186,6 @@ async function scan(rows, c, force, reuseMs) {
     const cand = (rows || []).filter((r) => wants(r) && !((Qd[idOf(r.po, r.key)] || {}).esn === String(r.esn).trim()));
     olderList = cand.filter((r) => approvedAt(r) && approvedAt(r) < meta.startedAt); olderN = olderList.length;
     if (!inHours() && !force) return 0;
-    for (const row of (rows || []).filter(needsDnHandoff)) {
-      try { await forwardStampedDn(row); } catch (error) { console.warn('[DN ESN handoff]', row.po, error); }
-    }
     for (const r of cand.filter((x) => !(approvedAt(x) && approvedAt(x) < meta.startedAt))) { try { if (await stage(r, null, true)) n++; } catch (e) { console.warn('[ready to print] stage', r.po, e); } }
     await autoPrintPending();
     if (n && ctx && ctx.log) ctx.log(`<b>Rafi</b> put ${n} approved invoice${n > 1 ? 's' : ''} on <b>Ready to Print</b>. Exact PDF matches print automatically; unresolved PDFs stay in the tray.`);
@@ -259,9 +224,6 @@ async function findSrvPdf(name, opts) { // p607: opts.timeout (the SRV name chec
 }
 function scanBatch(body) {
   return helper('/scan-batch', { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } });
-}
-function dnBatch(body) {
-  return helper('/dn-batch', { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } });
 }
 
 // ---------------------------------------------------------------- the sticker (same look as design A)
@@ -303,18 +265,25 @@ async function stickerFor(x) {
   return { esn: x.esn, approverName: x.approver || '', poDisplay: x.po, invoiceOrdinal: '01', when: '' };
 }
 const MM = 72 / 25.4;
-async function stampPage1(bytes, x, place, keepAll = false, marker = '') {
+// p626: opt.whole = stamp page 1 and keep every page (DNA saves the stamped PDF back to OneDrive);
+// opt.keyword = a marker in the PDF keywords so the same ESN is never stamped twice.
+async function stampPage1(bytes, x, place, opt) {
+  opt = opt || {};
   const L = await pdfLib();
   const { PDFDocument, PDFName, PDFObjectCopier, rgb, StandardFonts,
     pushGraphicsState, popGraphicsState, concatTransformationMatrix } = L;
   const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
   if (!src.getPageCount()) throw new Error('The PDF has no pages.');
-  const out = keepAll ? src : await PDFDocument.create();
-  const page = keepAll ? src.getPage(0) : (await out.copyPages(src, [0]))[0];
-  if (!keepAll) out.addPage(page);
-  const outputIntents = PDFName.of('OutputIntents');
-  const profile = src.catalog.get(outputIntents);
-  if (profile && !keepAll) out.catalog.set(outputIntents, PDFObjectCopier.for(src.context, out.context).copy(profile));
+  let out, page;
+  if (opt.whole) { out = src; page = src.getPage(0); }
+  else {
+    out = await PDFDocument.create();
+    [page] = await out.copyPages(src, [0]);
+    out.addPage(page);
+    const outputIntents = PDFName.of('OutputIntents');
+    const profile = src.catalog.get(outputIntents);
+    if (profile) out.catalog.set(outputIntents, PDFObjectCopier.for(src.context, out.context).copy(profile));
+  }
   const box = page.getCropBox ? page.getCropBox() : page.getMediaBox();
   const rot = ((page.getRotation().angle % 360) + 360) % 360;
   const side = rot === 90 || rot === 270;
@@ -345,23 +314,8 @@ async function stampPage1(bytes, x, place, keepAll = false, marker = '') {
   page.drawLine({ start: { x: tx, y: ty }, end: { x: left + w - 1.2 * MM, y: ty }, thickness: 0.2 * MM, color: rgb(0.53, 0.53, 0.53) });
   ty -= 0.4 * MM; line(String(s.when || s.date || ''), bold, 5.8, ink);
   page.pushOperators(popGraphicsState());
-  if (marker) out.setKeywords([out.getKeywords() || '', marker].filter(Boolean));
+  if (opt.keyword) out.setKeywords([...String(out.getKeywords() || '').split(/\s+/).filter(Boolean), opt.keyword]);
   return await out.save();
-}
-
-async function saveDnStamp(invoice, place) {
-  const name = String(invoice.invName || '').trim().replace(/\.pdf$/i, '') + '.pdf';
-  const raw = await helper('/pdf?kind=inv&file=' + encodeURIComponent(name), { bytes: true, timeout: 60000 });
-  const library = await pdfLib();
-  const original = await library.PDFDocument.load(raw);
-  const marker = 'IBA-DN-ESN:' + invoice.esn;
-  if ((original.getKeywords() || '').split(/\s+/).includes(marker)) return raw;
-  const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', raw))].map(byte => byte.toString(16).padStart(2, '0')).join('');
-  const bytes = await stampPage1(raw, invoice, place, true, marker);
-  await helper('/dn-stamp?name=' + encodeURIComponent(name) + '&sha256=' + hash, {
-    method: 'POST', body: bytes, headers: { 'Content-Type': 'application/pdf' }, timeout: 90000
-  });
-  return bytes;
 }
 
 // ---------------------------------------------------------------- preview (pdf.js, already on the page)
@@ -405,17 +359,7 @@ async function printOne(x, place, again) {
     inv = (await invDb().ref(`invoice_entries/${x.po}/${x.key}`).once('value')).val() || {};
     if (String(inv.esn || '').trim() !== x.esn || (!wants(inv) && !(again && inv.officeEsnHandoff?.esn === x.esn))) throw new Error('This invoice is no longer eligible for this ESN print. Refresh the office.');
     setRow(x.id, 'Step 2 of 4 · Putting the ESN on page 1…', 40);
-    let p;
-    if (inv.dnStep === 'coo') {
-      const raw = await saveDnStamp({ ...inv, po: x.po, key: x.key }, 'RB');
-      const { PDFDocument } = await pdfLib();
-      const full = await PDFDocument.load(raw);
-      const first = await PDFDocument.create();
-      const [page] = await first.copyPages(full, [0]);
-      first.addPage(page);
-      p = { file: String(inv.invName || '').trim().replace(/\.pdf$/i, '') + '.pdf', bytes: await first.save() };
-      place = 'RB';
-    } else p = await prepare(x, place);
+    const p = await prepare(x, place);
     if (!isPrimary()) throw new Error('This browser is no longer the primary office session.');
     setRow(x.id, 'Step 3 of 4 · Sending page 1 to ' + PRINTER + '…', 65);
     const res = await helper('/print?job=' + encodeURIComponent(x.id + '_' + x.esn.replace(/[^A-Za-z0-9]/g, '')) + (again ? '&again=1' : ''), { method: 'POST', body: p.bytes, headers: { 'Content-Type': 'application/pdf' }, timeout: 90000 });
@@ -624,7 +568,7 @@ async function backgroundScan() {
     const rows = [];
     for (const [po, invoices] of Object.entries(saved?.data || {})) {
       for (const [key, record] of Object.entries(invoices || {})) {
-        if (record && typeof record === 'object' && (wants(record) || needsDnHandoff(record))) rows.push({ ...record, po, key });
+        if (record && typeof record === 'object' && wants(record)) rows.push({ ...record, po, key });
       }
     }
     if (inHours() && (!saved?.data || saved.info?.mode === 'cached')) {
@@ -632,7 +576,7 @@ async function backgroundScan() {
       const tasks = (await invDb().ref(`invoice_tasks_by_user/${userKey}`).once('value')).val() || {};
       const seen = new Set(rows.map((row) => idOf(row.po, row.key)));
       for (const [key, task] of Object.entries(tasks)) {
-        if (task?.po && (wants(task) || needsDnHandoff(task)) && !seen.has(idOf(task.po, key))) rows.push({ ...task, key });
+        if (task?.po && wants(task) && !seen.has(idOf(task.po, key))) rows.push({ ...task, key });
       }
     }
     await scan(rows, undefined, false, 15 * 60000);
@@ -693,6 +637,6 @@ async function printDailyPullOut(day, rows, opt) {
   return { printer: want, queue: receipt.queue || '' };
 }
 
-window.ibaOfficePrint = { VERSION, printDailyPullOut, pullPrinter, setPullPrinter, scan, count, open, loadQueue, stampPage1, pdfLib, checkHelper, inHours, PRINTER, findPdf, findSrvPdf, scanBatch, dnBatch, list, resetRow, skipRow, helperState, retainedCooApproval, printOne: (id) => { const x = Object.assign({ id }, Qd[id] || {}); return x.place === '' ? Promise.resolve(false) : printOne(x, x.place || 'M', false); } };
+window.ibaOfficePrint = { VERSION, helper, isPrimary, isCooName, PLACES, dnaSkip, printDailyPullOut, pullPrinter, setPullPrinter, scan, count, open, loadQueue, stampPage1, pdfLib, checkHelper, inHours, PRINTER, findPdf, findSrvPdf, scanBatch, list, resetRow, skipRow, helperState, retainedCooApproval, printOne: (id) => { const x = Object.assign({ id }, Qd[id] || {}); return x.place === '' ? Promise.resolve(false) : printOne(x, x.place || 'M', false); } };
 console.info('%cIBA Office Ready to Print ' + VERSION + ' loaded', 'color:#138A97;font-weight:700');
 })();

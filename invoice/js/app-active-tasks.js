@@ -981,6 +981,41 @@ function renderWorkdeskActiveTaskTable(tasks) {
     }
 
     let approving = false;
+    // 18.0.0 patch 626: one Select all for the whole tab, above the vendor groups.
+    const tabPicked = new Map();
+    const tabAll = document.createElement('input');
+    tabAll.type = 'checkbox';
+    const tabLabel = document.createElement('label');
+    tabLabel.style.marginInline = '12px';
+    const tabApprove = document.createElement('button');
+    tabApprove.type = 'button';
+    const groupUpdates = [];
+    function updateTab() {
+        const boxes = [...tabPicked.values()];
+        const count = boxes.filter(box => box.checked).length;
+        tabAll.checked = boxes.length > 0 && count === boxes.length;
+        tabAll.indeterminate = count > 0 && count < boxes.length;
+        tabApprove.disabled = count === 0;
+        tabApprove.textContent = count ? 'Approve ' + count : 'Approve selected';
+    }
+    tabLabel.append(tabAll, ' Select all ');
+    approvalHeading('All vendors', [tabLabel, tabApprove]);
+    tabAll.onchange = () => { tabPicked.forEach(box => { box.checked = tabAll.checked; }); groupUpdates.forEach(fn => fn()); };
+    tabApprove.onclick = async () => {
+        const tasks = [...tabPicked].filter(([, box]) => box.checked).map(([task]) => task);
+        if (approving || !tasks.length || !window.confirm('Approve ' + tasks.length + ' invoice(s)?')) return;
+        approving = true;
+        tabApprove.disabled = true;
+        const failures = [];
+        try {
+            for (const task of tasks) {
+                try { await apvRules.decide(task, 'Approved', { note: '' }); }
+                catch (error) { failures.push('PO ' + task.po + ' · ' + error.message); }
+            }
+            if (failures.length) window.alert(failures.join('\n'));
+            await apvRules.refreshAfterDecision();
+        } finally { approving = false; groupUpdates.forEach(fn => fn()); }
+    };
     for (const group of apvRules.groupInvoiceApprovals(filteredTasks)) {
         const selectable = new Map();
         for (const task of group.rows) {
@@ -990,6 +1025,7 @@ function renderWorkdeskActiveTaskTable(tasks) {
             box.setAttribute('aria-label', 'Select invoice ' + (task.ref || task.po));
             box.addEventListener('click', event => event.stopPropagation());
             selectable.set(task, box);
+            tabPicked.set(task, box);
         }
         const all = document.createElement('input');
         all.type = 'checkbox';
@@ -1006,7 +1042,9 @@ function renderWorkdeskActiveTaskTable(tasks) {
             all.indeterminate = count > 0 && count < boxes.length;
             approve.disabled = count === 0;
             approve.textContent = count ? 'Approve ' + count : 'Approve selected';
+            updateTab();
         }
+        groupUpdates.push(updateSelection);
         all.onchange = () => { boxes.forEach(box => { box.checked = all.checked; }); updateSelection(); };
         boxes.forEach(box => { box.onchange = updateSelection; });
         approve.onclick = async () => {
@@ -1031,6 +1069,8 @@ function renderWorkdeskActiveTaskTable(tasks) {
             rows.forEach(task => renderTask(task, selectable.get(task)));
         }
     }
+    if (!tabPicked.size) tabLabel.parentElement?.parentElement?.remove();
+    updateTab();
 }
 
 function renderWorkdeskMobileActiveTasks(tasks) {

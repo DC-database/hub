@@ -787,7 +787,7 @@ function selBar(kind, list) {
 }
 function invCard(t) {
   const k = 'i' + t.key, pdf = A() ? A().pdfUrl(t) : '';
-  return `<article class="ac${st.sel.has(k) ? ' sel' : ''}" data-card="${esc(k)}"><div class="h"><div style="display:flex;align-items:center"><button type="button" class="tick" data-tick="${esc(k)}" aria-pressed="${st.sel.has(k)}" aria-label="Select"></button><div class="amt">${esc(money(amtOf(t)))}<small>QAR</small></div></div>${isUrg(t) ? '<span class="tag u">Urgent</span>' : '<span class="tag">For Approval</span>'}</div>
+  return `<article class="ac${st.sel.has(k) ? ' sel' : ''}" data-card="${esc(k)}"><div class="h"><div style="display:flex;align-items:center"><button type="button" class="tick" data-tick="${esc(k)}" aria-pressed="${st.sel.has(k)}" aria-label="Select"></button><div class="amt">${esc(money(amtOf(t)))}<small>QAR</small></div></div><span>${t.dna ? '<span class="tag t">DNA</span> ' : ''}${isUrg(t) ? '<span class="tag u">Urgent</span>' : `<span class="tag">${/^coo approval$/i.test(String(t.status || '')) ? 'COO Approval' : 'For Approval'}</span>`}</span></div>
     <h4>${esc(t.vendorName || 'Unknown vendor')}</h4>
     <div class="meta"><div><small>PO</small><b>${esc(t.po)}</b></div><div><small>Invoice</small><b>${esc(t.invNumber || '—')}</b></div><div><small>Site</small><b>${esc(t.site || '—')}</b></div></div>
     ${t.note ? `<div class="note">${esc(t.note)}</div>` : ''}
@@ -890,9 +890,8 @@ function vApprove(seg) {
   if (dirOn) return head + seg + (sh.length ? selBar('d', sh) + sh.map(dirCard).join('') : '<div class="empty">No Direct approval is waiting.</div>');
   if (!sh.length) return head + seg + `<div class="empty">Nothing ${st.urg} is waiting.</div>`;
   const groups = A().groupInvoiceApprovals(sh);
-  const selected = sh.filter(row => st.sel.has('i' + row.key));
-  const amount = selected.reduce((total, row) => total + num(amtOf(row)), 0);
-  return head + seg + `<div class="selbar"><button type="button" class="btn ok go" data-many="i" ${selected.length ? '' : 'disabled'}>Approve${selected.length ? ' ' + selected.length + ' · ' + fmtQ(amount) : ''}</button></div>` +
+  // p626: one Select all for the whole tab, then a Select all per vendor group
+  return head + seg + selBar('i', sh) +
     groups.map((group, index) => `<section style="margin-bottom:16px"><div class="sec" style="flex-wrap:wrap;gap:6px">
       <h3>${esc(group.label)}</h3><button type="button" class="all" data-inv-group="${index}" aria-pressed="${group.rows.every(row => st.sel.has('i' + row.key))}">Select all ${group.rows.length}</button>
       </div>${group.sites.map(([site, rows]) => `<div>${site ? `<div class="muted" style="padding:4px 0">Site ${esc(site)}</div>` : ''}${rows.map(invCard).join('')}</div>`).join('')}</section>`).join('');

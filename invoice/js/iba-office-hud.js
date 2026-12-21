@@ -178,6 +178,8 @@ const CSS = `
 #iba-office.iba-hud .hud-me .thought button.direct{background:#3FB8C8;color:#06151a}
 #iba-office.iba-hud .hud-me .thought button.direct:hover{background:#5fcad7}
 #iba-office.iba-hud .hud-me .thought button.hr{background:#F7A531;color:#2a1800}
+#iba-office.iba-hud .hud-me .thought button.dnaok{background:#76D1A0;color:#0b2a1a}
+#iba-office.iba-hud .hud-me .thought button.dnarej{background:#E57373;color:#2a0b0b}
 #iba-office.iba-hud .hud-me .thought button.hr:hover{background:#f9b858}
 #iba-office.iba-hud .hud-me .addmenu{position:absolute;left:clamp(12px,calc(100vw - 255px),304px);bottom:194px;display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:14px;min-width:220px;animation:hudAddIn .2s ease;z-index:3}
 @keyframes hudAddIn{from{opacity:0;transform:translateY(8px)}}
@@ -814,19 +816,22 @@ function paintBubbles(tasks, prints, bots) {
   const inv = safe(() => !!A()?.invoiceTasksOk?.(), false), invN = inv ? (safe(() => A()?.taskCount(), 0) || 0) : 0;
   // p511 (martin): Direct approval above your head - for whoever may add entries (Imran for now) and for approvers with something waiting
   const DX = window.ibaDirect, dirN = safe(() => (DX && DX.count ? DX.count() : 0), 0), dir = dirN > 0; // p516: stamp only when Direct work waits; new entries are in the + menu
+  const NX = window.ibaDna, dnaB = safe(() => (NX && NX.backCount ? NX.backCount() : { ok: 0, rej: 0 }), { ok: 0, rej: 0 }); // p626: DNA back from approval (✓ COO approved + printed, ✕ rejected)
   const HX = window.ibaHr, hrN = safe(() => (HX && HX.count ? HX.count() : 0), 0); // p524: HR transfers waiting for my signature (signers) or my paper tick / rejected (HR)
   const adds = safe(() => addItems(), []); // p516 (martin): + menu = Add New Job / New Invoice / New Requisition / Direct, by access
   const extraTools = bubLayout().quick.map((k) => TOOLS.find((x) => x[0] === k)).filter((x) => x && safe(() => x[3](), false));
-  const key = JSON.stringify([bubVer, extraTools.map((x) => x[0]), tabs, n, panel === 'tasks' ? curTab() : '', !!root()?.querySelector('[data-act="away"]'), inv, invN, !!els.ring?.classList.contains('open'), dir, dirN, hrN, adds.map((x) => x[0]).join()]);
+  const key = JSON.stringify([bubVer, extraTools.map((x) => x[0]), tabs, n, panel === 'tasks' ? curTab() : '', !!root()?.querySelector('[data-act="away"]'), inv, invN, !!els.ring?.classList.contains('open'), dir, dirN, hrN, dnaB.ok, dnaB.rej, adds.map((x) => x[0]).join()]);
   if (els.thought.dataset.k === key) return; els.thought.dataset.k = key;
   els.thought.innerHTML = (inv ? `<button type="button" class="inv" data-inv title="My invoice tasks" aria-label="My invoice tasks"><i class="fa-solid fa-file-invoice" aria-hidden="true"></i><b>${invN ? esc(invN > 99 ? '99+' : invN) : ''}</b></button>` : '') +
     (adds.length ? '<button type="button" class="newinv" data-addmenu title="Add: new job, invoice, requisition, Direct" aria-label="Add"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>' : '') +
     (hrN > 0 ? `<button type="button" class="hr" data-hr title="Manpower transfers (HR)" aria-label="Manpower transfers"><i class="fa-solid fa-people-arrows" aria-hidden="true"></i><b>${esc(hrN > 99 ? '99+' : hrN)}</b></button>` : '') +
+    (dnaB.ok > 0 ? `<button type="button" class="dnaok" data-dna title="DNA: approved by the COO, page 1 printed, now CEO Approval" aria-label="DNA approved"><i class="fa-solid fa-check" aria-hidden="true"></i><b>${esc(dnaB.ok > 99 ? '99+' : dnaB.ok)}</b></button>` : '') +
+    (dnaB.rej > 0 ? `<button type="button" class="dnarej" data-dna title="DNA: rejected back to you" aria-label="DNA rejected"><i class="fa-solid fa-xmark" aria-hidden="true"></i><b>${esc(dnaB.rej > 99 ? '99+' : dnaB.rej)}</b></button>` : '') +
     (dir ? `<button type="button" class="direct" data-direct title="Direct approval" aria-label="Direct approval"><i class="fa-solid fa-stamp" aria-hidden="true"></i><b>${dirN ? esc(dirN > 99 ? '99+' : dirN) : ''}</b></button>` : '') + tabs.map(([t, label]) => `<button type="button" data-tab="${esc(t)}" class="${panel === 'tasks' && curTab() === t ? 'on' : ''}" title="${esc(label)}" aria-label="${esc(label)}"><i class="fa-solid ${TAB_ICON[t] || 'fa-circle'}" aria-hidden="true"></i><b>${n[t] ? esc(n[t] > 99 ? '99+' : n[t]) : ''}</b></button>`).join('')
     + (root()?.querySelector('[data-act="away"]') ? `<button type="button" data-away class="${els.ring?.classList.contains('open') ? 'on' : ''}" title="Character actions" aria-label="Character actions"><i class="fa-solid ${els.ring?.classList.contains('open') ? 'fa-xmark' : 'fa-person-running'}" aria-hidden="true"></i></button>` : '');
   els.thought.insertAdjacentHTML('beforeend', extraTools.map(([k, ic, label]) => `<button type="button" data-tool="${esc(k)}" title="${esc(label)}" aria-label="${esc(label)}"><i class="fa-solid ${ic}" aria-hidden="true"></i><b></b></button>`).join(''));
   const buttons = [...els.thought.querySelectorAll('button')];
-  buttons.forEach((b) => { b.dataset.bk = b.hasAttribute('data-inv') ? 'inv' : b.hasAttribute('data-addmenu') ? 'add' : b.hasAttribute('data-hr') ? 'hr' : b.hasAttribute('data-direct') ? 'direct' : b.hasAttribute('data-away') ? 'away' : b.dataset.tool ? 'tool:' + b.dataset.tool : 'tab:' + (b.dataset.tab || ''); });
+  buttons.forEach((b) => { b.dataset.bk = b.hasAttribute('data-inv') ? 'inv' : b.hasAttribute('data-addmenu') ? 'add' : b.hasAttribute('data-hr') ? 'hr' : b.hasAttribute('data-direct') ? 'direct' : b.hasAttribute('data-dna') ? (b.classList.contains('dnaok') ? 'dnaok' : 'dnarej') : b.hasAttribute('data-away') ? 'away' : b.dataset.tool ? 'tool:' + b.dataset.tool : 'tab:' + (b.dataset.tab || ''); });
   // p537 (martin): bubbles can be arranged on a grid (Arrange); saved per person in this browser. Not placed yet = the old arc.
   const L = bubLayout(), arranged = Object.keys(L.pos).length > 0;
   const used = new Set(buttons.map((b) => L.pos[b.dataset.bk]).filter(Boolean).map((c) => c.join()));
@@ -1063,7 +1068,7 @@ function mount() {
     els.me.querySelector('.arr').addEventListener('click', () => arrange(!arrangeOn()));
     els.tiles.addEventListener('click', (e) => { const t = e.target.closest('[data-tile]'); if (t) tileClick(t.dataset.tile); });
     bubDragInit();
-    els.thought.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (arrangeOn()) return; if (b.dataset.tool) { toolClick(b.dataset.tool); return; } if (b.hasAttribute('data-away')) ring(!els.ring.classList.contains('open')); else if (b.hasAttribute('data-inv')) { ring(false); setPanel(''); A()?.openInvoiceTasks?.(); } else if (b.hasAttribute('data-addmenu')) { ring(false); addMenu(); } else if (b.hasAttribute('data-direct')) { ring(false); setPanel(''); const DX = window.ibaDirect; if (DX) DX.openList(); } else if (b.hasAttribute('data-hr')) { ring(false); setPanel(''); window.ibaHr?.openList(); } else { ring(false); openTab(b.dataset.tab); } });
+    els.thought.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (arrangeOn()) return; if (b.dataset.tool) { toolClick(b.dataset.tool); return; } if (b.hasAttribute('data-away')) ring(!els.ring.classList.contains('open')); else if (b.hasAttribute('data-inv')) { ring(false); setPanel(''); A()?.openInvoiceTasks?.(); } else if (b.hasAttribute('data-addmenu')) { ring(false); addMenu(); } else if (b.hasAttribute('data-direct')) { ring(false); setPanel(''); const DX = window.ibaDirect; if (DX) DX.openList(); } else if (b.hasAttribute('data-hr')) { ring(false); setPanel(''); window.ibaHr?.openList(); } else if (b.hasAttribute('data-dna')) { ring(false); setPanel(''); window.ibaDna?.open(); } else { ring(false); openTab(b.dataset.tab); } });
     els.ring = el('div', 'ring'); els.ring.setAttribute('role', 'group'); els.ring.setAttribute('aria-label', 'Character actions'); els.ringName = el('div', 'ringname');
     els.me.append(els.ring, els.ringName);
     els.desk = ib('fa-computer', 'My Desk', () => click('[data-act="mydesk"]'));
@@ -1135,6 +1140,6 @@ function tick(now) {
 }
 requestAnimationFrame(tick);
 // p511: Direct approval count changed -> repaint the bubbles above your head
-['iba-direct-count', 'iba-hr-count', 'iba:skill-access'].forEach((ev) => window.addEventListener(ev, () => { try { if (els && els.thought) { delete els.thought.dataset.k; paintMe(); } } catch (_) {} }));
+['iba-direct-count', 'iba-hr-count', 'iba-dna-count', 'iba:skill-access'].forEach((ev) => window.addEventListener(ev, () => { try { if (els && els.thought) { delete els.thought.dataset.k; paintMe(); } } catch (_) {} }));
 window.ibaOfficeHud = { on: () => { try { localStorage.setItem(KEY, 'on'); } catch (_) {} }, off: () => { try { localStorage.setItem(KEY, 'off'); } catch (_) {} unmount(); }, panel: (k) => setPanel(k), addWin: () => openAddWin() };
 })();

@@ -1,0 +1,573 @@
+/* ==========================================================================
+   js/iba-office-dna.js — 18.0.0 patch 626: DNA (Delivery Note Approval)
+   Super Admin, AI Office only. Loaded by js/iba-office-boot.js after
+   js/iba-office.js and js/iba-office-print.js. Own path: it never touches
+   invoices without the `dna` record and the old ESN sticker / In Process
+   flow skips every DNA invoice (iba-office-print.js dnaSkip).
+
+   1. My invoice tasks: D = DNA. The invoice (any status except In Process,
+      With Accounts, Paid) gets the waiting status "DNA" and goes on Ana's
+      DNA list. dna.prev keeps its old status, so Remove puts it back.
+   2. Ana · DNA list (Ana's card, or the DNA bubble over your avatar): per
+      invoice Send to = COO Approval (default, attention = the COO) or
+      For Approval (any approver), and an Urgent tick. Every change is saved
+      at once. One button: Confirm and start. Then the list is view-only.
+   3. After the start Ana watches 09 - DN (DN_XXXX.pdf, never renamed). When
+      the folder is quiet for a minute she reads page 1 of every scan
+      (Windows OCR through the print helper). The DN is the Subcontract
+      Receipt: PO Number (required) + Amount to be paid + vendor + Project No.
+      (site) pick the invoice; the Packing Slip (= invoice no., loose match)
+      only tells apart several invoices of one PO.
+      OCR never guesses. A sure match: the DN page(s) go in front of the
+      invoice PDF in DC Files\INVOICE (helper keeps the original first) and the
+      invoice moves to its chosen status + attention. A scan she cannot read
+      goes to 09 - DN\Manual; Irwin combines it by hand. Ana noted every
+      invoice PDF's modified date at the start: a newer date = combined by
+      hand, and the invoice moves on the same way.
+   4. Approvals: no sticker. Each ESN is stamped on page 1 (the DN page) of the
+      combined PDF and saved. Normal approver: Middle, else Right bottom, else
+      Right middle. COO: Right bottom, else just above (Right middle). After a
+      normal approval the invoice goes by itself to COO Approval (the COO).
+      After the COO signs: page 1 prints on A4 Color, then CEO Approval
+      (Rafi's summary notes combine same-vendor invoices as today).
+   5. Back from approval: a bubble over your avatar counts invoices the COO
+      approved (printed, not seen yet) and DNA invoices rejected back to you.
+      CEO Approval rows say "DNA · printed <time>"; P = reprint page 1.
+   It runs on the primary office PC with the print helper, whenever the PC
+   is on; anything missed is done on the next check.
+   ========================================================================== */
+(function () {
+'use strict';
+if (window.ibaDna) return;
+const VERSION = '18.0.0-p626';
+const G = (n) => { try { return eval('typeof ' + n + ' !== "undefined" ? ' + n + ' : undefined'); } catch (_) { return undefined; } };
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = (v) => String(v == null ? '' : v).trim().toLowerCase().replace(/[_]+/g, ' ').replace(/\s+/g, ' ');
+const invDb = () => G('invoiceDb') || window.invoiceDb || null;
+const TS = () => { try { return firebase.database.ServerValue.TIMESTAMP; } catch (_) { return Date.now(); } };
+const P = () => window.ibaOfficePrint || null;
+const O = () => (window.ibaOffice && window.ibaOffice.dna) || null;
+const A = () => window.ibaApprovals || null;
+const me = () => { const u = G('currentApprover') || window.currentApprover || {}; return String(u.Name || 'Irwin').trim(); };
+const isSuper = () => { try { return !window.ibaTestAs && typeof imIsCurrentUserSuperAdmin === 'function' && !!imIsCurrentUserSuperAdmin(); } catch (_) { return false; } };
+const isDna = (r) => !!(r && r.dna && typeof r.dna === 'object');
+const st = (r) => norm(r && r.status);
+const idOf = (r) => r.po + '/' + r.key;
+const safeKey = (v) => String(v || '').replace(/[.#$\[\]\/\\]/g, '_');
+const NOT_DNA = ['in process', 'with accounts', 'paid', 'dna', 'epicore close', 'epicor closed'];
+const SEEN_KEY = 'iba-dna-seen-v1', PICK_KEY = 'iba-dna-picks-v1', LAST_KEY = 'iba-dna-last-batch-v1';
+const QUIET_MS = 60000;      // the scan folder must be unchanged this long before Ana reads it
+const TICK_MS = 20000;
+
+function money(v) { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return Number.isFinite(n) ? n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''; }
+function amountOf(r) { const v = r.amountPaid != null && String(r.amountPaid).trim() !== '' ? r.amountPaid : r.invValue; const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return Number.isFinite(n) ? n : null; }
+function clock(t) { if (!t) return ''; const d = new Date(Number(t)); return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) + ' ' + ((d.getHours() % 12) || 12) + ':' + String(d.getMinutes()).padStart(2, '0') + (d.getHours() < 12 ? ' AM' : ' PM'); }
+function info(r) { try { return (O() && O().poInfo(r.po, r)) || {}; } catch (_) { return {}; } }
+function vendorOf(r) { return info(r).vendor || r.vendorName || r.vendor_name || ''; }
+function siteOf(r) { return String(info(r).site || r.site || r.site_name || ''); }
+function pdfName(r) {
+  const f = G('getSharePointPdfBaseName');
+  const base = typeof f === 'function' ? f(r.invName) : String(r.invName || '').replace(/\s*\.pdf\s*$/i, '').trim();
+  return base && norm(base) !== 'nil' ? base + '.pdf' : '';
+}
+function cooName() { const f = G('imBatchFixedAttentionForStatus'); return (typeof f === 'function' && f('In Process')) || 'E.Ali'; }
+function ceoName() { const f = G('imBatchFixedAttentionForStatus'); return (typeof f === 'function' && f('CEO Approval')) || ''; }
+function log(html) { try { O() && O().log(html); } catch (_) {} }
+function allRows() { try { return (O() && O().rows()) || []; } catch (_) { return []; } }
+function jget(k, d) { try { return JSON.parse(localStorage.getItem(k) || '') || d; } catch (_) { return d; } }
+function jset(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} }
+
+// ------------------------------------------------------------------ the lists
+function draftRows() { return allRows().filter((r) => isDna(r) && st(r) === 'dna' && !r.dna.batch).sort((a, b) => (a.dna.order || 0) - (b.dna.order || 0)); }
+function batchRows(id) { return id ? allRows().filter((r) => isDna(r) && r.dna.batch === id).sort((a, b) => (a.dna.order || 0) - (b.dna.order || 0)) : []; }
+function activeBatchId() {
+  const open = allRows().filter((r) => isDna(r) && st(r) === 'dna' && r.dna.batch);
+  return open.length ? open.sort((a, b) => (b.dna.startedAt || 0) - (a.dna.startedAt || 0))[0].dna.batch : '';
+}
+function waitingRows() { const id = activeBatchId(); return batchRows(id).filter((r) => st(r) === 'dna'); }
+function backApproved() { const seen = Number(localStorage.getItem(SEEN_KEY) || 0); return allRows().filter((r) => isDna(r) && r.dna.printedAt && st(r) === 'ceo approval' && Number(r.dna.printedAt) > seen); }
+function backRejected() { return allRows().filter((r) => isDna(r) && st(r) === 'rejected' && r.approvalReturnOpen === true); }
+function count() { return draftRows().length + waitingRows().length; }
+function backCount() { return { ok: backApproved().length, rej: backRejected().length }; }
+function markSeen() { try { localStorage.setItem(SEEN_KEY, String(Date.now())); } catch (_) {} O()?.paintSum?.(); refreshUi(); }
+// an approved DNA invoice that Ana still has to stamp / print / move: never a normal Approved task (no Space to In Process)
+function holdApproved(r) { return isDna(r) && st(r) === 'approved' && (r.approvalDecision || {}).kind !== 'ceo'; }
+
+// ------------------------------------------------------------------ save helpers
+async function saveEntry(r, check, upd, historyText, oldAttention) {
+  const ref = invDb().ref('invoice_entries/' + r.po + '/' + r.key);
+  const original = (await ref.once('value')).val();
+  if (!original || !check(original)) throw new Error('PO ' + r.po + ' changed meanwhile (now ' + ((original && original.status) || 'gone') + ').');
+  const next = typeof upd === 'function' ? upd(original) : upd;
+  if (next.status && next.status !== original.status) {
+    const gate = await A()?.prepareStatusSave?.(r.po, r.key, original, next, next.status);
+    if (gate && gate.ok === false) throw new Error(gate.message);
+  }
+  const res = await ref.transaction((cur) => {
+    if (cur === null) return null; // Firebase starts uncached transactions at null and retries with the server value
+    if (!check(cur) || cur.status !== original.status) return;
+    const out = { ...cur, ...next };
+    if (next.dna && cur.dna) out.dna = { ...cur.dna, ...next.dna };
+    return out;
+  }, undefined, false);
+  const saved = res.snapshot.val();
+  if (!res.committed || !saved) throw new Error('PO ' + r.po + ' changed meanwhile. Try again.');
+  try { O()?.sync(r, saved); } catch (_) {}
+  const jobs = [];
+  if (next.status || next.attention !== undefined) jobs.push(Promise.resolve().then(() => G('updateInvoiceTaskLookup')?.(r.po, r.key, saved, oldAttention != null ? oldAttention : original.attention)));
+  if (historyText) jobs.push(Promise.resolve().then(() => window.logInvoiceHistory?.(r.po, r.key, saved.status, historyText)));
+  (await Promise.allSettled(jobs)).forEach((x) => { if (x.status === 'rejected') console.warn('[DNA] follow-up', r.po, x.reason); });
+  return saved;
+}
+function stamp() { return { statusChangedAt: TS(), statusQueueAt: TS(), updatedAt: TS(), lastUpdated: TS(), updatedBy: me() }; }
+
+// ------------------------------------------------------------------ 1. D = DNA (My invoice tasks)
+async function mark(list) {
+  if (!isSuper()) throw new Error('DNA is for the Super Admin.');
+  const done = [], skipped = [];
+  let order = Date.now();
+  for (const r of list) {
+    if (isDna(r) && st(r) === 'dna') { skipped.push('PO ' + r.po + ' is already on the DNA list'); continue; }
+    if (NOT_DNA.includes(st(r))) { skipped.push('PO ' + r.po + ' is ' + r.status + ', it cannot be marked DNA'); continue; }
+    if (!pdfName(r)) { skipped.push('PO ' + r.po + ' has no invoice PDF name'); continue; }
+    try {
+      await saveEntry(r, (x) => !NOT_DNA.includes(st(x)), (x) => ({ status: 'DNA', remarks: 'DNA', attention: me(), ...stamp(),
+        urgent: null, urgentBy: null, urgentAt: null,
+        dna: { prev: { status: x.status || '', remarks: x.remarks || '', attention: x.attention || '' }, route: 'coo', to: cooName(), urgent: false,
+          order: order++, addedAt: Date.now(), addedBy: me(), batch: null, places: null, stamps: null, printedAt: null } }),
+        'Marked DNA (Delivery Note Approval) by ' + me());
+      done.push(r);
+    } catch (e) { skipped.push(e.message); }
+  }
+  if (done.length) log(`<b>Ana</b> added ${done.length} invoice${done.length > 1 ? 's' : ''} to the <b>DNA list</b>.`);
+  O()?.paintSum?.(); refreshUi();
+  return { done: done.length, skipped };
+}
+async function setRoute(r, patch) {
+  if (!isDna(r) || st(r) !== 'dna' || r.dna.batch) throw new Error('This list is already started.');
+  const ref = invDb().ref('invoice_entries/' + r.po + '/' + r.key + '/dna');
+  await ref.update(patch); Object.assign(r.dna, patch);
+}
+async function remove(r) {
+  const prev = (r.dna && r.dna.prev) || {};
+  await saveEntry(r, (x) => isDna(x) && st(x) === 'dna' && !x.dna.batch,
+    { status: prev.status || 'Under Review', remarks: prev.remarks || prev.status || '', attention: prev.attention || '', ...stamp(), dna: null },
+    'Removed from the DNA list by ' + me() + ' (back to ' + (prev.status || 'Under Review') + ')');
+  refreshUi();
+}
+
+// ------------------------------------------------------------------ 2. Confirm and start
+let helperOk = null;
+async function helperReady() {
+  const p = P(); if (!p) throw new Error('The office print module is not loaded.');
+  const h = await p.checkHelper();
+  if (!h || !h.ok) throw new Error('The print helper is not running on this PC.');
+  if (!h.dna) throw new Error('The print helper on this PC has no DNA part yet. Copy the new helper files and run "Install print helper.bat".');
+  helperOk = h; return h;
+}
+async function findInv(r) {
+  const name = pdfName(r); if (!name) return { problem: 'No invoice PDF name' };
+  const prefix = [siteOf(r), r.po, r.invEntryID].filter(Boolean).join('-');
+  const j = await P().helper('/find?kind=inv&name=' + encodeURIComponent(name) + '&prefix=' + encodeURIComponent(prefix));
+  if (j.found && j.how === 'exact') return { file: j.found };
+  return { problem: j.found ? 'Only a similar PDF name found (' + j.found + ')' : 'Invoice PDF not found in DC Files\\INVOICE' };
+}
+async function start() {
+  if (!isSuper()) throw new Error('DNA is for the Super Admin.');
+  if (activeBatchId()) throw new Error('A DNA list is still running. Wait until its invoices are combined.');
+  const list = draftRows(); if (!list.length) throw new Error('The DNA list is empty. Press D on invoices in My invoice tasks.');
+  for (const r of list) if (r.dna.route === 'fa' && !String(r.dna.to || '').trim()) throw new Error('PO ' + r.po + ': choose who approves it (For Approval).');
+  await helperReady();
+  const found = [], bad = [];
+  for (const r of list) {
+    const f = await findInv(r);
+    if (!f.file) { bad.push('PO ' + r.po + ' · ' + pdfName(r) + ': ' + f.problem); continue; }
+    const s = await P().helper('/dna-stat?file=' + encodeURIComponent(f.file));
+    found.push({ r, file: f.file, mtime: s.mtime });
+  }
+  if (bad.length) throw new Error('Nothing started. Fix these first:\n' + bad.join('\n'));
+  const id = 'dna' + Date.now().toString(36), at = Date.now(), up = {};
+  for (const { r, file, mtime } of found) {
+    const base = 'invoice_entries/' + r.po + '/' + r.key + '/dna/';
+    Object.assign(up, { [base + 'batch']: id, [base + 'startedAt']: at, [base + 'startedBy']: me(), [base + 'file']: file, [base + 'invMtime']: mtime });
+  }
+  await invDb().ref().update(up);
+  for (const { r, file, mtime } of found) Object.assign(r.dna, { batch: id, startedAt: at, startedBy: me(), file, invMtime: mtime });
+  jset(LAST_KEY, id);
+  setMsg('Started. Scan the DN first pages into 09 - DN (DN_XXXX.pdf). Ana reads them when the folder is quiet for a minute.');
+  log(`<b>Ana</b> started the DNA list (${found.length} invoice${found.length > 1 ? 's' : ''}). She watches 09 - DN.`);
+  refreshUi(); void tick(true);
+}
+async function cancel() {
+  const id = activeBatchId(); if (!id) return;
+  const rows = batchRows(id);
+  if (rows.some((r) => st(r) !== 'dna')) throw new Error('Some invoices are already combined, so this list cannot be cancelled. Remove the rest by hand.');
+  const up = {};
+  for (const r of rows) ['batch', 'startedAt', 'startedBy', 'file', 'invMtime'].forEach((k) => { up['invoice_entries/' + r.po + '/' + r.key + '/dna/' + k] = null; });
+  await invDb().ref().update(up);
+  rows.forEach((r) => { delete r.dna.batch; delete r.dna.startedAt; delete r.dna.file; delete r.dna.invMtime; });
+  setMsg('Cancelled. The invoices are back on the DNA list for changes.'); refreshUi();
+}
+
+// ------------------------------------------------------------------ 3. matching (OCR never guesses)
+const VENDOR_STOP = new Set(['TRADING', 'TRADE', 'CONTRACTING', 'CONT', 'COMPANY', 'CORP', 'WLL', 'LLC', 'EST', 'ESTABLISHMENT', 'SERVICES', 'SERVICE', 'GROUP', 'INDUSTRIES', 'INDUSTRIAL', 'INTERNATIONAL', 'GENERAL', 'QATAR', 'DOHA', 'THE', 'AND', 'FOR', 'BIN', 'IBA']);
+function facts(text) {
+  text = String(text || '');
+  let fixed = text.replace(/[0-9OoIl|,.]*[0-9][0-9OoIl|,.]*/g, (m) => m.replace(/[Oo]/g, '0').replace(/[Il|]/g, '1'));
+  fixed = fixed.replace(/(\d)\s+(?=,\d{3})/g, '$1');
+  const pos = new Set((fixed.match(/(?<![\d.,])\d{4,7}(?![\d]|[.,]\d)/g) || []));
+  const amounts = new Set();
+  for (const m of fixed.match(/(?<![\d.,])\d{1,3}(?:,\d{3})+(?:\.\d{1,3})?(?!\d)|(?<![\d.,])\d+\.\d{2,3}(?!\d)/g) || []) { const v = parseFloat(m.replace(/,/g, '')); if (Number.isFinite(v)) amounts.add(v.toFixed(2)); }
+  for (const m of fixed.matchAll(/\bQ\.?\s?A?\.?\s?R\.?\s*(\d{1,9})(?![\d]|[.,]\d)/gi)) amounts.add(Number(m[1]).toFixed(2));
+  const words = new Set(text.toUpperCase().match(/[A-Z]{3,}/g) || []);
+  // Subcontract Receipt: Packing Slip = the invoice no. in the system. Compare letters+digits only.
+  const flat = text.toUpperCase().replace(/[^A-Z0-9]/g, ''), flat0 = flat.replace(/O/g, '0').replace(/[IL]/g, '1');
+  const nums = new Set((fixed.match(/\d{1,6}/g) || []).map((n) => String(Number(n))));
+  const sm = text.match(/PACK[1I]NG\s*SL[1I]P\s*(?:N[O0]\.?)?\s*[:#.]?\s*([A-Z0-9][A-Z0-9\-\/ ]{1,24}?)(?=\s{2,}|\s+[A-Z][a-z]|\s*$|\s+RECEIV)/i);
+  const slip = sm ? sm[1].replace(/\s+/g, '') : '';
+  return { pos, amounts, words, flat, flat0, nums, slip };
+}
+function score(f, r) {
+  const po = String(r.po || '').replace(/\D/g, '');
+  if (!po || !f.pos.has(po)) return 0;
+  let s = 10;
+  const a = amountOf(r); if (a != null && f.amounts.has(a.toFixed(2))) s += 5;
+  const site = String(siteOf(r)).replace(/\D/g, ''); if (site && f.nums && f.nums.has(String(Number(site)))) s += 1;
+  const vw = String(vendorOf(r)).toUpperCase().split(/[^A-Z]+/).filter((w) => w.length >= 3 && !VENDOR_STOP.has(w));
+  if (vw.length && vw.filter((w) => f.words.has(w)).length >= Math.min(2, vw.length)) s += 3;
+  return s;
+}
+// Packing Slip = invoice no., written many ways (Irwin 21-Dec): "PO + inv", "INV0001234",
+// "0001234"; the system may hold "64755-1234", "INV1234" or "1234" (zeros dropped).
+// Both sides lose INV, the PO and leading zeros, then compare. Used ONLY to tell apart
+// invoices of the same PO; PO + amount to be paid + vendor + site decide everything else.
+function core(v, po) {
+  let x = String(v || '').toUpperCase().replace(/O/g, '0').replace(/[^A-Z0-9]/g, '');
+  x = x.replace(/^(?:INV(?:OICE)?|IN|SI|PS|DN)(?=\d)/, '');
+  if (po && x.length > po.length + 1) { if (x.startsWith(po)) x = x.slice(po.length); else if (x.endsWith(po)) x = x.slice(0, -po.length); }
+  x = x.replace(/^(?:INV(?:OICE)?)(?=\d)/, '');
+  return x.replace(/^0+(?=\d)/, '');
+}
+function lev1(a, b) {
+  if (a === b) return true; if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, d = 0;
+  while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++d > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } }
+  return d + (a.length - i) + (b.length - j) <= 1;
+}
+function slipFit(f, r) {
+  const po = String(r.po || '').replace(/\D/g, ''), inv = core(r.invNumber || r.invoiceNumber || '', po);
+  if (inv.length < 2) return 0;
+  const digits = (v) => v.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+  if (f.slip && /\d/.test(f.slip)) {
+    const sl = core(f.slip, po);
+    if (sl === inv || (digits(sl).length >= 3 && digits(sl) === digits(inv))) return 2;
+    if ((sl.length >= 3 && inv.length >= 3 && (sl.includes(inv) || inv.includes(sl))) || (digits(inv).length >= 4 && lev1(digits(sl), digits(inv)))) return 1;
+  }
+  // label not read (or OCR put the value elsewhere): look for the invoice no. anywhere on the page
+  return inv.length >= 4 && (f.flat0 || '').includes(inv) ? 1 : 0;
+}
+// scans [{name, text}] x rows -> { pairs: [{scan, row}], unread: [{scan, why}] }
+function assign(scans, rows) {
+  const pick = new Map(), why = {};
+  for (const sc of scans) {
+    const f = facts(sc.text); let best = null, bestS = 0, second = 0;
+    const poCount = {}; rows.forEach((r) => { if (score(f, r)) poCount[r.po] = (poCount[r.po] || 0) + 1; });
+    for (const r of rows) {
+      let s = score(f, r);
+      if (s && poCount[r.po] > 1) s += [0, 3, 6][slipFit(f, r)]; // packing slip only when one PO has several invoices
+      if (s > bestS) { second = bestS; bestS = s; best = r; } else if (s > second) second = s;
+    }
+    if (best && bestS >= 10 && bestS > second) pick.set(sc.name, best);
+    else why[sc.name] = bestS ? 'it fits more than one invoice' : 'no PO from the list could be read';
+  }
+  const byRow = new Map();
+  for (const [name, r] of pick) { const k = idOf(r); (byRow.get(k) || byRow.set(k, []).get(k)).push(name); }
+  for (const names of byRow.values()) if (names.length > 1) names.forEach((n) => { pick.delete(n); why[n] = 'two scans look like the same invoice'; });
+  return { pairs: [...pick].map(([scan, row]) => ({ scan, row })), unread: Object.keys(why).map((scan) => ({ scan, why: why[scan] })) };
+}
+
+// ------------------------------------------------------------------ PDF work
+async function sha256(bytes) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join(''); }
+async function readInv(r) {
+  let file = r.dna && r.dna.file;
+  if (!file) { const f = await findInv(r); if (!f.file) throw new Error(f.problem); file = f.file; }
+  const bytes = await P().helper('/pdf?kind=inv&file=' + encodeURIComponent(file), { bytes: true, timeout: 60000 });
+  return { file, bytes, sha: await sha256(bytes) };
+}
+async function keywords(bytes) { const L = await P().pdfLib(); const d = await L.PDFDocument.load(bytes, { ignoreEncryption: true }); return String(d.getKeywords() || '').split(/\s+/).filter(Boolean); }
+async function savePdf(file, sha, bytes, scan) {
+  return P().helper('/dna-save?file=' + encodeURIComponent(file) + '&sha256=' + sha + (scan ? '&scan=' + encodeURIComponent(scan) : ''),
+    { method: 'POST', body: bytes, headers: { 'Content-Type': 'application/pdf' }, timeout: 120000 });
+}
+async function combine(r, scan) {
+  const inv = await readInv(r);
+  const marker = 'IBA-DNA:' + safeKey(scan);
+  if (!(await keywords(inv.bytes)).some((k) => k.startsWith('IBA-DNA:'))) {
+    const L = await P().pdfLib();
+    const dnBytes = await P().helper('/dna-scan?file=' + encodeURIComponent(scan), { bytes: true, timeout: 60000 });
+    const dn = await L.PDFDocument.load(dnBytes, { ignoreEncryption: true }), src = await L.PDFDocument.load(inv.bytes, { ignoreEncryption: true });
+    const out = await L.PDFDocument.create();
+    (await out.copyPages(dn, dn.getPageIndices())).forEach((p) => out.addPage(p));
+    (await out.copyPages(src, src.getPageIndices())).forEach((p) => out.addPage(p));
+    out.setTitle(src.getTitle() || pdfName(r).replace(/\.pdf$/i, ''));
+    out.setKeywords([marker]);
+    await savePdf(inv.file, inv.sha, await out.save(), scan);
+  }
+  await route(r, 'DN page ' + scan + ' combined into the invoice PDF by Ana');
+}
+async function route(r, why) {
+  const to = r.dna.route === 'fa' ? String(r.dna.to || '').trim() : cooName();
+  const status = r.dna.route === 'fa' ? 'For Approval' : 'COO Approval';
+  const urgent = r.dna.urgent === true;
+  await saveEntry(r, (x) => isDna(x) && st(x) === 'dna' && x.dna.batch === r.dna.batch,
+    { status, remarks: status, attention: to, ...stamp(), approvalReturnOpen: false, urgent, urgentBy: urgent ? me() : null, urgentAt: urgent ? Date.now() : null,
+      dna: { combinedAt: Date.now(), combinedHow: why } },
+    why + '; sent to ' + to + ' (' + status + (urgent ? ', Urgent' : '') + ')');
+  log(`<b>Ana</b> PO ${esc(r.po)}: DN combined, sent to <b>${esc(to)}</b> (${esc(status)}).`);
+}
+
+// ------------------------------------------------------------------ 4. ESN stamps on the DN page
+function freePlace(coo, places) {
+  const used = new Set(Object.keys(places || {}).filter((k) => places[k]));
+  const order = coo ? ['RB', 'RM', 'RT'] : ['M', 'RB', 'RM', 'RT'];
+  return order.find((p) => !used.has(p)) || '';
+}
+function isCooDecision(r) {
+  const d = r.approvalDecision || {};
+  if (d.kind) return d.kind === 'coo';
+  return !!(P() && P().isCooName && P().isCooName(d.name || r.last_approver));
+}
+async function stampEsn(r) {
+  const esn = String(r.esn || '').trim(); if (!esn) return;
+  const key = safeKey(esn), coo = isCooDecision(r);
+  let done = (r.dna.stamps || {})[key];
+  if (!done) {
+    const place = freePlace(coo, r.dna.places);
+    if (!place) throw new Error('PO ' + r.po + ': no free ESN place on the DN page.');
+    const inv = await readInv(r);
+    const marker = 'IBA-DNA-ESN:' + key;
+    if (!(await keywords(inv.bytes)).includes(marker)) {
+      const bytes = await P().stampPage1(inv.bytes, { po: r.po, key: r.key, esn, approver: r.last_approver || (r.approvalDecision || {}).name || '' }, place, { whole: true, keyword: marker });
+      await savePdf(inv.file, inv.sha, bytes, '');
+    }
+    done = { place, at: Date.now(), coo, by: r.last_approver || '' };
+    const up = { ['dna/stamps/' + key]: done, ['dna/places/' + place]: esn };
+    await invDb().ref('invoice_entries/' + r.po + '/' + r.key).update(up);
+    r.dna.stamps = { ...(r.dna.stamps || {}), [key]: done }; r.dna.places = { ...(r.dna.places || {}), [place]: esn };
+    log(`<b>Ana</b> PO ${esc(r.po)}: ESN ${esc(esn)} stamped on the DN page (${place === 'M' ? 'middle' : place === 'RB' ? 'right bottom' : 'above right bottom'}).`);
+  }
+  if (!coo) {
+    const to = cooName();
+    await saveEntry(r, (x) => holdApproved(x) && String(x.esn || '').trim() === esn,
+      { status: 'COO Approval', remarks: 'COO Approval', attention: to, ...stamp(), approvalReturnOpen: false },
+      'ESN ' + esn + ' stamped on the DN page; sent to the COO (' + to + ') by Ana');
+    return;
+  }
+  await printFirst(r, false);
+  const ceo = ceoName();
+  await saveEntry(r, (x) => holdApproved(x) && String(x.esn || '').trim() === esn,
+    { status: 'CEO Approval', remarks: 'CEO Approval', ...(ceo ? { attention: ceo } : {}), ...stamp(), approvalReturnOpen: false, urgent: null, urgentBy: null, urgentAt: null },
+    'COO ESN ' + esn + ' stamped on the DN page, page 1 printed on A4 Color; sent to CEO Approval by Ana');
+  O()?.paintSum?.();
+}
+async function printFirst(r, again) {
+  if (!again && r.dna.printedAt && r.dna.printedEsn === String(r.esn || '').trim()) return;
+  const L = await P().pdfLib(), inv = await readInv(r);
+  const src = await L.PDFDocument.load(inv.bytes, { ignoreEncryption: true }), one = await L.PDFDocument.create();
+  const [pg] = await one.copyPages(src, [0]); one.addPage(pg);
+  const job = ('dna_' + r.po + '_' + r.key + '_' + String(r.esn || '').replace(/[^A-Za-z0-9]/g, '')).replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 120);
+  const res = await P().helper('/print?job=' + encodeURIComponent(job) + (again ? '&again=1' : ''), { method: 'POST', body: await one.save(), headers: { 'Content-Type': 'application/pdf' }, timeout: 90000 });
+  const up = { 'dna/printedAt': Date.now(), 'dna/printedBy': me(), 'dna/printedEsn': String(r.esn || '').trim(), 'dna/printQueue': String(res.queue || '') };
+  await invDb().ref('invoice_entries/' + r.po + '/' + r.key).update(up);
+  Object.assign(r.dna, { printedAt: up['dna/printedAt'], printedEsn: up['dna/printedEsn'] });
+  try { await window.logInvoiceHistory?.(r.po, r.key, r.status, (again ? 'Reprinted' : 'Printed') + ' DNA page 1 on A4 Color (' + (res.queue || 'sent') + ')'); } catch (_) {}
+  log(`<b>Ana</b> PO ${esc(r.po)}: page 1 ${again ? 'reprinted' : 'printed'} on <b>A4 Color</b>.`);
+}
+async function reprint(list) {
+  await helperReady();
+  let n = 0; const errors = [];
+  for (const r of list) {
+    if (!isDna(r)) { errors.push('PO ' + r.po + ' is not a DNA invoice'); continue; }
+    try { await printFirst(r, true); n++; } catch (e) { errors.push('PO ' + r.po + ': ' + e.message); }
+  }
+  return { n, errors };
+}
+
+// ------------------------------------------------------------------ the bot (primary office PC, helper on)
+let ticking = false, msg = '', lastSeen = { sig: '', at: 0 }, ocrCache = {}, unreadNow = [];
+function setMsg(t) { msg = t; const el = document.querySelector('#iba-dna [data-dna-msg]'); if (el) el.textContent = t; }
+async function tick(force) {
+  if (ticking || !isSuper() || !P() || !P().isPrimary() || !O()) return;
+  const id = activeBatchId();
+  const stampRows = allRows().filter((r) => holdApproved(r) && String(r.esn || '').trim());
+  if (!id && !stampRows.length) return;
+  ticking = true;
+  try {
+    try { await helperReady(); } catch (e) { setMsg(e.message); return; }
+    if (id) await watchScans(id, force);
+    for (const r of stampRows) {
+      try {
+        const fresh = (await invDb().ref('invoice_entries/' + r.po + '/' + r.key).once('value')).val();
+        if (!fresh || !holdApproved(fresh)) { if (fresh) O()?.sync(r, fresh); continue; }
+        O()?.sync(r, fresh); await stampEsn(r);
+      } catch (e) { console.warn('[DNA] stamp', r.po, e); log(`<b>Ana</b> PO ${esc(r.po)}: ${esc(e.message)}`); }
+    }
+  } finally { ticking = false; refreshUi(); }
+}
+async function watchScans(id, force) {
+  let rows = batchRows(id).filter((r) => st(r) === 'dna');
+  // combined by hand: the invoice PDF got a newer date than at the start
+  for (const r of rows) {
+    if (!r.dna.file || !r.dna.invMtime) continue;
+    try {
+      const s = await P().helper('/dna-stat?file=' + encodeURIComponent(r.dna.file));
+      if (s.mtime > Number(r.dna.invMtime) + 1000) await route(r, 'DN combined by hand (the invoice PDF date changed)');
+    } catch (e) { console.warn('[DNA] stat', r.po, e); }
+  }
+  rows = rows.filter((r) => st(r) === 'dna');
+  if (!rows.length) { setMsg('Every invoice of this list is combined and on its way.'); return; }
+  const j = await P().helper('/dna-scans');
+  const scans = j.scans || [];
+  const manualWait = rows.length + ' invoice' + (rows.length > 1 ? 's' : '') + ' waiting.';
+  if (!scans.length) { setMsg((j.manual && j.manual.length ? 'Nothing new in 09 - DN. ' + j.manual.length + ' scan(s) in 09 - DN\\Manual to combine by hand. ' : 'Waiting for DN scans in 09 - DN. ') + manualWait); return; }
+  const sig = scans.map((s) => s.name + ':' + s.sig).join('|');
+  if (sig !== lastSeen.sig) { lastSeen = { sig, at: Date.now() }; }
+  const newest = Math.max(...scans.map((s) => Number(s.mtime) || 0));
+  const quietFor = Math.min(Date.now() - lastSeen.at, (Number(j.now) || Date.now()) - newest);
+  if (quietFor < QUIET_MS && !force) { setMsg(scans.length + ' scan' + (scans.length > 1 ? 's' : '') + ' in 09 - DN for ' + rows.length + ' invoice' + (rows.length > 1 ? 's' : '') + '. Ana reads them when the scanner has finished (about a minute).'); return; }
+  setMsg('Reading ' + scans.length + ' DN scan' + (scans.length > 1 ? 's' : '') + '…');
+  const read = [];
+  for (const s of scans) {
+    if (!ocrCache[s.sig]) { try { ocrCache[s.sig] = (await P().helper('/dna-ocr?file=' + encodeURIComponent(s.name), { timeout: 90000 })).text || ''; } catch (e) { ocrCache[s.sig] = ''; console.warn('[DNA] ocr', s.name, e); } }
+    read.push({ name: s.name, text: ocrCache[s.sig] });
+  }
+  const picks = jget(PICK_KEY, {});
+  const forced = read.filter((s) => picks[s.name]).map((s) => ({ scan: s.name, row: rows.find((r) => idOf(r) === picks[s.name]) })).filter((x) => x.row);
+  const free = rows.filter((r) => !forced.some((x) => x.row === r));
+  const a = assign(read.filter((s) => !picks[s.name]), free);
+  let n = 0; const errors = [];
+  for (const { scan, row } of [...forced, ...a.pairs]) {
+    try { await combine(row, scan); n++; delete picks[scan]; } catch (e) { errors.push(scan + ' → PO ' + row.po + ': ' + e.message); }
+  }
+  jset(PICK_KEY, picks);
+  const moved = [];
+  for (const u of a.unread) {
+    try { await P().helper('/dna-manual?file=' + encodeURIComponent(u.scan), { method: 'POST' }); moved.push(u.scan + ' (' + u.why + ')'); }
+    catch (e) { errors.push(u.scan + ': ' + e.message); }
+  }
+  unreadNow = moved;
+  lastSeen = { sig: '', at: 0 };
+  const left = batchRows(id).filter((r) => st(r) === 'dna').length;
+  setMsg((n ? n + ' combined and sent. ' : '') + (moved.length ? moved.length + ' not read, moved to 09 - DN\\Manual: ' + moved.join(', ') + '. Combine them by hand; Ana sends each invoice on when its PDF date changes. ' : '') +
+    (errors.length ? 'Problems: ' + errors.join(' · ') + ' ' : '') + (left ? left + ' still waiting.' : 'All done.'));
+  if (moved.length) log(`<b>Ana</b> could not read ${moved.length} DN scan${moved.length > 1 ? 's' : ''}: moved to 09 - DN\\Manual.`);
+}
+setInterval(() => { void tick(false); }, TICK_MS);
+setTimeout(() => { void tick(false); }, 8000);
+setInterval(() => { try { refreshUi(); } catch (_) {} }, 30000); // bubble over your avatar follows the office refresh
+
+// ------------------------------------------------------------------ the window (Ana · DNA list)
+const CSS = `#iba-dna{width:min(1180px,94vw);max-height:88vh;overflow:auto;background:rgba(16,30,58,.97);color:#e9eef5;border:1px solid #ffffff30;border-radius:14px;padding:18px 20px;font:14px/1.4 system-ui,Segoe UI,Arial,sans-serif}
+#iba-dna::backdrop{background:rgba(5,10,18,.55)}
+#iba-dna h2{margin:0 0 4px;font-size:18px;display:flex;align-items:center;gap:10px}#iba-dna h3{margin:18px 0 6px;font-size:15px}
+#iba-dna .sub{color:#9fb3c8;font-size:12.5px;margin-bottom:10px}#iba-dna header{display:flex;justify-content:space-between;align-items:flex-start}
+#iba-dna table{width:100%;border-collapse:collapse;font-size:13px}#iba-dna th{color:#9fb3c8;font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid #ffffff22}
+#iba-dna td{padding:7px 8px;border-bottom:1px solid #ffffff12;vertical-align:middle}#iba-dna td.f{font-size:11.5px;word-break:break-all;max-width:260px}
+#iba-dna button{font:inherit;font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:8px;border:1px solid #ffffff30;background:#ffffff10;color:#e9eef5;cursor:pointer}
+#iba-dna button.go{background:#1f9aa8;border-color:#1f9aa8;color:#fff}#iba-dna button:disabled{opacity:.45;cursor:default}
+#iba-dna select{background:#0a1426;color:#e9eef5;border:1px solid #ffffff30;border-radius:6px;padding:4px 6px;font-size:12.5px}
+#iba-dna input[type=checkbox]{width:16px;height:16px;accent-color:#1f9aa8}
+#iba-dna .bar{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:12px}#iba-dna .bar .l{margin-right:auto;color:#9fb3c8;font-size:12.5px}
+#iba-dna .msg{white-space:pre-line;font-size:12.5px;color:#c5d0df;background:#0a1426aa;border:1px solid #ffffff1c;border-radius:8px;padding:9px 11px;margin-top:10px}
+#iba-dna .pill{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11.5px;font-weight:700;border:1px solid #ffffff30;margin-right:4px}
+#iba-dna .coo{background:#a98bff33;border-color:#a98bff;color:#cdbcff}#iba-dna .fa{background:#f2c57833;border-color:#f2c578;color:#f7d79b}
+#iba-dna .u{background:#e5737333;border-color:#e57373;color:#ffb0b0}#iba-dna .ok{background:#76d1a033;border-color:#76d1a0;color:#a9efc8}#iba-dna .wait{background:#5cc6c633;border-color:#5cc6c6;color:#8fe3e3}
+#iba-dna .muted{color:#9fb3c8}#iba-dna .x{font-size:20px;line-height:1;padding:2px 10px}`;
+let dlg = null, approvers = [];
+async function loadApprovers() { try { approvers = (await window.ibaEsnFlow?.approvers?.()) || []; } catch (_) { approvers = []; } }
+function routeCells(r, locked) {
+  const route = r.dna.route === 'fa' ? 'fa' : 'coo';
+  if (locked) return `<td><span class="pill ${route}">${route === 'fa' ? 'For Approval' : 'COO Approval'}</span></td><td>${esc(route === 'fa' ? r.dna.to : cooName() + ' (COO)')}</td><td>${r.dna.urgent ? '<span class="pill u">Urgent</span>' : '<span class="muted">Normal</span>'}</td>`;
+  const names = [...new Set([r.dna.to, ...approvers.map((p) => p.name)].filter((n) => n && norm(n) !== norm(cooName())))];
+  const att = route === 'coo' ? `<span style="color:#cdbcff">${esc(cooName())} (COO)</span>`
+    : `<select data-to="${esc(idOf(r))}" aria-label="Approver for PO ${esc(r.po)}"><option value="">Choose…</option>${names.map((n) => `<option ${n === r.dna.to ? 'selected' : ''} value="${esc(n)}">${esc(n)}${(approvers.find((p) => p.name === n) || {}).pos ? ' · ' + esc(approvers.find((p) => p.name === n).pos) : ''}</option>`).join('')}</select>`;
+  return `<td><select data-route="${esc(idOf(r))}" aria-label="Send PO ${esc(r.po)} to"><option value="coo" ${route === 'coo' ? 'selected' : ''}>COO Approval</option><option value="fa" ${route === 'fa' ? 'selected' : ''}>For Approval</option></select></td><td>${att}</td><td><input type="checkbox" data-urgent="${esc(idOf(r))}" ${r.dna.urgent ? 'checked' : ''} aria-label="Urgent PO ${esc(r.po)}"></td>`;
+}
+function rowNow(r) {
+  if (st(r) === 'dna') return `<span class="pill wait">Waiting for DN scan</span>`;
+  const s = r.status || '';
+  return `<span class="pill ${/reject/i.test(s) ? 'u' : /coo/i.test(s) ? 'coo' : /for approval/i.test(s) ? 'fa' : 'ok'}">${esc(s)}</span> ${esc(r.attention || '')}${r.urgent ? ' <span class="pill u">Urgent</span>' : ''}`;
+}
+function html() {
+  const id = activeBatchId() || jget(LAST_KEY, '');
+  const run = batchRows(id), running = run.some((r) => st(r) === 'dna'), draft = draftRows();
+  const back = { ok: backApproved(), rej: backRejected() };
+  const head = (locked) => `<tr><th>#</th><th>PO</th><th>Vendor</th><th>Site</th><th>Amount to pay</th><th>Invoice PDF</th>${locked ? '<th>Send to</th><th>Attention</th><th>Priority</th><th>Now</th>' : '<th>Send to</th><th>Attention</th><th>Urgent</th><th></th>'}</tr>`;
+  const cells = (r, i) => `<td>${i + 1}</td><td>${esc(r.po)}</td><td>${esc(vendorOf(r))}</td><td>${esc(siteOf(r))}</td><td>${esc(money(amountOf(r)))}</td><td class="f">${esc(pdfName(r))}</td>`;
+  let out = `<header><div><h2>Ana · DNA list</h2><div class="sub">Delivery Note Approval. Default for every invoice: COO Approval (${esc(cooName())}), Normal. Every change is saved at once.</div></div><button type="button" class="x" data-close aria-label="Close">×</button></header>`;
+  if (run.length) {
+    const startedAt = run[0].dna.startedAt;
+    out += `<h3>${running ? 'Running list' : 'Last list'} <span class="pill ${running ? 'wait' : 'ok'}">Started ${esc(clock(startedAt))}</span> <span class="muted" style="font-size:12px;font-weight:400">view only</span></h3>
+      <table><thead>${head(true)}</thead><tbody>${run.map((r, i) => `<tr>${cells(r, i)}${routeCells(r, true)}<td>${rowNow(r)}</td></tr>`).join('')}</tbody></table>
+      <div class="msg" data-dna-msg>${esc(msg || (running ? 'Watching 09 - DN.' : 'Finished.'))}</div>
+      ${running ? manualPickHtml(run.filter((r) => st(r) === 'dna')) + `<div class="bar"><span class="l">Scans OCR cannot read go to 09 - DN\\Manual. Combine those by hand; Ana sends the invoice on when its PDF date changes.</span>${run.every((r) => st(r) === 'dna') ? '<button type="button" data-cancel>Cancel this list</button>' : ''}<button type="button" data-check>Check now</button></div>` : ''}`;
+  }
+  out += `<h3>${run.length && running ? 'Next list' : 'DNA list'} · ${draft.length} invoice${draft.length === 1 ? '' : 's'}</h3>`;
+  out += draft.length ? `<table><thead>${head(false)}</thead><tbody>${draft.map((r, i) => `<tr>${cells(r, i)}${routeCells(r, false)}<td><button type="button" data-remove="${esc(idOf(r))}">Remove</button></td></tr>`).join('')}</tbody></table>`
+    : '<p class="muted">Empty. In My invoice tasks type a PO, select the invoice (X ticks several) and press D.</p>';
+  out += `<div class="bar"><span class="l">${draft.length ? 'Saved automatically' : ''}</span><button type="button" class="go" data-start ${draft.length && !running ? '' : 'disabled'} title="${running ? 'Wait until the running list is combined' : ''}">Confirm and start</button></div>`;
+  out += `<h3>Back from approval</h3>`;
+  out += back.ok.length || back.rej.length ? `<table><thead><tr><th></th><th>PO</th><th>Vendor</th><th>Amount</th><th>What happened</th></tr></thead><tbody>` +
+    back.ok.map((r) => `<tr><td><span class="pill ok">✓</span></td><td>${esc(r.po)}</td><td>${esc(vendorOf(r))}</td><td>${esc(money(amountOf(r)))}</td><td>COO approved · page 1 printed ${esc(clock(r.dna.printedAt))} · now CEO Approval <button type="button" data-reprint="${esc(idOf(r))}">Reprint page 1</button></td></tr>`).join('') +
+    back.rej.map((r) => `<tr><td><span class="pill u">✕</span></td><td>${esc(r.po)}</td><td>${esc(vendorOf(r))}</td><td>${esc(money(amountOf(r)))}</td><td>Rejected by ${esc(r.last_approver || '')}: ${esc(r.approvalNote || (r.approvalDecision || {}).remarks || '')}. Send it again with A in My invoice tasks.</td></tr>`).join('') + '</tbody></table>'
+    : '<p class="muted">Nothing new.</p>';
+  return out;
+}
+function manualPickHtml(waiting) {
+  if (!unreadNow.length || !waiting.length) return '';
+  return `<div class="msg">Scan in the wrong place? If you put a scan back into 09 - DN, you can tell Ana which invoice it is:
+    ${waiting.map((r) => `<div style="margin-top:6px">PO ${esc(r.po)} · ${esc(pdfName(r))} ← <select data-pick="${esc(idOf(r))}"><option value="">scan…</option>${unreadNow.map((u) => { const n = u.split(' (')[0]; return `<option value="${esc(n)}">${esc(n)}</option>`; }).join('')}</select></div>`).join('')}</div>`;
+}
+function rowById(k) { return allRows().find((r) => idOf(r) === k); }
+function paint() { if (!dlg || !dlg.open) return; const top = dlg.scrollTop; dlg.innerHTML = html(); dlg.scrollTop = top; }
+let lastCount = '';
+function refreshUi() { paint(); const k = JSON.stringify(backCount()); if (k !== lastCount) { lastCount = k; try { window.dispatchEvent(new Event('iba-dna-count')); } catch (_) {} } }
+async function open() {
+  if (!isSuper()) return;
+  if (!document.getElementById('iba-dna-css')) { const s = document.createElement('style'); s.id = 'iba-dna-css'; s.textContent = CSS; document.head.appendChild(s); }
+  await loadApprovers();
+  if (!dlg) {
+    dlg = document.createElement('dialog'); dlg.id = 'iba-dna'; document.body.appendChild(dlg);
+    dlg.addEventListener('close', () => { markSeen(); });
+    dlg.addEventListener('change', async (e) => {
+      const t = e.target, r = rowById(t.dataset.route || t.dataset.to || t.dataset.urgent || t.dataset.pick || '');
+      if (!r) return;
+      try {
+        if (t.dataset.route) await setRoute(r, t.value === 'fa' ? { route: 'fa', to: r.dna.route === 'fa' ? r.dna.to : '' } : { route: 'coo', to: cooName() });
+        else if (t.dataset.to) await setRoute(r, { to: t.value });
+        else if (t.dataset.urgent) await setRoute(r, { urgent: t.checked });
+        else if (t.dataset.pick && t.value) { const p = jget(PICK_KEY, {}); p[t.value] = idOf(r); jset(PICK_KEY, p); setMsg('Ana will use ' + t.value + ' for PO ' + r.po + ' once it is back in 09 - DN.'); }
+        paint();
+      } catch (err) { setMsg(err.message); paint(); }
+    });
+    dlg.addEventListener('click', async (e) => {
+      const b = e.target.closest('button'); if (!b || b.disabled) return;
+      if (b.hasAttribute('data-close')) { dlg.close(); return; }
+      b.disabled = true;
+      try {
+        if (b.dataset.remove) await remove(rowById(b.dataset.remove));
+        else if (b.hasAttribute('data-start')) { if (confirm('Start this DNA list? After this the list is view-only and Ana watches 09 - DN.')) await start(); }
+        else if (b.hasAttribute('data-cancel')) { if (confirm('Cancel the running list? The invoices go back on the DNA list.')) await cancel(); }
+        else if (b.hasAttribute('data-check')) await tick(true);
+        else if (b.dataset.reprint) { const res = await reprint([rowById(b.dataset.reprint)].filter(Boolean)); setMsg(res.errors.join(' · ') || 'Reprinted.'); }
+      } catch (err) { setMsg(err.message); alert(err.message); }
+      paint();
+    });
+  }
+  dlg.innerHTML = html();
+  if (!dlg.open) dlg.showModal();
+}
+
+window.ibaDna = { VERSION, mark, open, count, backCount, markSeen, holdApproved, isDna, reprint, tick, list: draftRows, _test: { facts, score, assign, freePlace, slipFit, core } };
+console.info('%cIBA DNA ' + VERSION + ' loaded', 'color:#138A97;font-weight:700');
+})();

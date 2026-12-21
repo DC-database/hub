@@ -157,7 +157,6 @@
     // (any capitals; "urgently" counts too). Everything else is Normal.
     // 17.0.5 patch 150: urgent is also a flag (⚡ Urgent tick), only while For Approval
     function isUrgent(t) {
-        if (t?.dnStep && typeof t.urgent === 'boolean') return t.urgent;
         if (typeof window.ibaIsUrgent === 'function') return window.ibaIsUrgent(t);
         return /\burgent/i.test(String((t && (t.note || t.invoiceNote)) || ''));
     }
@@ -315,7 +314,8 @@
             identity: `${action === 'Approved' ? 'APPROVED' : 'REJECTED'}/${short}`,
             date: ymd(now),
             remarks: note,
-            timestamp: ts()
+            timestamp: ts(),
+            kind: waitingKind(inv) // p626: 'approval' / 'coo' / 'ceo' - DNA stamps the COO's ESN in the COO place
         };
         if (esn) { decision.esn = esn; decision.code = esn; decision.slot = String(slot); }
 
@@ -344,11 +344,6 @@
         if (esn) {
             updates.esn = esn;
             updates.approvalCount = count;
-        }
-        if (action === 'Approved' && inv.dnStep === 'coo') {
-            updates.urgent = false;
-            updates.urgentAt = null;
-            updates.urgentBy = null;
         }
         if (inv.approvalFlow === 'site') {
             updates.esnState = (back && action === 'Approved') ? 'approved' : null;
@@ -479,8 +474,8 @@
                     invName: inv.invName || c.row.invName || '',
                     note: inv.note || '',
                     // 18.0.0 patch 98: carry the ⚡ Urgent tick (phone Urgent | Normal tabs)
-                    urgent: inv.dnStep ? inv.urgent === true : inv.urgent === true ? true : null,
-                    dnStep: inv.dnStep || '',
+                    urgent: inv.urgent === true ? true : null,
+                    dna: !!(inv.dna && typeof inv.dna === 'object'), // p626: DNA tag on the approval card
                     urgentBy: inv.urgentBy || '',
                     urgentAt: inv.urgentAt || 0,
                     invoiceDate: inv.invoiceDate || c.row.date || '',
@@ -1002,7 +997,8 @@
     // Row decoration for the Active Task table (called by app-active-tasks.js)
     function rowActionsHtml(task) {
         if (!task || !isOpenReturn(task)) return '';
-        if (task.dnStep === 'review-to-coo' && statusNorm(task.status || task.remarks) === 'approved') return 'Waiting for ESN attachment';
+        // p626: an approved DNA invoice is handled by Ana in the AI Office (ESN stamped on the DN page, then COO / CEO Approval)
+        if (task.dna && statusNorm(task.status || task.remarks) === 'approved') return '<span class="wd-dna-note">DNA · Ana stamps the ESN on the DN page</span>';
         const ids = taskIds(task);
         const approved = statusNorm(task.status || task.remarks) === 'approved';
         let html = '';

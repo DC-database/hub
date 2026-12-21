@@ -1977,6 +1977,7 @@ async function saveReceivedInvoice(row, from, target, opt = {}) { // p317: opt.a
   if (!isSuperNow() || GUEST) throw new Error('Receipt confirmation requires Super Admin access.');
   const ref = invDb().ref('invoice_entries/' + row.po + '/' + row.key);
   const original = (await ref.once('value')).val();
+  if (original && window.ibaDna?.holdApproved?.(original)) throw new Error('DNA invoice: Ana stamps its ESN on the DN page and sends it on by herself.'); // p626
   if (!original || norm(original.status) !== from) {
     syncOfficeReceiptRow(row, original);
     paintSum();
@@ -2133,242 +2134,16 @@ async function saveOfficeAccounts(group, requestedName, target) {
 let invoiceTaskWindow;
 const RECEIPT_TABS = ['report', 'approved', 'srv done', 'in process'];
 const RELEASE_TABS = ['ceo approval', 'summary']; // p392 (martin): CEO Approval done -> Space = SRV Releases; F only skips CEO Approval
-const DN_SOURCE_TABS = ['for srv', 'srv done'];
-function dnQueueKey() { return 'iba-dn-waiting:' + window.ibaSessionLock.id(); }
-function readDnQueue() { return JSON.parse(localStorage.getItem(dnQueueKey()) || '[]'); }
-function dnActiveKey() { return dnQueueKey() + ':active'; }
-function readDnActive() { return JSON.parse(localStorage.getItem(dnActiveKey()) || 'null'); }
-let dnPolling = false;
-let dnMessage = '';
-let dnReview = [];
-const dnApprover = 'E.Ali';
-async function dnRecords(batch) {
-  return Promise.all(batch.rows.map(async ([po, amount, filename, priority, key, firstApprover, afterFirst]) => {
-    if (!/^\d{4,7}$/.test(po) || !key || /[.#$\[\]/]/.test(key)) throw new Error('Remove older DN rows and add them again from SRV Done.');
-    const path = 'invoice_entries/' + po + '/' + key;
-    const original = (await invDb().ref(path).once('value')).val();
-    const expected = String(original?.invName || '').trim().replace(/\.pdf$/i, '') + '.pdf';
-    const savedAmount = Number(String(original?.amountPaid ?? '').replace(/,/g, ''));
-    if (!original || expected !== filename || !Number.isFinite(savedAmount) || savedAmount.toFixed(2) !== Number(amount).toFixed(2)) {
-      throw new Error('Invoice details changed for ' + filename + '. Review the DN batch.');
-    }
-    return { po, key, path, original, priority, firstApprover, afterFirst };
-  }));
+// p626 DNA (Delivery Note Approval, js/iba-office-dna.js): row tag in My invoice tasks
+function dnaTag(row, t) {
+  if (!row || !row.dna || typeof row.dna !== 'object') return '';
+  if (t !== 'ceo approval' && t !== 'summary') return ' · DNA';
+  const at = Number(row.dna.printedAt) || 0, seen = Number(localStorage.getItem('iba-dna-seen-v1') || 0);
+  if (!at) return ' · DNA · page 1 not printed yet';
+  const d = new Date(at);
+  return ' · DNA · printed ' + d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) + ' ' + ((d.getHours() % 12) || 12) + ':' + String(d.getMinutes()).padStart(2, '0') + (d.getHours() < 12 ? ' AM' : ' PM') + (at > seen ? ' · NEW' : '');
 }
-async function markDnWaiting(batch) {
-  const records = await dnRecords(batch), updates = {};
-  for (const record of records) {
-    const { path, original } = record;
-    if (norm(original.status) === 'dn waiting' && original.dnBatchId === batch.id) continue;
-    if (!DN_SOURCE_TABS.includes(norm(original.status))) throw new Error('Only For SRV or SRV Done invoices can enter this DN batch.');
-    Object.assign(updates, { [path + '/status']: 'DN Waiting', [path + '/remarks']: 'DN Waiting', [path + '/dnBatchId']: batch.id,
-      [path + '/dnOriginalAttention']: original.attention || '', [path + '/dnOriginalStatus']: original.status,
-      [path + '/dnOriginalRemarks']: original.remarks || '', [path + '/updatedAt']: TS() });
-  }
-  if (Object.keys(updates).length) await invDb().ref().update(updates);
-}
-async function routeDnBatch(batch, preflightOnly = false) {
-  const records = await dnRecords(batch), updates = {}, moved = [];
-  for (const { po, key, path, original, priority, firstApprover, afterFirst } of records) {
-    if (original.dnApprovalBatchId === batch.id) continue;
-    if (norm(original.status) !== 'dn waiting' || original.dnBatchId !== batch.id) {
-      throw new Error('PO ' + po + ' is no longer waiting in this DN batch.');
-    }
-    const urgent = priority === 'Urgent';
-    const to = firstApprover || dnApprover;
-    const next = to === dnApprover ? 'coo' : afterFirst === 'coo' ? 'review-to-coo' : 'review-to-process';
-    const status = next === 'coo' ? 'COO Approval' : 'For Approval';
-    const fields = { status, remarks: status, attention: to, urgent, dnStep: next, dnCoo: dnApprover, approvalFlow: null, esnState: null,
-      urgentBy: urgent ? meName() : null, urgentAt: urgent ? TS() : null, statusQueueAt: TS(),
-      statusChangedAt: TS(), updatedAt: TS(), updatedBy: meName(), lastUpdated: TS(), dnApprovalBatchId: batch.id };
-    const guard = await window.ibaApprovals.prepareStatusSave(po, key, original, fields, fields.status);
-    if (!guard.ok) throw new Error('PO ' + po + ' · ' + guard.message);
-    for (const [field, value] of Object.entries(fields)) updates[path + '/' + field] = value;
-    moved.push({ po, key, to, status });
-  }
-  if (preflightOnly) return;
-  if (Object.keys(updates).length) await invDb().ref().update(updates);
-  const indexed = await Promise.allSettled(records.map(async ({ po, key, path, original }) => {
-    const saved = (await invDb().ref(path).once('value')).val();
-    await G('updateInvoiceTaskLookup')?.(po, key, saved, original.dnOriginalAttention || original.attention);
-  }));
-  if (indexed.some(result => result.status === 'rejected')) throw new Error('The batch was saved For Approval. Retrying the approval task index.');
-  await Promise.allSettled(moved.map(({ po, key, to, status }) => window.logInvoiceHistory?.(po, key, status, 'Verified DN batch sent to ' + to)));
-}
-async function cancelAnaDnBatch(batch) {
-  const records = await dnRecords(batch);
-  await window.ibaOfficePrint.dnBatch({ id: batch.id, action: 'cancel' });
-  const updates = {};
-  for (const { path, original } of records) {
-    if (norm(original.status) !== 'dn waiting' || original.dnBatchId !== batch.id) continue;
-    Object.assign(updates, {
-      [path + '/status']: original.dnOriginalStatus || 'SRV Done', [path + '/remarks']: original.dnOriginalRemarks ?? 'SRV Done',
-      [path + '/dnBatchId']: null, [path + '/dnOriginalAttention']: null, [path + '/dnOriginalRemarks']: null, [path + '/dnOriginalStatus']: null,
-      [path + '/updatedAt']: TS()
-    });
-  }
-  if (Object.keys(updates).length) await invDb().ref().update(updates);
-  localStorage.removeItem(dnActiveKey());
-  dnReview = [];
-  dnMessage = 'Batch cancelled. Invoices returned to their previous status. Your draft list and original scans are available.';
-}
-async function pollAnaDnBatch() {
-  const active = readDnActive();
-  if (!active || dnPolling || !isSuperNow() || GUEST || !window.ibaOfficePrint?.dnBatch) return;
-  dnPolling = true;
-  const request = action => window.ibaOfficePrint.dnBatch({ id: active.id, action,
-    ...(action === 'start' ? { rows: active.rows.map(([PO, Amount, Filename, Priority]) => ({ PO, Amount, Filename, Priority })) } : {}) });
-  try {
-    if (!active.started) {
-      await request('start');
-      await markDnWaiting(active);
-      active.started = true;
-      localStorage.setItem(dnActiveKey(), JSON.stringify(active));
-    }
-    const result = await request('status');
-    if (result.state === 'ready') {
-      await routeDnBatch(active, true);
-      await request('publish');
-      dnMessage = 'Saving the verified PDFs to OneDrive.';
-    } else if (result.state === 'published') {
-      await routeDnBatch(active);
-      localStorage.removeItem(dnActiveKey());
-      localStorage.removeItem(dnQueueKey());
-      dnMessage = active.rows.length + ' invoices sent to their approval queues using the saved routes.';
-    } else if (result.state === 'cancelled') {
-      dnMessage = 'Batch cancelled by the helper. Use Cancel batch to return the invoices to their previous status.';
-    } else if (result.state === 'review' || result.state === 'error') {
-      dnReview = (result.rows || []).filter(row => row.Status !== 'Ready');
-      dnMessage = result.error || dnReview.map(row => row.Scan + ' · ' + row.Status).join('\n');
-      active.retry = true;
-      localStorage.setItem(dnActiveKey(), JSON.stringify(active));
-    } else {
-      dnMessage = result.state === 'waiting' ? result.received + ' of ' + result.expected + ' new DN scans received. Ana waits for the exact count.' :
-        result.state === 'publishing' ? 'Saving the verified PDFs to OneDrive.' : 'Reading scans and preparing combined PDFs.';
-    }
-  } catch (error) {
-    dnMessage = error.message;
-  } finally {
-    dnPolling = false;
-    const status = document.querySelector('[data-dn-status]');
-    if (status) status.textContent = dnMessage;
-    const retry = document.querySelector('[data-dn-retry]');
-    if (retry) retry.hidden = !readDnActive()?.retry;
-    const review = document.querySelector('[data-dn-review]');
-    const reviewText = JSON.stringify(dnReview);
-    if (review && review.dataset.rows !== reviewText) {
-      review.dataset.rows = reviewText;
-      review.innerHTML = dnReview.filter(row => row.Status === 'Ambiguous PO and amount' && row.Candidates).map(row =>
-        `<label style="display:block;margin:6px 0">${esc(row.Scan)} <select data-dn-match="${esc(row.Scan)}"><option value="">Choose the invoice PDF</option>
-        ${row.Candidates.split('|').map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('')}</select></label>`).join('');
-    }
-  }
-}
-setInterval(() => { if (isSuperNow() && !GUEST) void pollAnaDnBatch(); }, 4000);
-async function openAnaDnBatch() {
-  if (!isSuperNow() || GUEST) return;
-  const active = readDnActive();
-  const rows = active?.rows || readDnQueue();
-  let approvers = [];
-  try { approvers = await window.ibaEsnFlow?.approvers?.() || []; } catch (_) {}
-  if (document.querySelector('[data-ana-dn-batch]')) return;
-  const names = [...new Set([dnApprover, ...approvers.map(person => person.name), ...rows.map(row => row[5])].filter(Boolean))];
-  const batch = document.createElement('dialog');
-  batch.setAttribute('data-ana-dn-batch', '');
-  batch.innerHTML = `<h2>Ana · DN batch</h2>${rows.length ?
-    `<table><thead><tr><th>PO</th><th>Amount to pay</th><th>Invoice PDF</th><th>Priority</th><th>Attention</th><th>After first approval</th>${active ? '' : '<th>Action</th>'}</tr></thead><tbody>${rows.map((row, index) =>
-      `<tr><td>${esc(row[0])}</td><td>${esc(row[1])}</td><td>${esc(row[2])}</td><td><fieldset style="display:flex;gap:8px;border:0;padding:0;margin:0" aria-label="Priority for ${esc(row[2])}">
-      <label><input type="radio" name="dn-priority-${index}" value="Normal" data-dn-priority="${index}" ${row[3] === 'Urgent' ? '' : 'checked'}> Normal</label>
-      <label><input type="radio" name="dn-priority-${index}" value="Urgent" data-dn-priority="${index}" ${row[3] === 'Urgent' ? 'checked' : ''}> Urgent</label></fieldset></td>
-      <td><select aria-label="Attention for ${esc(row[2])}" data-dn-attention="${index}">${names.map(name => `<option value="${esc(name)}" ${name === (row[5] || dnApprover) ? 'selected' : ''}>${esc(name === dnApprover ? 'Direct to COO · ' + name : name)}</option>`).join('')}</select></td>
-      <td><select aria-label="After first approval for ${esc(row[2])}" data-dn-next="${index}" ${(!row[5] || row[5] === dnApprover) ? 'disabled' : ''}><option value="process">In Process</option><option value="coo" ${row[6] === 'coo' ? 'selected' : ''}>COO Approval</option></select></td>
-      ${active ? '' : `<td><button type="button" data-dn-remove="${index}" aria-label="Remove ${esc(row[2])} from this draft">Remove</button></td>`}</tr>`).join('')}</tbody></table>`
-    : '<p>In For SRV or SRV Done, select invoices with a signed receipt and press D to add them here.</p>'}
-    <p data-dn-status role="status" style="white-space:pre-line">${esc(dnMessage)}</p><div data-dn-review></div>
-    <form method="dialog"><button type="submit">Close</button>
-      <button type="button" data-dn-export ${rows.length ? '' : 'disabled'}>Export DN list</button>
-      <button type="button" data-dn-retry ${active?.retry ? '' : 'hidden'}>Retry DN batch</button>
-      ${active ? '<button type="button" data-dn-cancel>Cancel batch</button>' : ''}
-      <button type="button" data-dn-confirm ${rows.length && !active ? '' : 'disabled'}>Confirm and start</button></form>`;
-  batch.style.cssText = 'max-width:min(1100px,94vw);max-height:80vh;overflow:auto;background:#162131;color:#edf3fa;border:1px solid #42566d;border-radius:12px;padding:20px';
-  batch.addEventListener('change', event => {
-    const choice = event.target.closest('[data-dn-priority],[data-dn-attention],[data-dn-next]');
-    if (!choice) return;
-    const { dnPriority, dnAttention, dnNext } = choice.dataset;
-    if (dnPriority !== undefined) rows[Number(dnPriority)][3] = choice.value;
-    if (dnAttention !== undefined) {
-      rows[Number(dnAttention)][5] = choice.value;
-      batch.querySelector('[data-dn-next="' + dnAttention + '"]').disabled = choice.value === dnApprover;
-    }
-    if (dnNext !== undefined) rows[Number(dnNext)][6] = choice.value;
-    localStorage.setItem(dnQueueKey(), JSON.stringify(rows));
-  });
-  if (active) batch.querySelectorAll('[data-dn-priority],[data-dn-attention],[data-dn-next]').forEach(input => { input.disabled = true; });
-  batch.querySelector('[data-dn-export]').onclick = () => exportDnCsv(rows);
-  batch.addEventListener('click', event => {
-    const remove = event.target.closest('[data-dn-remove]');
-    if (!remove || readDnActive()) return;
-    rows.splice(Number(remove.dataset.dnRemove), 1);
-    localStorage.setItem(dnQueueKey(), JSON.stringify(rows));
-    const count = document.querySelector('[data-dn-open] small');
-    if (count) count.textContent = rows.length + ' waiting';
-    batch.close();
-    void openAnaDnBatch();
-  });
-  const cancel = batch.querySelector('[data-dn-cancel]');
-  if (cancel) cancel.onclick = async () => {
-    if (dnPolling || !confirm('Cancel this DN batch and return its invoices to their previous status?')) return;
-    dnPolling = true;
-    cancel.disabled = true;
-    try { await cancelAnaDnBatch(active); batch.close(); void openAnaDnBatch(); }
-    catch (error) { batch.querySelector('[data-dn-status]').textContent = error.message; cancel.disabled = false; }
-    finally { dnPolling = false; }
-  };
-  batch.querySelector('[data-dn-retry]').onclick = async event => {
-    const state = readDnActive();
-    if (!state?.retry || dnPolling) return;
-    event.currentTarget.hidden = true;
-    try {
-      const choices = [...batch.querySelectorAll('[data-dn-match]')].map(select => ({ Scan: select.dataset.dnMatch, Filename: select.value }));
-      if (choices.some(choice => !choice.Filename) || new Set(choices.map(choice => choice.Filename)).size !== choices.length) {
-        throw new Error('Choose a different invoice PDF for each ambiguous scan.');
-      }
-      await routeDnBatch(state, true);
-      await window.ibaOfficePrint.dnBatch({ id: state.id, action: 'retry', choices });
-      dnReview = [];
-      delete state.retry;
-      localStorage.setItem(dnActiveKey(), JSON.stringify(state));
-      await pollAnaDnBatch();
-    } catch (error) {
-      batch.querySelector('[data-dn-status]').textContent = error.message;
-      batch.querySelector('[data-dn-retry]').hidden = false;
-    }
-  };
-  batch.querySelector('[data-dn-confirm]').onclick = async event => {
-    if (readDnActive()) return;
-    if (!rows.every(row => row[4])) { batch.querySelector('[data-dn-status]').textContent = 'Rebuild this list from SRV Done to include its invoice IDs.'; return; }
-    if (!confirm('Start watching for ' + rows.length + ' new DN scans? After every PDF is saved, send each invoice to its selected approver.')) return;
-    localStorage.setItem(dnActiveKey(), JSON.stringify({ id: crypto.randomUUID(), rows }));
-    event.currentTarget.disabled = true;
-    batch.querySelectorAll('[data-dn-priority],[data-dn-attention],[data-dn-next]').forEach(input => { input.disabled = true; });
-    await pollAnaDnBatch();
-  };
-  batch.addEventListener('close', () => batch.remove(), { once: true });
-  document.body.append(batch);
-  batch.showModal();
-  if (active) void pollAnaDnBatch();
-}
-function exportDnCsv(rows) {
-  const csv = [['PO', 'Amount', 'Filename', 'Priority'], ...rows.map(([po, amount, filename, priority]) =>
-    [po, amount, filename, priority === 'Urgent' ? 'Urgent' : 'Normal'])].map(row =>
-    row.map(value => '"' + value.replace(/"/g, '""') + '"').join(',')).join('\r\n');
-  const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'DN-list.csv';
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+const DNA_NO_KEY = ['in process', 'for accounts', 'summary']; // p626: D = DNA works in every other tab
 const RECEIPT_NEXT = { report: 'In Process', approved: 'In Process', 'srv done': 'In Process', 'in process': 'CEO Approval', other: 'In Process' }; // p473 (martin): Other Open Invoices (e.g. Under Review) Space -> In Process // p310: what Space saves in each tab // p308 (martin): Report tab, received Report -> In Process (E.Ali)
 function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front screen first
   if (!isSuperNow() || GUEST || root.hidden) return;
@@ -2388,11 +2163,11 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   const notice = q('[role=status]');
   let tab = initial, selection, busy = false;
   const ticked = new Set(); // p408 (martin): ticked invoices (uid) for one Space / A on several invoices of a PO
-  const TICK_TABS = [...RECEIPT_TABS, 'for srv', 'ceo approval'];
+  const TICK_TABS = [...RECEIPT_TABS, 'ceo approval'];
   const EDIT_TABS = ['report', 'approved', 'srv done', 'in process', 'ceo approval']; // p457 (martin: site cut the amount before In Process): Report, Approved and SRV Done too // p409 (martin): correct Invoice Value / Amount Paid before sending
   const canTick = (group, k) => TICK_TABS.includes(k) && !group.note;
   function tickedGroups(k) { return groupsFor(k, '').filter(g => canTick(g, k) && ticked.has(uid(g.items[0]))); }
-  const statusTabs = ['report', 'approved', 'for srv', 'srv done', 'in process', 'ceo approval', 'for accounts'];
+  const statusTabs = ['report', 'approved', 'srv done', 'in process', 'ceo approval', 'for accounts'];
   function button(host, label, run) {
     const el = document.createElement('button'); el.type = 'button'; el.textContent = label;
     el.addEventListener('click',run); host.append(el); return el;
@@ -2404,10 +2179,11 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       if (t === 'summary') {
         if (!note) continue;
       } else if (t === 'other') {
-        if (statusTabs.includes(norm(row.status)) || !window.ibaAccountsFlow?.canRelease(row)) continue;
+        if (statusTabs.includes(norm(row.status)) || norm(row.status) === 'dna' || !window.ibaAccountsFlow?.canRelease(row)) continue;
       } else if (norm(row.status) !== t || (t === 'ceo approval' && note)) continue;
+      if (t === 'approved' && window.ibaDna?.holdApproved?.(row)) continue; // p626: Ana handles approved DNA invoices
       const id = t === 'summary' ? norm(note) : uid(row), po = poInfo(row.po,row);
-      const group = grouped.get(id) || { note: t === 'summary' ? note : '', items: [], label: t === 'summary' ? note : 'PO ' + row.po + ' · ' + (row.invNumber || row.invEntryID) + ' · ' + (po.vendor || '') + (money(row.invValue) ? ' · QAR ' + money(row.invValue) : '') }; // p322: no "→ next" on rows (martin: confusing)
+      const group = grouped.get(id) || { note: t === 'summary' ? note : '', items: [], label: t === 'summary' ? note : 'PO ' + row.po + ' · ' + (row.invNumber || row.invEntryID) + ' · ' + (po.vendor || '') + (money(row.invValue) ? ' · QAR ' + money(row.invValue) : '') + dnaTag(row, t) }; // p322: no "→ next" on rows (martin: confusing)
       group.items.push(row); grouped.set(id,group);
     }
     let found = [...grouped.values()].filter(group =>
@@ -2424,7 +2200,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   }
   const TAB_ORDER = [...statusTabs.slice(0, -1), 'summary', 'for accounts', 'other'];
   const TAB_COLOR = { report: '#7FB05A', approved: '#E0B04F', 'srv done': '#5CC6C6', 'in process': '#A88BE0', 'ceo approval': '#D9A441', summary: '#8FB8DE' };
-  const TAB_NAME = { report: 'Report', approved: 'Approved', 'for srv': 'For SRV', 'srv done': 'SRV Done', 'in process': 'In Process', 'ceo approval': 'CEO Approval', summary: 'Summary Notes', 'for accounts': 'SRV Releases', other: 'Other Open Invoices' };
+  const TAB_NAME = { report: 'Report', approved: 'Approved', 'srv done': 'SRV Done', 'in process': 'In Process', 'ceo approval': 'CEO Approval', summary: 'Summary Notes', 'for accounts': 'SRV Releases', other: 'Other Open Invoices' };
   function useTab(k) { // p312: a search hit from another tab: work in that tab without leaving the results
     if (tab === k) return; tab = k;
     for (const el of q('nav').querySelectorAll('button')) el.setAttribute('aria-pressed', String(el.dataset.task === k));
@@ -2432,9 +2208,9 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   }
   function helpFor(k) {
     const keys = RECEIPT_TABS.includes(k) ? ['Space = confirm to ' + RECEIPT_NEXT[k], 'A = for approval', 'X = tick several', 'E = edit amounts'] : RELEASE_TABS.includes(k) ? (k === 'summary' ? ['Type the summary note name or a PO in it, Enter, then Space = whole note to SRV Releases', 'S = one invoice single (out of the note)'] : ['Space = SRV Releases (single invoices only)', 'X = tick several', 'E = edit amounts']) : [];
-    if (k === 'srv done') keys.splice(1, 0, 'D = add to DN Waiting');
-    if (k === 'for srv') keys.push('Signed receipt received? D = add to DN Waiting', 'X = tick several');
     if (k === 'other') keys.push('Space = In Process');
+    if (window.ibaDna && !DNA_NO_KEY.includes(k)) keys.push('D = DNA'); // p626
+    if (window.ibaDna && k === 'ceo approval') keys.push('P = reprint DNA page 1');
     if (TAB_ORDER.includes(k) && !RELEASE_TABS.includes(k)) keys.push(k === 'for accounts' ? 'F = SRV Releases options' : 'F = skip CEO Approval → SRV Releases');
     return [...keys, '↑/↓ = move'].join(' · ');
   }
@@ -2799,53 +2575,11 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     if (ticked.has(id)) ticked.delete(id); else ticked.add(id);
     buildList(index + 1); // p457 (martin): after X or a click on the box, go to the next entry
     const n = tickedGroups(tab).length;
-    setNote(n ? n + ' ticked · ' + (tab === 'for srv' ? 'D = add to DN Waiting' :
-      'Space = all to ' + (RECEIPT_NEXT[tab] || 'SRV Releases (single)') + (RECEIPT_TABS.includes(tab) ? ' · A = all for approval' : '')) : 'No invoices ticked.', 'ok');
+    setNote(n ? n + ' ticked · Space = all to ' + (RECEIPT_NEXT[tab] || 'SRV Releases (single)') + (RECEIPT_TABS.includes(tab) ? ' · A = all for approval' : '') : 'No invoices ticked.', 'ok');
     if (n) { // p457 (martin): a button too, so the ticked ones go without picking one of them first
       const go = document.createElement('button'); go.type = 'button'; go.className = 'iba-invtask-tickgo';
-      if (tab !== 'for srv') {
-        go.textContent = 'Send ' + n + ' to ' + (RECEIPT_NEXT[tab] || 'SRV Releases') + ' (Space)';
-        go.onclick = () => runTicked(' '); notice.append(' ', go);
-      }
-      if (DN_SOURCE_TABS.includes(tab)) {
-        const dn = document.createElement('button');
-        dn.type = 'button';
-        dn.className = 'iba-invtask-tickgo';
-        dn.textContent = 'Add to DN batch (D)';
-        dn.onclick = queueDnInvoices;
-        notice.append(' ', dn);
-      }
-    }
-  }
-  function queueDnInvoices() {
-    if (readDnActive()) { openAnaDnBatch(); return; }
-    if (!DN_SOURCE_TABS.includes(tab)) return;
-    const invoices = tickedGroups(tab).map(group => group.items[0]);
-    if (!invoices.length && selection?.items.length === 1 && norm(selection.items[0].status) === tab) {
-      invoices.push(selection.items[0]);
-    }
-    const rows = invoices.map(row => {
-      const filename = String(row.invName || '').trim();
-      const amount = String(row.amountPaid ?? '').replace(/,/g, '').trim();
-      return [String(row.po || '').trim(), amount, filename && (/\.pdf$/i.test(filename) ? filename : filename + '.pdf')];
-    });
-    if (!rows.length || rows.some(([po, amount, filename]) => !/^\d{4,7}$/.test(po) || !/^\d+(?:\.\d{1,2})?$/.test(amount) || !filename)) {
-      setNote('Each selected invoice needs a PO number, amount to be paid and an invoice PDF filename.', 'err');
-      return;
-    }
-    try {
-      const pending = new Map(readDnQueue().map(row => [row[2].toLowerCase(), row]));
-      rows.forEach((row, index) => {
-        const name = row[2].toLowerCase();
-        const previous = pending.get(name);
-        pending.set(name, [...row, previous?.[3] || 'Normal', invoices[index].key, previous?.[5] || dnApprover, previous?.[6] || 'process']);
-      });
-      localStorage.setItem(dnQueueKey(), JSON.stringify([...pending.values()]));
-      const count = q('[data-dn-open] small');
-      if (count) count.textContent = pending.size + ' waiting';
-      setNote('Added ' + rows.length + ' selected invoices to Ana’s DN batch.', 'ok');
-      openAnaDnBatch();
-    } catch (error) { setNote(error.message || 'Could not save the DN batch.', 'err'); }
+      go.textContent = 'Send ' + n + ' to ' + (RECEIPT_NEXT[tab] || 'SRV Releases') + ' (Space)';
+      go.onclick = () => runTicked(' '); notice.append(' ', go); }
   }
   async function runTicked(key) {
     if (busy) return;
@@ -2953,7 +2687,6 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
       showFile(row,'INV');
     }
     if (!group.note && EDIT_TABS.includes(tab)) button(action, 'Edit amounts (E)', () => editAmounts(group, 0));
-    if (!group.note && DN_SOURCE_TABS.includes(tab)) button(action, 'Add to DN Waiting (D)', queueDnInvoices);
     if (canOpenAccounts(group, tab) && RELEASE_TABS.includes(tab)) {
       button(action, 'SRV Releases (Space)', () => releaseNow(group, 0, tab));
       button(action, 'NIL / other options', () => showAccountsOptions(group, 0, tab));
@@ -2986,15 +2719,9 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     });
     tabButton.dataset.task = key;
     // p322 (martin): tab = where the invoice IS now (big); the next step is small underneath; found count badge
-    tabButton.innerHTML = '<b>' + esc(label) + '</b>' + (key === 'srv done' ? '<small>Space → In Process · D → DN</small>' : RECEIPT_NEXT[key] ? '<small>Space → ' + esc(RECEIPT_NEXT[key]) + '</small>' : '<small>view</small>') + '<i class="iba-invtask-hits" hidden></i>';
+    tabButton.innerHTML = '<b>' + esc(label) + '</b>' + (RECEIPT_NEXT[key] ? '<small>Space → ' + esc(RECEIPT_NEXT[key]) + '</small>' : '<small>view</small>') + '<i class="iba-invtask-hits" hidden></i>';
     tabButton.style.setProperty('--fold', TAB_COLOR[key] || '#3880a4');
   }
-  const dnOpen = button(q('nav'), '', () => openAnaDnBatch());
-  dnOpen.setAttribute('data-dn-open', '');
-  dnOpen.title = 'Review DN invoices and choose their approval route';
-  dnOpen.innerHTML = '<b>DN Waiting</b><small>' + readDnQueue().length + ' waiting</small>';
-  dnOpen.style.setProperty('--fold', '#5CC6C6');
-  q('[data-task="srv done"]')?.after(dnOpen);
   function markTabs(term) { // p322: tabs where the search found invoices light up in their colour with the count
     for (const el of q('nav').querySelectorAll('button[data-task]')) {
       const n = term ? groupsFor(el.dataset.task, term).length : 0, badge = el.querySelector('.iba-invtask-hits');
@@ -3134,15 +2861,34 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     if (firstMatch) firstMatch.focus();
     else if (event.key === 'Enter' && search.value.trim()) { goIris(); irisIn.value = search.value.trim(); irisLook(irisIn.value); }
   };
+  async function runDna(key) { // p626: D = DNA (Ana's DNA list), P = reprint DNA page 1 (CEO Approval)
+    const groups = tickedGroups(tab).length ? tickedGroups(tab) : selection && !selection.note ? [selection] : [];
+    const picked = groups.map(g => g.items[0]).filter(Boolean);
+    if (!picked.length) { setNote(key === 'd' ? 'Select an invoice first (X ticks several), then press D.' : 'Select or tick DNA invoices first, then press P.', 'err'); return; }
+    busy = true; setNote(key === 'd' ? 'Adding ' + picked.length + ' to the DNA list…' : 'Reprinting page 1…', 'busy');
+    try {
+      if (key === 'd') {
+        const res = await window.ibaDna.mark(picked);
+        ticked.clear();
+        setNote((res.done ? '✓ ' + res.done + ' on Ana’s DNA list (status DNA).' : 'Nothing added.') + (res.skipped.length ? ' ✗ ' + res.skipped.join(' · ') : ''), res.skipped.length ? 'err' : 'ok');
+        buildList();
+      } else {
+        const res = await window.ibaDna.reprint(picked);
+        setNote((res.n ? '✓ Page 1 reprinted for ' + res.n + '.' : '') + (res.errors.length ? ' ✗ ' + res.errors.join(' · ') : ''), res.errors.length ? 'err' : 'ok');
+      }
+    } catch (error) { setNote(error.message || String(error), 'err'); }
+    finally { busy = false; }
+  }
+  dialog.addEventListener('keydown', event => {
+    const k = event.key.toLowerCase();
+    if ((k !== 'd' && k !== 'p') || !window.ibaDna || event.defaultPrevented || event.isComposing || event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
+        event.target.closest('input, textarea, select, [contenteditable], .iba-srv-release-choice, .iba-invtask-sendto')) return;
+    if (k === 'd' && DNA_NO_KEY.includes(tab)) return;
+    if (k === 'p' && tab !== 'ceo approval') return;
+    event.preventDefault(); if (!busy) runDna(k);
+  });
   dialog.addEventListener('keydown', event => { // p457 (martin): ticked invoices + Space anywhere in the window (not while typing) = send them all
-    if (event.key.toLowerCase() === 'd' && !event.defaultPrevented && !event.isComposing && !event.repeat &&
-        !event.ctrlKey && !event.metaKey && !event.altKey && !event.target.closest('input,textarea,select,[contenteditable="true"]') &&
-        DN_SOURCE_TABS.includes(tab) && (tickedGroups(tab).length || selection?.items.length === 1)) {
-      event.preventDefault();
-      if (!busy) queueDnInvoices();
-      return;
-    }
-    if (event.key !== ' ' || tab === 'for srv' || event.defaultPrevented || event.isComposing || event.repeat || event.ctrlKey || event.metaKey || event.altKey || !ticked.size || !tickedGroups(tab).length ||
+    if (event.key !== ' ' || event.defaultPrevented || event.isComposing || event.repeat || event.ctrlKey || event.metaKey || event.altKey || !ticked.size || !tickedGroups(tab).length ||
         event.target.closest('input, textarea, select, [contenteditable], .iba-srv-release-choice, .iba-invtask-sendto')) return;
     event.preventDefault(); runTicked(' ');
   });
@@ -6692,11 +6438,12 @@ function botsHtml() {
   if (B.name === 'Rafi') { const p = prints().filter((x) => x.state === 'staged' || x.state === 'printing' || x.state === 'error');
     work = `<div class="iba-off-card"><h4>Rafi is doing</h4>${p.length ? `<div class="iba-off-btrows">${p.map((x) => { const g = x.prog || {}; const st = x.state === 'error' ? `<span class="is-bad">${esc(x.error || 'Did not print')}</span>` : esc(g.txt || (x.state === 'printing' ? 'Printing…' : 'Waiting its turn'));
       return `<div class="iba-off-btrow"><div class="l"><b>PO ${esc(x.po)}</b> · ${esc(x.esn || '')}<small>${esc(x.vendor || '')}</small></div><button type="button" class="iba-off-sm" data-bt-print="${esc(x.id)}" ${x.state === 'printing' ? 'disabled' : ''}>Print by hand</button><div class="st">${st}</div><div class="iba-off-bar"><i style="width:${Math.max(4, g.pct || 0)}%"></i></div></div>`; }).join('')}</div>` : '<div class="iba-off-empty">Nothing waiting. New approved ESNs print by themselves, 8:30 AM to 6:00 PM.</div>'}<div class="iba-off-btsub"><span>Use Prints for history and resets.</span><button type="button" class="iba-off-sm" data-bt-tab="me">Print history</button></div></div>`; }
-  if (B.name === 'Ana') work = `<div class="iba-off-card"><h4>Ask Ana</h4><form class="iba-off-ana" autocomplete="off"><input type="search" placeholder="Search vendor or PO" aria-label="Search vendor or PO"><button type="submit" class="iba-off-sm">Find</button></form><button type="button" class="iba-off-sm" data-ana-dn>View DN batch</button></div>`;
+  if (B.name === 'Ana') work = `<div class="iba-off-card"><h4>Ask Ana</h4><form class="iba-off-ana" autocomplete="off"><input type="search" placeholder="Search vendor or PO" aria-label="Search vendor or PO"><button type="submit" class="iba-off-sm">Find</button></form><div class="iba-off-empty">Type a vendor name or a PO number. Ana walks to the cabinets and brings back every invoice.</div></div>` +
+    (window.ibaDna && isSuperNow() ? `<div class="iba-off-card"><h4>DNA list · Delivery Note Approval</h4><div class="iba-off-empty">${window.ibaDna.count() ? window.ibaDna.count() + ' invoice(s) on the list or waiting for DN scans.' : 'Empty. In My invoice tasks select invoices and press D.'}</div><button type="button" class="iba-off-sm" data-ana-dna>Open DNA list</button></div>` : ''); // p626
   const others = BOTS.map((x) => x.name).filter((n) => n !== B.name); const hint = others.length ? `<p class="iba-off-hint">Tap ${others.slice(0, -1).join(', ')}${others.length > 1 ? ' or ' : ''}${others[others.length - 1]} to see their tasks.</p>` : '';
   return strip + prof + (mine ? `<section class="iba-off-attention iba-off-mine"><h3>${esc(B.name)}'s tasks</h3>${mine}</section>` : '') + hint + run + work; // p482, p484 hint
 }
-Q('.iba-off-side').addEventListener('click', e => { if (e.target.closest('[data-ana-dn]')) openAnaDnBatch(); });
+Q('.iba-off-side').addEventListener('click', (e) => { if (e.target.closest('[data-ana-dna]')) window.ibaDna?.open(); }); // p626
 Q('.iba-off-side').addEventListener('submit', (e) => { const f = e.target.closest('.iba-off-ana'); if (!f) return; e.preventDefault(); const q = f.querySelector('input').value.trim(); if (!q) return;
   const b = BOTS[3]; log(`You asked <b>Ana</b>: "${esc(q)}"`); if (!b.busy) busy(b, async () => { b.hidden = false; status(b, 'Searching the cabinets'); await go(b, b.cab); await wait(600); findAny(/^\d{4,}$/.test(q) ? q : q, b); await wait(1500); status(b, b.role); await go(b, b.home); }); else findAny(q, b); });
 window.addEventListener('iba:scan-batch-status', (event) => {
@@ -7603,7 +7350,9 @@ async function backgroundTick() {
     }
   } finally { officeBackgroundBusy = false; }
 }
-window.ibaOffice = { ready: true, backgroundTick, summary, open, close, refresh: () => loadData(), collect: () => rinaCollect(true), set: () => SET };
+window.ibaOffice = { ready: true, backgroundTick, summary, open, close, refresh: () => loadData(), collect: () => rinaCollect(true), set: () => SET,
+  // p626: what js/iba-office-dna.js (Ana's DNA list) needs from the office
+  dna: { rows: () => rows, sync: (row, saved) => syncOfficeReceiptRow(row, saved), paintSum: () => paintSum(), log: (html) => log(html), poInfo: (po, row) => poInfo(po, row) } };
 })();
 
 
