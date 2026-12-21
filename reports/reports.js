@@ -84,13 +84,15 @@
     const p = await h.queryPermission({ mode: "read" });
     setSrc("CSV folder: " + h.name + (p === "granted" ? "" : " (click a report to allow)"));
   }
+  /* true = files readable; "ask" = folder known but the browser needs a click to allow it again */
   async function ensureAccess() {
+    if (pickedFiles) return true;
     if (dirHandle) {
       let p = await dirHandle.queryPermission({ mode: "read" });
-      if (p !== "granted") p = await dirHandle.requestPermission({ mode: "read" });
+      if (p !== "granted") { try { p = await dirHandle.requestPermission({ mode: "read" }); } catch (e) { return "ask"; } }
       if (p === "granted") { setSrc("CSV folder: " + dirHandle.name); return true; }
+      return "ask";
     }
-    if (pickedFiles) return true;
     return false;
   }
   async function pickDir() {
@@ -195,9 +197,21 @@
       $("q").focus(); return;
     }
     pending = null;
-    if (!(await ensureAccess())) {
+    const acc = await ensureAccess();
+    if (acc === "ask") {
       pending = p;
-      say("First choose your CSV folder (OneDrive - IBA > DC Files > CSV). I'll remember it.");
+      const d = say("Allow me to read your CSV folder (" + dirHandle.name + ") once for this visit.");
+      const b = document.createElement("button"); b.type = "button"; b.className = "pick"; b.textContent = "Allow folder";
+      b.addEventListener("click", async () => {
+        let ok = "denied"; try { ok = await dirHandle.requestPermission({ mode: "read" }); } catch (e) {}
+        if (ok === "granted") { b.disabled = true; next(); } else say("Not allowed. Use Choose CSV folder at the top.");
+      });
+      const box = document.createElement("div"); box.className = "picks"; box.appendChild(b); d.appendChild(box);
+      return;
+    }
+    if (!acc) {
+      pending = p;
+      say("First choose your CSV folder (OneDrive - IBA > DC Files > CSV) with the button at the top. I'll remember it.");
       return;
     }
     const wait = say("Making " + p.report.name + "…");
@@ -248,7 +262,9 @@
     $("vclose").addEventListener("click", closeViewer);
     $("vprint").addEventListener("click", () => window.print());
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("viewer").classList.contains("on")) closeViewer(); });
-    restoreDir();
+    const qs = new URLSearchParams(location.search);
+    if (qs.get("embed")) document.body.classList.add("embed");
+    restoreDir().then(() => { const q = qs.get("q"); if (q) onText(q); });
     say("Hi, I'm the reports bot. Ask me for a report in your own words, e.g. \"can you make me a report\" or \"purchase order 67867\".");
     $("q").focus();
   }

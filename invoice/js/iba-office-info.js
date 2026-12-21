@@ -334,6 +334,7 @@ function lpoOffer(term) {
 }
 async function search(q, scope = st.scope) {
   if (searching) return;
+  if (window.ibaReportsBot?.wants(q)) { window.ibaReportsBot.open(String(q).trim()); return; } // p628: Reports bot (Epicor CSV)
   lastTerm = String(q || '');
   if (!scope) { setStatus('Choose Invoice or Material Stock first.'); return; }
   if (scope === 'invoice' && isGuest()) {

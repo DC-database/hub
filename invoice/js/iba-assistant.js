@@ -3416,6 +3416,7 @@
             }
             return;
         }
+        if (window.ibaReportsBot && window.ibaReportsBot.wants(text)) { addUser(text); addNote('Opening the Reports bot (Epicor CSV files).'); window.ibaReportsBot.open(text); return; } // 18.0.0 p628
         // 15.0.0 patch 4: a transfer number (TRF-0361, STK-, USE-, RET-) is
         // answered straight away without the AI: no key needed, no quota used.
         const trfNos = text.match(/\b(?:(?:trf|stk)[\s#:-]*\d{1,6}|(?:use|ret)[-#:]?\d{1,6})\b/gi);

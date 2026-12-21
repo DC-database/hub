@@ -3478,6 +3478,7 @@ async function showIrisInvoiceSearch(phrase, workspace, dialog) {
 }
 function answerOfficeQuestion(question, answer, dialog) {
   answer.replaceChildren();
+  if (window.ibaReportsBot?.wants(question)) { answer.textContent = 'Opening the Reports bot…'; window.ibaReportsBot.open(String(question).trim()); return; } // p628
   if (UNDER_REVIEW_CMD.test(String(question || '').trim()) && !GUEST && isSuperNow()) { dialog.close(); openUnderReview(); return; } // p307
   { const ne = String(question || '').trim().match(NEW_ENTRY_CMD); if (ne && !GUEST && isSuperNow()) { dialog.close(); openNewEntry({ po: ne[1] || '' }); return; } } // p462
   { const cm = String(question || '').trim().match(COPY_INV) || String(question || '').trim().match(COPY_INV_ANY); // p306: copy the invoice no. here too
@@ -4929,6 +4930,7 @@ async function command(txt) {
     await openOfficeReport(report ? { po: report[1] } : { vendor: vendorReport[1].trim() });
     return;
   }
+  if (window.ibaReportsBot?.wants(s)) { log(`You: "${esc(s)}" · Reports bot`); window.ibaReportsBot.open(s); return; } // p628: Reports bot (Epicor CSV)
   if (GUEST) { if (window.ibaOfficeInfo?.open) { window.ibaOfficeInfo.open(s); return; } mwQ = s; mwCab = null; paintMyWork(true); return; } // p448 (martin): staff searches open IBA Information (Invoice / Material); p172 fallback: their own work
   log(`You: "${esc(s)}"`); const low = s.toLowerCase(); let m;
   if (irisMine() && (m = s.match(/^(?:please\s+)?(?:send|share|whatsapp|wa)\s+(?:the\s+)?(?:status\s+of\s+)?(.+?)(?:\s+(?:to|with)\s+(.+?))?(?:\s+(?:on|by|via)\s+whatsapp)?[.!?]*$/i)) && /\d/.test(m[1])) { if (/\b(?:TRF|STK|USE|RET|transfer)\b/i.test(m[1])) { log('Sharing a transfer picture is not ready yet. Invoices and POs can be shared now.'); return; } openShare(shareRowsFor(m[1]), m[2] || ''); return; } // p260: WhatsApp picture
