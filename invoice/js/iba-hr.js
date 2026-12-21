@@ -895,16 +895,19 @@ async function remove(entry) {
 
 // ---------------------------------------------------------------- print (A4 landscape, the IBA report header)
 function empList(x) { return Object.values(x.employees || {}); }
-// Printed HR forms use full names for signers (Irwin 21-Dec-2026). Key = app user name, lower case.
+// Printed HR forms use full names (Irwin 21-Dec-2026). Key = app user name, lower case.
 const PRINT_NAMES = { 'hamad': 'Mr. Hamad', 'e.ali': 'Engr. Ali', 'e. ali': 'Engr. Ali' };
+// p641: under the signature boxes these people's names are hidden (everyone knows them); the title shows alone.
+const PRINT_HIDE_SIGNER = new Set(['hamad', 'e.ali', 'e. ali']);
 function printName(v) { const t = String(v || '').trim(); return PRINT_NAMES[t.toLowerCase()] || t; }
+function printSigner(v) { const t = String(v || '').trim(); return PRINT_HIDE_SIGNER.has(t.toLowerCase()) ? '' : printName(t); }
 function signBox(x, s) {
   const g = (x.signs || {})[s.k];
-  const who = printName((x.signers || {})[s.k]);
+  const who = printSigner((x.signers || {})[s.k]);
   let inner = '';
   if (g && g.how === 'screen') inner = `<span class="stamp">Approved ${esc(day(g.at))}<br>${esc(g.esn || '')}</span>`;
   else if (g && g.how === 'paper') inner = `<span class="ppr">Signed on paper · ${esc(day(g.at))}</span>`;
-  else if (s.k === 'md' && x.mdWaiver) inner = `<span class="ppr">Signature not required · COO ${esc(printName(x.mdWaiver.by))}</span>`;
+  else if (s.k === 'md' && x.mdWaiver) inner = `<span class="ppr">Signature not required · COO${printSigner(x.mdWaiver.by) ? ' ' + esc(printSigner(x.mdWaiver.by)) : ''}</span>`;
   return `<div class="sg"><div class="sp">${inner}</div><div class="ln">${esc(s.label)}${who ? '<small>' + esc(who) + '</small>' : ''}</div></div>`;
 }
 const MANPOWER_FIELDS = [

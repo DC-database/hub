@@ -1,3 +1,8 @@
+18.0.0 patch 644 - 21-Dec-2026
+1. Manpower (HR) printed form: under the Managing Director and COO signature boxes only the title shows; the names (Mr. Hamad, Engr. Ali) are hidden. The "Signature not required" note says just "COO".
+IRIS note: HR manpower transfers
+Files: index.html, js/iba-hr.js, js/iba-iris-brain.js
+
 18.0.0 patch 643 - 21-Dec-2026
 1. Committed cost + PO balance list: a PO with Ecost lines under another site is no longer added a second time from POVALUE2. Example PO 60401 (Al Attiya Motors, 1,390): POVALUE2 says site 176, Ecost says site 173, so it was counted twice. Now only on 173 (Ecost). 62 POs have a different site in POVALUE2 and Ecost.
 IRIS note: Reports bot
