@@ -1,6 +1,6 @@
 /* p628: Reports bot link. "make me a report", "can you do a report", "purchase order 67867" typed in
  * IRIS, IBA Information or the AI Office command bar opens the Reports bot (../reports/) on top.
- * The bot reads only the Epicor CSV folder on this PC (no Firebase). Super Admin only for now.
+ * The bot reads only the Epicor CSV folder on this PC (no Firebase). Super Admin, or Page access 'Reports bot' ticked (p629).
  * Existing commands keep working: PO report N, Vendor report X, CEO report, cheque / payment reports.
  */
 (function () {
@@ -14,7 +14,12 @@
   ];
   const WANT = /\b(?:reports?|rpt|reprt|repot|rerpot|reort|raport)\b|\bpurchase\s+orders?\b/i;
   function allowed() {
-    try { if (window.ibaTestAs) return false; return typeof imIsCurrentUserSuperAdmin === "function" && !!imIsCurrentUserSuperAdmin(); } catch (_) { return false; }
+    try {
+      if (window.ibaTestAs) return false;
+      if (typeof imIsCurrentUserSuperAdmin === "function" && imIsCurrentUserSuperAdmin()) return true;
+      // p629: Page access > Main system > Reports bot ticked for this person or position
+      return !!(window.ibaPageAccess && window.ibaPageAccess.can("reports-bot") === true);
+    } catch (_) { return false; }
   }
   function wants(text) {
     const s = String(text || "").trim();

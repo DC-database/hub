@@ -1,3 +1,8 @@
+18.0.0 patch 629 - 21-Dec-2026
+1. Page access > Main system has a new "Reports bot" tick. Ticked people (or positions) can open the Reports bot from IBA Information, the AI Office command bar and the main system assistant, like Super Admin. They also need the CSV folder (DC Files\CSV) on their own PC.
+IRIS note: Reports bot
+Files: index.html, js/iba-page-access.js, js/iba-reports-link.js, js/iba-iris-brain.js
+
 18.0.0 patch 628 - 21-Dec-2026
 1. New Reports bot (port.iba.com.qa/reports/): makes reports only from the Epicor CSV files in the CSV folder on this PC (OneDrive - IBA > DC Files > CSV). No Firebase reads. Pick the folder once; the browser remembers it.
 2. Any wording with "report" (make / create / can you do me a report) shows a button per report type; "purchase order 67867" goes straight to it. First report: Purchase Order (Epicor PO print without signature): POVALUE2 header + terms, Ecost lines (Comment Text, Quantity, Unit Price), VendorEmail, Site, Site_Contacts, Item (unit, else Pcs). Print / Save PDF on A4.
