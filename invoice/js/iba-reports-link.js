@@ -14,16 +14,19 @@
     /\bunder review\b|\bupload\b/i,
   ];
   const WANT = /\b(?:reports?|rpt|reprt|repot|rerpot|reort|raport|csv)\b|\bpurchase\s+orders?\b|\bmaterials?\s+(?:list|csv)\b/i;
-  /* p629/p630: Page access > Main system > Reports bot: "reports-bot" (Epicor CSV reports) and
-     "reports-material" (Material list CSV from Material Stock). Super Admin has both. */
+  /* p629-631: Page access > Main system > Reports bot, one tick per report: reports-po, reports-committed,
+     reports-material. Super Admin has all. */
   function can(id) {
     try {
       if (window.ibaTestAs) return false;
       if (typeof imIsCurrentUserSuperAdmin === "function" && imIsCurrentUserSuperAdmin()) return true;
-      return !!(window.ibaPageAccess && window.ibaPageAccess.can(id) === true);
+      const pa = window.ibaPageAccess; if (!pa) return false;
+      if (pa.can(id) === true) return true;
+      return id === "reports-po" && pa.can("reports-bot") === true; // p629 tick (one for all Epicor reports) = Purchase Order
     } catch (_) { return false; }
   }
-  function allowed() { return can("reports-bot") || can("reports-material"); }
+  const REPORT_IDS = ["reports-po", "reports-committed", "reports-material"]; // p631: one Page access tick per report
+  function allowed() { return REPORT_IDS.some(can); }
 
   /* p630: Material list CSV for one family (or all), same columns as the Super Admin Download Titles file
      (so it can go back through the titles import) + stock at sites / in transit / total. Reads Material Stock

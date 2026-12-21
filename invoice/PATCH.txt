@@ -1,3 +1,9 @@
+18.0.0 patch 631 - 21-Dec-2026
+1. Reports bot: new report "Committed cost by site" (Finance monthly). One site or All sites; per Activity Name (Preliminaries, Earthworks, Structure, MEP, Finishing) from Ecost: PO amount, Delivered, Committed (PO amount - Delivered), % delivered, site totals and grand total. POs in POVALUE2 with no Ecost lines are shown per site and not counted. Print / Save PDF and Download Excel (CSV).
+2. Page access > Main system > Reports bot: one tick per report (Purchase Order, Committed cost by site, Material list CSV). People see only the reports they are ticked for. The p629 Reports bot tick counts as Purchase Order.
+IRIS note: Reports bot
+Files: index.html, js/iba-page-access.js, js/iba-reports-link.js, js/iba-iris-brain.js, ../reports/ (reports.js, report-po.js, report-committed.js + .css new, index.html)
+
 18.0.0 patch 630 - 21-Dec-2026
 1. Reports bot: new report "Material list (CSV)" for the COO. Ask in any words ("do me a favor, create a report for civil", "material list for archi") or pick it, then pick the group (Civil & Structural, Architectural & Finishes ... or All groups). Downloads a CSV of Material Stock for that group with Firebase Key, Product ID, New Title, Unit, Family, Relationship, their names, At sites, In transit, Total (same columns as Download Titles, so a corrected file can go back through the titles import).
 2. Page access > Main system > Reports bot has a second tick "Material list CSV". The Epicor tick and the material tick are separate; people see only the reports they are ticked for.

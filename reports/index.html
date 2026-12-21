@@ -45,6 +45,7 @@ body.embed #vbar{padding-right:48px}
 }
 </style>
 <link rel="stylesheet" href="report-po.css?v=1">
+<link rel="stylesheet" href="report-committed.css?v=1">
 </head>
 <body>
 <div id="app">
@@ -61,14 +62,16 @@ body.embed #vbar{padding-right:48px}
 </div>
 <div id="viewer">
   <div id="vbar"><b id="vtitle"></b>
+    <button class="btn" type="button" id="vcsv" hidden>Download Excel (CSV)</button>
     <button class="btn main" type="button" id="vprint">Print / Save PDF</button>
     <button class="btn" type="button" id="vclose">Close</button>
   </div>
   <div id="vbody"></div>
 </div>
 <input type="file" id="pickFiles" accept=".csv" multiple hidden>
-<script src="reports.js?v=3"></script>
-<script src="report-po.js?v=2"></script>
+<script src="reports.js?v=5"></script>
+<script src="report-po.js?v=3"></script>
+<script src="report-committed.js?v=2"></script>
 <script src="report-material.js?v=1"></script>
 <script>IbaReports.start();</script>
 </body>

@@ -254,10 +254,10 @@
         const box = document.createElement("div"); box.className = "picks"; box.appendChild(b); d.appendChild(box);
         return;
       }
-      openViewer(out.title, out.html);
+      openViewer(out.title, out.html, out.csv);
       const d = say((out.note || "Done: " + out.title) + " ");
       const b = document.createElement("button"); b.type = "button"; b.className = "pick"; b.textContent = "Open again";
-      b.addEventListener("click", () => openViewer(out.title, out.html));
+      b.addEventListener("click", () => openViewer(out.title, out.html, out.csv));
       const box = document.createElement("div"); box.className = "picks"; box.appendChild(b); d.appendChild(box);
     } catch (e) {
       wait.remove(); say("Something went wrong: " + (e && e.message || e));
@@ -266,15 +266,17 @@
   }
 
   /* ---------- viewer ---------- */
-  function openViewer(title, html) {
+  let viewCsv = null;
+  function openViewer(title, html, csv) {
     $("vtitle").textContent = title; $("vbody").innerHTML = html;
+    viewCsv = csv || null; $("vcsv").hidden = !viewCsv;
     document.title = title; $("viewer").classList.add("on");
   }
   function closeViewer() { $("viewer").classList.remove("on"); document.title = "IBA Reports"; $("q").focus(); }
 
   /* ---------- formats ---------- */
   function num(v) { const n = parseFloat(String(v == null ? "" : v).replace(/[^0-9.\-]/g, "")); return isNaN(n) ? 0 : n; }
-  function money(v) { return num(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function money(v) { let n = Math.round(num(v) * 100) / 100; if (n === 0) n = 0; return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   /* Epicor dates come as 16-Dec-26 or 08-30-26; show as 16 Dec 2026 */
   function niceDate(v) {
@@ -296,10 +298,11 @@
     });
     $("vclose").addEventListener("click", closeViewer);
     $("vprint").addEventListener("click", () => window.print());
+    $("vcsv").addEventListener("click", () => { if (viewCsv) download(viewCsv.name, viewCsv.text); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("viewer").classList.contains("on")) closeViewer(); });
     const qs = new URLSearchParams(location.search);
     if (qs.get("embed")) document.body.classList.add("embed");
-    { const h = host(); if (h && !h.can("reports-bot")) { $("pickDir").hidden = true; $("src").hidden = true; } } // only file-free reports for this person
+    { if (!list().some((r) => !r.inApp)) { $("pickDir").hidden = true; $("src").hidden = true; } } // only file-free reports for this person
     restoreDir().then(() => { const q = qs.get("q"); if (q) onText(q); });
     say("Hi, I'm the reports bot. Ask me for a report in your own words, e.g. \"can you make me a report\"" + (list().some((r) => r.id === "po") ? " or \"purchase order 67867\"" : "") + (list().some((r) => r.id === "material") ? " or \"material list for civil\"" : "") + ".");
     $("q").focus();

@@ -1,0 +1,17 @@
+.cc-page{width:210mm;min-height:297mm;margin:0 auto 20px;background:#fff;color:#111;padding:12mm;font-family:Arial,Helvetica,sans-serif;font-size:11px;box-shadow:0 2px 12px rgba(0,0,0,.4)}
+.cc-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px}
+.cc-head img{height:42px}
+.cc-head h2{font-family:Georgia,"Times New Roman",serif;font-size:24px;margin:0;text-align:right}
+.cc-sub{text-align:right;color:#444;margin-top:4px}
+table.cc-t{width:100%;border-collapse:collapse}
+.cc-t th{background:#bdbdbd;border:1px solid #555;padding:5px;text-align:left}
+.cc-t th:not(:first-child){text-align:right}
+.cc-t td{border:1px solid #999;padding:4px 6px}
+.cc-t .r{text-align:right;white-space:nowrap}
+.cc-site td{background:#e8eef3;font-weight:bold;border-top:2px solid #555}
+.cc-tot td{font-weight:bold;background:#f5f5f5}
+.cc-oth td{color:#777;font-style:italic}
+.cc-grand td{font-weight:bold;background:#d7e6ec;border-top:2px solid #333;font-size:12px}
+.cc-t tr{page-break-inside:avoid}
+.cc-note{color:#555;font-size:10px;margin-top:8px}
+@media print{.cc-page{box-shadow:none;margin:0;min-height:0}}
