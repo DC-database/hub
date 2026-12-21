@@ -82,8 +82,9 @@
       const takePo = (po, y, open) => kind === "all" || inYears(y) || (kind === "c" && y && y < Y && (po in PVO ? PVO[po] : open > 0.01));
       const OK = {}; Object.keys(POY).forEach((po) => { OK[po] = takePo(po, POY[po], POO[po]); if (OK[po] && kind === "c" && POY[po] < Y) older.n++; });
       ec.rows.forEach((r) => {
-        const s = ec.get(r, "Project #").toUpperCase(); if (want !== "all" && s !== want) return;
-        const po = ec.get(r, "PO #"); seen.add(po);
+        const s = ec.get(r, "Project #").toUpperCase(), po = ec.get(r, "PO #");
+        seen.add(po); // p643: a PO with Ecost lines on ANY site is never added again from POVALUE2 (60401: POVALUE2 176, Ecost 173)
+        if (want !== "all" && s !== want) return;
         if (!OK[po]) return;
         const pp = PER[po] = PER[po] || [0, 0, ec.get(r, "Name")];
         pp[0] += x.num(ec.get(r, "Line Amount")); pp[1] += x.num(ec.get(r, "Delivered Amount"));

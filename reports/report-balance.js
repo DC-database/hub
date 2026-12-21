@@ -30,16 +30,16 @@
       const want = String(args.site || "").toUpperCase();
       if (!want) return { error: "Type a site number, e.g. 176." };
       const PV = {}; if (pv) pv.rows.forEach((r) => { PV[pv.get(r, "PO")] = r; });
-      const P = {}; // po -> {amt, del, sup, date, acts:Set}
+      const P = {}, inEc = new Set(); // po -> {amt, del, sup, date, acts:Set}; inEc = POs with Ecost lines on any site
       ec.rows.forEach((r) => {
+        const po = ec.get(r, "PO #"); inEc.add(po);
         if (ec.get(r, "Project #").toUpperCase() !== want) return;
-        const po = ec.get(r, "PO #");
         const o = P[po] = P[po] || { amt: 0, del: 0, sup: ec.get(r, "Name"), date: ec.get(r, "Order Date"), acts: new Set() };
         o.amt += x.num(ec.get(r, "Line Amount")); o.del += x.num(ec.get(r, "Delivered Amount"));
         const a = ec.get(r, "Activity Name"); if (a) o.acts.add(a);
       });
       if (pv) pv.rows.forEach((r) => { // POVALUE2 POs with no Ecost lines: only Open TRUE (FALSE = closed / cancelled)
-        const po = pv.get(r, "PO"); if (P[po]) return;
+        const po = pv.get(r, "PO"); if (P[po] || inEc.has(po)) return; // p643: in Ecost under another site = counted there
         if (pv.get(r, "Project ID").toUpperCase() !== want || !isTrue(pv.get(r, "Open"))) return;
         const amt = x.num(pv.get(r, "Amount")); if (!amt) return;
         P[po] = { amt, del: 0, sup: pv.get(r, "Supplier Name"), date: pv.get(r, "Order Date"), acts: new Set(), noEc: true };

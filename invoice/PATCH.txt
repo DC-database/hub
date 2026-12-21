@@ -1,3 +1,8 @@
+18.0.0 patch 643 - 21-Dec-2026
+1. Committed cost + PO balance list: a PO with Ecost lines under another site is no longer added a second time from POVALUE2. Example PO 60401 (Al Attiya Motors, 1,390): POVALUE2 says site 176, Ecost says site 173, so it was counted twice. Now only on 173 (Ecost). 62 POs have a different site in POVALUE2 and Ecost.
+IRIS note: Reports bot
+Files: index.html, js/iba-iris-brain.js, ../reports/ (report-committed.js, report-balance.js, index.html)
+
 18.0.0 patch 642 - 21-Dec-2026
 1. Committed cost report: no more "Open POs not in Ecost yet" line. An open PO (POVALUE2 Open TRUE) with no Ecost lines goes under an activity like any other PO, nothing delivered so all of it is committed. Activity = the supplier's usual activity on that site in Ecost (else anywhere, else No activity).
 IRIS note: Reports bot
