@@ -66,10 +66,9 @@ function daysBetween(a, b) { // like the paper: 1-Dec to 5-Dec = 4
   const p = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
   return Math.round((p(b) - p(a)) / 864e5);
 }
-// Duration shown on forms, print and schedule. Paper rule = days between (1-Dec to 5-Dec = 4),
-// but a one-day schedule (same start and completion day) counts as 1 day, never 0.
-// Set DUR_BOTH_DAYS = true to count both days for every schedule (1-Dec to 5-Dec = 5).
-const DUR_BOTH_DAYS = false;
+// Duration shown on forms, print and schedule: start and completion day both count
+// (Irwin 21-Dec-2026: 1-Jun to 1-Jun = 1 day, 1-Jun to 5-Jun = 5 days).
+const DUR_BOTH_DAYS = true;
 function durationDays(a, b) {
   const d = daysBetween(a, b);
   if (!Number.isFinite(d) || d < 0) return d;

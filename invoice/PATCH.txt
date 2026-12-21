@@ -1,5 +1,5 @@
 18.0.0 patch 627 - 21-Dec-2026
-1. Manpower (HR): a one-day schedule (start and completion the same day, e.g. 1-Jun to 1-Jun) now shows Duration 1 day instead of 0 on the request form, the printed form, the request details and the phone. Other schedules keep the paper rule (1-Dec to 5-Dec = 4). Old one-day requests saved with 0 also show 1.
+1. Manpower (HR): Duration now counts both the start and the completion day. 1-Jun to 1-Jun = 1 day (was 0), 1-Jun to 5-Jun = 5 days (was 4). Request form, printed form, request details and phone; old requests show the new count too.
 IRIS note: HR manpower transfers
 Files: index.html, js/iba-hr.js, js/iba-phone-next.js, js/iba-iris-brain.js
 
