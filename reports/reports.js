@@ -254,6 +254,9 @@
       if (out.file) {                         // a file report (CSV): download, no viewer
         download(out.file.name, out.file.text);
         const d = say(out.note || "Downloaded " + out.file.name + ".");
+        if (out.warn) {                       // important notice (e.g. keep rows whole)
+          const w = document.createElement("div"); w.className = "warn"; w.textContent = out.warn; d.appendChild(w);
+        }
         const b = document.createElement("button"); b.type = "button"; b.className = "pick"; b.textContent = "Download again";
         b.addEventListener("click", () => download(out.file.name, out.file.text));
         const box = document.createElement("div"); box.className = "picks"; box.appendChild(b); d.appendChild(box);

@@ -1,3 +1,8 @@
+18.0.0 patch 638 - 21-Dec-2026
+1. Reports bot, Material list (CSV): after the download a yellow warning says each row is one material in the main database (Firebase Key + Product ID). Don't change those columns or move cells between rows; when sorting select all columns so each row stays whole.
+IRIS note: Reports bot
+Files: index.html, js/iba-iris-brain.js, ../reports/ (reports.js, report-material.js, index.html)
+
 18.0.0 patch 637 - 21-Dec-2026
 1. Committed cost complete report: "older POs still open" = POVALUE2 Open TRUE (Irwin: TRUE = open, FALSE = closed). Before it used the Outstanding left in Ecost; that is kept only for a PO missing from POVALUE2.
 IRIS note: Reports bot

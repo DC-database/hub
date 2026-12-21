@@ -23,7 +23,10 @@
       const r = await x.host.materialCsv(args.fam);
       if (r.error) return { error: r.error };
       if (!r.count) return { error: "No materials in that group." };
-      return { file: { name: r.name, text: r.csv }, note: r.name + " downloaded (" + r.count + " materials). Fix titles, unit, family or relationship in Excel; the Firebase Key column keeps each row linked." };
+      return { file: { name: r.name, text: r.csv }, note: r.name + " downloaded (" + r.count + " materials).",
+        warn: "Important: each row is one material saved in our main database, linked by its Firebase Key and Product ID. " +
+          "Don't change those two columns and don't move cells between rows. If you sort or reorder, select ALL columns " +
+          "so every row stays whole. A key that ends up on the wrong row will update the wrong material." };
     },
   });
 })();

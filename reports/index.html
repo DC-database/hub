@@ -27,6 +27,7 @@ button{font:inherit;cursor:pointer;color:inherit}
 .msg{max-width:86%;padding:9px 12px;border-radius:12px;line-height:1.45;white-space:pre-wrap}
 .bot{background:rgba(255,255,255,.06);align-self:flex-start}
 .msg.wide{max-width:100%;width:100%}
+.msg .warn{margin-top:8px;padding:8px 10px;border-radius:9px;border:1px solid rgba(240,180,60,.55);background:rgba(240,180,60,.12);color:#F5D79A;font-size:.92em}
 .me{background:rgba(63,184,200,.16);border:1px solid rgba(63,184,200,.45);align-self:flex-end}
 .picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;white-space:normal}
 .pick{border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:999px;padding:6px 13px;font-weight:600}
@@ -83,10 +84,10 @@ form{display:flex;gap:8px;padding:10px 14px 12px;border-top:1px solid var(--line
   <div id="vbody"></div>
 </div>
 <input type="file" id="pickFiles" accept=".csv" multiple hidden>
-<script src="reports.js?v=7"></script>
+<script src="reports.js?v=8"></script>
 <script src="report-po.js?v=3"></script>
 <script src="report-committed.js?v=8"></script>
-<script src="report-material.js?v=1"></script>
+<script src="report-material.js?v=2"></script>
 <script>IbaReports.start();</script>
 </body>
 </html>
