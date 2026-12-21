@@ -1,3 +1,8 @@
+18.0.0 patch 637 - 21-Dec-2026
+1. Committed cost complete report: "older POs still open" = POVALUE2 Open TRUE (Irwin: TRUE = open, FALSE = closed). Before it used the Outstanding left in Ecost; that is kept only for a PO missing from POVALUE2.
+IRIS note: Reports bot
+Files: index.html, js/iba-iris-brain.js, ../reports/ (report-committed.js, index.html)
+
 18.0.0 patch 636 - 21-Dec-2026
 1. Committed cost report: a PO in POVALUE2 with no Ecost lines now counts (line "Open POs not in Ecost yet", nothing delivered) when POVALUE2 Open is TRUE. Open FALSE = closed or cancelled, left out. The grey "POs not in Ecost, not counted" line is gone.
 IRIS note: Reports bot
