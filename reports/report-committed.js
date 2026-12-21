@@ -77,6 +77,7 @@
         POO[po] = (POO[po] || 0) + x.num(ec.get(r, "Outstanding"));
       });
       const older = { n: 0, amt: 0, del: 0 };
+      const PER = {}; // p639: counted PO -> [PO amount, delivered, supplier] for the closed-with-balance check list
       // p637 (Irwin): "still open" = POVALUE2 Open TRUE (FALSE = closed); a PO not in POVALUE2 = Outstanding left in Ecost
       const takePo = (po, y, open) => kind === "all" || inYears(y) || (kind === "c" && y && y < Y && (po in PVO ? PVO[po] : open > 0.01));
       const OK = {}; Object.keys(POY).forEach((po) => { OK[po] = takePo(po, POY[po], POO[po]); if (OK[po] && kind === "c" && POY[po] < Y) older.n++; });
@@ -84,6 +85,8 @@
         const s = ec.get(r, "Project #").toUpperCase(); if (want !== "all" && s !== want) return;
         const po = ec.get(r, "PO #"); seen.add(po);
         if (!OK[po]) return;
+        const pp = PER[po] = PER[po] || [0, 0, ec.get(r, "Name")];
+        pp[0] += x.num(ec.get(r, "Line Amount")); pp[1] += x.num(ec.get(r, "Delivered Amount"));
         if (kind === "c" && POY[po] < Y) { older.amt += x.num(ec.get(r, "Line Amount")); older.del += x.num(ec.get(r, "Delivered Amount")); }
         let a = ec.get(r, "Activity Name") || "No activity";
         const hit = ACTS.find((n) => n.toLowerCase() === a.toLowerCase()); if (hit) a = hit;
@@ -125,6 +128,23 @@
         }
         G[0] += T[0]; G[1] += T[1];
       });
+      /* p639 (Irwin): a closed PO (POVALUE2 Open FALSE) should have no balance. Its balance stays counted in Committed
+         (like a balance sheet, until it is cleared) and the PO is listed below to be checked. */
+      const shut = Object.keys(PER).filter((po) => PVO[po] === false && PER[po][0] - PER[po][1] > 0.01)
+        .sort((a, b) => (PER[b][0] - PER[b][1]) - (PER[a][0] - PER[a][1]));
+      let check = "";
+      if (shut.length) {
+        const C = [0, 0];
+        check = "<h3 class=\"cc-chk-h\">Closed POs with balance - check (" + shut.length + ")</h3><p class=\"cc-note\">Open = FALSE in POVALUE2 but Ecost still shows a balance. Counted in Committed above until checked.</p>" +
+          "<table class=\"cc-t cc-chk\"><thead><tr><th>PO</th><th>Supplier</th><th>PO amount</th><th>Delivered</th><th>Balance</th></tr></thead><tbody>";
+        csv.push([]); csv.push(["Closed POs with balance - check", "", "PO", "PO amount", "Delivered", "Balance", "Supplier"]);
+        shut.forEach((po) => {
+          const v = PER[po]; C[0] += v[0]; C[1] += v[1];
+          check += "<tr><td>" + x.esc(po) + "</td><td>" + x.esc(v[2]) + "</td><td class=\"r\">" + m(v[0]) + "</td><td class=\"r\">" + m(v[1]) + "</td><td class=\"r\">" + m(v[0] - v[1]) + "</td></tr>";
+          csv.push([want, sName(want), po, v[0].toFixed(2), v[1].toFixed(2), (v[0] - v[1]).toFixed(2), v[2]]);
+        });
+        check += "<tr class=\"cc-tot\"><td colspan=\"2\">Total to check</td><td class=\"r\">" + m(C[0]) + "</td><td class=\"r\">" + m(C[1]) + "</td><td class=\"r\">" + m(C[0] - C[1]) + "</td></tr></tbody></table>";
+      }
       const one = keys.length === 1;
       if (!one) {
         body += "<tr class=\"cc-grand\"><td>Grand total (" + keys.length + " sites)</td><td class=\"r\">" + m(G[0]) + "</td><td class=\"r\">" + m(G[1]) + "</td><td class=\"r\">" + m(G[0] - G[1]) + "</td><td class=\"r\">" + pct(G[1], G[0]) + "</td></tr>";
@@ -134,11 +154,11 @@
       const title = "Committed cost - site " + want + (kind === "all" ? "" : " - " + (kind === "c" ? "complete " : "") + (Y2 !== Y ? Y + " to " + Y2 : Y));
       const html = "<div class=\"cc-page\"><div class=\"cc-head\"><img src=\"../logo%20(1).png\" alt=\"IBA\"><div><h2>Committed Cost Report</h2>" +
         "<div class=\"cc-sub\">" + (want === "all" ? "All sites" : "Site " + x.esc(want) + (sName(want) ? " · " + x.esc(sName(want)) : "")) + " · " + x.esc(scopeText(sc)) + " · Epicor data as of " + x.esc(asOf) + " · QAR</div></div></div>" +
-        "<table class=\"cc-t\"><thead><tr><th>Activity</th><th>PO amount</th><th>Delivered</th><th>Committed (balance)</th><th>% delivered</th></tr></thead><tbody>" + body + "</tbody></table>" +
+        "<table class=\"cc-t\"><thead><tr><th>Activity</th><th>PO amount</th><th>Delivered</th><th>Committed (balance)</th><th>% delivered</th></tr></thead><tbody>" + body + "</tbody></table>" + check +
         "<p class=\"cc-note\">PO amount and Delivered from Ecost (PO lines by Activity Name). Committed = PO amount - Delivered. Year = PO date in POVALUE2; still open = Open TRUE in POVALUE2. A PO with no Ecost lines counts (nothing delivered) only when POVALUE2 says Open TRUE; others are closed or cancelled.</p></div>";
       const q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
       return { title, html, csv: { name: title.replace(/[\\/:*?"<>|]/g, " ") + ".csv", text: "\ufeff" + csv.map((r) => r.map(q).join(",")).join("\r\n") },
-        note: title + " ready: PO QAR " + m(G[0]) + ", delivered " + m(G[1]) + ", committed " + m(G[0] - G[1]) + "." };
+        note: title + " ready: PO QAR " + m(G[0]) + ", delivered " + m(G[1]) + ", committed " + m(G[0] - G[1]) + "." + (shut.length ? " " + shut.length + " closed PO" + (shut.length > 1 ? "s still show" : " still shows") + " a balance: listed at the bottom to check." : "") };
     },
   });
 })();
