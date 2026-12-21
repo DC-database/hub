@@ -1,3 +1,9 @@
+18.0.0 patch 651 - 21-Dec-2026
+1. Manpower (HR): after the COO approves (without waiving the MD), each next step is a button in the request's Next step box on the right: Print for MD -> MD signed on paper -> Proceed to schedule -> Scheduled / Ongoing.
+2. The request list always shows the normal Print button (no more Print for MD / Reprint there).
+IRIS note: HR manpower transfers
+Files: index.html, js/iba-hr.js, js/iba-iris-brain.js
+
 18.0.0 patch 650 - 21-Dec-2026
 1. Reports bot always opens the newest version after a patch (no more old report layout from the browser cache).
 2. Reports bot window is taller, and the chat jumps to the newest question with its buttons, so no scrolling to pick.

@@ -1950,14 +1950,12 @@ function tag(x) {
 }
 function rowHtml(x, selected) {
   const n = empList(x).length;
-  const mdPaper = x.requireScheduleRelease && stepOf(x)?.k === 'md' &&
-    canMaintainHrRequest(x) && norm(x.createdBy) === norm(myName());
-  const firstPrint = mdPaper && !x.mdPrintOpenedAt;
-  const printLabel = firstPrint ? 'Print for MD' : mdPaper ? 'Reprint' : 'Print';
+  // p651: the list always has the normal Print; Print for MD is the Next step button in the preview pane.
+  const printLabel = 'Print';
   return `<div class="iba-hr-request-row"><button type="button" class="iba-hr-row" style="background:transparent!important;color:#e9eef1!important;-webkit-text-fill-color:#e9eef1!important" aria-current="${selected}" data-open="${esc(x.key)}"><b>${esc(x.reqNo || '—')}</b>
     <span class="c">${esc((x.toSite && (x.toSite.code + ' · ' + x.toSite.name)) || '—')}<br><span class="m">${n} employee${n === 1 ? '' : 's'} · ${esc(day(x.startDay))} to ${esc(day(x.endDay))}</span></span>
     <span class="request-state">${x.test ? 'Test · ' : ''}${esc(requestStatusText(x))}</span></button>
-    <button type="button" class="iba-hr-btn ${firstPrint ? 'ok' : 't'}" ${firstPrint ? 'data-md-print' : 'data-print'}="${esc(x.key)}" aria-label="${esc(printLabel + ' ' + (x.reqNo || 'request'))}">${printLabel}</button></div>`;
+    <button type="button" class="iba-hr-btn t" data-print="${esc(x.key)}" aria-label="${esc(printLabel + ' ' + (x.reqNo || 'request'))}">${printLabel}</button></div>`;
 }
 function lifecycleHtml(x) {
   const stage = requestStage(x), today = hrDay();
@@ -1989,9 +1987,9 @@ function sideHtml() {
   const canChg = maintain && scheduledDeployment(x) && !x.extension;
   const mdPaper = hr && st?.k === 'md' && x.requireScheduleRelease;
   const canRelease = awaitingRelease(x) && canScheduleRelease(x);
-  const nextAction = mdPaper ? `<div class="iba-hr-next"><b>${x.mdPrintOpenedAt ? 'Next step · Verify signed paper' : 'Next step · Print the form for the Managing Director'}</b>
-    <p>${x.mdPrintOpenedAt ? 'Wait for the signed form before recording the signature.' : 'Use Print form for MD in the request list and send it for signature.'}</p>
-    ${x.mdPrintOpenedAt ? `<button type="button" class="iba-hr-btn ok" data-paper="${esc(x.key)}">Record MD paper signature</button>` : ''}</div>`
+  const nextAction = mdPaper ? `<div class="iba-hr-next"><b>${x.mdPrintOpenedAt ? 'Next step · Confirm the Managing Director signed' : 'Next step · Print for the Managing Director'}</b>
+    <p>${x.mdPrintOpenedAt ? 'When the signed paper is back, confirm it here. Then the request goes to Proceed to schedule.' : 'Print the form and send it to the Managing Director to sign on paper.'}</p>
+    ${x.mdPrintOpenedAt ? `<button type="button" class="iba-hr-btn ok" data-paper="${esc(x.key)}">MD signed on paper</button>` : `<button type="button" class="iba-hr-btn ok" data-md-print="${esc(x.key)}">Print for MD</button>`}</div>`
     : awaitingRelease(x) ? `<div class="iba-hr-next"><b>Next step · Confirm deployment</b><p>${canRelease ? 'Confirm the approved dates to release this deployment to the schedule.' : 'Waiting for HR (Mufahim Asraf or Mohammed Tousif) to confirm the deployment.'}</p>
       ${canRelease ? `<button type="button" class="iba-hr-btn ok" data-release-schedule="${esc(x.key)}">Proceed to schedule</button>` : ''}</div>`
     : x.returnedForDates ? `<div class="iba-hr-next"><b>Returned for changes</b><p>${esc(x.returnedForDates.reason)}</p>
