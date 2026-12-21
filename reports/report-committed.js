@@ -24,6 +24,8 @@
   function scopeFrom(text) {
     const t = String(text || "");
     if (/\ball years\b|\bevery(?:thing| year)\b|\bfrom the beginning\b/i.test(t)) return "all";
+    const rg = t.match(/\b(20\d\d)\s*(?:to|-|until|till|up to|through)\s*(20\d\d)\b/i); // p635: a year range, e.g. 2023 to 2026
+    if (rg) { const a = Math.min(+rg[1], +rg[2]), b = Math.max(+rg[1], +rg[2]); return "r:" + a + "-" + b; }
     const ym = t.match(/\b(20\d\d)\b/); const y = ym ? ym[1] : "";
     if (/\b(complete|active|open|older|still|previous)\b/i.test(t)) return "c:" + (y || THIS_YEAR);
     return y ? "y:" + y : "";
@@ -37,6 +39,7 @@
   function scopeText(sc) {
     if (sc === "all") return "All POs (all years)";
     const [k, y] = sc.split(":");
+    if (k === "r") return "POs made in " + y.replace("-", " to ");
     return k === "c" ? "POs made in " + y + " + older POs still open" : "POs made in " + y + " only";
   }
 
@@ -49,8 +52,8 @@
     keywords: ["committed", "commitment", "committed cost", "total committed", "balance", "delivered", "po vs delivery", "monthly", "cost report"],
     inputs: [{ key: "site", label: "a site", ask: "Which site? Type the site number, e.g. 177.", hint: "One report is one site. Type e.g. 177.",
       extract: siteFrom },
-      { key: "scope", label: "which POs", ask: "Which POs?", hint: "Pick one below, or type e.g. 2026 or complete 2026.", extract: scopeFrom,
-        choices: [{ label: "POs made in " + THIS_YEAR, value: "y:" + THIS_YEAR }, { label: THIS_YEAR + " + older POs still open", value: "c:" + THIS_YEAR }, { label: "All years", value: "all" }] }],
+      { key: "scope", label: "which POs", ask: "Which POs?", hint: "Pick one below, or type e.g. 2026, 2023 to 2026 or complete 2026.", extract: scopeFrom,
+        choices: [{ label: "POs made in " + THIS_YEAR, value: "y:" + THIS_YEAR }, { label: THIS_YEAR + " + older POs still open", value: "c:" + THIS_YEAR }, { label: (THIS_YEAR - 3) + " to " + THIS_YEAR, value: "r:" + (THIS_YEAR - 3) + "-" + THIS_YEAR }, { label: "All years", value: "all" }] }],
 
     async build(x, args) {
       const [ec, pv, siteT] = await Promise.all(["Ecost", "POVALUE2", "Site"].map(x.load));
@@ -60,7 +63,9 @@
       const S = {}; // site -> { acts: {name: [po, del]}, other: [po, count] }
       const site = (k) => (S[k] = S[k] || { acts: {}, other: [0, 0] });
       const seen = new Set();
-      const sc = String(args.scope || "all"), Y = +(sc.split(":")[1] || 0), kind = sc.split(":")[0];
+      const sc = String(args.scope || "all"), kind = sc.split(":")[0];
+      const yr = String(sc.split(":")[1] || ""), Y = +yr.split("-")[0] || 0, Y2 = +(yr.split("-")[1] || Y);
+      const inYears = (y) => y >= Y && y <= Y2; // one year (Y = Y2) or a range (p635)
       // pass 1: each PO of this site -> its year (Order Date) and what is still open (Outstanding)
       // p634 (Irwin): the PO date comes from POVALUE2 (the correct PO date); Ecost's Order Date only when the PO is not there
       const PVY = {}; if (pv) pv.rows.forEach((r) => { const y = yearOf(pv.get(r, "Order Date")); if (y) PVY[pv.get(r, "PO")] = y; });
@@ -72,7 +77,7 @@
         POO[po] = (POO[po] || 0) + x.num(ec.get(r, "Outstanding"));
       });
       const older = { n: 0, amt: 0, del: 0 };
-      const takePo = (po, yr, open) => kind === "all" || (yr === Y) || (kind === "c" && yr && yr < Y && open > 0.01);
+      const takePo = (po, y, open) => kind === "all" || inYears(y) || (kind === "c" && y && y < Y && open > 0.01);
       const OK = {}; Object.keys(POY).forEach((po) => { OK[po] = takePo(po, POY[po], POO[po]); if (OK[po] && kind === "c" && POY[po] < Y) older.n++; });
       ec.rows.forEach((r) => {
         const s = ec.get(r, "Project #").toUpperCase(); if (want !== "all" && s !== want) return;
@@ -88,7 +93,7 @@
         const po = pv.get(r, "PO"); if (seen.has(po)) return;
         const s = pv.get(r, "Project ID").toUpperCase(); if (want !== "all" && s !== want) return;
         const amt = x.num(pv.get(r, "Amount")); if (!amt) return;
-        if (kind !== "all" && yearOf(pv.get(r, "Order Date")) !== Y) return; // no Ecost lines = no Outstanding: only the year's own POs
+        if (kind !== "all" && !inYears(yearOf(pv.get(r, "Order Date")))) return; // no Ecost lines = no Outstanding: only the year's own POs
         const o = site(s).other; o[0] += amt; o[1]++;
       });
       const keys = Object.keys(S).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
@@ -127,7 +132,7 @@
         csv.push(["All", "", "Grand total", G[0].toFixed(2), G[1].toFixed(2), (G[0] - G[1]).toFixed(2), pct(G[1], G[0])]);
       }
       const asOf = ec.modified ? ec.modified.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "";
-      const title = "Committed cost - site " + want + (kind === "all" ? "" : " - " + (kind === "c" ? "complete " : "") + Y);
+      const title = "Committed cost - site " + want + (kind === "all" ? "" : " - " + (kind === "c" ? "complete " : "") + (Y2 !== Y ? Y + " to " + Y2 : Y));
       const html = "<div class=\"cc-page\"><div class=\"cc-head\"><img src=\"../logo%20(1).png\" alt=\"IBA\"><div><h2>Committed Cost Report</h2>" +
         "<div class=\"cc-sub\">" + (want === "all" ? "All sites" : "Site " + x.esc(want) + (sName(want) ? " · " + x.esc(sName(want)) : "")) + " · " + x.esc(scopeText(sc)) + " · Epicor data as of " + x.esc(asOf) + " · QAR</div></div></div>" +
         "<table class=\"cc-t\"><thead><tr><th>Activity</th><th>PO amount</th><th>Delivered</th><th>Committed (balance)</th><th>% delivered</th></tr></thead><tbody>" + body + "</tbody></table>" +
