@@ -321,6 +321,7 @@ async function moveDeployment(key, start, reason) {
   await ref.once('value');
   const at = Date.now(), by = myName(), changeKey = ref.child('changes').push().key;
   const result = await ref.transaction(request => {
+    if (request === null) return null; // p645: empty first run, retry with the real record
     if (!scheduledDeployment(request) || !canMaintainHrRequest(request) ||
         request.extension || request.cancelled || request.deleted || request.startDay < today ||
         Object.values(request.employees || {}).some(employee => employee.ended)) return;
@@ -342,7 +343,7 @@ async function moveDeployment(key, start, reason) {
     request.changes[changeKey] = { at, by, what: 'Deployment moved from ' + day(previous) + ' to ' + day(start), reason: note };
     return request;
   });
-  if (!result.committed) throw new Error('Choose a different date on an approved deployment that has yet to start.');
+  if (!result.committed || !result.snapshot.val()) throw new Error('Choose a different date on an approved deployment that has yet to start.');
   await syncMe(key, result.snapshot.val(), { strict: true });
 }
 function statusLine(x) {
@@ -808,7 +809,9 @@ async function closeRejected(entry) {
 async function updateHrWorkflow(key, update, error) {
   const ref = hdb().ref(ROOT + '/' + key);
   await ref.once('value');
-  const result = await ref.transaction(x => x && !x.deleted && !x.removed ? update(x) : undefined);
+  // p645: Firebase first runs a transaction with an empty local copy (once() does not keep it); answer null so it
+  // retries with the real record. Before, the first empty run aborted, so "Proceed to schedule" always failed.
+  const result = await ref.transaction(x => x === null ? null : (!x.deleted && !x.removed ? update(x) : undefined));
   if (!result.committed || !result.snapshot.val()) throw new Error(error);
   bump();
   return result.snapshot.val();

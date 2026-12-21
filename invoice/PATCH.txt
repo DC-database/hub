@@ -1,3 +1,8 @@
+18.0.0 patch 646 - 21-Dec-2026
+1. Manpower (HR): "Proceed to schedule" works again. It failed with "This request must be ready, and only the designated HR account can release it" because the save gave up on Firebase's first empty try. The same fix covers Print for MD and Change dates.
+IRIS note: HR manpower transfers
+Files: index.html, js/iba-hr.js, js/iba-iris-brain.js
+
 18.0.0 patch 645 - 21-Dec-2026
 1. Direct Approval: COO (and every approver) got "permission denied" on Approve. The Firebase rule from patch 624 refused any PDF name with x, 2, f, 5 or c (e.g. 4471-INV-2291.pdf), and Approve saves the whole entry again. Rule fixed (Irwin pastes it in direct-4a27e > Rules); delete still needs a Direct admin.
 IRIS note: Direct Approval
