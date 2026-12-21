@@ -55,7 +55,7 @@
     { id: 'rep', where: 'main', name: 'Reports bot', data: '', pages: [
       { id: 'reports-po', name: 'Purchase Order print (Epicor CSV, needs DC Files\\CSV on their PC)' },
       { id: 'reports-committed', name: 'Committed cost by site (Epicor CSV, needs DC Files\\CSV on their PC)' },
-      { id: 'reports-balance', name: 'PO balance list by site (Epicor CSV, needs DC Files\\CSV on their PC)' },
+      { id: 'reports-balance', name: 'Committed POs by activity / PO balance list (Epicor CSV, needs DC Files\\CSV on their PC)' },
       { id: 'reports-material', name: 'Material list CSV by group (Material Stock)' }], fixed: 'Each tick is one report in the Reports bot. The bot opens from the assistant, IBA Information and the AI Office command bar when at least one report is ticked.' },
     { id: 'brief', where: 'brief', name: 'Brief sections', data: '', pages: [
       { id: 'brief-invoice', name: 'My invoice and WorkDesk tasks' },
@@ -481,5 +481,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 
-  window.ibaPageAccess = { VERSION: '18.0.0-p641', PATH: PATH, APPS: APPS, can: can, app: appOn, data: data, mobile: mobile, shellOk: shellOk, ready: function () { return loaded; }, whenReady: whenReady, open: open, apply: apply, firstOpen: firstOpen, rules: function () { return rules; } };
+  window.ibaPageAccess = { VERSION: '18.0.0-p644', PATH: PATH, APPS: APPS, can: can, app: appOn, data: data, mobile: mobile, shellOk: shellOk, ready: function () { return loaded; }, whenReady: whenReady, open: open, apply: apply, firstOpen: firstOpen, rules: function () { return rules; } };
 })();

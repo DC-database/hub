@@ -23,3 +23,6 @@ table.cc-t{width:100%;border-collapse:collapse}
 .pb-t th:nth-child(-n+6){text-align:left}
 .pb-t tr.pb-shut td{color:#8a4b00}
 .pb-t td:nth-child(3),.pb-t td:nth-child(2){white-space:nowrap}
+.cc-go{cursor:pointer}.cc-go:hover td{background:#eef7f8}.cc-arrow{color:#3FB8C8;font-weight:700}
+.cc-hint{font-size:11px;color:#3a7f88;margin:4px 0 0}
+@media print{.cc-hint,.cc-arrow{display:none}}

@@ -281,6 +281,10 @@
     document.title = title; $("viewer").classList.add("on");
     try { const h = host(); if (h && h.size) h.size(true); } catch (e) {}
   }
+  document.addEventListener("click", (e) => { // p644: [data-run='{"id":..,"args":{..}}'] in a report opens that report
+    const el = e.target.closest && e.target.closest("#vbody [data-run]"); if (!el) return;
+    try { const o = JSON.parse(el.getAttribute("data-run")); run(o.id, o.args); } catch (er) { console.error(er); }
+  });
   function closeViewer() { try { const h = host(); if (h && h.size) h.size(false); } catch (e) {} $("viewer").classList.remove("on"); document.title = "IBA Reports"; $("q").focus(); }
 
   /* ---------- formats ---------- */
@@ -321,5 +325,12 @@
     $("q").focus();
   }
 
-  window.IbaReports = { add: (r) => REPORTS.push(r), start, list: () => REPORTS.slice() };
+  /* p644: open another report straight away (e.g. a click on an activity row of Committed cost) */
+  function run(id, args) {
+    const r = REPORTS.find((x) => x.id === id);
+    if (!r || !usable(r)) { say("That report is not on for your account. Ask Irwin to tick it in Page access."); return; }
+    if ($("viewer").classList.contains("on")) closeViewer();
+    bubble("me", esc(r.name)); begin(r, Object.assign({}, args || {}));
+  }
+  window.IbaReports = { add: (r) => REPORTS.push(r), start, run, list: () => REPORTS.slice() };
 })();

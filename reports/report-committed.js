@@ -43,6 +43,9 @@
     return k === "c" ? "POs made in " + y + " + older POs still open" : "POs made in " + y + " only";
   }
 
+  const SCOPE_CHOICES = [{ label: "POs made in " + THIS_YEAR, value: "y:" + THIS_YEAR }, { label: THIS_YEAR + " + older POs still open", value: "c:" + THIS_YEAR }, { label: (THIS_YEAR - 3) + " to " + THIS_YEAR, value: "r:" + (THIS_YEAR - 3) + "-" + THIS_YEAR }, { label: "All years", value: "all" }];
+  window.IbaCC = { ACTS, siteFrom, scopeFrom, yearOf, scopeText, SCOPE_CHOICES, THIS_YEAR }; // p644: shared with report-balance.js
+
   IbaReports.add({
     id: "committed",
     need: "reports-committed",
@@ -53,7 +56,7 @@
     inputs: [{ key: "site", label: "a site", ask: "Which site? Type the site number, e.g. 177.", hint: "One report is one site. Type e.g. 177.",
       extract: siteFrom },
       { key: "scope", label: "which POs", ask: "Which POs?", hint: "Pick one below, or type e.g. 2026, 2023 to 2026 or complete 2026.", extract: scopeFrom,
-        choices: [{ label: "POs made in " + THIS_YEAR, value: "y:" + THIS_YEAR }, { label: THIS_YEAR + " + older POs still open", value: "c:" + THIS_YEAR }, { label: (THIS_YEAR - 3) + " to " + THIS_YEAR, value: "r:" + (THIS_YEAR - 3) + "-" + THIS_YEAR }, { label: "All years", value: "all" }] }],
+        choices: SCOPE_CHOICES }],
 
     async build(x, args) {
       const [ec, pv, siteT] = await Promise.all(["Ecost", "POVALUE2", "Site"].map(x.load));
@@ -128,7 +131,8 @@
         names.forEach((n) => {
           const v = s.acts[n] || [0, 0]; if (!ACTS.includes(n) && !v[0]) return;
           T[0] += v[0]; T[1] += v[1];
-          body += "<tr><td>" + x.esc(n) + "</td><td class=\"r\">" + m(v[0]) + "</td><td class=\"r\">" + m(v[1]) + "</td><td class=\"r\">" + m(v[0] - v[1]) + "</td><td class=\"r\">" + pct(v[1], v[0]) + "</td></tr>";
+          const run = x.esc(JSON.stringify({ id: "balance", args: { site: k, act: n, scope: sc } })); // p644: click = its POs
+          body += "<tr class=\"cc-go\" data-run=\"" + run + "\" title=\"Show the POs of " + x.esc(n) + "\"><td>" + x.esc(n) + " <span class=\"cc-arrow\">›</span></td><td class=\"r\">" + m(v[0]) + "</td><td class=\"r\">" + m(v[1]) + "</td><td class=\"r\">" + m(v[0] - v[1]) + "</td><td class=\"r\">" + pct(v[1], v[0]) + "</td></tr>";
           csv.push([k, sName(k), n, v[0].toFixed(2), v[1].toFixed(2), (v[0] - v[1]).toFixed(2), pct(v[1], v[0])]);
         });
         body += "<tr class=\"cc-tot\"><td>Total site " + x.esc(k) + "</td><td class=\"r\">" + m(T[0]) + "</td><td class=\"r\">" + m(T[1]) + "</td><td class=\"r\">" + m(T[0] - T[1]) + "</td><td class=\"r\">" + pct(T[1], T[0]) + "</td></tr>";
@@ -165,7 +169,7 @@
       const title = "Committed cost - site " + want + (kind === "all" ? "" : " - " + (kind === "c" ? "complete " : "") + (Y2 !== Y ? Y + " to " + Y2 : Y));
       const html = "<div class=\"cc-page\"><div class=\"cc-head\"><img src=\"../logo%20(1).png\" alt=\"IBA\"><div><h2>Committed Cost Report</h2>" +
         "<div class=\"cc-sub\">" + (want === "all" ? "All sites" : "Site " + x.esc(want) + (sName(want) ? " · " + x.esc(sName(want)) : "")) + " · " + x.esc(scopeText(sc)) + " · Epicor data as of " + x.esc(asOf) + " · QAR</div></div></div>" +
-        "<table class=\"cc-t\"><thead><tr><th>Activity</th><th>PO amount</th><th>Delivered</th><th>Committed (balance)</th><th>% delivered</th></tr></thead><tbody>" + body + "</tbody></table>" + check +
+        "<table class=\"cc-t\"><thead><tr><th>Activity</th><th>PO amount</th><th>Delivered</th><th>Committed (balance)</th><th>% delivered</th></tr></thead><tbody>" + body + "</tbody></table><p class=\"cc-hint\">Click an activity to see its POs.</p>" + check +
         "<p class=\"cc-note\">PO amount and Delivered from Ecost (PO lines by Activity Name). Committed = PO amount - Delivered. Year = PO date in POVALUE2; still open = Open TRUE in POVALUE2. A PO with no Ecost lines yet counts (nothing delivered, all committed) only when POVALUE2 says Open TRUE, under the supplier's usual activity; others are closed or cancelled.</p></div>";
       const q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
       return { title, html, csv: { name: title.replace(/[\\/:*?"<>|]/g, " ") + ".csv", text: "\ufeff" + csv.map((r) => r.map(q).join(",")).join("\r\n") },
