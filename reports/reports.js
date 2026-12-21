@@ -134,10 +134,27 @@
     return d;
   }
   function say(text) { return bubble("bot", esc(text)); }
+  /* inside the invoice app the bot runs in a frame: the app decides which reports this person may use */
+  function host() { try { return window.parent !== window && window.parent.ibaReportsBot ? window.parent.ibaReportsBot : null; } catch (e) { return null; } }
+  function usable(r) {
+    const h = host();
+    if (r.inApp && !h) return false;              // needs the app's data (e.g. Material Stock)
+    if (h && r.need) return !!h.can(r.need);
+    return true;
+  }
+  function list() { return REPORTS.filter(usable); }
+  function download(name, text) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8;" }));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
   function showPicks(intro) {
     const d = say(intro);
     const box = document.createElement("div"); box.className = "picks";
-    REPORTS.forEach((r) => {
+    const L = list();
+    if (!L.length) { d.textContent = "No reports are on for your account."; return; }
+    L.forEach((r) => {
       const b = document.createElement("button");
       b.type = "button"; b.className = "pick";
       b.innerHTML = esc(r.name) + (r.desc ? "<small>" + esc(r.desc) + "</small>" : "");
@@ -150,7 +167,7 @@
   const REPORT_WORDS = /\b(report|reports|rpt|reprt|repot|rerpot|reort|print|printout|form|generate|summary|statement|list)\b/;
   function matchReport(t) {
     let best = null, score = 0;
-    REPORTS.forEach((r) => {
+    list().forEach((r) => {
       (r.keywords || []).forEach((k) => {
         const re = k instanceof RegExp ? k : new RegExp("\\b" + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i");
         const m = t.match(re);
@@ -193,11 +210,21 @@
     while (p.needIdx < (p.report.inputs || []).length && p.args[p.report.inputs[p.needIdx].key]) p.needIdx++;
     if (p.needIdx < (p.report.inputs || []).length) {
       const n = p.report.inputs[p.needIdx];
-      say(n.ask || ("Which " + n.label + "?"));
+      const d = say(n.ask || ("Which " + n.label + "?"));
+      const ch = typeof n.choices === "function" ? n.choices(host()) : n.choices;
+      if (ch && ch.length) {
+        const box = document.createElement("div"); box.className = "picks";
+        ch.forEach((c) => {
+          const b = document.createElement("button"); b.type = "button"; b.className = "pick"; b.textContent = c.label;
+          b.addEventListener("click", () => { if (pending !== p || p.needIdx >= p.report.inputs.length) return; bubble("me", esc(c.label)); p.args[n.key] = c.value; p.needIdx++; next(); });
+          box.appendChild(b);
+        });
+        d.appendChild(box);
+      }
       $("q").focus(); return;
     }
     pending = null;
-    const acc = await ensureAccess();
+    const acc = p.report.inApp ? true : await ensureAccess();
     if (acc === "ask") {
       pending = p;
       const d = say("Allow me to read your CSV folder (" + dirHandle.name + ") once for this visit.");
@@ -216,9 +243,17 @@
     }
     const wait = say("Making " + p.report.name + "…");
     try {
-      const out = await p.report.build({ load, esc, money, num, niceDate }, p.args);
+      const out = await p.report.build({ load, esc, money, num, niceDate, host: host(), download }, p.args);
       wait.remove();
       if (out.error) { say(out.error); return; }
+      if (out.file) {                         // a file report (CSV): download, no viewer
+        download(out.file.name, out.file.text);
+        const d = say(out.note || "Downloaded " + out.file.name + ".");
+        const b = document.createElement("button"); b.type = "button"; b.className = "pick"; b.textContent = "Download again";
+        b.addEventListener("click", () => download(out.file.name, out.file.text));
+        const box = document.createElement("div"); box.className = "picks"; box.appendChild(b); d.appendChild(box);
+        return;
+      }
       openViewer(out.title, out.html);
       const d = say((out.note || "Done: " + out.title) + " ");
       const b = document.createElement("button"); b.type = "button"; b.className = "pick"; b.textContent = "Open again";
@@ -264,8 +299,9 @@
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("viewer").classList.contains("on")) closeViewer(); });
     const qs = new URLSearchParams(location.search);
     if (qs.get("embed")) document.body.classList.add("embed");
+    { const h = host(); if (h && !h.can("reports-bot")) { $("pickDir").hidden = true; $("src").hidden = true; } } // only file-free reports for this person
     restoreDir().then(() => { const q = qs.get("q"); if (q) onText(q); });
-    say("Hi, I'm the reports bot. Ask me for a report in your own words, e.g. \"can you make me a report\" or \"purchase order 67867\".");
+    say("Hi, I'm the reports bot. Ask me for a report in your own words, e.g. \"can you make me a report\"" + (list().some((r) => r.id === "po") ? " or \"purchase order 67867\"" : "") + (list().some((r) => r.id === "material") ? " or \"material list for civil\"" : "") + ".");
     $("q").focus();
   }
 

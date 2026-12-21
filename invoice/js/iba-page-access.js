@@ -52,7 +52,9 @@
       { id: 'hr-emp', name: 'Employees (list, CSV import, PINs)', sel: '#iba-app-shell [data-iba-hremp]' }] },
     // p629 (Irwin): Reports bot (Epicor CSV reports). Reads only the CSV folder on that person's PC, no app data
     { id: 'rep', where: 'main', name: 'Reports bot', data: '', pages: [
-      { id: 'reports-bot', name: 'Reports bot: make reports from the Epicor CSV files (opens from IRIS / IBA Information / commands; needs DC Files\\CSV on their PC)' }] },
+      { id: 'reports-bot', name: 'Reports bot: make reports from the Epicor CSV files (opens from IRIS / IBA Information / commands; needs DC Files\\CSV on their PC)' },
+      // p630 (Irwin, for the COO): Material list CSV by group, from Material Stock (Firebase read)
+      { id: 'reports-material', name: 'Reports bot: Material list CSV by group (Civil, Architectural ...) from Material Stock' }] },
     { id: 'brief', where: 'brief', name: 'Brief sections', data: '', pages: [
       { id: 'brief-invoice', name: 'My invoice and WorkDesk tasks' },
       { id: 'brief-company', name: 'Company invoices: In Process and approvals (Admins)' },
@@ -477,5 +479,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 
-  window.ibaPageAccess = { VERSION: '18.0.0-p629', PATH: PATH, APPS: APPS, can: can, app: appOn, data: data, mobile: mobile, shellOk: shellOk, ready: function () { return loaded; }, whenReady: whenReady, open: open, apply: apply, firstOpen: firstOpen, rules: function () { return rules; } };
+  window.ibaPageAccess = { VERSION: '18.0.0-p630', PATH: PATH, APPS: APPS, can: can, app: appOn, data: data, mobile: mobile, shellOk: shellOk, ready: function () { return loaded; }, whenReady: whenReady, open: open, apply: apply, firstOpen: firstOpen, rules: function () { return rules; } };
 })();

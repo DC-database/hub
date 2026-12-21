@@ -1,3 +1,9 @@
+18.0.0 patch 630 - 21-Dec-2026
+1. Reports bot: new report "Material list (CSV)" for the COO. Ask in any words ("do me a favor, create a report for civil", "material list for archi") or pick it, then pick the group (Civil & Structural, Architectural & Finishes ... or All groups). Downloads a CSV of Material Stock for that group with Firebase Key, Product ID, New Title, Unit, Family, Relationship, their names, At sites, In transit, Total (same columns as Download Titles, so a corrected file can go back through the titles import).
+2. Page access > Main system > Reports bot has a second tick "Material list CSV". The Epicor tick and the material tick are separate; people see only the reports they are ticked for.
+IRIS note: Reports bot
+Files: index.html, js/iba-page-access.js, js/iba-reports-link.js, js/iba-iris-brain.js, ../reports/ (reports.js, report-po.js, report-material.js new, index.html)
+
 18.0.0 patch 629 - 21-Dec-2026
 1. Page access > Main system has a new "Reports bot" tick. Ticked people (or positions) can open the Reports bot from IBA Information, the AI Office command bar and the main system assistant, like Super Admin. They also need the CSV folder (DC Files\CSV) on their own PC.
 IRIS note: Reports bot

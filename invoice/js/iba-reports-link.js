@@ -11,15 +11,62 @@
     /^(?:vendor report\s+|(?:make a )?report (?:for )?vendor\s+)/i,
     /\b(?:ceo|cheques?|payments?|paid|bank transfers?|weekly|manpower|hr|site)\s+(?:list|reports?)\b/i,
     /\b(?:commands?|print readiness)\b/i,
+    /\bunder review\b|\bupload\b/i,
   ];
-  const WANT = /\b(?:reports?|rpt|reprt|repot|rerpot|reort|raport)\b|\bpurchase\s+orders?\b/i;
-  function allowed() {
+  const WANT = /\b(?:reports?|rpt|reprt|repot|rerpot|reort|raport|csv)\b|\bpurchase\s+orders?\b|\bmaterials?\s+(?:list|csv)\b/i;
+  /* p629/p630: Page access > Main system > Reports bot: "reports-bot" (Epicor CSV reports) and
+     "reports-material" (Material list CSV from Material Stock). Super Admin has both. */
+  function can(id) {
     try {
       if (window.ibaTestAs) return false;
       if (typeof imIsCurrentUserSuperAdmin === "function" && imIsCurrentUserSuperAdmin()) return true;
-      // p629: Page access > Main system > Reports bot ticked for this person or position
-      return !!(window.ibaPageAccess && window.ibaPageAccess.can("reports-bot") === true);
+      return !!(window.ibaPageAccess && window.ibaPageAccess.can(id) === true);
     } catch (_) { return false; }
+  }
+  function allowed() { return can("reports-bot") || can("reports-material"); }
+
+  /* p630: Material list CSV for one family (or all), same columns as the Super Admin Download Titles file
+     (so it can go back through the titles import) + stock at sites / in transit / total. Reads Material Stock
+     the normal way (populateMaterialStock: cache first, Firebase when needed). */
+  const FAMS = { "1": /civil|struct/i, "2": /archi|finish/i, "3": /electric|elec\b/i, "4": /mechan|hvac|mech\b/i, "5": /hse|ppe|safety/i,
+    "6": /office|facilit/i, "7": /equip|plant/i, "8": /tool|consumab/i, "9": /other|unclass/i };
+  function families() {
+    let L = {}; try { L = (typeof STOCK_LEGENDS !== "undefined" && STOCK_LEGENDS) || {}; } catch (_) {}
+    return Object.keys(L).sort((a, b) => +a - +b).map((k) => ({ code: k, name: L[k].name }));
+  }
+  function familyFrom(text) {
+    const t = String(text || "");
+    if (/\ball\b/i.test(t)) return "all";
+    return Object.keys(FAMS).find((k) => FAMS[k].test(t)) || "";
+  }
+  async function materialCsv(fam) {
+    if (!can("reports-material")) return { error: "Material list is not on for your account. Ask Irwin to tick it in Page access." };
+    try { if (!window.__ibaMaterialStockFullyLoaded && typeof populateMaterialStock === "function") await populateMaterialStock(); } catch (e) { console.warn("[reports] material load", e); }
+    const all = (window.__ibaGetMaterialStockData && window.__ibaGetMaterialStockData()) || [];
+    if (!all.length) return { error: "Material Stock could not load. Open Inventory > Material Stock once, then try again." };
+    let L = {}; try { L = (typeof STOCK_LEGENDS !== "undefined" && STOCK_LEGENDS) || {}; } catch (_) {}
+    let tf = []; try { tf = (typeof allTransferData !== "undefined" && allTransferData) || []; } catch (_) {}
+    const byId = new Map();
+    tf.forEach((t) => { const id = String((t && (t.productID || t.productId)) || "").trim(); if (!byId.has(id)) byId.set(id, []); byId.get(id).push(t); });
+    const pid = (it) => String(it.productID || it.productId || "").trim();
+    const rows = all.filter((it) => fam === "all" || String(it.familyCode || "").trim() === fam)
+      .sort((a, b) => String(a.relationCode || "").localeCompare(String(b.relationCode || "")) || pid(a).localeCompare(pid(b), undefined, { numeric: true }));
+    const q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+    const r3 = (n) => Math.round((parseFloat(n) || 0) * 1000) / 1000;
+    const lines = ["Firebase Key,Product ID,New Title,Unit,Family,Relationship,Family name (info only),Relationship name (info only),At sites,In transit,Total"];
+    rows.forEach((it) => {
+      const id = pid(it), f = String(it.familyCode || "").trim(), r = String(it.relationCode || "").trim();
+      const list = byId.get(id) || [];
+      let sites = "";
+      try { if (typeof msDisplayStockFromReceipts === "function") sites = msDisplayStockFromReceipts(it, list).total; } catch (_) {}
+      const transit = r3(list.filter((t) => String((t && (t.remarks || t.status)) || "").trim() === "In Transit" && /^(Transfer|Return)$/.test(String((t && (t.jobType || t.for)) || "Transfer")))
+        .reduce((n, t) => n + (parseFloat(t.approvedQty ?? t.orderedQty ?? t.requiredQty) || 0), 0));
+      lines.push(["FB:" + (it.key || ""), id, it.productName || "", it.unit || "", f, r, (L[f] && L[f].name) || it.family || "",
+        (L[f] && L[f].relations && L[f].relations[r]) || it.relationship || "", sites, transit, r3((parseFloat(sites) || 0) + transit)].map(q).join(","));
+    });
+    const clean = (v) => String(v || "").replace(/[\\/:*?"<>|\[\]]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 31).trim();
+    const name = (fam === "all" ? "All materials" : clean((L[fam] && L[fam].name) || "Family " + fam)) + ".csv";
+    return { name, csv: "\ufeff" + lines.join("\r\n"), count: rows.length };
   }
   function wants(text) {
     const s = String(text || "").trim();
@@ -50,5 +97,5 @@
     document.addEventListener("keydown", onKey, true);
     return true;
   }
-  window.ibaReportsBot = { wants, open, close, allowed };
+  window.ibaReportsBot = { wants, open, close, allowed, can, families, familyFrom, materialCsv };
 })();
