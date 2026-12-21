@@ -93,6 +93,16 @@
         const o = site(s).acts; o[a] = o[a] || [0, 0];
         o[a][0] += x.num(ec.get(r, "Line Amount")); o[a][1] += x.num(ec.get(r, "Delivered Amount"));
       });
+      /* p642 (Irwin): a PO with no Ecost lines goes under an activity like any other PO (nothing delivered = all still
+         committed). Its activity = the supplier's usual activity on this site in Ecost, else anywhere, else "No activity". */
+      const SUP = {}, SUPA = {};
+      ec.rows.forEach((r) => {
+        const a = ec.get(r, "Activity Name"); if (!a) return; const sid = ec.get(r, "Supplier ID");
+        const k = ec.get(r, "Project #").toUpperCase() + "|" + sid;
+        (SUP[k] = SUP[k] || {})[a] = (SUP[k][a] || 0) + 1; (SUPA[sid] = SUPA[sid] || {})[a] = (SUPA[sid][a] || 0) + 1;
+      });
+      const top = (o) => { if (!o) return ""; return Object.keys(o).sort((a, b) => o[b] - o[a])[0] || ""; };
+      const actOf = (s, sid) => { let a = top(SUP[s + "|" + sid]) || top(SUPA[sid]) || "No activity"; const hit = ACTS.find((n) => n.toLowerCase() === a.toLowerCase()); return hit || a; };
       if (pv) pv.rows.forEach((r) => {
         const po = pv.get(r, "PO"); if (seen.has(po)) return;
         const s = pv.get(r, "Project ID").toUpperCase(); if (want !== "all" && s !== want) return;
@@ -100,7 +110,7 @@
         // p636 (Irwin): a PO with no Ecost lines counts only when POVALUE2 Open is TRUE; FALSE = closed / cancelled, left out
         if (!/^(true|yes|1)$/i.test(pv.get(r, "Open"))) return;
         if (kind !== "all" && !inYears(yearOf(pv.get(r, "Order Date")))) return; // no Ecost lines = no Outstanding: only the year's own POs
-        const A = site(s).acts, n = "Open POs not in Ecost yet"; A[n] = A[n] || [0, 0]; A[n][0] += amt; // counted, nothing delivered
+        const A = site(s).acts, n = actOf(s, pv.get(r, "Supplier ID")); A[n] = A[n] || [0, 0]; A[n][0] += amt; // counted, nothing delivered
       });
       const keys = Object.keys(S).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
       if (!keys.length) return { error: "Site " + want + " has no " + scopeText(sc).replace(/^POs/, "POs") + " in Ecost.csv or POVALUE2.csv." };
@@ -155,7 +165,7 @@
       const html = "<div class=\"cc-page\"><div class=\"cc-head\"><img src=\"../logo%20(1).png\" alt=\"IBA\"><div><h2>Committed Cost Report</h2>" +
         "<div class=\"cc-sub\">" + (want === "all" ? "All sites" : "Site " + x.esc(want) + (sName(want) ? " · " + x.esc(sName(want)) : "")) + " · " + x.esc(scopeText(sc)) + " · Epicor data as of " + x.esc(asOf) + " · QAR</div></div></div>" +
         "<table class=\"cc-t\"><thead><tr><th>Activity</th><th>PO amount</th><th>Delivered</th><th>Committed (balance)</th><th>% delivered</th></tr></thead><tbody>" + body + "</tbody></table>" + check +
-        "<p class=\"cc-note\">PO amount and Delivered from Ecost (PO lines by Activity Name). Committed = PO amount - Delivered. Year = PO date in POVALUE2; still open = Open TRUE in POVALUE2. A PO with no Ecost lines counts (nothing delivered) only when POVALUE2 says Open TRUE; others are closed or cancelled.</p></div>";
+        "<p class=\"cc-note\">PO amount and Delivered from Ecost (PO lines by Activity Name). Committed = PO amount - Delivered. Year = PO date in POVALUE2; still open = Open TRUE in POVALUE2. A PO with no Ecost lines yet counts (nothing delivered, all committed) only when POVALUE2 says Open TRUE, under the supplier's usual activity; others are closed or cancelled.</p></div>";
       const q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
       return { title, html, csv: { name: title.replace(/[\\/:*?"<>|]/g, " ") + ".csv", text: "\ufeff" + csv.map((r) => r.map(q).join(",")).join("\r\n") },
         note: title + " ready: PO QAR " + m(G[0]) + ", delivered " + m(G[1]) + ", committed " + m(G[0] - G[1]) + "." + (shut.length ? " " + shut.length + " closed PO" + (shut.length > 1 ? "s still show" : " still shows") + " a balance: listed at the bottom to check." : "") };

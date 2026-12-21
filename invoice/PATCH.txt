@@ -1,3 +1,8 @@
+18.0.0 patch 642 - 21-Dec-2026
+1. Committed cost report: no more "Open POs not in Ecost yet" line. An open PO (POVALUE2 Open TRUE) with no Ecost lines goes under an activity like any other PO, nothing delivered so all of it is committed. Activity = the supplier's usual activity on that site in Ecost (else anywhere, else No activity).
+IRIS note: Reports bot
+Files: index.html, js/iba-iris-brain.js, ../reports/ (report-committed.js, index.html)
+
 18.0.0 patch 641 - 21-Dec-2026
 1. Reports bot: new report "PO balance list" (one site): every PO that still has a balance (PO amount - delivered, from Ecost), biggest first, with PO date, supplier, Epicor Open/Closed, activity, PO amount, delivered, balance. For closing a site. Print / PDF / Excel (CSV).
 2. Page access > Reports bot: new tick "PO balance list by site".
