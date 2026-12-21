@@ -1,5 +1,6 @@
 18.0.0 patch 646 - 21-Dec-2026
 1. Manpower (HR): "Proceed to schedule" works again. It failed with "This request must be ready, and only the designated HR account can release it" because the save gave up on Firebase's first empty try. The same fix covers Print for MD and Change dates.
+2. Proceed to schedule can now be pressed by both HR accounts: Mufahim Asraf and Mohammed Tousif.
 IRIS note: HR manpower transfers
 Files: index.html, js/iba-hr.js, js/iba-iris-brain.js
 

@@ -128,11 +128,14 @@ function ownsHrTest(request) {
   return !!(request?.test && isSuper() && myName() && norm(request.createdBy) === norm(myName()));
 }
 function canMaintainHrRequest(request) { return !!request && !request.removed && (ownsHrTest(request) || (!request.test && isHrStaff())); }
+// p646: the two HR accounts that may press Proceed to schedule (Irwin 21-Dec-2026). Name + mobile must both match.
+const HR_RELEASERS = [{ name: 'mufahim asraf', mobile: '50992102' }, { name: 'mohammed tousif', mobile: '50992088' }];
 function canScheduleRelease(request) {
   const u = user();
-  return ownsHrTest(request) || (!request?.test && !isSuper() && !!u?.key &&
-    norm(u.Name) === 'mufahim asraf' && String(u.Mobile || '').replace(/\D/g, '').replace(/^(?:00)?974(?=\d{8}$)/, '') === '50992102' &&
-    norm(u.Position) === 'hr' && norm(u.Role) === 'admin');
+  if (ownsHrTest(request)) return true;
+  if (request?.test || isSuper() || !u?.key || norm(u.Role) !== 'admin') return false;
+  const mobile = String(u.Mobile || '').replace(/\D/g, '').replace(/^(?:00)?974(?=\d{8}$)/, '');
+  return HR_RELEASERS.some(r => norm(u.Name) === r.name && mobile === r.mobile);
 }
 function awaitingRelease(x) { return x?.status === 'Active' && x.requireScheduleRelease === true && !x.scheduleRelease; }
 function scheduledDeployment(x) { return x?.status === 'Active' && !awaitingRelease(x) && !x.cancelled && !x.deleted && !x.removed; }
@@ -1989,7 +1992,7 @@ function sideHtml() {
   const nextAction = mdPaper ? `<div class="iba-hr-next"><b>${x.mdPrintOpenedAt ? 'Next step · Verify signed paper' : 'Next step · Print the form for the Managing Director'}</b>
     <p>${x.mdPrintOpenedAt ? 'Wait for the signed form before recording the signature.' : 'Use Print form for MD in the request list and send it for signature.'}</p>
     ${x.mdPrintOpenedAt ? `<button type="button" class="iba-hr-btn ok" data-paper="${esc(x.key)}">Record MD paper signature</button>` : ''}</div>`
-    : awaitingRelease(x) ? `<div class="iba-hr-next"><b>Next step · Confirm deployment</b><p>${canRelease ? 'Confirm the approved dates to release this deployment to the schedule.' : 'Waiting for Mufahim Asraf to confirm the deployment.'}</p>
+    : awaitingRelease(x) ? `<div class="iba-hr-next"><b>Next step · Confirm deployment</b><p>${canRelease ? 'Confirm the approved dates to release this deployment to the schedule.' : 'Waiting for HR (Mufahim Asraf or Mohammed Tousif) to confirm the deployment.'}</p>
       ${canRelease ? `<button type="button" class="iba-hr-btn ok" data-release-schedule="${esc(x.key)}">Proceed to schedule</button>` : ''}</div>`
     : x.returnedForDates ? `<div class="iba-hr-next"><b>Returned for changes</b><p>${esc(x.returnedForDates.reason)}</p>
       ${hr ? `<button type="button" class="iba-hr-btn ok" data-resubmit-dates="${esc(x.key)}">Update dates and resubmit</button>` : ''}</div>` : lifecycleHtml(x);
