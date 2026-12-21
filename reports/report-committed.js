@@ -1,5 +1,5 @@
 /* Report: Committed cost by site (Irwin, for Finance's monthly report).
- * Per site and per Activity Name (Preliminaries, Earthworks, Structure, MEP, Finishing) from Ecost:
+ * One site per report (p632). Per Activity Name (Preliminaries, Earthworks, Structure, MEP, Finishing) from Ecost:
  * PO amount = Line Amount, Delivered = Delivered Amount, Committed = PO amount - Delivered (Ecost Outstanding).
  * Ecost line totals match POVALUE2 PO amounts. POs that are in POVALUE2 but have no Ecost lines are shown on
  * their own line (no activity, no delivery figure) and are not added to Committed.
@@ -10,7 +10,6 @@
 
   function siteFrom(text) {
     const t = String(text || "");
-    if (/\ball\b/i.test(t)) return "all";
     let m = t.match(/\bsite\s*(?:no\.?|#)?\s*([A-Za-z0-9]{1,6})\b/i);
     if (m) return m[1].toUpperCase();
     m = t.match(/^\s*([A-Za-z]?\d{1,4}|[A-Za-z]{1,3}\d?)\s*$/); // a bare answer: 177, M1, HO
@@ -23,15 +22,16 @@
     id: "committed",
     need: "reports-committed",
     name: "Committed cost by site",
-    desc: "PO total, delivered and committed per site and activity",
+    desc: "One site: PO total, delivered, committed per activity",
     keywords: ["committed", "commitment", "committed cost", "total committed", "balance", "delivered", "po vs delivery", "monthly", "cost report"],
-    inputs: [{ key: "site", label: "a site", ask: "Which site? Type the site number (e.g. 177), or pick All sites.", hint: "Type e.g. 177 or all.",
-      extract: siteFrom, choices: [{ label: "All sites", value: "all" }] }],
+    inputs: [{ key: "site", label: "a site", ask: "Which site? Type the site number, e.g. 177.", hint: "One report is one site. Type e.g. 177.",
+      extract: siteFrom }],
 
     async build(x, args) {
       const [ec, pv, siteT] = await Promise.all(["Ecost", "POVALUE2", "Site"].map(x.load));
       if (!ec) return { error: "I can't find Ecost.csv in the CSV folder." };
-      let want = String(args.site || "all").toUpperCase(); if (want === "ALL") want = "all";
+      const want = String(args.site || "").toUpperCase(); // p632 (Irwin): one report = one site
+      if (!want) return { error: "Type a site number, e.g. 177." };
       const S = {}; // site -> { acts: {name: [po, del]}, other: [po, count] }
       const site = (k) => (S[k] = S[k] || { acts: {}, other: [0, 0] });
       const seen = new Set();
