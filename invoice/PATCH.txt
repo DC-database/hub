@@ -1,3 +1,6 @@
+18.0.0 patch 624 - 21-Dec-2026
+1. Direct Approval deletion requires Firebase sign-in with an authorized administrator account.
+
 18.0.0 patch 623 - 20-Dec-2026
 1. Direct Approval deletion now retries against the saved record when the Firebase transaction starts with an empty local cache. The Super Admin and status checks still apply.
 

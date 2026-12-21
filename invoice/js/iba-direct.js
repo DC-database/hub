@@ -35,6 +35,11 @@ const CFG = {
   databaseURL: 'https://direct-4a27e-default-rtdb.firebaseio.com',
   projectId: 'direct-4a27e'
 };
+const ADMIN_CFG = {
+  ...CFG,
+  apiKey: 'AIzaSyCd4JyRXVSV1JRcm25mdQwYm7eXdKwLzKY',
+  appId: '1:166421418194:web:eede5e87e4abea750bdd0b'
+};
 const PDF_BASE = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/Direct%20Approval/';
 const ROOT = 'direct_entries';
 // Who may make a Direct entry. martin 14-Dec: "anyone can add direct but for now it's Imran only".
@@ -329,9 +334,108 @@ async function markDone(entry) {
   await ddb().ref(ROOT + '/' + entry.key).update({ queueKey: '', doneAt: ts(), doneBy: myName() });
   bump();
 }
+let directAdminAuthReady;
+function loadDirectAdminAuth() {
+  if (directAdminAuthReady) return directAdminAuthReady;
+  directAdminAuthReady = (async () => {
+    if (!firebase.auth) {
+      await new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js';
+        script.onload = resolve;
+        script.onerror = () => { script.remove(); reject(new Error('Could not load Firebase admin sign-in.')); };
+        document.head.append(script);
+      });
+    }
+    const appName = 'directApprovalAdmin';
+    const app = firebase.apps.find(instance => instance.name === appName) || firebase.initializeApp(ADMIN_CFG, appName);
+    const auth = app.auth();
+    await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
+    await new Promise((resolve, reject) => {
+      const stop = auth.onAuthStateChanged(() => { stop(); resolve(); }, reject);
+    });
+    return { auth, database: app.database() };
+  })().catch(error => { directAdminAuthReady = null; throw error; });
+  return directAdminAuthReady;
+}
+async function isDirectAdminUser(database, user) {
+  if (!user?.uid) return false;
+  const allowed = await database.ref('direct_admins/' + user.uid).once('value');
+  return allowed.val() === true;
+}
+function promptDirectAdmin({ auth, database }) {
+  return new Promise((resolve, reject) => {
+    const dialog = document.createElement('dialog');
+    dialog.style.cssText = 'max-width:min(420px,90vw);width:100%;padding:20px;border:1px solid #40546a;border-radius:12px;background:#152131;color:#eef3fb';
+    dialog.setAttribute('aria-label', 'Verify Super Admin for Direct Approval');
+    dialog.innerHTML = `<h2>Verify Super Admin</h2><p>Sign in to the Direct Approval Firebase account.</p>
+      <form><button type="button" data-admin-google>Sign in with Google</button>
+      <p><label>Email <input type="email" name="email" autocomplete="username" required></label></p>
+      <p><label>Password <input type="password" name="password" autocomplete="current-password" required></label></p>
+      <button type="submit">Sign in with email</button> <button type="button" data-admin-close>Cancel</button></form>
+      <p role="status"></p>`;
+    const form = dialog.querySelector('form');
+    const status = dialog.querySelector('[role="status"]');
+    let verified = false;
+    let busy = false;
+    async function authenticate(signIn) {
+      if (busy) return;
+      busy = true;
+      form.querySelectorAll('button').forEach(button => { button.disabled = true; });
+      status.textContent = 'Checking your account…';
+      try {
+        const credential = await signIn();
+        if (!await isDirectAdminUser(database, credential.user)) {
+          await auth.signOut();
+          throw new Error('This Firebase account is not on the Direct Approval admin list.');
+        }
+        verified = true;
+        dialog.close();
+      } catch (error) {
+        const message = {
+          'auth/operation-not-allowed': 'This sign-in method is not enabled for Direct Approval.',
+          'auth/unauthorized-domain': 'Add this website to Authorized domains in Direct Approval Firebase Authentication.',
+          'auth/popup-blocked': 'Allow the Google sign-in popup and try again.',
+          'auth/popup-closed-by-user': 'Google sign-in was cancelled. Choose an account and try again.'
+        }[error.code];
+        status.textContent = message || error.message || 'Could not verify your Direct Approval account.';
+        busy = false;
+        form.querySelectorAll('button').forEach(button => { button.disabled = false; });
+      } finally { form.elements.password.value = ''; }
+    }
+    dialog.querySelector('[data-admin-google]').onclick = () => {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      void authenticate(() => auth.signInWithPopup(provider));
+    };
+    dialog.querySelector('[data-admin-close]').onclick = () => dialog.close();
+    form.onsubmit = event => {
+      event.preventDefault();
+      const email = form.elements.email.value.trim();
+      const password = form.elements.password.value;
+      return authenticate(() => auth.signInWithEmailAndPassword(email, password));
+    };
+    dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      if (verified) resolve();
+      else reject(new Error('Direct Approval sign-in cancelled.'));
+    }, { once: true });
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}
+async function directDeleteDatabase() {
+  const admin = await loadDirectAdminAuth();
+  if (!await isDirectAdminUser(admin.database, admin.auth.currentUser)) await promptDirectAdmin(admin);
+  if (norm(myName()) !== norm(superName())) throw new Error('Only Super Admin can delete a Direct entry.');
+  if (!await isDirectAdminUser(admin.database, admin.auth.currentUser)) throw new Error('Firebase could not verify Direct Approval admin access.');
+  return admin.database;
+}
 async function remove(entry) {
   if (norm(myName()) !== norm(superName())) throw new Error('Only Super Admin can delete a Direct entry.');
-  const ref = ddb().ref(ROOT + '/' + entry.key);
+  const database = await directDeleteDatabase();
+  const ref = database.ref(ROOT + '/' + entry.key);
   const cur = (await ref.once('value')).val();
   if (!canDeleteDirect(cur)) throw new Error('Only unsigned pending or completed Direct entries can be deleted.');
   const result = await ref.transaction(current => {

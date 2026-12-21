@@ -1,0 +1,29 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "direct_admins": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    },
+    "direct_entries": {
+      ".read": true,
+      ".indexOn": ["queueKey", "status", "po", "enteredBy", "decidedFrom"],
+      "$id": {
+        ".write": "newData.exists() || (auth != null && root.child('direct_admins').child(auth.uid).val() === true && data.exists() && ((data.child('status').val() === 'For Approval' && !data.child('decision').exists() && !data.child('approvals').exists()) || (data.child('doneAt').exists() && (data.child('status').val() === 'Approved' || data.child('status').val() === 'Rejected'))))",
+        ".validate": "newData.hasChildren(['po','amount','pdfName','attention','status','enteredBy','enteredAt'])",
+        "po": { ".validate": "newData.isString() && newData.val().matches(/^[0-9A-Za-z_.-]{2,30}$/)" },
+        "amount": { ".validate": "newData.isNumber() && newData.val() > 0" },
+        "pdfName": { ".validate": "newData.isString() && newData.val().length <= 200 && newData.val().matches(/^[^\\x2f\\x5c]+\\.pdf$/i)" },
+        "status": { ".validate": "newData.isString() && newData.val().matches(/^(For Approval|Approved|Rejected|Done)$/)" },
+        "esn": { ".validate": "!data.exists() || data.val() === newData.val()" },
+        "$other": { ".validate": true }
+      }
+    },
+    "direct_esn": {
+      ".read": true,
+      "$esn": { ".write": "!data.exists() || !data.child('esn').exists()" }
+    }
+  }
+}
