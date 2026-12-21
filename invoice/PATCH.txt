@@ -1,3 +1,8 @@
+18.0.0 patch 649 - 21-Dec-2026
+1. Committed POs by activity: "No delivery yet" and "Partly delivered" are now separate pages, each with its own heading and total (prints on separate pages). The last page ends with both totals and the total committed.
+IRIS note: Reports bot
+Files: index.html, js/iba-iris-brain.js, ../reports/ (report-balance.js, report-committed.css, index.html)
+
 18.0.0 patch 648 - 21-Dec-2026
 1. Committed POs by activity: the list is split in two groups, "No delivery yet" (nothing delivered) and "Partly delivered", each with its own subtotal, then the total. The bot message gives both counts and amounts. The CSV has a Group column.
 IRIS note: Reports bot
