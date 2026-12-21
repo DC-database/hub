@@ -79,7 +79,7 @@
   let box = null;
   function close() { if (box) { box.remove(); box = null; } document.removeEventListener("keydown", onKey, true); }
   function onKey(e) { if (e.key === "Escape" && box) { e.stopPropagation(); close(); } }
-  const SMALL = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(640px,94vw);height:min(620px,88vh);z-index:2147482000;background:transparent;border:0;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.55);overflow:hidden";
+  const SMALL = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(680px,94vw);height:min(780px,90vh);z-index:2147482000;background:transparent;border:0;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.55);overflow:hidden";
   const BIG = "position:fixed;inset:3vh 3vw;z-index:2147482000;background:#0c151d;border:1px solid rgba(120,202,207,.34);border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.55);overflow:hidden";
   /* p633: the bot is a small glass window like the office panels; it grows to a big window while a report is shown */
   function size(big) { if (box) box.style.cssText = big ? BIG : SMALL; }
@@ -90,7 +90,7 @@
     box.style.cssText = SMALL;
     const f = document.createElement("iframe");
     f.title = "IBA Reports";
-    f.src = "../reports/?embed=1" + (text ? "&q=" + encodeURIComponent(text) : "");
+    f.src = "../reports/?embed=1&v=" + encodeURIComponent(window.IBA_PATCH || "") + (text ? "&q=" + encodeURIComponent(text) : "");
     f.style.cssText = "width:100%;height:100%;border:0;display:block;background:transparent";
     f.setAttribute("allowtransparency", "true");
     f.addEventListener("load", () => { try { f.contentWindow.addEventListener("keydown", (e) => { const v = f.contentDocument.getElementById("viewer"); if (e.key === "Escape" && !(v && v.classList.contains("on"))) close(); }); f.contentWindow.ibaReportsClose = close; f.contentWindow.focus(); } catch (_) {} });

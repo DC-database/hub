@@ -1,3 +1,9 @@
+18.0.0 patch 650 - 21-Dec-2026
+1. Reports bot always opens the newest version after a patch (no more old report layout from the browser cache).
+2. Reports bot window is taller, and the chat jumps to the newest question with its buttons, so no scrolling to pick.
+IRIS note: none (no behaviour change to describe)
+Files: index.html, js/iba-reports-link.js, ../reports/ (reports.js, index.html)
+
 18.0.0 patch 649 - 21-Dec-2026
 1. Committed POs by activity: "No delivery yet" and "Partly delivered" are now separate pages, each with its own heading and total (prints on separate pages). The last page ends with both totals and the total committed.
 IRIS note: Reports bot

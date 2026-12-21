@@ -332,5 +332,7 @@
     if ($("viewer").classList.contains("on")) closeViewer();
     bubble("me", esc(r.name)); begin(r, Object.assign({}, args || {}));
   }
+  /* p650 (Irwin): always keep the newest question + its buttons in view (buttons are added after the bubble) */
+  new MutationObserver(() => { const c = $("chat"); if (c) c.scrollTop = c.scrollHeight; }).observe(document.getElementById("chat") || document.body, { childList: true, subtree: true });
   window.IbaReports = { add: (r) => REPORTS.push(r), start, run, list: () => REPORTS.slice() };
 })();
