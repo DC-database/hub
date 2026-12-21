@@ -66,6 +66,20 @@ function daysBetween(a, b) { // like the paper: 1-Dec to 5-Dec = 4
   const p = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
   return Math.round((p(b) - p(a)) / 864e5);
 }
+// Duration shown on forms, print and schedule. Paper rule = days between (1-Dec to 5-Dec = 4),
+// but a one-day schedule (same start and completion day) counts as 1 day, never 0.
+// Set DUR_BOTH_DAYS = true to count both days for every schedule (1-Dec to 5-Dec = 5).
+const DUR_BOTH_DAYS = false;
+function durationDays(a, b) {
+  const d = daysBetween(a, b);
+  if (!Number.isFinite(d) || d < 0) return d;
+  return DUR_BOTH_DAYS ? d + 1 : Math.max(1, d);
+}
+function durDays(x) { // "N days" for a request/employee row; works for old records saved with 0
+  const d = durationDays(x && x.startDay, x && x.endDay);
+  const n = Number.isFinite(d) && d >= 0 ? d : (x && x.days != null ? x.days : null);
+  return n == null ? '—' : n + (n === 1 ? ' day' : ' days');
+}
 function ts() { return firebase.database.ServerValue.TIMESTAMP; }
 function user() { try { return (typeof currentApprover !== 'undefined' && currentApprover) ? currentApprover : (window.currentApprover || null); } catch (_) { return window.currentApprover || null; } }
 function myName() { const u = user(); return String((u && u.Name) || '').trim(); }
@@ -247,7 +261,7 @@ async function changeDates(key, k, o) {
   const P = 'employees/' + k + '/', up = {};
   if (!e.origStart) up[P + 'origStart'] = a0;
   if (!e.origEnd) up[P + 'origEnd'] = b0;
-  up[P + 'startDay'] = a; up[P + 'endDay'] = b; up[P + 'days'] = daysBetween(a, b);
+  up[P + 'startDay'] = a; up[P + 'endDay'] = b; up[P + 'days'] = durationDays(a, b);
   if (o.ended) up[P + 'ended'] = { day: b, reason: why, by: myName(), at: Date.now() };
   const ends = Object.keys(cur.employees).map((j) => (j === k ? b : (cur.employees[j].endDay || cur.endDay))).sort();
   const starts = Object.keys(cur.employees).map((j) => (j === k ? a : (cur.employees[j].startDay || cur.startDay))).sort();
@@ -593,7 +607,7 @@ function check(r) {
   if (d < 0) throw new Error('The completion date is before the start date.');
   if (!r.requestedBy) throw new Error('Type who requested it.');
   if (!nextStep(r)) throw new Error('Choose at least one signer (COO).');
-  return d;
+  return durationDays(r.startDay, r.endDay);
 }
 // Super Admin tests use one approval and stay separate from live assignments.
 async function create(e, test) {
@@ -639,7 +653,7 @@ function extensionRecord(parentKey, parent, selected, endDay, reason, fields) {
     const oldEnd = e?.endDay || parent.endDay;
     if (!e || e.ended || (e.startDay || parent.startDay) > today || oldEnd < today || !(endDay > oldEnd)) throw new Error('Choose a later date for each selected employee with a current assignment.');
     const startDay = e.startDay || parent.startDay;
-    employees[k] = { ...e, wages: wageType(fields.wages?.[k] || e.wages), startDay, endDay, days: daysBetween(startDay, endDay) };
+    employees[k] = { ...e, wages: wageType(fields.wages?.[k] || e.wages), startDay, endDay, days: durationDays(startDay, endDay) };
     previous[k] = oldEnd;
   });
   if (!Object.keys(employees).length || !reason || !/^\d{4}-\d{2}-\d{2}$/.test(endDay)) throw new Error('Select employees, enter the new completion date, and give the reason.');
@@ -690,12 +704,12 @@ async function applyExtension(key, entry) {
       employee.origStart ||= employee.startDay || parent.startDay;
       employee.origEnd ||= date;
       employee.endDay = entry.endDay;
-      employee.days = daysBetween(employee.startDay || parent.startDay, entry.endDay);
+      employee.days = durationDays(employee.startDay || parent.startDay, entry.endDay);
       parent.changes['extension-' + key + '-' + k] = { at: now, by: myName(), code: employee.code || '', name: employee.name || '',
         what: 'extended to ' + day(entry.endDay) + ' (' + entry.reqNo + ')', reason: entry.comments || '' };
     }
     parent.endDay = Object.values(parent.employees).map(e => e.endDay || parent.endDay).sort().at(-1);
-    parent.days = daysBetween(parent.startDay, parent.endDay);
+    parent.days = durationDays(parent.startDay, parent.endDay);
     parent.updatedAt = now;
     return parent;
   });
@@ -829,9 +843,9 @@ async function resubmitHrDates(key, start, end, reason) {
   await updateHrWorkflow(key, x => {
     if (!x.returnedForDates || !canMaintainHrRequest(x) || norm(x.createdBy) !== norm(myName())) return;
     const employees = Object.fromEntries(Object.entries(x.employees || {}).map(([id, row]) =>
-      [id, { ...row, startDay: start, endDay: end, days: daysBetween(start, end) }]));
+      [id, { ...row, startDay: start, endDay: end, days: durationDays(start, end) }]));
     const revision = { start: x.startDay, end: x.endDay, newStart: start, newEnd: end, reason, by: myName(), at: Date.now(), returned: x.returnedForDates };
-    return { ...x, startDay: start, endDay: end, days: daysBetween(start, end), employees, revision,
+    return { ...x, startDay: start, endDay: end, days: durationDays(start, end), employees, revision,
       changes: { ...(x.changes || {}), ['resubmitted-' + revision.at]: { ...revision, what: 'Dates changed and resubmitted' } },
       returnedForDates: null, attention: x.signers.coo, queueKey: x.signers.coo + '|Waiting' };
   }, 'Only the submitting HR user can resubmit a request returned by the COO.');
@@ -913,7 +927,7 @@ function formHtml(x, { draft = false } = {}) {
   const body = Array.from({ length: rows }, (_, i) => {
     const e = emps[i];
     if (!e) return '<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
-    const a = e.startDay || x.startDay, b = e.endDay || x.endDay, d = daysBetween(a, b);
+    const a = e.startDay || x.startDay, b = e.endDay || x.endDay, d = durationDays(a, b);
     return `<tr><td class="c">${i + 1}</td><td class="c">${esc(employeeCode(e.code))}</td><td>${esc(String(e.name).toUpperCase())}</td><td class="c">${esc(String(e.designation).toUpperCase())}</td><td class="task">${esc(e.task || x.task || '')}</td><td class="c">${esc(day(a))}</td><td class="c">${esc(day(b))}</td><td class="c">${esc(isFinite(d) ? d : x.days)}</td></tr>`;
   }).join('');
   const css = `@page{size:A4 landscape;margin:9mm 10mm}*{box-sizing:border-box}html,body{margin:0;background:#fff;color:#1f2937;font-family:Arial,Helvetica,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -1709,7 +1723,7 @@ async function openEntry(prefill, contractual = false) {
     } else if (b.dataset.v) { w.querySelectorAll('[data-via] button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }
   });
   function paintTot() {
-    const d = daysBetween(f('start').value, f('end').value);
+    const d = durationDays(f('start').value, f('end').value);
     if (!contractual) f('dur').value = isFinite(d) ? (d < 0 ? 'Check dates' : d + (d === 1 ? ' day' : ' days')) : '';
     const incoming = new Set(picked.map(e => empKey(e.code || e.name))).size;
     w.querySelector('[data-tot]').textContent = incoming + ' incoming';
@@ -1985,7 +1999,7 @@ function sideHtml() {
       <div><small>From site</small><b>${esc([x.fromSite && x.fromSite.code, x.fromSite && x.fromSite.name].filter(Boolean).join(' · ') || '—')}</b></div>
       <div><small>To site</small><b>${esc([x.toSite && x.toSite.code, x.toSite && x.toSite.name].filter(Boolean).join(' · ') || '—')}</b></div>
       <div><small>Start · completion</small><b>${esc(day(x.startDay))} · ${esc(day(x.endDay))}</b></div>
-      <div><small>Duration</small><b>${esc(x.days)} days</b></div>
+      <div><small>Duration</small><b>${esc(durDays(x))}</b></div>
       <div><small>Requested by</small><b>${esc(x.requestedBy || '—')}${x.requestedTitle ? ' · ' + esc(x.requestedTitle) : ''}</b></div>
       <div><small>Made by · on</small><b>${esc(x.createdBy || '—')} · ${esc(day(x.createdAt))}</b></div>
     </div>
@@ -2809,7 +2823,7 @@ function boot() {
 
 window.ibaHr = { VERSION, CFG, STEPS, ready, loadAll, changeDates, schedCls, syncMe, republishEmployeeSchedule, empKey, employeeCode, wageGroups, canEmp, canEditEmployees, canSaveEmployee,
   _x: { hdb, splitCsv, openWin, closeWin, toast, esc, myName, sites, day, norm: (v) => norm(v), dropEmployees: () => { empCache = null; try { localStorage.removeItem(EMP_STORE); } catch (_) {} } }, canEnter, canUseHrForm, canList, canSchedule, isHrStaff, isApproverPosition, loadQueue, loadMine, create, canWaiveMd, sign, reject, closeRejected, remove,
-  canDeploymentReport, deploymentRows, openDeploymentReport, openEntry, openExtension, openContractual, openList, openSchedule, closePreview, printForm, formHtml, refreshCount, statusLine, stepOf, scheduledDeployment, awaitingRelease, day, daysBetween,
+  canDeploymentReport, deploymentRows, openDeploymentReport, openEntry, openExtension, openContractual, openList, openSchedule, closePreview, printForm, formHtml, refreshCount, statusLine, stepOf, scheduledDeployment, awaitingRelease, day, daysBetween, durationDays, durDays,
   remindSigner, canRemindSigner, signerOf, returnHrDates, takeGoHr, peekGoHr, count: () => counts.wait + counts.hr, counts: () => ({ wait: counts.wait, hr: counts.hr }) };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();
 })();

@@ -1,3 +1,8 @@
+18.0.0 patch 627 - 21-Dec-2026
+1. Manpower (HR): a one-day schedule (start and completion the same day, e.g. 1-Jun to 1-Jun) now shows Duration 1 day instead of 0 on the request form, the printed form, the request details and the phone. Other schedules keep the paper rule (1-Dec to 5-Dec = 4). Old one-day requests saved with 0 also show 1.
+IRIS note: HR manpower transfers
+Files: index.html, js/iba-hr.js, js/iba-phone-next.js, js/iba-iris-brain.js
+
 18.0.0 patch 626 - 21-Dec-2026
 1. DNA (Delivery Note Approval): in My invoice tasks press D on ticked or selected invoices (any status except In Process, With Accounts, Paid). They go to Ana's DNA list, opened from Ana's card in the AI Office. Each row picks COO Approval (default, E.Ali) or For Approval with an approver, and an Urgent tick. One button: Confirm and start; the list is then view-only.
 2. Ana reads DN_*.pdf scans in 12 - Tempory scan\09 - DN by OCR (PO, amount, vendor; never guesses), puts the DN page in front of the invoice PDF in DC Files\INVOICE (original backed up on the PC) and sends the invoice to its chosen status. Unread scans move to 09 - DN\Manual; when Irwin combines by hand, the changed file date routes the invoice.

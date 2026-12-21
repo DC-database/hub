@@ -1205,7 +1205,7 @@ function vHrDetail() {
     <article class="ac"><div class="h"><b>${esc(x.reqNo || 'Manpower request')}</b>${hrTag(x)}</div>
     <h4>Site ${esc(siteTxt(x.toSite) || '—')}</h4><span class="muted">From ${esc(siteTxt(x.fromSite) || '—')} · by ${esc(x.createdBy || 'HR')}</span>
     ${trk}
-    <div class="meta"><div><small>Start</small><b>${esc(day(x.startDay))}</b></div><div><small>Completion</small><b>${esc(day(x.endDay))}</b></div><div><small>Duration</small><b>${esc(x.days != null ? x.days + ' days' : '—')}</b></div></div>
+    <div class="meta"><div><small>Start</small><b>${esc(day(x.startDay))}</b></div><div><small>Completion</small><b>${esc(day(x.endDay))}</b></div><div><small>Duration</small><b>${esc(window.ibaHr && window.ibaHr.durDays ? window.ibaHr.durDays(x) : (x.days != null ? x.days + ' days' : '—'))}</b></div></div>
     ${x.status === 'Rejected' && x.decision ? `<div class="note r">Rejected by ${esc(x.decision.by || '')}${x.decision.note ? ': ' + esc(x.decision.note) : ''}</div>` : ''}
     ${x.comments ? `<div class="note">${esc(x.comments)}</div>` : ''}
     ${mine ? `<div class="btns b2"><button type="button" class="btn rej" data-hrej="${esc(x.key)}">Reject</button><button type="button" class="btn ok" data-hok="${esc(x.key)}">Approve</button></div>` : ''}
