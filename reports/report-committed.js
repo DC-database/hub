@@ -49,7 +49,7 @@
     icon: "CC",
     name: "Committed cost by site",
     desc: "One site: PO total, delivered, committed per activity",
-    keywords: ["committed", "commitment", "committed cost", "total committed", "balance", "delivered", "po vs delivery", "monthly", "cost report"],
+    keywords: ["committed", "commitment", "committed cost", "total committed", "delivered", "po vs delivery", "monthly", "cost report"],
     inputs: [{ key: "site", label: "a site", ask: "Which site? Type the site number, e.g. 177.", hint: "One report is one site. Type e.g. 177.",
       extract: siteFrom },
       { key: "scope", label: "which POs", ask: "Which POs?", hint: "Pick one below, or type e.g. 2026, 2023 to 2026 or complete 2026.", extract: scopeFrom,

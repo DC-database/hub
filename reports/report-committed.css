@@ -19,3 +19,7 @@ table.cc-t{width:100%;border-collapse:collapse}
 .cc-chk-h{margin:18px 0 2px;font-size:14px;color:#8a4b00}
 .cc-chk th,.cc-chk td{font-size:12px}
 .cc-chk th:nth-child(-n+2){text-align:left}
+.pb-t th,.pb-t td{font-size:11px}
+.pb-t th:nth-child(-n+6){text-align:left}
+.pb-t tr.pb-shut td{color:#8a4b00}
+.pb-t td:nth-child(3),.pb-t td:nth-child(2){white-space:nowrap}

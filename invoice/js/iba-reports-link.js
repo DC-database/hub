@@ -13,7 +13,7 @@
     /\b(?:commands?|print readiness)\b/i,
     /\bunder review\b|\bupload\b/i,
   ];
-  const WANT = /\b(?:reports?|rpt|reprt|repot|rerpot|reort|raport|csv)\b|\bpurchase\s+orders?\b|\bmaterials?\s+(?:list|csv)\b/i;
+  const WANT = /\b(?:reports?|rpt|reprt|repot|rerpot|reort|raport|csv)\b|\bpurchase\s+orders?\b|\bmaterials?\s+(?:list|csv)\b|\bpo\s+balances?\b/i;
   /* p629-631: Page access > Main system > Reports bot, one tick per report: reports-po, reports-committed,
      reports-material. Super Admin has all. */
   function can(id) {
@@ -25,7 +25,7 @@
       return id === "reports-po" && pa.can("reports-bot") === true; // p629 tick (one for all Epicor reports) = Purchase Order
     } catch (_) { return false; }
   }
-  const REPORT_IDS = ["reports-po", "reports-committed", "reports-material"]; // p631: one Page access tick per report
+  const REPORT_IDS = ["reports-po", "reports-committed", "reports-balance", "reports-material"]; // p631: one Page access tick per report
   function allowed() { return REPORT_IDS.some(can); }
 
   /* p630: Material list CSV for one family (or all), same columns as the Super Admin Download Titles file
