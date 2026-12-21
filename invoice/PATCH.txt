@@ -1,3 +1,11 @@
+18.0.0 patch 647 - 21-Dec-2026
+1. Reports bot: "PO balance list" is now "Committed POs by activity" (tile PA). Buttons all the way: pick the tile, type the site, pick the activity (Preliminaries, Earthworks, Structure, MEP, Finishing or All activities), pick Which POs (same as Committed cost). Lists the POs behind that committed amount; the total matches the Committed figure.
+2. Committed cost report: click an activity row (e.g. Preliminaries ›) to open its POs with the same site and PO choice.
+3. Page access tick renamed "Committed POs by activity / PO balance list" (same tick as before).
+(Code went up in commit 9b75424, labelled 644 by mistake; 644 is the HR print patch.)
+IRIS note: Reports bot
+Files: index.html, js/iba-page-access.js, js/iba-iris-brain.js, ../reports/ (reports.js, report-committed.js/.css, report-balance.js, index.html)
+
 18.0.0 patch 646 - 21-Dec-2026
 1. Manpower (HR): "Proceed to schedule" works again. It failed with "This request must be ready, and only the designated HR account can release it" because the save gave up on Firebase's first empty try. The same fix covers Print for MD and Change dates.
 2. Proceed to schedule can now be pressed by both HR accounts: Mufahim Asraf and Mohammed Tousif.

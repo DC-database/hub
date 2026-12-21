@@ -481,5 +481,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 
-  window.ibaPageAccess = { VERSION: '18.0.0-p644', PATH: PATH, APPS: APPS, can: can, app: appOn, data: data, mobile: mobile, shellOk: shellOk, ready: function () { return loaded; }, whenReady: whenReady, open: open, apply: apply, firstOpen: firstOpen, rules: function () { return rules; } };
+  window.ibaPageAccess = { VERSION: '18.0.0-p647', PATH: PATH, APPS: APPS, can: can, app: appOn, data: data, mobile: mobile, shellOk: shellOk, ready: function () { return loaded; }, whenReady: whenReady, open: open, apply: apply, firstOpen: firstOpen, rules: function () { return rules; } };
 })();
