@@ -1,3 +1,8 @@
+18.0.0 patch 645 - 21-Dec-2026
+1. Direct Approval: COO (and every approver) got "permission denied" on Approve. The Firebase rule from patch 624 refused any PDF name with x, 2, f, 5 or c (e.g. 4471-INV-2291.pdf), and Approve saves the whole entry again. Rule fixed (Irwin pastes it in direct-4a27e > Rules); delete still needs a Direct admin.
+IRIS note: Direct Approval
+Files: index.html, tools/direct-database.rules.json, js/iba-iris-brain.js
+
 18.0.0 patch 644 - 21-Dec-2026
 1. Manpower (HR) printed form: under the Managing Director and COO signature boxes only the title shows; the names (Mr. Hamad, Engr. Ali) are hidden. The "Signature not required" note says just "COO".
 IRIS note: HR manpower transfers

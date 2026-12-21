@@ -15,7 +15,7 @@
         ".validate": "newData.hasChildren(['po','amount','pdfName','attention','status','enteredBy','enteredAt'])",
         "po": { ".validate": "newData.isString() && newData.val().matches(/^[0-9A-Za-z_.-]{2,30}$/)" },
         "amount": { ".validate": "newData.isNumber() && newData.val() > 0" },
-        "pdfName": { ".validate": "newData.isString() && newData.val().length <= 200 && newData.val().matches(/^[^\\x2f\\x5c]+\\.pdf$/i)" },
+        "pdfName": { ".validate": "newData.isString() && newData.val().length <= 200 && !newData.val().contains('/') && !newData.val().contains('\\\\') && newData.val().matches(/^.+\\.pdf$/i)" },
         "status": { ".validate": "newData.isString() && newData.val().matches(/^(For Approval|Approved|Rejected|Done)$/)" },
         "esn": { ".validate": "!data.exists() || data.val() === newData.val()" },
         "$other": { ".validate": true }
