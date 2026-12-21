@@ -1988,10 +1988,10 @@ function sideHtml() {
   const mdPaper = hr && st?.k === 'md' && x.requireScheduleRelease;
   const canRelease = awaitingRelease(x) && canScheduleRelease(x);
   const nextAction = mdPaper ? `<div class="iba-hr-next"><b>${x.mdPrintOpenedAt ? 'Next step · Confirm the Managing Director signed' : 'Next step · Print for the Managing Director'}</b>
-    <p>${x.mdPrintOpenedAt ? 'When the signed paper is back, confirm it here. Then the request goes to Proceed to schedule.' : 'Print the form and send it to the Managing Director to sign on paper.'}</p>
+    <p>${x.mdPrintOpenedAt ? 'When the signed paper is back, confirm it here. Then the request goes to Ready for deployment.' : 'Print the form and send it to the Managing Director to sign on paper.'}</p>
     ${x.mdPrintOpenedAt ? `<button type="button" class="iba-hr-btn ok" data-paper="${esc(x.key)}">MD signed on paper</button>` : `<button type="button" class="iba-hr-btn ok" data-md-print="${esc(x.key)}">Print for MD</button>`}</div>`
     : awaitingRelease(x) ? `<div class="iba-hr-next"><b>Next step · Confirm deployment</b><p>${canRelease ? 'Confirm the approved dates to release this deployment to the schedule.' : 'Waiting for HR (Mufahim Asraf or Mohammed Tousif) to confirm the deployment.'}</p>
-      ${canRelease ? `<button type="button" class="iba-hr-btn ok" data-release-schedule="${esc(x.key)}">Proceed to schedule</button>` : ''}</div>`
+      ${canRelease ? `<button type="button" class="iba-hr-btn ok" data-release-schedule="${esc(x.key)}">Ready for deployment</button>` : ''}</div>`
     : x.returnedForDates ? `<div class="iba-hr-next"><b>Returned for changes</b><p>${esc(x.returnedForDates.reason)}</p>
       ${hr ? `<button type="button" class="iba-hr-btn ok" data-resubmit-dates="${esc(x.key)}">Update dates and resubmit</button>` : ''}</div>` : lifecycleHtml(x);
   const canPreviewTest = isSuper() && x.test && !x.cancelled && x.status !== 'Rejected' && norm(x.createdBy) === norm(myName());
@@ -2384,7 +2384,7 @@ async function onListClick(ev) {
       printForm(x);
       await markMdPrint(x.key);
     } else if (d.releaseSchedule) {
-      if (!confirm('Proceed to schedule ' + x.reqNo + '?')) return;
+      if (!confirm('Ready for deployment: ' + x.reqNo + '?')) return;
       const released = await releaseHrSchedule(x.key);
       ui.filter = completedRequest(released) ? 'history' : requestStage(released);
       if (ui.filter === 'history') ui.history = [released];
