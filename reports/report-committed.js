@@ -18,6 +18,28 @@
     return m ? m[1] : "";
   }
 
+  const THIS_YEAR = new Date().getFullYear();
+  /* p634 (Irwin): which POs. "y:2026" = POs made in 2026 only; "c:2026" = complete: 2026 POs + older POs still open
+     (Outstanding left in Ecost); "all" = every year. */
+  function scopeFrom(text) {
+    const t = String(text || "");
+    if (/\ball years\b|\bevery(?:thing| year)\b|\bfrom the beginning\b/i.test(t)) return "all";
+    const ym = t.match(/\b(20\d\d)\b/); const y = ym ? ym[1] : "";
+    if (/\b(complete|active|open|older|still|previous)\b/i.test(t)) return "c:" + (y || THIS_YEAR);
+    return y ? "y:" + y : "";
+  }
+  function yearOf(d) {
+    const s = String(d || "").trim(); let m;
+    if ((m = s.match(/(\d{4})\s*$/))) return +m[1];
+    if ((m = s.match(/[-/](\d{2})\s*$/))) return 2000 + +m[1];
+    return 0;
+  }
+  function scopeText(sc) {
+    if (sc === "all") return "All POs (all years)";
+    const [k, y] = sc.split(":");
+    return k === "c" ? "POs made in " + y + " + older POs still open" : "POs made in " + y + " only";
+  }
+
   IbaReports.add({
     id: "committed",
     need: "reports-committed",
@@ -26,7 +48,9 @@
     desc: "One site: PO total, delivered, committed per activity",
     keywords: ["committed", "commitment", "committed cost", "total committed", "balance", "delivered", "po vs delivery", "monthly", "cost report"],
     inputs: [{ key: "site", label: "a site", ask: "Which site? Type the site number, e.g. 177.", hint: "One report is one site. Type e.g. 177.",
-      extract: siteFrom }],
+      extract: siteFrom },
+      { key: "scope", label: "which POs", ask: "Which POs?", hint: "Pick one below, or type e.g. 2026 or complete 2026.", extract: scopeFrom,
+        choices: [{ label: "POs made in " + THIS_YEAR, value: "y:" + THIS_YEAR }, { label: THIS_YEAR + " + older POs still open", value: "c:" + THIS_YEAR }, { label: "All years", value: "all" }] }],
 
     async build(x, args) {
       const [ec, pv, siteT] = await Promise.all(["Ecost", "POVALUE2", "Site"].map(x.load));
@@ -36,9 +60,25 @@
       const S = {}; // site -> { acts: {name: [po, del]}, other: [po, count] }
       const site = (k) => (S[k] = S[k] || { acts: {}, other: [0, 0] });
       const seen = new Set();
+      const sc = String(args.scope || "all"), Y = +(sc.split(":")[1] || 0), kind = sc.split(":")[0];
+      // pass 1: each PO of this site -> its year (Order Date) and what is still open (Outstanding)
+      // p634 (Irwin): the PO date comes from POVALUE2 (the correct PO date); Ecost's Order Date only when the PO is not there
+      const PVY = {}; if (pv) pv.rows.forEach((r) => { const y = yearOf(pv.get(r, "Order Date")); if (y) PVY[pv.get(r, "PO")] = y; });
+      const POY = {}, POO = {};
+      ec.rows.forEach((r) => {
+        if (ec.get(r, "Project #").toUpperCase() !== want) return;
+        const po = ec.get(r, "PO #");
+        if (!POY[po]) POY[po] = PVY[po] || yearOf(ec.get(r, "Order Date"));
+        POO[po] = (POO[po] || 0) + x.num(ec.get(r, "Outstanding"));
+      });
+      const older = { n: 0, amt: 0, del: 0 };
+      const takePo = (po, yr, open) => kind === "all" || (yr === Y) || (kind === "c" && yr && yr < Y && open > 0.01);
+      const OK = {}; Object.keys(POY).forEach((po) => { OK[po] = takePo(po, POY[po], POO[po]); if (OK[po] && kind === "c" && POY[po] < Y) older.n++; });
       ec.rows.forEach((r) => {
         const s = ec.get(r, "Project #").toUpperCase(); if (want !== "all" && s !== want) return;
-        seen.add(ec.get(r, "PO #"));
+        const po = ec.get(r, "PO #"); seen.add(po);
+        if (!OK[po]) return;
+        if (kind === "c" && POY[po] < Y) { older.amt += x.num(ec.get(r, "Line Amount")); older.del += x.num(ec.get(r, "Delivered Amount")); }
         let a = ec.get(r, "Activity Name") || "No activity";
         const hit = ACTS.find((n) => n.toLowerCase() === a.toLowerCase()); if (hit) a = hit;
         const o = site(s).acts; o[a] = o[a] || [0, 0];
@@ -48,10 +88,11 @@
         const po = pv.get(r, "PO"); if (seen.has(po)) return;
         const s = pv.get(r, "Project ID").toUpperCase(); if (want !== "all" && s !== want) return;
         const amt = x.num(pv.get(r, "Amount")); if (!amt) return;
+        if (kind !== "all" && yearOf(pv.get(r, "Order Date")) !== Y) return; // no Ecost lines = no Outstanding: only the year's own POs
         const o = site(s).other; o[0] += amt; o[1]++;
       });
       const keys = Object.keys(S).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-      if (!keys.length) return { error: want === "all" ? "No PO lines in Ecost.csv." : "Site " + want + " has no POs in Ecost.csv or POVALUE2.csv." };
+      if (!keys.length) return { error: "Site " + want + " has no " + scopeText(sc).replace(/^POs/, "POs") + " in Ecost.csv or POVALUE2.csv." };
 
       const sName = (k) => { const r = siteT && siteT.find("Warehouse", k); return r ? siteT.get(r, "Description") : ""; };
       const m = x.money, pct = (d, p) => p ? Math.round(d / p * 100) + "%" : "";
@@ -70,6 +111,10 @@
         });
         body += "<tr class=\"cc-tot\"><td>Total site " + x.esc(k) + "</td><td class=\"r\">" + m(T[0]) + "</td><td class=\"r\">" + m(T[1]) + "</td><td class=\"r\">" + m(T[0] - T[1]) + "</td><td class=\"r\">" + pct(T[1], T[0]) + "</td></tr>";
         csv.push([k, sName(k), "Total", T[0].toFixed(2), T[1].toFixed(2), (T[0] - T[1]).toFixed(2), pct(T[1], T[0])]);
+        if (older.n) {
+          body += "<tr class=\"cc-oth\"><td>of which older POs still open (" + older.n + ")</td><td class=\"r\">" + m(older.amt) + "</td><td class=\"r\">" + m(older.del) + "</td><td class=\"r\">" + m(older.amt - older.del) + "</td><td class=\"r\">" + pct(older.del, older.amt) + "</td></tr>";
+          csv.push([k, sName(k), "of which older POs still open (" + older.n + ")", older.amt.toFixed(2), older.del.toFixed(2), (older.amt - older.del).toFixed(2), pct(older.del, older.amt)]);
+        }
         if (s.other[0]) {
           body += "<tr class=\"cc-oth\"><td>POs not in Ecost (" + s.other[1] + "), not counted</td><td class=\"r\">" + m(s.other[0]) + "</td><td class=\"r\">-</td><td class=\"r\">-</td><td></td></tr>";
           csv.push([k, sName(k), "POs not in Ecost (not counted)", s.other[0].toFixed(2), "", "", ""]);
@@ -82,11 +127,11 @@
         csv.push(["All", "", "Grand total", G[0].toFixed(2), G[1].toFixed(2), (G[0] - G[1]).toFixed(2), pct(G[1], G[0])]);
       }
       const asOf = ec.modified ? ec.modified.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "";
-      const title = "Committed cost" + (want === "all" ? " - all sites" : " - site " + want);
+      const title = "Committed cost - site " + want + (kind === "all" ? "" : " - " + (kind === "c" ? "complete " : "") + Y);
       const html = "<div class=\"cc-page\"><div class=\"cc-head\"><img src=\"../logo%20(1).png\" alt=\"IBA\"><div><h2>Committed Cost Report</h2>" +
-        "<div class=\"cc-sub\">" + (want === "all" ? "All sites" : "Site " + x.esc(want) + (sName(want) ? " · " + x.esc(sName(want)) : "")) + " · Epicor data as of " + x.esc(asOf) + " · QAR</div></div></div>" +
+        "<div class=\"cc-sub\">" + (want === "all" ? "All sites" : "Site " + x.esc(want) + (sName(want) ? " · " + x.esc(sName(want)) : "")) + " · " + x.esc(scopeText(sc)) + " · Epicor data as of " + x.esc(asOf) + " · QAR</div></div></div>" +
         "<table class=\"cc-t\"><thead><tr><th>Activity</th><th>PO amount</th><th>Delivered</th><th>Committed (balance)</th><th>% delivered</th></tr></thead><tbody>" + body + "</tbody></table>" +
-        "<p class=\"cc-note\">PO amount and Delivered from Ecost (PO lines by Activity Name). Committed = PO amount - Delivered. POs with no Ecost lines are listed but not counted.</p></div>";
+        "<p class=\"cc-note\">PO amount and Delivered from Ecost (PO lines by Activity Name). Committed = PO amount - Delivered. Year = PO date in POVALUE2; still open = Outstanding left in Ecost. POs with no Ecost lines are listed but not counted.</p></div>";
       const q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
       return { title, html, csv: { name: title.replace(/[\\/:*?"<>|]/g, " ") + ".csv", text: "\ufeff" + csv.map((r) => r.map(q).join(",")).join("\r\n") },
         note: title + " ready: PO QAR " + m(G[0]) + ", delivered " + m(G[1]) + ", committed " + m(G[0] - G[1]) + "." };

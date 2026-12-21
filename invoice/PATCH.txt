@@ -1,3 +1,9 @@
+18.0.0 patch 634 - 21-Dec-2026
+1. Committed cost report asks "Which POs?": POs made in 2026 only, 2026 + older POs still open (complete report; older POs with Outstanding left are added and shown on their own "of which" line), or All years. Typing works too: "committed cost site 177 2026", "site 177 complete 2026".
+2. The PO year comes from the PO date in POVALUE2 (Irwin: the correct PO date); Ecost's date only when the PO is not in POVALUE2.
+IRIS note: Reports bot
+Files: index.html, js/iba-iris-brain.js, ../reports/ (report-committed.js, index.html)
+
 18.0.0 patch 633 - 21-Dec-2026
 1. Reports bot new look: a small glass window like the office panels (dark glass, teal), report tiles, CSV folder chip and close button at the top. It grows to a big window while a report is shown.
 2. AI Office command bar: plain "report" opens the Reports bot (it opened the Report tab of My invoice tasks). "report tab" / "my reports" still open that tab. The top-right Reports panel has a Reports bot row.
