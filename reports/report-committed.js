@@ -21,6 +21,7 @@
   IbaReports.add({
     id: "committed",
     need: "reports-committed",
+    icon: "CC",
     name: "Committed cost by site",
     desc: "One site: PO total, delivered, committed per activity",
     keywords: ["committed", "commitment", "committed cost", "total committed", "balance", "delivered", "po vs delivery", "monthly", "cost report"],

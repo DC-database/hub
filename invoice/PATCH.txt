@@ -1,3 +1,10 @@
+18.0.0 patch 633 - 21-Dec-2026
+1. Reports bot new look: a small glass window like the office panels (dark glass, teal), report tiles, CSV folder chip and close button at the top. It grows to a big window while a report is shown.
+2. AI Office command bar: plain "report" opens the Reports bot (it opened the Report tab of My invoice tasks). "report tab" / "my reports" still open that tab. The top-right Reports panel has a Reports bot row.
+3. Fix: the bot no longer asks the same question twice after the CSV folder is chosen.
+IRIS note: Reports bot
+Files: index.html, js/iba-office.js, js/iba-office-hud.js, js/iba-office-boot.js, js/iba-reports-link.js, js/iba-iris-brain.js, ../reports/ (index.html, reports.js, report-*.js)
+
 18.0.0 patch 632 - 21-Dec-2026
 1. Reports bot, Committed cost by site: one report = one site (Irwin). The All sites option is removed; the bot asks for the site number.
 IRIS note: Reports bot

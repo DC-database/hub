@@ -10,6 +10,7 @@
   let dirHandle = null;      // FileSystemDirectoryHandle
   let pickedFiles = null;    // Map lower name -> File (fallback when folder pick is not supported)
   let pending = null;        // { report, args, needIdx }
+  let waitFolder = false;    // the bot asked for the CSV folder
 
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -74,7 +75,8 @@
       r.onsuccess = () => res(r.result); r.onerror = () => res(null);
     });
   }
-  function setSrc(text) { $("src").textContent = text; }
+  /* the folder chip in the header: "CSV folder: CSV" once known */
+  function setSrc(text) { const b = $("pickDir"); b.textContent = text; b.classList.add("ok"); }
 
   async function restoreDir() {
     if (!window.showDirectoryPicker) return;
@@ -82,7 +84,7 @@
     if (!h) return;
     dirHandle = h;
     const p = await h.queryPermission({ mode: "read" });
-    setSrc("CSV folder: " + h.name + (p === "granted" ? "" : " (click a report to allow)"));
+    setSrc("CSV folder: " + h.name);
   }
   /* true = files readable; "ask" = folder known but the browser needs a click to allow it again */
   async function ensureAccess() {
@@ -103,7 +105,7 @@
       for (const k in cache) delete cache[k];
       setSrc("CSV folder: " + dirHandle.name);
       say("Folder set: " + dirHandle.name + ". Ask me for a report.");
-      if (pending) next();
+      if (pending && waitFolder) { waitFolder = false; next(); }
     } catch (e) { /* cancelled */ }
   }
   async function fileFor(base) {
@@ -151,13 +153,15 @@
   }
   function showPicks(intro) {
     const d = say(intro);
-    const box = document.createElement("div"); box.className = "picks";
+    d.classList.add("wide");
+    const box = document.createElement("div"); box.className = "tiles";
     const L = list();
     if (!L.length) { d.textContent = "No reports are on for your account."; return; }
     L.forEach((r) => {
       const b = document.createElement("button");
-      b.type = "button"; b.className = "pick";
-      b.innerHTML = esc(r.name) + (r.desc ? "<small>" + esc(r.desc) + "</small>" : "");
+      b.type = "button"; b.className = "tile";
+      const ic = r.icon || r.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+      b.innerHTML = "<i>" + esc(ic) + "</i><span><b>" + esc(r.name) + "</b>" + (r.desc ? "<small>" + esc(r.desc) + "</small>" : "") + "</span>";
       b.addEventListener("click", () => { bubble("me", esc(r.name)); begin(r, {}); });
       box.appendChild(b);
     });
@@ -238,6 +242,7 @@
     }
     if (!acc) {
       pending = p;
+      waitFolder = true;
       say("First choose your CSV folder (OneDrive - IBA > DC Files > CSV) with the button at the top. I'll remember it.");
       return;
     }
@@ -271,8 +276,9 @@
     $("vtitle").textContent = title; $("vbody").innerHTML = html;
     viewCsv = csv || null; $("vcsv").hidden = !viewCsv;
     document.title = title; $("viewer").classList.add("on");
+    try { const h = host(); if (h && h.size) h.size(true); } catch (e) {}
   }
-  function closeViewer() { $("viewer").classList.remove("on"); document.title = "IBA Reports"; $("q").focus(); }
+  function closeViewer() { try { const h = host(); if (h && h.size) h.size(false); } catch (e) {} $("viewer").classList.remove("on"); document.title = "IBA Reports"; $("q").focus(); }
 
   /* ---------- formats ---------- */
   function num(v) { const n = parseFloat(String(v == null ? "" : v).replace(/[^0-9.\-]/g, "")); return isNaN(n) ? 0 : n; }
@@ -294,17 +300,21 @@
       pickedFiles = new Map(); for (const f of e.target.files) pickedFiles.set(f.name.toLowerCase(), f);
       for (const k in cache) delete cache[k];
       setSrc(pickedFiles.size + " CSV files picked");
-      if (pending) next();
+      if (pending && waitFolder) { waitFolder = false; next(); }
     });
     $("vclose").addEventListener("click", closeViewer);
     $("vprint").addEventListener("click", () => window.print());
     $("vcsv").addEventListener("click", () => { if (viewCsv) download(viewCsv.name, viewCsv.text); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("viewer").classList.contains("on")) closeViewer(); });
     const qs = new URLSearchParams(location.search);
-    if (qs.get("embed")) document.body.classList.add("embed");
-    { if (!list().some((r) => !r.inApp)) { $("pickDir").hidden = true; $("src").hidden = true; } } // only file-free reports for this person
+    if (qs.get("embed")) {
+      document.body.classList.add("embed");
+      $("xClose").hidden = false;
+      $("xClose").addEventListener("click", () => { try { window.ibaReportsClose && window.ibaReportsClose(); } catch (e) {} });
+    }
+    { if (!list().some((r) => !r.inApp)) $("pickDir").hidden = true; } // only file-free reports for this person
     restoreDir().then(() => { const q = qs.get("q"); if (q) onText(q); });
-    say("Hi, I'm the reports bot. Ask me for a report in your own words, e.g. \"can you make me a report\"" + (list().some((r) => r.id === "po") ? " or \"purchase order 67867\"" : "") + (list().some((r) => r.id === "material") ? " or \"material list for civil\"" : "") + ".");
+    if (!qs.get("q")) showPicks("Which report do you need?");
     $("q").focus();
   }
 

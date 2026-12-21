@@ -13,6 +13,7 @@
   IbaReports.add({
     id: "po",
     need: "reports-po",
+    icon: "PO",
     name: "Purchase Order",
     desc: "PO print like Epicor, by PO number",
     keywords: ["purchase order", "purchase orders", "po", "lpo", "p.o", "p.o."],

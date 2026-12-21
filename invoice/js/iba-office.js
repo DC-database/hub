@@ -3008,6 +3008,7 @@ function officeCommandEntries() {
 }
 const invoiceTaskCommand = /^(?:(?:open|show(?: me)?) )?(?:my )?invoice tasks[.!?]*$/i;
 function invoiceReceiptCommand(text) {
+  if (/^reports?[.!?]*$/i.test(text) && window.ibaReportsBot?.allowed?.()) return ''; // p633 (Irwin): plain "report" = Reports bot; "report tab" / "my reports" still open the Report tab
   if (/^(?:(?:open|show) )?(?:my )?reports?(?: (?:received|receipts|tab|list))?[.!?]*$/i.test(text)) return 'report'; // p308
   if (/^(?:(?:open|show) )?(?:my )?approved(?: (?:invoices?|tab|list))?[.!?]*$/i.test(text)) return 'approved'; // p310
   if (/^(?:(?:open|show) )?srv done(?: receipts)?[.!?]*$/i.test(text)) return 'srv done';

@@ -8,6 +8,7 @@
     id: "material",
     need: "reports-material",
     inApp: true,
+    icon: "ML",
     name: "Material list (CSV)",
     desc: "Material Stock by group: Civil, Architectural ...",
     keywords: ["material", "materials", "material list", "material stock", "stock list", "civil", "architectural", "archi",

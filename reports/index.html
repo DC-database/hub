@@ -5,37 +5,50 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IBA Reports</title>
 <style>
-:root{--bg:#0f1c2b;--panel:#16283b;--line:#25415c;--teal:#3FB8C8;--orange:#F7A531;--txt:#e7eef5;--mut:#93a9bd}
+:root{--glass:rgba(12,21,29,.94);--line:rgba(120,202,207,.34);--teal:#3FB8C8;--orange:#F7A531;--txt:#eef2fa;--mut:#9fb3c8}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;font-family:"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--txt)}
-#app{display:flex;flex-direction:column;height:100%;max-width:980px;margin:auto}
-header{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
-header h1{font-size:18px;margin:0;flex:1}
-header h1 span{color:var(--teal)}
-#src{font-size:12px;color:var(--mut)}
-button{font:inherit;cursor:pointer}
-.btn{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:7px 14px}
-.btn:hover{border-color:var(--teal)}
-.btn.main{background:var(--teal);color:#06202a;border-color:var(--teal);font-weight:600}
-#chat{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px}
-.msg{max-width:80%;padding:10px 14px;border-radius:12px;line-height:1.45;white-space:pre-wrap}
-.bot{background:var(--panel);border:1px solid var(--line);align-self:flex-start}
-.me{background:#1f4f63;align-self:flex-end}
-.picks{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.pick{background:#0f1c2b;color:var(--txt);border:1px solid var(--teal);border-radius:20px;padding:6px 14px}
-.pick:hover{background:var(--teal);color:#06202a}
-.pick small{display:block;color:var(--mut);font-size:11px}
-.pick:hover small{color:#06202a}
-form{display:flex;gap:8px;padding:12px 18px;border-top:1px solid var(--line)}
-#q{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:10px 12px;font:inherit}
+html,body{margin:0;height:100%;font:14px Inter,"Segoe UI",system-ui,sans-serif;color:var(--txt);background:#0b141c}
+body.embed{background:transparent}
+#app{display:flex;flex-direction:column;width:min(640px,100%);height:min(640px,100%);margin:auto;background:var(--glass);border:1px solid var(--line);border-radius:16px;box-shadow:0 6px 18px rgba(0,0,0,.35);overflow:hidden}
+body:not(.embed) #app{margin-top:6vh;height:min(640px,88vh)}
+body.embed #app{width:100%;height:100%}
+header{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.bot-face{width:34px;height:34px;border-radius:50%;background:#22313f;display:grid;place-items:center;flex:none}
+.bot-face svg{width:20px;height:20px}
+header h1{font:800 16px Inter,system-ui,sans-serif;margin:0;flex:1}
+header h1 small{display:block;font:500 11px Inter,system-ui,sans-serif;color:var(--mut);margin-top:1px}
+button{font:inherit;cursor:pointer;color:inherit}
+#pickDir{border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;color:var(--txt)}
+#pickDir:hover{background:rgba(255,255,255,.12)}
+#pickDir.ok{border-color:rgba(63,184,200,.6);color:#7fe3f0}
+#xClose{border:0;background:rgba(255,255,255,.08);border-radius:10px;width:32px;height:32px;font-size:15px}
+#xClose:hover{background:rgba(255,255,255,.16)}
+#chat{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:86%;padding:9px 12px;border-radius:12px;line-height:1.45;white-space:pre-wrap}
+.bot{background:rgba(255,255,255,.06);align-self:flex-start}
+.msg.wide{max-width:100%;width:100%}
+.me{background:rgba(63,184,200,.16);border:1px solid rgba(63,184,200,.45);align-self:flex-end}
+.picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;white-space:normal}
+.pick{border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:999px;padding:6px 13px;font-weight:600}
+.pick:hover{border-color:var(--teal);background:rgba(63,184,200,.18)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin-top:8px;white-space:normal}
+.tile{text-align:left;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.05);border-radius:12px;padding:10px 11px;display:flex;gap:9px;align-items:flex-start}
+.tile:hover{border-color:var(--teal);background:rgba(63,184,200,.12)}
+.tile i{width:28px;height:28px;border-radius:8px;background:#22313f;color:#7fe3f0;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:12px;flex:none}
+.tile b{display:block;font-size:13px}
+.tile small{display:block;color:var(--mut);font-size:11px;margin-top:2px;line-height:1.3}
+form{display:flex;gap:8px;padding:10px 14px 12px;border-top:1px solid var(--line)}
+#q{flex:1;font:500 14px Inter,system-ui,sans-serif;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--txt)}
 #q:focus{outline:none;border-color:var(--teal)}
+.send{border:0;border-radius:10px;background:var(--teal);color:#05201C;font-weight:800;padding:0 16px}
 /* report viewer */
 #viewer{position:fixed;inset:0;background:#3a4450;display:none;flex-direction:column;z-index:10}
 #viewer.on{display:flex}
-#vbar{display:flex;gap:8px;align-items:center;padding:8px 14px;background:var(--bg);border-bottom:1px solid var(--line)}
+#vbar{display:flex;gap:8px;align-items:center;padding:8px 14px;background:#0c151d;border-bottom:1px solid var(--line)}
 #vbar b{flex:1}
-body.embed header{padding-right:48px}
-body.embed #vbar{padding-right:48px}
+.btn{border:1px solid var(--line);background:rgba(255,255,255,.06);border-radius:10px;padding:7px 13px;font-weight:600}
+.btn:hover{border-color:var(--teal)}
+.btn.main{background:var(--teal);border-color:var(--teal);color:#05201C}
 #vbody{flex:1;overflow:auto;padding:20px 0}
 @media print{
   body{background:#fff}
@@ -50,14 +63,15 @@ body.embed #vbar{padding-right:48px}
 <body>
 <div id="app">
   <header>
-    <h1>IBA <span>Reports</span></h1>
-    <span id="src">No CSV folder yet</span>
-    <button class="btn" id="pickDir" type="button">Choose CSV folder</button>
+    <span class="bot-face"><svg viewBox="0 0 24 24" fill="none" stroke="#7fe3f0" stroke-width="2" stroke-linecap="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9.5 16.5h5"/></svg></span>
+    <h1>Reports<small id="src">Pick a report or type what you need</small></h1>
+    <button id="pickDir" type="button" title="The folder with the Epicor CSV files (OneDrive - IBA > DC Files > CSV)">Choose CSV folder</button>
+    <button id="xClose" type="button" title="Close (Esc)" hidden>&#x2715;</button>
   </header>
   <div id="chat"></div>
   <form id="f" autocomplete="off">
-    <input id="q" placeholder="Ask for a report, e.g. make me a report">
-    <button class="btn main" type="submit">Send</button>
+    <input id="q" placeholder="e.g. committed cost for site 177">
+    <button class="send" type="submit">Send</button>
   </form>
 </div>
 <div id="viewer">
@@ -69,7 +83,7 @@ body.embed #vbar{padding-right:48px}
   <div id="vbody"></div>
 </div>
 <input type="file" id="pickFiles" accept=".csv" multiple hidden>
-<script src="reports.js?v=5"></script>
+<script src="reports.js?v=7"></script>
 <script src="report-po.js?v=3"></script>
 <script src="report-committed.js?v=3"></script>
 <script src="report-material.js?v=1"></script>

@@ -397,6 +397,7 @@ function paintTeam() {
 function paintReports() {
   els.panel.innerHTML = panelHead('Reports') +
     '<p>PO and vendor reports (A4: history, totals). Each report reads only the POs asked for.</p>' +
+    (window.ibaReportsBot?.allowed?.() ? '<div class="hud-row"><div><b>Reports bot</b><small>Purchase Order, Committed cost, Material list ...</small></div><button type="button" data-repbot="1">Open</button></div>' : '') + // p633
     '<div class="hud-row"><div><b>PO report</b><small>Every invoice of one PO</small></div><button type="button" data-rep="PO report ">Start</button></div>' +
     '<div class="hud-row"><div><b>Vendor report</b><small>Every PO of one vendor</small></div><button type="button" data-rep="Vendor report ">Start</button></div>' +
     '<p>Department reports come next, one department at a time.</p>';
@@ -1051,6 +1052,7 @@ function mount() {
     els.panel.addEventListener('click', (e) => {
       if (e.target.closest('[data-hud-x]')) { setPanel(''); return; }
       const chat = e.target.closest('[data-chat]'); if (chat) { A()?.chat?.(chat.dataset.chat); chat.closest('section, .hud-panel, aside, div')?.parentElement?.querySelectorAll('.hud-row').forEach((r) => r.classList.toggle('on', r.contains(chat))); return; } // p482: the person you chat with is marked
+      if (e.target.closest('[data-repbot]')) { window.ibaReportsBot?.open?.(''); return; } // p633
       const rep = e.target.closest('[data-rep]'); if (rep) { const i = root()?.querySelector('#iba-off-in'); if (i) { i.value = rep.dataset.rep; i.focus(); } }
     });
     els.panel.addEventListener('input', (e) => { if (e.target.matches('[data-team-q]')) paintTeam(); });
