@@ -26,3 +26,4 @@ table.cc-t{width:100%;border-collapse:collapse}
 .cc-go{cursor:pointer}.cc-go:hover td{background:#eef7f8}.cc-arrow{color:#3FB8C8;font-weight:700}
 .cc-hint{font-size:11px;color:#3a7f88;margin:4px 0 0}
 @media print{.cc-hint,.cc-arrow{display:none}}
+.pb-sub td{font-weight:600;background:#f6f8f9}
