@@ -1,3 +1,8 @@
+18.0.0 patch 640 - 21-Dec-2026
+1. Manpower (HR) printed form shows full names: Managing Director = Mr. Hamad, COO = Engr. Ali (signature boxes, Requested by and the "Signature not required" note). The app itself keeps the short user names.
+IRIS note: HR manpower transfers
+Files: index.html, js/iba-hr.js, js/iba-iris-brain.js
+
 18.0.0 patch 639 - 21-Dec-2026
 1. Committed cost report: closed POs (POVALUE2 Open FALSE) that still show a balance in Ecost are listed at the bottom as "Closed POs with balance - check" (PO, supplier, PO amount, delivered, balance). Their balance stays counted in Committed until checked (Irwin: like a balance sheet). Also in the CSV.
 IRIS note: Reports bot

@@ -895,13 +895,16 @@ async function remove(entry) {
 
 // ---------------------------------------------------------------- print (A4 landscape, the IBA report header)
 function empList(x) { return Object.values(x.employees || {}); }
+// Printed HR forms use full names for signers (Irwin 21-Dec-2026). Key = app user name, lower case.
+const PRINT_NAMES = { 'hamad': 'Mr. Hamad', 'e.ali': 'Engr. Ali', 'e. ali': 'Engr. Ali' };
+function printName(v) { const t = String(v || '').trim(); return PRINT_NAMES[t.toLowerCase()] || t; }
 function signBox(x, s) {
   const g = (x.signs || {})[s.k];
-  const who = String((x.signers || {})[s.k] || '');
+  const who = printName((x.signers || {})[s.k]);
   let inner = '';
   if (g && g.how === 'screen') inner = `<span class="stamp">Approved ${esc(day(g.at))}<br>${esc(g.esn || '')}</span>`;
   else if (g && g.how === 'paper') inner = `<span class="ppr">Signed on paper · ${esc(day(g.at))}</span>`;
-  else if (s.k === 'md' && x.mdWaiver) inner = `<span class="ppr">Signature not required · COO ${esc(x.mdWaiver.by)}</span>`;
+  else if (s.k === 'md' && x.mdWaiver) inner = `<span class="ppr">Signature not required · COO ${esc(printName(x.mdWaiver.by))}</span>`;
   return `<div class="sg"><div class="sp">${inner}</div><div class="ln">${esc(s.label)}${who ? '<small>' + esc(who) + '</small>' : ''}</div></div>`;
 }
 const MANPOWER_FIELDS = [
@@ -947,7 +950,7 @@ td{border:1px solid #9aa5b1;padding:4px 5px;height:19px;vertical-align:middle}td
 <div class="site">${x.extension ? `<span>Original transfer: <b>${esc(x.extension.reqNo)}</b></span>` : `<span>Present Site: <b>${esc(x.fromSite && x.fromSite.code)}</b>${x.fromSite && x.fromSite.name ? " · " + esc(x.fromSite.name) : ""}</span>`}<span>Site Name: <b>${esc(x.toSite && x.toSite.name)}</b></span><span>Site Code: <b>${esc(x.toSite && x.toSite.code)}</b></span></div>
 <table><thead><tr><th style="width:4%">SN</th><th style="width:9%">Employee Code</th><th style="width:20%">Employee Name</th><th style="width:13%">Designation</th><th>Assigned Task</th><th style="width:9%">Transfer Start Date</th><th style="width:9%">Completion Date</th><th style="width:6%">Duration</th></tr></thead><tbody>${body}</tbody></table>
 <div class="tot"><table>${MANPOWER_FIELDS.map(({ key, label }) => `<tr><td>Total Present ${key === "presentManpower" && x.presentCN == null && x.presentIndirect == null ? "Direct" : label} Manpower at site:</td><td><b>${esc(manpowerCount(x[key]))}</b></td></tr>`).join("")}<tr><td>${x.extension ? "Total:" : "Total (including " + n + " incoming):"}</td><td><b>${esc(manpowerTotal(x, x.extension ? 0 : n))}</b></td></tr></table></div>
-<div class="rq">Requested By: <b>${esc(x.requestedBy)}</b>${x.requestedTitle ? '<small>' + esc(x.requestedTitle) + '</small>' : ''}</div>
+<div class="rq">Requested By: <b>${esc(printName(x.requestedBy))}</b>${x.requestedTitle ? '<small>' + esc(x.requestedTitle) + '</small>' : ''}</div>
 <div class="sgs">${STEPS.map((s) => signBox(x, s)).join('')}</div>
 <div class="cm"><b>Comments (if any)</b>${esc(x.comments || '')}${x.decision && x.decision.note ? '<br>Rejected note: ' + esc(x.decision.note) : ''}</div>
 </body></html>`;
