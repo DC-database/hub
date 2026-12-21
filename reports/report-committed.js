@@ -93,8 +93,10 @@
         const po = pv.get(r, "PO"); if (seen.has(po)) return;
         const s = pv.get(r, "Project ID").toUpperCase(); if (want !== "all" && s !== want) return;
         const amt = x.num(pv.get(r, "Amount")); if (!amt) return;
+        // p636 (Irwin): a PO with no Ecost lines counts only when POVALUE2 Open is TRUE; FALSE = closed / cancelled, left out
+        if (!/^(true|yes|1)$/i.test(pv.get(r, "Open"))) return;
         if (kind !== "all" && !inYears(yearOf(pv.get(r, "Order Date")))) return; // no Ecost lines = no Outstanding: only the year's own POs
-        const o = site(s).other; o[0] += amt; o[1]++;
+        const A = site(s).acts, n = "Open POs not in Ecost yet"; A[n] = A[n] || [0, 0]; A[n][0] += amt; // counted, nothing delivered
       });
       const keys = Object.keys(S).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
       if (!keys.length) return { error: "Site " + want + " has no " + scopeText(sc).replace(/^POs/, "POs") + " in Ecost.csv or POVALUE2.csv." };
@@ -120,10 +122,6 @@
           body += "<tr class=\"cc-oth\"><td>of which older POs still open (" + older.n + ")</td><td class=\"r\">" + m(older.amt) + "</td><td class=\"r\">" + m(older.del) + "</td><td class=\"r\">" + m(older.amt - older.del) + "</td><td class=\"r\">" + pct(older.del, older.amt) + "</td></tr>";
           csv.push([k, sName(k), "of which older POs still open (" + older.n + ")", older.amt.toFixed(2), older.del.toFixed(2), (older.amt - older.del).toFixed(2), pct(older.del, older.amt)]);
         }
-        if (s.other[0]) {
-          body += "<tr class=\"cc-oth\"><td>POs not in Ecost (" + s.other[1] + "), not counted</td><td class=\"r\">" + m(s.other[0]) + "</td><td class=\"r\">-</td><td class=\"r\">-</td><td></td></tr>";
-          csv.push([k, sName(k), "POs not in Ecost (not counted)", s.other[0].toFixed(2), "", "", ""]);
-        }
         G[0] += T[0]; G[1] += T[1];
       });
       const one = keys.length === 1;
@@ -136,7 +134,7 @@
       const html = "<div class=\"cc-page\"><div class=\"cc-head\"><img src=\"../logo%20(1).png\" alt=\"IBA\"><div><h2>Committed Cost Report</h2>" +
         "<div class=\"cc-sub\">" + (want === "all" ? "All sites" : "Site " + x.esc(want) + (sName(want) ? " · " + x.esc(sName(want)) : "")) + " · " + x.esc(scopeText(sc)) + " · Epicor data as of " + x.esc(asOf) + " · QAR</div></div></div>" +
         "<table class=\"cc-t\"><thead><tr><th>Activity</th><th>PO amount</th><th>Delivered</th><th>Committed (balance)</th><th>% delivered</th></tr></thead><tbody>" + body + "</tbody></table>" +
-        "<p class=\"cc-note\">PO amount and Delivered from Ecost (PO lines by Activity Name). Committed = PO amount - Delivered. Year = PO date in POVALUE2; still open = Outstanding left in Ecost. POs with no Ecost lines are listed but not counted.</p></div>";
+        "<p class=\"cc-note\">PO amount and Delivered from Ecost (PO lines by Activity Name). Committed = PO amount - Delivered. Year = PO date in POVALUE2; still open = Outstanding left in Ecost. A PO with no Ecost lines counts (nothing delivered) only when POVALUE2 says Open TRUE; others are closed or cancelled.</p></div>";
       const q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
       return { title, html, csv: { name: title.replace(/[\\/:*?"<>|]/g, " ") + ".csv", text: "\ufeff" + csv.map((r) => r.map(q).join(",")).join("\r\n") },
         note: title + " ready: PO QAR " + m(G[0]) + ", delivered " + m(G[1]) + ", committed " + m(G[0] - G[1]) + "." };
