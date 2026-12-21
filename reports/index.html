@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IBA Reports</title>
+<style>
+:root{--bg:#0f1c2b;--panel:#16283b;--line:#25415c;--teal:#3FB8C8;--orange:#F7A531;--txt:#e7eef5;--mut:#93a9bd}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--txt)}
+#app{display:flex;flex-direction:column;height:100%;max-width:980px;margin:auto}
+header{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0;flex:1}
+header h1 span{color:var(--teal)}
+#src{font-size:12px;color:var(--mut)}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:7px 14px}
+.btn:hover{border-color:var(--teal)}
+.btn.main{background:var(--teal);color:#06202a;border-color:var(--teal);font-weight:600}
+#chat{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:80%;padding:10px 14px;border-radius:12px;line-height:1.45;white-space:pre-wrap}
+.bot{background:var(--panel);border:1px solid var(--line);align-self:flex-start}
+.me{background:#1f4f63;align-self:flex-end}
+.picks{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.pick{background:#0f1c2b;color:var(--txt);border:1px solid var(--teal);border-radius:20px;padding:6px 14px}
+.pick:hover{background:var(--teal);color:#06202a}
+.pick small{display:block;color:var(--mut);font-size:11px}
+.pick:hover small{color:#06202a}
+form{display:flex;gap:8px;padding:12px 18px;border-top:1px solid var(--line)}
+#q{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:10px 12px;font:inherit}
+#q:focus{outline:none;border-color:var(--teal)}
+/* report viewer */
+#viewer{position:fixed;inset:0;background:#3a4450;display:none;flex-direction:column;z-index:10}
+#viewer.on{display:flex}
+#vbar{display:flex;gap:8px;align-items:center;padding:8px 14px;background:var(--bg);border-bottom:1px solid var(--line)}
+#vbar b{flex:1}
+#vbody{flex:1;overflow:auto;padding:20px 0}
+@media print{
+  body{background:#fff}
+  #app,#vbar{display:none!important}
+  #viewer{position:static;display:block;background:#fff}
+  #vbody{padding:0;overflow:visible}
+}
+</style>
+<link rel="stylesheet" href="report-po.css?v=1">
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>IBA <span>Reports</span></h1>
+    <span id="src">No CSV folder yet</span>
+    <button class="btn" id="pickDir" type="button">Choose CSV folder</button>
+  </header>
+  <div id="chat"></div>
+  <form id="f" autocomplete="off">
+    <input id="q" placeholder="Ask for a report, e.g. make me a report">
+    <button class="btn main" type="submit">Send</button>
+  </form>
+</div>
+<div id="viewer">
+  <div id="vbar"><b id="vtitle"></b>
+    <button class="btn main" type="button" id="vprint">Print / Save PDF</button>
+    <button class="btn" type="button" id="vclose">Close</button>
+  </div>
+  <div id="vbody"></div>
+</div>
+<input type="file" id="pickFiles" accept=".csv" multiple hidden>
+<script src="reports.js?v=1"></script>
+<script src="report-po.js?v=1"></script>
+<script>IbaReports.start();</script>
+</body>
+</html>

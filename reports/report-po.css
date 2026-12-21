@@ -1,0 +1,32 @@
+/* Purchase Order report (A4) */
+.po-page{width:210mm;min-height:297mm;margin:0 auto 20px;background:#fff;color:#111;padding:12mm 12mm 16mm;font-family:Arial,Helvetica,sans-serif;font-size:11px;position:relative;box-shadow:0 2px 12px rgba(0,0,0,.4)}
+.po-top{display:flex;justify-content:space-between;align-items:flex-start}
+.po-top img{height:46px;display:block}
+.po-co{font-size:9px;margin-top:6px;display:flex;gap:40px;line-height:1.35}
+.po-top h2{font-family:Georgia,"Times New Roman",serif;font-size:30px;margin:0 0 10px;text-align:right;font-weight:bold}
+.po-meta td{padding:3px 6px;font-weight:bold;text-align:right}
+.po-meta td.v{border:1px solid #555;width:100px;text-align:center;font-weight:normal}
+.po-boxes{display:flex;gap:8px;margin:14px 0 8px}
+.po-box{flex:1;border:1px solid #555;border-radius:6px;padding:6px 10px}
+.po-box h3{margin:0 0 4px;font-size:14px}
+.po-box table{border-collapse:collapse}
+.po-box td{padding:2px 4px;vertical-align:top}
+.po-box td:first-child{font-weight:bold;width:96px;white-space:nowrap}
+table.po-items{width:100%;border-collapse:collapse;margin-top:4px}
+.po-items th{background:#bdbdbd;border:1px solid #555;padding:4px;font-size:11px}
+.po-items td{border-left:1px solid #555;border-right:1px solid #555;padding:4px;vertical-align:top}
+.po-items tbody tr:last-child td{border-bottom:1px solid #555}
+.po-items td.contract{border:1px solid #555}
+.po-items .r{text-align:right;white-space:nowrap}.po-items .c{text-align:center}
+.po-items .cm{white-space:pre-wrap}
+.po-items tr{page-break-inside:avoid}
+.po-bottom{display:flex;gap:10px;margin-top:6px;align-items:flex-start}
+.po-terms{flex:1;border:1px solid #555;padding:6px;line-height:1.5;white-space:pre-wrap;min-height:60px}
+.po-tot{width:200px;border-collapse:separate;border-spacing:0 6px}
+.po-tot td{padding:4px;font-weight:bold}
+.po-tot td.v{border:1px solid #555;text-align:right;font-weight:normal;width:90px}
+.po-foot{position:absolute;bottom:7mm;left:12mm;right:12mm;display:flex;justify-content:space-between;font-size:9px}
+@media print{
+  @page{size:A4;margin:0}
+  .po-page{box-shadow:none;margin:0;page-break-after:always}
+}

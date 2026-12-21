@@ -1,0 +1,257 @@
+/* IBA Reports bot - report-only assistant.
+ * Reads Epicor CSV exports from a folder on this PC (picked once, remembered by the browser).
+ * No Firebase, no app data. Each report type is registered with IbaReports.add({...}) in its own file.
+ */
+(function () {
+  "use strict";
+
+  const REPORTS = [];
+  const cache = {};          // file base name (lower) -> table
+  let dirHandle = null;      // FileSystemDirectoryHandle
+  let pickedFiles = null;    // Map lower name -> File (fallback when folder pick is not supported)
+  let pending = null;        // { report, args, needIdx }
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  /* ---------- CSV ---------- */
+  function decode(buf) {
+    try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); }
+    catch (e) { return new TextDecoder("windows-1252").decode(buf); }
+  }
+  function parseCsv(text) {
+    if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+    const rows = []; let row = []; let f = ""; let q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; }
+        else f += c;
+      } else if (c === '"') q = true;
+      else if (c === ",") { row.push(f); f = ""; }
+      else if (c === "\n") { row.push(f); rows.push(row); row = []; f = ""; }
+      else if (c !== "\r") f += c;
+    }
+    if (f !== "" || row.length) { row.push(f); rows.push(row); }
+    return rows;
+  }
+  const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  function makeTable(rows) {
+    const head = (rows[0] || []).map((h) => String(h).trim());
+    const idx = {};
+    head.forEach((h, i) => { const k = norm(h); if (k && !(k in idx)) idx[k] = i; });
+    const data = rows.slice(1).filter((r) => r.some((v) => String(v).trim() !== ""));
+    const t = {
+      head, rows: data,
+      has(...names) { return names.some((n) => norm(n) in idx); },
+      /* value of the first matching column name; '' when none */
+      get(r, ...names) {
+        for (const n of names) { const i = idx[norm(n)]; if (i != null) return String(r[i] == null ? "" : r[i]).trim(); }
+        return "";
+      },
+      /* first column whose name matches the regex */
+      getLike(r, re) { const i = head.findIndex((h) => re.test(h)); return i < 0 ? "" : String(r[i] || "").trim(); },
+      where(name, value) { const i = idx[norm(name)]; const v = String(value).trim(); return i == null ? [] : data.filter((r) => String(r[i]).trim() === v); },
+      find(name, value) { return t.where(name, value)[0] || null; },
+    };
+    return t;
+  }
+
+  /* ---------- data source ---------- */
+  function idb() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open("iba-reports", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("kv");
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+  }
+  async function kv(key, val) {
+    const db = await idb();
+    return new Promise((res) => {
+      const tx = db.transaction("kv", val === undefined ? "readonly" : "readwrite");
+      const st = tx.objectStore("kv");
+      const r = val === undefined ? st.get(key) : st.put(val, key);
+      r.onsuccess = () => res(r.result); r.onerror = () => res(null);
+    });
+  }
+  function setSrc(text) { $("src").textContent = text; }
+
+  async function restoreDir() {
+    if (!window.showDirectoryPicker) return;
+    const h = await kv("dir").catch(() => null);
+    if (!h) return;
+    dirHandle = h;
+    const p = await h.queryPermission({ mode: "read" });
+    setSrc("CSV folder: " + h.name + (p === "granted" ? "" : " (click a report to allow)"));
+  }
+  async function ensureAccess() {
+    if (dirHandle) {
+      let p = await dirHandle.queryPermission({ mode: "read" });
+      if (p !== "granted") p = await dirHandle.requestPermission({ mode: "read" });
+      if (p === "granted") { setSrc("CSV folder: " + dirHandle.name); return true; }
+    }
+    if (pickedFiles) return true;
+    return false;
+  }
+  async function pickDir() {
+    if (!window.showDirectoryPicker) { $("pickFiles").click(); return; }
+    try {
+      dirHandle = await window.showDirectoryPicker({ id: "iba-csv", mode: "read" });
+      await kv("dir", dirHandle);
+      for (const k in cache) delete cache[k];
+      setSrc("CSV folder: " + dirHandle.name);
+      say("Folder set: " + dirHandle.name + ". Ask me for a report.");
+      if (pending) next();
+    } catch (e) { /* cancelled */ }
+  }
+  async function fileFor(base) {
+    const want = base.toLowerCase() + ".csv";
+    if (pickedFiles) return pickedFiles.get(want) || null;
+    if (!dirHandle) return null;
+    for await (const [name, h] of dirHandle.entries()) {
+      if (h.kind === "file" && name.toLowerCase() === want) return h.getFile();
+    }
+    return null;
+  }
+  async function load(base) {
+    const key = base.toLowerCase();
+    const f = await fileFor(base);
+    if (!f) { if (cache[key]) return cache[key].t; return null; }
+    if (cache[key] && cache[key].m === f.lastModified && cache[key].s === f.size) return cache[key].t;
+    const t = makeTable(parseCsv(decode(await f.arrayBuffer())));
+    t.file = f.name; t.modified = new Date(f.lastModified);
+    cache[key] = { m: f.lastModified, s: f.size, t };
+    return t;
+  }
+
+  /* ---------- chat ---------- */
+  function bubble(cls, html) {
+    const d = document.createElement("div");
+    d.className = "msg " + cls; d.innerHTML = html;
+    $("chat").appendChild(d); $("chat").scrollTop = 1e9;
+    return d;
+  }
+  function say(text) { return bubble("bot", esc(text)); }
+  function showPicks(intro) {
+    const d = say(intro);
+    const box = document.createElement("div"); box.className = "picks";
+    REPORTS.forEach((r) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "pick";
+      b.innerHTML = esc(r.name) + (r.desc ? "<small>" + esc(r.desc) + "</small>" : "");
+      b.addEventListener("click", () => { bubble("me", esc(r.name)); begin(r, {}); });
+      box.appendChild(b);
+    });
+    d.appendChild(box);
+  }
+
+  const REPORT_WORDS = /\b(report|reports|rpt|reprt|repot|rerpot|reort|print|printout|form|generate|summary|statement|list)\b/;
+  function matchReport(t) {
+    let best = null, score = 0;
+    REPORTS.forEach((r) => {
+      (r.keywords || []).forEach((k) => {
+        const re = k instanceof RegExp ? k : new RegExp("\\b" + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i");
+        const m = t.match(re);
+        if (m && m[0].length > score) { best = r; score = m[0].length; }
+      });
+    });
+    return best;
+  }
+
+  function onText(raw) {
+    const text = raw.trim(); if (!text) return;
+    bubble("me", esc(text));
+    const t = text.toLowerCase();
+
+    if (pending) {                       // answering a question
+      if (/^(cancel|stop|no|back)$/.test(t)) { pending = null; say("Cancelled."); return; }
+      const need = pending.report.inputs[pending.needIdx];
+      const v = need.extract ? need.extract(text) : text;
+      if (!v) { say("I need " + need.label + ". " + (need.hint || "")); return; }
+      pending.args[need.key] = v; pending.needIdx++;
+      next(); return;
+    }
+
+    const r = matchReport(t);
+    if (r) { begin(r, prefill(r, text)); return; }
+    if (REPORT_WORDS.test(t)) { showPicks("Which report do you want?"); return; }
+    showPicks("I only make reports from the Epicor CSV files. Pick one:");
+  }
+  function prefill(r, text) {
+    const a = {};
+    (r.inputs || []).forEach((n) => { if (n.extract) { const v = n.extract(text); if (v) a[n.key] = v; } });
+    return a;
+  }
+  function begin(report, args) {
+    pending = { report, args: args || {}, needIdx: 0 };
+    next();
+  }
+  async function next() {
+    const p = pending; if (!p) return;
+    while (p.needIdx < (p.report.inputs || []).length && p.args[p.report.inputs[p.needIdx].key]) p.needIdx++;
+    if (p.needIdx < (p.report.inputs || []).length) {
+      const n = p.report.inputs[p.needIdx];
+      say(n.ask || ("Which " + n.label + "?"));
+      $("q").focus(); return;
+    }
+    pending = null;
+    if (!(await ensureAccess())) {
+      pending = p;
+      say("First choose your CSV folder (OneDrive - IBA > DC Files > CSV). I'll remember it.");
+      return;
+    }
+    const wait = say("Making " + p.report.name + "…");
+    try {
+      const out = await p.report.build({ load, esc, money, num, niceDate }, p.args);
+      wait.remove();
+      if (out.error) { say(out.error); return; }
+      openViewer(out.title, out.html);
+      const d = say((out.note || "Done: " + out.title) + " ");
+      const b = document.createElement("button"); b.type = "button"; b.className = "pick"; b.textContent = "Open again";
+      b.addEventListener("click", () => openViewer(out.title, out.html));
+      const box = document.createElement("div"); box.className = "picks"; box.appendChild(b); d.appendChild(box);
+    } catch (e) {
+      wait.remove(); say("Something went wrong: " + (e && e.message || e));
+      console.error(e);
+    }
+  }
+
+  /* ---------- viewer ---------- */
+  function openViewer(title, html) {
+    $("vtitle").textContent = title; $("vbody").innerHTML = html;
+    document.title = title; $("viewer").classList.add("on");
+  }
+  function closeViewer() { $("viewer").classList.remove("on"); document.title = "IBA Reports"; $("q").focus(); }
+
+  /* ---------- formats ---------- */
+  function num(v) { const n = parseFloat(String(v == null ? "" : v).replace(/[^0-9.\-]/g, "")); return isNaN(n) ? 0 : n; }
+  function money(v) { return num(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  /* Epicor dates come as 16-Dec-26 or 08-30-26; show as 16 Dec 2026 */
+  function niceDate(v) {
+    const s = String(v || "").trim(); let m;
+    if ((m = s.match(/^(\d{1,2})-([A-Za-z]{3})-(\d{2,4})$/))) return +m[1] + " " + m[2][0].toUpperCase() + m[2].slice(1).toLowerCase() + " " + (m[3].length === 2 ? "20" + m[3] : m[3]);
+    if ((m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/))) return +m[2] + " " + MON[+m[1] - 1] + " " + (m[3].length === 2 ? "20" + m[3] : m[3]);
+    return s;
+  }
+
+  /* ---------- start ---------- */
+  function start() {
+    $("f").addEventListener("submit", (e) => { e.preventDefault(); const v = $("q").value; $("q").value = ""; onText(v); });
+    $("pickDir").addEventListener("click", pickDir);
+    $("pickFiles").addEventListener("change", (e) => {
+      pickedFiles = new Map(); for (const f of e.target.files) pickedFiles.set(f.name.toLowerCase(), f);
+      for (const k in cache) delete cache[k];
+      setSrc(pickedFiles.size + " CSV files picked");
+      if (pending) next();
+    });
+    $("vclose").addEventListener("click", closeViewer);
+    $("vprint").addEventListener("click", () => window.print());
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("viewer").classList.contains("on")) closeViewer(); });
+    restoreDir();
+    say("Hi, I'm the reports bot. Ask me for a report in your own words, e.g. \"can you make me a report\" or \"purchase order 67867\".");
+    $("q").focus();
+  }
+
+  window.IbaReports = { add: (r) => REPORTS.push(r), start, list: () => REPORTS.slice() };
+})();
