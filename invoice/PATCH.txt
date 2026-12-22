@@ -1,3 +1,8 @@
+18.0.0 patch 661 - 22-Dec-2026
+1. Rina's Under Review list (scan flow on, Irwin): shows only the invoices already scanned (PDF found). The rest fold under "Waiting for scan (N)" with Show them / Hide them. Send unchanged (only scanned rows).
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-office.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 660 - 22-Dec-2026
 1. Scan folders run the invoice pipeline (Irwin): no Start, no Confirm and start, no D, no Space for these steps. Irwin only decides at the start.
    - 03 - INV: scan any time; the bot matches any Under Review invoice (PO on front or last page + invoice no. or amount), renames and moves it to DC Files\INVOICE. Rina's list shows Scanned today / Matched / Need your rename; Send sends the scanned rows (For SRV / Report + attention). A scan with 2 POs inside is held.

@@ -5810,14 +5810,21 @@ function paintTray() {
   paintRinaPaperCount();
   const box = Q('.iba-off-rows'); if (!box || !tray) return;
   if (!tray.rows.length) { box.innerHTML = '<div class="iba-off-empty">Nothing in Under Review. Rina brings the next set from Reception.</div>'; Q('.iba-off-done').disabled = true; return; }
-  box.innerHTML = `<table class="iba-off-tray iba-off-set"><thead><tr><th scope="col" class="iba-off-paper-cell" title="Physical invoice matches this entry">Paper match</th><th>Site</th><th>PO</th><th>Inv no.</th><th>Invoice name</th><th>Vendor</th><th class="n">Amount</th><th>PDF</th><th>Task</th><th>Send to</th><th>Skip</th></tr></thead><tbody>${tray.rows.map((r) => { const pi = poInfo(r.po, r), k = uid(r), c = tray.choice[k];
+  // p661 (Irwin): with the scan flow on, the list shows only the invoices already scanned; the rest fold under one line
+  const sfOn = !!window.ibaScanFlow?.on(), seen = (r) => { const v = tray.pdf[uid(r)]; return v === 'ok' || v === 'off'; };
+  const shown = sfOn && !tray.showWait ? tray.rows.filter(seen) : tray.rows;
+  const waitN = sfOn ? tray.rows.filter((r) => tray.pdf[uid(r)] !== 'ok' && tray.pdf[uid(r)] !== 'off').length : 0;
+  const checking = sfOn ? tray.rows.filter((r) => !tray.pdf[uid(r)]).length : 0;
+  const foldHtml = sfOn && waitN ? `<div class="iba-off-why" style="margin:8px 2px;display:flex;gap:10px;align-items:center"><span>${checking ? `Checking scans… ${tray.rows.length - checking} of ${tray.rows.length}` : `Waiting for scan (${waitN}): not scanned into 03 - INV yet, or the scan needs your rename.`}</span><button type="button" class="iba-off-sm" data-sf-wait>${tray.showWait ? 'Hide them' : 'Show them'}</button></div>` : '';
+  if (!shown.length) { box.innerHTML = `<div class="iba-off-empty">${checking ? 'Checking which invoices are scanned…' : 'No scans matched yet. Scan the paper into 12 - Tempory scan\\03 - INV; each one shows here about a minute later.'}</div>` + foldHtml; const d0 = Q('.iba-off-done'); d0.disabled = true; d0.textContent = 'Send (no scans matched yet)'; const c0 = Q('[data-paper-match-count]'); if (c0) c0.textContent = `0 of ${tray.rows.length} scanned`; return; }
+  box.innerHTML = `<table class="iba-off-tray iba-off-set"><thead><tr><th scope="col" class="iba-off-paper-cell" title="Physical invoice matches this entry">Paper match</th><th>Site</th><th>PO</th><th>Inv no.</th><th>Invoice name</th><th>Vendor</th><th class="n">Amount</th><th>PDF</th><th>Task</th><th>Send to</th><th>Skip</th></tr></thead><tbody>${shown.map((r) => { const pi = poInfo(r.po, r), k = uid(r), c = tray.choice[k];
     const matched = tray.paperMarks.get(k) === rinaPaperFingerprint(r, pi);
     return `<tr data-k="${esc(k)}" class="${c.skip ? 'is-later ' : ''}${matched ? 'is-paper-matched' : ''}"><td class="iba-off-paper-cell"><input type="checkbox" data-f="paper-match" ${matched ? 'checked' : ''} aria-label="Physical invoice matches PO ${esc(r.po)} ${esc(r.invNumber || '')}"></td><td>${esc(pi.site || '')}</td><td><b>${esc(r.po)}</b><br><small>${esc(r.invEntryID || '')}</small></td><td>${r.invNumber ? `<div class="iba-off-invno"><span>${esc(r.invNumber)}</span><button type="button" data-copytext="${esc(r.invNumber)}" title="Copy the invoice no. (for the SRV)">Copy</button></div>` : ''}<button type="button" class="iba-off-sm iba-off-openinv" data-editinv="${esc(k)}" title="Edit the invoice details here, without opening the Invoice System">Edit</button></td>
       <td><div class="iba-off-name"><input type="text" value="${esc(c.name)}" data-f="name" aria-label="Invoice name" ${tray.pdf[k] === 'ok' && window.ibaScanFlow?.on() ? 'readonly title="The scan already has this name"' : ''}><button type="button" data-copy title="Copy the name">Copy</button></div></td>
       <td class="iba-off-tray-vendor">${esc(pi.vendor || '')}</td><td class="n">${esc(money(r.invValue))}</td><td data-pdf>${pdfCell(k)}</td>
       <td><select data-f="task" aria-label="Task"><option ${c.task === 'For SRV' ? 'selected' : ''}>For SRV</option><option ${c.task === 'Report' ? 'selected' : ''}>Report</option></select><small class="iba-off-why">${esc(c.why)}</small></td>
       <td><select data-f="to" aria-label="Send to">${optList(c).map((n) => `<option ${norm(n) === norm(c.to) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${c.toWhy ? `<small class="iba-off-why">${esc(c.toWhy)}</small>` : ''}</td>
-      <td><input type="checkbox" data-f="skip" ${c.skip ? 'checked' : ''} aria-label="Skip this one (keep it on your desk)"></td></tr>`; }).join('')}</tbody></table>`;
+      <td><input type="checkbox" data-f="skip" ${c.skip ? 'checked' : ''} aria-label="Skip this one (keep it on your desk)"></td></tr>`; }).join('')}</tbody></table>` + foldHtml;
   const n = tray.rows.filter((r) => !tray.choice[uid(r)].skip).length;
   const d = Q('.iba-off-done'); d.disabled = false;
   if (window.ibaScanFlow?.on()) { // p660: Send = only the rows whose scan is already in DC Files\INVOICE
@@ -5851,6 +5858,7 @@ Q('.iba-off-pop').addEventListener('click', (e) => {
   const cp = e.target.closest('[data-copy]'); if (cp) { const i = cp.parentElement.querySelector('input'); try { navigator.clipboard.writeText(i.value); } catch (_) { i.select(); document.execCommand('copy'); } cp.textContent = 'Copied'; setTimeout(() => { cp.textContent = 'Copy'; }, 1200); return; }
   if (e.target.closest('.iba-off-copyall')) { const b = e.target.closest('.iba-off-copyall'); const t = trayTsv(); const ok = () => { b.textContent = `Copied ${t.n} rows`; setTimeout(() => { b.textContent = 'Copy all for Excel'; }, 1800); };
     try { navigator.clipboard.writeText(t.tsv).then(ok, () => { const a = document.createElement('textarea'); a.value = t.tsv; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); ok(); }); } catch (_) {} log(`Copied ${t.n} Under Review rows for Excel.`); return; }
+  if (e.target.closest('[data-sf-wait]')) { if (tray) { tray.showWait = !tray.showWait; paintTray(); } return; } // p661
   if (e.target.closest('.iba-off-setcancel')) { hidePop(); tray = null; return; }
   if (e.target.closest('.iba-off-done')) return window.ibaScanFlow?.on() ? traySend() : traySave();
 });
