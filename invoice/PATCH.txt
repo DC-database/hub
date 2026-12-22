@@ -1,3 +1,7 @@
+18.0.0 patch 666 - 22-Dec-2026
+1. Rina's list with the scan flow (Irwin): rows grouped For SRV first, then Report, each with a count heading. Changing a row's Task moves it to the other group.
+Files: index.html, js/iba-office.js, js/iba-office-boot.js
+
 18.0.0 patch 665 - 22-Dec-2026
 1. Rina's list with the scan flow (Irwin "so tight"): window wider (up to 1500 px), Paper match column hidden (the scan already matched it), wider Task and Send to pickers, full invoice name, rows less cramped.
 Files: index.html, js/iba-office.js, js/iba-office-boot.js
