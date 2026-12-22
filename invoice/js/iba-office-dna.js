@@ -42,7 +42,7 @@
 (function () {
 'use strict';
 if (window.ibaDna) return;
-const VERSION = '18.0.0-p660';
+const VERSION = '18.0.0-p662';
 const G = (n) => { try { return eval('typeof ' + n + ' !== "undefined" ? ' + n + ' : undefined'); } catch (_) { return undefined; } };
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (v) => String(v == null ? '' : v).trim().toLowerCase().replace(/[_]+/g, ' ').replace(/\s+/g, ' ');
@@ -797,6 +797,11 @@ function html() {
   </div>`;
   out += `<div class="bar"><span class="l">Scans are read when the scanner has finished (about 30 seconds). Nothing happens to scans you have not made: the rest simply wait.</span><button type="button" data-check>Check now</button></div>`;
   out += `<h3>Waiting for a delivery note (09 - DN) · ${dn.length}</h3>` + (dn.length ? `<table><thead><tr><th>PO</th><th>Vendor</th><th>Site</th><th>Amount</th><th>Status</th></tr></thead><tbody>${moneyRows(dn.slice(0, 60))}</tbody></table>${dn.length > 60 ? `<p class="muted">… ${dn.length - 60} more</p>` : ''}` : '<p class="muted">None.</p>');
+  // p662 (Irwin): what still waits for the MD-signed SRV scan, so a missed scan shows
+  const sum = (l) => l.reduce((a, r) => a + (parseFloat(String(amountOf(r) || '').replace(/,/g, '')) || 0), 0);
+  out += `<h3>Waiting for the MD-signed SRV (05 - SRV) · ${groups.length}</h3>` + (groups.length ? `<table><thead><tr><th>Scan as</th><th>PO</th><th>Vendor</th><th>Site</th><th>Amount</th></tr></thead><tbody>${groups.slice(0, 80).map((g) => g.note
+    ? `<tr><td><span class="pill coo">Multi</span> ${esc(g.note)}</td><td>${esc(g.items.map((r) => r.po).join(', '))}</td><td>${esc(vendorOf(g.items[0]))}</td><td>${esc([...new Set(g.items.map(siteOf))].join(', '))}</td><td>${esc(money(sum(g.items)))} · ${g.items.length} inv.</td></tr>`
+    : `<tr><td><span class="pill wait">Scan</span> single</td><td>${esc(g.items[0].po)}</td><td>${esc(vendorOf(g.items[0]))}</td><td>${esc(siteOf(g.items[0]))}</td><td>${esc(money(amountOf(g.items[0])))}</td></tr>`).join('')}</tbody></table>${groups.length > 80 ? `<p class="muted">… ${groups.length - 80} more</p>` : ''}` : '<p class="muted">None.</p>');
   out += `<h3>Back from approval</h3>`;
   out += back.ok.length || back.rej.length ? `<table><thead><tr><th></th><th>PO</th><th>Vendor</th><th>Amount</th><th>What happened</th></tr></thead><tbody>` +
     back.ok.map((r) => `<tr><td><span class="pill ok">✓</span></td><td>${esc(r.po)}</td><td>${esc(vendorOf(r))}</td><td>${esc(money(amountOf(r)))}</td><td>COO approved · page 1 printed ${esc(clock(r.dna.printedAt))} · now CEO Approval <button type="button" class="sm" data-reprint="${esc(idOf(r))}">Reprint page 1</button></td></tr>`).join('') +

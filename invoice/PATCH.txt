@@ -1,3 +1,8 @@
+18.0.0 patch 662 - 22-Dec-2026
+1. Ana · Scan folders (Irwin): new list "Waiting for the MD-signed SRV (05 - SRV)" = every CEO Approval invoice not scanned yet (summary note = Multi with its POs and total, single = Scan), so a missed scan shows. Together with Rina's Waiting for scan (INV) and Waiting for a delivery note (DN), every folder now shows what is still missing.
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-office-dna.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 661 - 22-Dec-2026
 1. Rina's Under Review list (scan flow on, Irwin): shows only the invoices already scanned (PDF found). The rest fold under "Waiting for scan (N)" with Show them / Hide them. Send unchanged (only scanned rows).
 IRIS note: Scan folders pipeline
