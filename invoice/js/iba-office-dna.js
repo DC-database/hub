@@ -468,11 +468,24 @@ let dnScans = [];
 function scanState(name, state, cls) { const x = dnScans.find((q) => q.name === name); if (x) { x.state = state; x.cls = cls || ''; } paintScans(); }
 function hhmmOf(t) { try { return t ? new Date(Number(t)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''; } catch (_) { return ''; } }
 function scansHtml() {
-  const done = (S.dn && S.dn.done) || [];
+  // p670: Combined today = Ana's own move log (also the ones combined before this patch), newest first
+  const today = new Date().toDateString();
+  const done = logGet().filter((e) => e.kind === 'dn' && !e.undone && new Date(e.at).toDateString() === today)
+    .map((e) => ({ file: e.scan || '(by hand)', po: String(e.po || ''), vendor: (String(e.text || '').match(/^09 - DN: PO \S+ (.*?): /) || [])[1] || '', to: e.to || '', id: e.po + '/' + e.key, pdf: e.file || '', at: e.at }));
   let h = '';
   if (dnScans.length) h += `<div class="dn-l"><div class="dn-h">In 09 - DN now · ${dnScans.length}</div><table><tbody>${dnScans.map((x) => `<tr><td><b>${esc(x.name)}</b></td><td class="muted">${esc(hhmmOf(x.mtime))}</td><td class="${esc(x.cls || '')}">${esc(x.state || 'Waiting')}</td></tr>`).join('')}</tbody></table></div>`;
-  if (done.length) h += `<div class="dn-l"><div class="dn-h">Combined today · ${done.length}</div><table><tbody>${done.map((x) => `<tr><td><b>${esc(x.file)}</b></td><td class="muted">${esc(hhmmOf(x.at))}</td><td class="dn-ok">PO ${esc(x.po)}${x.vendor ? ' · ' + esc(x.vendor) : ''}${x.to ? ' → ' + esc(x.to) : ''}</td></tr>`).join('')}</tbody></table></div>`;
+  if (done.length) h += `<div class="dn-l"><div class="dn-h">Combined today · ${done.length}</div><table><tbody>${done.map((x) => `<tr><td><b>${esc(x.file)}</b></td><td class="muted">${esc(hhmmOf(x.at))}</td><td class="dn-ok">PO ${esc(x.po)}${x.vendor ? ' · ' + esc(x.vendor) : ''}</td><td>${dnNow(x)}</td><td>${x.pdf ? `<button type="button" class="sm" data-dnpdf="${esc(x.pdf)}" title="${esc(x.pdf)}">Open PDF</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
   return h;
+}
+// p670 (Irwin): the invoice's status + attention NOW (live office rows), so you can see it really moved
+function dnNow(x) { const r = x.id ? allRows().find((q) => idOf(q) === x.id) : null; if (!r) return x.to ? `<span class="pill wait">${esc(x.to)}</span>` : ''; const s = String(r.status || ''); return `<span class="pill ${/coo approval/i.test(s) ? 'coo' : /in process/i.test(s) ? 'ip' : 'wait'}">${esc(s)}</span>${r.attention ? '<small class="muted"> ' + esc(r.attention) + '</small>' : ''}`; }
+async function openDnPdf(file) {
+  const w = window.open('', '_blank'); // open now (a click), fill after the read, so the browser does not block it
+  try { const bytes = await P().helper('/pdf?kind=inv&file=' + encodeURIComponent(file), { bytes: true, timeout: 60000 });
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    if (w) w.location.href = url; else window.open(url, '_blank');
+    setTimeout(() => URL.revokeObjectURL(url), 600000); }
+  catch (e) { try { w && w.close(); } catch (_) {} setMsg('Could not open ' + file + ': ' + (e.message || e)); }
 }
 function paintScans() { const el = document.querySelector('#iba-dna [data-dna-scans]'); if (el) el.innerHTML = scansHtml(); }
 async function tick(force) {
@@ -621,8 +634,8 @@ async function dnTick(force) {
   let n = 0; const errors = [];
   for (const { scan, row } of [...forced, ...a.pairs]) {
     scanState(scan, 'Matched PO ' + row.po + ' · combining…', 'dn-rd');
-    try { await combineAuto(row, scan); n++; S.dn.moved++; delete picks[scan];
-      S.dn.done = [{ file: scan, po: String(row.po), vendor: vendorOf(row), to: (cooOn() ? 'COO Approval · ' + cooName() : 'In Process'), at: Date.now() }].concat(S.dn.done || []).slice(0, 100); stateSave();
+    try { const invFile = await combineAuto(row, scan); n++; S.dn.moved++; delete picks[scan];
+      S.dn.done = [{ file: scan, po: String(row.po), vendor: vendorOf(row), to: (cooOn() ? 'COO Approval · ' + cooName() : 'In Process'), id: idOf(row), pdf: invFile || '', at: Date.now() }].concat(S.dn.done || []).slice(0, 100); stateSave();
       dnScans = dnScans.filter((x) => x.name !== scan); paintScans(); }
     catch (e) { errors.push(scan + ' → PO ' + row.po + ': ' + e.message); scanState(scan, 'PO ' + row.po + ': ' + e.message, 'dn-bad'); }
   }
@@ -652,6 +665,7 @@ async function combineAuto(r, scan) {
     await savePdf(inv.file, inv.sha, await out.save(), scan);
   }
   await routeAuto(r, 'DN page ' + scan + ' combined into the invoice PDF by Ana', scan, inv.file);
+  return inv.file;
 }
 // after the DN is in front: approver ESN on the DN page, then COO Approval (switch on) or In Process
 async function routeAuto(r, why, scan, file) {
@@ -852,6 +866,7 @@ async function open() {
     dlg.addEventListener('click', async (e) => {
       const b = e.target.closest('button'); if (!b || b.disabled) return;
       if (b.hasAttribute('data-close')) { dlg.close(); return; }
+      if (b.hasAttribute('data-dnpdf')) { openDnPdf(b.getAttribute('data-dnpdf')); return; }
       if (b.hasAttribute('data-rina')) { dlg.close(); try { window.ibaOffice?.openRina?.(); } catch (_) {} return; }
       b.disabled = true;
       try {
