@@ -1,3 +1,7 @@
+18.0.0 patch 655 - 22-Dec-2026
+1. Committed cost by class (page 2): removed the "Summary by activity" block at the end - page 1 already shows it (Irwin).
+Files: index.html, js/iba-iris-brain.js, ../reports/ (report-committed.js, index.html)
+
 18.0.0 patch 654 - 22-Dec-2026
 1. Committed cost page 2 (by Class) redesigned (Irwin): each activity is its own block with a navy heading (number, name, class count, committed), its classes, a Total row, and space before the next activity; a block is never split across printed pages. Same column widths in every block, small delivered bar, and a Summary by activity at the end.
 Files: index.html, js/iba-iris-brain.js, ../reports/ (report-committed.js/.css, index.html)

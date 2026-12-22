@@ -189,9 +189,6 @@
             "<table class=\"cc-t cb-t\">" + cHead + "<tbody>" + rows + cRow("cb-sub", "Total " + x.esc(n), v) + "</tbody></table></section>";
         });
       });
-      let sumRows = "";
-      keys.forEach((k) => { const s = S[k]; ACTS.concat(Object.keys(s.acts).filter((n) => !ACTS.includes(n))).forEach((n) => { const v = s.acts[n]; if (v && (v[0] || v[1])) sumRows += cRow("cb-row", x.esc(n), v); }); });
-      clsBody += "<section class=\"cb-blk cb-sumblk\"><div class=\"cb-h cb-h2\"><b>Summary by activity</b></div><table class=\"cc-t cb-t\"><thead><tr><th>Activity</th><th>PO amount</th><th>Delivered</th><th>Committed (balance)</th><th>% delivered</th></tr></thead><tbody>" + sumRows + cRow("cb-grand", "Total site " + x.esc(want), G) + "</tbody></table></section>";
       const one = keys.length === 1;
       if (!one) {
         body += "<tr class=\"cc-grand\"><td>Grand total (" + keys.length + " sites)</td><td class=\"r\">" + m(G[0]) + "</td><td class=\"r\">" + m(G[1]) + "</td><td class=\"r\">" + m(G[0] - G[1]) + "</td><td class=\"r\">" + pct(G[1], G[0]) + "</td></tr>";
