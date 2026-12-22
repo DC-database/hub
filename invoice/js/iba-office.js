@@ -1278,7 +1278,7 @@ function printOfficeReport(title, content) {
   page.focus();
   page.print();
 }
-function hidePop() { try { if (window.ibaPdfPanel) window.ibaPdfPanel.close(); } catch (_) {} Q('.iba-off-pop').hidden = true; }
+function hidePop() { try { if (window.ibaPdfPanel) window.ibaPdfPanel.close(); } catch (_) {} Q('.iba-off-pop').hidden = true; try { const bx = Q('.iba-off-pop .iba-off-box'); if (bx) bx.style.width = ''; } catch (_) {} } // p665 wide Rina list resets
 function openRecords(po) {
   close();
   const nav = document.querySelector('#iba-app-shell [data-iba-nav="im-reporting"]') || document.querySelector('[data-iba-nav="im-reporting"]');
@@ -5846,7 +5846,9 @@ function paintTray() {
   const foldHtml = '';
   if (sfOn) sfSendBtn();
   if (!shown.length) { box.innerHTML = tabsHtml + `<div class="iba-off-empty">${tray.tab === 'wait' ? (checking ? 'Checking…' : 'Nothing waiting: every Under Review invoice is scanned.') : checking ? 'Checking which invoices are scanned…' : 'No scans matched yet. Scan the paper into 12 - Tempory scan\\03 - INV; each one shows here about a minute later.'}</div>`; return; }
-  box.innerHTML = tabsHtml + `<table class="iba-off-tray iba-off-set"><thead><tr><th scope="col" class="iba-off-paper-cell" title="Physical invoice matches this entry">Paper match</th><th>Site</th><th>PO</th><th>Inv no.</th><th>Invoice name</th><th>Vendor</th><th class="n">Amount</th><th>PDF</th><th>Task</th><th>Send to</th><th>Skip</th></tr></thead><tbody>${shown.map((r) => { const pi = poInfo(r.po, r), k = uid(r), c = tray.choice[k];
+  { const bx = box.closest('.iba-off-box'); if (bx) bx.style.width = sfOn ? 'min(1500px,97vw)' : ''; } // p665 (Irwin): room for Task / Send to
+  const sfCss = sfOn ? `<style>#iba-office .iba-sf-set .iba-off-paper-cell{display:none}#iba-office .iba-sf-set td{vertical-align:top;padding-top:10px;padding-bottom:10px}#iba-office .iba-sf-set .iba-off-name{min-width:300px}#iba-office .iba-sf-set .iba-off-name input{font-size:12.5px}#iba-office .iba-sf-set select[data-f=task]{min-width:120px;font-size:13px;padding:6px 8px}#iba-office .iba-sf-set select[data-f=to]{min-width:190px;font-size:13px;padding:6px 8px}#iba-office .iba-sf-set .iba-off-why{max-width:200px;font-size:11px}#iba-office .iba-sf-set .iba-off-tray-vendor{min-width:170px}</style>` : '';
+  box.innerHTML = sfCss + tabsHtml + `<table class="iba-off-tray iba-off-set${sfOn ? ' iba-sf-set' : ''}"><thead><tr><th scope="col" class="iba-off-paper-cell" title="Physical invoice matches this entry">Paper match</th><th>Site</th><th>PO</th><th>Inv no.</th><th>Invoice name</th><th>Vendor</th><th class="n">Amount</th><th>PDF</th><th>Task</th><th>Send to</th><th>Skip</th></tr></thead><tbody>${shown.map((r) => { const pi = poInfo(r.po, r), k = uid(r), c = tray.choice[k];
     const matched = tray.paperMarks.get(k) === rinaPaperFingerprint(r, pi);
     return `<tr data-k="${esc(k)}" class="${c.skip ? 'is-later ' : ''}${matched ? 'is-paper-matched' : ''}"><td class="iba-off-paper-cell"><input type="checkbox" data-f="paper-match" ${matched ? 'checked' : ''} aria-label="Physical invoice matches PO ${esc(r.po)} ${esc(r.invNumber || '')}"></td><td>${esc(pi.site || '')}</td><td><b>${esc(r.po)}</b><br><small>${esc(r.invEntryID || '')}</small></td><td>${r.invNumber ? `<div class="iba-off-invno"><span>${esc(r.invNumber)}</span><button type="button" data-copytext="${esc(r.invNumber)}" title="Copy the invoice no. (for the SRV)">Copy</button></div>` : ''}<button type="button" class="iba-off-sm iba-off-openinv" data-editinv="${esc(k)}" title="Edit the invoice details here, without opening the Invoice System">Edit</button></td>
       <td><div class="iba-off-name"><input type="text" value="${esc(c.name)}" data-f="name" aria-label="Invoice name" ${tray.pdf[k] === 'ok' && window.ibaScanFlow?.on() ? 'readonly title="The scan already has this name"' : ''}><button type="button" data-copy title="Copy the name">Copy</button></div></td>

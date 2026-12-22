@@ -1,3 +1,7 @@
+18.0.0 patch 665 - 22-Dec-2026
+1. Rina's list with the scan flow (Irwin "so tight"): window wider (up to 1500 px), Paper match column hidden (the scan already matched it), wider Task and Send to pickers, full invoice name, rows less cramped.
+Files: index.html, js/iba-office.js, js/iba-office-boot.js
+
 18.0.0 patch 664 - 22-Dec-2026
 1. Rina's list (Irwin): two tabs, "Ready · scan matched" and "Waiting for scan", instead of the fold line. Send = the Ready rows.
 2. A found invoice stays found: a later re-check never drops it (only a name you change re-checks it), and the list is not redrawn while you are picking Task / Send to in a row (that closed the picker and the row looked gone).
