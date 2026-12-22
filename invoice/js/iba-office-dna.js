@@ -757,13 +757,15 @@ setInterval(() => { try { refreshUi(); } catch (_) {} }, 30000);
 // ------------------------------------------------------------------ totals for Rina's list and the cards
 function counts() {
   return { inv: { moved: S.inv.moved || 0, left: (S.inv.left || []).length, under: allRows().filter((r) => st(r) === 'under review').length },
-    dn: { waiting: dnRows().length, left: (S.dn.left || []).length + (S.dn.manual || 0), moved: S.dn.moved || 0 },
+    dn: { waiting: dnRows().length, left: Math.max((S.dn.left || []).length, S.dn.manual || 0), moved: S.dn.moved || 0 },
     srv: { waiting: ceoGroups().length, left: (S.srv.left || []).length, moved: S.srv.moved || 0 } };
 }
 function line() { const c = counts(); return `INV: ${c.inv.moved} matched today${c.inv.left ? ', ' + c.inv.left + ' need you' : ''} · DN: ${c.dn.waiting} waiting · SRV: ${c.srv.waiting} in CEO Approval${c.srv.left ? ', ' + c.srv.left + ' need you' : ''} · COO switch ${cooOn() ? 'on' : 'off'}`; }
 function totalsHtml(scanned, ok, left, labels) {
   return `<div class="sf-tot"><div><b>${scanned}</b><span>${labels[0]}</span></div><div class="ok"><b>${ok}</b><span>${labels[1]}</span></div><div class="${left ? 'w' : ''}"><b>${left}</b><span>${labels[2]}</span></div></div>`;
 }
+// p669 (Irwin): a DN that could not be read sits in 09 - DN\Manual: combine it by hand (renaming does nothing there)
+function dnLeftHtml(list) { return (list || []).map((x) => `<div class="sf-note w"><b>${esc(x.file)}</b> ${esc(x.why)}. It is in 09 - DN\\Manual: put its page(s) in front of the invoice PDF by hand and the bot sends the invoice on when the PDF date changes.</div>`).join(''); }
 function leftHtml(list) { return (list || []).map((x) => `<div class="sf-note ${x.two || x.hold ? 'e' : 'w'}"><b>${esc(x.file)}</b> ${esc(x.why)}.${x.two ? ' It stays in the scan folder.' : x.hold ? '' : ' Rename it by hand (or fix the invoice) and it is picked up again.'}</div>`).join(''); }
 function invHtml() {
   const c = counts();
@@ -812,7 +814,7 @@ function html() {
   if (helperMsg) out += `<div class="sf-note e">${esc(helperMsg)}</div>`;
   out += `<div class="grid">
     <div class="card"><div class="f">03 - INV</div><h4>New invoices</h4><div class="muted" style="font-size:12px">${c.inv.under} Under Review. Matches any of them, renames, moves to DC Files\\INVOICE.</div>${totalsHtml(c.inv.moved + c.inv.left, c.inv.moved, c.inv.left, ['Scanned today', 'Matched', 'Need you'])}${leftHtml(S.inv.left)}${S.inv.err ? `<div class="sf-note e">${esc(S.inv.err)}</div>` : ''}<button type="button" data-rina>Open Rina's list</button></div>
-    <div class="card"><div class="f">09 - DN</div><h4>Delivery notes</h4><div class="muted" style="font-size:12px">${c.dn.waiting} waiting (Report / Approved / SRV Done). Combined, then ${cooOn() ? 'COO Approval' : 'In Process'}.</div>${totalsHtml(c.dn.moved + c.dn.left, c.dn.moved, c.dn.left, ['Scanned today', 'Combined', 'In Manual'])}${leftHtml(S.dn.left)}<div class="msg" data-dna-msg>${esc(msg || 'Watching 09 - DN.')}</div><div data-dna-scans>${scansHtml()}</div></div>
+    <div class="card"><div class="f">09 - DN</div><h4>Delivery notes</h4><div class="muted" style="font-size:12px">${c.dn.waiting} waiting (Report / Approved / SRV Done). Combined, then ${cooOn() ? 'COO Approval' : 'In Process'}.</div>${totalsHtml(c.dn.moved + c.dn.left, c.dn.moved, c.dn.left, ['Scanned today', 'Combined', 'In Manual'])}${dnLeftHtml(S.dn.left)}<div class="msg" data-dna-msg>${esc(msg || 'Watching 09 - DN.')}</div><div data-dna-scans>${scansHtml()}</div></div>
     <div class="card"><div class="f">05 - SRV</div><h4>MD signed</h4><div class="muted" style="font-size:12px">${groups.length} in CEO Approval (summary notes count once). Matched only against CEO Approval, then With Accounts.</div>${totalsHtml(c.srv.moved + c.srv.left, c.srv.moved, c.srv.left, ['Scanned today', 'With Accounts', 'Need you'])}${leftHtml(S.srv.left)}${S.srv.err ? `<div class="sf-note e">${esc(S.srv.err)}</div>` : ''}</div>
   </div>`;
   out += `<div class="bar"><span class="l">Scans are read when the scanner has finished (about 30 seconds). Nothing happens to scans you have not made: the rest simply wait.</span><button type="button" data-check>Check now</button></div>`;

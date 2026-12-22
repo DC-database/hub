@@ -1,3 +1,7 @@
+18.0.0 patch 669 - 22-Dec-2026
+1. Ana · Scan folders, 09 - DN card: "In Manual" counted an unread scan twice (today's list + the 09 - DN\Manual folder); now counted once. The note under an unread DN says to combine it by hand (not "rename it").
+Files: index.html, js/iba-office-dna.js, js/iba-office-boot.js
+
 18.0.0 patch 668 - 22-Dec-2026
 1. Ana · Scan folders, 09 - DN card (Irwin "I want to see those list"): lists every scan now in 09 - DN with its time and state (Waiting for the scanner to finish / Reading page 1 / Matched PO … combining / problem), and Combined today (scan -> PO · vendor -> COO Approval or In Process).
 IRIS note: Scan folders pipeline
