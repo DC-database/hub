@@ -467,15 +467,27 @@ function setMsg(t) { msg = t; const el = document.querySelector('#iba-dna [data-
 let dnScans = [];
 function scanState(name, state, cls) { const x = dnScans.find((q) => q.name === name); if (x) { x.state = state; x.cls = cls || ''; } paintScans(); }
 function hhmmOf(t) { try { return t ? new Date(Number(t)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''; } catch (_) { return ''; } }
-function scansHtml() {
-  // p670: Combined today = Ana's own move log (also the ones combined before this patch), newest first
+// p671 (Irwin "not professional"): the card only says how many + "See all"; the lists open full width under the cards
+let dnFull = false;
+function dnDone() {
   const today = new Date().toDateString();
-  const done = logGet().filter((e) => e.kind === 'dn' && !e.undone && new Date(e.at).toDateString() === today)
+  return logGet().filter((e) => e.kind === 'dn' && !e.undone && new Date(e.at).toDateString() === today)
     .map((e) => ({ file: e.scan || '(by hand)', po: String(e.po || ''), vendor: (String(e.text || '').match(/^09 - DN: PO \S+ (.*?): /) || [])[1] || '', to: e.to || '', id: e.po + '/' + e.key, pdf: e.file || '', at: e.at }));
-  let h = '';
-  if (dnScans.length) h += `<div class="dn-l"><div class="dn-h">In 09 - DN now · ${dnScans.length}</div><table><tbody>${dnScans.map((x) => `<tr><td><b>${esc(x.name)}</b></td><td class="muted">${esc(hhmmOf(x.mtime))}</td><td class="${esc(x.cls || '')}">${esc(x.state || 'Waiting')}</td></tr>`).join('')}</tbody></table></div>`;
-  if (done.length) h += `<div class="dn-l"><div class="dn-h">Combined today · ${done.length}</div><table><tbody>${done.map((x) => `<tr><td><b>${esc(x.file)}</b></td><td class="muted">${esc(hhmmOf(x.at))}</td><td class="dn-ok">PO ${esc(x.po)}${x.vendor ? ' · ' + esc(x.vendor) : ''}</td><td>${dnNow(x)}</td><td>${x.pdf ? `<button type="button" class="sm" data-dnpdf="${esc(x.pdf)}" title="${esc(x.pdf)}">Open PDF</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
-  return h;
+}
+function scansHtml() {
+  const done = dnDone(), n = dnScans.length;
+  if (!n && !done.length) return '';
+  return `<div class="dn-sum"><span>${n ? `<b>${n}</b> in 09 - DN now` : 'Folder empty'} · <b>${done.length}</b> combined today</span><button type="button" class="sm" data-dnfull>${dnFull ? 'Hide list' : 'See all'}</button></div>`;
+}
+function fullHtml() {
+  if (!dnFull) return '';
+  const done = dnDone();
+  const row = (x) => { const r = x.id ? allRows().find((q) => idOf(q) === x.id) : null; return r; };
+  let h = `<h3>Delivery notes today <button type="button" class="sm" data-dnfull style="margin-left:auto">Hide</button></h3>`;
+  if (dnScans.length) h += `<div class="dn-h">In 09 - DN now · ${dnScans.length}</div><table><thead><tr><th>Scan</th><th>Scanned</th><th>What is happening</th></tr></thead><tbody>${dnScans.map((x) => `<tr><td><b>${esc(x.name)}</b></td><td>${esc(hhmmOf(x.mtime))}</td><td class="${esc(x.cls || '')}">${esc(x.state || 'Waiting')}</td></tr>`).join('')}</tbody></table>`;
+  h += `<div class="dn-h" style="margin-top:12px">Combined today · ${done.length}</div>` + (done.length ? `<table><thead><tr><th>Scan</th><th>Combined</th><th>PO</th><th>Vendor</th><th>Site</th><th class="n">Amount</th><th>Status now</th><th>Attention</th><th></th></tr></thead><tbody>${done.map((x) => { const r = row(x), s = r ? String(r.status || '') : x.to;
+    return `<tr><td><b>${esc(x.file)}</b></td><td>${esc(hhmmOf(x.at))}</td><td>${esc(x.po)}</td><td>${esc((r && vendorOf(r)) || x.vendor)}</td><td>${esc(r ? siteOf(r) : '')}</td><td class="n">${esc(r ? money(amountOf(r)) : '')}</td><td><span class="pill ${/coo approval/i.test(s) ? 'coo' : /in process/i.test(s) ? 'ip' : 'wait'}">${esc(s)}</span></td><td>${esc((r && r.attention) || '')}</td><td>${x.pdf ? `<button type="button" class="sm" data-dnpdf="${esc(x.pdf)}" title="${esc(x.pdf)}">Open PDF</button>` : ''}</td></tr>`; }).join('')}</tbody></table>` : '<p class="muted">None yet.</p>');
+  return `<div class="dn-full">${h}</div>`;
 }
 // p670 (Irwin): the invoice's status + attention NOW (live office rows), so you can see it really moved
 function dnNow(x) { const r = x.id ? allRows().find((q) => idOf(q) === x.id) : null; if (!r) return x.to ? `<span class="pill wait">${esc(x.to)}</span>` : ''; const s = String(r.status || ''); return `<span class="pill ${/coo approval/i.test(s) ? 'coo' : /in process/i.test(s) ? 'ip' : 'wait'}">${esc(s)}</span>${r.attention ? '<small class="muted"> ' + esc(r.attention) + '</small>' : ''}`; }
@@ -487,7 +499,7 @@ async function openDnPdf(file) {
     setTimeout(() => URL.revokeObjectURL(url), 600000); }
   catch (e) { try { w && w.close(); } catch (_) {} setMsg('Could not open ' + file + ': ' + (e.message || e)); }
 }
-function paintScans() { const el = document.querySelector('#iba-dna [data-dna-scans]'); if (el) el.innerHTML = scansHtml(); }
+function paintScans() { const el = document.querySelector('#iba-dna [data-dna-scans]'); if (el) el.innerHTML = scansHtml(); const f = document.querySelector('#iba-dna [data-dna-full]'); if (f) f.innerHTML = fullHtml(); }
 async function tick(force) {
   if (ticking || !isSuper() || !P() || !P().isPrimary() || !O()) return;
   ticking = true;
@@ -813,7 +825,7 @@ const CSS = `#iba-dna{width:min(1180px,94vw);max-height:88vh;overflow:auto;backg
 #iba-dna .card h4{margin:0 0 2px;font-size:14px}#iba-dna .card .f{font:700 11px system-ui;color:#3FB8C8;letter-spacing:.08em}
 #iba-dna .undone{opacity:.5;text-decoration:line-through}
 #iba-dna .cooback{border:1px solid #a98bff66;border-radius:12px;padding:10px 12px;margin-top:8px;background:#a98bff10}
-#iba-dna .dn-l{margin-top:8px;max-height:220px;overflow:auto}#iba-dna .dn-h{font:700 11.5px system-ui;color:#9fb3c8;margin:0 0 3px}#iba-dna .dn-l table{font-size:12px}#iba-dna .dn-l td{padding:4px 6px}
+#iba-dna .dn-sum{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:12.5px;color:#c5d0df}#iba-dna .dn-full{margin-top:6px}#iba-dna td.n,#iba-dna th.n{text-align:right}#iba-dna .dn-h{font:700 11.5px system-ui;color:#9fb3c8;margin:0 0 3px}#iba-dna .dn-l table{font-size:12px}#iba-dna .dn-l td{padding:4px 6px}
 #iba-dna .dn-ok{color:#a9efc8}#iba-dna .dn-rd{color:#8fe3e3}#iba-dna .dn-bad{color:#ffb0b0}` + SF_CSS;
 let dlg = null, cooAsk = null;
 function moneyRows(list) { return list.map((r) => `<tr><td>${esc(r.po)}</td><td>${esc(vendorOf(r))}</td><td>${esc(siteOf(r))}</td><td>${esc(money(amountOf(r)))}</td><td><span class="pill wait">${esc(r.status)}</span>${r.urgent || typeUrgent(r) ? '<span class="pill u">Urgent</span>' : ''}</td></tr>`).join(''); }
@@ -831,6 +843,7 @@ function html() {
     <div class="card"><div class="f">09 - DN</div><h4>Delivery notes</h4><div class="muted" style="font-size:12px">${c.dn.waiting} waiting (Report / Approved / SRV Done). Combined, then ${cooOn() ? 'COO Approval' : 'In Process'}.</div>${totalsHtml(c.dn.moved + c.dn.left, c.dn.moved, c.dn.left, ['Scanned today', 'Combined', 'In Manual'])}${dnLeftHtml(S.dn.left)}<div class="msg" data-dna-msg>${esc(msg || 'Watching 09 - DN.')}</div><div data-dna-scans>${scansHtml()}</div></div>
     <div class="card"><div class="f">05 - SRV</div><h4>MD signed</h4><div class="muted" style="font-size:12px">${groups.length} in CEO Approval (summary notes count once). Matched only against CEO Approval, then With Accounts.</div>${totalsHtml(c.srv.moved + c.srv.left, c.srv.moved, c.srv.left, ['Scanned today', 'With Accounts', 'Need you'])}${leftHtml(S.srv.left)}${S.srv.err ? `<div class="sf-note e">${esc(S.srv.err)}</div>` : ''}</div>
   </div>`;
+  out += `<div data-dna-full>${fullHtml()}</div>`;
   out += `<div class="bar"><span class="l">Scans are read when the scanner has finished (about 30 seconds). Nothing happens to scans you have not made: the rest simply wait.</span><button type="button" data-check>Check now</button></div>`;
   out += `<h3>Waiting for a delivery note (09 - DN) · ${dn.length}</h3>` + (dn.length ? `<table><thead><tr><th>PO</th><th>Vendor</th><th>Site</th><th>Amount</th><th>Status</th></tr></thead><tbody>${moneyRows(dn.slice(0, 60))}</tbody></table>${dn.length > 60 ? `<p class="muted">… ${dn.length - 60} more</p>` : ''}` : '<p class="muted">None.</p>');
   // p662 (Irwin): what still waits for the MD-signed SRV scan, so a missed scan shows
@@ -866,6 +879,7 @@ async function open() {
     dlg.addEventListener('click', async (e) => {
       const b = e.target.closest('button'); if (!b || b.disabled) return;
       if (b.hasAttribute('data-close')) { dlg.close(); return; }
+      if (b.hasAttribute('data-dnfull')) { dnFull = !dnFull; paintScans(); if (dnFull) document.querySelector('#iba-dna [data-dna-full]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
       if (b.hasAttribute('data-dnpdf')) { openDnPdf(b.getAttribute('data-dnpdf')); return; }
       if (b.hasAttribute('data-rina')) { dlg.close(); try { window.ibaOffice?.openRina?.(); } catch (_) {} return; }
       b.disabled = true;
