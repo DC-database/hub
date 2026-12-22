@@ -1,3 +1,7 @@
+18.0.0 patch 659 - 22-Dec-2026
+1. Purchase Order report (Irwin): P.O. Number / P.O. Date / Req. Number boxes now line up with the right edge of the Ship To box and item table; a line under every item row.
+Files: index.html, js/iba-iris-brain.js, ../reports/ (report-po.css, index.html)
+
 18.0.0 patch 658 - 22-Dec-2026
 1. Committed POs by activity (Irwin): inside No delivery yet / Partly delivered, POs are grouped by activity (heading + subtotal per activity), oldest PO date first. New look like Committed cost: navy group bar with PO count and balance, bold Balance, closed POs with balance shaded yellow. Activity column dropped (a PO on two activities shows "also ..." under Epicor); CSV keeps it plus activity subtotals.
 Files: index.html, js/iba-iris-brain.js, ../reports/ (report-balance.js, report-committed.css, index.html)

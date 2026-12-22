@@ -30,3 +30,9 @@ table.po-items{width:100%;border-collapse:collapse;margin-top:4px}
   @page{size:A4;margin:0}
   .po-page{box-shadow:none;margin:0;page-break-after:always}
 }
+/* p659 (Irwin): PO no./date/Req boxes flush with the right edge; a line under every entry */
+.po-meta{border-collapse:separate;border-spacing:0 5px;margin:0 0 0 auto}
+.po-meta td{padding:3px 0 3px 6px}
+.po-meta td:first-child{padding-right:10px}
+.po-meta td.v{padding:3px 6px;width:110px}
+.po-items tbody td{border-bottom:1px solid #555}
