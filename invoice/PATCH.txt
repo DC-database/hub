@@ -1,3 +1,9 @@
+18.0.0 patch 664 - 22-Dec-2026
+1. Rina's list (Irwin): two tabs, "Ready · scan matched" and "Waiting for scan", instead of the fold line. Send = the Ready rows.
+2. A found invoice stays found: a later re-check never drops it (only a name you change re-checks it), and the list is not redrawn while you are picking Task / Send to in a row (that closed the picker and the row looked gone).
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-office.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 663 - 22-Dec-2026
 1. Rina's list (Irwin): the PDF check runs 4 at a time and checks first the invoices the bot matched today, then the ones with a name, so a matched scan shows in seconds instead of after all 24 checks.
 Files: index.html, js/iba-office.js, js/iba-office-boot.js
