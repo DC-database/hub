@@ -167,21 +167,31 @@
       }
       const csvCls = [["Site", "Site name", "Activity", "Class Description", "PO amount", "Delivered", "Committed (balance)", "% delivered"]];
       /* p652: page 2 = each activity with its Class Description sub-entries (same totals as page 1) */
+      /* p654 (Irwin): one block per activity - heading bar, its classes, subtotal, space before the next */
       let clsBody = "";
+      const bar = (d, t) => { const v = t ? Math.max(0, Math.min(100, d / t * 100)) : 0; return "<span class=\"cb-bar\"><i style=\"width:" + v.toFixed(0) + "%\"></i></span>" + pct(d, t); };
+      const cRow = (cls, a, v) => "<tr class=\"" + cls + "\"><td>" + a + "</td><td class=\"r\">" + m(v[0]) + "</td><td class=\"r\">" + m(v[1]) + "</td><td class=\"r cb-com\">" + m(v[0] - v[1]) + "</td><td class=\"r\">" + bar(v[1], v[0]) + "</td></tr>";
+      const cHead = "<thead><tr><th>Class Description</th><th>PO amount</th><th>Delivered</th><th>Committed (balance)</th><th>% delivered</th></tr></thead>";
       keys.forEach((k) => {
         const s = S[k];
         const names = ACTS.concat(Object.keys(s.acts).filter((n) => !ACTS.includes(n)));
-        names.forEach((n) => {
+        names.forEach((n, i) => {
           const v = s.acts[n]; if (!v || (!v[0] && !v[1])) return;
-          clsBody += "<tr class=\"cc-site cc-actrow\"><td>" + x.esc(n) + "</td><td class=\"r\">" + m(v[0]) + "</td><td class=\"r\">" + m(v[1]) + "</td><td class=\"r\">" + m(v[0] - v[1]) + "</td><td class=\"r\">" + pct(v[1], v[0]) + "</td></tr>";
           const C = s.cls[n] || {};
-          Object.keys(C).sort((a, b) => (C[b][0] - C[b][1]) - (C[a][0] - C[a][1])).forEach((c) => {
+          const list = Object.keys(C).sort((a, b) => (C[b][0] - C[b][1]) - (C[a][0] - C[a][1]));
+          let rows = "";
+          list.forEach((c) => {
             const w = C[c];
-            clsBody += "<tr class=\"cc-cls\"><td>" + x.esc(c) + "</td><td class=\"r\">" + m(w[0]) + "</td><td class=\"r\">" + m(w[1]) + "</td><td class=\"r\">" + m(w[0] - w[1]) + "</td><td class=\"r\">" + pct(w[1], w[0]) + "</td></tr>";
+            rows += cRow("cb-row", x.esc(c), w);
             csvCls.push([k, sName(k), n, c, w[0].toFixed(2), w[1].toFixed(2), (w[0] - w[1]).toFixed(2), pct(w[1], w[0])]);
           });
+          clsBody += "<section class=\"cb-blk\"><div class=\"cb-h\"><span class=\"cb-n\">" + (ACTS.indexOf(n) + 1 || "") + "</span><b>" + x.esc(n) + "</b><span class=\"cb-meta\">" + list.length + " class" + (list.length === 1 ? "" : "es") + "</span><span class=\"cb-hc\">Committed <b>" + m(v[0] - v[1]) + "</b></span></div>" +
+            "<table class=\"cc-t cb-t\">" + cHead + "<tbody>" + rows + cRow("cb-sub", "Total " + x.esc(n), v) + "</tbody></table></section>";
         });
       });
+      let sumRows = "";
+      keys.forEach((k) => { const s = S[k]; ACTS.concat(Object.keys(s.acts).filter((n) => !ACTS.includes(n))).forEach((n) => { const v = s.acts[n]; if (v && (v[0] || v[1])) sumRows += cRow("cb-row", x.esc(n), v); }); });
+      clsBody += "<section class=\"cb-blk cb-sumblk\"><div class=\"cb-h cb-h2\"><b>Summary by activity</b></div><table class=\"cc-t cb-t\"><thead><tr><th>Activity</th><th>PO amount</th><th>Delivered</th><th>Committed (balance)</th><th>% delivered</th></tr></thead><tbody>" + sumRows + cRow("cb-grand", "Total site " + x.esc(want), G) + "</tbody></table></section>";
       const one = keys.length === 1;
       if (!one) {
         body += "<tr class=\"cc-grand\"><td>Grand total (" + keys.length + " sites)</td><td class=\"r\">" + m(G[0]) + "</td><td class=\"r\">" + m(G[1]) + "</td><td class=\"r\">" + m(G[0] - G[1]) + "</td><td class=\"r\">" + pct(G[1], G[0]) + "</td></tr>";
@@ -195,9 +205,8 @@
         "<p class=\"cc-note\">PO amount and Delivered from Ecost (PO lines by Activity Name). Committed = PO amount - Delivered. Year = PO date in POVALUE2; still open = Open TRUE in POVALUE2. A PO with no Ecost lines yet counts (nothing delivered, all committed) only when POVALUE2 says Open TRUE, under the supplier's usual activity; others are closed or cancelled.</p></div>" +
         "<div class=\"cc-page pb-break\"><div class=\"cc-head\"><img src=\"../logo%20(1).png\" alt=\"IBA\"><div><h2>Committed Cost by Class</h2>" +
         "<div class=\"cc-sub\">" + (want === "all" ? "All sites" : "Site " + x.esc(want) + (sName(want) ? " · " + x.esc(sName(want)) : "")) + " · " + x.esc(scopeText(sc)) + " · Epicor data as of " + x.esc(asOf) + " · QAR</div></div></div>" +
-        "<table class=\"cc-t\"><thead><tr><th>Activity / Class Description</th><th>PO amount</th><th>Delivered</th><th>Committed (balance)</th><th>% delivered</th></tr></thead><tbody>" + clsBody +
-        "<tr class=\"cc-tot\"><td>Total site " + x.esc(want) + "</td><td class=\"r\">" + m(G[0]) + "</td><td class=\"r\">" + m(G[1]) + "</td><td class=\"r\">" + m(G[0] - G[1]) + "</td><td class=\"r\">" + pct(G[1], G[0]) + "</td></tr></tbody></table>" +
-        "<p class=\"cc-note\">Each activity (shaded) with its Class Description lines underneath, biggest committed first. Class from Ecost; an open PO with no Ecost lines yet uses the supplier's usual class for that activity.</p></div>";
+        clsBody +
+        "<p class=\"cc-note\">Each activity with its Class Description lines, biggest committed first; the activity total matches page 1. Class from Ecost; an open PO with no Ecost lines yet uses the supplier's usual class for that activity.</p></div>";
       const q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
       return { title, html, csv: { name: title.replace(/[\\/:*?"<>|]/g, " ") + ".csv", text: "\ufeff" + csv.concat([[]], csvCls).map((r) => r.map(q).join(",")).join("\r\n") },
         note: title + " ready: PO QAR " + m(G[0]) + ", delivered " + m(G[1]) + ", committed " + m(G[0] - G[1]) + "." + (shut.length ? " " + shut.length + " closed PO" + (shut.length > 1 ? "s still show" : " still shows") + " a balance: listed at the bottom to check." : "") };

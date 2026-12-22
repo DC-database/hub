@@ -1,3 +1,7 @@
+18.0.0 patch 654 - 22-Dec-2026
+1. Committed cost page 2 (by Class) redesigned (Irwin): each activity is its own block with a navy heading (number, name, class count, committed), its classes, a Total row, and space before the next activity; a block is never split across printed pages. Same column widths in every block, small delivered bar, and a Summary by activity at the end.
+Files: index.html, js/iba-iris-brain.js, ../reports/ (report-committed.js/.css, index.html)
+
 18.0.0 patch 653 - 22-Dec-2026
 1. Fix: IRIS brain text from patch 652 had unescaped quotes, so the IRIS notes file failed to load. Quotes escaped; no other change.
 Files: index.html, js/iba-iris-brain.js
