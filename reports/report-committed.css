@@ -30,3 +30,5 @@ table.cc-t{width:100%;border-collapse:collapse}
 .pb-grp{display:inline-block;margin:4px 0 2px;padding:3px 10px;border-radius:4px;background:#1d3a4a;color:#fff;font-weight:700;font-size:13px}
 .pb-sum{margin-top:10px}
 @media print{.pb-break{break-before:page;page-break-before:always}}
+.cc-actrow td{font-weight:700}
+.cc-cls td:first-child{padding-left:22px}

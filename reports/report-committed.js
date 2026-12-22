@@ -64,7 +64,9 @@
       const want = String(args.site || "").toUpperCase(); // p632 (Irwin): one report = one site
       if (!want) return { error: "Type a site number, e.g. 177." };
       const S = {}; // site -> { acts: {name: [po, del]}, other: [po, count] }
-      const site = (k) => (S[k] = S[k] || { acts: {}, other: [0, 0] });
+      const site = (k) => (S[k] = S[k] || { acts: {}, cls: {}, other: [0, 0] });
+      // p652 (Irwin): per activity, a breakdown by Class Description (e.g. Consumables) for page 2
+      const addCls = (k, a, c, amt, del) => { const C = site(k).cls; C[a] = C[a] || {}; const v = C[a][c] = C[a][c] || [0, 0]; v[0] += amt; v[1] += del; };
       const seen = new Set();
       const sc = String(args.scope || "all"), kind = sc.split(":")[0];
       const yr = String(sc.split(":")[1] || ""), Y = +yr.split("-")[0] || 0, Y2 = +(yr.split("-")[1] || Y);
@@ -96,12 +98,14 @@
         const hit = ACTS.find((n) => n.toLowerCase() === a.toLowerCase()); if (hit) a = hit;
         const o = site(s).acts; o[a] = o[a] || [0, 0];
         o[a][0] += x.num(ec.get(r, "Line Amount")); o[a][1] += x.num(ec.get(r, "Delivered Amount"));
+        addCls(s, a, ec.get(r, "Class Description") || "No class", x.num(ec.get(r, "Line Amount")), x.num(ec.get(r, "Delivered Amount")));
       });
       /* p642 (Irwin): a PO with no Ecost lines goes under an activity like any other PO (nothing delivered = all still
          committed). Its activity = the supplier's usual activity on this site in Ecost, else anywhere, else "No activity". */
-      const SUP = {}, SUPA = {};
+      const SUP = {}, SUPA = {}, SUPC = {};
       ec.rows.forEach((r) => {
         const a = ec.get(r, "Activity Name"); if (!a) return; const sid = ec.get(r, "Supplier ID");
+        const cl = ec.get(r, "Class Description"); if (cl) { const kc = sid + "|" + a.toLowerCase(); (SUPC[kc] = SUPC[kc] || {})[cl] = (SUPC[kc][cl] || 0) + 1; }
         const k = ec.get(r, "Project #").toUpperCase() + "|" + sid;
         (SUP[k] = SUP[k] || {})[a] = (SUP[k][a] || 0) + 1; (SUPA[sid] = SUPA[sid] || {})[a] = (SUPA[sid][a] || 0) + 1;
       });
@@ -114,7 +118,8 @@
         // p636 (Irwin): a PO with no Ecost lines counts only when POVALUE2 Open is TRUE; FALSE = closed / cancelled, left out
         if (!/^(true|yes|1)$/i.test(pv.get(r, "Open"))) return;
         if (kind !== "all" && !inYears(yearOf(pv.get(r, "Order Date")))) return; // no Ecost lines = no Outstanding: only the year's own POs
-        const A = site(s).acts, n = actOf(s, pv.get(r, "Supplier ID")); A[n] = A[n] || [0, 0]; A[n][0] += amt; // counted, nothing delivered
+        const sid0 = pv.get(r, "Supplier ID"), A = site(s).acts, n = actOf(s, sid0); A[n] = A[n] || [0, 0]; A[n][0] += amt; // counted, nothing delivered
+        addCls(s, n, top(SUPC[sid0 + "|" + n.toLowerCase()]) || "No class", amt, 0); // supplier's usual class for that activity
       });
       const keys = Object.keys(S).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
       if (!keys.length) return { error: "Site " + want + " has no " + scopeText(sc).replace(/^POs/, "POs") + " in Ecost.csv or POVALUE2.csv." };
@@ -160,6 +165,23 @@
         });
         check += "<tr class=\"cc-tot\"><td colspan=\"2\">Total to check</td><td class=\"r\">" + m(C[0]) + "</td><td class=\"r\">" + m(C[1]) + "</td><td class=\"r\">" + m(C[0] - C[1]) + "</td></tr></tbody></table>";
       }
+      const csvCls = [["Site", "Site name", "Activity", "Class Description", "PO amount", "Delivered", "Committed (balance)", "% delivered"]];
+      /* p652: page 2 = each activity with its Class Description sub-entries (same totals as page 1) */
+      let clsBody = "";
+      keys.forEach((k) => {
+        const s = S[k];
+        const names = ACTS.concat(Object.keys(s.acts).filter((n) => !ACTS.includes(n)));
+        names.forEach((n) => {
+          const v = s.acts[n]; if (!v || (!v[0] && !v[1])) return;
+          clsBody += "<tr class=\"cc-site cc-actrow\"><td>" + x.esc(n) + "</td><td class=\"r\">" + m(v[0]) + "</td><td class=\"r\">" + m(v[1]) + "</td><td class=\"r\">" + m(v[0] - v[1]) + "</td><td class=\"r\">" + pct(v[1], v[0]) + "</td></tr>";
+          const C = s.cls[n] || {};
+          Object.keys(C).sort((a, b) => (C[b][0] - C[b][1]) - (C[a][0] - C[a][1])).forEach((c) => {
+            const w = C[c];
+            clsBody += "<tr class=\"cc-cls\"><td>" + x.esc(c) + "</td><td class=\"r\">" + m(w[0]) + "</td><td class=\"r\">" + m(w[1]) + "</td><td class=\"r\">" + m(w[0] - w[1]) + "</td><td class=\"r\">" + pct(w[1], w[0]) + "</td></tr>";
+            csvCls.push([k, sName(k), n, c, w[0].toFixed(2), w[1].toFixed(2), (w[0] - w[1]).toFixed(2), pct(w[1], w[0])]);
+          });
+        });
+      });
       const one = keys.length === 1;
       if (!one) {
         body += "<tr class=\"cc-grand\"><td>Grand total (" + keys.length + " sites)</td><td class=\"r\">" + m(G[0]) + "</td><td class=\"r\">" + m(G[1]) + "</td><td class=\"r\">" + m(G[0] - G[1]) + "</td><td class=\"r\">" + pct(G[1], G[0]) + "</td></tr>";
@@ -170,9 +192,14 @@
       const html = "<div class=\"cc-page\"><div class=\"cc-head\"><img src=\"../logo%20(1).png\" alt=\"IBA\"><div><h2>Committed Cost Report</h2>" +
         "<div class=\"cc-sub\">" + (want === "all" ? "All sites" : "Site " + x.esc(want) + (sName(want) ? " · " + x.esc(sName(want)) : "")) + " · " + x.esc(scopeText(sc)) + " · Epicor data as of " + x.esc(asOf) + " · QAR</div></div></div>" +
         "<table class=\"cc-t\"><thead><tr><th>Activity</th><th>PO amount</th><th>Delivered</th><th>Committed (balance)</th><th>% delivered</th></tr></thead><tbody>" + body + "</tbody></table><p class=\"cc-hint\">Click an activity to see its POs.</p>" + check +
-        "<p class=\"cc-note\">PO amount and Delivered from Ecost (PO lines by Activity Name). Committed = PO amount - Delivered. Year = PO date in POVALUE2; still open = Open TRUE in POVALUE2. A PO with no Ecost lines yet counts (nothing delivered, all committed) only when POVALUE2 says Open TRUE, under the supplier's usual activity; others are closed or cancelled.</p></div>";
+        "<p class=\"cc-note\">PO amount and Delivered from Ecost (PO lines by Activity Name). Committed = PO amount - Delivered. Year = PO date in POVALUE2; still open = Open TRUE in POVALUE2. A PO with no Ecost lines yet counts (nothing delivered, all committed) only when POVALUE2 says Open TRUE, under the supplier's usual activity; others are closed or cancelled.</p></div>" +
+        "<div class=\"cc-page pb-break\"><div class=\"cc-head\"><img src=\"../logo%20(1).png\" alt=\"IBA\"><div><h2>Committed Cost by Class</h2>" +
+        "<div class=\"cc-sub\">" + (want === "all" ? "All sites" : "Site " + x.esc(want) + (sName(want) ? " · " + x.esc(sName(want)) : "")) + " · " + x.esc(scopeText(sc)) + " · Epicor data as of " + x.esc(asOf) + " · QAR</div></div></div>" +
+        "<table class=\"cc-t\"><thead><tr><th>Activity / Class Description</th><th>PO amount</th><th>Delivered</th><th>Committed (balance)</th><th>% delivered</th></tr></thead><tbody>" + clsBody +
+        "<tr class=\"cc-tot\"><td>Total site " + x.esc(want) + "</td><td class=\"r\">" + m(G[0]) + "</td><td class=\"r\">" + m(G[1]) + "</td><td class=\"r\">" + m(G[0] - G[1]) + "</td><td class=\"r\">" + pct(G[1], G[0]) + "</td></tr></tbody></table>" +
+        "<p class=\"cc-note\">Each activity (shaded) with its Class Description lines underneath, biggest committed first. Class from Ecost; an open PO with no Ecost lines yet uses the supplier's usual class for that activity.</p></div>";
       const q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
-      return { title, html, csv: { name: title.replace(/[\\/:*?"<>|]/g, " ") + ".csv", text: "\ufeff" + csv.map((r) => r.map(q).join(",")).join("\r\n") },
+      return { title, html, csv: { name: title.replace(/[\\/:*?"<>|]/g, " ") + ".csv", text: "\ufeff" + csv.concat([[]], csvCls).map((r) => r.map(q).join(",")).join("\r\n") },
         note: title + " ready: PO QAR " + m(G[0]) + ", delivered " + m(G[1]) + ", committed " + m(G[0] - G[1]) + "." + (shut.length ? " " + shut.length + " closed PO" + (shut.length > 1 ? "s still show" : " still shows") + " a balance: listed at the bottom to check." : "") };
     },
   });
