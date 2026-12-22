@@ -1,3 +1,7 @@
+18.0.0 patch 673 - 22-Dec-2026
+1. 09 - DN See all, Combined today (Irwin): new Priority column - red Urgent (urgent flag, Advance / IPC type, or DNA urgent) or Normal.
+Files: index.html, js/iba-office-dna.js, js/iba-office-boot.js
+
 18.0.0 patch 672 - 22-Dec-2026
 1. 09 - DN (Irwin): a DN scan also matches invoices still in For SRV (the site forgot SRV Done). Combined the same way, then COO Approval / In Process; the save also sets srvDoneBy "<you> (DN scan)" + srvDoneAt, and the history line says "SRV Done was not marked by <attention>, closed by the DN scan". Ana's count and the waiting table stay on Report / Approved / SRV Done; the card adds "+ N still For SRV (matched too)".
 IRIS note: Scan folders pipeline
