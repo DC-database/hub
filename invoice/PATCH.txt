@@ -1,3 +1,8 @@
+18.0.0 patch 668 - 22-Dec-2026
+1. Ana · Scan folders, 09 - DN card (Irwin "I want to see those list"): lists every scan now in 09 - DN with its time and state (Waiting for the scanner to finish / Reading page 1 / Matched PO … combining / problem), and Combined today (scan -> PO · vendor -> COO Approval or In Process).
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-office-dna.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 667 - 22-Dec-2026
 1. Rina's list with the scan flow (Irwin): Advance / IPC rows show a red URGENT tag under the PO while they wait (they are saved Urgent when sent, rule unchanged).
 2. Rows grouped "For me (Irwin)" on top (every row whose Send to is you), then For SRV, then Report; each group sorted by site, then PO. Changing Send to or Task moves the row.

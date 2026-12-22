@@ -462,7 +462,19 @@ function count() { return on() ? dnRows().length : draftRows().length + waitingR
 
 // ------------------------------------------------------------------ the bot (primary office PC, helper on)
 let ticking = false, msg = '', lastSeen = { sig: '', at: 0 }, ocrCache = {}, unreadNow = [], lastInvAt = 0, lastSrvAt = 0, lastMtAt = 0, helperMsg = '';
-function setMsg(t) { msg = t; const el = document.querySelector('#iba-dna [data-dna-msg]'); if (el) el.textContent = t; }
+function setMsg(t) { msg = t; const el = document.querySelector('#iba-dna [data-dna-msg]'); if (el) el.textContent = t; paintScans(); }
+// p668 (Irwin): the 09 - DN card lists every scan in the folder (waiting / reading / matched / problem) and what was combined today
+let dnScans = [];
+function scanState(name, state, cls) { const x = dnScans.find((q) => q.name === name); if (x) { x.state = state; x.cls = cls || ''; } paintScans(); }
+function hhmmOf(t) { try { return t ? new Date(Number(t)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''; } catch (_) { return ''; } }
+function scansHtml() {
+  const done = (S.dn && S.dn.done) || [];
+  let h = '';
+  if (dnScans.length) h += `<div class="dn-l"><div class="dn-h">In 09 - DN now · ${dnScans.length}</div><table><tbody>${dnScans.map((x) => `<tr><td><b>${esc(x.name)}</b></td><td class="muted">${esc(hhmmOf(x.mtime))}</td><td class="${esc(x.cls || '')}">${esc(x.state || 'Waiting')}</td></tr>`).join('')}</tbody></table></div>`;
+  if (done.length) h += `<div class="dn-l"><div class="dn-h">Combined today · ${done.length}</div><table><tbody>${done.map((x) => `<tr><td><b>${esc(x.file)}</b></td><td class="muted">${esc(hhmmOf(x.at))}</td><td class="dn-ok">PO ${esc(x.po)}${x.vendor ? ' · ' + esc(x.vendor) : ''}${x.to ? ' → ' + esc(x.to) : ''}</td></tr>`).join('')}</tbody></table></div>`;
+  return h;
+}
+function paintScans() { const el = document.querySelector('#iba-dna [data-dna-scans]'); if (el) el.innerHTML = scansHtml(); }
 async function tick(force) {
   if (ticking || !isSuper() || !P() || !P().isPrimary() || !O()) return;
   ticking = true;
@@ -590,6 +602,7 @@ async function dnTick(force) {
     rows = dnRows();
   }
   S.dn.manual = (j.manual || []).length;
+  { const old = new Map(dnScans.map((x) => [x.name, x])); dnScans = scans.map((s) => { const o = old.get(s.name); return o && o.mtime === s.mtime ? o : { name: s.name, mtime: s.mtime, state: 'Waiting for the scanner to finish', cls: '' }; }); }
   if (!scans.length) { setMsg(`${rows.length} waiting for a delivery note. ` + ((j.manual || []).length ? (j.manual.length + ' scan(s) in 09 - DN\\Manual to combine by hand.') : 'No scans in 09 - DN.')); return; }
   const sig = scans.map((s) => s.name + ':' + s.sig).join('|');
   if (sig !== lastSeen.sig) lastSeen = { sig, at: Date.now() };
@@ -598,7 +611,8 @@ async function dnTick(force) {
   if (quietFor < 30000 && !force) { setMsg(scans.length + ' scan(s) in 09 - DN. Ana reads them when the scanner has finished.'); return; }
   const read = [];
   for (const s of scans) {
-    if (!ocrCache[s.sig]) { try { ocrCache[s.sig] = (await P().helper('/dna-ocr?file=' + encodeURIComponent(s.name), { timeout: 90000 })).text || ''; } catch (e) { ocrCache[s.sig] = ''; } }
+    if (!ocrCache[s.sig]) { scanState(s.name, 'Reading page 1…', 'dn-rd'); try { ocrCache[s.sig] = (await P().helper('/dna-ocr?file=' + encodeURIComponent(s.name), { timeout: 90000 })).text || ''; } catch (e) { ocrCache[s.sig] = ''; } }
+    scanState(s.name, 'Read · matching', 'dn-rd');
     read.push({ name: s.name, text: ocrCache[s.sig] });
   }
   const picks = jget(PICK_KEY, {});
@@ -606,13 +620,17 @@ async function dnTick(force) {
   const a = assign(read.filter((s) => !picks[s.name]), rows.filter((r) => !forced.some((x) => x.row === r)));
   let n = 0; const errors = [];
   for (const { scan, row } of [...forced, ...a.pairs]) {
-    try { await combineAuto(row, scan); n++; S.dn.moved++; delete picks[scan]; } catch (e) { errors.push(scan + ' → PO ' + row.po + ': ' + e.message); }
+    scanState(scan, 'Matched PO ' + row.po + ' · combining…', 'dn-rd');
+    try { await combineAuto(row, scan); n++; S.dn.moved++; delete picks[scan];
+      S.dn.done = [{ file: scan, po: String(row.po), vendor: vendorOf(row), to: (cooOn() ? 'COO Approval · ' + cooName() : 'In Process'), at: Date.now() }].concat(S.dn.done || []).slice(0, 100); stateSave();
+      dnScans = dnScans.filter((x) => x.name !== scan); paintScans(); }
+    catch (e) { errors.push(scan + ' → PO ' + row.po + ': ' + e.message); scanState(scan, 'PO ' + row.po + ': ' + e.message, 'dn-bad'); }
   }
   jset(PICK_KEY, picks);
   const moved = [];
   for (const u of a.unread) {
-    try { await P().helper('/dna-manual?file=' + encodeURIComponent(u.scan), { method: 'POST' }); moved.push(u.scan + ' (' + u.why + ')'); }
-    catch (e) { errors.push(u.scan + ': ' + e.message); }
+    try { await P().helper('/dna-manual?file=' + encodeURIComponent(u.scan), { method: 'POST' }); moved.push(u.scan + ' (' + u.why + ')'); dnScans = dnScans.filter((x) => x.name !== u.scan); }
+    catch (e) { errors.push(u.scan + ': ' + e.message); scanState(u.scan, 'Not read (' + u.why + '): ' + e.message, 'dn-bad'); }
   }
   unreadNow = moved; S.dn.left = moved.map((t) => ({ file: t.split(' (')[0], why: (t.match(/\((.*)\)$/) || [])[1] || '' }));
   lastSeen = { sig: '', at: 0 };
@@ -778,7 +796,9 @@ const CSS = `#iba-dna{width:min(1180px,94vw);max-height:88vh;overflow:auto;backg
 #iba-dna .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}#iba-dna .card{border:1px solid #ffffff1f;border-radius:12px;padding:10px 12px;background:#ffffff06}
 #iba-dna .card h4{margin:0 0 2px;font-size:14px}#iba-dna .card .f{font:700 11px system-ui;color:#3FB8C8;letter-spacing:.08em}
 #iba-dna .undone{opacity:.5;text-decoration:line-through}
-#iba-dna .cooback{border:1px solid #a98bff66;border-radius:12px;padding:10px 12px;margin-top:8px;background:#a98bff10}` + SF_CSS;
+#iba-dna .cooback{border:1px solid #a98bff66;border-radius:12px;padding:10px 12px;margin-top:8px;background:#a98bff10}
+#iba-dna .dn-l{margin-top:8px;max-height:220px;overflow:auto}#iba-dna .dn-h{font:700 11.5px system-ui;color:#9fb3c8;margin:0 0 3px}#iba-dna .dn-l table{font-size:12px}#iba-dna .dn-l td{padding:4px 6px}
+#iba-dna .dn-ok{color:#a9efc8}#iba-dna .dn-rd{color:#8fe3e3}#iba-dna .dn-bad{color:#ffb0b0}` + SF_CSS;
 let dlg = null, cooAsk = null;
 function moneyRows(list) { return list.map((r) => `<tr><td>${esc(r.po)}</td><td>${esc(vendorOf(r))}</td><td>${esc(siteOf(r))}</td><td>${esc(money(amountOf(r)))}</td><td><span class="pill wait">${esc(r.status)}</span>${r.urgent || typeUrgent(r) ? '<span class="pill u">Urgent</span>' : ''}</td></tr>`).join(''); }
 function html() {
@@ -792,7 +812,7 @@ function html() {
   if (helperMsg) out += `<div class="sf-note e">${esc(helperMsg)}</div>`;
   out += `<div class="grid">
     <div class="card"><div class="f">03 - INV</div><h4>New invoices</h4><div class="muted" style="font-size:12px">${c.inv.under} Under Review. Matches any of them, renames, moves to DC Files\\INVOICE.</div>${totalsHtml(c.inv.moved + c.inv.left, c.inv.moved, c.inv.left, ['Scanned today', 'Matched', 'Need you'])}${leftHtml(S.inv.left)}${S.inv.err ? `<div class="sf-note e">${esc(S.inv.err)}</div>` : ''}<button type="button" data-rina>Open Rina's list</button></div>
-    <div class="card"><div class="f">09 - DN</div><h4>Delivery notes</h4><div class="muted" style="font-size:12px">${c.dn.waiting} waiting (Report / Approved / SRV Done). Combined, then ${cooOn() ? 'COO Approval' : 'In Process'}.</div>${totalsHtml(c.dn.moved + c.dn.left, c.dn.moved, c.dn.left, ['Scanned today', 'Combined', 'In Manual'])}${leftHtml(S.dn.left)}<div class="msg" data-dna-msg>${esc(msg || 'Watching 09 - DN.')}</div></div>
+    <div class="card"><div class="f">09 - DN</div><h4>Delivery notes</h4><div class="muted" style="font-size:12px">${c.dn.waiting} waiting (Report / Approved / SRV Done). Combined, then ${cooOn() ? 'COO Approval' : 'In Process'}.</div>${totalsHtml(c.dn.moved + c.dn.left, c.dn.moved, c.dn.left, ['Scanned today', 'Combined', 'In Manual'])}${leftHtml(S.dn.left)}<div class="msg" data-dna-msg>${esc(msg || 'Watching 09 - DN.')}</div><div data-dna-scans>${scansHtml()}</div></div>
     <div class="card"><div class="f">05 - SRV</div><h4>MD signed</h4><div class="muted" style="font-size:12px">${groups.length} in CEO Approval (summary notes count once). Matched only against CEO Approval, then With Accounts.</div>${totalsHtml(c.srv.moved + c.srv.left, c.srv.moved, c.srv.left, ['Scanned today', 'With Accounts', 'Need you'])}${leftHtml(S.srv.left)}${S.srv.err ? `<div class="sf-note e">${esc(S.srv.err)}</div>` : ''}</div>
   </div>`;
   out += `<div class="bar"><span class="l">Scans are read when the scanner has finished (about 30 seconds). Nothing happens to scans you have not made: the rest simply wait.</span><button type="button" data-check>Check now</button></div>`;
