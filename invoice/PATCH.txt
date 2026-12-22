@@ -1,3 +1,7 @@
+18.0.0 patch 658 - 22-Dec-2026
+1. Committed POs by activity (Irwin): inside No delivery yet / Partly delivered, POs are grouped by activity (heading + subtotal per activity), oldest PO date first. New look like Committed cost: navy group bar with PO count and balance, bold Balance, closed POs with balance shaded yellow. Activity column dropped (a PO on two activities shows "also ..." under Epicor); CSV keeps it plus activity subtotals.
+Files: index.html, js/iba-iris-brain.js, ../reports/ (report-balance.js, report-committed.css, index.html)
+
 18.0.0 patch 657 - 22-Dec-2026
 1. Committed cost report bars (Irwin): green only when fully delivered (no balance); any line with a balance left = vivid yellow, to check why still open. A line with a tiny balance shows 99%, never 100%.
 Files: index.html, js/iba-iris-brain.js, ../reports/ (report-committed.js/.css, index.html)
