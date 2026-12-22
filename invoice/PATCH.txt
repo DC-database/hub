@@ -1,3 +1,8 @@
+18.0.0 patch 672 - 22-Dec-2026
+1. 09 - DN (Irwin): a DN scan also matches invoices still in For SRV (the site forgot SRV Done). Combined the same way, then COO Approval / In Process; the save also sets srvDoneBy "<you> (DN scan)" + srvDoneAt, and the history line says "SRV Done was not marked by <attention>, closed by the DN scan". Ana's count and the waiting table stay on Report / Approved / SRV Done; the card adds "+ N still For SRV (matched too)".
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-office-dna.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 671 - 22-Dec-2026
 1. Ana · Scan folders, 09 - DN card (Irwin: "not professional in that small area"): the card now only says "N in 09 - DN now · N combined today" with a See all button. See all opens a full-width "Delivery notes today" section under the cards: scans in the folder (time + what is happening) and Combined today as a proper table (Scan, Combined, PO, Vendor, Site, Amount, Status now, Attention, Open PDF). Hide closes it.
 IRIS note: Scan folders pipeline

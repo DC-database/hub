@@ -412,7 +412,7 @@ async function reprint(list) {
 // ==========================================================================
 const PIPE = 'system_settings/office_pipeline';
 const LOG_KEY = 'iba-scanflow-log-v1', STATE_KEY = 'iba-scanflow-state-v1', MT_KEY = 'iba-scanflow-invmtime-v1', HELPER_KEY = 'iba-scanflow-helper-v1';
-const DN_STATUSES = ['report', 'approved', 'srv done'];
+const DN_STATUSES = ['report', 'approved', 'srv done', 'for srv']; // p672 (Irwin): For SRV too - a site that forgot SRV Done never got its DN combined; the scan closes the SRV step
 const SRV_HOLD = ['under review', 'for srv', 'report', 'report approval', 'for approval', 'approved', 'srv done', 'dna', 'coo approval', 'in process'];
 const mainDb = () => G('db') || window.db || null;
 let cfg = { coo: true, at: 0 }, cfgAt = 0;
@@ -448,6 +448,7 @@ function dnWaits(r) {
   return true;
 }
 function dnRows() { return allRows().filter(dnWaits); }
+function dnMain() { return dnRows().filter((r) => st(r) !== 'for srv'); } // p672: counts / table = the 3 normal statuses (For SRV is only matched, it still waits on the site)
 function ceoGroups() {
   const out = new Map();
   for (const r of allRows()) {
@@ -458,7 +459,7 @@ function ceoGroups() {
   }
   return [...out.values()];
 }
-function count() { return on() ? dnRows().length : draftRows().length + waitingRows().length; }
+function count() { return on() ? dnMain().length : draftRows().length + waitingRows().length; }
 
 // ------------------------------------------------------------------ the bot (primary office PC, helper on)
 let ticking = false, msg = '', lastSeen = { sig: '', at: 0 }, ocrCache = {}, unreadNow = [], lastInvAt = 0, lastSrvAt = 0, lastMtAt = 0, helperMsg = '';
@@ -704,9 +705,10 @@ async function routeAuto(r, why, scan, file) {
   if (!isDna(r)) Object.assign(dnaPatch, { prev, to, urgent, order: Date.now(), addedAt: Date.now(), addedBy: me() });
   if (stamped) { dnaPatch.stamps = Object.assign({}, (r.dna || {}).stamps || {}, { [safeKey(stamped)]: { place: 'M', at: Date.now(), coo: false, by: r.last_approver || '' } }); dnaPatch.places = Object.assign({}, (r.dna || {}).places || {}, { M: stamped }); }
   const before = st(r);
+  const srvSkip = before === 'for srv'; // p672: the site never marked SRV Done; the delivery note proves it, so this save closes it
   const saved = await saveEntry(r, (x) => st(x) === before,
-    { status, remarks: status, attention: to, ...stamp(), approvalReturnOpen: false, urgent: urgent || null, urgentBy: urgent ? me() : null, urgentAt: urgent ? Date.now() : null, dna: dnaPatch },
-    why + (stamped ? '; ESN ' + stamped + ' stamped on the DN page' : '') + '; sent to ' + to + ' (' + status + (urgent ? ', Urgent' : '') + ')');
+    { status, remarks: status, attention: to, ...stamp(), approvalReturnOpen: false, ...(srvSkip ? { srvDoneBy: me() + ' (DN scan)', srvDoneAt: Date.now() } : {}), urgent: urgent || null, urgentBy: urgent ? me() : null, urgentAt: urgent ? Date.now() : null, dna: dnaPatch },
+    why + (srvSkip ? '; SRV Done was not marked' + (prev.attention ? ' by ' + prev.attention : '') + ', closed by the DN scan' : '') + (stamped ? '; ESN ' + stamped + ' stamped on the DN page' : '') + '; sent to ' + to + ' (' + status + (urgent ? ', Urgent' : '') + ')');
   try { O()?.sync(r, saved); } catch (_) {}
   if (status === 'In Process' && stamped) { try { await printFirst(r, false); } catch (e) { log(`<b>Ana</b> PO ${esc(r.po)}: page 1 not printed (${esc(e.message)}). Press P in CEO Approval later or print by hand.`); } }
   logAdd({ kind: 'dn', po: r.po, key: r.key, file: file || '', scan: scan || '', prev, legacy, to: status, text: `09 - DN: PO ${r.po} ${vendorOf(r)}: ${prev.status} → ${status}${scan ? ' (' + scan + ')' : ' (by hand)'}` });
@@ -783,7 +785,7 @@ setInterval(() => { try { refreshUi(); } catch (_) {} }, 30000);
 // ------------------------------------------------------------------ totals for Rina's list and the cards
 function counts() {
   return { inv: { moved: S.inv.moved || 0, left: (S.inv.left || []).length, under: allRows().filter((r) => st(r) === 'under review').length },
-    dn: { waiting: dnRows().length, left: Math.max((S.dn.left || []).length, S.dn.manual || 0), moved: S.dn.moved || 0 },
+    dn: { waiting: dnMain().length, forSrv: dnRows().length - dnMain().length, left: Math.max((S.dn.left || []).length, S.dn.manual || 0), moved: S.dn.moved || 0 },
     srv: { waiting: ceoGroups().length, left: (S.srv.left || []).length, moved: S.srv.moved || 0 } };
 }
 function line() { const c = counts(); return `INV: ${c.inv.moved} matched today${c.inv.left ? ', ' + c.inv.left + ' need you' : ''} · DN: ${c.dn.waiting} waiting · SRV: ${c.srv.waiting} in CEO Approval${c.srv.left ? ', ' + c.srv.left + ' need you' : ''} · COO switch ${cooOn() ? 'on' : 'off'}`; }
@@ -831,7 +833,7 @@ let dlg = null, cooAsk = null;
 function moneyRows(list) { return list.map((r) => `<tr><td>${esc(r.po)}</td><td>${esc(vendorOf(r))}</td><td>${esc(siteOf(r))}</td><td>${esc(money(amountOf(r)))}</td><td><span class="pill wait">${esc(r.status)}</span>${r.urgent || typeUrgent(r) ? '<span class="pill u">Urgent</span>' : ''}</td></tr>`).join(''); }
 function html() {
   if (!on()) return oldHtml();
-  const c = counts(), back = { ok: backApproved(), rej: backRejected() }, dn = dnRows(), groups = ceoGroups();
+  const c = counts(), back = { ok: backApproved(), rej: backRejected() }, dn = dnMain(), groups = ceoGroups();
   let out = `<header><div><h2>Ana · Scan folders</h2><div class="sub">The scan folders move the invoices on by themselves. You only decide at the start (Rina: For SRV / Report + attention).</div></div><button type="button" class="x" data-close aria-label="Close">×</button></header>`;
   out += `<div class="sw"><button type="button" class="tg ${cooOn() ? 'on' : ''}" data-coo aria-pressed="${cooOn()}" aria-label="COO Approval (ESN)"></button><div><b>COO Approval (ESN) · ${cooOn() ? 'On' : 'Off'}</b><small>On = the COO is away and signs by ESN: after the delivery note scan, invoices go to COO Approval. Off = normal paper: they go to In Process. Checked when each delivery note is combined.</small></div></div>`;
   if (cooAsk) out += `<div class="cooback"><b>COO is back.</b> ${cooAsk.length} invoice${cooAsk.length === 1 ? ' is' : 's are'} in COO Approval and not signed yet. Move them to In Process so you can hand over the paper?
@@ -840,7 +842,7 @@ function html() {
   if (helperMsg) out += `<div class="sf-note e">${esc(helperMsg)}</div>`;
   out += `<div class="grid">
     <div class="card"><div class="f">03 - INV</div><h4>New invoices</h4><div class="muted" style="font-size:12px">${c.inv.under} Under Review. Matches any of them, renames, moves to DC Files\\INVOICE.</div>${totalsHtml(c.inv.moved + c.inv.left, c.inv.moved, c.inv.left, ['Scanned today', 'Matched', 'Need you'])}${leftHtml(S.inv.left)}${S.inv.err ? `<div class="sf-note e">${esc(S.inv.err)}</div>` : ''}<button type="button" data-rina>Open Rina's list</button></div>
-    <div class="card"><div class="f">09 - DN</div><h4>Delivery notes</h4><div class="muted" style="font-size:12px">${c.dn.waiting} waiting (Report / Approved / SRV Done). Combined, then ${cooOn() ? 'COO Approval' : 'In Process'}.</div>${totalsHtml(c.dn.moved + c.dn.left, c.dn.moved, c.dn.left, ['Scanned today', 'Combined', 'In Manual'])}${dnLeftHtml(S.dn.left)}<div class="msg" data-dna-msg>${esc(msg || 'Watching 09 - DN.')}</div><div data-dna-scans>${scansHtml()}</div></div>
+    <div class="card"><div class="f">09 - DN</div><h4>Delivery notes</h4><div class="muted" style="font-size:12px">${c.dn.waiting} waiting (Report / Approved / SRV Done)${c.dn.forSrv ? ' + ' + c.dn.forSrv + ' still For SRV (matched too: the scan marks them SRV Done)' : ''}. Combined, then ${cooOn() ? 'COO Approval' : 'In Process'}.</div>${totalsHtml(c.dn.moved + c.dn.left, c.dn.moved, c.dn.left, ['Scanned today', 'Combined', 'In Manual'])}${dnLeftHtml(S.dn.left)}<div class="msg" data-dna-msg>${esc(msg || 'Watching 09 - DN.')}</div><div data-dna-scans>${scansHtml()}</div></div>
     <div class="card"><div class="f">05 - SRV</div><h4>MD signed</h4><div class="muted" style="font-size:12px">${groups.length} in CEO Approval (summary notes count once). Matched only against CEO Approval, then With Accounts.</div>${totalsHtml(c.srv.moved + c.srv.left, c.srv.moved, c.srv.left, ['Scanned today', 'With Accounts', 'Need you'])}${leftHtml(S.srv.left)}${S.srv.err ? `<div class="sf-note e">${esc(S.srv.err)}</div>` : ''}</div>
   </div>`;
   out += `<div data-dna-full>${fullHtml()}</div>`;
