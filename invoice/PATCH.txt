@@ -1,3 +1,7 @@
+18.0.0 patch 663 - 22-Dec-2026
+1. Rina's list (Irwin): the PDF check runs 4 at a time and checks first the invoices the bot matched today, then the ones with a name, so a matched scan shows in seconds instead of after all 24 checks.
+Files: index.html, js/iba-office.js, js/iba-office-boot.js
+
 18.0.0 patch 662 - 22-Dec-2026
 1. Ana · Scan folders (Irwin): new list "Waiting for the MD-signed SRV (05 - SRV)" = every CEO Approval invoice not scanned yet (summary note = Multi with its POs and total, single = Scan), so a missed scan shows. Together with Rina's Waiting for scan (INV) and Waiting for a delivery note (DN), every folder now shows what is still missing.
 IRIS note: Scan folders pipeline

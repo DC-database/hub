@@ -5790,12 +5790,23 @@ async function openTray() {
 // PDF column: same exact-name check the bots use (print helper on this PC)
 async function checkSetPdfs() {
   const P = window.ibaOfficePrint, t = tray; if (!t || !P || !P.findPdf) return;
-  for (const r of t.rows) {
-    if (tray !== t) return; const c = t.choice[uid(r)]; const pi = poInfo(r.po, r);
-    try { const f = await P.findPdf({ invName: c.name, site: pi.site, po: r.po, invEntryID: r.invEntryID }); t.pdf[uid(r)] = f.found ? 'ok' : 'no'; }
-    catch (e) { t.pdf[uid(r)] = 'off'; t.pdfErr = e.message || 'The print helper is not running on this PC.'; t.rows.forEach((q) => { if (!t.pdf[uid(q)]) t.pdf[uid(q)] = 'off'; }); paintPdfCells(); return; }
-    paintPdfCells();
+  // p663 (Irwin): scans the bot matched are checked first, 4 at a time, so they show at once
+  let rows = t.rows;
+  if (window.ibaScanFlow?.on()) {
+    let moved = new Set(); try { moved = new Set((JSON.parse(localStorage.getItem('iba-scanflow-log-v1') || '[]') || []).filter((x) => x && x.kind === 'inv' && !x.undone).map((x) => x.po + '/' + x.key)); } catch (_) {}
+    const rank = (r) => moved.has(r.po + '/' + r.key) ? 0 : (String(r.invName || '').trim() && norm(r.invName) !== 'nil' ? 1 : 2);
+    rows = t.rows.slice().sort((a, b) => rank(a) - rank(b));
   }
+  let i = 0, off = false;
+  const one = async (r) => {
+    const c = t.choice[uid(r)]; const pi = poInfo(r.po, r);
+    try { const f = await P.findPdf({ invName: c.name, site: pi.site, po: r.po, invEntryID: r.invEntryID }); t.pdf[uid(r)] = f.found ? 'ok' : 'no'; }
+    catch (e) { off = true; t.pdf[uid(r)] = 'off'; t.pdfErr = e.message || 'The print helper is not running on this PC.'; }
+    if (tray === t) paintPdfCells();
+  };
+  const worker = async () => { while (!off && tray === t && i < rows.length) await one(rows[i++]); };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  if (off && tray === t) { t.rows.forEach((q) => { if (!t.pdf[uid(q)]) t.pdf[uid(q)] = 'off'; }); paintPdfCells(); }
 }
 function pdfCell(k) { const v = tray && tray.pdf[k]; return v === 'ok' ? '<span class="iba-off-pdfok">Found</span>' : v === 'no' ? '<span class="iba-off-pdfno">Not yet</span>' : v === 'off' ? `<span class="iba-off-why" title="${esc((tray && tray.pdfErr) || '')}">Helper off</span>` : '<span class="iba-off-why">Checking…</span>'; }
 function paintPdfCells() { if (!tray) return; root.querySelectorAll('.iba-off-pop tr[data-k]').forEach((tr) => { const td = tr.querySelector('[data-pdf]'); if (td) td.innerHTML = pdfCell(tr.dataset.k); }); if (window.ibaScanFlow?.on()) paintTray(); }
