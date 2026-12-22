@@ -59,3 +59,6 @@ table.cc-t{width:100%;border-collapse:collapse}
 .cb-t tr.cc-go{cursor:pointer}
 .cb-t tr.cc-go:hover td{background:#e6f3f6}
 @media print{.cc-hint2{display:none}}
+/* p657 (Irwin): green only when fully delivered; any balance left = vivid yellow (check why still open) */
+.cb-bar.cb-open i{background:#FFD400}
+.cb-bar.cb-open{background:#fff4b3}

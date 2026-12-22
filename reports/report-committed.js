@@ -129,7 +129,7 @@
       const csv = [["Site", "Site name", "Activity", "PO amount", "Delivered", "Committed (balance)", "% delivered"]];
       const G = [0, 0, 0];
       let body = "";
-      const sbar = (d, t) => { const v = t ? Math.max(0, Math.min(100, d / t * 100)) : 0; return "<span class=\"cb-bar\"><i style=\"width:" + v.toFixed(0) + "%\"></i></span>" + pct(d, t); };
+      const sbar = (d, t) => { const v = t ? Math.max(0, Math.min(100, d / t * 100)) : 0; return "<span class=\"cb-bar" + (t - d > 0.005 ? " cb-open" : "") + "\"><i style=\"width:" + v.toFixed(0) + "%\"></i></span>" + (t - d > 0.005 && pct(d, t) === "100%" ? "99%" : pct(d, t)); };
       keys.forEach((k) => {
         const s = S[k], T = [0, 0];
         const names = ACTS.concat(Object.keys(s.acts).filter((n) => !ACTS.includes(n)));
@@ -170,7 +170,7 @@
       /* p652: page 2 = each activity with its Class Description sub-entries (same totals as page 1) */
       /* p654 (Irwin): one block per activity - heading bar, its classes, subtotal, space before the next */
       let clsBody = "";
-      const bar = (d, t) => { const v = t ? Math.max(0, Math.min(100, d / t * 100)) : 0; return "<span class=\"cb-bar\"><i style=\"width:" + v.toFixed(0) + "%\"></i></span>" + pct(d, t); };
+      const bar = (d, t) => { const v = t ? Math.max(0, Math.min(100, d / t * 100)) : 0; return "<span class=\"cb-bar" + (t - d > 0.005 ? " cb-open" : "") + "\"><i style=\"width:" + v.toFixed(0) + "%\"></i></span>" + (t - d > 0.005 && pct(d, t) === "100%" ? "99%" : pct(d, t)); };
       const cRow = (cls, a, v) => "<tr class=\"" + cls + "\"><td>" + a + "</td><td class=\"r\">" + m(v[0]) + "</td><td class=\"r\">" + m(v[1]) + "</td><td class=\"r cb-com\">" + m(v[0] - v[1]) + "</td><td class=\"r\">" + bar(v[1], v[0]) + "</td></tr>";
       const cHead = "<thead><tr><th>Class Description</th><th>PO amount</th><th>Delivered</th><th>Committed (balance)</th><th>% delivered</th></tr></thead>";
       keys.forEach((k) => {

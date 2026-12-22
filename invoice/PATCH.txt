@@ -1,3 +1,7 @@
+18.0.0 patch 657 - 22-Dec-2026
+1. Committed cost report bars (Irwin): green only when fully delivered (no balance); any line with a balance left = vivid yellow, to check why still open. A line with a tiny balance shows 99%, never 100%.
+Files: index.html, js/iba-iris-brain.js, ../reports/ (report-committed.js/.css, index.html)
+
 18.0.0 patch 656 - 22-Dec-2026
 1. Committed cost report is now one report (Irwin): the old plain activity table is gone; "Summary by activity" (new style, click an activity for its POs) is at the top, then "By activity and Class Description" blocks, then Closed POs with balance - check, then notes.
 Files: index.html, js/iba-iris-brain.js, ../reports/ (report-committed.js/.css, index.html)
