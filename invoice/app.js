@@ -2990,6 +2990,7 @@ async function handleUpdateJobEntry(e) {
                 // Critical: do not carry IPC/old response state into the new Invoice task.
                 jobData.dateResponded = null;
                 jobData.invoiceConvertedFrom = originalJobType || 'Job Record';
+                if (/\bipc\b/i.test(String(originalJobType || ''))) jobData.group = 'IPC'; // p660 (Irwin): an IPC job converted to invoice is always type IPC (Urgent, Report)
                 jobData.invoiceConvertedAt = firebase.database.ServerValue.TIMESTAMP;
                 jobData.invoiceConvertedBy = currentUser;
             } else if (attentionChanged) {
@@ -4017,7 +4018,7 @@ async function handleSaveModifiedTask() {
                 updates.status = 'New Entry';
                 updates.attention = getWorkdeskInvoiceHandlerSafe();
                 updates.invoiceDate = invoiceDate;
-                updates.group = invoiceGroup;
+                updates.group = /\bipc\b/i.test(String(originalFor || 'IPC')) ? 'IPC' : invoiceGroup; // p660 (Irwin): converted from IPC = type IPC
                 updates.date = todayStr;
                 updates.dateResponded = null;
                 updates.invoiceConvertedFrom = originalFor || 'IPC Processed';

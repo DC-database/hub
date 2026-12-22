@@ -1,3 +1,14 @@
+18.0.0 patch 660 - 22-Dec-2026
+1. Scan folders run the invoice pipeline (Irwin): no Start, no Confirm and start, no D, no Space for these steps. Irwin only decides at the start.
+   - 03 - INV: scan any time; the bot matches any Under Review invoice (PO on front or last page + invoice no. or amount), renames and moves it to DC Files\INVOICE. Rina's list shows Scanned today / Matched / Need your rename; Send sends the scanned rows (For SRV / Report + attention). A scan with 2 POs inside is held.
+   - Report / Approved / SRV Done wait for the delivery note scan (09 - DN): combined in front of the invoice PDF, approver ESN stamped on it, then COO Approval (COO Approval (ESN) switch on) or In Process (switch off, ESN page printed on A4 Color). No ESN sticker for these, no COO list print.
+   - 05 - SRV: matched only against CEO Approval (summary note by vendor, single by PO + vendor + packing slip + amount), renamed with the SRV name, moved to DC Files\SRV, With Accounts. A scan fitting an invoice in another status is not moved; the bot says why.
+   - Ana · Scan folders window: COO switch (off offers to move unsigned COO Approval invoices to In Process), totals per folder, waiting list, Today's moves with Undo.
+   - Advance and IPC invoices are Urgent by type until CEO Approval. An IPC Application / IPC Processed job converted to invoice is always type IPC.
+   Needs the print helper of patch 660 (iba-scan-auto.ps1); with an older helper the old buttons keep working.
+IRIS note: Scan folders pipeline (new), DNA (Delivery Note Approval)
+Files: index.html, app.js, js/iba-office.js, js/iba-office-dna.js, js/iba-office-print.js, js/iba-office-boot.js, js/iba-1705-urgtick.js, js/iba-iris-brain.js; print helper iba-print-helper.ps1 + iba-scan-auto.ps1 (PC)
+
 18.0.0 patch 659 - 22-Dec-2026
 1. Purchase Order report (Irwin): P.O. Number / P.O. Date / Req. Number boxes now line up with the right edge of the Ship To box and item table; a line under every item row.
 Files: index.html, js/iba-iris-brain.js, ../reports/ (report-po.css, index.html)

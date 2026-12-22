@@ -206,6 +206,10 @@
             recent[key] = { on: a.on, by: o.urgentBy, at: o.urgentAt, t: Date.now() };
             return was === a.on ? null : { po: po, key: key, on: a.on, status: status };
         }
+        // p660 (Irwin): Advance / IPC invoices are Urgent by their type from start to finish; cleared at CEO Approval
+        var typeUrg = o.urgentWhy === 'type' || (!Object.prototype.hasOwnProperty.call(o, 'urgentWhy') && ((saved(po, key) || {}).urgentWhy === 'type'));
+        if (hasStatus && typeUrg && !/^(ceo approval|for accounts|with accounts|paid)$/i.test(String(o.status || '').trim())) return null;
+        if (hasStatus && typeUrg) { o.urgentWhy = null; }
         // the status moves on: the urgent approval is over
         if (hasStatus && !forApproval(o.status)) {
             o.urgent = null; o.urgentBy = null; o.urgentAt = null;

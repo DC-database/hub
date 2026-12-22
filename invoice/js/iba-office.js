@@ -2144,6 +2144,14 @@ function dnaTag(row, t) {
   return ' · DNA · printed ' + d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) + ' ' + ((d.getHours() % 12) || 12) + ':' + String(d.getMinutes()).padStart(2, '0') + (d.getHours() < 12 ? ' AM' : ' PM') + (at > seen ? ' · NEW' : '');
 }
 const DNA_NO_KEY = ['in process', 'for accounts', 'summary']; // p626: D = DNA works in every other tab
+// p660 (Irwin): the scan folders move these on by themselves. Report / Approved / SRV Done wait for the delivery note scan
+// (09 - DN), CEO Approval waits for the MD-signed SRV scan (05 - SRV). Space no longer moves them; D is gone.
+const SCAN_WAIT_TABS = ['report', 'approved', 'srv done'], SCAN_SRV_TABS = ['ceo approval', 'summary'];
+const scanFlowOn = () => !!(window.ibaScanFlow && window.ibaScanFlow.on());
+function scanWaitNote(k) {
+  return SCAN_SRV_TABS.includes(k) ? 'No Space needed: scan the MD-signed SRV into 05 - SRV (Multi for a summary note, Scan for a single). The bot moves it to With Accounts.'
+    : 'No Space needed: scan its delivery note page into 09 - DN. The bot combines it and sends it on (' + (window.ibaScanFlow?.cooOn() ? 'COO Approval' : 'In Process') + ').';
+}
 const RECEIPT_NEXT = { report: 'In Process', approved: 'In Process', 'srv done': 'In Process', 'in process': 'CEO Approval', other: 'In Process' }; // p473 (martin): Other Open Invoices (e.g. Under Review) Space -> In Process // p310: what Space saves in each tab // p308 (martin): Report tab, received Report -> In Process (E.Ali)
 function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front screen first
   if (!isSuperNow() || GUEST || root.hidden) return;
@@ -2207,9 +2215,10 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     q('.iba-invtask-help').textContent = helpFor(k);
   }
   function helpFor(k) {
+    if (scanFlowOn() && SCAN_WAIT_TABS.includes(k)) return ['Waiting for the delivery note scan (09 - DN)', 'A = for approval', 'E = edit amounts', '↑/↓ = move'].join(' · '); // p660
+    if (scanFlowOn() && SCAN_SRV_TABS.includes(k)) return ['Waiting for the MD-signed SRV scan (05 - SRV)', 'E = edit amounts', 'S = one invoice single (out of the note)', '↑/↓ = move'].join(' · ');
     const keys = RECEIPT_TABS.includes(k) ? ['Space = confirm to ' + RECEIPT_NEXT[k], 'A = for approval', 'X = tick several', 'E = edit amounts'] : RELEASE_TABS.includes(k) ? (k === 'summary' ? ['Type the summary note name or a PO in it, Enter, then Space = whole note to SRV Releases', 'S = one invoice single (out of the note)'] : ['Space = SRV Releases (single invoices only)', 'X = tick several', 'E = edit amounts']) : [];
     if (k === 'other') keys.push('Space = In Process');
-    if (window.ibaDna && !DNA_NO_KEY.includes(k)) keys.push('D = DNA'); // p626
     if (window.ibaDna && k === 'ceo approval') keys.push('P = reprint DNA page 1');
     if (TAB_ORDER.includes(k) && !RELEASE_TABS.includes(k)) keys.push(k === 'for accounts' ? 'F = SRV Releases options' : 'F = skip CEO Approval → SRV Releases');
     return [...keys, '↑/↓ = move'].join(' · ');
@@ -2320,6 +2329,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   }
   async function confirmReceipt(group,index) {
     if (busy) return;
+    if (scanFlowOn() && SCAN_WAIT_TABS.includes(tab)) { setNote(scanWaitNote(tab), 'err'); return; } // p660
     busy = true;
     const target = RECEIPT_NEXT[tab] || 'In Process'; // p310
     setNote('Saving PO ' + group.items[0].po + '…', 'busy');
@@ -2452,6 +2462,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
   }
   async function releaseNow(group, index, k) { // p392 (martin): Space on a CEO-approved invoice / summary note = SRV Releases (waits for the scan)
     if (busy) return;
+    if (scanFlowOn() && SCAN_SRV_TABS.includes(k)) { setNote(scanWaitNote(k), 'err'); return; } // p660
     const row = group.items[0];
     if (!canOpenAccounts(group, k)) { setNote('SRV Releases is unavailable: ' + (row?.status || 'no invoice status') + '.', 'err'); return; }
     const what = group.note ? 'Summary ' + group.note : 'PO ' + row.po;
@@ -2586,6 +2597,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     const groups = tickedGroups(tab);
     if (!groups.length) return;
     if (key === 'a') { openSendTo(groups[0], 0, groups); return; }
+    if (scanFlowOn() && (SCAN_WAIT_TABS.includes(tab) || SCAN_SRV_TABS.includes(tab))) { setNote(scanWaitNote(tab), 'err'); return; } // p660
     busy = true;
     const done = [], failed = [];
     try {
@@ -2883,7 +2895,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
     const k = event.key.toLowerCase();
     if ((k !== 'd' && k !== 'p') || !window.ibaDna || event.defaultPrevented || event.isComposing || event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
         event.target.closest('input, textarea, select, [contenteditable], .iba-srv-release-choice, .iba-invtask-sendto')) return;
-    if (k === 'd' && DNA_NO_KEY.includes(tab)) return;
+    if (k === 'd') return; // p660 (Irwin): no D any more, the delivery note scan decides
     if (k === 'p' && tab !== 'ceo approval') return;
     event.preventDefault(); if (!busy) runDna(k);
   });
@@ -5151,6 +5163,7 @@ async function makeInvoice(j) {
   const vendor = nameText(pd['Supplier Name'] || pd['Supplier Name:'] || j.vendorName || 'N/A');
   let group = j.group || j.category || 'Normal'; try { const g = G('imNormalizeInvoiceGroupValue'); if (typeof g === 'function') group = g(group); } catch (_) {}
   group = nameText(group) || 'Normal';
+  if (/\bipc\b/i.test(String(j.invoiceConvertedFrom || j.convertedFromFor || ''))) group = 'IPC'; // p660 (Irwin): converted from an IPC job = IPC (Urgent, Report)
   const amt = String(j.amount || '').replace(/[,\s]/g, '');
   const inv = {
     invNumber: nf.no, invName: nameText(`${site}-${po}-${invEntryID}-${cutText(vendor, 21) || 'Vendor'}`), details: '', srvName: '',
@@ -5604,6 +5617,7 @@ function vendorSiteKey(row) {
 function guessTask(r) {
   // p573 (martin): Reception picks the type; IPC = Report (Gio)
   if (norm(r.group || r.invoiceGroup) === 'ipc') return { task: 'Report', why: 'Reception marked it IPC' };
+  if (/\bipc\b/i.test(String(r.invoiceConvertedFrom || r.convertedFromFor || ''))) return { task: 'Report', why: 'Converted from an IPC job' }; // p660
   if (/ipc/i.test(String(r.invNumber || '') + ' ' + String(r.invName || ''))) return { task: 'Report', why: 'IPC in the invoice no. / name' };
   const samePo = rows.some(row => row.po === r.po && row.key !== r.key &&
     ([row, ...routingHistory(row)].some(event => /^(report|report approval|report approved)$/i.test(String(event.status || '').trim()))));
@@ -5757,9 +5771,17 @@ async function openTray() {
   for (const r of list) {
     const sv = SET.saved[skey(uid(r))];
     const g = guessTask(r); const task = sv ? sv.task : g.task; const w = await whoFor(task, r);
-    tray.choice[uid(r)] = { task, why: sv ? 'you saved it' : g.why, toWhy: sv ? 'you saved it' : (w.why || ''), name: (sv && sv.name) || r.invName || autoName(r), to: (sv && sv.to) || w.pick, skip: !!(sv && sv.skip), cands: w.list, cand: { [task]: w.list }, candWhy: { [task]: w.why || '' } };
+    const sfName = window.ibaScanFlow?.on() ? (String(r.invName || '').trim() && norm(r.invName) !== 'nil' ? rinaInvoiceName(String(r.invName).replace(/\.pdf$/i, '')) : autoName(r)) : ''; // p660: the name the scan got
+    tray.choice[uid(r)] = { task, why: sv ? 'you saved it' : g.why, toWhy: sv ? 'you saved it' : (w.why || ''), name: sfName || (sv && sv.name) || r.invName || autoName(r), to: (sv && sv.to) || w.pick, skip: !!(sv && sv.skip), cands: w.list, cand: { [task]: w.list }, candWhy: { [task]: w.why || '' } };
   }
-  Q('.iba-off-pop h3').textContent = `Rina · Under Review (${list.length}) · waiting for your go`;
+  Q('.iba-off-pop h3').textContent = `Rina · Under Review (${list.length})`;
+  if (window.ibaScanFlow?.on()) { // p660 (Irwin): scans first. The bot already renamed + moved the scans it matched.
+    Q('.iba-off-pop p').textContent = 'Scan the reception paper into 12 - Tempory scan\\03 - INV whenever you like: the bot matches each scan (PO on the front or last page + invoice no. or amount), renames it and moves it to DC Files\\INVOICE. Rows with PDF Found are ready: check the task and who it goes to, then Send. Rows not scanned yet wait here. Advance and IPC go Urgent by themselves.';
+    Q('.iba-off-popb').innerHTML = `<div class="iba-off-trayhead"><label><input type="checkbox" class="iba-off-rina" ${rinaOn() ? 'checked' : ''}> Rina collects automatically (Sat–Thu, 8:00–9:00 AM catch-up and 4:00–4:30 PM Qatar time)</label><span class="iba-off-cnt" data-paper-match-count aria-live="polite"></span><button type="button" class="iba-off-copyall">Copy all for Excel</button></div><div class="iba-sf-tray" data-sf-inv>${window.ibaScanFlow.invHtml()}</div><div class="iba-off-rows"></div><div class="iba-off-actions"><button type="button" class="iba-off-setcancel">Close</button><button type="button" class="iba-off-done">Send</button></div>`;
+    paintTray(); Q('.iba-off-pop').hidden = false;
+    checkSetPdfs();
+    return;
+  }
   Q('.iba-off-pop p').textContent = 'Tick Paper match beside Site after checking the physical invoice. Match in any order. The list stays sorted by vendor, PO, and invoice date. IPC or previous Report work on the PO goes to Report. For SRV uses recent vendor and site history when there is a match. Change anything, tick Skip to keep one here, then Save. Edit fixes an invoice right here. Back on Rina\'s card press Start, confirm the scan list, then scan or paste the invoices into 12 - Tempory scan\\03 - INV. When the count matches, Rina renames and moves them to DC Files\\INVOICE and Sami sorts each one.';
   Q('.iba-off-popb').innerHTML = `<div class="iba-off-trayhead"><label><input type="checkbox" class="iba-off-rina" ${rinaOn() ? 'checked' : ''}> Rina collects automatically (Sat–Thu, 8:00–9:00 AM catch-up and 4:00–4:30 PM Qatar time; missed 4 PM run catches up until midnight)</label><span class="iba-off-cnt" data-paper-match-count aria-live="polite"></span><button type="button" class="iba-off-copyall" title="Same list as the Under Review list skill: no header, tab between cells, one row per invoice name, vendor A-Z">Copy all for Excel</button></div><div class="iba-off-rows"></div><div class="iba-off-actions"><button type="button" class="iba-off-setcancel">Cancel</button><button type="button" class="iba-off-done">Save</button></div>`;
   paintTray(); Q('.iba-off-pop').hidden = false;
@@ -5776,7 +5798,7 @@ async function checkSetPdfs() {
   }
 }
 function pdfCell(k) { const v = tray && tray.pdf[k]; return v === 'ok' ? '<span class="iba-off-pdfok">Found</span>' : v === 'no' ? '<span class="iba-off-pdfno">Not yet</span>' : v === 'off' ? `<span class="iba-off-why" title="${esc((tray && tray.pdfErr) || '')}">Helper off</span>` : '<span class="iba-off-why">Checking…</span>'; }
-function paintPdfCells() { if (!tray) return; root.querySelectorAll('.iba-off-pop tr[data-k]').forEach((tr) => { const td = tr.querySelector('[data-pdf]'); if (td) td.innerHTML = pdfCell(tr.dataset.k); }); }
+function paintPdfCells() { if (!tray) return; root.querySelectorAll('.iba-off-pop tr[data-k]').forEach((tr) => { const td = tr.querySelector('[data-pdf]'); if (td) td.innerHTML = pdfCell(tr.dataset.k); }); if (window.ibaScanFlow?.on()) paintTray(); }
 function optList(c) { const seen = new Set(); const out = []; (c.cands || []).concat(tray.names).forEach((n) => { const k = norm(n); if (!n || seen.has(k)) return; seen.add(k); out.push(n); }); if (c.to && !seen.has(norm(c.to))) out.unshift(c.to); return out; }
 function paintRinaPaperCount() {
   const count = Q('[data-paper-match-count]');
@@ -5791,13 +5813,20 @@ function paintTray() {
   box.innerHTML = `<table class="iba-off-tray iba-off-set"><thead><tr><th scope="col" class="iba-off-paper-cell" title="Physical invoice matches this entry">Paper match</th><th>Site</th><th>PO</th><th>Inv no.</th><th>Invoice name</th><th>Vendor</th><th class="n">Amount</th><th>PDF</th><th>Task</th><th>Send to</th><th>Skip</th></tr></thead><tbody>${tray.rows.map((r) => { const pi = poInfo(r.po, r), k = uid(r), c = tray.choice[k];
     const matched = tray.paperMarks.get(k) === rinaPaperFingerprint(r, pi);
     return `<tr data-k="${esc(k)}" class="${c.skip ? 'is-later ' : ''}${matched ? 'is-paper-matched' : ''}"><td class="iba-off-paper-cell"><input type="checkbox" data-f="paper-match" ${matched ? 'checked' : ''} aria-label="Physical invoice matches PO ${esc(r.po)} ${esc(r.invNumber || '')}"></td><td>${esc(pi.site || '')}</td><td><b>${esc(r.po)}</b><br><small>${esc(r.invEntryID || '')}</small></td><td>${r.invNumber ? `<div class="iba-off-invno"><span>${esc(r.invNumber)}</span><button type="button" data-copytext="${esc(r.invNumber)}" title="Copy the invoice no. (for the SRV)">Copy</button></div>` : ''}<button type="button" class="iba-off-sm iba-off-openinv" data-editinv="${esc(k)}" title="Edit the invoice details here, without opening the Invoice System">Edit</button></td>
-      <td><div class="iba-off-name"><input type="text" value="${esc(c.name)}" data-f="name" aria-label="Invoice name"><button type="button" data-copy title="Copy the name">Copy</button></div></td>
+      <td><div class="iba-off-name"><input type="text" value="${esc(c.name)}" data-f="name" aria-label="Invoice name" ${tray.pdf[k] === 'ok' && window.ibaScanFlow?.on() ? 'readonly title="The scan already has this name"' : ''}><button type="button" data-copy title="Copy the name">Copy</button></div></td>
       <td class="iba-off-tray-vendor">${esc(pi.vendor || '')}</td><td class="n">${esc(money(r.invValue))}</td><td data-pdf>${pdfCell(k)}</td>
       <td><select data-f="task" aria-label="Task"><option ${c.task === 'For SRV' ? 'selected' : ''}>For SRV</option><option ${c.task === 'Report' ? 'selected' : ''}>Report</option></select><small class="iba-off-why">${esc(c.why)}</small></td>
       <td><select data-f="to" aria-label="Send to">${optList(c).map((n) => `<option ${norm(n) === norm(c.to) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${c.toWhy ? `<small class="iba-off-why">${esc(c.toWhy)}</small>` : ''}</td>
       <td><input type="checkbox" data-f="skip" ${c.skip ? 'checked' : ''} aria-label="Skip this one (keep it on your desk)"></td></tr>`; }).join('')}</tbody></table>`;
   const n = tray.rows.filter((r) => !tray.choice[uid(r)].skip).length;
-  const d = Q('.iba-off-done'); d.disabled = false; d.textContent = `Save (${n} to send${tray.rows.length - n ? ', ' + (tray.rows.length - n) + ' skipped' : ''})`;
+  const d = Q('.iba-off-done'); d.disabled = false;
+  if (window.ibaScanFlow?.on()) { // p660: Send = only the rows whose scan is already in DC Files\INVOICE
+    const ready = tray.rows.filter((r) => !tray.choice[uid(r)].skip && tray.pdf[uid(r)] === 'ok').length;
+    d.disabled = !ready; d.textContent = ready ? `Send ${ready}` : 'Send (no scans matched yet)';
+    const c = Q('[data-paper-match-count]'); if (c) c.textContent = `${tray.rows.filter((r) => tray.pdf[uid(r)] === 'ok').length} of ${tray.rows.length} scanned`;
+    return;
+  }
+  d.textContent = `Save (${n} to send${tray.rows.length - n ? ', ' + (tray.rows.length - n) + ' skipped' : ''})`;
 }
 Q('.iba-off-pop').addEventListener('change', async (e) => {
   const t = e.target; if (t.classList.contains('iba-off-rina')) { setRina(t.checked); log(t.checked ? '<b>Rina</b> collects Reception entries by herself again.' : '<b>Rina</b> paused: Reception entries stay at Reception until you press Collect now.'); paintSum(); return; }
@@ -5823,7 +5852,7 @@ Q('.iba-off-pop').addEventListener('click', (e) => {
   if (e.target.closest('.iba-off-copyall')) { const b = e.target.closest('.iba-off-copyall'); const t = trayTsv(); const ok = () => { b.textContent = `Copied ${t.n} rows`; setTimeout(() => { b.textContent = 'Copy all for Excel'; }, 1800); };
     try { navigator.clipboard.writeText(t.tsv).then(ok, () => { const a = document.createElement('textarea'); a.value = t.tsv; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); ok(); }); } catch (_) {} log(`Copied ${t.n} Under Review rows for Excel.`); return; }
   if (e.target.closest('.iba-off-setcancel')) { hidePop(); tray = null; return; }
-  if (e.target.closest('.iba-off-done')) return traySave();
+  if (e.target.closest('.iba-off-done')) return window.ibaScanFlow?.on() ? traySend() : traySave();
 });
 // patch 138 (martin): "Copy all" = exactly the Under Review list skill (xl_ur): Time, PO, Site, Inv No, Inv name,
 // Inv Amount, Amount Paid, Status; no header, tabs; vendor A-Z, PO, invoice date; one row per invoice name.
@@ -5964,6 +5993,22 @@ async function traySave() {
   hidePop(); tray = null; await saveSet();
   log(`You reviewed the Under Review set and saved it (${n} to send). <b>Rina</b> is ready: press <b>Start</b> on her card.`);
   btSel = 'rina'; btTab = 'tasks'; paintBots(true);
+}
+// p660 (Irwin): no Save / Start. Send = the rows whose scan the bot already renamed into DC Files\INVOICE go straight
+// to Sami (For SRV / Report + attention). The choices of the other rows are kept for later.
+async function traySend() {
+  if (!tray) return;
+  const ready = tray.rows.filter((r) => !tray.choice[uid(r)].skip && tray.pdf[uid(r)] === 'ok');
+  const bad = ready.find((r) => !String(tray.choice[uid(r)].to || '').trim());
+  if (bad) { log(`PO ${esc(bad.po)}: pick who it goes to first (or tick Skip).`); return; }
+  if (!ready.length) { log('No scanned invoice to send yet. Scan them into 03 - INV first.'); return; }
+  const now = Date.now();
+  tray.rows.forEach((r) => { const c = tray.choice[uid(r)]; SET.saved[skey(uid(r))] = { po: String(r.po), key: String(r.key), task: c.task, to: String(c.to || ''), name: rinaInvoiceName(c.name), skip: !!c.skip, vendor: poInfo(r.po, r).vendor || '', site: String(poInfo(r.po, r).site || ''), invEntryID: r.invEntryID || '', invNumber: r.invNumber || '' }; });
+  ready.forEach((r) => { const k = skey(uid(r)); SET.run[k] = Object.assign({}, SET.saved[k], { state: 'wait', at: now }); delete SET.saved[k]; });
+  if (!SET.startedAt) SET.startedAt = now;
+  hidePop(); tray = null; await saveSet();
+  log(`You sent ${ready.length} scanned invoice${ready.length === 1 ? '' : 's'}. <b>Sami</b> sorts them now.`);
+  paintBots(true); await setTick(true);
 }
 async function setStart() {
   const list = setRows(); if (!setSaved(list)) { log('Review the set and press Save first.'); return; }
@@ -6125,6 +6170,7 @@ async function sendOne(x) {
   if (norm(orig.status) !== 'under review') return 'changed to ' + (orig.status || '?') + ' by someone';
   const upd = { status: c.task, attention: c.to, releaseDate: today(), statusChangedAt: TS(), lastUpdated: TS(), updatedAt: TS(), updatedBy: meName() };
   if (c.task === 'For SRV') upd.forSrvAt = TS();
+  if (/^(advance|ipc)$/.test(norm(orig.group || orig.invoiceGroup)) || /\bipc\b/i.test(String(orig.invoiceConvertedFrom || orig.convertedFromFor || ''))) { upd.urgent = true; upd.urgentBy = meName(); upd.urgentAt = Date.now(); upd.urgentWhy = 'type'; } // p660 (Irwin): Advance and IPC = Urgent
   const nm = nameText(c.name); if (nm && nm !== nameText(orig.invName)) upd.invName = nm;
   if (window.ibaApprovals && window.ibaApprovals.prepareStatusSave) { try { await window.ibaApprovals.prepareStatusSave(r.po, r.key, orig, upd, c.task); } catch (_) {} }
   await db1.ref(path).update(upd);
@@ -6326,7 +6372,11 @@ function botReviewHtml(only) { // only = a bot's name: just that bot's task tile
     t: invScan.error ? esc(invScan.error) : `<b>${invScan.count || 0} of ${invScan.expected} PDFs</b> detected in 03 - INV.`,
     btns: '<button type="button" data-bt="inv-scans">View scan batch</button>'
   });
-  if (list.length && btLater !== list.length) asks.push({ b: 'Rina', t: `Under Review set: <b>${list.length} invoice${list.length > 1 ? 's' : ''}</b> (${nSrv} For SRV · ${list.length - nSrv} Report). ${saved ? 'Reviewed and saved. Press Start and I do the rest.' : 'Review the table once, Save, then Start.'}`, room: 'Your desk · ' + (saved ? 'Ready to start' : 'Review first'),
+  const sf = window.ibaScanFlow?.on() ? window.ibaScanFlow.counts() : null; // p660: scans first, no Start
+  if (sf && list.length && btLater !== list.length) asks.push({ b: 'Rina', room: 'Your desk · 03 - INV',
+    t: `Under Review: <b>${list.length}</b>. Scans today: <b>${sf.inv.moved}</b> matched${sf.inv.left ? ` · <b style="color:#F7A531">${sf.inv.left} need your rename</b>` : ''}. Matched ones are ready to send.`,
+    btns: `<button type="button" data-bt="set">Open the list</button><button type="button" data-ana-dna>Scan folders</button><div class="iba-off-btns"><button type="button" class="is-cancel" data-bt="later">Later</button></div>` });
+  else if (list.length && btLater !== list.length) asks.push({ b: 'Rina', t: `Under Review set: <b>${list.length} invoice${list.length > 1 ? 's' : ''}</b> (${nSrv} For SRV · ${list.length - nSrv} Report). ${saved ? 'Reviewed and saved. Press Start and I do the rest.' : 'Review the table once, Save, then Start.'}`, room: 'Your desk · ' + (saved ? 'Ready to start' : 'Review first'),
     btns: `<button type="button" data-bt="set">${saved ? 'Review again' : 'Review the set'}</button>${saved && invScan?.state !== 'waiting' ? '<button type="button" data-bt="inv-scans">Review INV scan list</button>' : ''}<div class="iba-off-btns"><button type="button" class="is-go" data-bt="start" ${saved ? '' : 'disabled title="Review the set and Save first"'}>Start</button><button type="button" class="is-cancel" data-bt="later">Later</button></div>` });
   const amb = prints().filter((x) => x.state === 'staged' && !x.file && x.candidates && x.candidates.length);
   const savedPull = window.ibaPoFile?.savedPullCount?.() || 0;
@@ -6339,7 +6389,7 @@ function botReviewHtml(only) { // only = a bot's name: just that bot's task tile
   if (isSuperNow()) {
     const waiting = accountsWaitingRows().length, scan = window.ibaScanBatches?.status('srv');
     const scanning = scan?.state === 'waiting', savedScan = scan?.state === 'saved';
-    if (waiting || scanning || savedScan) asks.push({
+    if (!sf && (waiting || scanning || savedScan)) asks.push({
       b: 'Sami', room: 'SRV Releases', p: scanning && scan.expected ? .7 + .3 * Math.min(1, (scan.count || 0) / scan.expected) : null,
       t: scanning ? (scan.error ? esc(scan.error) : `<b>${scan.count || 0} of ${scan.expected} PDFs</b> detected. Scan the documents in the saved order.`) :
         savedScan ? `<b>${scan.expected} PDFs</b> in the saved scan order. Press Start, then scan the documents.` :
@@ -6349,7 +6399,8 @@ function botReviewHtml(only) { // only = a bot's name: just that bot's task tile
     });
     const received = rows.filter((row) => norm(row.status) === 'srv done').length;
     const inProcess = rows.filter((row) => norm(row.status) === 'in process').length;
-    if (received) asks.push({ b: 'Sami', t: `<b>${received} SRV Done</b> · Confirm which papers you received.`, room: 'Your desk', btns: '<button type="button" data-bt="review-srv-done">Review received invoices</button>' });
+    if (sf && (sf.dn.waiting || sf.srv.waiting)) asks.push({ b: 'Ana', room: 'Scan folders', t: `<b>${sf.dn.waiting}</b> waiting for a delivery note (09 - DN) · <b>${sf.srv.waiting}</b> CEO Approval waiting for the MD-signed SRV (05 - SRV)${sf.dn.left + sf.srv.left ? ` · <b style="color:#F7A531">${sf.dn.left + sf.srv.left} scans need you</b>` : ''}.`, btns: '<button type="button" data-ana-dna>Open scan folders</button>' });
+    else if (received) asks.push({ b: 'Sami', t: `<b>${received} SRV Done</b> · Confirm which papers you received.`, room: 'Your desk', btns: '<button type="button" data-bt="review-srv-done">Review received invoices</button>' });
     if (inProcess) asks.push({ b: 'Rafi', t: `<b>${inProcess} In Process</b> · Select invoices for the next CEO summary.`, room: 'Your desk', btns: '<button type="button" data-bt="review-in-process">Review for CEO</button>' });
   }
   if (SUMC && !SUMC.saved && SUMC.groups?.length) asks.push({ b: 'Rafi', t: `Summary set for <b>${esc(sumcLabel(SUMC.date))}</b>: <b>${SUMC.groups.length} vendor note${SUMC.groups.length === 1 ? '' : 's'}</b> to combine (all CEO Approval, singles left alone). Review, Save, then print today.`,
@@ -6442,11 +6493,12 @@ function botsHtml() {
     work = `<div class="iba-off-card"><h4>Rafi is doing</h4>${p.length ? `<div class="iba-off-btrows">${p.map((x) => { const g = x.prog || {}; const st = x.state === 'error' ? `<span class="is-bad">${esc(x.error || 'Did not print')}</span>` : esc(g.txt || (x.state === 'printing' ? 'Printing…' : 'Waiting its turn'));
       return `<div class="iba-off-btrow"><div class="l"><b>PO ${esc(x.po)}</b> · ${esc(x.esn || '')}<small>${esc(x.vendor || '')}</small></div><button type="button" class="iba-off-sm" data-bt-print="${esc(x.id)}" ${x.state === 'printing' ? 'disabled' : ''}>Print by hand</button><div class="st">${st}</div><div class="iba-off-bar"><i style="width:${Math.max(4, g.pct || 0)}%"></i></div></div>`; }).join('')}</div>` : '<div class="iba-off-empty">Nothing waiting. New approved ESNs print by themselves, 8:30 AM to 6:00 PM.</div>'}<div class="iba-off-btsub"><span>Use Prints for history and resets.</span><button type="button" class="iba-off-sm" data-bt-tab="me">Print history</button></div></div>`; }
   if (B.name === 'Ana') work = `<div class="iba-off-card"><h4>Ask Ana</h4><form class="iba-off-ana" autocomplete="off"><input type="search" placeholder="Search vendor or PO" aria-label="Search vendor or PO"><button type="submit" class="iba-off-sm">Find</button></form><div class="iba-off-empty">Type a vendor name or a PO number. Ana walks to the cabinets and brings back every invoice.</div></div>` +
-    (window.ibaDna && isSuperNow() ? `<div class="iba-off-card"><h4>DNA list · Delivery Note Approval</h4><div class="iba-off-empty">${window.ibaDna.count() ? window.ibaDna.count() + ' invoice(s) on the list or waiting for DN scans.' : 'Empty. In My invoice tasks select invoices and press D.'}</div><button type="button" class="iba-off-sm" data-ana-dna>Open DNA list</button></div>` : ''); // p626
+    (window.ibaDna && isSuperNow() ? `<div class="iba-off-card"><h4>Scan folders · INV, DN, SRV</h4><div class="iba-off-empty">${window.ibaScanFlow?.on() ? esc(window.ibaScanFlow.line()) : (window.ibaDna.count() ? window.ibaDna.count() + ' invoice(s) on the list or waiting for DN scans.' : 'Empty.')}</div><button type="button" class="iba-off-sm" data-ana-dna>Open scan folders</button></div>` : ''); // p626, p660
   const others = BOTS.map((x) => x.name).filter((n) => n !== B.name); const hint = others.length ? `<p class="iba-off-hint">Tap ${others.slice(0, -1).join(', ')}${others.length > 1 ? ' or ' : ''}${others[others.length - 1]} to see their tasks.</p>` : '';
   return strip + prof + (mine ? `<section class="iba-off-attention iba-off-mine"><h3>${esc(B.name)}'s tasks</h3>${mine}</section>` : '') + hint + run + work; // p482, p484 hint
 }
 Q('.iba-off-side').addEventListener('click', (e) => { if (e.target.closest('[data-ana-dna]')) window.ibaDna?.open(); }); // p626
+root.addEventListener('click', (e) => { if (e.target.closest('[data-ana-dna]') && !e.target.closest('.iba-off-side')) window.ibaDna?.open(); }); // p660: Rina / Ana task tiles
 Q('.iba-off-side').addEventListener('submit', (e) => { const f = e.target.closest('.iba-off-ana'); if (!f) return; e.preventDefault(); const q = f.querySelector('input').value.trim(); if (!q) return;
   const b = BOTS[3]; log(`You asked <b>Ana</b>: "${esc(q)}"`); if (!b.busy) busy(b, async () => { b.hidden = false; status(b, 'Searching the cabinets'); await go(b, b.cab); await wait(600); findAny(/^\d{4,}$/.test(q) ? q : q, b); await wait(1500); status(b, b.role); await go(b, b.home); }); else findAny(q, b); });
 window.addEventListener('iba:scan-batch-status', (event) => {
@@ -7353,9 +7405,14 @@ async function backgroundTick() {
     }
   } finally { officeBackgroundBusy = false; }
 }
-window.ibaOffice = { ready: true, backgroundTick, summary, open, close, refresh: () => loadData(), collect: () => rinaCollect(true), set: () => SET,
+window.ibaOffice = { ready: true, backgroundTick, summary, open, close, refresh: () => loadData(), collect: () => rinaCollect(true), set: () => SET, openRina: () => openTray(), // p660
   // p626: what js/iba-office-dna.js (Ana's DNA list) needs from the office
-  dna: { rows: () => rows, sync: (row, saved) => syncOfficeReceiptRow(row, saved), paintSum: () => paintSum(), log: (html) => log(html), poInfo: (po, row) => poInfo(po, row) } };
+  dna: { rows: () => rows, sync: (row, saved) => syncOfficeReceiptRow(row, saved), paintSum: () => paintSum(), log: (html) => log(html), poInfo: (po, row) => poInfo(po, row),
+    // p660: what js/iba-office-scanflow.js (scan folders run by themselves) needs
+    invName: (r) => { const n = String(r.invName || '').trim().replace(/\.pdf$/i, ''); return n && norm(n) !== 'nil' ? rinaInvoiceName(n) : autoName(r); },
+    srvName: (row, note) => invoiceAccountsName(row, note), freeSrvName: (n, own) => freeSrvName(n, own),
+    toAccounts: (group, name) => saveOfficeAccounts(group, name, 'With Accounts'), busyRun: () => new Set(runWaiting().map((x) => x.po + '/' + x.key)),
+    trayPdfRecheck: () => { if (tray && window.ibaScanFlow?.on()) { tray.pdf = {}; const box = Q('[data-sf-inv]'); if (box) box.innerHTML = window.ibaScanFlow.invHtml(); checkSetPdfs(); } } } };
 })();
 
 

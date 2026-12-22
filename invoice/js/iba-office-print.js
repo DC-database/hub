@@ -25,7 +25,7 @@
 (function () {
 'use strict';
 if (window.ibaOfficePrint) return;
-const VERSION = '18.0.0-p199-esn-right';
+const VERSION = '18.0.0-p660';
 const HELPER_MIN = '18.0.0-p151'; // patch 151: helper that checks the Windows queue
 const ROOT = 'system_settings/office_print_queue';
 const HELPER = 'http://localhost:47123';
@@ -91,6 +91,7 @@ function defaultPlace(coo, occupied) {
 // DN page of the combined PDF instead. Only a CEO decision on a DNA invoice follows the normal Ready to Print path.
 function dnaSkip(r) { return !!(r && r.dna && (r.approvalDecision || {}).kind !== 'ceo'); } // r.dna = record, or true on a task-index row
 function wants(r) {
+  if (r && window.ibaDna?.dnWaits?.(r)) return false; // p660: an Approved invoice now waits for its delivery note scan (ESN stamped on the DN page), no sticker
   return r && !dnaSkip(r) && norm(r.status) === 'approved' && String(r.esn || '').trim() && r.approvalFlow !== 'site' && !r.esnState && (forMe(r.attention) || retainedCooApproval(r));
 }
 
