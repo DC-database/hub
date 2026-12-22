@@ -55,3 +55,7 @@ table.cc-t{width:100%;border-collapse:collapse}
 @media print{.cb-h,.cb-n,.cb-bar i,.cb-sub td,.cb-grand td,.cb-t th{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .cb-t{table-layout:fixed}
 .cb-t th:nth-child(1){width:34%}.cb-t th:nth-child(2),.cb-t th:nth-child(3),.cb-t th:nth-child(4){width:16%}.cb-t th:nth-child(5){width:18%}
+.cb-part{font-size:14px;color:#0b3a5b;margin:6px 0 10px;padding-bottom:4px;border-bottom:2px solid #F7A531}
+.cb-t tr.cc-go{cursor:pointer}
+.cb-t tr.cc-go:hover td{background:#e6f3f6}
+@media print{.cc-hint2{display:none}}

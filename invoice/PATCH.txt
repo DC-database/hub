@@ -1,3 +1,7 @@
+18.0.0 patch 656 - 22-Dec-2026
+1. Committed cost report is now one report (Irwin): the old plain activity table is gone; "Summary by activity" (new style, click an activity for its POs) is at the top, then "By activity and Class Description" blocks, then Closed POs with balance - check, then notes.
+Files: index.html, js/iba-iris-brain.js, ../reports/ (report-committed.js/.css, index.html)
+
 18.0.0 patch 655 - 22-Dec-2026
 1. Committed cost by class (page 2): removed the "Summary by activity" block at the end - page 1 already shows it (Irwin).
 Files: index.html, js/iba-iris-brain.js, ../reports/ (report-committed.js, index.html)

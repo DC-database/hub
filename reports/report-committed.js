@@ -129,18 +129,19 @@
       const csv = [["Site", "Site name", "Activity", "PO amount", "Delivered", "Committed (balance)", "% delivered"]];
       const G = [0, 0, 0];
       let body = "";
+      const sbar = (d, t) => { const v = t ? Math.max(0, Math.min(100, d / t * 100)) : 0; return "<span class=\"cb-bar\"><i style=\"width:" + v.toFixed(0) + "%\"></i></span>" + pct(d, t); };
       keys.forEach((k) => {
         const s = S[k], T = [0, 0];
         const names = ACTS.concat(Object.keys(s.acts).filter((n) => !ACTS.includes(n)));
-        body += "<tr class=\"cc-site\"><td colspan=\"5\">Site " + x.esc(k) + (sName(k) ? " · " + x.esc(sName(k)) : "") + "</td></tr>";
+        if (keys.length > 1) body += "<tr class=\"cc-site\"><td colspan=\"5\">Site " + x.esc(k) + (sName(k) ? " · " + x.esc(sName(k)) : "") + "</td></tr>";
         names.forEach((n) => {
           const v = s.acts[n] || [0, 0]; if (!ACTS.includes(n) && !v[0]) return;
           T[0] += v[0]; T[1] += v[1];
           const run = x.esc(JSON.stringify({ id: "balance", args: { site: k, act: n, scope: sc } })); // p644: click = its POs
-          body += "<tr class=\"cc-go\" data-run=\"" + run + "\" title=\"Show the POs of " + x.esc(n) + "\"><td>" + x.esc(n) + " <span class=\"cc-arrow\">›</span></td><td class=\"r\">" + m(v[0]) + "</td><td class=\"r\">" + m(v[1]) + "</td><td class=\"r\">" + m(v[0] - v[1]) + "</td><td class=\"r\">" + pct(v[1], v[0]) + "</td></tr>";
+          body += "<tr class=\"cc-go cb-row\" data-run=\"" + run + "\" title=\"Show the POs of " + x.esc(n) + "\"><td>" + x.esc(n) + " <span class=\"cc-arrow\">›</span></td><td class=\"r\">" + m(v[0]) + "</td><td class=\"r\">" + m(v[1]) + "</td><td class=\"r cb-com\">" + m(v[0] - v[1]) + "</td><td class=\"r\">" + sbar(v[1], v[0]) + "</td></tr>";
           csv.push([k, sName(k), n, v[0].toFixed(2), v[1].toFixed(2), (v[0] - v[1]).toFixed(2), pct(v[1], v[0])]);
         });
-        body += "<tr class=\"cc-tot\"><td>Total site " + x.esc(k) + "</td><td class=\"r\">" + m(T[0]) + "</td><td class=\"r\">" + m(T[1]) + "</td><td class=\"r\">" + m(T[0] - T[1]) + "</td><td class=\"r\">" + pct(T[1], T[0]) + "</td></tr>";
+        body += "<tr class=\"cb-grand\"><td>Total site " + x.esc(k) + "</td><td class=\"r\">" + m(T[0]) + "</td><td class=\"r\">" + m(T[1]) + "</td><td class=\"r\">" + m(T[0] - T[1]) + "</td><td class=\"r\">" + sbar(T[1], T[0]) + "</td></tr>";
         csv.push([k, sName(k), "Total", T[0].toFixed(2), T[1].toFixed(2), (T[0] - T[1]).toFixed(2), pct(T[1], T[0])]);
         if (older.n) {
           body += "<tr class=\"cc-oth\"><td>of which older POs still open (" + older.n + ")</td><td class=\"r\">" + m(older.amt) + "</td><td class=\"r\">" + m(older.del) + "</td><td class=\"r\">" + m(older.amt - older.del) + "</td><td class=\"r\">" + pct(older.del, older.amt) + "</td></tr>";
@@ -198,12 +199,12 @@
       const title = "Committed cost - site " + want + (kind === "all" ? "" : " - " + (kind === "c" ? "complete " : "") + (Y2 !== Y ? Y + " to " + Y2 : Y));
       const html = "<div class=\"cc-page\"><div class=\"cc-head\"><img src=\"../logo%20(1).png\" alt=\"IBA\"><div><h2>Committed Cost Report</h2>" +
         "<div class=\"cc-sub\">" + (want === "all" ? "All sites" : "Site " + x.esc(want) + (sName(want) ? " · " + x.esc(sName(want)) : "")) + " · " + x.esc(scopeText(sc)) + " · Epicor data as of " + x.esc(asOf) + " · QAR</div></div></div>" +
-        "<table class=\"cc-t\"><thead><tr><th>Activity</th><th>PO amount</th><th>Delivered</th><th>Committed (balance)</th><th>% delivered</th></tr></thead><tbody>" + body + "</tbody></table><p class=\"cc-hint\">Click an activity to see its POs.</p>" + check +
-        "<p class=\"cc-note\">PO amount and Delivered from Ecost (PO lines by Activity Name). Committed = PO amount - Delivered. Year = PO date in POVALUE2; still open = Open TRUE in POVALUE2. A PO with no Ecost lines yet counts (nothing delivered, all committed) only when POVALUE2 says Open TRUE, under the supplier's usual activity; others are closed or cancelled.</p></div>" +
-        "<div class=\"cc-page pb-break\"><div class=\"cc-head\"><img src=\"../logo%20(1).png\" alt=\"IBA\"><div><h2>Committed Cost by Class</h2>" +
-        "<div class=\"cc-sub\">" + (want === "all" ? "All sites" : "Site " + x.esc(want) + (sName(want) ? " · " + x.esc(sName(want)) : "")) + " · " + x.esc(scopeText(sc)) + " · Epicor data as of " + x.esc(asOf) + " · QAR</div></div></div>" +
+        "<section class=\"cb-blk\"><div class=\"cb-h cb-h2\"><b>Summary by activity</b><span class=\"cb-hc cc-hint2\">Click an activity to see its POs</span></div>" +
+        "<table class=\"cc-t cb-t\"><thead><tr><th>Activity</th><th>PO amount</th><th>Delivered</th><th>Committed (balance)</th><th>% delivered</th></tr></thead><tbody>" + body + "</tbody></table></section>" +
+        "<h3 class=\"cb-part\">By activity and Class Description</h3>" +
         clsBody +
-        "<p class=\"cc-note\">Each activity with its Class Description lines, biggest committed first; the activity total matches page 1. Class from Ecost; an open PO with no Ecost lines yet uses the supplier's usual class for that activity.</p></div>";
+        check +
+        "<p class=\"cc-note\">PO amount and Delivered from Ecost (PO lines by Activity Name). Committed = PO amount - Delivered. Year = PO date in POVALUE2; still open = Open TRUE in POVALUE2. A PO with no Ecost lines yet counts (nothing delivered, all committed) only when POVALUE2 says Open TRUE, under the supplier's usual activity and class; others are closed or cancelled. Classes listed biggest committed first.</p></div>";
       const q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
       return { title, html, csv: { name: title.replace(/[\\/:*?"<>|]/g, " ") + ".csv", text: "\ufeff" + csv.concat([[]], csvCls).map((r) => r.map(q).join(",")).join("\r\n") },
         note: title + " ready: PO QAR " + m(G[0]) + ", delivered " + m(G[1]) + ", committed " + m(G[0] - G[1]) + "." + (shut.length ? " " + shut.length + " closed PO" + (shut.length > 1 ? "s still show" : " still shows") + " a balance: listed at the bottom to check." : "") };
