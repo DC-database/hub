@@ -77,7 +77,16 @@
     return !KEEP.some((re) => re.test(s));
   }
   let box = null;
-  function close() { if (box) { box.remove(); box = null; } document.removeEventListener("keydown", onKey, true); }
+  function close() {
+    if (box) {
+      // p674: a report opened from another report adds Back steps to the browser history; take them out first
+      // so the browser Back still works for the app after the bot is closed
+      const b = box; box = null; let wait = 0;
+      try { const w = b.querySelector("iframe").contentWindow; if (w.ibaReportsDropBack) wait = w.ibaReportsDropBack(); } catch (_) {}
+      if (wait) { b.style.display = "none"; setTimeout(() => b.remove(), 400); } else b.remove();
+    }
+    document.removeEventListener("keydown", onKey, true);
+  }
   function onKey(e) { if (e.key === "Escape" && box) { e.stopPropagation(); close(); } }
   const SMALL = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(680px,94vw);height:min(780px,90vh);z-index:2147482000;background:transparent;border:0;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.55);overflow:hidden";
   const BIG = "position:fixed;inset:3vh 3vw;z-index:2147482000;background:#0c151d;border:1px solid rgba(120,202,207,.34);border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.55);overflow:hidden";

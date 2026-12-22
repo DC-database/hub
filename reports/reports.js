@@ -187,7 +187,7 @@
     const t = text.toLowerCase();
 
     if (pending) {                       // answering a question
-      if (/^(cancel|stop|no|back)$/.test(t)) { pending = null; say("Cancelled."); return; }
+      if (/^(cancel|stop|no|back)$/.test(t)) { pending = null; fromView = null; say("Cancelled."); return; }
       const need = pending.report.inputs[pending.needIdx];
       const v = need.extract ? need.extract(text) : text;
       if (!v) { say("I need " + need.label + ". " + (need.hint || "")); return; }
@@ -205,7 +205,8 @@
     (r.inputs || []).forEach((n) => { if (n.extract) { const v = n.extract(text); if (v) a[n.key] = v; } });
     return a;
   }
-  function begin(report, args) {
+  function begin(report, args, from) {
+    fromView = from || null;              // p674: the report this one was opened from (Back returns to it)
     pending = { report, args: args || {}, needIdx: 0 };
     next();
   }
@@ -214,6 +215,7 @@
     while (p.needIdx < (p.report.inputs || []).length && p.args[p.report.inputs[p.needIdx].key]) p.needIdx++;
     if (p.needIdx < (p.report.inputs || []).length) {
       const n = p.report.inputs[p.needIdx];
+      uncover();
       const d = say(n.ask || ("Which " + n.label + "?"));
       const ch = typeof n.choices === "function" ? n.choices(host()) : n.choices;
       if (ch && ch.length) {
@@ -230,7 +232,7 @@
     pending = null;
     const acc = p.report.inApp ? true : await ensureAccess();
     if (acc === "ask") {
-      pending = p;
+      pending = p; uncover();
       const d = say("Allow me to read your CSV folder (" + dirHandle.name + ") once for this visit.");
       const b = document.createElement("button"); b.type = "button"; b.className = "pick"; b.textContent = "Allow folder";
       b.addEventListener("click", async () => {
@@ -241,7 +243,7 @@
       return;
     }
     if (!acc) {
-      pending = p;
+      pending = p; uncover();
       waitFolder = true;
       say("First choose your CSV folder (OneDrive - IBA > DC Files > CSV) with the button at the top. I'll remember it.");
       return;
@@ -250,8 +252,9 @@
     try {
       const out = await p.report.build({ load, esc, money, num, niceDate, host: host(), download }, p.args);
       wait.remove();
-      if (out.error) { say(out.error); return; }
+      if (out.error) { uncover(); fromView = null; say(out.error); return; }
       if (out.file) {                         // a file report (CSV): download, no viewer
+        uncover(); fromView = null;
         download(out.file.name, out.file.text);
         const d = say(out.note || "Downloaded " + out.file.name + ".");
         if (out.warn) {                       // important notice (e.g. keep rows whole)
@@ -268,24 +271,67 @@
       b.addEventListener("click", () => openViewer(out.title, out.html, out.csv));
       const box = document.createElement("div"); box.className = "picks"; box.appendChild(b); d.appendChild(box);
     } catch (e) {
-      wait.remove(); say("Something went wrong: " + (e && e.message || e));
+      wait.remove(); uncover(); fromView = null; say("Something went wrong: " + (e && e.message || e));
       console.error(e);
     }
   }
 
   /* ---------- viewer ---------- */
   let viewCsv = null;
+  /* p674 (Irwin): a report opened from another one (click Preliminaries / MEP in Committed cost) keeps the one
+   * you came from, exactly as it was (same place on the page). "‹ Back", Esc, Alt+Left or the browser Back go to it. */
+  const back = [];            // [{ title, csv, holder, top, pushed }]
+  let fromView = null;        // { title, csv } of the report on screen when an activity row was clicked
+  let skipPop = 0;
+  function backBtn() {
+    const b = $("vback"), last = back[back.length - 1];
+    b.hidden = !last; if (last) b.title = "Back to " + last.title + " (Esc)";
+  }
+  function uncover() { if (fromView && $("viewer").classList.contains("on")) closeViewer(true); }
+  function goBack() {
+    const v = back.pop(); if (!v) return;
+    const vb = $("vbody"); vb.innerHTML = "";
+    while (v.holder.firstChild) vb.appendChild(v.holder.firstChild);
+    $("vtitle").textContent = v.title; document.title = v.title;
+    viewCsv = v.csv; $("vcsv").hidden = !viewCsv;
+    if (!$("viewer").classList.contains("on")) { $("viewer").classList.add("on"); try { const h = host(); if (h && h.size) h.size(true); } catch (e) {} }
+    vb.scrollTop = v.top; requestAnimationFrame(() => { vb.scrollTop = v.top; });
+    backBtn();
+  }
+  function dropBack() {                     // forget the Back steps, also in the browser history
+    if (!back.length) return 0;
+    const n = back.filter((v) => v.pushed).length; back.length = 0; backBtn();
+    if (n) { skipPop++; try { history.go(-n); } catch (e) { skipPop--; } }
+    return n;
+  }
+  window.ibaReportsDropBack = dropBack;     // the app calls it when it closes the bot
+  function backClick() {
+    const last = back[back.length - 1]; if (!last) return;
+    if (last.pushed) history.back(); else goBack();     // popstate then calls goBack
+  }
+  window.addEventListener("popstate", () => { if (skipPop) { skipPop--; return; } if (back.length) goBack(); });
   function openViewer(title, html, csv) {
-    $("vtitle").textContent = title; $("vbody").innerHTML = html;
+    if (fromView) {                         // keep the report we came from (its nodes, not a copy)
+      const vb = $("vbody"), holder = document.createElement("div");
+      const top = vb.scrollTop;
+      while (vb.firstChild) holder.appendChild(vb.firstChild);
+      const v = { title: fromView.title, csv: fromView.csv, holder, top: fromView.top != null ? fromView.top : top, pushed: false };
+      try { history.pushState({ ibaReport: back.length + 1 }, ""); v.pushed = true; } catch (e) {}
+      back.push(v); fromView = null;
+    } else dropBack();                        // a fresh report from the chat starts a new trail
+    $("vtitle").textContent = title; $("vbody").innerHTML = html; $("vbody").scrollTop = 0;
     viewCsv = csv || null; $("vcsv").hidden = !viewCsv;
     document.title = title; $("viewer").classList.add("on");
     try { const h = host(); if (h && h.size) h.size(true); } catch (e) {}
+    backBtn();
   }
   document.addEventListener("click", (e) => { // p644: [data-run='{"id":..,"args":{..}}'] in a report opens that report
     const el = e.target.closest && e.target.closest("#vbody [data-run]"); if (!el) return;
     try { const o = JSON.parse(el.getAttribute("data-run")); run(o.id, o.args); } catch (er) { console.error(er); }
   });
-  function closeViewer() { try { const h = host(); if (h && h.size) h.size(false); } catch (e) {} $("viewer").classList.remove("on"); document.title = "IBA Reports"; $("q").focus(); }
+  function closeViewer(keepBack) {
+    if (keepBack !== true) dropBack();      // Close = leave all reports
+    try { const h = host(); if (h && h.size) h.size(false); } catch (e) {} $("viewer").classList.remove("on"); document.title = "IBA Reports"; $("q").focus(); }
 
   /* ---------- formats ---------- */
   function num(v) { const n = parseFloat(String(v == null ? "" : v).replace(/[^0-9.\-]/g, "")); return isNaN(n) ? 0 : n; }
@@ -310,9 +356,10 @@
       if (pending && waitFolder) { waitFolder = false; next(); }
     });
     $("vclose").addEventListener("click", closeViewer);
+    $("vback").addEventListener("click", backClick);
     $("vprint").addEventListener("click", () => window.print());
     $("vcsv").addEventListener("click", () => { if (viewCsv) download(viewCsv.name, viewCsv.text); });
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("viewer").classList.contains("on")) closeViewer(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("viewer").classList.contains("on")) { if (back.length) backClick(); else closeViewer(); } });
     const qs = new URLSearchParams(location.search);
     if (qs.get("embed")) {
       document.body.classList.add("embed");
@@ -329,8 +376,12 @@
   function run(id, args) {
     const r = REPORTS.find((x) => x.id === id);
     if (!r || !usable(r)) { say("That report is not on for your account. Ask Irwin to tick it in Page access."); return; }
-    if ($("viewer").classList.contains("on")) closeViewer();
-    bubble("me", esc(r.name)); begin(r, Object.assign({}, args || {}));
+    let from = null;
+    if ($("viewer").classList.contains("on")) {   // p674: stay on screen while it is made; Back returns here
+      from = { title: $("vtitle").textContent, csv: viewCsv, top: $("vbody").scrollTop };
+      $("vtitle").textContent = "Making " + r.name + "…";
+    }
+    bubble("me", esc(r.name)); begin(r, Object.assign({}, args || {}), from);
   }
   /* p650 (Irwin): always keep the newest question + its buttons in view (buttons are added after the bubble) */
   new MutationObserver(() => { const c = $("chat"); if (c) c.scrollTop = c.scrollHeight; }).observe(document.getElementById("chat") || document.body, { childList: true, subtree: true });

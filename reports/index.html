@@ -47,6 +47,7 @@ form{display:flex;gap:8px;padding:10px 14px 12px;border-top:1px solid var(--line
 #viewer.on{display:flex}
 #vbar{display:flex;gap:8px;align-items:center;padding:8px 14px;background:#0c151d;border-bottom:1px solid var(--line)}
 #vbar b{flex:1}
+#vback{font-weight:700}
 .btn{border:1px solid var(--line);background:rgba(255,255,255,.06);border-radius:10px;padding:7px 13px;font-weight:600}
 .btn:hover{border-color:var(--teal)}
 .btn.main{background:var(--teal);border-color:var(--teal);color:#05201C}
@@ -76,7 +77,7 @@ form{display:flex;gap:8px;padding:10px 14px 12px;border-top:1px solid var(--line
   </form>
 </div>
 <div id="viewer">
-  <div id="vbar"><b id="vtitle"></b>
+  <div id="vbar"><button class="btn" type="button" id="vback" hidden>&#8249; Back</button><b id="vtitle"></b>
     <button class="btn" type="button" id="vcsv" hidden>Download Excel (CSV)</button>
     <button class="btn main" type="button" id="vprint">Print / Save PDF</button>
     <button class="btn" type="button" id="vclose">Close</button>
@@ -84,7 +85,7 @@ form{display:flex;gap:8px;padding:10px 14px 12px;border-top:1px solid var(--line
   <div id="vbody"></div>
 </div>
 <input type="file" id="pickFiles" accept=".csv" multiple hidden>
-<script src="reports.js?v=10"></script>
+<script src="reports.js?v=11"></script>
 <script src="report-po.js?v=3"></script>
 <script src="report-committed.js?v=18"></script>
 <script src="report-balance.js?v=6"></script>
