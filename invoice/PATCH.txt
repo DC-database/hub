@@ -1,3 +1,8 @@
+18.0.0 patch 687 - 23-Dec-2026
+1. Reports bot, Vehicle costs (Irwin): Cost by activity table (per Activity Name: last year, this year, all years); click a row or Expand sites to see the sites.
+IRIS note: Reports bot
+Files: index.html, js/iba-iris-brain.js, ../reports/index.html, ../reports/report-vehicle.js, ../reports/report-committed.css
+
 18.0.0 patch 686 - 23-Dec-2026
 1. Reports bot, Vehicle costs (Irwin): plate right after a dot counts ("NO.820045"). 820045: 67 lines, 50,977.
 IRIS note: Reports bot

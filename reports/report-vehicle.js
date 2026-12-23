@@ -12,7 +12,6 @@
   /* p684 (Irwin): wider labels: Veh No. / Vehicle 59150 / Vehcile / Vechile / V# / Plate No. */
   const VRE = /\b(?:veh(?:icle)?|veh?c[hi]+le|vech?ile|vh|v(?=#)|plate)\s*(?:no\b|number\b|#|:|\.|-)?[\s.:#\-]*(\d{1,6})(?!\d)/gi;
   /* p684: ANY number that is a plate in Fleet.csv / Vehicle.csv counts, whatever words are around it ("no. 59150", "59150 | driver") */
-  const SHOW_ACT = /[?&]vact=1\b/.test(location.search); // p684: Cost by activity and site - sample only until Irwin says go
   const NRE = /(?<!\d)(?<!\d[.,])0*(\d{3,6})(?![.,]\d|\d)/g; // p686: "NO.820045" counts (only 1.234 style decimals are skipped)
   const FRE = /(?<![\d.])(\d\.\d{3}\.\d{5})(?!\d)/g;
   const FLABEL = /fleet\s*(?:no\b|#)?[\s.:#\-]*(\d\.\d{3}\.\d{5})(?!\d)/gi;
@@ -212,9 +211,9 @@
           [o, st].forEach((q) => { q.t += l.amt; if (y === NY) q.y0 += l.amt; if (y === NY - 1) q.y1 += l.amt; });
         });
         const acts = Object.values(A).sort((a, b) => b.t - a.t);
-        const actRows = acts.map((o) => "<tbody class=\"vh-ag\"><tr class=\"vh-ah\"><td><b>" + x.esc(o.n) + "</b></td><td class=\"r\">" + m(o.y1) + "</td><td class=\"r\">" + m(o.y0) + "</td><td class=\"r\"><b>" + m(o.t) + "</b></td></tr>" +
+        const actRows = acts.map((o) => "<tbody class=\"vh-ag\" onclick=\"this.classList.toggle('op')\"><tr class=\"vh-ah\"><td><i class=\"vh-car\">&#9656;</i><b>" + x.esc(o.n) + "</b> <span class=\"vh-sc\">" + Object.keys(o.S).length + " site" + (Object.keys(o.S).length === 1 ? "" : "s") + "</span></td><td class=\"r\">" + m(o.y1) + "</td><td class=\"r\">" + m(o.y0) + "</td><td class=\"r\"><b>" + m(o.t) + "</b></td></tr>" +
           Object.values(o.S).sort((a, b) => b.t - a.t).map((st) => "<tr class=\"vh-as\"><td>Site " + x.esc(st.n) + "</td><td class=\"r\">" + m(st.y1) + "</td><td class=\"r\">" + m(st.y0) + "</td><td class=\"r\">" + m(st.t) + "</td></tr>").join("") + "</tbody>").join("");
-        const actHtml = "<h3 class=\"vh-h\">Cost by activity and site</h3><table class=\"vh-t vh-at\"><thead><tr><th>Activity / site</th><th class=\"r\">" + (NY - 1) + "</th><th class=\"r\">" + NY + "</th><th class=\"r\">All years</th></tr></thead>" + actRows +
+        const actHtml = "<h3 class=\"vh-h\">Cost by activity <span class=\"vh-act\"><button type=\"button\" onclick=\"var t=this.closest('h3').nextElementSibling,o=this.textContent.indexOf('Expand')===0;[].forEach.call(t.querySelectorAll('.vh-ag'),function(b){b.classList.toggle('op',o)});this.textContent=o?'Collapse sites':'Expand sites'\">Expand sites</button></span></h3><table class=\"vh-t vh-at\"><thead><tr><th>Activity (click for sites)</th><th class=\"r\">" + (NY - 1) + "</th><th class=\"r\">" + NY + "</th><th class=\"r\">All years</th></tr></thead>" + actRows +
           "<tbody><tr class=\"vh-tot\"><td>Total</td><td class=\"r\">" + m(sumY(v, NY - 1)) + "</td><td class=\"r\">" + m(sumY(v, NY)) + "</td><td class=\"r\">" + m(v.amt) + "</td></tr></tbody></table>";
         const hist = "<div class=\"vh-hist\"><h3 class=\"vh-h\">Cost history by PO · " + monTxt +
           "<span class=\"vh-act\"><button type=\"button\" onclick=\"" + tog + "var o=t.querySelectorAll('.vh-po:not([hidden])');var all=[].every.call(o,function(b){return b.classList.contains('op')});[].forEach.call(o,function(b){b.classList.toggle('op',!all)})\">Expand all</button>" +
@@ -244,7 +243,7 @@
           "<div class=\"vh-kpis\">" + kpi("Total cost", m(v.amt)) + kpi(NY + " (current)", m(sumY(v, NY))) + kpi(String(NY - 1), m(sumY(v, NY - 1))) + kpi("POs / lines", allPos.size + " / " + v.lines.length) + "</div>" +
           "<h3 class=\"vh-h\">Cost per year</h3><table class=\"vh-t vh-yt\"><thead><tr><th>Year</th><th class=\"r\">POs</th><th class=\"r\">Lines</th><th style=\"width:38%\"></th><th class=\"r\">Cost</th></tr></thead><tbody>" + yRows +
           "<tr class=\"vh-tot\"><td>Total</td><td class=\"r\">" + allPos.size + "</td><td class=\"r\">" + v.lines.length + "</td><td></td><td class=\"r\">" + m(v.amt) + "</td></tr></tbody></table>" +
-          (SHOW_ACT ? actHtml : "") + hist +
+          actHtml + hist +
           "<p class=\"cc-note\">Ecost lines whose Comment Text names this vehicle (plate or fleet no.). PO date from POVALUE2. Click a PO to show its lines.</p></div>";
         const csv = [["Fleet No.", "Plate", "Vehicle", "PO date", "PO", "Line #", "Site", "Supplier", "Class Description", "Activity Name", "Description", "Comment Text", "Shared by vehicles", "Line Amount (this vehicle)"]];
         v.lines.forEach((l) => csv.push([v.fleet, v.plate, v.what, dTxt(l.dt), l.po, l.line, l.site, l.sup, l.cls, l.act, l.desc, l.note, l.share > 1 ? l.share : "", l.amt.toFixed(2)]));
