@@ -9,7 +9,11 @@
  */
 (function () {
   "use strict";
-  const VRE = /\b(?:veh(?:icle)?|vh)\s*(?:no\b|#|:|\.|-)[\s.:#\-]*(\d{1,6})(?!\d)/gi;
+  /* p684 (Irwin): wider labels: Veh No. / Vehicle 59150 / Vehcile / Vechile / V# / Plate No. */
+  const VRE = /\b(?:veh(?:icle)?|veh?c[hi]+le|vech?ile|vh|v(?=#)|plate)\s*(?:no\b|number\b|#|:|\.|-)?[\s.:#\-]*(\d{1,6})(?!\d)/gi;
+  /* p684: ANY number that is a plate in Fleet.csv / Vehicle.csv counts, whatever words are around it ("no. 59150", "59150 | driver") */
+  const SHOW_ACT = /[?&]vact=1\b/.test(location.search); // p684: Cost by activity and site - sample only until Irwin says go
+  const NRE = /(?<![\d.,])0*(\d{3,6})(?![.,]\d|\d)/g;
   const FRE = /(?<![\d.])(\d\.\d{3}\.\d{5})(?!\d)/g;
   const FLABEL = /fleet\s*(?:no\b|#)?[\s.:#\-]*(\d\.\d{3}\.\d{5})(?!\d)/gi;
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -134,6 +138,7 @@
         if (!t) return;
         const keys = [];
         for (const m of t.matchAll(FRE)) if (byFleet[m[1]]) keys.push(byFleet[m[1]]);
+        for (const m of t.matchAll(NRE)) if (byPlate[m[1]]) keys.push(byPlate[m[1]]);
         for (const m of t.matchAll(VRE)) {
           const p = String(+m[1]);                              // 004735 = 4735
           if (byPlate[p]) keys.push(byPlate[p]);
@@ -141,15 +146,18 @@
         }
         for (const m of t.matchAll(FLABEL)) if (!byFleet[m[1]]) keys.push("F" + m[1]);
         const uniq = [...new Set(keys)]; if (!uniq.length) return;
-        const k = uniq.find((u) => V[u] && V[u].known) || uniq[0]; // one line counts once (on the first vehicle it names)
-        if (uniq.length > 1) multi++;
+        /* p684: a line naming several vehicles is shared equally between them (each gets amount / N) */
+        const ks = uniq.some((u) => V[u] && V[u].known) ? uniq.filter((u) => V[u] && V[u].known) : uniq;
+        if (ks.length > 1) multi++;
         const po = ec.get(r, "PO #");
         const dt = toDate(PVD[po], x) || toDate(ec.get(r, "Order Date"), x);
+        ks.forEach((k) => {
         if (!V[k]) V[k] = { k, fleet: k[0] === "F" ? k.slice(1) : "", plate: k[0] === "V" ? k.slice(1) : "", what: "", year: "", loc: "Not in Fleet.csv / Vehicle.csv", lines: [], amt: 0 };
-        const amt = x.num(ec.get(r, "Line Amount"));
+        const full = x.num(ec.get(r, "Line Amount")), amt = full / ks.length;
         V[k].lines.push({ po, dt, line: ec.get(r, "Line #"), site: ec.get(r, "Project #"), sup: ec.get(r, "Name"), desc: ec.get(r, "Description"),
-          note: t.replace(/\s+/g, " ").trim(), cls: ec.get(r, "Class Description"), amt });
+          note: t.replace(/\s+/g, " ").trim(), cls: ec.get(r, "Class Description"), act: ec.get(r, "Activity Name") || "No activity", amt, share: ks.length, full });
         V[k].amt += amt;
+        });
       });
 
       const m = x.money, q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
@@ -185,7 +193,7 @@
         v.lines.forEach((l) => { if (!P[l.po]) { P[l.po] = { po: l.po, dt: l.dt, site: l.site, sup: l.sup, lines: [], amt: 0 }; order.push(l.po); } P[l.po].lines.push(l); P[l.po].amt += l.amt; });
         const poRow = (p, old) => {
           /* p676 (Irwin: nested table "ugly"): lines are plain sub-rows of the same table, amount under PO total */
-          const ls = p.lines.map((l) => "<tr class=\"vh-ln\"><td></td><td>Line " + x.esc(l.line) + "</td><td colspan=\"4\">" + x.esc(l.cls) + "</td><td class=\"r\">" + m(l.amt) + "</td></tr>").join("");
+          const ls = p.lines.map((l) => "<tr class=\"vh-ln\"><td></td><td>Line " + x.esc(l.line) + "</td><td colspan=\"4\">" + x.esc(l.cls) + (l.share > 1 ? " <span class=\"vh-shr\">shared by " + l.share + " vehicles (line " + m(l.full) + ")</span>" : "") + "</td><td class=\"r\">" + m(l.amt) + "</td></tr>").join("");
           return "<tbody class=\"vh-po" + (old ? " vh-old\" hidden" : "\"") + "><tr class=\"vh-por\" onclick=\"this.parentNode.classList.toggle('op')\" title=\"Show / hide the lines\"><td class=\"c\"><span class=\"vh-tg\"></span></td><td>" + x.esc(dTxt(p.dt)) + "</td><td><b>" + x.esc(p.po) +
             "</b></td><td>" + x.esc(p.sup) + "</td><td>" + x.esc(p.site) + "</td><td class=\"r\">" + p.lines.length + "</td><td class=\"r\"><b>" + m(p.amt) + "</b></td></tr>" +
             ls + "</tbody>";
@@ -195,6 +203,19 @@
         const rSum = recent.reduce((s, po) => s + P[po].amt, 0);
         const thead = "<thead><tr><th></th><th>PO date</th><th>PO #</th><th>Supplier</th><th>Site</th><th class=\"r\">Lines</th><th class=\"r\">PO total (this vehicle)</th></tr></thead>";
         const tog = "var t=this.closest('.vh-hist').querySelector('table');";
+        /* p684 (Irwin): cost by Activity Name, each with the sites it was spent on */
+        const A = {};
+        v.lines.forEach((l) => {
+          const o = A[l.act] = A[l.act] || { n: l.act, t: 0, y1: 0, y0: 0, S: {} };
+          const st = o.S[l.site || "-"] = o.S[l.site || "-"] || { n: l.site || "-", t: 0, y1: 0, y0: 0 };
+          const y = yearOf(l);
+          [o, st].forEach((q) => { q.t += l.amt; if (y === NY) q.y0 += l.amt; if (y === NY - 1) q.y1 += l.amt; });
+        });
+        const acts = Object.values(A).sort((a, b) => b.t - a.t);
+        const actRows = acts.map((o) => "<tbody class=\"vh-ag\"><tr class=\"vh-ah\"><td><b>" + x.esc(o.n) + "</b></td><td class=\"r\">" + m(o.y1) + "</td><td class=\"r\">" + m(o.y0) + "</td><td class=\"r\"><b>" + m(o.t) + "</b></td></tr>" +
+          Object.values(o.S).sort((a, b) => b.t - a.t).map((st) => "<tr class=\"vh-as\"><td>Site " + x.esc(st.n) + "</td><td class=\"r\">" + m(st.y1) + "</td><td class=\"r\">" + m(st.y0) + "</td><td class=\"r\">" + m(st.t) + "</td></tr>").join("") + "</tbody>").join("");
+        const actHtml = "<h3 class=\"vh-h\">Cost by activity and site</h3><table class=\"vh-t vh-at\"><thead><tr><th>Activity / site</th><th class=\"r\">" + (NY - 1) + "</th><th class=\"r\">" + NY + "</th><th class=\"r\">All years</th></tr></thead>" + actRows +
+          "<tbody><tr class=\"vh-tot\"><td>Total</td><td class=\"r\">" + m(sumY(v, NY - 1)) + "</td><td class=\"r\">" + m(sumY(v, NY)) + "</td><td class=\"r\">" + m(v.amt) + "</td></tr></tbody></table>";
         const hist = "<div class=\"vh-hist\"><h3 class=\"vh-h\">Cost history by PO · " + monTxt +
           "<span class=\"vh-act\"><button type=\"button\" onclick=\"" + tog + "var o=t.querySelectorAll('.vh-po:not([hidden])');var all=[].every.call(o,function(b){return b.classList.contains('op')});[].forEach.call(o,function(b){b.classList.toggle('op',!all)})\">Expand all</button>" +
           (older.length ? "<button type=\"button\" onclick=\"" + tog + "var h=this.textContent.indexOf('Show')===0;[].forEach.call(t.querySelectorAll('.vh-old'),function(b){b.hidden=!h});t.classList.toggle('vh-show',h);this.textContent=h?'Hide older POs':'Show older POs (" + older.length + ")'\">Show older POs (" + older.length + ")</button>" : "") + "</span></h3>" +
@@ -223,11 +244,11 @@
           "<div class=\"vh-kpis\">" + kpi("Total cost", m(v.amt)) + kpi(NY + " (current)", m(sumY(v, NY))) + kpi(String(NY - 1), m(sumY(v, NY - 1))) + kpi("POs / lines", allPos.size + " / " + v.lines.length) + "</div>" +
           "<h3 class=\"vh-h\">Cost per year</h3><table class=\"vh-t vh-yt\"><thead><tr><th>Year</th><th class=\"r\">POs</th><th class=\"r\">Lines</th><th style=\"width:38%\"></th><th class=\"r\">Cost</th></tr></thead><tbody>" + yRows +
           "<tr class=\"vh-tot\"><td>Total</td><td class=\"r\">" + allPos.size + "</td><td class=\"r\">" + v.lines.length + "</td><td></td><td class=\"r\">" + m(v.amt) + "</td></tr></tbody></table>" +
-          hist +
+          (SHOW_ACT ? actHtml : "") + hist +
           "<p class=\"cc-note\">Ecost lines whose Comment Text names this vehicle (plate or fleet no.). PO date from POVALUE2. Click a PO to show its lines.</p></div>";
-        const csv = [["Fleet No.", "Plate", "Vehicle", "PO date", "PO", "Line #", "Site", "Supplier", "Class Description", "Description", "Comment Text", "Line Amount"]];
-        v.lines.forEach((l) => csv.push([v.fleet, v.plate, v.what, dTxt(l.dt), l.po, l.line, l.site, l.sup, l.cls, l.desc, l.note, l.amt.toFixed(2)]));
-        csv.push(["", "", "", "", "Total", "", "", "", "", "", "", v.amt.toFixed(2)]);
+        const csv = [["Fleet No.", "Plate", "Vehicle", "PO date", "PO", "Line #", "Site", "Supplier", "Class Description", "Activity Name", "Description", "Comment Text", "Shared by vehicles", "Line Amount (this vehicle)"]];
+        v.lines.forEach((l) => csv.push([v.fleet, v.plate, v.what, dTxt(l.dt), l.po, l.line, l.site, l.sup, l.cls, l.act, l.desc, l.note, l.share > 1 ? l.share : "", l.amt.toFixed(2)]));
+        csv.push(["", "", "", "", "Total", "", "", "", "", "", "", "", "", v.amt.toFixed(2)]);
         return { title, html, csv: { name: title.replace(/[\\/:*?"<>|]/g, " ") + ".csv", text: "\ufeff" + csv.map((r) => r.map(q).join(",")).join("\r\n") },
           note: title + " ready: total QAR " + m(v.amt) + ", " + NY + " QAR " + m(sumY(v, NY)) + ", " + recent.length + " PO" + (recent.length === 1 ? "" : "s") + " in " + monTxt + "." };
       }
