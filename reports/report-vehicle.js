@@ -156,6 +156,7 @@
       ec.rows.forEach((r) => {
         const t = ec.get(r, "Comment Text");                    // Irwin: only Comment Text names the vehicle
         if (!t) return;
+        if (!/^\s*203/.test(ec.get(r, "Part #") || "")) return;  // p689 (Irwin): only vehicle items (Part # 203xx)
         const keys = [];
         for (const m of t.matchAll(FRE)) if (byFleet[m[1]]) keys.push(byFleet[m[1]]);
         for (const m of t.matchAll(NRE)) if (byPlate[m[1]]) keys.push(byPlate[m[1]]);
@@ -265,7 +266,7 @@
           "<h3 class=\"vh-h\">Cost per year</h3><table class=\"vh-t vh-yt\"><thead><tr><th>Year</th><th class=\"r\">POs</th><th class=\"r\">Lines</th><th style=\"width:38%\"></th><th class=\"r\">Cost</th></tr></thead><tbody>" + yRows +
           "<tr class=\"vh-tot\"><td>Total</td><td class=\"r\">" + allPos.size + "</td><td class=\"r\">" + v.lines.length + "</td><td></td><td class=\"r\">" + m(v.amt) + "</td></tr></tbody></table>" +
           actHtml + hist +
-          "<p class=\"cc-note\">Ecost lines whose Comment Text names this vehicle (plate or fleet no.). PO date from POVALUE2. Click a PO to show its lines.</p></div>";
+          "<p class=\"cc-note\">Ecost lines with Part # 203xx (vehicle items) whose Comment Text names this vehicle (plate or fleet no.). PO date from POVALUE2. Click a PO to show its lines.</p></div>";
         const csv = [["Fleet No.", "Plate", "Vehicle", "PO date", "PO", "Line #", "Site", "Supplier", "Class Description", "Activity Name", "Description", "Comment Text", "Shared by vehicles", "Line Amount (this vehicle)"]];
         v.lines.forEach((l) => csv.push([v.fleet, v.plate, v.what, dTxt(l.dt), l.po, l.line, l.site, l.sup, l.cls, l.act, l.desc, l.note, l.share > 1 ? l.share : "", l.amt.toFixed(2)]));
         csv.push(["", "", "", "", "Total", "", "", "", "", "", "", "", "", v.amt.toFixed(2)]);

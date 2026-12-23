@@ -1,3 +1,8 @@
+18.0.0 patch 689 - 23-Dec-2026
+1. Reports bot, Vehicle costs (Irwin): only Ecost lines with Part # 203xx count (vehicle items); insurance/fees/other-expense lines left out for now.
+IRIS note: Reports bot
+Files: index.html, js/iba-iris-brain.js, ../reports/index.html, ../reports/report-vehicle.js
+
 18.0.0 patch 688 - 23-Dec-2026
 1. Reports bot, Vehicle costs (Irwin): Vehicle.csv (with Fleet column) is the only vehicle list; Fleet.csv not needed. Driver on vehicle page; list grouped 9.904 / 9.905 / 9.906.
 IRIS note: Reports bot
