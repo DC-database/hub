@@ -275,8 +275,9 @@
         const html = "<div class=\"cc-page vh-page\">" + head("Vehicle Cost Report", "All years · Epicor data as of " + x.esc(asOf) + " · QAR") +
           "<div class=\"vh-hero\"><div><div class=\"vh-plate\"><i>QATAR</i><b>" + x.esc(v.plate || "?") + "</b></div>" +
           "<div class=\"vh-lab\">Vehicle</div><div class=\"vh-val vh-name\">" + x.esc((v.what || "Not in Fleet.csv / Vehicle.csv") + (v.brand && v.what && v.what.toUpperCase().indexOf(v.brand.toUpperCase()) < 0 ? " · " + v.brand.toUpperCase() : "")) + "</div>" +
-          "<div class=\"vh-facts\">" + fact("Fleet No.", v.fleet) + fact("Model year", v.year) + (v.driver !== undefined ? fact("Driver", v.driver) : fact("Location", v.loc)) + fact("Sites used", String(sites)) + "</div></div>" +
-          "<div>" + picHtml + "</div></div>" +
+          "<div class=\"vh-facts\">" + fact("Fleet No.", v.fleet) + fact("Model year", v.year) + (v.driver !== undefined ? fact("Group", (v.loc || "").replace(/\s*\(.*\)$/, "")) : fact("Location", v.loc)) + fact("Sites used", String(sites)) + "</div></div>" +
+          "<div>" + picHtml + (v.driver ? "<div class=\"vh-drv\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\"><circle cx=\"12\" cy=\"8\" r=\"4\" fill=\"#0d3b5c\"/><path d=\"M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7\" fill=\"#0d3b5c\"/></svg><span>Driver</span><b>" +
+            x.esc(v.driver.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase())) + "</b></div>" : "") + "</div></div>" +
           "<div class=\"vh-kpis\">" + kpi("Total cost", m(v.amt)) + kpi(CY + " (current)", m(sumY(v, CY))) + kpi("Up to " + (CY - 1), m(sumBefore(v, CY))) + kpi("POs / lines", allPos.size + " / " + v.lines.length) + "</div>" +
           "<h3 class=\"vh-h\">Cost per year</h3><table class=\"vh-t vh-yt\"><thead><tr><th>Year</th><th class=\"r\">POs</th><th class=\"r\">Lines</th><th style=\"width:38%\"></th><th class=\"r\">Cost</th></tr></thead><tbody>" + yRows +
           "<tr class=\"vh-tot\"><td>Total</td><td class=\"r\">" + allPos.size + "</td><td class=\"r\">" + v.lines.length + "</td><td></td><td class=\"r\">" + m(v.amt) + "</td></tr></tbody></table>" +
