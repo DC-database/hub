@@ -1,3 +1,8 @@
+18.0.0 patch 679 - 23-Dec-2026
+1. Reports bot, Vehicle costs (Irwin): no "All vehicles" pick any more. Instead a "Vehicle & fleet list" button: Fleet.csv (HO / Site Vehicle) + Vehicle.csv (CSV folder: Vehicle No., Type, Brand, Model Year) incl. machines without a fleet no.; click a vehicle for its cost page. Vehicle.csv also gives type, brand and model year on the vehicle page; new pictures for machines (loader / crane / bobcat). Empty Nov-Dec history shows only "No costs in ...".
+IRIS note: Reports bot
+Files: index.html, js/iba-iris-brain.js, ../reports/index.html, ../reports/report-vehicle.js, ../reports/report-committed.css
+
 18.0.0 patch 678 - 23-Dec-2026
 1. Reject reason in the Note (Irwin): when an approver rejects an invoice (For Approval / COO Approval / CEO Approval, desktop, phone, My Desk), the reason is also written into the invoice Note box as "Rejected: <reason>", after the old note (joined with " · "), so everyone sees it, not only in the history. Status and history unchanged.
 IRIS note: Invoice flow

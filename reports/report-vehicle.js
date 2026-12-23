@@ -16,7 +16,7 @@
 
   function vehFrom(text) {
     const t = String(text || "");
-    if (/\b(all|every|each)\b/i.test(t)) return "all";
+    if (/\b(list|lists|all|every|each)\b/i.test(t)) return "list";   // p679: no all-vehicles costs, the list instead
     let m = t.match(/(\d\.\d{3}\.\d{5})/); if (m) return m[1];
     m = t.match(/\b(?:veh(?:icle)?|vh|plate|car|no\.?)\s*[.:#\-]*\s*(\d{1,6})\b/i); if (m) return m[1];
     m = t.match(/^\s*(\d{1,6})\s*$/); if (m) return m[1];
@@ -40,17 +40,20 @@
     if (/BUS|COASTER|HIACE|CIVILIAN/.test(w)) {
       body = '<path d="M28 128 V52 Q30 30 56 28 H352 Q380 30 392 60 L398 96 Q400 128 388 130 Z" fill="url(#vhg)" stroke="#55606b" stroke-width="2"/><rect x="28" y="108" width="370" height="10" fill="#7a1f2b"/>' +
         '<g fill="#2b3a48"><rect x="48" y="44" width="46" height="34" rx="4"/><rect x="102" y="44" width="46" height="34" rx="4"/><rect x="156" y="44" width="46" height="34" rx="4"/><rect x="210" y="44" width="46" height="34" rx="4"/><rect x="264" y="44" width="40" height="34" rx="4"/><path d="M318 44 H350 Q372 46 380 78 H318 Z"/></g>' + wheel(98) + wheel(330);
+    } else if (/BOBCAT|LOADER|SHOVEL|CRANE|TELEHANDLER|EXCAVATOR|JCB|CATERP|CATEPIL|KUMATS|KOMATS/.test(w)) {
+      body = '<rect x="120" y="70" width="190" height="52" rx="8" fill="#F7C948" stroke="#55606b" stroke-width="2"/><path d="M200 70 V34 H272 L290 70 Z" fill="#F7C948" stroke="#55606b" stroke-width="2"/><path d="M212 42 H266 L278 66 H212 Z" fill="#2b3a48"/>' +
+        '<path d="M120 86 L70 70 L44 96" fill="none" stroke="#55606b" stroke-width="10" stroke-linecap="round"/><path d="M20 92 H70 L62 128 H28 Z" fill="#8a949c" stroke="#55606b" stroke-width="2"/>' + wheel(160) + wheel(280);
     } else if (/TANKER/.test(w)) {
       body = '<rect x="30" y="50" width="250" height="70" rx="34" fill="url(#vhg)" stroke="#55606b" stroke-width="2"/><rect x="30" y="112" width="370" height="12" fill="#55606b"/>' +
         '<path d="M292 122 V48 H350 Q372 50 384 80 L396 96 V122 Z" fill="url(#vhg)" stroke="#55606b" stroke-width="2"/><path d="M306 58 H346 Q362 60 372 86 H306 Z" fill="#2b3a48"/>' + wheel(80) + wheel(150) + wheel(350);
     } else if (/TRAILER|TIPPER|TRUCK|ACTROS|ACTORS/.test(w)) {
       body = '<rect x="24" y="56" width="250" height="56" fill="#d9dee3" stroke="#55606b" stroke-width="2"/><path d="M24 56 L44 40 H262 L274 56" fill="#c3ccd4" stroke="#55606b" stroke-width="2"/><rect x="24" y="112" width="376" height="12" fill="#55606b"/>' +
         '<path d="M290 122 V44 H352 Q374 46 386 78 L398 96 V122 Z" fill="url(#vhg)" stroke="#55606b" stroke-width="2"/><path d="M304 54 H348 Q364 56 374 84 H304 Z" fill="#2b3a48"/>' + wheel(76) + wheel(140) + wheel(352);
-    } else if (/PICKUP|PICK UP|FUSO|HI-LUX|HILUX|T60/.test(w)) {
+    } else if (/PICKUP|PICK UP|FUSO|HI-LUX|HILUX|T60|F150|\bRAM\b|6 WHEEL/.test(w)) {
       body = '<path d="M30 122 V84 H200 V52 Q204 40 222 40 H300 Q318 40 332 62 L346 84 H384 Q398 86 398 104 V122 Z" fill="url(#vhg)" stroke="#55606b" stroke-width="2"/>' +
         '<path d="M214 50 H262 V82 H214 Z M270 50 H298 Q312 52 324 82 H270 Z" fill="#2b3a48"/><rect x="30" y="84" width="170" height="8" fill="#9aa3ab"/>' + wheel(96) + wheel(330);
     } else {                                                     // saloon / SUV
-      const suv = /SUV|CRUISER|EXPEDITION|DENALI|GV80|OUTLANDER|RAV4|TRAIL/.test(w);
+      const suv = /SUV|CRUISER|EXPEDITION|DENALI|GV80|OUTLANDER|RAV4|TRAIL|PRADO|YUKON|GMC|WAGON/.test(w);
       body = (suv ? '<path d="M24 122 V86 Q26 72 46 68 L92 40 Q104 32 124 32 H290 Q312 32 326 50 L352 70 Q392 74 398 98 V122 Z"'
         : '<path d="M24 122 V96 Q26 80 50 76 L110 50 Q126 42 146 42 H268 Q290 42 306 58 L330 76 Q390 80 398 100 V122 Z"') +
         ' fill="url(#vhg)" stroke="#55606b" stroke-width="2"/>' +
@@ -68,11 +71,11 @@
     desc: "One vehicle: cost per year + recent POs, or all vehicles",
     keywords: ["vehicle", "vehicles", "veh", "fleet", "fleet no", "car", "cars", "plate", "vehicle cost", "vehicle report", "fleet report"],
     inputs: [
-      { key: "veh", label: "a vehicle", ask: "Which vehicle? Type the plate (e.g. 206713) or fleet no. (e.g. 9.905.01453), or pick All vehicles.",
-        hint: "Type a plate or fleet no., or pick All vehicles.", extract: vehFrom, choices: [{ label: "All vehicles", value: "all" }] }],
+      { key: "veh", label: "a vehicle", ask: "Which vehicle? Type the plate (e.g. 206713) or fleet no. (e.g. 9.905.01453). Not sure? Open the list.",
+        hint: "Type a plate or fleet no., or open the Vehicle & fleet list.", extract: vehFrom, choices: [{ label: "Vehicle & fleet list", value: "list" }] }],
 
     async build(x, args) {
-      const [ec, pv, fl] = await Promise.all(["Ecost", "POVALUE2", "Fleet"].map(x.load));
+      const [ec, pv, fl, vt] = await Promise.all(["Ecost", "POVALUE2", "Fleet", "Vehicle"].map(x.load));
       if (!ec) return { error: "I can't find Ecost.csv in the CSV folder." };
       if (!fl) return { error: "I can't find Fleet.csv in the CSV folder (the fleet list: Fleet No., Description with Vh No., Location)." };
 
@@ -87,8 +90,19 @@
         const ym = what.match(/((?:19|20)\d\d)(?!.*(?:19|20)\d\d)/);
         const k = "F" + f;
         V[k] = { k, fleet: f, plate, year: ym ? ym[1] : "", loc: fl.get(r, "Location") || "Other", lines: [], amt: 0, known: true,
-          what: what.replace(/\s*-?\s*((?:19|20)\d\d)\b.*$/, "").replace(/\s*-\s*/g, " · ").trim() };
+          what: what.replace(/\s*-?\s*((?:19|20)\d\d)\b.*$/, "").replace(/\s*-\s*/g, " · ").replace(/\bHI · LUX\b/g, "HI-LUX").trim() };
         byFleet[f] = k; if (plate) byPlate[plate] = k;
+      });
+      /* p679: Vehicle.csv (CSV folder) = vehicle list: Vehicle No., Type, Brand, Model Year (also machines not in Fleet.csv) */
+      if (vt && vt.has("Vehicle No.", "Vehicle No")) vt.rows.forEach((r) => {
+        const n = vt.get(r, "Vehicle No.", "Vehicle No"); if (!/^\d{1,7}$/.test(n)) return;
+        const plate = String(+n), type = vt.get(r, "Type").trim(), brand = vt.get(r, "Brand").trim(), yr = vt.get(r, "Model Year").trim();
+        const k0 = byPlate[plate];
+        if (k0) { const o = V[k0]; o.type = type; o.brand = brand; if (!o.year) o.year = yr; return; }
+        const k = "V" + plate;
+        V[k] = { k, fleet: "", plate, type, brand, year: yr, loc: "Not in fleet list", lines: [], amt: 0, known: true,
+          what: [type.replace(/\s*-\s*$/, ""), brand].filter(Boolean).join(" · ").toUpperCase() };
+        byPlate[plate] = k;
       });
 
       const PVD = {};
@@ -111,7 +125,7 @@
         if (uniq.length > 1) multi++;
         const po = ec.get(r, "PO #");
         const dt = toDate(PVD[po], x) || toDate(ec.get(r, "Order Date"), x);
-        if (!V[k]) V[k] = { k, fleet: k[0] === "F" ? k.slice(1) : "", plate: k[0] === "V" ? k.slice(1) : "", what: "", year: "", loc: "Not in Fleet.csv", lines: [], amt: 0 };
+        if (!V[k]) V[k] = { k, fleet: k[0] === "F" ? k.slice(1) : "", plate: k[0] === "V" ? k.slice(1) : "", what: "", year: "", loc: "Not in Fleet.csv / Vehicle.csv", lines: [], amt: 0 };
         const amt = x.num(ec.get(r, "Line Amount"));
         V[k].lines.push({ po, dt, line: ec.get(r, "Line #"), site: ec.get(r, "Project #"), sup: ec.get(r, "Name"), desc: ec.get(r, "Description"),
           note: t.replace(/\s+/g, " ").trim(), cls: ec.get(r, "Class Description"), amt });
@@ -127,10 +141,10 @@
       const head = (h2, sub) => "<div class=\"cc-head\"><img src=\"../logo%20(1).png\" alt=\"IBA\"><div><h2>" + x.esc(h2) + "</h2><div class=\"cc-sub\">" + sub + "</div></div></div>";
       const yearOf = (l) => (l.dt ? l.dt.getUTCFullYear() : 0);
       const sumY = (v, y) => v.lines.reduce((s, l) => s + (yearOf(l) === y ? l.amt : 0), 0);
-      const want = String(args.veh || "all");
+      const want = String(args.veh || "list");
 
       /* ---------- one vehicle: vehicle page ---------- */
-      if (want !== "all") {
+      if (want !== "list") {
         const k = byFleet[want] || byPlate[String(+want)] || (/^\d+$/.test(want) && V["V" + (+want)] ? "V" + (+want) : "") || (V["F" + want] ? "F" + want : "V" + want);
         const v = V[k];
         if (!v || !v.lines.length) return { error: (v ? label(v) : "Vehicle " + want) + ": no Ecost line names it in Comment Text." };
@@ -163,9 +177,9 @@
         const tog = "var t=this.closest('.vh-hist').querySelector('table');";
         const hist = "<div class=\"vh-hist\"><h3 class=\"vh-h\">Cost history by PO · " + monTxt +
           "<span class=\"vh-act\"><button type=\"button\" onclick=\"" + tog + "var o=t.querySelectorAll('.vh-po:not([hidden])');var all=[].every.call(o,function(b){return b.classList.contains('op')});[].forEach.call(o,function(b){b.classList.toggle('op',!all)})\">Expand all</button>" +
-          (older.length ? "<button type=\"button\" onclick=\"" + tog + "var h=this.textContent.indexOf('Show')===0;[].forEach.call(t.querySelectorAll('.vh-old'),function(b){b.hidden=!h});this.textContent=h?'Hide older POs':'Show older POs (" + older.length + ")'\">Show older POs (" + older.length + ")</button>" : "") + "</span></h3>" +
+          (older.length ? "<button type=\"button\" onclick=\"" + tog + "var h=this.textContent.indexOf('Show')===0;[].forEach.call(t.querySelectorAll('.vh-old'),function(b){b.hidden=!h});t.classList.toggle('vh-show',h);this.textContent=h?'Hide older POs':'Show older POs (" + older.length + ")'\">Show older POs (" + older.length + ")</button>" : "") + "</span></h3>" +
           (recent.length ? "" : "<p class=\"vh-empty\">No costs in " + monTxt + ".</p>") +
-          "<table class=\"vh-t\">" + thead + recent.map((po) => poRow(P[po])).join("") + older.map((po) => poRow(P[po], true)).join("") +
+          "<table class=\"vh-t" + (recent.length ? "" : " vh-none-yet") + "\">" + thead + recent.map((po) => poRow(P[po])).join("") + older.map((po) => poRow(P[po], true)).join("") +
           "<tbody><tr class=\"vh-tot\"><td></td><td colspan=\"5\">Total " + monTxt + " (" + recent.length + " PO" + (recent.length === 1 ? "" : "s") + ")</td><td class=\"r\">" + m(rSum) + "</td></tr></tbody></table></div>";
         const sites = new Set(v.lines.map((l) => l.site)).size;
         const fact = (l, val) => "<div class=\"vh-fact\"><div class=\"vh-lab\">" + l + "</div><div class=\"vh-val\">" + x.esc(val || "-") + "</div></div>";
@@ -173,9 +187,9 @@
         const title = "Vehicle costs - " + label(v);
         const html = "<div class=\"cc-page vh-page\">" + head("Vehicle Cost Report", "All years · Epicor data as of " + x.esc(asOf) + " · QAR") +
           "<div class=\"vh-hero\"><div><div class=\"vh-plate\"><i>QATAR</i><b>" + x.esc(v.plate || "?") + "</b></div>" +
-          "<div class=\"vh-lab\">Vehicle</div><div class=\"vh-val vh-name\">" + x.esc(v.what || "Not in Fleet.csv") + "</div>" +
+          "<div class=\"vh-lab\">Vehicle</div><div class=\"vh-val vh-name\">" + x.esc((v.what || "Not in Fleet.csv / Vehicle.csv") + (v.brand && v.what && v.what.toUpperCase().indexOf(v.brand.toUpperCase()) < 0 ? " · " + v.brand.toUpperCase() : "")) + "</div>" +
           "<div class=\"vh-facts\">" + fact("Fleet No.", v.fleet) + fact("Model year", v.year) + fact("Location", v.loc) + fact("Sites used", String(sites)) + "</div></div>" +
-          "<div>" + pic(v.what) + "</div></div>" +
+          "<div>" + pic((v.what || "") + " " + (v.type || "") + " " + (v.brand || "")) + "</div></div>" +
           "<div class=\"vh-kpis\">" + kpi("Total cost", m(v.amt)) + kpi(NY + " (current)", m(sumY(v, NY))) + kpi(String(NY - 1), m(sumY(v, NY - 1))) + kpi("POs / lines", allPos.size + " / " + v.lines.length) + "</div>" +
           "<h3 class=\"vh-h\">Cost per year</h3><table class=\"vh-t vh-yt\"><thead><tr><th>Year</th><th class=\"r\">POs</th><th class=\"r\">Lines</th><th style=\"width:38%\"></th><th class=\"r\">Cost</th></tr></thead><tbody>" + yRows +
           "<tr class=\"vh-tot\"><td>Total</td><td class=\"r\">" + allPos.size + "</td><td class=\"r\">" + v.lines.length + "</td><td></td><td class=\"r\">" + m(v.amt) + "</td></tr></tbody></table>" +
@@ -188,42 +202,31 @@
           note: title + " ready: total QAR " + m(v.amt) + ", " + NY + " QAR " + m(sumY(v, NY)) + ", " + recent.length + " PO" + (recent.length === 1 ? "" : "s") + " in " + monTxt + "." };
       }
 
-      /* ---------- all vehicles: summary, click a row for the vehicle page ---------- */
-      const all = Object.values(V);
-      const used = all.filter((v) => v.lines.length);
-      if (!used.length) return { error: "No Ecost line names a vehicle in Comment Text." };
-      const GROUPS = {}; all.forEach((v) => { if (v.known || v.lines.length) (GROUPS[v.loc] = GROUPS[v.loc] || []).push(v); });
-      const order = Object.keys(GROUPS).sort((a, b) => (a === "Not in Fleet.csv") - (b === "Not in Fleet.csv") || a.localeCompare(b));
-      const title = "Vehicle costs - all vehicles";
-      const csv = [["Group", "Fleet No.", "Plate", "Vehicle", "Lines", String(NY - 1), String(NY), "Total"]];
-      let body = ""; const G = [0, 0, 0, 0];
+      /* ---------- p679 (Irwin): Vehicle & fleet list - no costs, click a vehicle for its page ---------- */
+      const cnt = {}; Object.values(V).forEach((v) => { cnt[v.k] = v.lines.length; });
+      const GROUPS = {}; Object.values(V).filter((v) => v.known).forEach((v) => (GROUPS[v.loc] = GROUPS[v.loc] || []).push(v));
+      const order = Object.keys(GROUPS).sort((a, b) => (a === "Not in fleet list") - (b === "Not in fleet list") || a.localeCompare(b));
+      const title = "Vehicle & fleet list";
+      const csv = [["Group", "Fleet No.", "Plate", "Vehicle", "Brand", "Model year", "Ecost lines"]];
+      let body = "", n = 0;
       order.forEach((g) => {
-        const list = GROUPS[g].sort((a, b) => (g === "Not in Fleet.csv" ? b.amt - a.amt : (a.fleet || "").localeCompare(b.fleet || "")));
-        const S = [0, 0, 0, 0];
-        body += "<tr class=\"pb-act\"><td colspan=\"7\">" + x.esc(g) + " <span>" + list.length + "</span></td></tr>";
+        const list = GROUPS[g].sort((a, b) => (a.fleet || "~").localeCompare(b.fleet || "~") || (+a.plate - +b.plate));
+        body += "<tr class=\"pb-act\"><td colspan=\"6\">" + x.esc(g === "Not in fleet list" ? "Other vehicles and machines (Vehicle.csv only, no fleet no.)" : g) + " <span>" + list.length + "</span></td></tr>";
         list.forEach((v) => {
-          const a1 = sumY(v, NY - 1), a2 = sumY(v, NY);
+          n++;
           const run = x.esc(JSON.stringify({ id: "vehicle", args: { veh: v.fleet || v.plate } }));
-          const go = v.lines.length ? " class=\"cc-go\" data-run=\"" + run + "\" title=\"Open the vehicle page of " + x.esc(label(v)) + "\"" : " class=\"vh-none\"";
-          body += "<tr" + go + "><td>" + x.esc(v.fleet || "-") + (v.lines.length ? " <span class=\"cc-arrow\">›</span>" : "") + "</td><td>" + x.esc(v.plate || "-") + "</td><td>" + x.esc(v.what) +
-            "</td><td class=\"r\">" + v.lines.length + "</td><td class=\"r\">" + m(a1) + "</td><td class=\"r\">" + m(a2) + "</td><td class=\"r cb-com\">" + m(v.amt) + "</td></tr>";
-          S[0] += v.lines.length; S[1] += a1; S[2] += a2; S[3] += v.amt;
-          csv.push([g, v.fleet, v.plate, v.what, v.lines.length, a1.toFixed(2), a2.toFixed(2), v.amt.toFixed(2)]);
+          body += "<tr class=\"cc-go\" data-run=\"" + run + "\" title=\"Open the vehicle page\"><td>" + x.esc(v.fleet || "-") + " <span class=\"cc-arrow\">›</span></td><td>" + x.esc(v.plate || "-") +
+            "</td><td>" + x.esc(v.what) + "</td><td>" + x.esc(v.brand || "") + "</td><td>" + x.esc(v.year || "") + "</td><td class=\"r\">" + (cnt[v.k] || "-") + "</td></tr>";
+          csv.push([g, v.fleet, v.plate, v.what, v.brand || "", v.year || "", cnt[v.k] || 0]);
         });
-        body += "<tr class=\"pb-actsub\"><td colspan=\"3\">Total " + x.esc(g) + "</td><td class=\"r\">" + S[0] + "</td><td class=\"r\">" + m(S[1]) + "</td><td class=\"r\">" + m(S[2]) + "</td><td class=\"r\">" + m(S[3]) + "</td></tr>";
-        S.forEach((s, i) => (G[i] += s));
       });
-      body += "<tr class=\"cc-tot\"><td colspan=\"3\">Total all vehicles</td><td class=\"r\">" + G[0] + "</td><td class=\"r\">" + m(G[1]) + "</td><td class=\"r\">" + m(G[2]) + "</td><td class=\"r\">" + m(G[3]) + "</td></tr>";
-      csv.push(["All", "Total", "", "", G[0], G[1].toFixed(2), G[2].toFixed(2), G[3].toFixed(2)]);
-      const nUnk = (GROUPS["Not in Fleet.csv"] || []).length;
-      const html = "<div class=\"cc-page\">" + head("Vehicle costs", "All vehicles · all years · Epicor data as of " + x.esc(asOf) + " · QAR") +
-        "<div class=\"cb-h\"><b>By vehicle</b><span class=\"cb-hc\">Click a vehicle for its page</span></div>" +
-        "<table class=\"cc-t cb-t vh-st\"><thead><tr><th>Fleet No.</th><th>Plate</th><th>Vehicle</th><th class=\"r\">Lines</th><th class=\"r\">" + (NY - 1) + "</th><th class=\"r\">" + NY + "</th><th class=\"r\">Total</th></tr></thead><tbody>" + body + "</tbody></table>" +
-        "<p class=\"cc-note\">Ecost lines whose Comment Text names a vehicle: Veh.No. / Vehicle No. / Vh No. / Vehicle# + plate, or a fleet no. (9.905.01455). Fleet list = Fleet.csv in the CSV folder." +
-        (nUnk ? " Not in Fleet.csv = plate or fleet numbers found in Ecost that are not on the fleet list (old, sold, hired or a typo): add them to Fleet.csv to group them." : "") +
-        (multi ? " " + multi + " line" + (multi > 1 ? "s name" : " names") + " two vehicles: counted once, on the first one." : "") + "</p></div>";
-      return { title, html, csv: { name: title + ".csv", text: "\ufeff" + csv.map((r) => r.map(q).join(",")).join("\r\n") },
-        note: title + " ready: " + used.length + " vehicles with costs, QAR " + m(G[3]) + (nUnk ? ". " + nUnk + " numbers are not in Fleet.csv (own section at the bottom)." : ".") };
+      if (!n) return { error: "Fleet.csv / Vehicle.csv have no vehicles." };
+      const html = "<div class=\"cc-page\">" + head("Vehicle & fleet list", "Fleet.csv + Vehicle.csv (CSV folder) · Ecost as of " + x.esc(asOf)) +
+        "<div class=\"cb-h\"><b>" + n + " vehicles</b><span class=\"cb-hc\">Click a vehicle for its cost page</span></div>" +
+        "<table class=\"cc-t cb-t vh-st\"><thead><tr><th>Fleet No.</th><th>Plate</th><th>Vehicle</th><th>Brand</th><th>Model year</th><th class=\"r\">Ecost lines</th></tr></thead><tbody>" + body + "</tbody></table>" +
+        "<p class=\"cc-note\">Ecost lines = how many Ecost lines name this vehicle in Comment Text (- = none yet).</p></div>";
+      return { title, html, csv: { name: title.replace(/&/g, "and") + ".csv", text: "\ufeff" + csv.map((r) => r.map(q).join(",")).join("\r\n") },
+        note: title + ": " + n + " vehicles. Click one for its cost page." };
     },
   });
 })();
