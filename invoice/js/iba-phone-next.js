@@ -24,7 +24,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p718';
+const VERSION = '18.0.0-p719';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -1168,10 +1168,12 @@ function vHomeHr() {
     <button type="button" class="tile" data-go="tasks"><span class="n t">${active.length}</span><small>Active</small></button>
     <button type="button" class="tile" data-hr-list="end"><span class="n r">${ending.length}</span><small>Ending tomorrow</small></button>`;
   const meN = norm(myName());
-  const rej = st.hrAll.filter((x) => x.status === 'Rejected' && !x.closed && (!meN || norm(x.createdBy) === meN || (X && X.canEnter && X.canEnter())) && Date.now() - Number((x.decision && x.decision.at) || x.updatedAt || 0) < 14 * 864e5);
+  /* p719 (martin): people with access but no part in a request (e.g. Super Admin) are spectators: only the person who made it, its signers and HR get it under "Needs you" */
+  const mine = (x) => !!meN && (norm(x.createdBy) === meN || !!(X && X.isHrStaff && X.isHrStaff()));
+  const rej = st.hrAll.filter((x) => x.status === 'Rejected' && !x.closed && mine(x) && Date.now() - Number((x.decision && x.decision.at) || x.updatedAt || 0) < 14 * 864e5);
   const signRows = st.hr.map(hrCard).join('');
   const waitRows = waiting.filter((x) => !st.hr.some((t) => String(t.key) === String(x.key))).map((x) => `<button type="button" class="ac hcard" data-hr-open="${esc(x.key)}"><div class="h"><b>${esc(x.reqNo || '')}</b>${hrTag(x)}</div><span class="muted">Site ${esc(siteTxt(x.toSite) || '—')} · ${Object.keys(x.employees || {}).length} people · ${esc(day(x.startDay))} to ${esc(day(x.endDay))}</span></button>`).join('');
-  const endRows = ending.map((p) => `<article class="ac"><div class="h"><b>${esc(p.e.name || p.e.code || '—')}</b><span class="tag r">Ends tomorrow</span></div><span class="muted">${esc(p.x.reqNo || '')} · Site ${esc(siteTxt(p.x.toSite))} · last day ${esc(day(p.b))}</span>
+  const endRows = ending.filter((p) => mine(p.x)).map((p) => `<article class="ac"><div class="h"><b>${esc(p.e.name || p.e.code || '—')}</b><span class="tag r">Ends tomorrow</span></div><span class="muted">${esc(p.x.reqNo || '')} · Site ${esc(siteTxt(p.x.toSite))} · last day ${esc(day(p.b))}</span>
       <div class="btns b2"><button type="button" class="btn wa" data-hr-wa="${esc(p.x.key)}|${esc(p.k)}">WhatsApp</button><button type="button" class="btn" data-hr-mail="${esc(p.x.key)}|${esc(p.k)}">Email again</button></div></article>`).join('');
   const rejRows = rej.map((x) => `<button type="button" class="ac hcard" data-hr-open="${esc(x.key)}"><div class="h"><b>${esc(x.reqNo || '')}</b><span class="tag r">Rejected</span></div><span class="muted">${esc((x.decision && x.decision.by) || '')}${x.decision && x.decision.note ? ': ' + esc(x.decision.note) : ''}</span></button>`).join('');
   const needs = signRows + endRows + rejRows; /* p718 (martin): requests waiting on someone else's signature are not "needs you" */

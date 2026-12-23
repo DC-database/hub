@@ -1,3 +1,8 @@
+18.0.0 patch 719 - 23-Dec-2026
+1. Phone Manpower "Needs you": spectators (access but no part, e.g. Super Admin) no longer get other people's ending-tomorrow reminders or rejected requests; only the maker, signers and HR do.
+IRIS note: Phone Reports tab
+Files: index.html, js/iba-phone-next.js, js/iba-iris-brain.js
+
 18.0.0 patch 718 - 23-Dec-2026
 1. Phone Manpower home: "Needs you" no longer lists requests waiting on someone else's signature; they show under "Waiting on others".
 IRIS note: Phone Reports tab
