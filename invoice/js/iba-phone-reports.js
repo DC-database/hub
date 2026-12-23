@@ -16,7 +16,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneReports) return;
-const VERSION = '18.0.0-p711';
+const VERSION = '18.0.0-p712';
 const RAW = 'https://raw.githubusercontent.com/DC-database/hub/main/reports/pack/';
 const REP = '../reports/';
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -523,7 +523,9 @@ function phoneVeh(html) {
     const heads = qa('thead th', at).map(txt);
     h += '<h3 class="vq-h">Cost by activity <small>tap for sites</small></h3><div class="vq-list">' + qa('tbody.vh-ag', at).map((g) => {
       const hr = q('tr.vh-ah', g), c = hr.cells, nm = txt(q('b', c[0])), sc = txt(q('.vh-sc', c[0]));
-      const sites = qa('tr.vh-as', g).map((r) => '<div class="vq-site"><span>' + esc(txt(r.cells[0])) + '</span><span class="v"><b>' + whole(txt(r.cells[r.cells.length - 1])) + '</b><small>' + esc(heads[2] || '') + ' ' + whole(txt(r.cells[2])) + '</small></span></div>').join('');
+      const sites = qa('tr.vh-as, tr.vh-ap', g).map((r) => r.classList.contains('vh-ap')
+        ? '<div class="vq-apo"><span><b>PO ' + esc(txt(q('b', r.cells[0]))) + '</b><small>' + esc(txt(q('.vh-sc', r.cells[0]))) + '</small></span><span class="v">' + whole(txt(r.cells[r.cells.length - 1])) + '</span></div>'
+        : '<div class="vq-site"><span>' + esc(txt(r.cells[0])) + '</span><span class="v"><b>' + whole(txt(r.cells[r.cells.length - 1])) + '</b><small>' + esc(heads[2] || '') + ' ' + whole(txt(r.cells[2])) + '</small></span></div>').join('');
       return '<details class="vq-fold"><summary><span class="l"><b>' + esc(nm) + '</b><small>' + esc(sc) + ' · ' + esc(heads[2] || '') + ' ' + whole(txt(c[2])) + ' · ' + esc(heads[1] || '') + ' ' + whole(txt(c[1])) + '</small></span><span class="v"><b>' + whole(txt(c[c.length - 1])) + '</b><small>all years</small></span></summary>' + sites + '</details>';
     }).join('') + '</div>';
   }
@@ -860,7 +862,7 @@ const CSS = `
 #iba-phx .vq-fold summary .l b::before{content:'▸ ';color:#5CD3E3}#iba-phx .vq-fold[open] summary .l b::before{content:'▾ '}
 #iba-phx .vq-po{border-left:4px solid #1FA3B5}#iba-phx .vq-po[open]{border-color:#5CD3E3}
 #iba-phx .vq-site,#iba-phx .vq-ln{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0 8px 14px;border-top:1px solid rgba(255,255,255,.08);font-size:14px}
-#iba-phx .vq-ln{font-size:13px}#iba-phx .vq-ln:last-child,#iba-phx .vq-site:last-child{margin-bottom:6px}
+#iba-phx .vq-apo{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0 6px 28px;font-size:13px;opacity:.9}#iba-phx .vq-apo>span:first-child{display:flex;flex-direction:column;min-width:0}#iba-phx .vq-apo small{font-size:11.5px;opacity:.65;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#iba-phx .vq-apo .v{font-variant-numeric:tabular-nums;white-space:nowrap}#iba-phx .vq-ln{font-size:13px}#iba-phx .vq-ln:last-child,#iba-phx .vq-site:last-child{margin-bottom:6px}
 #iba-phx .vq-older>summary{list-style:none;text-align:center;min-height:44px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.25);border-radius:999px;font-weight:600;cursor:pointer;margin:4px 0}
 #iba-phx .vq-older[open]>summary{margin-bottom:8px}
 #iba-phx.light .vq-hero{background:linear-gradient(160deg,#E6F5F7,#FFFFFF);border-color:rgba(31,163,181,.35)}

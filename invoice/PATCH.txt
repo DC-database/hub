@@ -1,3 +1,8 @@
+18.0.0 patch 712 - 23-Dec-2026
+1. Vehicle costs (PC Reports bot + phone), Cost by activity: each site under an activity now lists the POs behind its cost (PO, supplier, date, amount).
+IRIS note: Phone Reports tab
+Files: index.html, js/iba-phone-reports.js, js/iba-iris-brain.js, ../reports/report-vehicle.js, ../reports/report-committed.css, ../reports/index.html
+
 18.0.0 patch 711 - 23-Dec-2026
 1. Phone Reports, PO status (martin, Firebase limit): site / vendor view reads no invoices until In process / For SRV / Approvals / Accounts or "Show what is in process" is tapped (or one PO is opened). Each PO's invoices are read once a day per phone and kept in IndexedDB.
 IRIS note: Phone Reports tab

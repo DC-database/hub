@@ -243,13 +243,16 @@
         const A = {};
         v.lines.forEach((l) => {
           const o = A[l.act] = A[l.act] || { n: l.act, t: 0, y1: 0, y0: 0, S: {} };
-          const st = o.S[l.site || "-"] = o.S[l.site || "-"] || { n: l.site || "-", t: 0, y1: 0, y0: 0 };
+          const st = o.S[l.site || "-"] = o.S[l.site || "-"] || { n: l.site || "-", t: 0, y1: 0, y0: 0, P: {} };
+          /* p712 (martin): which POs make up the activity cost, per site */
+          const pp = st.P[l.po] = st.P[l.po] || { n: l.po, sup: l.sup, dt: l.dt, t: 0, y1: 0, y0: 0 };
           const y = yearOf(l);
-          [o, st].forEach((q) => { q.t += l.amt; if (y === CY) q.y0 += l.amt; if (y && y < CY) q.y1 += l.amt; });
+          [o, st, pp].forEach((q) => { q.t += l.amt; if (y === CY) q.y0 += l.amt; if (y && y < CY) q.y1 += l.amt; });
         });
         const acts = Object.values(A).sort((a, b) => b.t - a.t);
         const actRows = acts.map((o) => "<tbody class=\"vh-ag\" onclick=\"this.classList.toggle('op')\"><tr class=\"vh-ah\"><td><i class=\"vh-car\">&#9656;</i><b>" + x.esc(o.n) + "</b> <span class=\"vh-sc\">" + Object.keys(o.S).length + " site" + (Object.keys(o.S).length === 1 ? "" : "s") + "</span></td><td class=\"r\">" + m(o.y1) + "</td><td class=\"r\">" + m(o.y0) + "</td><td class=\"r\"><b>" + m(o.t) + "</b></td></tr>" +
-          Object.values(o.S).sort((a, b) => b.t - a.t).map((st) => "<tr class=\"vh-as\"><td>Site " + x.esc(st.n) + "</td><td class=\"r\">" + m(st.y1) + "</td><td class=\"r\">" + m(st.y0) + "</td><td class=\"r\">" + m(st.t) + "</td></tr>").join("") + "</tbody>").join("");
+          Object.values(o.S).sort((a, b) => b.t - a.t).map((st) => "<tr class=\"vh-as\"><td>Site " + x.esc(st.n) + "</td><td class=\"r\">" + m(st.y1) + "</td><td class=\"r\">" + m(st.y0) + "</td><td class=\"r\">" + m(st.t) + "</td></tr>" +
+            Object.values(st.P).sort((a, b) => b.t - a.t).map((pp) => "<tr class=\"vh-ap\"><td>PO <b>" + x.esc(pp.n) + "</b> <span class=\"vh-sc\">" + x.esc(pp.sup || "") + (pp.dt ? " · " + x.esc(dTxt(pp.dt)) : "") + "</span></td><td class=\"r\">" + m(pp.y1) + "</td><td class=\"r\">" + m(pp.y0) + "</td><td class=\"r\">" + m(pp.t) + "</td></tr>").join("")).join("") + "</tbody>").join("");
         const actHtml = "<h3 class=\"vh-h\">Cost by activity <span class=\"vh-act\"><button type=\"button\" onclick=\"var t=this.closest('h3').nextElementSibling,o=this.textContent.indexOf('Expand')===0;[].forEach.call(t.querySelectorAll('.vh-ag'),function(b){b.classList.toggle('op',o)});this.textContent=o?'Collapse sites':'Expand sites'\">Expand sites</button></span></h3><table class=\"vh-t vh-at\"><thead><tr><th>Activity (click for sites)</th><th class=\"r\">Up to " + (CY - 1) + "</th><th class=\"r\">" + CY + "</th><th class=\"r\">All years</th></tr></thead>" + actRows +
           "<tbody><tr class=\"vh-tot\"><td>Total</td><td class=\"r\">" + m(sumBefore(v, CY)) + "</td><td class=\"r\">" + m(sumY(v, CY)) + "</td><td class=\"r\">" + m(v.amt) + "</td></tr></tbody></table>";
         const hist = "<div class=\"vh-hist\"><h3 class=\"vh-h\">Cost history by PO · " + monTxt +
