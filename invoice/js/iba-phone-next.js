@@ -24,7 +24,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p729';
+const VERSION = '18.0.0-p730';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -143,6 +143,12 @@ html.iba-phx-on,body.iba-phx{overscroll-behavior-y:none!important}#iba-phx .body
 #iba-phx .ask button{background:#5CD3E3;color:#06151a;font-weight:800;border-radius:11px;padding:0 14px;height:40px;line-height:40px}
 /* p729 (martin): PO folder cards show the site like the AI Office */
 #iba-phx .fold small.site{margin-top:2px;font-weight:700;opacity:.85}
+#iba-phx .scan-say{text-align:center;margin:4px 0 24px;font-weight:600;opacity:.85}
+#iba-phx .folds.scan .fold{min-height:84px;opacity:.45;animation:phxScan 1.6s ease-in-out infinite;pointer-events:none}
+#iba-phx .folds.scan.miss .fold{animation-name:phxScanMiss;background:#F2A0A0}
+@keyframes phxScan{0%,55%,100%{opacity:.45;transform:none;box-shadow:0 10px 24px rgba(0,0,0,.35)}65%{opacity:1;transform:translateY(-10px) rotate(-1.5deg);box-shadow:0 16px 30px rgba(0,0,0,.45),0 0 18px rgba(147,237,255,.45)}75%{opacity:1;transform:translateY(-10px) rotate(1.5deg)}85%{opacity:.9;transform:translateY(-4px)}}
+@keyframes phxScanMiss{0%,60%,100%{opacity:.5;transform:none}70%{opacity:1;transform:translateX(-4px)}80%{opacity:1;transform:translateX(4px)}90%{transform:translateX(-2px)}}
+@media (prefers-reduced-motion:reduce){#iba-phx .folds.scan .fold{animation:none;opacity:.7}}
 #iba-phx .chips{display:flex;gap:4px 18px;flex-wrap:wrap;margin:-6px 4px 16px}
 /* p717 (martin): recent searches = plain bold text, no chip box */
 #iba-phx .chips button{background:none!important;border:0!important;box-shadow:none!important;border-radius:0;padding:4px 0;font-size:14px;font-weight:700;color:#8FE3EE!important}
@@ -671,6 +677,13 @@ const DEPTS = [
   { id: 'me', name: 'Finance', sub: 'Under Review · SRV Releases', c: '#CFD3F3' },
   { id: 'acc', name: 'Accounts', sub: 'With Accounts · Paid', c: '#A8E6C4' }
 ];
+/* p730 (martin): while IRIS searches, the folders shuffle like the AI Office archive scan: random folders lift, light up and shake back and forth; red when nothing is found */
+function scanFolds(list, miss) {
+  return '<div class="folds scan' + (miss ? ' miss' : '') + '" aria-hidden="true">' + list.map((f) => {
+    const d = (Math.random() * 1.6).toFixed(2), du = (1.1 + Math.random() * 1.1).toFixed(2);
+    return '<div class="fold" style="--c:' + f.c + ';animation-delay:-' + d + 's;animation-duration:' + du + 's"><b>' + esc(f.name) + '</b><small>' + esc(f.sub) + '</small></div>';
+  }).join('') + '</div>';
+}
 function deptOf(it) {
   const s = String(it.status || '').trim();
   if (it.job || it.kind === 'reception' || /^at reception/i.test(s)) return 'rec';
@@ -1011,7 +1024,7 @@ function vApproveMat() {
 // folders (invoice)
 function vSearch() {
   const form = `<form class="ask" data-form="inv"><input type="search" name="q" value="${esc(st.q)}" placeholder="PO number or vendor" aria-label="Search" enterkeyhint="search" autocomplete="off"><button type="submit">Ask</button></form>`;
-  if (st.tracking) return form + '<div class="empty">' + (st.irisMiss === 'inv' ? 'Still looking… checking every cabinet again' : 'Looking through the cabinets…') + '</div>';
+  if (st.tracking) return form + '<p class="scan-say">' + (st.irisMiss === 'inv' ? 'Still looking… checking every cabinet again' : 'Looking through the cabinets…') + '</p>' + scanFolds(DEPTS, st.irisMiss === 'inv');
   const t = st.track;
   if (!t) return form + chips('data-q') + '<div class="empty">Type a PO number or a vendor. The folders show where each invoice is.</div>';
   if (t.mode === 'suggest') return form + `<p class="msg">${esc(t.message || 'Which vendor?')}</p><div class="chips" style="margin:0">${(t.suggestions || []).map((v) => `<button type="button" data-q="${esc(v)}">${esc(v)}</button>`).join('')}</div>`;
@@ -1063,7 +1076,7 @@ function trfCard(r) {
 function myJobRows() { return matJobs().map((j) => ({ control: j.control, type: j.type, products: j.product, from: j.from, to: j.to, status: j.step, created: day(j.at), qty: j.qty, waiting_for: 'you' })); }
 function vSearchMat() {
   const form = `<form class="ask" data-form="mat"><input type="search" name="q" value="${esc(st.mq)}" placeholder="Item, vehicle or TRF no." aria-label="Search material" enterkeyhint="search" autocomplete="off"><button type="submit">Ask</button></form>`;
-  if (st.msearching) return form + '<div class="empty">' + (st.irisMiss === 'mat' ? 'Still looking… checking every transfer again' : 'Looking through the transfers…') + '</div>';
+  if (st.msearching) return form + '<p class="scan-say">' + (st.irisMiss === 'mat' ? 'Still looking… checking every transfer again' : 'Looking through the transfers…') + '</p>' + scanFolds(MFOLDS, st.irisMiss === 'mat');
   const rows = st.mq ? ((st.mres && st.mres.rows) || []) : myJobRows();
   if (st.mfold) {
     const f = MFOLDS.find((x) => x.id === st.mfold) || {};
