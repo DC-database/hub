@@ -1,3 +1,8 @@
+18.0.0 patch 717 - 23-Dec-2026
+1. Phone: recent searches under the Ask box = plain bold light text (no chip cards).
+IRIS note: Phone Reports tab
+Files: index.html, js/iba-phone-next.js, js/iba-iris-brain.js
+
 18.0.0 patch 716 - 23-Dec-2026
 1. Phone Light screen, PO status invoice timeline: connecting line visible on the dark page; INV no. · date in invoice cards readable again.
 IRIS note: Phone Reports tab

@@ -24,7 +24,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p716';
+const VERSION = '18.0.0-p717';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -141,8 +141,9 @@ html.iba-phx-on,body.iba-phx{overscroll-behavior-y:none!important}#iba-phx .body
 #iba-phx .ask input{flex:1;background:none;border:0;font:500 16px Inter,sans-serif;outline:none;padding:8px 0;width:auto}
 #iba-phx .ask input::placeholder{color:#AFC0CC;-webkit-text-fill-color:#AFC0CC}
 #iba-phx .ask button{background:#5CD3E3;color:#06151a;font-weight:800;border-radius:11px;padding:0 14px;height:40px;line-height:40px}
-#iba-phx .chips{display:flex;gap:6px;flex-wrap:wrap;margin:-8px 0 16px}
-#iba-phx .chips button{background:#3B5C73;border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:6px 11px;font-size:13px;color:#E6F0F5}
+#iba-phx .chips{display:flex;gap:4px 18px;flex-wrap:wrap;margin:-6px 4px 16px}
+/* p717 (martin): recent searches = plain bold text, no chip box */
+#iba-phx .chips button{background:none!important;border:0!important;box-shadow:none!important;border-radius:0;padding:4px 0;font-size:14px;font-weight:700;color:#8FE3EE!important}
 #iba-phx .hello{text-align:center;margin:4px 0 14px}
 #iba-phx .hello canvas.orb{width:136px;height:136px;margin:0 auto 6px}
 #iba-phx canvas[data-head]{opacity:.5;filter:grayscale(1);transition:opacity .25s,filter .25s}
@@ -296,7 +297,7 @@ html.iba-phx-on,body.iba-phx{overscroll-behavior-y:none!important}#iba-phx .body
 #iba-phx.light>.top small,#iba-phx.light :is(.hello p,.empty,.empty p,.up-more){color:#B9CCD8!important}#iba-phx.light .view>.msg,#iba-phx.light .view>.muted,#iba-phx.light .view>p{color:#D0DCE5!important}#iba-phx.light .view>.msg.bad{color:#FF9A8F!important}#iba-phx.light .sec h3{color:#DCE8EF!important}
 #iba-phx.light .tile.off{opacity:1;background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.12)!important;box-shadow:none!important;color:rgba(234,241,245,.6)!important}
 #iba-phx.light .tile.off *{color:inherit!important}
-#iba-phx.light :is(.ac,.ask,.av,.bar i,.btn,.chips button,.desk,.docs button,.hgw,.hmon button,.menu,.menu button,.meta div,.meta label,.nav,.note,.posum div,.row,.rp-big,.rp-box,.rp-card,.rp-chips button,.rp-inv .c,.rp-inv .dot,.rp-out,.rp-out tr,.rp-out tr.cb-grand,.rp-out tr.cb-sub,.rp-out tr.cc-grand,.rp-out tr.cc-tot,.rp-pick,.rp-po,.rp-pohead,.rp-pop,.rp-psheet,.rp-row .seq,.rp-seg,.rp-site,.rp-sites button,.rp-tile,.rp-tile.tb.on,.rq-card,.rq-card.tot,.rq-fold,.seg,.seg button[aria-pressed=true],.selbar,.sheet,.sheet li,.sheet textarea,.side,.stock,.tile,.tk,.toast,.vq-card,.vq-facts span,.vq-fold,.vq-hero,.vq-kpis div,.vq-po){color:#0F2230}
+#iba-phx.light :is(.ac,.ask,.av,.bar i,.btn,.desk,.docs button,.hgw,.hmon button,.menu,.menu button,.meta div,.meta label,.nav,.note,.posum div,.row,.rp-big,.rp-box,.rp-card,.rp-chips button,.rp-inv .c,.rp-inv .dot,.rp-out,.rp-out tr,.rp-out tr.cb-grand,.rp-out tr.cb-sub,.rp-out tr.cc-grand,.rp-out tr.cc-tot,.rp-pick,.rp-po,.rp-pohead,.rp-pop,.rp-psheet,.rp-row .seq,.rp-seg,.rp-site,.rp-sites button,.rp-tile,.rp-tile.tb.on,.rq-card,.rq-card.tot,.rq-fold,.seg,.seg button[aria-pressed=true],.selbar,.sheet,.sheet li,.sheet textarea,.side,.stock,.tile,.tk,.toast,.vq-card,.vq-facts span,.vq-fold,.vq-hero,.vq-kpis div,.vq-po){color:#0F2230}
 #iba-phx.light input,#iba-phx.light textarea{color:#0F2230}
 #iba-phx.light .top small,#iba-phx.light .hello p,#iba-phx.light .tile small,#iba-phx.light .row .m small,#iba-phx.light .row .r,#iba-phx.light .ac .amt small,#iba-phx.light .muted,#iba-phx.light .meta small,#iba-phx.light .trk .e small,#iba-phx.light .posum small,#iba-phx.light .stock .h small,#iba-phx.light .empty,#iba-phx.light .msg,#iba-phx.light .sheet p,#iba-phx.light .seg button{color:#56697A}
 #iba-phx.light .sec h3{color:#3C5162}
@@ -312,7 +313,7 @@ html.iba-phx-on,body.iba-phx{overscroll-behavior-y:none!important}#iba-phx .body
 #iba-phx.light .ask button,#iba-phx.light .btn.ok,#iba-phx.light .tick[aria-pressed=true]{background:#1FA3B5;border-color:#1FA3B5;color:#FFFFFF}
 #iba-phx.light .tick[aria-pressed=true]::after{border-color:#FFFFFF}
 #iba-phx.light .tick{border-color:#A9B8C3}
-#iba-phx.light .chips button{background:#FFFFFF;border-color:rgba(15,34,48,.12);color:#2C4252}
+
 #iba-phx.light .tile,#iba-phx.light .row,#iba-phx.light .ac,#iba-phx.light .posum div,#iba-phx.light .tk,#iba-phx.light .stock{background:#FFFFFF;border-color:rgba(15,34,48,.09);box-shadow:0 2px 10px rgba(15,34,48,.07)}
 #iba-phx.light .ac.sel{border-color:rgba(31,163,181,.7)}
 #iba-phx.light .meta div,#iba-phx.light .meta label,#iba-phx.light .note,#iba-phx.light .docs button,#iba-phx.light .desk,#iba-phx.light .bar i,#iba-phx.light .sheet li,#iba-phx.light .menu button{background:#EEF3F6}
