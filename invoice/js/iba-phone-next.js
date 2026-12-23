@@ -24,7 +24,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p724';
+const VERSION = '18.0.0-p725';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -352,7 +352,8 @@ html.iba-phx-on,body.iba-phx{overscroll-behavior-y:none!important}#iba-phx .body
 #iba-phx .menu .scr .ver{display:flex;flex-direction:column;justify-content:center;font-size:13px;line-height:1.3}#iba-phx .menu .scr .ver span{font-size:11.5px;opacity:.7}
 #iba-phx .menu .scr button[aria-pressed=true]{background:#3FB8C8;color:#06151a}
 #iba-phx.light .menu .scr button[aria-pressed=true]{background:#1FA3B5;color:#FFFFFF}
-#iba-phx.light canvas[data-head]{filter:grayscale(.6)}
+/* p725 (martin): header IRIS = dead star (fully grey, dim) while the big IRIS is in the middle */
+#iba-phx:not(.iris-in-header) canvas[data-head]{filter:grayscale(1) brightness(.75) contrast(.9)!important;opacity:.45}
 #iba-phx.light.iris-in-header canvas[data-head]{filter:none}
 #iba-phx .hsig-history summary{cursor:pointer;font-size:13px;font-weight:700}
 #iba-phx .hsig-history summary span{font-weight:500;opacity:.7}
