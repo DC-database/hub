@@ -1092,6 +1092,8 @@ function hrTag(x) {
   const X = H(), stp = X ? X.stepOf(x) : null;
   if (stp) return `<span class="tag u">${esc(stp.k === 'md' ? 'MD' : stp.k === 'hrm' ? 'HR Mgr' : stp.label)} to sign</span>`;
   if (x.cancelled) return '<span class="tag r">Cancelled</span>';
+  // p700: approved by the MD but HR has yet to press Ready for deployment (same as the PC)
+  if (X && X.awaitingRelease && X.awaitingRelease(x)) return '<span class="tag u">Waiting for HR to deploy</span>';
   if (x.status === 'Rejected') return '<span class="tag r">Rejected</span>';
   if (String(x.endDay || '') === ymdTomorrow()) return '<span class="tag r">Ends tomorrow</span>';
   if (String(x.endDay || '') < ymdNow()) return '<span class="tag">Done</span>';
@@ -1185,8 +1187,12 @@ function vHrDetail() {
   if (!x) return '<button type="button" class="back" data-hr-back>‹ Back</button><div class="empty">This request is not loaded.</div>';
   const X = H(), stp = X ? X.stepOf(x) : null, emps = Object.keys(x.employees || {}).map((k) => Object.assign({ k }, x.employees[k] || {}));
   const signs = x.signs || {}, STP = X ? X.STEPS : [], idx = stp ? STP.findIndex((s) => s.k === stp.k) : -1;
-  const trk = STP.length ? `<div class="htrk">${STP.map((s, i) => `<i class="${signs[s.k] ? 'd' : x.status === 'Rejected' && x.decision && x.decision.step === s.st ? 'x' : i === idx ? 'c' : ''}"></i>`).join('')}</div>
-    <div class="hstp">${STP.map((s) => `<span>${esc(s.label)}${signs[s.k] ? ' ✓' : ''}</span>`).join('')}</div>` : '';
+  // p700: HR step matches the PC (HR confirmation / Deployment confirmed; old requests before the step count as deployed)
+  const waitHr = !!(X && X.awaitingRelease && X.awaitingRelease(x));
+  const stepDone = (s) => s.k === 'hrm' && X && X.hrStepDone ? X.hrStepDone(x) : !!signs[s.k] || (s.k === 'md' && !!x.mdWaiver);
+  const stepLabel = (s) => s.k === 'hrm' && X && X.hrStepLabel ? X.hrStepLabel(x) : s.label + (signs[s.k] ? ' ✓' : s.k === 'md' && x.mdWaiver ? ' · Waived' : '');
+  const trk = STP.length ? `<div class="htrk">${STP.map((s, i) => `<i class="${stepDone(s) ? 'd' : x.status === 'Rejected' && x.decision && x.decision.step === s.st ? 'x' : i === idx || (s.k === 'hrm' && waitHr) ? 'c' : ''}"></i>`).join('')}</div>
+    <div class="hstp">${STP.map((s) => `<span>${esc(stepLabel(s))}</span>`).join('')}</div>` : '';
   const signed = STP.filter((s) => signs[s.k]).map((s) => {
     const approval = signs[s.k];
     return `<li><b>${esc(s.label)}</b><span>${approval.how === 'screen' ? 'Approved' : 'Signed on paper'} · ${esc(day(approval.at))}</span>${approval.esn ? '<code>' + esc(approval.esn) + '</code>' : ''}</li>`;
@@ -1196,7 +1202,7 @@ function vHrDetail() {
   const person = (e) => {
     const a = e.startDay || x.startDay, b = e.endDay || x.endDay, moved = e.origStart && e.origEnd && (e.origStart !== a || e.origEnd !== b);
     const note = e.ended ? `<div class="note r">Ended early ${esc(day(e.ended.day))}${e.ended.reason ? ': ' + esc(e.ended.reason) : ''}</div>` : moved ? `<small class="was">Was ${esc(day(e.origStart))} to ${esc(day(e.origEnd))}</small>` : '';
-    const live = x.status !== 'Rejected' && !x.cancelled && !stp && !e.ended && String(b) >= today;
+    const live = x.status !== 'Rejected' && !x.cancelled && !stp && !waitHr && !e.ended && String(b) >= today;
     return `${tasks.length > 1 && e.task ? '<small>' + esc(e.task) + '</small>' : ''}
       <div class="empd">${esc(day(a))} to ${esc(day(b))}${note}</div>
       ${live ? `<div class="btns b2"><button type="button" class="btn wa" data-hr-wa="${esc(x.key)}|${esc(e.k)}">WhatsApp</button><button type="button" class="btn" data-hr-mail="${esc(x.key)}|${esc(e.k)}">Email again</button></div>` : ''}`;

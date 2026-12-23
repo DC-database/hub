@@ -138,6 +138,15 @@ function canScheduleRelease(request) {
   return HR_RELEASERS.some(r => norm(u.Name) === r.name && mobile === r.mobile);
 }
 function awaitingRelease(x) { return x?.status === 'Active' && x.requireScheduleRelease === true && !x.scheduleRelease; }
+// p700 (martin 23-Dec-2026): requests made before the HR deployment step (p618, no requireScheduleRelease) that reached Active
+// after the MD count as already deployed; new requests still need HR to press Ready for deployment. Display only, nothing is saved.
+function legacyDeployed(x) { return !!x && !x.requireScheduleRelease && x.status === 'Active' && !(x.signs || {}).hrm; }
+function hrStepDone(x) { return !!((x?.signs || {}).hrm || x?.scheduleRelease || legacyDeployed(x)); }
+function hrStepLabel(x) {
+  if (x?.requireScheduleRelease) return x.scheduleRelease ? 'HR · Deployment confirmed ✓' : 'HR confirmation';
+  if ((x?.signs || {}).hrm) return 'HR Manager ✓';
+  return legacyDeployed(x) ? 'HR · Deployed ✓' : 'HR Manager';
+}
 function scheduledDeployment(x) { return x?.status === 'Active' && !awaitingRelease(x) && !x.cancelled && !x.deleted && !x.removed; }
 function employeeScheduleVisible(x) {
   return !x.removed && !x.deleted && !x.cancelled && !x.returnedForDates && x.status !== 'Rejected' &&
@@ -2000,8 +2009,8 @@ function sideHtml() {
     ? `<div class="iba-hr-chg"><b class="w">End early · ${esc(ce.name || ce.code || '')}</b><label class="iba-hr-f">Last day worked<input type="date" data-cb value="${esc(ymd(new Date()))}"></label><span></span><label class="iba-hr-f w">Reason<input data-cr placeholder="e.g. needed back at site 214"></label><div class="w" style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="iba-hr-btn ghost" data-chgx>Cancel</button><button type="button" class="iba-hr-btn rej" data-chgok="${esc(x.key)}">End early</button></div></div>`
     : `<div class="iba-hr-chg"><b class="w">Change dates · ${esc(ce.name || ce.code || '')}</b><label class="iba-hr-f">Start<input type="date" data-ca value="${esc(ce.startDay || x.startDay || '')}"></label><label class="iba-hr-f">Last day<input type="date" data-cb value="${esc(ce.endDay || x.endDay || '')}"></label><label class="iba-hr-f w">Reason<input data-cr placeholder="e.g. rain delay"></label><div class="w" style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="iba-hr-btn ghost" data-chgx>Cancel</button><button type="button" class="iba-hr-btn ok" data-chgok="${esc(x.key)}">Save change</button></div></div>`;
   return `<div style="display:flex;gap:8px;align-items:center"><b style="font-size:16px">${esc(x.reqNo || '')}</b>${tag(x)}</div>
-    <div class="iba-hr-track">${STEPS.map((s, i) => `<span class="${signs[s.k] || s.k === 'md' && x.mdWaiver || s.k === 'hrm' && x.scheduleRelease ? 'd' : i === idx || s.k === 'hrm' && awaitingRelease(x) ? 'c' : ''}"></span>`).join('')}</div>
-    <div class="iba-hr-steps">${STEPS.map((s) => `<span>${s.k === 'hrm' && x.requireScheduleRelease ? (x.scheduleRelease ? 'HR · Deployment confirmed ✓' : 'HR confirmation') : esc(s.label) + (signs[s.k] ? ' ✓' : s.k === 'md' && x.mdWaiver ? ' · Waived' : '')}</span>`).join('')}</div>
+    <div class="iba-hr-track">${STEPS.map((s, i) => `<span class="${(s.k === 'hrm' ? hrStepDone(x) : signs[s.k] || s.k === 'md' && x.mdWaiver) ? 'd' : i === idx || s.k === 'hrm' && awaitingRelease(x) ? 'c' : ''}"></span>`).join('')}</div>
+    <div class="iba-hr-steps">${STEPS.map((s) => `<span>${s.k === 'hrm' ? esc(hrStepLabel(x)) : esc(s.label) + (signs[s.k] ? ' ✓' : s.k === 'md' && x.mdWaiver ? ' · Waived' : '')}</span>`).join('')}</div>
     ${nextAction}
     ${x.revision ? `<div class="iba-hr-note">Originally ${esc(day(x.revision.start))} – ${esc(day(x.revision.end))}. Revised to ${esc(day(x.revision.newStart))} – ${esc(day(x.revision.newEnd))}. ${esc(x.revision.reason)}</div>` : ''}
     <div class="iba-hr-meta">
@@ -2832,7 +2841,7 @@ function boot() {
 
 window.ibaHr = { VERSION, CFG, STEPS, ready, loadAll, changeDates, schedCls, syncMe, republishEmployeeSchedule, empKey, employeeCode, wageGroups, canEmp, canEditEmployees, canSaveEmployee,
   _x: { hdb, splitCsv, openWin, closeWin, toast, esc, myName, sites, day, norm: (v) => norm(v), dropEmployees: () => { empCache = null; try { localStorage.removeItem(EMP_STORE); } catch (_) {} } }, canEnter, canUseHrForm, canList, canSchedule, isHrStaff, isApproverPosition, loadQueue, loadMine, create, canWaiveMd, sign, reject, closeRejected, remove,
-  canDeploymentReport, deploymentRows, openDeploymentReport, openEntry, openExtension, openContractual, openList, openSchedule, closePreview, printForm, formHtml, refreshCount, statusLine, stepOf, scheduledDeployment, awaitingRelease, day, daysBetween, durationDays, durDays,
+  canDeploymentReport, deploymentRows, openDeploymentReport, openEntry, openExtension, openContractual, openList, openSchedule, closePreview, printForm, formHtml, refreshCount, statusLine, stepOf, scheduledDeployment, awaitingRelease, hrStepDone, hrStepLabel, legacyDeployed, day, daysBetween, durationDays, durDays,
   remindSigner, canRemindSigner, signerOf, returnHrDates, takeGoHr, peekGoHr, count: () => counts.wait + counts.hr, counts: () => ({ wait: counts.wait, hr: counts.hr }) };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();
 })();

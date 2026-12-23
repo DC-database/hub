@@ -1,3 +1,9 @@
+18.0.0 patch 700 - 23-Dec-2026
+1. HR manpower (martin): phone request page shows the same third step as the PC: "HR confirmation" until HR presses Ready for deployment, then "HR · Deployment confirmed ✓". Requests waiting for HR show "Waiting for HR to deploy" instead of Active, and the employee WhatsApp / Email again buttons stay hidden until then.
+2. Old requests made before the HR deployment step (no requireScheduleRelease) that reached Active after the MD count as deployed: "HR · Deployed ✓" with a full bar on PC and phone (display only, nothing saved).
+IRIS note: HR manpower transfers
+Files: index.html, js/iba-hr.js, js/iba-phone-next.js, js/iba-iris-brain.js
+
 18.0.0 patch 699 - 23-Dec-2026
 1. Invoice Entry (martin): "COO Approval" one-tap status button next to For Approval / CEO Approval, so a manual invoice can go straight to the COO (separate from For Approval; scanned DNs still go to COO Approval by themselves).
 IRIS note: Invoice flow
