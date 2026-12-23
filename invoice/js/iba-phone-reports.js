@@ -16,7 +16,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneReports) return;
-const VERSION = '18.0.0-p723';
+const VERSION = '18.0.0-p731';
 const RAW = 'https://raw.githubusercontent.com/DC-database/hub/main/reports/pack/';
 const REP = '../reports/';
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -597,10 +597,22 @@ function view() {
 }
 
 /* ---------- actions ---------- */
+/* p731 (martin): the small header IRIS thinks 4, 6 or 8 seconds before the report shows (like the search); red 3-5 s more on an error; success / error sound */
+let goSeq = 0;
 async function go(fn, label) {
-  S.busy = label || 'Making the report…'; S.err = ''; paint();
-  try { const out = await fn(); S.busy = ''; if (out && out.error && S.page === 'pick') { S.err = out.error; paint(); return; } S.out = out; S.page = 'out'; }
-  catch (e) { S.busy = ''; S.err = (e && e.message) || String(e); S.page = 'pick'; }
+  const N = window.ibaPhoneNext || {}, id = ++goSeq, t0 = Date.now(), ms = N.thinkMs ? N.thinkMs() : 0, mood = (m) => { try { N.irisMood && N.irisMood(m); } catch (_) {} };
+  const hold = (x) => new Promise((ok) => setTimeout(ok, Math.max(0, x)));
+  S.busy = label || 'Making the report…'; S.err = ''; mood('think'); paint();
+  let out = null, err = '';
+  try { out = await fn(); } catch (e) { err = (e && e.message) || String(e); }
+  await hold(ms - (Date.now() - t0)); if (id !== goSeq) return;
+  const bad = !!err || !!(out && out.error && S.page === 'pick');
+  if (bad) { mood('miss'); S.busy = 'Still looking…'; paint(); await hold((3 + Math.floor(Math.random() * 3)) * 1000); if (id !== goSeq) return; }
+  mood('idle'); try { N.irisSound && N.irisSound(!bad); } catch (_) {}
+  S.busy = '';
+  if (err) { S.err = err; S.page = 'pick'; }
+  else if (out && out.error && S.page === 'pick') { S.err = out.error; paint(); return; }
+  else { S.out = out; S.page = 'out'; }
   paint(); scrollTop();
 }
 function scrollTop() { const b = document.querySelector('#iba-phx [data-body]'); if (b) b.scrollTop = 0; }
@@ -926,7 +938,7 @@ window.ibaPhoneReports = {
   VERSION, allowed, click, submit, input,
   view() { css(); const h = view(); setTimeout(syncPop, 0); return h; },
   setPaint(fn) { repaint = fn; },
-  reset() { S.page = 'list'; S.rep = null; S.out = null; S.err = ''; S.busy = ''; S.back = []; },
+  reset() { goSeq++; try { window.ibaPhoneNext && window.ibaPhoneNext.irisMood && window.ibaPhoneNext.irisMood('idle'); } catch (_) {} S.page = 'list'; S.rep = null; S.out = null; S.err = ''; S.busy = ''; S.back = []; },
   _S: S
 };
 })();

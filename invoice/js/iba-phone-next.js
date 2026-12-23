@@ -24,7 +24,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p730';
+const VERSION = '18.0.0-p731';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -525,12 +525,15 @@ function irisOrb(canvas, still = false) {
   return { set(s) { state = s; if (reduce) requestAnimationFrame(draw); }, stop() { live = false; cancelAnimationFrame(raf); } };
 }
 let orbs = [], headOrb = null;
+/* p731 (martin): Reports make the small header IRIS think (and go red on an error) before the answer shows */
+let headMood = '';
+function irisMood(m) { headMood = m && m !== 'idle' ? m : ''; try { if (headOrb && root.classList.contains('iris-in-header')) headOrb.set(m || 'idle'); } catch (_) {} }
 function startOrbs(scope) {
   orbs.forEach((o) => o.stop()); orbs = [];
   if (!st.on) return;
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   (scope || root).querySelectorAll('canvas.orb:not([data-head])').forEach((cv) => { const w = Math.round((cv.hasAttribute('data-center-orb') ? 136 : cv.classList.contains('big') ? 104 : 56) * dpr * zoomNow()); cv.width = cv.height = w; orbs.push(irisOrb(cv)); });
-  if (!headOrb) { const cv = root.querySelector('canvas[data-head]'); const w = Math.round(56 * dpr * zoomNow()); cv.width = cv.height = w; headOrb = irisOrb(cv, !root.classList.contains('iris-in-header')); }
+  if (!headOrb) { const cv = root.querySelector('canvas[data-head]'); const w = Math.round(56 * dpr * zoomNow()); cv.width = cv.height = w; headOrb = irisOrb(cv, !root.classList.contains('iris-in-header')); if (headMood && root.classList.contains('iris-in-header')) headOrb.set(headMood); }
 }
 let irisFlight = null;
 function centerOrb(thinking = false) {
@@ -1781,6 +1784,6 @@ setInterval(() => {
   if (isSuper() && document.getElementById('wd-settings') && !document.body.classList.contains('iba-phone')) { watch(); if (!document.getElementById('iba-phx-settings-card')) paintSettings(); }
 }, 2000);
 
-window.ibaPhoneNext = { VERSION, wanted, ready, enter, leave, refresh, isOn: () => st.on, _st: st };
+window.ibaPhoneNext = { VERSION, wanted, ready, enter, leave, refresh, isOn: () => st.on, _st: st, irisMood, thinkMs: () => THINK_S[Math.floor(Math.random() * THINK_S.length)] * 1000, irisSound: (ok) => irisSound(ok) };
 console.info('%cIBA phone view (new) ' + VERSION + ' loaded', 'color:#3FB8C8;font-weight:700');
 })();
