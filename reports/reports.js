@@ -227,6 +227,7 @@
         });
         d.appendChild(box);
       }
+      if (n.search) { d.classList.add("wide"); d.appendChild(searchBox(p, n)); return; }
       $("q").focus(); return;
     }
     pending = null;
@@ -274,6 +275,54 @@
       wait.remove(); uncover(); fromView = null; say("Something went wrong: " + (e && e.message || e));
       console.error(e);
     }
+  }
+
+  /* p681: a search box with a drop-down list for an input that has search(tools) -> [{value,label,sub}].
+     The list loads on the first click / typing (the CSV folder may need that click to be allowed). */
+  function searchBox(p, n) {
+    const wrap = document.createElement("div"); wrap.className = "sbox";
+    const inp = document.createElement("input"); inp.type = "text"; inp.placeholder = n.searchHint || "Search…"; inp.autocomplete = "off";
+    const dd = document.createElement("div"); dd.className = "sdrop"; dd.hidden = true;
+    wrap.append(inp, dd);
+    let items = null, loading = null, hits = [], sel = 0;
+    const pick = (it) => {
+      if (pending !== p || p.report.inputs[p.needIdx] !== n) return;
+      dd.hidden = true; inp.disabled = true; inp.value = it.label;
+      bubble("me", esc(it.label)); p.args[n.key] = it.value; p.needIdx++; next();
+    };
+    const paint = () => {
+      const words = inp.value.toLowerCase().split(/\s+/).filter(Boolean);
+      hits = (items || []).filter((it) => { const t = (it.label + " " + (it.sub || "")).toLowerCase(); const t2 = t.replace(/[^a-z0-9]/g, ""); return words.every((w) => t.includes(w) || t2.includes(w.replace(/[^a-z0-9]/g, ""))); }).slice(0, 40);
+      sel = Math.min(sel, Math.max(0, hits.length - 1));
+      dd.innerHTML = hits.length ? hits.map((it, i) => "<div class=\"sopt" + (i === sel ? " on" : "") + "\" data-i=\"" + i + "\"><b>" + esc(it.label) + "</b>" + (it.sub ? "<small>" + esc(it.sub) + "</small>" : "") + "</div>").join("")
+        : "<div class=\"snone\">" + (items ? "Nothing matches. Type the plate or fleet no. below and press Send." : "Loading…") + "</div>";
+      dd.hidden = false;
+      const on = dd.querySelector(".sopt.on"); if (on) on.scrollIntoView({ block: "nearest" });
+    };
+    const ensure = async () => {
+      if (items || loading) return loading;
+      paint();
+      loading = (async () => {
+        const acc = await ensureAccess();
+        if (acc !== true) { items = []; dd.innerHTML = "<div class=\"snone\">Allow the CSV folder first (Choose CSV folder at the top), or type the number below.</div>"; return; }
+        try { items = await n.search({ load, esc, money, num, niceDate, host: host() }); } catch (e) { console.error(e); items = []; }
+        paint();
+      })();
+      return loading;
+    };
+    inp.addEventListener("focus", ensure);
+    inp.addEventListener("click", ensure);
+    inp.addEventListener("input", () => { sel = 0; ensure(); if (items) paint(); });
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") { e.preventDefault(); sel = Math.min(sel + 1, hits.length - 1); paint(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); sel = Math.max(sel - 1, 0); paint(); }
+      else if (e.key === "Enter") { e.preventDefault(); if (hits[sel]) pick(hits[sel]); }
+      else if (e.key === "Escape") { dd.hidden = true; e.stopPropagation(); }
+    });
+    dd.addEventListener("mousedown", (e) => { const o = e.target.closest(".sopt"); if (o) { e.preventDefault(); pick(hits[+o.dataset.i]); } });
+    inp.addEventListener("blur", () => setTimeout(() => { dd.hidden = true; }, 150));
+    setTimeout(() => inp.focus(), 0);
+    return wrap;
   }
 
   /* ---------- viewer ---------- */

@@ -1,3 +1,8 @@
+18.0.0 patch 682 - 23-Dec-2026
+1. Reports bot, Vehicle costs (Irwin): "Which vehicle?" now has a search box with a drop-down of every vehicle (Fleet.csv + Vehicle.csv). Type plate, fleet no., type or brand (hilux finds HI-LUX), pick with click or arrows + Enter. Any report input can now offer a search list (reports.js searchBox).
+IRIS note: Reports bot
+Files: index.html, js/iba-iris-brain.js, ../reports/index.html, ../reports/reports.js, ../reports/report-vehicle.js
+
 18.0.0 patch 681 - 23-Dec-2026
 1. Print helper (PC only): pages printed on A4 Color (DNA page 1 after the COO's ESN approval / In Process, Ready to Print ESN pages) now print at ACTUAL SIZE (noscale, was shrink to the printable area), in colour, on A4. Print quality = the A4 Color printer's own default: set Best / High in its Windows Printing preferences once. THE NEW BLACK pull-out list unchanged (fit).
 IRIS note: Scan folders pipeline

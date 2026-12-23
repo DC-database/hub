@@ -42,6 +42,15 @@ form{display:flex;gap:8px;padding:10px 14px 12px;border-top:1px solid var(--line
 #q{flex:1;font:500 14px Inter,system-ui,sans-serif;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--txt)}
 #q:focus{outline:none;border-color:var(--teal)}
 .send{border:0;border-radius:10px;background:var(--teal);color:#05201C;font-weight:800;padding:0 16px}
+/* p681 search box with drop-down */
+.sbox{position:relative;margin-top:8px;white-space:normal}
+.sbox input{width:100%;font:500 14px Inter,system-ui,sans-serif;padding:9px 11px;border-radius:10px;border:1px solid var(--teal);background:rgba(255,255,255,.08);color:var(--txt)}
+.sbox input:focus{outline:none;box-shadow:0 0 0 2px rgba(63,184,200,.35)}
+.sdrop{margin-top:4px;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#0f1b25}
+.sopt{padding:7px 11px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.05)}
+.sopt b{display:block;font-size:13px}.sopt small{display:block;color:var(--mut);font-size:11px;margin-top:1px}
+.sopt.on,.sopt:hover{background:rgba(63,184,200,.18)}
+.snone{padding:9px 11px;color:var(--mut);font-size:12px}
 /* report viewer */
 #viewer{position:fixed;inset:0;background:#3a4450;display:none;flex-direction:column;z-index:10}
 #viewer.on{display:flex}
@@ -85,12 +94,12 @@ form{display:flex;gap:8px;padding:10px 14px 12px;border-top:1px solid var(--line
   <div id="vbody"></div>
 </div>
 <input type="file" id="pickFiles" accept=".csv" multiple hidden>
-<script src="reports.js?v=11"></script>
+<script src="reports.js?v=12"></script>
 <script src="report-po.js?v=3"></script>
 <script src="report-committed.js?v=18"></script>
 <script src="report-balance.js?v=6"></script>
 <script src="report-material.js?v=2"></script>
-<script src="report-vehicle.js?v=6"></script>
+<script src="report-vehicle.js?v=7"></script>
 <script>IbaReports.start();</script>
 </body>
 </html>

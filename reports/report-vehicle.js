@@ -63,6 +63,40 @@
     return '<svg class="vh-pic" viewBox="0 0 420 170">' + base + body + "</svg>";
   }
 
+  /* Fleet.csv + Vehicle.csv -> vehicles (p681: shared with the vehicle search box) */
+  function readLists(fl, vt) {
+  /* the fleet list */
+  const V = {}, byFleet = {}, byPlate = {};
+  fl.rows.forEach((r) => {
+    const f = fl.get(r, "Fleet No.", "Fleet No", "Fleet"); const d = fl.get(r, "Description");
+    if (!f) return;
+    const pm = d.match(/\bvh\b[^:\d]*[:\s]\s*(\d{1,6})\b/i);
+    const plate = pm ? String(+pm[1]) : "";
+    const what = d.replace(/^\s*vh[^:]*:\s*\d+\s*-?\s*/i, "").trim();
+    const ym = what.match(/((?:19|20)\d\d)(?!.*(?:19|20)\d\d)/);
+    const k = "F" + f;
+    V[k] = { k, fleet: f, plate, year: ym ? ym[1] : "", loc: fl.get(r, "Location") || "Other", lines: [], amt: 0, known: true,
+      what: what.replace(/\s*-?\s*((?:19|20)\d\d)\b.*$/, "").replace(/\s*-\s*/g, " · ").replace(/\bHI · LUX\b/g, "HI-LUX").trim() };
+    byFleet[f] = k; if (plate) byPlate[plate] = k;
+  });
+  /* p679: Vehicle.csv (CSV folder) = vehicle list: Vehicle No., Type, Brand, Model Year (also machines not in Fleet.csv) */
+  if (vt && vt.has("Vehicle No.", "Vehicle No")) vt.rows.forEach((r) => {
+    const n = vt.get(r, "Vehicle No.", "Vehicle No"); if (!/^\d{1,7}$/.test(n)) return;
+    const plate = String(+n), type = vt.get(r, "Type").trim(), brand = vt.get(r, "Brand").trim(), yr = vt.get(r, "Model Year").trim();
+    const k0 = byPlate[plate];
+    /* p680 (Irwin): merge with the fleet vehicle only when they match (brand or type is in the Fleet.csv name);
+       otherwise list the Vehicle.csv row on its own and flag it (costs stay on the fleet vehicle with that plate) */
+    const nm = (t) => String(t || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const same = (o) => [brand, type].some((t) => { const w = nm(t).slice(0, 4); return w.length >= 3 && nm(o.what).indexOf(w) >= 0; });
+    if (k0 && same(V[k0])) { const o = V[k0]; o.type = type; o.brand = brand; if (!o.year) o.year = yr; return; }
+    const k = k0 ? "X" + plate : "V" + plate;
+    V[k] = { k, fleet: "", plate, type, brand, year: yr, loc: "Not in fleet list", lines: [], amt: 0, known: true,
+      what: [type.replace(/\s*-\s*$/, ""), brand].filter(Boolean).join(" · ").toUpperCase(), clash: k0 ? V[k0].fleet : "" };
+    if (!k0) byPlate[plate] = k;
+  });
+    return { V, byFleet, byPlate };
+  }
+
   IbaReports.add({
     id: "vehicle",
     need: "reports-vehicle",
@@ -71,43 +105,25 @@
     desc: "One vehicle: cost per year + recent POs, or all vehicles",
     keywords: ["vehicle", "vehicles", "veh", "fleet", "fleet no", "car", "cars", "plate", "vehicle cost", "vehicle report", "fleet report"],
     inputs: [
-      { key: "veh", label: "a vehicle", ask: "Which vehicle? Type the plate (e.g. 206713) or fleet no. (e.g. 9.905.01453). Not sure? Open the list.",
-        hint: "Type a plate or fleet no., or open the Vehicle & fleet list.", extract: vehFrom, choices: [{ label: "Vehicle & fleet list", value: "list" }] }],
+      { key: "veh", label: "a vehicle", ask: "Which vehicle? Search below and pick it, or open the full list.",
+        hint: "Type a plate or fleet no., or open the Vehicle & fleet list.", extract: vehFrom, choices: [{ label: "Vehicle & fleet list", value: "list" }],
+        searchHint: "Search: plate, fleet no., type or brand (e.g. coaster, 2065, hilux)",
+        /* p681 (Irwin): search box with a drop-down of every vehicle (Fleet.csv + Vehicle.csv) */
+        search: async (x) => {
+          const [fl, vt] = await Promise.all(["Fleet", "Vehicle"].map(x.load));
+          if (!fl) return [];
+          const { V } = readLists(fl, vt);
+          return Object.values(V).filter((v) => v.known && !v.clash)
+            .sort((a, b) => (a.fleet || "~").localeCompare(b.fleet || "~") || (+a.plate - +b.plate))
+            .map((v) => ({ value: v.fleet || v.plate, label: (v.fleet ? v.fleet + " · " : "") + (v.plate ? "Plate " + v.plate : ""), sub: [v.what, v.year].filter(Boolean).join(" · ") }));
+        } }],
 
     async build(x, args) {
       const [ec, pv, fl, vt] = await Promise.all(["Ecost", "POVALUE2", "Fleet", "Vehicle"].map(x.load));
       if (!ec) return { error: "I can't find Ecost.csv in the CSV folder." };
       if (!fl) return { error: "I can't find Fleet.csv in the CSV folder (the fleet list: Fleet No., Description with Vh No., Location)." };
 
-      /* the fleet list */
-      const V = {}, byFleet = {}, byPlate = {};
-      fl.rows.forEach((r) => {
-        const f = fl.get(r, "Fleet No.", "Fleet No", "Fleet"); const d = fl.get(r, "Description");
-        if (!f) return;
-        const pm = d.match(/\bvh\b[^:\d]*[:\s]\s*(\d{1,6})\b/i);
-        const plate = pm ? String(+pm[1]) : "";
-        const what = d.replace(/^\s*vh[^:]*:\s*\d+\s*-?\s*/i, "").trim();
-        const ym = what.match(/((?:19|20)\d\d)(?!.*(?:19|20)\d\d)/);
-        const k = "F" + f;
-        V[k] = { k, fleet: f, plate, year: ym ? ym[1] : "", loc: fl.get(r, "Location") || "Other", lines: [], amt: 0, known: true,
-          what: what.replace(/\s*-?\s*((?:19|20)\d\d)\b.*$/, "").replace(/\s*-\s*/g, " · ").replace(/\bHI · LUX\b/g, "HI-LUX").trim() };
-        byFleet[f] = k; if (plate) byPlate[plate] = k;
-      });
-      /* p679: Vehicle.csv (CSV folder) = vehicle list: Vehicle No., Type, Brand, Model Year (also machines not in Fleet.csv) */
-      if (vt && vt.has("Vehicle No.", "Vehicle No")) vt.rows.forEach((r) => {
-        const n = vt.get(r, "Vehicle No.", "Vehicle No"); if (!/^\d{1,7}$/.test(n)) return;
-        const plate = String(+n), type = vt.get(r, "Type").trim(), brand = vt.get(r, "Brand").trim(), yr = vt.get(r, "Model Year").trim();
-        const k0 = byPlate[plate];
-        /* p680 (Irwin): merge with the fleet vehicle only when they match (brand or type is in the Fleet.csv name);
-           otherwise list the Vehicle.csv row on its own and flag it (costs stay on the fleet vehicle with that plate) */
-        const nm = (t) => String(t || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-        const same = (o) => [brand, type].some((t) => { const w = nm(t).slice(0, 4); return w.length >= 3 && nm(o.what).indexOf(w) >= 0; });
-        if (k0 && same(V[k0])) { const o = V[k0]; o.type = type; o.brand = brand; if (!o.year) o.year = yr; return; }
-        const k = k0 ? "X" + plate : "V" + plate;
-        V[k] = { k, fleet: "", plate, type, brand, year: yr, loc: "Not in fleet list", lines: [], amt: 0, known: true,
-          what: [type.replace(/\s*-\s*$/, ""), brand].filter(Boolean).join(" · ").toUpperCase(), clash: k0 ? V[k0].fleet : "" };
-        if (!k0) byPlate[plate] = k;
-      });
+      const { V, byFleet, byPlate } = readLists(fl, vt);
 
       const PVD = {};
       if (pv) pv.rows.forEach((r) => { PVD[pv.get(r, "PO")] = pv.get(r, "Order Date"); });
