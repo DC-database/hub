@@ -24,7 +24,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p722';
+const VERSION = '18.0.0-p724';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -298,6 +298,8 @@ html.iba-phx-on,body.iba-phx{overscroll-behavior-y:none!important}#iba-phx .body
 #iba-phx.light.iris-in-header .irisdark{clip-path:circle(0px at 36px 36px)}
 /* p722 (martin): solid dark header, straight edge, no fade over the text below */
 #iba-phx.light>.top{background:#0E2230;color:#EAF1F5;position:relative}
+/* p724 (martin): gap between the dark header and the Invoice / Material / Manpower switch */
+#iba-phx.light>.side{margin-top:14px}
 #iba-phx.light:not(.iris-in-header){color:#EAF1F5}
 #iba-phx.light>.top small{color:#B9CCD8!important}#iba-phx.light:not(.iris-in-header) :is(.hello p,.empty,.empty p,.up-more){color:#B9CCD8!important}#iba-phx.light:not(.iris-in-header) .view>.msg,#iba-phx.light:not(.iris-in-header) .view>.muted,#iba-phx.light:not(.iris-in-header) .view>p:not(.note){color:#D0DCE5!important}#iba-phx.light:not(.iris-in-header) .view>p.note{color:#2C4252!important}#iba-phx.light:not(.iris-in-header) .hleg{color:#B9CCD8!important}#iba-phx.light:not(.iris-in-header) .view>.msg.bad{color:#FF9A8F!important}#iba-phx.light:not(.iris-in-header) .sec h3{color:#DCE8EF!important}
 #iba-phx.light:not(.iris-in-header) .tile.off{opacity:1;background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.12)!important;box-shadow:none!important;color:rgba(234,241,245,.6)!important}
