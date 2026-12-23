@@ -24,7 +24,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p727';
+const VERSION = '18.0.0-p728';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -690,7 +690,7 @@ function deptGroups() {
   }).filter((d) => d.n);
 }
 /* p726 (martin): IRIS takes time to think before the answer shows: a random 5, 7, 9, 12 or 15 seconds (or longer if the search itself is slower) */
-const THINK_S = [5, 7, 9, 12, 15];
+const THINK_S = [4, 6, 8]; /* p728 (martin): 4, 6 or 8 seconds */
 const thinkSeq = {};
 /* p727 (martin): the app's success / error sounds when IRIS gives the answer (menu Sounds On/Off still rules) */
 function irisSound(ok) { try { if (window.armSearchIntent) window.armSearchIntent(); const f = ok ? window.playSystemSuccess : window.playSystemError; if (typeof f === 'function') f(); } catch (_) {} }

@@ -1,3 +1,8 @@
+18.0.0 patch 728 - 23-Dec-2026
+1. Phone: IRIS thinking time = random 4, 6 or 8 seconds.
+IRIS note: Phone Reports tab
+Files: index.html, js/iba-phone-next.js, js/iba-iris-brain.js
+
 18.0.0 patch 727 - 23-Dec-2026
 1. Phone: when nothing is found IRIS turns red and keeps looking 3-5 s, then says "Nothing found." with the error sound; found answers play the success sound.
 IRIS note: Phone Reports tab
