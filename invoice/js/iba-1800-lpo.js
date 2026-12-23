@@ -409,12 +409,14 @@
         grouped.get(po).push(path);
       }
       for (const [po, paths] of grouped) map[po] = (await latestIndexedPaths(paths)).join('|');
-      var old = (await get('pub')) || {}, upd = {}, n = 0;
+      /* p713 (martin, phone said "could not read the LPO filename index"): the list now lives in
+         system_settings/lpo_names (a path every signed-in phone can already read); 'pub2' makes the office PC send it all once */
+      var old = (await get('pub2')) || {}, upd = {}, n = 0;
       Object.keys(map).forEach(function (po) { if (old[po] !== map[po]) { upd[po] = map[po]; n++; } });
       Object.keys(old).forEach(function (po) { if (!(po in map)) { upd[po] = null; n++; } });
       if (!n) return;
-      await d.ref('lpo_names').update(upd);
-      await put('pub', map);
+      await d.ref('system_settings/lpo_names').update(upd);
+      await put('pub2', map);
       console.log('[find lpo] LPO names for phones: ' + n + ' PO(s) updated');
     } catch (e) { console.warn('[find lpo] LPO names for phones not saved', e); }
     finally { publishing = false; }
@@ -425,7 +427,9 @@
   // phone: one PO -> its SharePoint link(s); null = no name known for that PO
   async function phoneLinks(po) {
     var d = lpoDb(); if (!d) return null;
-    var v = (await d.ref('lpo_names/' + String(po).replace(/[.#$\[\]\/]/g, '')).once('value')).val();
+    var k = String(po).replace(/[.#$\[\]\/]/g, ''), v = null;
+    try { v = (await d.ref('system_settings/lpo_names/' + k).once('value')).val(); } catch (e) { console.warn('[find lpo] system_settings/lpo_names not readable', e); }
+    if (!v) { try { v = (await d.ref('lpo_names/' + k).once('value')).val(); } catch (_) {} }
     if (!v) return null;
     return String(v).split('|').filter(Boolean).map(function (path) { return { label: path.split('/').pop(), url: urlOf({ path: path }) }; });
   }

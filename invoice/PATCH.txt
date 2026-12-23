@@ -1,3 +1,8 @@
+18.0.0 patch 713 - 23-Dec-2026
+1. Phone LPO (martin): the LPO file name list is now saved in system_settings/lpo_names (readable by every signed-in phone) instead of lpo_names. The office PC with the Proc - LPO folder re-sends the full list once. Phones still try the old lpo_names as a fallback. Clearer phone message when a PO has no name yet.
+IRIS note: Phone Reports tab
+Files: index.html, js/iba-1800-lpo.js, js/iba-phone-next.js, js/iba-iris-brain.js
+
 18.0.0 patch 712 - 23-Dec-2026
 1. Vehicle costs (PC Reports bot + phone), Cost by activity: each site under an activity now lists the POs behind its cost (PO, supplier, date, amount).
 IRIS note: Phone Reports tab

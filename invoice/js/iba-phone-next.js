@@ -24,7 +24,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p709';
+const VERSION = '18.0.0-p713';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -1486,7 +1486,7 @@ async function openLpo(po) {
   } catch (_) { indexUnavailable = true; }
   const body = links.length
     ? '<ul>' + links.map(file => `<li><b>${esc(file.label)}</b><div class="btns"><a href="${esc(file.url)}" target="_blank" rel="noopener noreferrer">Open LPO PDF in SharePoint</a></div></li>`).join('') + '</ul>'
-    : `<p>${indexUnavailable ? 'The phone could not read the LPO filename index.' : 'No LPO filename is indexed for this PO.'} Open the folder and search for <b>${esc(po)}</b>.</p>
+    : `<p>${indexUnavailable ? 'The phone could not reach the LPO name list.' : 'This PO has no LPO file name on the list yet (the office PC sends the names from Proc - LPO while it is on).'} Open the folder and search for <b>${esc(po)}</b>.</p>
       <div class="btns"><a href="${LPO_FOLDER}" target="_blank" rel="noopener noreferrer">Open Proc - LPO folder</a></div>`;
   await sheet(`<h4>LPO · PO ${esc(po)}</h4>${body}<div class="btns b1"><button type="button" class="btn" data-x>Close</button></div>`);
 }
