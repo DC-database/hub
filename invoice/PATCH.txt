@@ -1,3 +1,8 @@
+18.0.0 patch 697 - 23-Dec-2026
+1. PO details (martin): POVALUE2.csv, ECommit.csv and ECommit2.csv are read from the OneDrive CSV folder on this PC first (the Reports bot folder), then GitHub, then progress-po for one PO. Super Admin desktop with the folder set only; everyone else unchanged. Chip bottom left shows source + file date (click: details, Reload, Change / Allow folder). GitHub is used instead when its upload is newer and differs, or the PO is not in the OneDrive file. A not-found PO reloads the OneDrive file if it changed.
+IRIS note: PO lookup
+Files: index.html, js/iba-1800-localcsv.js (new), js/app-data-cache.js, js/app-invoice-entry-search.js, js/iba-iris-brain.js
+
 18.0.0 patch 696 - 23-Dec-2026
 1. Reports bot, Vehicle costs (Irwin): driver tag dark navy + gold (sample B).
 IRIS note: Reports bot

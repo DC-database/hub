@@ -109,7 +109,14 @@ function clearPOVALUE2MemoryCache() {
 async function imRefreshPOVALUE2CsvNowInternal(reason = 'manual', options = {}) {
     const forceRefresh = !!(options && options.force);
 
-    if (!shouldRefreshPOVALUE2Csv(forceRefresh, reason)) {
+    // 18.0.0 patch 697: the OneDrive POVALUE2.csv changed since the list in memory was loaded -> reload it (local read, no download).
+    let localCsvNewer = false;
+    try {
+        if (window.ibaLocalCsv && hasPOVALUE2MemoryIndex()) {
+            localCsvNewer = await window.ibaLocalCsv.newer('POVALUE2.csv', Number(window.__imLastPOVALUE2RefreshAt || (typeof cacheTimestamps !== 'undefined' && cacheTimestamps && cacheTimestamps.poData) || 0));
+        }
+    } catch (_) { localCsvNewer = false; }
+    if (!localCsvNewer && !shouldRefreshPOVALUE2Csv(forceRefresh, reason)) {
         return getPOVALUE2CachedResult();
     }
 
@@ -1298,6 +1305,15 @@ async function silentlyRefreshStaleCaches() {
 // --- CSV Parsers ---
 
 async function fetchCsvTextWithFallback(url, label = 'CSV') {
+    // 18.0.0 patch 697 (martin): POVALUE2 / ECommit / ECommit2 come from the OneDrive CSV folder first
+    // (Super Admin PC with the folder set, js/iba-1800-localcsv.js); GitHub below is the 2nd source.
+    const localCsvName = (typeof url === 'string' && url) ? url.split('/').pop().split('?')[0] : label;
+    if (window.ibaLocalCsv && typeof window.ibaLocalCsv.text === 'function') {
+        try {
+            const localText = await window.ibaLocalCsv.text(localCsvName);
+            if (typeof localText === 'string' && localText) return localText;
+        } catch (localErr) { console.warn(`${label} OneDrive read failed, using GitHub:`, localErr); }
+    }
     const urlsToTry = [];
     const addUrl = (candidate) => {
         if (candidate && !urlsToTry.includes(candidate)) urlsToTry.push(candidate);
@@ -1336,7 +1352,9 @@ async function fetchCsvTextWithFallback(url, label = 'CSV') {
                 mode: 'cors'
             });
             if (!response.ok) throw new Error(`${label} fetch failed: ${response.status} ${response.statusText}`);
-            return await response.text();
+            const ghText = await response.text();
+            try { if (window.ibaLocalCsv) window.ibaLocalCsv.note(localCsvName); } catch (_) {}
+            return ghText;
         } catch (error) {
             lastError = error;
             console.warn(`${label} fetch failed from ${candidateUrl}:`, error);

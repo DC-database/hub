@@ -510,6 +510,18 @@ async function handlePOSearch(poNumberFromInput) {
             }
         }
 
+        // 18.0.0 patch 697: the list came from the OneDrive CSV folder and this PO is not in it -> GitHub copy (2nd source).
+        if (!poData && window.ibaLocalCsv && typeof window.ibaLocalCsv.githubPO === 'function') {
+            try {
+                poData = await window.ibaLocalCsv.githubPO(poNumber);
+                if (poData) {
+                    if (!allPOData) allPOData = {};
+                    allPOData[poNumber] = poData;
+                    window.playSystemSuccess();
+                }
+            } catch (ghErr) { console.warn('GitHub POVALUE2 lookup failed:', ghErr); }
+        }
+
         // 17.0.5 p49: not in POVALUE2 -> PO file (progress-po) for this one PO;
         // Super Admin can add it there and carry on.
         if (!poData && window.ibaAddPo) {
