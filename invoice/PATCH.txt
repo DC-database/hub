@@ -1,3 +1,8 @@
+18.0.0 patch 715 - 23-Dec-2026
+1. Phone Light screen: grey / dark text on the dark page made light (header position, Home hint, Up next, More…, messages, "Show what is in process"). Vehicle activity PO supplier line a bit stronger.
+IRIS note: Phone Reports tab
+Files: index.html, js/iba-phone-next.js, js/iba-phone-reports.js, js/iba-iris-brain.js
+
 18.0.0 patch 714 - 23-Dec-2026
 1. Phone IRIS orb (martin picked the sample): solid ball replaced by an orange light-thread core in a blue plasma web; rings unchanged.
 2. Phone Light screen: whole page dark navy, cards and boxes stay white with dark text.
