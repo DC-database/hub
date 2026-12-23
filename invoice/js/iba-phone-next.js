@@ -24,7 +24,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p719';
+const VERSION = '18.0.0-p720';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -294,7 +294,7 @@ html.iba-phx-on,body.iba-phx{overscroll-behavior-y:none!important}#iba-phx .body
 #iba-phx.light{background:linear-gradient(180deg,#F4F8FA 0,#EAF1F5 55%,#E1EBF0);color:#0F2230;color-scheme:light}
 /* p714 (martin): light screen = dark page so IRIS glows, cards / boxes / buttons stay white with dark text */
 #iba-phx.light{background:linear-gradient(180deg,#0E2230 0,#132A3B 55%,#16304A)!important;color:#EAF1F5}
-#iba-phx.light>.top small,#iba-phx.light :is(.hello p,.empty,.empty p,.up-more){color:#B9CCD8!important}#iba-phx.light .view>.msg,#iba-phx.light .view>.muted,#iba-phx.light .view>p{color:#D0DCE5!important}#iba-phx.light .view>.msg.bad{color:#FF9A8F!important}#iba-phx.light .sec h3{color:#DCE8EF!important}
+#iba-phx.light>.top small,#iba-phx.light :is(.hello p,.empty,.empty p,.up-more){color:#B9CCD8!important}#iba-phx.light .view>.msg,#iba-phx.light .view>.muted,#iba-phx.light .view>p:not(.note){color:#D0DCE5!important}#iba-phx.light .view>p.note{color:#2C4252!important}#iba-phx.light .hleg{color:#B9CCD8!important}#iba-phx.light .view>.msg.bad{color:#FF9A8F!important}#iba-phx.light .sec h3{color:#DCE8EF!important}
 #iba-phx.light .tile.off{opacity:1;background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.12)!important;box-shadow:none!important;color:rgba(234,241,245,.6)!important}
 #iba-phx.light .tile.off *{color:inherit!important}
 #iba-phx.light :is(.ac,.ask,.av,.bar i,.btn,.desk,.docs button,.hgw,.hmon button,.menu,.menu button,.meta div,.meta label,.nav,.note,.posum div,.row,.rp-big,.rp-box,.rp-card,.rp-chips button,.rp-inv .c,.rp-inv .dot,.rp-out,.rp-out tr,.rp-out tr.cb-grand,.rp-out tr.cb-sub,.rp-out tr.cc-grand,.rp-out tr.cc-tot,.rp-pick,.rp-po,.rp-pohead,.rp-pop,.rp-psheet,.rp-row .seq,.rp-seg,.rp-site,.rp-sites button,.rp-tile,.rp-tile.tb.on,.rq-card,.rq-card.tot,.rq-fold,.seg,.seg button[aria-pressed=true],.selbar,.sheet,.sheet li,.sheet textarea,.side,.stock,.tile,.tk,.toast,.vq-card,.vq-facts span,.vq-fold,.vq-hero,.vq-kpis div,.vq-po){color:#0F2230}
