@@ -24,7 +24,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p732';
+const VERSION = '18.0.0-p733';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -255,7 +255,7 @@ html.iba-phx-on,body.iba-phx{overscroll-behavior-y:none!important}#iba-phx .body
 #iba-phx .docs button.rm{color:#FFB347}
 #iba-phx .docs button:disabled{opacity:.35;cursor:default}
 #iba-phx .tk{background:#3B5C73;border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:12px 14px;margin-bottom:10px}
-#iba-phx .tk .h{display:flex;justify-content:space-between;gap:8px;align-items:center}#iba-phx .tk .docs:empty{display:none}#iba-phx .tk .tap{display:block;width:100%;text-align:left;background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer}
+#iba-phx .tk .h{display:flex;justify-content:space-between;gap:8px;align-items:center}#iba-phx .tk .docs:empty{display:none}#iba-phx .tk.last{background:#1E4A57!important;border:2px solid #1FA3B5!important}#iba-phx .tk .last-tx{margin:2px 0 2px;font-size:12.5px;font-weight:700;color:#8FE3EE}#iba-phx.light .tk.last{background:#E3F4F7!important}#iba-phx.light .tk .last-tx{color:#13788A}#iba-phx .tk .tap{display:block;width:100%;text-align:left;background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer}
 #iba-phx .tk .h b{font-size:14px}
 #iba-phx .tk .h .ser{display:inline-block;font:800 11px/1 Inter,sans-serif;letter-spacing:.3px;color:#FFB347;background:rgba(255,179,71,.14);border:1px solid rgba(255,179,71,.45);border-radius:6px;padding:4px 6px;margin-right:8px;vertical-align:2px}
 #iba-phx.light .tk .h .ser{color:#B86400;background:#FFF1DD;border-color:rgba(194,111,0,.35)}
@@ -718,7 +718,7 @@ function thinkTimer(kind) { const id = (thinkSeq[kind] = (thinkSeq[kind] || 0) +
     miss: async () => { st.irisMiss = kind; if (st.on) paint(); await new Promise((ok) => setTimeout(ok, (3 + Math.floor(Math.random() * 3)) * 1000)); if (st.irisMiss === kind) st.irisMiss = ''; } }; }
 async function runTrack(q) {
   q = String(q || '').trim().replace(/[?!.]+$/, '').replace(/^(po|lpo)[\s#:-]*/i, '');
-  st.q = q; st.fold = null; st.po = null; st.track = null;
+  st.q = q; st.fold = null; st.po = null; st.track = null; st.lastInv = '';
   if (!q) { paint(); return; }
   remember(q, 'inv');
   if (!window.ibaTrack) { st.track = { mode: 'error', message: 'Search is not loaded yet. Try again in a moment.' }; paint(); return; }
@@ -1051,8 +1051,9 @@ function vSearch() {
       ${items.map((it, i) => {
         const done = /^(with accounts|paid|approved)$/i.test(String(it.status || ''));
         const sr = isSuper() && it.with && !/^accounts$/i.test(it.with) && !done;
-        return `<div class="tk"><button type="button" class="tap" data-tap="${i}" aria-label="Open the PDF of ${esc(it.invoice_no || 'this invoice')}"><div class="h"><b><span class="ser">${serial(it._n)}</span>${esc(it.invoice_no || 'New entry')}</b><span class="tag${done ? ' t' : ' u'}">${esc(it.status || '')}</span></div>
-          <p>${esc([it.value ? 'QAR ' + it.value : '', it.since || it.entered || '', it.with ? 'with ' + it.with : ''].filter(Boolean).join(' · '))}</p></button>
+        const last = st.lastInv === p.po + ':' + i;
+        return `<div class="tk${last ? ' last' : ''}"><button type="button" class="tap" data-tap="${i}" aria-label="Open the PDF of ${esc(it.invoice_no || 'this invoice')}"><div class="h"><b><span class="ser">${serial(it._n)}</span>${esc(it.invoice_no || 'New entry')}</b><span class="tag${done ? ' t' : ' u'}">${esc(it.status || '')}</span></div>
+          <p>${esc([it.value ? 'QAR ' + it.value : '', it.since || it.entered || '', it.with ? 'with ' + it.with : ''].filter(Boolean).join(' · '))}</p></button>${last ? '<div class="last-tx">You opened this last</div>' : ''}
           <div class="docs">${payBtns(p, it, i)}${sr ? `<button type="button" class="rm" data-remind="${i}">Remind</button>` : ''}</div></div>`;
       }).join('') || '<div class="empty">Nothing here.</div>'}`;
   }
@@ -1421,7 +1422,9 @@ async function tapInv(i) {
   const inv = docUrl('INV', it), srv = docUrl('SRV', it), opts = [];
   if (inv) opts.push(['INV', 'Invoice PDF']); if (srv) opts.push(['SRV', 'SRV PDF']); if (p.po) opts.push(['LPO', 'LPO']);
   if (!opts.length) return toast('No PDF for this invoice yet.');
-  const run = (k) => (k === 'LPO' ? openLpo(p.po) : openUrl(k === 'INV' ? inv : srv));
+  /* p733 (martin): like Reports, the invoice you opened last stays marked (teal box + "You opened this last") */
+  const mark = () => { st.lastInv = p.po + ':' + i; root.querySelectorAll('.tk').forEach((el) => { const b = el.querySelector('[data-tap]'), on = !!b && Number(b.dataset.tap) === i; el.classList.toggle('last', on); const t = el.querySelector('.last-tx'); if (on && !t) b.insertAdjacentHTML('afterend', '<div class="last-tx">You opened this last</div>'); if (!on && t) t.remove(); }); };
+  const run = (k) => { mark(); return k === 'LPO' ? openLpo(p.po) : openUrl(k === 'INV' ? inv : srv); };
   if (opts.length === 1) return run(opts[0][0]);
   const pick = await sheet(`<h4>${esc(it.invoice_no || 'Invoice')}</h4><p>${esc(['PO ' + p.po, it.status, it.value ? 'QAR ' + it.value : ''].filter(Boolean).join(' · '))}</p><div class="menu">${opts.map(([k, l]) => `<button type="button" data-y="${k}">${l}</button>`).join('')}<button type="button" data-x>Close</button></div>`);
   if (pick === 'INV' || pick === 'SRV' || pick === 'LPO') run(pick);
