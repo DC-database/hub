@@ -1,3 +1,8 @@
+18.0.0 patch 677 - 23-Dec-2026
+1. Print helper (PC only, not on GitHub): DN scans in 09 - DN\done are deleted 1 day after they were combined (Irwin). Kept invoice originals (helper data folder dna-originals) are deleted after 7 days. Manual is never touched. Tidy runs at most once an hour when Ana checks 09 - DN. Undo still works for today's moves.
+IRIS note: Scan folders pipeline
+Files: D:\IBA OFFICE\print-helper\iba-dna.ps1 (backup iba-dna.ps1.before-p677; restart the print helper), index.html, js/iba-iris-brain.js
+
 18.0.0 patch 676 - 23-Dec-2026
 1. Reports bot, Vehicle costs (Irwin's samples): one vehicle opens a vehicle page - Qatar plate, vehicle from Fleet.csv, fleet no., model year, location, sites used, drawn picture by type; tiles total / this year / last year / POs-lines; Cost per year table; Cost history by PO for the previous + current month only (PO date, PO #, supplier, site, lines, PO total for this vehicle), click a PO for its lines (Line #, Class Description, Line Amount), Expand all, Show older POs. Only Comment Text is read now (not Description). No year question any more (always all years). All vehicles shows last year / this year / total; a click opens the vehicle page.
 IRIS note: Reports bot
