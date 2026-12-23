@@ -1,3 +1,8 @@
+18.0.0 patch 706 - 23-Dec-2026
+1. Phone Reports, PO status (martin): tap an invoice to open its PDF; Paid / With Accounts invoices ask Invoice PDF or SRV PDF (same SharePoint links as Folders).
+IRIS note: Phone Reports tab
+Files: index.html, js/iba-phone-reports.js, js/iba-iris-brain.js
+
 18.0.0 patch 705 - 23-Dec-2026
 1. Phone view (martin): "Install app on this phone" in the menu (browser only) opens the install steps (iPhone: Share > Add to Home Screen > Add; Android: Install / browser menu). iPhones also get the steps once by themselves after sign-in.
 IRIS note: Phone view (new)

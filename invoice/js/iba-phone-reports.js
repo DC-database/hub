@@ -16,7 +16,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneReports) return;
-const VERSION = '18.0.0-p703';
+const VERSION = '18.0.0-p706';
 const RAW = 'https://raw.githubusercontent.com/DC-database/hub/main/reports/pack/';
 const REP = '../reports/';
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -417,10 +417,25 @@ function vStatusPo(o) {
     const st = i.status || '—', g = stage(st), paid = low(st) === 'paid', col = paid ? 'paid' : g ? 'ip' : 'other';
     const now = cur && i === cur;
     const steps = g && i.attention ? '<div class="who">With ' + esc(i.attention) + '</div>' : ''; // p703 (martin): no step dots, the status tag says it
-    return '<div class="rp-inv ' + col + (now ? ' now' : '') + '"><span class="dot" aria-hidden="true"></span><div class="c"><div class="top"><span class="seq">#' + i._seq + '</span><span class="m"><b>' + esc(i.invNumber || i.invEntryID || '—') + '</b><small>' + [i.invEntryID && i.invNumber ? esc(i.invEntryID) : '', i.invoiceDate ? esc(niceDate(i.invoiceDate)) : ''].filter(Boolean).join(' · ') + '</small></span><span class="tag ' + col + '">' + esc(st) + '</span></div><div class="val">QAR ' + money(invVal(i)) + '</div>' + steps + '</div></div>';
+    const pick = S.pick === i.key, both = /^paid$|with accounts/i.test(String(st).trim());
+    const docs = pick ? '<div class="docs">' + (both ? '<button type="button" data-rp-doc="INV" data-rp-ik="' + esc(i.key) + '">Invoice PDF</button><button type="button" data-rp-doc="SRV" data-rp-ik="' + esc(i.key) + '">SRV PDF</button>' : '') + (S.pickMsg ? '<small>' + esc(S.pickMsg) + '</small>' : '') + '</div>' : '';
+    return '<div class="rp-inv ' + col + (now ? ' now' : '') + '"><span class="dot" aria-hidden="true"></span><div class="c"><button type="button" class="top" data-rp-inv="' + esc(i.key) + '" aria-label="Open the PDF of ' + esc(i.invNumber || i.invEntryID || 'this invoice') + '"><span class="seq">#' + i._seq + '</span><span class="m"><b>' + esc(i.invNumber || i.invEntryID || '—') + '</b><small>' + [i.invEntryID && i.invNumber ? esc(i.invEntryID) : '', i.invoiceDate ? esc(niceDate(i.invoiceDate)) : ''].filter(Boolean).join(' · ') + '</small></span><span class="tag ' + col + '">' + esc(st) + '</span></button><div class="val">QAR ' + money(invVal(i)) + '</div>' + steps + docs + '</div></div>';
   }).join('') || '<div class="rp-lbl">All invoices on this PO are paid.</div>') + '</div>';
   return '<div class="rp">' + h + '</div>';
 }
+/* p706 (martin): tap an invoice = its PDF; Paid / With Accounts asks Invoice PDF or SRV PDF. Same SharePoint links as Folders. */
+function pdfUrl(kind, inv) {
+  const name = String((kind === 'SRV' ? inv.srvName : inv.invName) || '').trim();
+  if (!name || /^nil$/i.test(name)) return '';
+  try { if (typeof buildSharePointPdfUrl === 'function') { const base = kind === 'SRV' ? (typeof SRV_BASE_PATH !== 'undefined' ? SRV_BASE_PATH : '') : (typeof PDF_BASE_PATH !== 'undefined' ? PDF_BASE_PATH : ''); if (base) { const u = buildSharePointPdfUrl(base, name); if (u) return u; } } } catch (_) {}
+  try { return (window.ibaPdfPanel && window.ibaPdfPanel.url && window.ibaPdfPanel.url(kind, name)) || ''; } catch (_) { return ''; }
+}
+function openPdf(kind, inv) {
+  const u = pdfUrl(kind, inv);
+  if (!u) { S.pick = inv.key; S.pickMsg = 'No ' + (kind === 'SRV' ? 'SRV' : 'invoice') + ' PDF for this invoice yet.'; paint(); return; }
+  try { window.open(u, '_blank', 'noopener'); } catch (_) { location.href = u; }
+}
+function invByKey(k) { return S.out && S.out.invs ? S.out.invs.find((x) => String(x.key) === String(k)) : null; }
 /* p702: Committed cost / Committed POs on the phone = own cards (the PC tables read badly on a phone) */
 function phoneCC(html) {
   const doc = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html');
@@ -497,7 +512,7 @@ async function go(fn, label) {
 }
 function scrollTop() { const b = document.querySelector('#iba-phx [data-body]'); if (b) b.scrollTop = 0; }
 function openStatus(mode, key) {
-  if (mode === 'po') S.ionly = false; else { S.flt = null; S.more = false; S.sp = null; }
+  if (mode === 'po') { S.ionly = false; S.pick = null; S.pickMsg = ''; } else { S.flt = null; S.more = false; S.sp = null; }
   return go(async () => {
     const out = await statusRun(mode, key);
     if (out.error) return out;
@@ -529,6 +544,12 @@ function click(b) {
   if (d.rpSp) { S.sp = S.sp === d.rpSp ? null : d.rpSp; paint(); return true; }
   if (d.rpFlt) { S.flt = S.flt === d.rpFlt ? null : d.rpFlt; S.more = false; paint(); return true; }
   if (d.rpMore !== undefined) { S.more = true; paint(); return true; }
+  if (d.rpInv) {
+    const inv = invByKey(d.rpInv); if (!inv) return true;
+    if (/^paid$|with accounts/i.test(String(inv.status || '').trim())) { S.pickMsg = ''; S.pick = S.pick === inv.key ? null : inv.key; paint(); return true; }
+    S.pick = null; S.pickMsg = ''; openPdf('INV', inv); return true;
+  }
+  if (d.rpDoc) { const inv = invByKey(d.rpIk); if (inv) { S.pickMsg = ''; openPdf(d.rpDoc, inv); } return true; }
   if (d.rpIonly) { S.ionly = d.rpIonly === '1'; paint(); return true; }
   if (d.rpVeh) { runReport('vehicle', { veh: d.rpVeh }); return true; }
   if (d.rpArg) {
@@ -665,7 +686,11 @@ const CSS = `
 #iba-phx .rp-inv.paid .dot{border-color:#6EE7A0;background:#6EE7A0}#iba-phx .rp-inv.ip .dot{border-color:#F5A524}
 #iba-phx .rp-inv .c{background:#2A4456;border:1px dashed rgba(255,255,255,.2);border-radius:12px;padding:10px 12px}
 #iba-phx .rp-inv.now .c{border:2px solid #F5A524;border-style:solid}
-#iba-phx .rp-inv .top{display:flex;align-items:center;gap:10px}
+#iba-phx .rp-inv .top{display:flex!important;align-items:center;gap:10px;width:100%!important;text-align:left;cursor:pointer;min-height:44px}
+#iba-phx .rp-inv .docs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0 46px;align-items:center}
+#iba-phx .rp-inv .docs button{min-height:40px;padding:0 14px!important;border-radius:10px;background:#1FA3B5;color:#FFFFFF;font-weight:700;font-size:14px}
+#iba-phx .rp-inv .docs button+button{background:#5B4BC4}
+#iba-phx .rp-inv .docs small{flex-basis:100%;font-size:12.5px;color:#F5C46B}
 #iba-phx .rp-inv .seq{flex:none;min-width:36px;height:30px;padding:0 6px;border-radius:8px;background:#F5A524;color:#1e1405;display:grid;place-items:center;font-weight:800;font-size:13px}
 #iba-phx .rp-inv.paid .seq{background:rgba(110,231,160,.2);color:#6EE7A0}
 #iba-phx .rp-inv .m{flex:1;min-width:0}#iba-phx .rp-inv .m b{display:block;font-size:15px}#iba-phx .rp-inv .m small{display:block;font-size:12px;opacity:.75}
