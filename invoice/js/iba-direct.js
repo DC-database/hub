@@ -27,7 +27,7 @@
 (function () {
 'use strict';
 if (window.ibaDirect) return;
-const VERSION = '18.0.0-p516';
+const VERSION = '18.0.0-p690';
 
 // direct-4a27e (Realtime Database only; checked live 14-Dec-2026: us-central1 default URL, rules published by martin)
 const CFG = {
@@ -498,19 +498,55 @@ function stickerHtml(e, a, css, F) {
 }
 // one A4 page per entry: every approval's sticker in its place.
 // p586: place = signing order (1st Middle, 2nd Right bottom, 3rd above it), also for older entries.
-function stickerPage(e, F) {
+// p690 (martin 23-Dec): the person printing can pick Right bottom for the 1st ESN
+// (Middle hits a hand signature); then 2nd = Right middle, 3rd = Right top.
+const ORDER_RB = ['RB', 'RM', 'RT'];
+function stickerPage(e, F, first) {
   const list = approvalsOf(e).filter((a) => a.esn);
   if (!list.length) return '';
-  const parts = list.map((a, i) => stickerHtml(e, a, PLACE_CSS[ORDER_PLACE[i] || 'RT'], F));
+  const order = first === 'RB' ? ORDER_RB : ORDER_PLACE;
+  const parts = list.map((a, i) => stickerHtml(e, a, PLACE_CSS[order[i] || 'RT'], F));
   return '<div class="page">' + parts.join('') + '</div>';
 }
 function printSticker(e) { printMany([e]); }
+// p690: small "Where should the ESN go?" pop-up before printing; last pick is remembered on this PC
+const PLACE_KEY = 'iba-direct-esn-place-v1';
+function pickPlace() {
+  return new Promise((done) => {
+    let last = 'M';
+    try { last = localStorage.getItem(PLACE_KEY) === 'RB' ? 'RB' : 'M'; } catch (_) {}
+    const old = document.getElementById('iba-dir-place'); if (old) old.remove();
+    const d = document.createElement('div');
+    d.id = 'iba-dir-place';
+    d.style.cssText = 'position:fixed;inset:0;z-index:2147481700;background:rgba(4,10,16,.45);display:flex;align-items:center;justify-content:center;font-family:Inter,sans-serif';
+    const btn = (v, label, sub) => '<button type="button" data-pl="' + v + '" style="flex:1;padding:12px 10px;border-radius:12px;cursor:pointer;border:2px solid ' + (last === v ? '#3FB8C8' : 'rgba(255,255,255,.18)') + ';background:' + (last === v ? 'rgba(63,184,200,.18)' : 'rgba(255,255,255,.05)') + ';color:#EAF4F7;font:600 14px Inter,sans-serif">' + label + '<br><span style="font-weight:400;font-size:12px;opacity:.75">' + sub + '</span></button>';
+    d.innerHTML = '<div style="background:rgba(20,32,42,.96);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:18px;width:340px;max-width:92vw;color:#EAF4F7;box-shadow:0 18px 50px rgba(0,0,0,.45)">' +
+      '<div style="font-weight:700;font-size:16px;margin-bottom:4px">Where should the ESN go?</div>' +
+      '<div style="font-size:12px;opacity:.75;margin-bottom:14px">For the first ESN on the page. Later ESNs stack above it.</div>' +
+      '<div style="display:flex;gap:10px">' + btn('M', 'Middle', 'bottom centre') + btn('RB', 'Right bottom', 'bottom right corner') + '</div>' +
+      '<div style="text-align:right;margin-top:12px"><button type="button" data-pl="" style="background:none;border:0;color:#9fb3c2;cursor:pointer;font:500 13px Inter,sans-serif">Cancel</button></div></div>';
+    const close = (v) => { d.remove(); document.removeEventListener('keydown', key, true); done(v); };
+    const key = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); close(''); } };
+    d.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const b = ev.target.closest && ev.target.closest('[data-pl]');
+      if (b) { const v = b.dataset.pl; if (v) { try { localStorage.setItem(PLACE_KEY, v); } catch (_) {} } close(v); }
+      else if (ev.target === d) close('');
+    });
+    document.addEventListener('keydown', key, true);
+    document.body.appendChild(d);
+  });
+}
 // p585 (martin): Print all ESN = one print job, one page per entry, in the list order (page 1 = first row)
-function printMany(list) {
+async function printMany(list, first) {
   const F = window.ibaEsnFlow;
-  const pages = (list || []).filter(Boolean).map((e) => stickerPage(e, F)).filter(Boolean);
-  if (!pages.length) { toast('No ESN to print yet.'); return; }
+  list = (list || []).filter(Boolean).filter(hasEsn);
+  if (!list.length) { toast('No ESN to print yet.'); return; }
   if (!F || !F.printStickers) { toast('The ESN printer is not loaded. Please refresh.'); return; }
+  if (!first) first = await pickPlace();
+  if (!first) return;
+  const pages = list.map((e) => stickerPage(e, F, first)).filter(Boolean);
+  if (!pages.length) { toast('No ESN to print yet.'); return; }
   // p585 (martin): Direct stickers have a red border so they never look like an invoice ESN (black)
   F.printStickers(null, '<style>.esa.dir{border-color:#C62828!important;border-width:0.6mm!important}.esa.dir .q{border-right-color:#C62828!important}.esa.dir .m{border-top-color:#C62828!important}</style>' + pages.join(''));
 }
