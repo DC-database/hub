@@ -1,3 +1,8 @@
+18.0.0 patch 699 - 23-Dec-2026
+1. Invoice Entry (martin): "COO Approval" one-tap status button next to For Approval / CEO Approval, so a manual invoice can go straight to the COO (separate from For Approval; scanned DNs still go to COO Approval by themselves).
+IRIS note: Invoice flow
+Files: index.html, js/iba-iris-brain.js
+
 18.0.0 patch 698 - 23-Dec-2026
 1. COO Approval status (martin): Invoice Entry, Batch Entry (row status, Set all status, Most used) and the status filters now offer COO Approval, just before CEO Approval, so an invoice can go straight to the COO. Attention auto = the COO (as In Process). Batch Save checks the 3-approval limit for COO Approval too. The COO approves in Direct Approval / My Desk as before.
 IRIS note: Invoice flow
