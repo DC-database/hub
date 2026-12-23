@@ -1,3 +1,8 @@
+18.0.0 patch 710 - 23-Dec-2026
+1. Phone Reports, Vehicle costs (martin, sample approved): own phone layout - vehicle card with Qatar plate + driver + picture + facts, big total + tiles, cost per year bars, cost by activity (tap for sites), cost history by PO cards (tap for lines, Show older POs). Same numbers as the PC page.
+IRIS note: Phone Reports tab
+Files: index.html, js/iba-phone-reports.js, js/iba-iris-brain.js
+
 18.0.0 patch 709 - 23-Dec-2026
 1. Phone view (martin): Android phones also get the install steps once after sign-in (iPhone already did since p705); both can open them again from the menu "Install app on this phone".
 IRIS note: Phone view (new)

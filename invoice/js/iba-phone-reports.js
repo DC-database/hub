@@ -16,7 +16,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneReports) return;
-const VERSION = '18.0.0-p708';
+const VERSION = '18.0.0-p710';
 const RAW = 'https://raw.githubusercontent.com/DC-database/hub/main/reports/pack/';
 const REP = '../reports/';
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -473,6 +473,63 @@ function phoneCC(html) {
   walk(box);
   return '<div class="rq">' + out.join('') + '</div>';
 }
+/* p710 (martin): Vehicle costs on the phone = own layout (the PC page read badly on a phone) */
+function phoneVeh(html) {
+  const doc = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html');
+  const B = doc.body.firstChild, q = (sel, el) => (el || B).querySelector(sel), qa = (sel, el) => Array.from((el || B).querySelectorAll(sel));
+  const txt = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
+  const sub = txt(q('.cc-head .cc-sub'));
+  const plate = q('.vh-plate b'), name = txt(q('.vh-name'));
+  const facts = qa('.vh-fact').map((f) => [txt(q('.vh-lab', f)), txt(q('.vh-val', f))]);
+  const drv = txt(q('.vh-drv b'));
+  const pic = q('.vh-hero svg:not(.vh-drv svg)') || q('.vh-hero img');
+  if (pic && pic.tagName.toLowerCase() === 'svg') { pic.removeAttribute('width'); pic.removeAttribute('height'); }
+  const kp = qa('.vh-kpi').map((k) => [txt(q('span', k)), txt(q('b', k))]);
+  let h = '<div class="vq">';
+  h += '<div class="vq-hero"><div class="vq-top">' + (plate ? '<span class="vq-plate"><i>QATAR</i><b>' + esc(txt(plate)) + '</b></span>' : '') + (drv ? '<span class="vq-drv"><small>Driver</small>' + esc(drv) + '</span>' : '') + '</div>' +
+    '<div class="vq-pic">' + (pic ? pic.outerHTML : '') + '</div><b class="vq-name">' + esc(name) + '</b>' +
+    '<div class="vq-facts">' + facts.map(([l, v]) => '<span><small>' + esc(l) + '</small>' + esc(v) + '</span>').join('') + '</div></div>';
+  if (kp.length) {
+    const [tot, ...rest] = kp;
+    h += '<div class="vq-total"><small>' + esc(tot[0]) + ' · QAR</small><b>' + esc(tot[1]) + '</b></div><div class="vq-kpis">' + rest.map(([l, v]) => '<div><small>' + esc(l) + '</small><b>' + esc(v) + '</b></div>').join('') + '</div>';
+  }
+  // cost per year
+  const yt = q('table.vh-yt');
+  if (yt) {
+    const rows = qa('tbody tr', yt).filter((r) => !r.classList.contains('vh-tot'));
+    const max = Math.max(1, ...rows.map((r) => num(txt(r.cells[r.cells.length - 1]))));
+    h += '<h3 class="vq-h">Cost per year</h3><div class="vq-card">' + rows.map((r) => {
+      const c = r.cells, v = num(txt(c[c.length - 1])), cur = r.classList.contains('vh-cur');
+      return '<div class="vq-yr' + (cur ? ' cur' : '') + '"><span class="y">' + esc(txt(q('b', c[0])) || txt(c[0])) + (cur ? '<em>now</em>' : '') + '</span><span class="br"><i style="width:' + Math.round(v / max * 100) + '%"></i></span><span class="v"><b>' + whole(v) + '</b><small>' + esc(txt(c[1])) + ' PO' + (txt(c[1]) === '1' ? '' : 's') + '</small></span></div>';
+    }).join('') + '</div>';
+  }
+  // cost by activity (tap for sites)
+  const at = q('table.vh-at');
+  if (at) {
+    const heads = qa('thead th', at).map(txt);
+    h += '<h3 class="vq-h">Cost by activity <small>tap for sites</small></h3><div class="vq-list">' + qa('tbody.vh-ag', at).map((g) => {
+      const hr = q('tr.vh-ah', g), c = hr.cells, nm = txt(q('b', c[0])), sc = txt(q('.vh-sc', c[0]));
+      const sites = qa('tr.vh-as', g).map((r) => '<div class="vq-site"><span>' + esc(txt(r.cells[0])) + '</span><span class="v"><b>' + whole(txt(r.cells[r.cells.length - 1])) + '</b><small>' + esc(heads[2] || '') + ' ' + whole(txt(r.cells[2])) + '</small></span></div>').join('');
+      return '<details class="vq-fold"><summary><span class="l"><b>' + esc(nm) + '</b><small>' + esc(sc) + ' · ' + esc(heads[2] || '') + ' ' + whole(txt(c[2])) + ' · ' + esc(heads[1] || '') + ' ' + whole(txt(c[1])) + '</small></span><span class="v"><b>' + whole(txt(c[c.length - 1])) + '</b><small>all years</small></span></summary>' + sites + '</details>';
+    }).join('') + '</div>';
+  }
+  // cost history by PO
+  const hist = q('.vh-hist');
+  if (hist) {
+    const title = txt(q('h3', hist)).replace(/Expand all.*$/, '').replace(/Show older.*$/, '').trim();
+    const card = (tb) => {
+      const r = q('tr.vh-por', tb), c = r.cells;
+      const lines = qa('tr.vh-ln', tb).map((l) => '<div class="vq-ln"><span>' + esc(txt(l.cells[1])) + ' · ' + esc(txt(l.cells[2])) + '</span><b>' + esc(txt(l.cells[l.cells.length - 1])) + '</b></div>').join('');
+      return '<details class="vq-po"><summary><span class="pi sm">' + PO_IC + '</span><span class="l"><b>PO ' + esc(txt(c[2])) + '</b><small>' + esc(txt(c[1])) + ' · ' + esc(txt(c[3])) + ' · Site ' + esc(txt(c[4])) + ' · ' + esc(txt(c[5])) + ' line' + (txt(c[5]) === '1' ? '' : 's') + '</small></span><span class="v"><b>' + esc(txt(c[6])) + '</b></span></summary>' + lines + '</details>';
+    };
+    const all = qa('tbody.vh-po', hist), now = all.filter((t) => !t.classList.contains('vh-old')), old = all.filter((t) => t.classList.contains('vh-old'));
+    h += '<h3 class="vq-h">' + esc(title) + ' <small>tap a PO for its lines</small></h3><div class="vq-list">' + (now.map(card).join('') || '<div class="rp-lbl">No POs in these months.</div>') +
+      (old.length ? '<details class="vq-older"><summary>Show older POs (' + old.length + ')</summary><div class="vq-list">' + old.map(card).join('') + '</div></details>' : '') + '</div>';
+  }
+  const note = q('.cc-note') || qa('p', B).pop();
+  h += (sub ? '<p class="rq-note">' + esc(sub) + '</p>' : '') + (note ? '<p class="rq-note">' + esc(txt(note)) + '</p>' : '') + '</div>';
+  return h;
+}
 function tableCards(t) {
   const txt = (el) => (el ? el.textContent.replace(/\s+/g, ' ').replace('›', '').trim() : '');
   const H = Array.from(t.querySelectorAll('thead th')).map((th) => txt(th).toLowerCase());
@@ -498,6 +555,7 @@ function vOut() {
   const o = S.out, r = REPS.find((x) => x.id === S.rep);
   let h = backBtn(S.back.length ? 'Back' : r.name);
   if (o.error) return '<div class="rp">' + h + '<div class="rp-err">' + esc(o.error) + '</div></div>';
+  if (S.rep === 'vehicle' && o.html && o.html.indexOf('vh-hero') >= 0) { if (o.phone === undefined) { try { o.phone = phoneVeh(o.html); } catch (e) { console.warn(e); o.phone = null; } } if (o.phone) return '<div class="rp">' + h + o.phone + '</div>'; }
   if (S.rep === 'committed' || S.rep === 'balance') { if (!o.phone) { try { o.phone = phoneCC(o.html); } catch (e) { o.phone = null; } } if (o.phone) return '<div class="rp">' + h + o.phone + '</div>'; }
   return '<div class="rp">' + h + '<div class="rp-out">' + o.html + '</div></div>';
 }
@@ -755,6 +813,44 @@ const CSS = `
 #iba-phx.light .c-bal{color:#A65E00}#iba-phx.light .pi{color:#13788A}#iba-phx.light .rp-fl button{color:#13788A}
 #iba-phx.light .rp-inv .dot{background:#F4F8FA}#iba-phx.light .rp-tl::before{background:rgba(15,34,48,.15)}
 #iba-phx.light .rp-inv .tag.paid{color:#1F7A44}#iba-phx.light .rp-inv .tag.ip{color:#A65E00}#iba-phx.light .rp-inv.paid .seq{color:#1F7A44}
+/* p710: Vehicle costs on the phone */
+#iba-phx .vq{display:flex;flex-direction:column;gap:10px}
+#iba-phx .vq-hero{background:linear-gradient(160deg,#22394A,#2E4B5E);border:1px solid rgba(92,211,227,.3);border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:8px}
+#iba-phx .vq-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#iba-phx .vq-plate{display:inline-flex;align-items:stretch;border-radius:8px;overflow:hidden;border:2px solid #0F2230;background:#FFFFFF;color:#0F2230;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+#iba-phx .vq-plate i{font-style:normal;background:#8A1538;color:#FFFFFF;font-size:10px;font-weight:800;letter-spacing:.5px;padding:0 6px;display:flex;align-items:center;writing-mode:vertical-rl;transform:rotate(180deg)}
+#iba-phx .vq-plate b{font:800 22px/1 "Space Grotesk",Inter,sans-serif;padding:6px 12px;letter-spacing:1px}
+#iba-phx .vq-drv{text-align:right;font-weight:700;font-size:14px;line-height:1.2}#iba-phx .vq-drv small{display:block;font-weight:400;font-size:11px;opacity:.7}
+#iba-phx .vq-pic{display:flex;justify-content:center}#iba-phx .vq-pic svg,#iba-phx .vq-pic img{width:78%;max-width:300px;height:auto}
+#iba-phx .vq-name{font-size:16px;text-align:center}
+#iba-phx .vq-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#iba-phx .vq-facts span{background:rgba(255,255,255,.07);border-radius:10px;padding:6px 10px;font-size:13.5px;font-weight:600}#iba-phx .vq-facts small{display:block;font-size:11px;font-weight:400;opacity:.7}
+#iba-phx .vq-total{background:#1FA3B5;color:#FFFFFF;border-radius:16px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
+#iba-phx .vq-total small{font-size:13px;opacity:.9}#iba-phx .vq-total b{font:800 26px/1 "Space Grotesk",Inter,sans-serif}
+#iba-phx .vq-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#iba-phx .vq-kpis div{background:#33536A;border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:8px 10px}#iba-phx .vq-kpis small{display:block;font-size:11px;opacity:.75}#iba-phx .vq-kpis b{font-size:15px}
+#iba-phx .vq-h{font-size:16px;margin:8px 0 0}#iba-phx .vq-h small{font-size:12px;font-weight:400;opacity:.65;margin-left:6px}
+#iba-phx .vq-card{background:#33536A;border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:6px 12px}
+#iba-phx .vq-yr{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid rgba(255,255,255,.08)}#iba-phx .vq-yr:first-child{border-top:0}
+#iba-phx .vq-yr .y{font-weight:700;font-size:15px}#iba-phx .vq-yr em{display:block;font-style:normal;font-size:10.5px;color:#5CD3E3;font-weight:700;text-transform:uppercase}
+#iba-phx .vq-yr .br{height:10px;border-radius:5px;background:rgba(255,255,255,.1);overflow:hidden}#iba-phx .vq-yr .br i{display:block;height:10px;background:#8FA6B7;border-radius:5px}#iba-phx .vq-yr.cur .br i{background:#1FA3B5}
+#iba-phx .vq-yr .v,#iba-phx .vq .v{text-align:right;display:flex;flex-direction:column}#iba-phx .vq .v b{font-size:15px}#iba-phx .vq .v small{font-size:11px;opacity:.7}
+#iba-phx .vq-list{display:flex;flex-direction:column;gap:6px}
+#iba-phx .vq-fold,#iba-phx .vq-po{background:#33536A;border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:0 12px}
+#iba-phx .vq-fold summary,#iba-phx .vq-po summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:58px;cursor:pointer}
+#iba-phx .vq summary::-webkit-details-marker{display:none}
+#iba-phx .vq summary .l{flex:1;min-width:0;display:flex;flex-direction:column}#iba-phx .vq summary .l b{font-size:15px}#iba-phx .vq summary .l small{font-size:12px;opacity:.72}
+#iba-phx .vq-fold summary .l b::before{content:'▸ ';color:#5CD3E3}#iba-phx .vq-fold[open] summary .l b::before{content:'▾ '}
+#iba-phx .vq-po{border-left:4px solid #1FA3B5}#iba-phx .vq-po[open]{border-color:#5CD3E3}
+#iba-phx .vq-site,#iba-phx .vq-ln{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0 8px 14px;border-top:1px solid rgba(255,255,255,.08);font-size:14px}
+#iba-phx .vq-ln{font-size:13px}#iba-phx .vq-ln:last-child,#iba-phx .vq-site:last-child{margin-bottom:6px}
+#iba-phx .vq-older>summary{list-style:none;text-align:center;min-height:44px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.25);border-radius:999px;font-weight:600;cursor:pointer;margin:4px 0}
+#iba-phx .vq-older[open]>summary{margin-bottom:8px}
+#iba-phx.light .vq-hero{background:linear-gradient(160deg,#E6F5F7,#FFFFFF);border-color:rgba(31,163,181,.35)}
+#iba-phx.light .vq-facts span{background:#EEF3F6}
+#iba-phx.light .vq-kpis div,#iba-phx.light .vq-card,#iba-phx.light .vq-fold,#iba-phx.light .vq-po{background:#FFFFFF;border-color:rgba(15,34,48,.1);box-shadow:0 2px 10px rgba(15,34,48,.06)}
+#iba-phx.light .vq-po{border-left-color:#1FA3B5}#iba-phx.light .vq-yr .br{background:#E2EAF0}#iba-phx.light .vq-yr em{color:#13788A}
+#iba-phx.light .vq-yr,#iba-phx.light .vq-site,#iba-phx.light .vq-ln{border-top-color:rgba(15,34,48,.08)}#iba-phx.light .vq-older>summary{border-color:rgba(15,34,48,.2)}
 /* the PC report inside the phone: tables become cards */
 #iba-phx .rp-out{font-size:14px}
 #iba-phx .rp-out .cc-head img{display:none}#iba-phx .rp-out h2{font:700 20px/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 4px}
