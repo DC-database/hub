@@ -24,7 +24,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p731';
+const VERSION = '18.0.0-p732';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -255,7 +255,7 @@ html.iba-phx-on,body.iba-phx{overscroll-behavior-y:none!important}#iba-phx .body
 #iba-phx .docs button.rm{color:#FFB347}
 #iba-phx .docs button:disabled{opacity:.35;cursor:default}
 #iba-phx .tk{background:#3B5C73;border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:12px 14px;margin-bottom:10px}
-#iba-phx .tk .h{display:flex;justify-content:space-between;gap:8px;align-items:center}
+#iba-phx .tk .h{display:flex;justify-content:space-between;gap:8px;align-items:center}#iba-phx .tk .docs:empty{display:none}#iba-phx .tk .tap{display:block;width:100%;text-align:left;background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer}
 #iba-phx .tk .h b{font-size:14px}
 #iba-phx .tk .h .ser{display:inline-block;font:800 11px/1 Inter,sans-serif;letter-spacing:.3px;color:#FFB347;background:rgba(255,179,71,.14);border:1px solid rgba(255,179,71,.45);border-radius:6px;padding:4px 6px;margin-right:8px;vertical-align:2px}
 #iba-phx.light .tk .h .ser{color:#B86400;background:#FFF1DD;border-color:rgba(194,111,0,.35)}
@@ -1051,9 +1051,9 @@ function vSearch() {
       ${items.map((it, i) => {
         const done = /^(with accounts|paid|approved)$/i.test(String(it.status || ''));
         const sr = isSuper() && it.with && !/^accounts$/i.test(it.with) && !done;
-        return `<div class="tk"><div class="h"><b><span class="ser">${serial(it._n)}</span>${esc(it.invoice_no || 'New entry')}</b><span class="tag${done ? ' t' : ' u'}">${esc(it.status || '')}</span></div>
-          <p>${esc([it.value ? 'QAR ' + it.value : '', it.since || it.entered || '', it.with ? 'with ' + it.with : ''].filter(Boolean).join(' · '))}</p>
-          <div class="docs"><button type="button" data-doc="INV" data-i="${i}"${it.pdf || it.invName ? '' : ' disabled'}>INV</button><button type="button" data-doc="SRV" data-i="${i}"${it.srv || it.srvName ? '' : ' disabled'}>SRV</button><button type="button" data-lpo="${esc(p.po)}">LPO</button>${payBtns(p, it, i)}${sr ? `<button type="button" class="rm" data-remind="${i}">Remind</button>` : ''}</div></div>`;
+        return `<div class="tk"><button type="button" class="tap" data-tap="${i}" aria-label="Open the PDF of ${esc(it.invoice_no || 'this invoice')}"><div class="h"><b><span class="ser">${serial(it._n)}</span>${esc(it.invoice_no || 'New entry')}</b><span class="tag${done ? ' t' : ' u'}">${esc(it.status || '')}</span></div>
+          <p>${esc([it.value ? 'QAR ' + it.value : '', it.since || it.entered || '', it.with ? 'with ' + it.with : ''].filter(Boolean).join(' · '))}</p></button>
+          <div class="docs">${payBtns(p, it, i)}${sr ? `<button type="button" class="rm" data-remind="${i}">Remind</button>` : ''}</div></div>`;
       }).join('') || '<div class="empty">Nothing here.</div>'}`;
   }
   if (st.fold) {
@@ -1415,6 +1415,23 @@ function go(v) { if (v === 'approve' && st.view !== 'approve') st.apPick = false
 let tt = 0;
 function toast(t) { const el = root.querySelector('[data-toast]'); el.textContent = t; el.hidden = false; clearTimeout(tt); tt = setTimeout(() => { el.hidden = true; }, 3200); }
 let sheetDone = null;
+async function tapInv(i) {
+  const p = trackPos()[st.po], it = p && poItems(p)[i];
+  if (!it) return;
+  const inv = docUrl('INV', it), srv = docUrl('SRV', it), opts = [];
+  if (inv) opts.push(['INV', 'Invoice PDF']); if (srv) opts.push(['SRV', 'SRV PDF']); if (p.po) opts.push(['LPO', 'LPO']);
+  if (!opts.length) return toast('No PDF for this invoice yet.');
+  const run = (k) => (k === 'LPO' ? openLpo(p.po) : openUrl(k === 'INV' ? inv : srv));
+  if (opts.length === 1) return run(opts[0][0]);
+  const pick = await sheet(`<h4>${esc(it.invoice_no || 'Invoice')}</h4><p>${esc(['PO ' + p.po, it.status, it.value ? 'QAR ' + it.value : ''].filter(Boolean).join(' · '))}</p><div class="menu">${opts.map(([k, l]) => `<button type="button" data-y="${k}">${l}</button>`).join('')}<button type="button" data-x>Close</button></div>`);
+  if (pick === 'INV' || pick === 'SRV' || pick === 'LPO') run(pick);
+}
+function docUrl(kind, it) {
+  const url = kind === 'INV' ? it.pdf : it.srv;
+  if (url) return url;
+  try { if (window.ibaPdfPanel && window.ibaPdfPanel.url) { const nm = kind === 'INV' ? it.invName : it.srvName; if (nm) return window.ibaPdfPanel.url(kind, nm) || ''; } } catch (_) {}
+  return '';
+}
 function sheet(html) { return new Promise((resolve) => { root.querySelector('[data-sheet]').innerHTML = html; root.querySelector('[data-dim]').hidden = false; sheetDone = resolve; }); }
 function shut(v) { root.querySelector('[data-dim]').hidden = true; const f = sheetDone; sheetDone = null; if (f) f(v || null); }
 function vanish(keys, then) { keys.forEach((k) => { const c = root.querySelector('[data-card="' + CSS.escape(k) + '"]'); if (c) c.classList.add('gone'); }); setTimeout(then, 260); }
@@ -1654,11 +1671,11 @@ function onClick(e) {
   if (d.doc) {
     const p = trackPos()[st.po], it = p && poItems(p)[Number(d.i)];
     if (!it) return;
-    const url = d.doc === 'INV' ? it.pdf : it.srv;
-    if (url) return openUrl(url);
-    if (window.ibaPdfPanel) { const u = window.ibaPdfPanel.url && window.ibaPdfPanel.url(d.doc, d.doc === 'INV' ? it.invName : it.srvName); if (u) return openUrl(u); }
-    return toast('No ' + d.doc + ' PDF for this invoice yet.');
+    const u = docUrl(d.doc, it);
+    return u ? openUrl(u) : toast('No ' + d.doc + ' PDF for this invoice yet.');
   }
+  /* p732 (martin): tap an invoice = pop-up Invoice PDF / SRV PDF / LPO (only what this invoice has); only one = it opens right away */
+  if (d.tap !== undefined) return tapInv(Number(d.tap));
   if (d.lpo) return openLpo(d.lpo);
   if (d.paypdf) { const [i, k] = d.paypdf.split(':').map(Number); const p = trackPos()[st.po], it = p && poItems(p)[i], x = it && paysOf(p, it)[k]; return x ? openUrl(window.ibaPayEmail.url(x)) : toast('No PAY PDF for this invoice yet.'); }
   if (d.remind !== undefined) return remind(Number(d.remind));
