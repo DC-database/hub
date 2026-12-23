@@ -128,3 +128,5 @@ table.vh-in{width:60%;border-collapse:collapse}.vh-in th{background:#0d3b5c;colo
 @media print{.vh-act{display:none}.vh-kpi span,.vh-kpi b,.vh-t th,.vh-tot td,.vh-in th,.vh-plate i,tr.vh-cur td,.vh-bar i{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .vh-st.cb-t{table-layout:auto}.vh-st.cb-t th:nth-child(n){width:auto;text-align:left}.vh-st.cb-t th.r{text-align:right}
 .vh-none-yet thead,.vh-none-yet tbody:last-child{display:none}.vh-none-yet.vh-show thead{display:table-header-group}
+tr.vh-clash td{background:#fff4f2}.vh-st .vh-note{color:#a4402e;font-size:10.5px}
+.vh-st td:first-child{white-space:nowrap}

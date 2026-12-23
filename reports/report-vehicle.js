@@ -98,11 +98,15 @@
         const n = vt.get(r, "Vehicle No.", "Vehicle No"); if (!/^\d{1,7}$/.test(n)) return;
         const plate = String(+n), type = vt.get(r, "Type").trim(), brand = vt.get(r, "Brand").trim(), yr = vt.get(r, "Model Year").trim();
         const k0 = byPlate[plate];
-        if (k0) { const o = V[k0]; o.type = type; o.brand = brand; if (!o.year) o.year = yr; return; }
-        const k = "V" + plate;
+        /* p680 (Irwin): merge with the fleet vehicle only when they match (brand or type is in the Fleet.csv name);
+           otherwise list the Vehicle.csv row on its own and flag it (costs stay on the fleet vehicle with that plate) */
+        const nm = (t) => String(t || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+        const same = (o) => [brand, type].some((t) => { const w = nm(t).slice(0, 4); return w.length >= 3 && nm(o.what).indexOf(w) >= 0; });
+        if (k0 && same(V[k0])) { const o = V[k0]; o.type = type; o.brand = brand; if (!o.year) o.year = yr; return; }
+        const k = k0 ? "X" + plate : "V" + plate;
         V[k] = { k, fleet: "", plate, type, brand, year: yr, loc: "Not in fleet list", lines: [], amt: 0, known: true,
-          what: [type.replace(/\s*-\s*$/, ""), brand].filter(Boolean).join(" · ").toUpperCase() };
-        byPlate[plate] = k;
+          what: [type.replace(/\s*-\s*$/, ""), brand].filter(Boolean).join(" · ").toUpperCase(), clash: k0 ? V[k0].fleet : "" };
+        if (!k0) byPlate[plate] = k;
       });
 
       const PVD = {};
@@ -214,6 +218,12 @@
         body += "<tr class=\"pb-act\"><td colspan=\"6\">" + x.esc(g === "Not in fleet list" ? "Other vehicles and machines (Vehicle.csv only, no fleet no.)" : g) + " <span>" + list.length + "</span></td></tr>";
         list.forEach((v) => {
           n++;
+          if (v.clash) {                                   // same plate as a fleet vehicle, but a different vehicle
+            body += "<tr class=\"vh-clash\"><td>-</td><td>" + x.esc(v.plate) + "</td><td>" + x.esc(v.what) + "<div class=\"vh-note\">Same plate as Fleet " + x.esc(v.clash) +
+              " but a different vehicle: check Fleet.csv / Vehicle.csv. Costs with this plate show on the fleet vehicle.</div></td><td>" + x.esc(v.brand || "") + "</td><td>" + x.esc(v.year || "") + "</td><td class=\"r\">-</td></tr>";
+            csv.push([g, "", v.plate, v.what + " (same plate as Fleet " + v.clash + ")", v.brand || "", v.year || "", ""]);
+            return;
+          }
           const run = x.esc(JSON.stringify({ id: "vehicle", args: { veh: v.fleet || v.plate } }));
           body += "<tr class=\"cc-go\" data-run=\"" + run + "\" title=\"Open the vehicle page\"><td>" + x.esc(v.fleet || "-") + " <span class=\"cc-arrow\">›</span></td><td>" + x.esc(v.plate || "-") +
             "</td><td>" + x.esc(v.what) + "</td><td>" + x.esc(v.brand || "") + "</td><td>" + x.esc(v.year || "") + "</td><td class=\"r\">" + (cnt[v.k] || "-") + "</td></tr>";
