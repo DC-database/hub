@@ -1,3 +1,8 @@
+18.0.0 patch 726 - 23-Dec-2026
+1. Phone: IRIS thinks for a random 5, 7, 9, 12 or 15 seconds before the search answer shows (Invoice and Material).
+IRIS note: Phone Reports tab
+Files: index.html, js/iba-phone-next.js, js/iba-iris-brain.js
+
 18.0.0 patch 725 - 23-Dec-2026
 1. Phone: small header IRIS fully grey and dim (dead star) while the big IRIS is in the middle.
 IRIS note: Phone Reports tab

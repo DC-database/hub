@@ -24,7 +24,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p725';
+const VERSION = '18.0.0-p726';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -689,6 +689,11 @@ function deptGroups() {
     return Object.assign({}, d, { n, pos });
   }).filter((d) => d.n);
 }
+/* p726 (martin): IRIS takes time to think before the answer shows: a random 5, 7, 9, 12 or 15 seconds (or longer if the search itself is slower) */
+const THINK_S = [5, 7, 9, 12, 15];
+const thinkSeq = {};
+function thinkTimer(kind) { const id = (thinkSeq[kind] = (thinkSeq[kind] || 0) + 1), ms = THINK_S[Math.floor(Math.random() * THINK_S.length)] * 1000, t0 = Date.now();
+  return { id, wait: () => new Promise((ok) => setTimeout(ok, Math.max(0, ms - (Date.now() - t0)))), live: () => id === thinkSeq[kind] }; }
 async function runTrack(q) {
   q = String(q || '').trim().replace(/[?!.]+$/, '').replace(/^(po|lpo)[\s#:-]*/i, '');
   st.q = q; st.fold = null; st.po = null; st.track = null;
@@ -696,11 +701,13 @@ async function runTrack(q) {
   remember(q, 'inv');
   if (!window.ibaTrack) { st.track = { mode: 'error', message: 'Search is not loaded yet. Try again in a moment.' }; paint(); return; }
   st.tracking = true; st.dirHits = []; paint();
+  const tk = thinkTimer('inv');
   // p511 Direct approval: a PO number also looks in the Direct database (own folder, not mixed with invoices)
   const dirP = (/^\d{3,}$/.test(q) && D() && D().ready()) ? D().searchPo(q).catch(() => []) : Promise.resolve([]);
   try { st.track = await window.ibaTrack.search(/^\d{3,}$/.test(q) ? { po: q, documentPreview: true } : { vendor: q, documentPreview: true }); }
   catch (e) { console.warn('[phone next] search', e); st.track = { mode: 'error', message: 'The search failed. Try again.' }; }
   st.dirHits = await dirP;
+  await tk.wait(); if (!tk.live()) return;
   st.tracking = false;
   if (st.on) paint();
 }
@@ -733,6 +740,7 @@ async function runMat(q) {
   remember(q, 'mat');
   if (!window.ibaOfficeMaterialSearch) { st.mres = { error: 'Material search is not loaded yet. Try again in a moment.' }; paint(); return; }
   st.msearching = true; paint();
+  const tk = thinkTimer('mat');
   try {
     const r = await window.ibaOfficeMaterialSearch(q, trfId(q));
     if (r && r.error) st.mres = { error: r.error };
@@ -744,6 +752,7 @@ async function runMat(q) {
       st.mres = { rows, note: (r && r.note) || '' };
     }
   } catch (e) { console.warn('[phone next] material search', e); st.mres = { error: 'Material search failed. Try again.' }; }
+  await tk.wait(); if (!tk.live()) return;
   st.msearching = false;
   if (st.on) paint();
 }
