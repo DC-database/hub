@@ -1,3 +1,8 @@
+18.0.0 patch 693 - 23-Dec-2026
+1. Reports bot, Vehicle costs (Irwin): "Up to <last year>" accumulated total replaces the single last-year figure (tile + activity table); current year stays open through January.
+IRIS note: Reports bot
+Files: index.html, js/iba-iris-brain.js, ../reports/index.html, ../reports/report-vehicle.js
+
 18.0.0 patch 692 - 23-Dec-2026
 1. Reports bot, Vehicle costs (Irwin): non-203 lines count only when most PO lines are 203xx and every PO line names the vehicle.
 IRIS note: Reports bot

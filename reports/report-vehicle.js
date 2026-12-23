@@ -201,6 +201,10 @@
       const head = (h2, sub) => "<div class=\"cc-head\"><img src=\"../logo%20(1).png\" alt=\"IBA\"><div><h2>" + x.esc(h2) + "</h2><div class=\"cc-sub\">" + sub + "</div></div></div>";
       const yearOf = (l) => (l.dt ? l.dt.getUTCFullYear() : 0);
       const sumY = (v, y) => v.lines.reduce((s, l) => s + (yearOf(l) === y ? l.amt : 0), 0);
+      /* p693 (Irwin): the running cost year stays open until the end of January (late bills of Dec are still being booked);
+         every year before it is closed and shown as one accumulated "Up to <year>" total */
+      const CY = NM === 0 ? NY - 1 : NY;
+      const sumBefore = (v, y) => v.lines.reduce((s, l) => { const z = yearOf(l); return s + (z && z < y ? l.amt : 0); }, 0);
       const want = String(args.veh || "list");
 
       /* ---------- one vehicle: vehicle page ---------- */
@@ -216,7 +220,7 @@
         let yRows = "";
         for (let y = y0; y <= NY; y++) {
           const o = Y[y] || { amt: 0, n: 0, pos: new Set() };
-          yRows += "<tr" + (y === NY ? " class=\"vh-cur\"" : "") + "><td><b>" + y + "</b>" + (y === NY ? " <em>current</em>" : "") + "</td><td class=\"r\">" + o.pos.size + "</td><td class=\"r\">" + o.n +
+          yRows += "<tr" + (y === CY ? " class=\"vh-cur\"" : "") + "><td><b>" + y + "</b>" + (y === CY ? " <em>current</em>" : "") + "</td><td class=\"r\">" + o.pos.size + "</td><td class=\"r\">" + o.n +
             "</td><td><span class=\"vh-bar\"><i style=\"width:" + (mx ? Math.round(o.amt / mx * 100) : 0) + "%\"></i></span></td><td class=\"r\"><b>" + m(o.amt) + "</b></td></tr>";
         }
         const allPos = new Set(v.lines.map((l) => l.po));
@@ -241,13 +245,13 @@
           const o = A[l.act] = A[l.act] || { n: l.act, t: 0, y1: 0, y0: 0, S: {} };
           const st = o.S[l.site || "-"] = o.S[l.site || "-"] || { n: l.site || "-", t: 0, y1: 0, y0: 0 };
           const y = yearOf(l);
-          [o, st].forEach((q) => { q.t += l.amt; if (y === NY) q.y0 += l.amt; if (y === NY - 1) q.y1 += l.amt; });
+          [o, st].forEach((q) => { q.t += l.amt; if (y === CY) q.y0 += l.amt; if (y && y < CY) q.y1 += l.amt; });
         });
         const acts = Object.values(A).sort((a, b) => b.t - a.t);
         const actRows = acts.map((o) => "<tbody class=\"vh-ag\" onclick=\"this.classList.toggle('op')\"><tr class=\"vh-ah\"><td><i class=\"vh-car\">&#9656;</i><b>" + x.esc(o.n) + "</b> <span class=\"vh-sc\">" + Object.keys(o.S).length + " site" + (Object.keys(o.S).length === 1 ? "" : "s") + "</span></td><td class=\"r\">" + m(o.y1) + "</td><td class=\"r\">" + m(o.y0) + "</td><td class=\"r\"><b>" + m(o.t) + "</b></td></tr>" +
           Object.values(o.S).sort((a, b) => b.t - a.t).map((st) => "<tr class=\"vh-as\"><td>Site " + x.esc(st.n) + "</td><td class=\"r\">" + m(st.y1) + "</td><td class=\"r\">" + m(st.y0) + "</td><td class=\"r\">" + m(st.t) + "</td></tr>").join("") + "</tbody>").join("");
-        const actHtml = "<h3 class=\"vh-h\">Cost by activity <span class=\"vh-act\"><button type=\"button\" onclick=\"var t=this.closest('h3').nextElementSibling,o=this.textContent.indexOf('Expand')===0;[].forEach.call(t.querySelectorAll('.vh-ag'),function(b){b.classList.toggle('op',o)});this.textContent=o?'Collapse sites':'Expand sites'\">Expand sites</button></span></h3><table class=\"vh-t vh-at\"><thead><tr><th>Activity (click for sites)</th><th class=\"r\">" + (NY - 1) + "</th><th class=\"r\">" + NY + "</th><th class=\"r\">All years</th></tr></thead>" + actRows +
-          "<tbody><tr class=\"vh-tot\"><td>Total</td><td class=\"r\">" + m(sumY(v, NY - 1)) + "</td><td class=\"r\">" + m(sumY(v, NY)) + "</td><td class=\"r\">" + m(v.amt) + "</td></tr></tbody></table>";
+        const actHtml = "<h3 class=\"vh-h\">Cost by activity <span class=\"vh-act\"><button type=\"button\" onclick=\"var t=this.closest('h3').nextElementSibling,o=this.textContent.indexOf('Expand')===0;[].forEach.call(t.querySelectorAll('.vh-ag'),function(b){b.classList.toggle('op',o)});this.textContent=o?'Collapse sites':'Expand sites'\">Expand sites</button></span></h3><table class=\"vh-t vh-at\"><thead><tr><th>Activity (click for sites)</th><th class=\"r\">Up to " + (CY - 1) + "</th><th class=\"r\">" + CY + "</th><th class=\"r\">All years</th></tr></thead>" + actRows +
+          "<tbody><tr class=\"vh-tot\"><td>Total</td><td class=\"r\">" + m(sumBefore(v, CY)) + "</td><td class=\"r\">" + m(sumY(v, CY)) + "</td><td class=\"r\">" + m(v.amt) + "</td></tr></tbody></table>";
         const hist = "<div class=\"vh-hist\"><h3 class=\"vh-h\">Cost history by PO · " + monTxt +
           "<span class=\"vh-act\"><button type=\"button\" onclick=\"" + tog + "var o=t.querySelectorAll('.vh-po:not([hidden])');var all=[].every.call(o,function(b){return b.classList.contains('op')});[].forEach.call(o,function(b){b.classList.toggle('op',!all)})\">Expand all</button>" +
           (older.length ? "<button type=\"button\" onclick=\"" + tog + "var h=this.textContent.indexOf('Show')===0;[].forEach.call(t.querySelectorAll('.vh-old'),function(b){b.hidden=!h});t.classList.toggle('vh-show',h);this.textContent=h?'Hide older POs':'Show older POs (" + older.length + ")'\">Show older POs (" + older.length + ")</button>" : "") + "</span></h3>" +
@@ -273,7 +277,7 @@
           "<div class=\"vh-lab\">Vehicle</div><div class=\"vh-val vh-name\">" + x.esc((v.what || "Not in Fleet.csv / Vehicle.csv") + (v.brand && v.what && v.what.toUpperCase().indexOf(v.brand.toUpperCase()) < 0 ? " · " + v.brand.toUpperCase() : "")) + "</div>" +
           "<div class=\"vh-facts\">" + fact("Fleet No.", v.fleet) + fact("Model year", v.year) + (v.driver !== undefined ? fact("Driver", v.driver) : fact("Location", v.loc)) + fact("Sites used", String(sites)) + "</div></div>" +
           "<div>" + picHtml + "</div></div>" +
-          "<div class=\"vh-kpis\">" + kpi("Total cost", m(v.amt)) + kpi(NY + " (current)", m(sumY(v, NY))) + kpi(String(NY - 1), m(sumY(v, NY - 1))) + kpi("POs / lines", allPos.size + " / " + v.lines.length) + "</div>" +
+          "<div class=\"vh-kpis\">" + kpi("Total cost", m(v.amt)) + kpi(CY + " (current)", m(sumY(v, CY))) + kpi("Up to " + (CY - 1), m(sumBefore(v, CY))) + kpi("POs / lines", allPos.size + " / " + v.lines.length) + "</div>" +
           "<h3 class=\"vh-h\">Cost per year</h3><table class=\"vh-t vh-yt\"><thead><tr><th>Year</th><th class=\"r\">POs</th><th class=\"r\">Lines</th><th style=\"width:38%\"></th><th class=\"r\">Cost</th></tr></thead><tbody>" + yRows +
           "<tr class=\"vh-tot\"><td>Total</td><td class=\"r\">" + allPos.size + "</td><td class=\"r\">" + v.lines.length + "</td><td></td><td class=\"r\">" + m(v.amt) + "</td></tr></tbody></table>" +
           actHtml + hist +
@@ -282,7 +286,7 @@
         v.lines.forEach((l) => csv.push([v.fleet, v.plate, v.what, dTxt(l.dt), l.po, l.line, l.site, l.sup, l.part, l.cls, l.act, l.desc, l.note, l.share > 1 ? l.share : "", l.amt.toFixed(2)]));
         csv.push(["", "", "", "", "Total", "", "", "", "", "", "", "", "", "", v.amt.toFixed(2)]);
         return { title, html, csv: { name: title.replace(/[\\/:*?"<>|]/g, " ") + ".csv", text: "\ufeff" + csv.map((r) => r.map(q).join(",")).join("\r\n") },
-          note: title + " ready: total QAR " + m(v.amt) + ", " + NY + " QAR " + m(sumY(v, NY)) + ", " + recent.length + " PO" + (recent.length === 1 ? "" : "s") + " in " + monTxt + "." };
+          note: title + " ready: total QAR " + m(v.amt) + ", " + CY + " QAR " + m(sumY(v, CY)) + ", " + recent.length + " PO" + (recent.length === 1 ? "" : "s") + " in " + monTxt + "." };
       }
 
       /* ---------- p679 (Irwin): Vehicle & fleet list - no costs, click a vehicle for its page ---------- */
