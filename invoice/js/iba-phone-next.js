@@ -24,7 +24,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p721';
+const VERSION = '18.0.0-p722';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -296,9 +296,8 @@ html.iba-phx-on,body.iba-phx{overscroll-behavior-y:none!important}#iba-phx .body
 #iba-phx .irisdark{display:none}
 #iba-phx.light .irisdark{display:block;position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,#0E2230 0,#132A3B 55%,#16304A)}
 #iba-phx.light.iris-in-header .irisdark{clip-path:circle(0px at 36px 36px)}
-#iba-phx.light>.top{background:linear-gradient(180deg,#0E2230,#132A3B);color:#EAF1F5;position:relative}
-#iba-phx.light>.top::after{content:"";position:absolute;left:0;right:0;bottom:-14px;height:14px;background:linear-gradient(#132A3B,rgba(19,42,59,0));pointer-events:none}
-#iba-phx.light:not(.iris-in-header)>.top::after{display:none}
+/* p722 (martin): solid dark header, straight edge, no fade over the text below */
+#iba-phx.light>.top{background:#0E2230;color:#EAF1F5;position:relative}
 #iba-phx.light:not(.iris-in-header){color:#EAF1F5}
 #iba-phx.light>.top small{color:#B9CCD8!important}#iba-phx.light:not(.iris-in-header) :is(.hello p,.empty,.empty p,.up-more){color:#B9CCD8!important}#iba-phx.light:not(.iris-in-header) .view>.msg,#iba-phx.light:not(.iris-in-header) .view>.muted,#iba-phx.light:not(.iris-in-header) .view>p:not(.note){color:#D0DCE5!important}#iba-phx.light:not(.iris-in-header) .view>p.note{color:#2C4252!important}#iba-phx.light:not(.iris-in-header) .hleg{color:#B9CCD8!important}#iba-phx.light:not(.iris-in-header) .view>.msg.bad{color:#FF9A8F!important}#iba-phx.light:not(.iris-in-header) .sec h3{color:#DCE8EF!important}
 #iba-phx.light:not(.iris-in-header) .tile.off{opacity:1;background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.12)!important;box-shadow:none!important;color:rgba(234,241,245,.6)!important}
