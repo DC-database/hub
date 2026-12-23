@@ -1,3 +1,8 @@
+18.0.0 patch 681 - 23-Dec-2026
+1. Print helper (PC only): pages printed on A4 Color (DNA page 1 after the COO's ESN approval / In Process, Ready to Print ESN pages) now print at ACTUAL SIZE (noscale, was shrink to the printable area), in colour, on A4. Print quality = the A4 Color printer's own default: set Best / High in its Windows Printing preferences once. THE NEW BLACK pull-out list unchanged (fit).
+IRIS note: Scan folders pipeline
+Files: D:\IBA OFFICE\print-helper\iba-print-helper.ps1 (backup .before-p681; restart the print helper), index.html, js/iba-iris-brain.js
+
 18.0.0 patch 680 - 23-Dec-2026
 1. Reports bot, Vehicle & fleet list (Irwin): Fleet.csv and Vehicle.csv rows with the same plate are merged only when they match (Vehicle.csv brand or type is in the Fleet.csv name). Otherwise the Vehicle.csv row is listed on its own under Other vehicles (light red, "Same plate as Fleet ... but a different vehicle"); costs for that plate stay on the fleet vehicle. Plates 4735 and 4896 are such cases today.
 IRIS note: Reports bot
