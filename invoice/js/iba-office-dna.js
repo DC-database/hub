@@ -619,15 +619,20 @@ async function dnTick(force) {
   const j = await P().helper('/dna-scans');
   const scans = j.scans || [];
   // combined by hand (scan was in 09 - DN\Manual): the invoice PDF got a newer date than when the bot first saw it
+  let handDone = 0;
   if ((j.manual || []).length && (force || Date.now() - lastMtAt > 60000)) {
     lastMtAt = Date.now();
     for (const r of rows) {
       const b = mt[idOf(r)]; if (!b) continue;
-      try { const s = await P().helper('/dna-stat?file=' + encodeURIComponent(b.file)); if (s.mtime > Number(b.mtime) + 1000) { await routeAuto(r, 'DN combined by hand (the invoice PDF date changed)', ''); } } catch (e) { console.warn('[DNA] stat', r.po, e); }
+      try { const s = await P().helper('/dna-stat?file=' + encodeURIComponent(b.file)); if (s.mtime > Number(b.mtime) + 1000) { await routeAuto(r, 'DN combined by hand (the invoice PDF date changed)', ''); handDone++; } } catch (e) { console.warn('[DNA] stat', r.po, e); }
     }
     rows = dnRows();
+    // p684 (Irwin): one scan in Manual and one invoice combined by hand = that scan is finished: clear it (moves to done, deleted a day later)
+    if (handDone === 1 && j.manual.length === 1) { try { await manualDone(j.manual[0], true); j.manual = []; } catch (e) { console.warn('[DNA] manual clear', e); } }
   }
-  S.dn.manual = (j.manual || []).length;
+  dnManual = (j.manual || []).slice();
+  S.dn.left = (S.dn.left || []).filter((x) => dnManual.includes(x.file)); // p684: a note only while its scan is still in Manual
+  S.dn.manual = dnManual.length;
   { const old = new Map(dnScans.map((x) => [x.name, x])); dnScans = scans.map((s) => { const o = old.get(s.name); return o && o.mtime === s.mtime ? o : { name: s.name, mtime: s.mtime, state: 'Waiting for the scanner to finish', cls: '' }; }); }
   if (!scans.length) { setMsg(`${rows.length} waiting for a delivery note. ` + ((j.manual || []).length ? (j.manual.length + ' scan(s) in 09 - DN\\Manual to combine by hand.') : 'No scans in 09 - DN.')); return; }
   const sig = scans.map((s) => s.name + ':' + s.sig).join('|');
@@ -793,7 +798,18 @@ function totalsHtml(scanned, ok, left, labels) {
   return `<div class="sf-tot"><div><b>${scanned}</b><span>${labels[0]}</span></div><div class="ok"><b>${ok}</b><span>${labels[1]}</span></div><div class="${left ? 'w' : ''}"><b>${left}</b><span>${labels[2]}</span></div></div>`;
 }
 // p669 (Irwin): a DN that could not be read sits in 09 - DN\Manual: combine it by hand (renaming does nothing there)
-function dnLeftHtml(list) { return (list || []).map((x) => `<div class="sf-note w"><b>${esc(x.file)}</b> ${esc(x.why)}. It is in 09 - DN\\Manual: put its page(s) in front of the invoice PDF by hand and the bot sends the invoice on when the PDF date changes.</div>`).join(''); }
+let dnManual = [];
+function dnLeftHtml(list) {
+  const why = new Map((list || []).map((x) => [x.file, x.why]));
+  const files = dnManual.length ? dnManual : (list || []).map((x) => x.file);
+  return files.map((f) => `<div class="sf-note w"><b>${esc(f)}</b> ${why.get(f) ? esc(why.get(f)) + '. ' : ''}In 09 - DN\\Manual: put its page(s) in front of the invoice PDF by hand; the bot sends the invoice on when the PDF date changes. <button type="button" class="sm" data-dnmandone="${esc(f)}">Combined: clear it</button></div>`).join('');
+}
+// p684: the scan in Manual is finished (combined by hand): the helper moves it to 09 - DN\done (deleted a day later)
+async function manualDone(file, auto) {
+  await P().helper('/dna-manual-done?file=' + encodeURIComponent(file), { method: 'POST' });
+  dnManual = dnManual.filter((f) => f !== file); S.dn.left = (S.dn.left || []).filter((x) => x.file !== file); S.dn.manual = dnManual.length; stateSave();
+  log(`<b>Ana</b>: ${esc(file)} in 09 - DN\\Manual cleared${auto ? ' (its invoice was combined by hand)' : ''}.`);
+}
 function leftHtml(list) { return (list || []).map((x) => `<div class="sf-note ${x.two || x.hold ? 'e' : 'w'}"><b>${esc(x.file)}</b> ${esc(x.why)}.${x.two ? ' It stays in the scan folder.' : x.hold ? '' : ' Rename it by hand (or fix the invoice) and it is picked up again.'}</div>`).join(''); }
 function invHtml() {
   const c = counts();
@@ -882,6 +898,7 @@ async function open() {
       const b = e.target.closest('button'); if (!b || b.disabled) return;
       if (b.hasAttribute('data-close')) { dlg.close(); return; }
       if (b.hasAttribute('data-dnfull')) { dnFull = !dnFull; paintScans(); if (dnFull) document.querySelector('#iba-dna [data-dna-full]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      if (b.hasAttribute('data-dnmandone')) { b.disabled = true; try { await manualDone(b.getAttribute('data-dnmandone'), false); refreshUi(); } catch (err) { b.disabled = false; setMsg('Could not clear it: ' + (err.message || err) + ' (restart the print helper once so it knows this button).'); } return; }
       if (b.hasAttribute('data-dnpdf')) { openDnPdf(b.getAttribute('data-dnpdf')); return; }
       if (b.hasAttribute('data-rina')) { dlg.close(); try { window.ibaOffice?.openRina?.(); } catch (_) {} return; }
       b.disabled = true;

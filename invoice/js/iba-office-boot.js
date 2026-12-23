@@ -47,7 +47,7 @@
                     .then(function () { return script('js/iba-office.js?v=18.0.0-p667'); });
             })
             .then(function () { if (!window.ibaOfficePrint) return script('js/iba-office-print.js?v=18.0.0-p660'); })
-            .then(function () { if (!window.ibaDna) return script('js/iba-office-dna.js?v=18.0.0-p673'); }) // p626 DNA (Delivery Note Approval)
+            .then(function () { if (!window.ibaDna) return script('js/iba-office-dna.js?v=18.0.0-p684'); }) // p626 DNA (Delivery Note Approval)
             .catch(function (e) { coreLoading = null; throw e; });
         return coreLoading;
     }
@@ -114,7 +114,7 @@
         'postprocessing/EffectComposer.js', 'postprocessing/RenderPass.js', 'postprocessing/GTAOPass.js', 'postprocessing/UnrealBloomPass.js', 'postprocessing/OutputPass.js'];
     function warmList() {
         var three = 'https://cdn.jsdelivr.net/npm/three@0.187.0/';
-        return ['js/iba-office.js?v=18.0.0-p667', 'js/iba-office-print.js?v=18.0.0-p660', 'js/iba-office-dna.js?v=18.0.0-p673', 'css/iba-office.css?v=' + V,
+        return ['js/iba-office.js?v=18.0.0-p667', 'js/iba-office-print.js?v=18.0.0-p660', 'js/iba-office-dna.js?v=18.0.0-p684', 'css/iba-office.css?v=' + V,
             three + 'build/three.module.js', 'js/iba-office-hud.js?v=' + hudV, 'js/iba-office-3d.js?v=' + V, 'js/iba-office-real.js?v=' + realV,
             'js/iba-office-arcade.js?v=' + V, 'js/iba-office-basement.js?v=' + V, 'js/iba-office-homebuild.js?v=' + layoutV,
             'js/iba-office-info.js?v=18.0.0-p628'].concat(JSM_ADDONS.map(function (p) { return three + 'examples/jsm/' + p; }));

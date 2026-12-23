@@ -1,3 +1,8 @@
+18.0.0 patch 684 - 23-Dec-2026
+1. 09 - DN card (Irwin: "still showing I need to do manual after it was combined"): the orange Manual note now shows only while that scan is really in 09 - DN\Manual, and each note has a "Combined: clear it" button (moves the scan to 09 - DN\done, deleted a day later). When exactly one scan is in Manual and one invoice is detected as combined by hand, Ana clears it by herself.
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-office-dna.js, js/iba-office-boot.js, js/iba-iris-brain.js; print helper iba-dna.ps1 (PC, new /dna-manual-done; backup .before-p684; restart the print helper)
+
 18.0.0 patch 683 - 23-Dec-2026
 1. Reports bot, Vehicle costs (Irwin): real photos from DC Files\CSV\Vehicle photos. Plate / fleet no. named photo first ("Photo of this vehicle"), else model photo by name (HILUX.jpg, COASTER.jpg = "Model photo"), else the drawing. Picked-files mode also accepts the pictures.
 IRIS note: Reports bot
