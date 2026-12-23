@@ -1,3 +1,11 @@
+18.0.0 patch 702 - 23-Dec-2026
+1. Phone Reports, PO status (martin): the tiles are buttons. Tap PO value / Delivered / Balance / In process, or For SRV / Approvals / Accounts, to filter or sort the PO list below; tap again or Show all to undo.
+2. PO rows and invoices now look different: PO rows have a teal PO badge with the balance on the right; one PO opens with a PO header card and its invoices as a timeline (#3, #2, #1 newest on top, current one boxed with its step), with an All / Not paid switch.
+3. Committed cost and Committed POs by activity on the phone: phone cards instead of the PC tables; Class Description folds per activity.
+4. GitHub Vehicle.csv replaced with the OneDrive fleet list (martin retired the old Vehicle dashboard); Vehicle-list.csv removed; phone pack runs on Vehicle.csv uploads.
+IRIS note: Phone Reports tab
+Files: index.html, js/iba-phone-reports.js, js/iba-iris-brain.js, ../Vehicle.csv, ../.github/workflows/phone-pack.yml
+
 18.0.0 patch 701 - 23-Dec-2026
 1. Phone Reports tab (martin, sample approved): 5th bottom tab "Reports" in the phone view, made for the Managing Director. Opens on big report buttons; the search shows only after a report is picked. PO status (new: by site / vendor / PO; PO value, delivered (SRV done), balance, in process; one PO lists its invoices newest on top with #sequence + the latest invoice's step), Committed cost, Committed POs by activity, Vehicle costs (same report code as the PC Reports bot).
 2. Page access: Mobile > "Reports tab" (off until ticked) + Reports bot > "PO status". Each phone report follows its own Reports bot tick.

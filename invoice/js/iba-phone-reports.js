@@ -16,7 +16,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneReports) return;
-const VERSION = '18.0.0-p701';
+const VERSION = '18.0.0-p702';
 const RAW = 'https://raw.githubusercontent.com/DC-database/hub/main/reports/pack/';
 const REP = '../reports/';
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -81,7 +81,7 @@ function tabOn() { if (isSuper()) return true; try { return !!PA() && PA().mobil
 function allowed() { return tabOn() && REPS.some(usable); }
 
 /* ---------- state + paint ---------- */
-const S = { page: 'list', rep: null, mode: 'site', q: '', args: {}, step: 0, out: null, err: '', busy: '', back: [], sp: null };
+const S = { page: 'list', rep: null, mode: 'site', q: '', args: {}, step: 0, out: null, err: '', busy: '', back: [], sp: null, flt: null, more: false, ionly: false };
 let repaint = () => {};
 function paint() { try { repaint(); } catch (e) { console.warn('[phone reports] paint', e); } }
 
@@ -316,9 +316,21 @@ function vehHits() {
   return '<div class="rp-card">' + hits.map((v) => '<button type="button" class="rp-row" data-rp-veh="' + esc(v.value) + '"><span><b>' + esc(v.label) + '</b><small>' + esc(v.sub || '') + '</small></span><span class="go">›</span></button>').join('') + '</div>';
 }
 
-function tiles(value, del, bal, inp) {
-  const t = (l, v, c) => '<div class="rp-tile"><small>' + l + '</small><b class="' + c + '">' + v + '</b></div>';
-  return '<div class="rp-tiles">' + t('PO value', short(value), '') + t('Delivered · SRV done', short(del), 'c-del') + t('Balance to deliver', short(bal), '') + t('In process · not paid', inp == null ? '…' : short(inp), 'c-ip') + '</div>';
+/* p702 (martin): the tiles are buttons. Tap one to filter / sort the list below; tap it again (or Show all) to undo. */
+const FLT = {
+  value: { t: 'PO value', how: 'Biggest PO value first' },
+  del: { t: 'Delivered · SRV done', how: 'Most delivered first' },
+  bal: { t: 'Balance to deliver', how: 'Only POs with a balance, biggest first' },
+  ip: { t: 'In process · not paid', how: 'Only POs with unpaid invoices' },
+  srv: { t: 'For SRV / site', how: 'Only POs with invoices waiting for SRV / site' },
+  appr: { t: 'Approvals', how: 'Only POs with invoices waiting for approval' },
+  acc: { t: 'Accounts', how: 'Only POs with invoices at Accounts' }
+};
+function tiles(value, del, bal, inp, on) {
+  const t = (k, v, c) => on
+    ? '<button type="button" class="rp-tile tb' + (S.flt === k ? ' on' : '') + '" data-rp-flt="' + k + '" aria-pressed="' + (S.flt === k) + '"><small>' + FLT[k].t + '</small><b class="' + c + '">' + v + '</b></button>'
+    : '<div class="rp-tile"><small>' + FLT[k].t + '</small><b class="' + c + '">' + v + '</b></div>';
+  return '<div class="rp-tiles">' + t('value', short(value), '') + t('del', short(del), 'c-del') + t('bal', short(bal), '') + t('ip', inp == null ? '…' : short(inp), 'c-ip') + '</div>';
 }
 function bar(value, del, inp) {
   const p = (v) => (value > 0 ? Math.max(0, Math.min(100, v / value * 100)) : 0);
@@ -326,6 +338,20 @@ function bar(value, del, inp) {
   return '<div class="rp-bar"><i style="width:' + (d - i).toFixed(1) + '%;background:#1FA3B5"></i><i style="width:' + i.toFixed(1) + '%;background:#F29A1F"></i></div>';
 }
 const legend = '<div class="rp-leg"><span><i style="background:#1FA3B5"></i>Delivered</span><span><i style="background:#F29A1F"></i>Of that, in process</span><span><i style="background:#D5DFE6"></i>Balance</span></div>';
+const PO_IC = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h6"/></svg>';
+function poFilter(L, per) {
+  const f = S.flt, bal = (x) => x.value - x.del, ipOf = (x) => (per[x.po] ? per[x.po].amt : 0);
+  let out = L.slice();
+  if (f === 'bal') out = out.filter((x) => bal(x) > 0.5);
+  if (f === 'ip') out = out.filter((x) => per[x.po] && per[x.po].n > 0);
+  if (f === 'srv' || f === 'appr' || f === 'acc') out = out.filter((x) => per[x.po] && per[x.po][f][0] > 0);
+  const key = f === 'value' ? (x) => x.value : f === 'del' ? (x) => x.del : f === 'ip' ? ipOf : (f === 'srv' || f === 'appr' || f === 'acc') ? (x) => per[x.po][f][1] : bal;
+  return out.sort((a, b) => key(b) - key(a));
+}
+function fltBar(n, all) {
+  if (!S.flt) return '';
+  return '<div class="rp-fl"><span><b>' + esc(FLT[S.flt].t) + '</b> · ' + esc(FLT[S.flt].how) + ' · ' + n + ' of ' + all + '</span><button type="button" data-rp-flt="' + S.flt + '">Show all</button></div>';
+}
 function vStatus() {
   const o = S.out;
   if (o.mode === 'po') return vStatusPo(o);
@@ -337,60 +363,128 @@ function vStatus() {
   let h = backBtn('PO status') + '<div class="rp-h"><h2>' + (o.mode === 'site' ? 'Site ' + esc(o.key) + ' · PO status' : esc(o.title)) + '</h2><small>' +
     (o.mode === 'site' ? esc(m && m.name ? m.name + ' · ' : '') : 'By vendor · ') + L.length + ' open PO' + (L.length === 1 ? '' : 's') + (o.total > L.length ? ' (of ' + o.total + ')' : '') + '</small></div>';
   if (!L.length) return '<div class="rp">' + h + '<div class="rp-lbl">No open POs (Open = TRUE in POVALUE2).</div></div>';
-  h += tiles(T.v, T.d, T.v - T.d, ip) + bar(T.v, T.d, ip) + legend;
+  h += tiles(T.v, T.d, T.v - T.d, ip, true) + bar(T.v, T.d, ip) + legend;
   if (!inv) h += busy('Reading invoices ' + (o.done || 0) + ' of ' + L.length + '…');
-  else h += '<div class="rp-lbl">In process · where it is waiting</div><div class="rp-3">' +
-    [['srv', 'For SRV / site'], ['appr', 'Approvals'], ['acc', 'Accounts']].map(([g, l]) => '<div class="rp-tile"><small>' + l + '</small><b>' + G[g][0] + ' · ' + short(G[g][1]) + '</b></div>').join('') + '</div>';
+  else h += '<div class="rp-lbl">In process · where it is waiting · tap to filter</div><div class="rp-3">' +
+    [['srv', 'For SRV / site'], ['appr', 'Approvals'], ['acc', 'Accounts']].map(([g, l]) => '<button type="button" class="rp-tile tb' + (S.flt === g ? ' on' : '') + '" data-rp-flt="' + g + '" aria-pressed="' + (S.flt === g) + '"><small>' + l + '</small><b>' + G[g][0] + ' · ' + short(G[g][1]) + '</b></button>').join('') + '</div>';
+  const needInv = ['ip', 'srv', 'appr', 'acc'].includes(S.flt);
+  if (needInv && !inv) return '<div class="rp">' + h + '</div>';
+  const rows = poFilter(L, per);
+  h += fltBar(rows.length, L.length);
   if (o.mode === 'site') {
-    const rows = L.slice().sort((a, b) => (b.value - b.del) - (a.value - a.del)).slice(0, 25);
-    h += '<div class="rp-lbl">Biggest balances · tap for the PO</div><div class="rp-card">' + rows.map((x) => poRow(x, per[x.po])).join('') + '</div>';
+    const show = rows.slice(0, S.more ? 400 : 30);
+    h += '<div class="rp-lbl">' + (S.flt ? '' : 'Biggest balances first · ') + 'Tap a PO to see its invoices</div><div class="rp-pos">' + (show.map((x) => poRow(x, per[x.po])).join('') || '<div class="rp-lbl pad">Nothing here.</div>') + '</div>' +
+      (rows.length > show.length ? '<button type="button" class="rp-more" data-rp-more>Show all ' + rows.length + ' POs</button>' : '');
   } else {
-    const S2 = {}; L.forEach((x) => { const s = S2[x.site] = S2[x.site] || { v: 0, d: 0, ip: 0, n: 0, pos: [] }; s.v += x.value; s.d += x.del; s.n++; s.pos.push(x); if (per[x.po]) s.ip += per[x.po].amt; });
-    h += '<div class="rp-lbl">By site · tap for its POs</div><div class="rp-card">' + Object.keys(S2).sort((a, b) => (S2[b].v - S2[b].d) - (S2[a].v - S2[a].d)).map((k) => {
-      const s = S2[k]; const open = S.sp === k;
-      return '<button type="button" class="rp-row col" data-rp-sp="' + esc(k) + '"><span class="l"><b>Site ' + esc(k) + ' · ' + s.n + ' PO' + (s.n === 1 ? '' : 's') + '</b><b class="o">' + whole(s.v - s.d) + '</b></span>' + bar(s.v, s.d, inv ? s.ip : 0) +
-        '<small>' + (inv ? 'In process ' + whole(s.ip) + ' · ' : '') + 'balance ' + whole(s.v - s.d) + '</small></button>' + (open ? s.pos.sort((a, b) => (b.value - b.del) - (a.value - a.del)).map((x) => poRow(x, per[x.po], true)).join('') : '');
+    const S2 = {}; rows.forEach((x) => { const s = S2[x.site] = S2[x.site] || { v: 0, d: 0, ip: 0, n: 0, pos: [] }; s.v += x.value; s.d += x.del; s.n++; s.pos.push(x); if (per[x.po]) s.ip += per[x.po].amt; });
+    h += '<div class="rp-lbl">By site · tap a site for its POs</div><div class="rp-pos">' + Object.keys(S2).sort((a, b) => (S2[b].v - S2[b].d) - (S2[a].v - S2[a].d)).map((k) => {
+      const s = S2[k], open = S.sp === k;
+      return '<button type="button" class="rp-site' + (open ? ' open' : '') + '" data-rp-sp="' + esc(k) + '"><span class="l"><b>Site ' + esc(k) + '</b><small>' + s.n + ' PO' + (s.n === 1 ? '' : 's') + (inv ? ' · in process ' + whole(s.ip) : '') + '</small></span><span class="amt"><b>' + whole(s.v - s.d) + '</b><small>balance</small></span><span class="chev" aria-hidden="true">' + (open ? '▾' : '▸') + '</span></button>' +
+        (open ? '<div class="rp-sub">' + s.pos.map((x) => poRow(x, per[x.po])).join('') + '</div>' : '');
     }).join('') + '</div>';
   }
   return '<div class="rp">' + h + '</div>';
 }
-function poRow(x, s, sub) {
-  const bal = x.value - x.del;
-  return '<button type="button" class="rp-row col' + (sub ? ' sub' : '') + '" data-rp-po="' + esc(x.po) + '"><span class="l"><b>PO ' + esc(x.po) + ' · ' + esc(String(x.vendor || '').slice(0, 26)) + '</b><b class="o">' + whole(bal) + '</b></span>' + bar(x.value, x.del, s ? s.amt : 0) +
-    '<small>' + whole(bal) + ' balance · ' + (s ? (s.n ? s.n + ' invoice' + (s.n === 1 ? '' : 's') + ' in process' : 'nothing in process') : '…') + '</small></button>';
+/* one PO in a list: teal PO badge + vendor, balance on the right (or the filtered amount) */
+function poRow(x, s) {
+  const bal = x.value - x.del, f = S.flt;
+  let big = whole(bal), lab = 'balance';
+  if (f === 'value') { big = whole(x.value); lab = 'PO value'; }
+  else if (f === 'del') { big = whole(x.del); lab = 'delivered'; }
+  else if (f === 'ip' && s) { big = whole(s.amt); lab = 'in process'; }
+  else if ((f === 'srv' || f === 'appr' || f === 'acc') && s) { big = whole(s[f][1]); lab = f === 'srv' ? 'for SRV' : f === 'appr' ? 'at approvals' : 'at Accounts'; }
+  const info = s ? (s.n ? s.n + ' invoice' + (s.n === 1 ? '' : 's') + ' in process' : 'nothing in process') : '…';
+  return '<button type="button" class="rp-po" data-rp-po="' + esc(x.po) + '"><span class="pi">' + PO_IC + '<small>PO</small></span><span class="m"><b>' + esc(x.po) + '</b><small class="v">' + esc(x.vendor || '') + '</small>' + bar(x.value, x.del, s ? s.amt : 0) +
+    '<small>' + (x.site && S.out && S.out.mode !== 'site' ? 'Site ' + esc(x.site) + ' · ' : '') + esc(info) + '</small></span><span class="amt"><b class="' + (lab === 'balance' ? 'c-bal' : lab === 'delivered' ? 'c-del' : lab === 'PO value' ? '' : 'c-ip') + '">' + big + '</b><small>' + lab + '</small></span></button>';
 }
 function vStatusPo(o) {
   const x = o.po, invs = o.invs.slice();
   const s = sumInvoices(invs);
   invs.sort((a, b) => String(a.invEntryID || '').localeCompare(String(b.invEntryID || ''), undefined, { numeric: true }) || num(a.timestamp || a.dateAdded) - num(b.timestamp || b.dateAdded));
   invs.forEach((i, n) => { i._seq = n + 1; });
-  const newest = invs.slice().reverse();
+  let newest = invs.slice().reverse();
   const openTxt = x.open === 1 ? 'Open' : x.open === 0 ? 'Closed' : '';
-  let h = backBtn('PO status') + '<div class="rp-h"><h2>PO ' + esc(x.po) + (x.vendor ? ' · ' + esc(String(x.vendor).slice(0, 22)) : '') + '</h2><small>' + [x.site ? 'Site ' + esc(x.site) : '', esc(niceDate(x.date)), openTxt].filter(Boolean).join(' · ') + '</small></div>';
-  h += tiles(x.value, x.del, x.value - x.del, s.amt) + bar(x.value, x.del, s.amt);
-  if (o.noInv) h += '<div class="rp-lbl">Invoice records could not be read on this phone.</div>';
-  else if (!invs.length) h += '<div class="rp-lbl">No invoices on this PO yet.</div>';
-  else {
-    h += '<div class="rp-lbl">Invoices on this PO · newest on top</div><div class="rp-card">' + newest.map((i) => {
-      const st = i.status || '—', g = stage(st), paid = low(st) === 'paid', col = paid ? 'paid' : g ? 'ip' : 'other';
-      return '<div class="rp-row"><span class="seq">#' + i._seq + '</span><span class="m"><b>' + esc(i.invNumber || i.invEntryID || '—') + '</b><small>QAR ' + money(invVal(i)) + (i.invEntryID && i.invNumber ? ' · ' + esc(i.invEntryID) : '') + (i.invoiceDate ? ' · ' + esc(niceDate(i.invoiceDate)) : '') + '</small></span><span class="tag ' + col + '">' + esc(st) + '</span></div>';
-    }).join('') + '</div>';
-    const cur = newest.find((i) => stage(i.status));
-    if (cur) {
-      const g = stage(cur.status), order = ['srv', 'appr', 'acc'], at = order.indexOf(g);
+  let h = backBtn('PO status') + '<div class="rp-pohead"><span class="pi big">' + PO_IC + '<small>PO</small></span><div><h2>PO ' + esc(x.po) + '</h2><small>' + esc(x.vendor || '') + '</small><small>' + [x.site ? 'Site ' + esc(x.site) : '', esc(niceDate(x.date)), openTxt].filter(Boolean).join(' · ') + '</small></div></div>';
+  h += tiles(x.value, x.del, x.value - x.del, s.amt, false) + bar(x.value, x.del, s.amt) + legend;
+  if (o.noInv) return '<div class="rp">' + h + '<div class="rp-lbl">Invoice records could not be read on this phone.</div></div>';
+  if (!invs.length) return '<div class="rp">' + h + '<div class="rp-lbl">No invoices on this PO yet.</div></div>';
+  const unpaid = newest.filter((i) => stage(i.status)).length;
+  h += '<div class="rp-invh"><b>Invoices on this PO</b><small>' + invs.length + ' in all · ' + unpaid + ' not paid · newest on top</small></div>' +
+    '<div class="rp-seg two"><button type="button" data-rp-ionly="0" aria-pressed="' + !S.ionly + '">All ' + invs.length + '</button><button type="button" data-rp-ionly="1" aria-pressed="' + !!S.ionly + '">Not paid ' + unpaid + '</button></div>';
+  if (S.ionly) newest = newest.filter((i) => stage(i.status));
+  const cur = newest.find((i) => stage(i.status));
+  h += '<div class="rp-tl">' + (newest.map((i) => {
+    const st = i.status || '—', g = stage(st), paid = low(st) === 'paid', col = paid ? 'paid' : g ? 'ip' : 'other';
+    const now = cur && i === cur;
+    let steps = '';
+    if (now) {
+      const order = ['srv', 'appr', 'acc'], at = order.indexOf(g);
       const step = (t, sub, state) => '<div class="rp-step ' + state + '"><i></i><div><b>' + t + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div></div>';
-      h += '<div class="rp-lbl">#' + cur._seq + ' · ' + esc(cur.invNumber || cur.invEntryID || '') + ' · where it is now</div><div class="rp-card pad">' +
-        step('SRV / site', at === 0 ? esc(cur.status) + (cur.attention ? ' · with ' + esc(cur.attention) : '') : '', at > 0 ? 'd' : 'n') +
-        step('Approvals', at === 1 ? esc(cur.status) + (cur.attention ? ' · with ' + esc(cur.attention) : '') : '', at > 1 ? 'd' : at === 1 ? 'n' : 'o') +
-        step('Accounts, then Paid', at === 2 ? esc(cur.status) : '', at === 2 ? 'n' : 'o') + '</div>';
+      const who = esc(st) + (i.attention ? ' · with ' + esc(i.attention) : '');
+      steps = '<div class="rp-steps">' + step('SRV / site', at === 0 ? who : '', at > 0 ? 'd' : 'n') + step('Approvals', at === 1 ? who : '', at > 1 ? 'd' : at === 1 ? 'n' : 'o') + step('Accounts, then Paid', at === 2 ? who : '', at === 2 ? 'n' : 'o') + '</div>';
     }
-  }
+    return '<div class="rp-inv ' + col + (now ? ' now' : '') + '"><span class="dot" aria-hidden="true"></span><div class="c"><div class="top"><span class="seq">#' + i._seq + '</span><span class="m"><b>' + esc(i.invNumber || i.invEntryID || '—') + '</b><small>' + [i.invEntryID && i.invNumber ? esc(i.invEntryID) : '', i.invoiceDate ? esc(niceDate(i.invoiceDate)) : ''].filter(Boolean).join(' · ') + '</small></span><span class="tag ' + col + '">' + esc(st) + '</span></div><div class="val">QAR ' + money(invVal(i)) + '</div>' + steps + '</div></div>';
+  }).join('') || '<div class="rp-lbl">All invoices on this PO are paid.</div>') + '</div>';
   return '<div class="rp">' + h + '</div>';
+}
+/* p702: Committed cost / Committed POs on the phone = own cards (the PC tables read badly on a phone) */
+function phoneCC(html) {
+  const doc = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html');
+  const box = doc.body.firstChild, out = [];
+  const txt = (el) => (el ? el.textContent.replace(/\s+/g, ' ').replace('›', '').trim() : '');
+  const first = box.querySelector('.cc-head');
+  if (first) out.push('<div class="rq-head"><h2>' + esc(txt(first.querySelector('h2'))) + '</h2><small>' + esc(txt(first.querySelector('.cc-sub'))) + '</small></div>');
+  let sec = 0;
+  const walk = (node) => {
+    Array.from(node.children).forEach((el) => {
+      if (el.classList.contains('cc-head') || el.tagName === 'IMG') return;
+      if (el.classList.contains('cc-page') || el.tagName === 'SECTION') { walk(el); return; }
+      if (el.classList.contains('cb-part')) { out.push('<h3 class="rq-part">' + esc(txt(el)) + '</h3>'); return; }
+      if (el.classList.contains('cb-h')) {
+        const name = txt(el.querySelector('b')), meta = txt(el.querySelector('.cb-meta')), hc = el.querySelector('.cb-hc');
+        const amtRaw = hc && hc.querySelector('b') ? txt(hc.querySelector('b')) : '', amt = amtRaw ? whole(amtRaw) : '', lab = hc ? txt(hc).replace(amtRaw, '').trim() : '';
+        const nextTable = el.nextElementSibling && el.nextElementSibling.tagName === 'TABLE';
+        const fold = el.parentNode.tagName === 'SECTION' && !el.classList.contains('cb-h2') && nextTable;
+        sec++;
+        out.push(fold ? '<details class="rq-fold"><summary><span class="l"><b>' + esc(name) + '</b><small>' + esc(meta) + '</small></span><span class="amt"><b class="c-bal">' + esc(amt) + '</b><small>' + esc(lab.toLowerCase()) + '</small></span></summary>'
+          : '<div class="rq-grp"><span class="l"><b>' + esc(name) + '</b><small>' + esc([meta, el.classList.contains('cb-h2') ? txt(hc) : ''].filter(Boolean).join(' · ')) + '</small></span>' + (amt ? '<span class="amt"><b class="c-bal">' + esc(amt) + '</b><small>' + esc(lab.toLowerCase()) + '</small></span>' : '') + '</div>');
+        if (fold) { out.push(tableCards(el.nextElementSibling) + '</details>'); el.nextElementSibling.setAttribute('data-done', '1'); }
+        return;
+      }
+      if (el.tagName === 'TABLE') { if (!el.hasAttribute('data-done')) out.push(tableCards(el)); return; }
+      if (el.classList.contains('cc-note')) { out.push('<p class="rq-note">' + esc(txt(el)) + '</p>'); return; }
+      if (el.children.length) walk(el); else if (txt(el)) out.push('<p class="rq-note">' + esc(txt(el)) + '</p>');
+    });
+  };
+  walk(box);
+  return '<div class="rq">' + out.join('') + '</div>';
+}
+function tableCards(t) {
+  const txt = (el) => (el ? el.textContent.replace(/\s+/g, ' ').replace('›', '').trim() : '');
+  const H = Array.from(t.querySelectorAll('thead th')).map((th) => txt(th).toLowerCase());
+  const col = (re) => H.findIndex((h) => re.test(h));
+  const cAmt = col(/^po amount|^amount/), cDel = col(/^delivered/), cBal = col(/balance|committed/), cPct = col(/%/), cPo = H.indexOf('po'), cSup = col(/supplier/), cDate = col(/date/), cEp = col(/epicor/), cNote = col(/note/);
+  return '<div class="rq-list">' + Array.from(t.querySelectorAll('tbody tr')).map((tr) => {
+    const td = Array.from(tr.cells);
+    if (td.length === 1 || (td[0] && td[0].colSpan > 2)) return '<div class="rq-sec">' + esc(txt(td[0])) + '</div>';
+    const v = (i) => (i >= 0 && td[i] ? txt(td[i]) : '');
+    const amt = num(v(cAmt)), del = num(v(cDel));
+    const pct = amt > 0 ? Math.max(0, Math.min(100, Math.round(del / amt * 100))) : 0;
+    const tot = /grand|tot|sub/.test(tr.className);
+    const run = tr.getAttribute('data-run');
+    let title, sub = '';
+    if (cPo >= 0) { title = '<span class="pi sm">' + PO_IC + '</span>PO ' + esc(v(cPo)); sub = [v(cSup), niceDate(v(cDate)), v(cEp), v(cNote)].filter(Boolean).map(esc).join(' · '); }
+    else title = esc(v(0));
+    const tag = run ? 'button type="button" data-run="' + esc(run) + '"' : 'div';
+    return '<' + tag + ' class="rq-card' + (tot ? ' tot' : '') + (run ? ' go' : '') + (cPo >= 0 ? ' po' : '') + '"><span class="l"><b>' + title + (run ? ' <span class="go">›</span>' : '') + '</b>' + (sub ? '<small>' + sub + '</small>' : '') +
+      '<span class="rq-bar"><i style="width:' + pct + '%"></i></span><small>PO ' + esc(short(amt)) + ' · delivered ' + esc(short(del)) + ' · ' + pct + '%</small></span><span class="amt"><b class="c-bal">' + esc(whole(v(cBal))) + '</b><small>' + (cPo >= 0 ? 'balance' : 'committed') + '</small></span></' + (run ? 'button' : 'div') + '>';
+  }).join('') + '</div>';
 }
 function vOut() {
   const o = S.out, r = REPS.find((x) => x.id === S.rep);
   let h = backBtn(S.back.length ? 'Back' : r.name);
   if (o.error) return '<div class="rp">' + h + '<div class="rp-err">' + esc(o.error) + '</div></div>';
+  if (S.rep === 'committed' || S.rep === 'balance') { if (!o.phone) { try { o.phone = phoneCC(o.html); } catch (e) { o.phone = null; } } if (o.phone) return '<div class="rp">' + h + o.phone + '</div>'; }
   return '<div class="rp">' + h + '<div class="rp-out">' + o.html + '</div></div>';
 }
 function view() {
@@ -409,6 +503,7 @@ async function go(fn, label) {
 }
 function scrollTop() { const b = document.querySelector('#iba-phx [data-body]'); if (b) b.scrollTop = 0; }
 function openStatus(mode, key) {
+  if (mode === 'po') S.ionly = false; else { S.flt = null; S.more = false; S.sp = null; }
   return go(async () => {
     const out = await statusRun(mode, key);
     if (out.error) return out;
@@ -438,6 +533,9 @@ function click(b) {
   if (d.rpVendor) { openStatus('vendor', d.rpVendor); return true; }
   if (d.rpPo) { if (S.out && S.out.mode !== 'po') S.back.push({ rep: 'status', out: S.out, args: {} }); openStatus('po', d.rpPo); return true; }
   if (d.rpSp) { S.sp = S.sp === d.rpSp ? null : d.rpSp; paint(); return true; }
+  if (d.rpFlt) { S.flt = S.flt === d.rpFlt ? null : d.rpFlt; S.more = false; paint(); return true; }
+  if (d.rpMore !== undefined) { S.more = true; paint(); return true; }
+  if (d.rpIonly) { S.ionly = d.rpIonly === '1'; paint(); return true; }
   if (d.rpVeh) { runReport('vehicle', { veh: d.rpVeh }); return true; }
   if (d.rpArg) {
     S.args = Object.assign({}, S.args, { [d.rpArg]: d.rpVal });
@@ -450,7 +548,7 @@ function click(b) {
 }
 /* a click inside a PC report (data-run, e.g. Committed cost activity row -> its POs) */
 function clickOut(e) {
-  const t = e.target.closest && e.target.closest('#iba-phx .rp-out [data-run]'); if (!t) return false;
+  const t = e.target.closest && e.target.closest('#iba-phx .rp [data-run]'); if (!t) return false;
   try { const r = JSON.parse(t.getAttribute('data-run')); if (r && r.id && RDEF[r.id]) { const rr = REPS.find((x) => x.id === r.id); if (rr && !usable(rr)) return true; runReport(r.id, r.args || {}, true); } } catch (_) {}
   return true;
 }
@@ -484,6 +582,7 @@ document.addEventListener('click', (e) => { if (clickOut(e)) { e.preventDefault(
 /* ---------- look ---------- */
 const CSS = `
 #iba-phx .rp{display:flex;flex-direction:column;gap:12px;padding-bottom:10px}
+#iba-phx .rp,#iba-phx .rp *,#iba-phx .rp *::before,#iba-phx .rp *::after{box-sizing:border-box}
 #iba-phx .rp-h h2,#iba-phx .rp-t h2{font:700 24px/1.2 "Space Grotesk",Inter,sans-serif}
 #iba-phx .rp-h small,#iba-phx .rp-t small{display:block;font-size:13px;opacity:.75}
 #iba-phx .rp-list{display:flex;flex-direction:column;gap:10px}
@@ -536,6 +635,77 @@ const CSS = `
 #iba-phx .rp-spin{width:18px;height:18px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:rpSpin .8s linear infinite}
 @keyframes rpSpin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){#iba-phx .rp-spin{animation:none}}
 #iba-phx .rp-err{background:rgba(201,71,60,.14);border:1px solid rgba(201,71,60,.5);border-radius:12px;padding:10px 12px;font-size:14px}
+/* p702: tiles as filter buttons, PO rows vs invoice timeline, phone Committed cost cards */
+#iba-phx .rp-tile.tb{display:block!important;width:100%;text-align:left;cursor:pointer;position:relative}
+#iba-phx .rp-tile.tb::after{content:'⌄';position:absolute;right:9px;top:6px;font-size:12px;opacity:.45}
+#iba-phx .rp-tile.tb.on{border:2px solid #5CD3E3;background:#22394A}
+#iba-phx .rp-tile.tb.on::after{content:'✓';opacity:1;color:#5CD3E3}
+#iba-phx .rp-fl{display:flex;align-items:center;gap:10px;justify-content:space-between;background:rgba(92,211,227,.12);border:1px solid rgba(92,211,227,.45);border-radius:12px;padding:8px 10px;font-size:12.5px}
+#iba-phx .rp-fl button{flex:none;font-weight:700;color:#5CD3E3;min-height:36px;padding:0 6px!important}
+#iba-phx .rp-pos{display:flex;flex-direction:column;gap:8px}
+#iba-phx .rp-po,#iba-phx .rp-site{display:flex!important;align-items:center;gap:12px;width:100%!important;padding:12px!important;background:#33536A;border:1px solid rgba(255,255,255,.12);border-left:4px solid #1FA3B5;border-radius:14px;text-align:left}
+#iba-phx .rp-site{border-left-color:#8FA6B7}#iba-phx .rp-site.open{border-color:#5CD3E3}
+#iba-phx .rp-sub{display:flex;flex-direction:column;gap:6px;padding-left:12px}
+#iba-phx .rp-po .m,#iba-phx .rp-site .l{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+#iba-phx .rp-po .m b{font-size:16px}#iba-phx .rp-po small,#iba-phx .rp-site small{font-size:12px;opacity:.75}
+#iba-phx .rp-po .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.9!important}
+#iba-phx .rp-po .amt,#iba-phx .rp-site .amt,#iba-phx .rq .amt{flex:none;text-align:right;display:flex;flex-direction:column}
+#iba-phx .rp-po .amt b,#iba-phx .rp-site .amt b,#iba-phx .rq .amt b{font-size:15px}
+#iba-phx .rp-po .amt small,#iba-phx .rp-site .amt small,#iba-phx .rq .amt small{font-size:11px;opacity:.7}
+#iba-phx .c-bal{color:#F5C46B}
+#iba-phx .pi{flex:none;width:40px;height:44px;border-radius:10px;background:rgba(31,163,181,.18);color:#5CD3E3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+#iba-phx .pi small{font-size:9.5px!important;font-weight:800;opacity:1!important;letter-spacing:.5px}
+#iba-phx .pi.big{width:52px;height:58px;border-radius:14px}
+#iba-phx .pi.sm{display:inline-flex;width:22px;height:22px;border-radius:6px;vertical-align:-5px;margin-right:6px}#iba-phx .pi.sm svg{width:14px;height:14px}
+#iba-phx .rp-site .chev{opacity:.7;font-size:14px}
+#iba-phx .rp-more{align-self:center;min-height:44px;padding:0 18px!important;border-radius:999px;border:1px solid rgba(255,255,255,.25)!important;font-weight:600}
+#iba-phx .rp-pohead{display:flex;gap:12px;align-items:center;padding:12px;border-radius:16px;background:#22394A;border:1px solid rgba(92,211,227,.35)}
+#iba-phx .rp-pohead h2{font:700 22px/1.2 "Space Grotesk",Inter,sans-serif}#iba-phx .rp-pohead small{display:block;font-size:13px;opacity:.8}
+#iba-phx .rp-invh{display:flex;flex-direction:column;margin-top:6px;padding-top:12px;border-top:2px dashed rgba(255,255,255,.18)}
+#iba-phx .rp-invh b{font-size:17px}#iba-phx .rp-invh small{font-size:12.5px;opacity:.75}
+#iba-phx .rp-seg.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+#iba-phx .rp-tl{position:relative;display:flex;flex-direction:column;gap:10px;padding-left:22px}
+#iba-phx .rp-tl::before{content:'';position:absolute;left:7px;top:8px;bottom:8px;width:2px;background:rgba(255,255,255,.18)}
+#iba-phx .rp-inv{position:relative}
+#iba-phx .rp-inv .dot{position:absolute;left:-21px;top:14px;width:14px;height:14px;border-radius:50%;background:#1B2E3C;border:3px solid #8FA6B7}
+#iba-phx .rp-inv.paid .dot{border-color:#6EE7A0;background:#6EE7A0}#iba-phx .rp-inv.ip .dot{border-color:#F5A524}
+#iba-phx .rp-inv .c{background:#2A4456;border:1px dashed rgba(255,255,255,.2);border-radius:12px;padding:10px 12px}
+#iba-phx .rp-inv.now .c{border:2px solid #F5A524;border-style:solid}
+#iba-phx .rp-inv .top{display:flex;align-items:center;gap:10px}
+#iba-phx .rp-inv .seq{flex:none;min-width:36px;height:30px;padding:0 6px;border-radius:8px;background:#F5A524;color:#1e1405;display:grid;place-items:center;font-weight:800;font-size:13px}
+#iba-phx .rp-inv.paid .seq{background:rgba(110,231,160,.2);color:#6EE7A0}
+#iba-phx .rp-inv .m{flex:1;min-width:0}#iba-phx .rp-inv .m b{display:block;font-size:15px}#iba-phx .rp-inv .m small{display:block;font-size:12px;opacity:.75}
+#iba-phx .rp-inv .tag{font-size:11.5px;font-weight:700;border:1px solid;border-radius:999px;padding:2px 9px;white-space:nowrap}
+#iba-phx .rp-inv .tag.paid{color:#6EE7A0}#iba-phx .rp-inv .tag.ip{color:#F5A524}#iba-phx .rp-inv .tag.other{color:#B7C6D1}
+#iba-phx .rp-inv .val{font-weight:700;font-size:15px;margin:6px 0 0 46px}
+#iba-phx .rp-steps{display:flex;flex-direction:column;gap:6px;margin:10px 0 0 46px}
+#iba-phx .rq{display:flex;flex-direction:column;gap:8px}
+#iba-phx .rq-head h2{font:700 21px/1.2 "Space Grotesk",Inter,sans-serif}#iba-phx .rq-head small{display:block;font-size:12px;opacity:.7;margin-top:3px}
+#iba-phx .rq-part{font-size:15px;margin:12px 0 0}
+#iba-phx .rq-grp,#iba-phx .rq-fold summary{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:6px}
+#iba-phx .rq-grp .l b,#iba-phx .rq-fold summary b{font-size:15px}#iba-phx .rq-grp small,#iba-phx .rq-fold summary small{display:block;font-size:12px;opacity:.72}
+#iba-phx .rq-fold{background:#2A4456;border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:0 12px}
+#iba-phx .rq-fold summary{list-style:none;cursor:pointer;min-height:56px;margin:0}
+#iba-phx .rq-fold summary::-webkit-details-marker{display:none}
+#iba-phx .rq-fold summary .l::before{content:'▸ ';color:#5CD3E3}#iba-phx .rq-fold[open] summary .l::before{content:'▾ '}
+#iba-phx .rq-fold .rq-list{padding-bottom:12px}
+#iba-phx .rq-list{display:flex;flex-direction:column;gap:6px}
+#iba-phx .rq-sec{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;opacity:.75;margin-top:6px}
+#iba-phx .rq-card{display:flex!important;gap:12px;align-items:center;width:100%!important;padding:12px!important;background:#33536A;border:1px solid rgba(255,255,255,.12);border-radius:14px;text-align:left}
+#iba-phx .rq-card .l{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+#iba-phx .rq-card .l b{font-size:15px}#iba-phx .rq-card .l small{font-size:12px;opacity:.75}
+#iba-phx .rq-card .go{color:#5CD3E3}
+#iba-phx .rq-card.go{border-left:4px solid #5CD3E3}
+#iba-phx .rq-card.tot{background:#22394A;border:2px solid #5CD3E3}
+#iba-phx .rq-bar{display:block;height:6px;border-radius:3px;background:#D5DFE6;overflow:hidden}#iba-phx .rq-bar i{display:block;height:6px;background:#1FA3B5}
+#iba-phx .rq-note{font-size:11.5px;opacity:.6;line-height:1.4}
+#iba-phx.light .rp-po,#iba-phx.light .rp-site,#iba-phx.light .rq-card,#iba-phx.light .rp-inv .c{background:#FFFFFF;border-color:rgba(15,34,48,.12);box-shadow:0 2px 10px rgba(15,34,48,.06)}
+#iba-phx.light .rp-po{border-left-color:#1FA3B5}#iba-phx.light .rq-card.go{border-left-color:#1FA3B5}
+#iba-phx.light .rp-tile.tb.on,#iba-phx.light .rq-card.tot,#iba-phx.light .rp-pohead{background:#E6F5F7;border-color:#1FA3B5}
+#iba-phx.light .rq-fold{background:#EEF3F6;border-color:rgba(15,34,48,.1)}
+#iba-phx.light .c-bal{color:#A65E00}#iba-phx.light .pi{color:#13788A}#iba-phx.light .rp-fl button{color:#13788A}
+#iba-phx.light .rp-inv .dot{background:#F4F8FA}#iba-phx.light .rp-tl::before{background:rgba(15,34,48,.15)}
+#iba-phx.light .rp-inv .tag.paid{color:#1F7A44}#iba-phx.light .rp-inv .tag.ip{color:#A65E00}#iba-phx.light .rp-inv.paid .seq{color:#1F7A44}
 /* the PC report inside the phone: tables become cards */
 #iba-phx .rp-out{font-size:14px}
 #iba-phx .rp-out .cc-head img{display:none}#iba-phx .rp-out h2{font:700 20px/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 4px}
