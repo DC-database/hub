@@ -1,3 +1,8 @@
+18.0.0 patch 708 - 23-Dec-2026
+1. Phone Reports, PO status (martin): Paid / With Accounts invoice with only one PDF (invoice or SRV) opens it straight away; the Invoice PDF / SRV PDF pop-up only when both exist.
+IRIS note: Phone Reports tab
+Files: index.html, js/iba-phone-reports.js, js/iba-iris-brain.js
+
 18.0.0 patch 707 - 23-Dec-2026
 1. Phone Reports, PO status (martin): Paid / With Accounts invoice tap opens a bottom pop-up: Invoice PDF / SRV PDF / Close.
 IRIS note: Phone Reports tab

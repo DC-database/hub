@@ -16,7 +16,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneReports) return;
-const VERSION = '18.0.0-p707';
+const VERSION = '18.0.0-p708';
 const RAW = 'https://raw.githubusercontent.com/DC-database/hub/main/reports/pack/';
 const REP = '../reports/';
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -437,7 +437,7 @@ function pdfUrl(kind, inv) {
 }
 function openPdf(kind, inv) {
   const u = pdfUrl(kind, inv);
-  if (!u) { S.pick = inv.key; S.pop = /^paid$|with accounts/i.test(String(inv.status || '').trim()); S.pickMsg = 'No ' + (kind === 'SRV' ? 'SRV' : 'invoice') + ' PDF for this invoice yet.'; paint(); return; }
+  if (!u) { S.pick = inv.key; S.pickMsg = 'No ' + (kind === 'SRV' ? 'SRV' : 'invoice') + ' PDF for this invoice yet.'; paint(); return; }
   try { window.open(u, '_blank', 'noopener'); } catch (_) { location.href = u; }
 }
 function invByKey(k) { return S.out && S.out.invs ? S.out.invs.find((x) => String(x.key) === String(k)) : null; }
@@ -552,7 +552,11 @@ function click(b) {
   if (d.rpMore !== undefined) { S.more = true; paint(); return true; }
   if (d.rpInv) {
     const inv = invByKey(d.rpInv); if (!inv) return true;
-    if (/^paid$|with accounts/i.test(String(inv.status || '').trim())) { S.pickMsg = ''; S.pick = inv.key; S.pop = true; paint(); return true; }
+    if (/^paid$|with accounts/i.test(String(inv.status || '').trim())) {
+      const hi = !!pdfUrl('INV', inv), hs = !!pdfUrl('SRV', inv); // p708 (martin): only one PDF = open it straight away
+      if (hi && hs) { S.pickMsg = ''; S.pick = inv.key; S.pop = true; paint(); return true; }
+      S.pick = null; S.pop = false; S.pickMsg = ''; openPdf(hs ? 'SRV' : 'INV', inv); return true;
+    }
     S.pick = null; S.pop = false; S.pickMsg = ''; openPdf('INV', inv); return true;
   }
   if (d.rpDoc) { const inv = invByKey(d.rpIk); if (inv) { S.pickMsg = ''; if (pdfUrl(d.rpDoc, inv)) { S.pop = false; S.pick = null; paint(); } openPdf(d.rpDoc, inv); } return true; }
