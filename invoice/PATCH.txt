@@ -1,3 +1,8 @@
+18.0.0 patch 692 - 23-Dec-2026
+1. Reports bot, Vehicle costs (Irwin): non-203 lines count only when most PO lines are 203xx and every PO line names the vehicle.
+IRIS note: Reports bot
+Files: index.html, js/iba-iris-brain.js, ../reports/index.html, ../reports/report-vehicle.js
+
 18.0.0 patch 691 - 23-Dec-2026
 1. Reports bot, Vehicle costs (Irwin): non-203 lines naming the vehicle count when the same PO has a 203xx line for that vehicle. Excel: Part # column.
 IRIS note: Reports bot

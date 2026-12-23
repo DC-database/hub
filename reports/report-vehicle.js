@@ -152,11 +152,13 @@
       const PVD = {};
       if (pv) pv.rows.forEach((r) => { PVD[pv.get(r, "PO")] = pv.get(r, "Order Date"); });
 
-      let multi = 0; const hits = [], ok = new Set();
+      let multi = 0; const hits = [];
+      const POS = {}, PK = {};                                   // p692: per PO: lines, 203xx lines; lines naming each vehicle
       ec.rows.forEach((r) => {
+        const po0 = ec.get(r, "PO #"), part = String(ec.get(r, "Part #") || "").trim(), is203 = /^203/.test(part);
+        const st = POS[po0] = POS[po0] || { n: 0, n203: 0 }; st.n++; if (is203) st.n203++;
         const t = ec.get(r, "Comment Text");                    // Irwin: only Comment Text names the vehicle
         if (!t) return;
-        const part = String(ec.get(r, "Part #") || "").trim(), is203 = /^203/.test(part);
         const keys = [];
         for (const m of t.matchAll(FRE)) if (byFleet[m[1]]) keys.push(byFleet[m[1]]);
         for (const m of t.matchAll(NRE)) if (byPlate[m[1]]) keys.push(byPlate[m[1]]);
@@ -169,14 +171,15 @@
         const uniq = [...new Set(keys)]; if (!uniq.length) return;
         /* p684: a line naming several vehicles is shared equally between them (each gets amount / N) */
         const ks = uniq.some((u) => V[u] && V[u].known) ? uniq.filter((u) => V[u] && V[u].known) : uniq;
-        const po0 = ec.get(r, "PO #");
-        if (is203) ks.forEach((k) => ok.add(po0 + "|" + k));
+        ks.forEach((k) => { PK[po0 + "|" + k] = (PK[po0 + "|" + k] || 0) + 1; });
         hits.push({ r, t, ks, part, is203, po: po0 });
       });
-      /* p689 (Irwin): only Part # 203xx (vehicle items) count. p690 exemption: a line with another Part # also counts
-         when the SAME PO has a 203xx line naming the same vehicle. */
+      /* p689 (Irwin): only Part # 203xx (vehicle items) count. p692 exemption (Irwin): a line with another Part # also counts
+         only when most lines of its PO are 203xx AND every line of that PO names the same vehicle (plate or fleet no.).
+         So a 1-line insurance PO (20102) never counts. */
+      const okPo = (po, k) => { const st = POS[po]; return !!st && st.n203 * 2 > st.n && PK[po + "|" + k] === st.n; };
       hits.forEach(({ r, t, ks: ks0, part, is203, po }) => {
-        const ks = is203 ? ks0 : ks0.filter((k) => ok.has(po + "|" + k));
+        const ks = is203 ? ks0 : ks0.filter((k) => okPo(po, k));
         if (!ks.length) return;
         if (ks.length > 1) multi++;
         const dt = toDate(PVD[po], x) || toDate(ec.get(r, "Order Date"), x);
@@ -222,7 +225,7 @@
         v.lines.forEach((l) => { if (!P[l.po]) { P[l.po] = { po: l.po, dt: l.dt, site: l.site, sup: l.sup, lines: [], amt: 0 }; order.push(l.po); } P[l.po].lines.push(l); P[l.po].amt += l.amt; });
         const poRow = (p, old) => {
           /* p676 (Irwin: nested table "ugly"): lines are plain sub-rows of the same table, amount under PO total */
-          const ls = p.lines.map((l) => "<tr class=\"vh-ln\"><td></td><td>Line " + x.esc(l.line) + "</td><td colspan=\"4\">" + x.esc(l.cls) + (l.ex ? " <span class=\"vh-shr\">Part # " + x.esc(l.part) + " (same PO)</span>" : "") + (l.share > 1 ? " <span class=\"vh-shr\">shared by " + l.share + " vehicles (line " + m(l.full) + ")</span>" : "") + "</td><td class=\"r\">" + m(l.amt) + "</td></tr>").join("");
+          const ls = p.lines.map((l) => "<tr class=\"vh-ln\"><td></td><td>Line " + x.esc(l.line) + "</td><td colspan=\"4\">" + x.esc(l.cls) + (l.ex ? " <span class=\"vh-shr\">Part # " + x.esc(l.part) + " (PO mostly 203xx, all lines this vehicle)</span>" : "") + (l.share > 1 ? " <span class=\"vh-shr\">shared by " + l.share + " vehicles (line " + m(l.full) + ")</span>" : "") + "</td><td class=\"r\">" + m(l.amt) + "</td></tr>").join("");
           return "<tbody class=\"vh-po" + (old ? " vh-old\" hidden" : "\"") + "><tr class=\"vh-por\" onclick=\"this.parentNode.classList.toggle('op')\" title=\"Show / hide the lines\"><td class=\"c\"><span class=\"vh-tg\"></span></td><td>" + x.esc(dTxt(p.dt)) + "</td><td><b>" + x.esc(p.po) +
             "</b></td><td>" + x.esc(p.sup) + "</td><td>" + x.esc(p.site) + "</td><td class=\"r\">" + p.lines.length + "</td><td class=\"r\"><b>" + m(p.amt) + "</b></td></tr>" +
             ls + "</tbody>";
@@ -274,7 +277,7 @@
           "<h3 class=\"vh-h\">Cost per year</h3><table class=\"vh-t vh-yt\"><thead><tr><th>Year</th><th class=\"r\">POs</th><th class=\"r\">Lines</th><th style=\"width:38%\"></th><th class=\"r\">Cost</th></tr></thead><tbody>" + yRows +
           "<tr class=\"vh-tot\"><td>Total</td><td class=\"r\">" + allPos.size + "</td><td class=\"r\">" + v.lines.length + "</td><td></td><td class=\"r\">" + m(v.amt) + "</td></tr></tbody></table>" +
           actHtml + hist +
-          "<p class=\"cc-note\">Ecost lines with Part # 203xx (vehicle items; other Part #s only when the same PO has a 203xx line for this vehicle) whose Comment Text names this vehicle (plate or fleet no.). PO date from POVALUE2. Click a PO to show its lines.</p></div>";
+          "<p class=\"cc-note\">Ecost lines with Part # 203xx (vehicle items; other Part #s only when most lines of the PO are 203xx and every line names this vehicle) whose Comment Text names this vehicle (plate or fleet no.). PO date from POVALUE2. Click a PO to show its lines.</p></div>";
         const csv = [["Fleet No.", "Plate", "Vehicle", "PO date", "PO", "Line #", "Site", "Supplier", "Part #", "Class Description", "Activity Name", "Description", "Comment Text", "Shared by vehicles", "Line Amount (this vehicle)"]];
         v.lines.forEach((l) => csv.push([v.fleet, v.plate, v.what, dTxt(l.dt), l.po, l.line, l.site, l.sup, l.part, l.cls, l.act, l.desc, l.note, l.share > 1 ? l.share : "", l.amt.toFixed(2)]));
         csv.push(["", "", "", "", "Total", "", "", "", "", "", "", "", "", "", v.amt.toFixed(2)]);
