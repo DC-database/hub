@@ -24,7 +24,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p728';
+const VERSION = '18.0.0-p729';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -141,6 +141,8 @@ html.iba-phx-on,body.iba-phx{overscroll-behavior-y:none!important}#iba-phx .body
 #iba-phx .ask input{flex:1;background:none;border:0;font:500 16px Inter,sans-serif;outline:none;padding:8px 0;width:auto}
 #iba-phx .ask input::placeholder{color:#AFC0CC;-webkit-text-fill-color:#AFC0CC}
 #iba-phx .ask button{background:#5CD3E3;color:#06151a;font-weight:800;border-radius:11px;padding:0 14px;height:40px;line-height:40px}
+/* p729 (martin): PO folder cards show the site like the AI Office */
+#iba-phx .fold small.site{margin-top:2px;font-weight:700;opacity:.85}
 #iba-phx .chips{display:flex;gap:4px 18px;flex-wrap:wrap;margin:-6px 4px 16px}
 /* p717 (martin): recent searches = plain bold text, no chip box */
 #iba-phx .chips button{background:none!important;border:0!important;box-shadow:none!important;border-radius:0;padding:4px 0;font-size:14px;font-weight:700;color:#8FE3EE!important}
@@ -1042,7 +1044,7 @@ function vSearch() {
     const f = DEPTS.find((d) => d.id === st.fold) || {};
     const list = pos.map((p, pi) => ({ p, pi, n: (p.items || []).filter((it) => deptOf(it) === st.fold).length })).filter((x) => x.n);
     return `<button type="button" class="back" data-back="all">‹ All folders</button><div class="sec" style="margin-top:0"><h3>${esc(f.name || '')} · ${esc(f.sub || '')}</h3></div>
-      <div class="folds">${list.map((x) => `<button type="button" class="fold" style="--c:${f.c}" data-po="${x.pi}"><span class="n">${x.n}</span><b>PO ${esc(x.p.po)}</b><small>${esc(x.p.vendor || '')}</small></button>`).join('')}</div>`;
+      <div class="folds">${list.map((x) => `<button type="button" class="fold" style="--c:${f.c}" data-po="${x.pi}"><span class="n">${x.n}</span><b>PO ${esc(x.p.po)}</b><small>${esc(x.p.vendor || '')}</small>${x.p.site ? `<small class="site">Site ${esc(String(x.p.site).replace(/^Site\s+/i, ''))}</small>` : ''}</button>`).join('')}</div>`;
   }
   const g = deptGroups();
   return form + `<div class="sec" style="margin-top:0"><h3>${g.length ? 'Found in ' + g.length + ' department' + (g.length === 1 ? '' : 's') : 'No open records'}</h3><button type="button" data-clear>Clear</button></div>
