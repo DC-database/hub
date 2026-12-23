@@ -24,7 +24,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p701';
+const VERSION = '18.0.0-p704';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -132,6 +132,8 @@ body.iba-phx #iba-phx{display:flex}
 #iba-phx .side[data-active="mat"] button[aria-pressed=true]{color:#2A0610}
 @media (prefers-reduced-motion:reduce){#iba-phx .side::before{transition:none}}
 #iba-phx .body{flex:1;overflow-y:auto;padding:4px 16px 18px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+/* p704 (martin): no pull-down-to-reload; reload only with the menu's Reload button */
+html.iba-phx-on,body.iba-phx{overscroll-behavior-y:none!important}#iba-phx .body,#iba-phx .sheet{overscroll-behavior-y:contain}
 #iba-phx .body::-webkit-scrollbar{display:none}
 #iba-phx .view{animation:phxIn .22s ease-out}
 @keyframes phxIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -1584,7 +1586,7 @@ async function enter() {
   if (st.on) return;
   st.on = true;
   build();
-  document.body.classList.add('iba-phx');
+  document.body.classList.add('iba-phx'); document.documentElement.classList.add('iba-phx-on');
   applyZoom();
   await PA()?.whenReady?.();
   if (!st.on) return;
@@ -1626,7 +1628,7 @@ function leave() {
   if (!st.on) return;
   st.on = false; clearInterval(tick); stopOrbs();
   if (irisFlight) irisFlight.cancel();
-  document.body.classList.remove('iba-phx');
+  document.body.classList.remove('iba-phx'); document.documentElement.classList.remove('iba-phx-on');
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && st.on) { loadInv(false); loadStk(false); if (st.side === 'hr') loadHrAll(true); } });
 window.addEventListener('iba-pay-email', () => { if (st.on && st.po != null) paint(); }); // p558: PAY buttons once the shared payments list arrives
