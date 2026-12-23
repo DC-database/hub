@@ -24,7 +24,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p514';
+const VERSION = '18.0.0-p701';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -332,6 +332,7 @@ body.iba-phx #iba-phx{display:flex}
 #iba-phx.light .menu .scr{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
 #iba-phx .menu .scr{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
 #iba-phx .menu .scr button{margin:0;text-align:center}
+#iba-phx .menu .scr .ver{display:flex;flex-direction:column;justify-content:center;font-size:13px;line-height:1.3}#iba-phx .menu .scr .ver span{font-size:11.5px;opacity:.7}
 #iba-phx .menu .scr button[aria-pressed=true]{background:#3FB8C8;color:#06151a}
 #iba-phx.light .menu .scr button[aria-pressed=true]{background:#1FA3B5;color:#FFFFFF}
 #iba-phx.light canvas[data-head]{filter:grayscale(.6)}
@@ -419,6 +420,7 @@ const ICON = {
   approve: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 12l2 2 4-4"/></svg>',
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h6l2 2h10v10H3z"/></svg>',
   tasks: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
+  reports: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>', // p701
   desk: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>'
 };
 const DESK = (t) => `<div class="desk">${ICON.desk}${esc(t)}</div>`;
@@ -529,6 +531,7 @@ function build() {
       <button type="button" data-v="approve">${ICON.approve}Approve<span class="bd" data-bd="approve"></span></button>
       <button type="button" data-v="search">${ICON.search}Folders</button>
       <button type="button" data-v="tasks">${ICON.tasks}Tasks<span class="bd" data-bd="tasks"></span></button>
+      <button type="button" data-v="reports" hidden>${ICON.reports}Reports</button>
     </nav>
     <div class="dim" data-dim hidden><div class="sheet" data-sheet></div></div>
     <div class="toast" data-toast hidden></div>`;
@@ -1276,7 +1279,11 @@ function paint() {
   nav.querySelector('[data-v=tasks]').childNodes.forEach((n) => { if (n.nodeType === 3) n.textContent = hrS ? 'Schedule' : 'Tasks'; });
   { const ab = nav.querySelector('[data-v=approve]'); ab.hidden = !apTabs().length; nav.style.gridTemplateColumns = 'repeat(' + (ab.hidden ? 3 : 4) + ',minmax(0,1fr))'; nav.querySelector('[data-bd=approve]').textContent = apCount() + (canMat() ? st.stk.length : 0) || ''; } // p566: one Approve for all sides
   if (hrS) nav.querySelector('[data-bd=tasks]').textContent = '';
+  /* p701: Reports tab (js/iba-phone-reports.js) - Super Admin or Page access "Reports tab (phone)" + a report tick */
+  { const rb = nav.querySelector('[data-v=reports]'); rb.hidden = !repOk(); nav.style.gridTemplateColumns = 'repeat(' + nav.querySelectorAll('[data-v]:not([hidden])').length + ',minmax(0,1fr))'; if (st.view === 'reports' && rb.hidden) st.view = 'home'; }
+  if (st.view === 'reports') { root.querySelector('.side').hidden = true; }
   const V = hrS ? { home: vHomeHr, approve: vApproveAll, search: vSearchHr, tasks: vSchedHr, hrd: vHrDetail } : m ? { home: vHomeMat, approve: vApproveAll, search: vSearchMat, tasks: vTasksMat } : { home: vHome, approve: vApproveAll, search: vSearch, tasks: vTasks };
+  if (repOk()) V.reports = vReports;
   if (!V[st.view] && (hrS || !['next', 'detail'].includes(st.view))) st.view = 'home';
   const body = root.querySelector('[data-body]');
   const previousOrb = body.dataset.v ? activeOrb() : null;
@@ -1438,10 +1445,21 @@ async function remind(i) {
   try { await window.ibaAsks.send({ to: it.with, kind: 'remind', po: p.po, key: it.key || '', inv: it.invoice_no || '', vendor: p.vendor || '', site: p.site || '', status: it.status || '', value: it.value || '' }); toast('Reminder sent with a sound'); }
   catch (e) { toast('Not sent: ' + ((e && e.message) || e)); }
 }
+/* p701: Reports tab */
+const RP = () => window.ibaPhoneReports;
+function repOk() { try { return !!RP() && RP().allowed(); } catch (_) { return false; } }
+function vReports() { const r = RP(); r.setPaint(() => { if (st.view === 'reports') paint(); }); return r.view(); }
+function superMe() { try { return typeof imIsCurrentUserSuperAdmin === 'function' && !!imIsCurrentUserSuperAdmin(); } catch (_) { return false; } }
 async function menu() {
-  const v = await sheet(`<h4>${esc(myName())}</h4><p>${esc((me() || {}).Position || '')}</p><div class="menu"><small>Screen</small><div class="scr"><button type="button" data-y="dark" aria-pressed="${theme() === 'dark'}">Dark</button><button type="button" data-y="light" aria-pressed="${theme() === 'light'}">Light</button></div><button type="button" data-y="refresh">Refresh</button><small>Sounds (clicks and alerts in the app)</small><div class="scr"><button type="button" data-y="snd-on" aria-pressed="${!window.isAudioMuted}">On</button><button type="button" data-y="snd-off" aria-pressed="${!!window.isAudioMuted}">Off</button></div><button type="button" data-y="logout">Logout</button><button type="button" data-x>Close</button></div>`);
+  const ver = esc(String(window.IBA_SYSTEM_VERSION || '') + (window.IBA_PATCH ? ' · patch ' + window.IBA_PATCH : '') + (window.IBA_PATCH_DATE ? ' · ' + window.IBA_PATCH_DATE : ''));
+  const sup = superMe();
+  const admin = sup ? `<small>Admin · only you see this</small><button type="button" data-y="pwd">Passwords</button><button type="button" data-y="access">Page access</button>` : '';
+  const v = await sheet(`<h4>${esc(myName())}</h4><p>${esc((me() || {}).Position || '')}</p><div class="menu"><small>Version</small><div class="scr"><div class="ver"><b>${ver || 'Unknown'}</b><span>Tap Reload after an update</span></div><button type="button" data-y="reload">Reload</button></div>${admin}<small>Screen</small><div class="scr"><button type="button" data-y="dark" aria-pressed="${theme() === 'dark'}">Dark</button><button type="button" data-y="light" aria-pressed="${theme() === 'light'}">Light</button></div><button type="button" data-y="refresh">Refresh</button><small>Sounds (clicks and alerts in the app)</small><div class="scr"><button type="button" data-y="snd-on" aria-pressed="${!window.isAudioMuted}">On</button><button type="button" data-y="snd-off" aria-pressed="${!!window.isAudioMuted}">Off</button></div><button type="button" data-y="logout">Logout</button><button type="button" data-x>Close</button></div>`);
   if (v === 'dark' || v === 'light') { try { localStorage.setItem(THEME_LS, v); } catch (_) {} applyTheme(); toast(v === 'light' ? 'Light screen on' : 'Dark screen on'); return; }
   if (v === 'refresh') { refresh(); toast('Refreshing…'); }
+  if (v === 'reload') { toast('Reloading the newest version…'); try { if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map((r) => r.update().catch(() => {}))); } } catch (_) {} setTimeout(() => { const u = new URL(location.href); u.searchParams.set('r', Date.now().toString(36)); location.replace(u.toString()); }, 300); return; }
+  if (v === 'pwd') { try { window.ibaPwd.openAdmin(); } catch (e) { toast('Passwords could not open.'); } return; }
+  if (v === 'access') { try { window.ibaPageAccess.open(); } catch (e) { toast('Page access could not open.'); } return; }
   if (v === 'snd-on' || v === 'snd-off') { const off = v === 'snd-off'; try { if (!!window.isAudioMuted !== off && typeof window.toggleSystemAudio === 'function') window.toggleSystemAudio(); } catch (_) {} toast(off ? 'Sounds off' : 'Sounds on'); }
   if (v === 'old') { try { sessionStorage.setItem(OFF_LS, '1'); } catch (_) {} location.reload(); }
   if (v === 'logout') { try { if (typeof handleLogout === 'function') { handleLogout(); return; } } catch (_) {} try { localStorage.removeItem('approverKey'); } catch (_) {} location.reload(); }
@@ -1475,6 +1493,7 @@ function onClick(e) {
   if (b.classList.contains('iba-reply-btn')) return; // js/iba-1705-reply.js opens Reply
   const d = b.dataset;
   if (b.disabled) return;
+  if (st.view === 'reports' && d.v === undefined && RP() && RP().click(b)) return; // p701
   if (d.x !== undefined) return shut(null);
   if (d.y !== undefined) return shut(d.y || true);
   if (d.noteOk !== undefined) { const n = root.querySelector('[data-note]'); const v = String((n && n.value) || '').trim(); if (!v) { root.querySelector('[data-err]').textContent = 'Please write a note.'; if (n) n.focus(); return; } return shut(v); }
@@ -1541,6 +1560,7 @@ function onClick(e) {
   if (d.recv) { if (window.ibaReceive) window.ibaReceive.open(d.recv); return; }
 }
 function onSubmit(e) {
+  if (st.view === 'reports' && e.target.closest('form[data-rp-form]')) { e.preventDefault(); try { document.activeElement && document.activeElement.blur(); } catch (_) {} RP().submit(e.target.closest('form')); return; } // p701
   const f = e.target.closest('form[data-form]'); if (!f) return;
   e.preventDefault();
   const q = String((f.querySelector('input') || {}).value || '').trim();
@@ -1550,6 +1570,7 @@ function onSubmit(e) {
   if (f.dataset.form === 'mat') runMat(q); else runTrack(q);
 }
 function onInput(e) {
+  if (st.view === 'reports' && e.target && e.target.matches && e.target.matches('[data-rp-q]')) { RP().input(e.target); return; } // p701
   const t = e.target; if (!t || !t.dataset || t.dataset.qty === undefined) return;
   qtyIn[t.dataset.qty] = t.value;
   const it = st.stk.find((x) => String(x.key) === String(t.dataset.qty)), v = parseFloat(t.value);

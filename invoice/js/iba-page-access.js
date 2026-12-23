@@ -57,7 +57,8 @@
       { id: 'reports-committed', name: 'Committed cost by site (Epicor CSV, needs DC Files\\CSV on their PC)' },
       { id: 'reports-balance', name: 'Committed POs by activity / PO balance list (Epicor CSV, needs DC Files\\CSV on their PC)' },
       { id: 'reports-material', name: 'Material list CSV by group (Material Stock)' },
-      { id: 'reports-vehicle', name: 'Vehicle costs per fleet no. / plate (Epicor CSV + Fleet.csv, needs DC Files\\CSV on their PC)' }], fixed: 'Each tick is one report in the Reports bot. The bot opens from the assistant, IBA Information and the AI Office command bar when at least one report is ticked.' },
+      { id: 'reports-vehicle', name: 'Vehicle costs per fleet no. / plate (Epicor CSV + Fleet.csv, needs DC Files\\CSV on their PC)' },
+      { id: 'reports-status', name: 'PO status by site / vendor / PO (phone Reports tab only)' }], fixed: 'Each tick is one report in the Reports bot. The bot opens from the assistant, IBA Information and the AI Office command bar when at least one report is ticked.' },
     { id: 'brief', where: 'brief', name: 'Brief sections', data: '', pages: [
       { id: 'brief-invoice', name: 'My invoice and WorkDesk tasks' },
       { id: 'brief-company', name: 'Company invoices: In Process and approvals (Admins)' },
@@ -66,8 +67,9 @@
     { id: 'mobile', where: 'mobile', name: 'Mobile sections', data: '', pages: [
       { id: 'phone-invoice', name: 'Invoice and Direct approvals' },
       { id: 'phone-material', name: 'Material and Inventory' },
-      { id: 'phone-manpower', name: 'Manpower and HR approvals' }
-    ], fixed: 'Invoice and Material also require their Main system permissions. An assigned HR approval can appear in Manpower when this mobile section is enabled.' },
+      { id: 'phone-manpower', name: 'Manpower and HR approvals' },
+      { id: 'phone-reports', name: 'Reports tab (only the reports ticked in Main system > Reports bot)' }
+    ], fixed: 'Invoice and Material also require their Main system permissions. An assigned HR approval can appear in Manpower when this mobile section is enabled. Reports tab is off until ticked here.' },
     { id: 'off', where: 'office', name: 'AI Office', data: '', pages: [
       { id: 'office', name: 'Enter the AI Office (PC)' },
       // p611 (martin): Overview = see the whole office; unticked = only their own room (My department). No rule yet = Office setup tick
@@ -122,9 +124,10 @@
   function myRule() { if (isSuper()) return null; var u = user(); if (!u) return null; return ruleFor(myKey(), u.Position); }
   // true / false when a rule decides, null = no rule (as before)
   var HR_NEW_PAGES = ['hr-extension', 'hr-contract', 'hr-deployment'];
-  var PHONE_PAGES = ['phone-invoice', 'phone-material', 'phone-manpower'];
+  var PHONE_PAGES = ['phone-invoice', 'phone-material', 'phone-manpower', 'phone-reports'];
   function mobileValue(p, id) {
     if (p[id] === 0 || p[id] === false) return false;
+    if (id === 'phone-reports') return !!p[id]; // p701: only an explicit tick (built for the Managing Director)
     if (id === 'phone-manpower') return true;
     if (id === 'phone-material') return APP.inv.pages.some(function (page) { return !!p[page.id]; });
     return APP.im.pages.some(function (page) { return !!p[page.id]; }) ||

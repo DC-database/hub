@@ -1,3 +1,11 @@
+18.0.0 patch 701 - 23-Dec-2026
+1. Phone Reports tab (martin, sample approved): 5th bottom tab "Reports" in the phone view, made for the Managing Director. Opens on big report buttons; the search shows only after a report is picked. PO status (new: by site / vendor / PO; PO value, delivered (SRV done), balance, in process; one PO lists its invoices newest on top with #sequence + the latest invoice's step), Committed cost, Committed POs by activity, Vehicle costs (same report code as the PC Reports bot).
+2. Page access: Mobile > "Reports tab" (off until ticked) + Reports bot > "PO status". Each phone report follows its own Reports bot tick.
+3. Phone menu: Version (system version + patch + date) with Reload; Admin section for Super Admin only: Passwords and Page access.
+4. Phone pack: GitHub Action .github/workflows/phone-pack.yml runs tools/phone-pack.js after each CSV upload and writes small per-site files in reports/pack/ (read by the phone from GitHub). Vehicle costs on the phone needs a vehicle list with a Fleet column on GitHub (not there yet).
+IRIS note: Phone Reports tab (new)
+Files: index.html, js/iba-phone-reports.js (new), js/iba-phone-next.js, js/iba-page-access.js, js/iba-iris-brain.js, ../tools/phone-pack.js (new), ../.github/workflows/phone-pack.yml (new), ../reports/pack/ (generated)
+
 18.0.0 patch 700 - 23-Dec-2026
 1. HR manpower (martin): phone request page shows the same third step as the PC: "HR confirmation" until HR presses Ready for deployment, then "HR · Deployment confirmed ✓". Requests waiting for HR show "Waiting for HR to deploy" instead of Active, and the employee WhatsApp / Email again buttons stay hidden until then.
 2. Old requests made before the HR deployment step (no requireScheduleRelease) that reached Active after the MD count as deployed: "HR · Deployed ✓" with a full bar on PC and phone (display only, nothing saved).

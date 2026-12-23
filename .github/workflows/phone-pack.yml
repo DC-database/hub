@@ -1,0 +1,46 @@
+# 18.0.0 patch 701: after each Epicor CSV upload, cut the CSVs into the small phone files in reports/pack/
+# (tools/phone-pack.js). The phone Reports tab reads only those files.
+name: Phone report pack
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Ecost.csv'
+      - 'POVALUE2.csv'
+      - 'Site.csv'
+      - 'Fleet.csv'
+      - 'Vehicle-list.csv'
+      - 'tools/phone-pack.js'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: phone-pack
+  cancel-in-progress: false
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Make the phone pack
+        run: |
+          export ECOST_DATE="$(git log -1 --format=%cI -- Ecost.csv)"
+          export POVALUE2_DATE="$(git log -1 --format=%cI -- POVALUE2.csv)"
+          node tools/phone-pack.js
+      - name: Save it on main
+        run: |
+          git config user.name "IBA phone pack"
+          git config user.email "phone-pack@users.noreply.github.com"
+          git add reports/pack
+          if git diff --cached --quiet; then echo "pack unchanged"; exit 0; fi
+          git commit -m "Phone report pack (after CSV upload)"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin main && git push origin HEAD:main && exit 0
+            sleep 15
+          done
+          exit 1
