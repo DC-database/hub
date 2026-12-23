@@ -67,7 +67,28 @@
   }
 
   /* Fleet.csv + Vehicle.csv -> vehicles (p681: shared with the vehicle search box) */
+  /* p688 (Irwin): Vehicle.csv with a "Fleet" column is now THE list (Fleet.csv no longer needed):
+     Vehicle No., Type, Brand, Model Year, Driver, Fleet. Grouped by fleet no. family. */
+  const FAM = { "9.904": "Cars & pick-ups (9.904)", "9.905": "Buses, trucks & trailers (9.905)", "9.906": "Machines & equipment (9.906)" };
+  function readVehicleOnly(vt) {
+    const V = {}, byFleet = {}, byPlate = {};
+    const tidy = (t) => String(t || "").replace(/\s+/g, " ").replace(/\s*-\s*$/, "").trim();
+    vt.rows.forEach((r) => {
+      const f = tidy(vt.get(r, "Fleet", "Fleet No.", "Fleet No")).match(/\d\.\d{3}\.\d{5}/); const fleet = f ? f[0] : "";
+      const n = String(vt.get(r, "Vehicle No.", "Vehicle No") || "").replace(/\D/g, ""); const plate = n ? String(+n) : "";
+      if (!fleet && !plate) return;
+      const type = tidy(vt.get(r, "Type")), brand = tidy(vt.get(r, "Brand"));
+      const k = fleet ? "F" + fleet : "V" + plate;
+      const what = (type + (brand && type.toUpperCase().indexOf(brand.toUpperCase()) < 0 ? " · " + brand : "")).toUpperCase();
+      V[k] = { k, fleet, plate, type, brand, year: tidy(vt.get(r, "Model Year")), driver: tidy(vt.get(r, "Driver")),
+        loc: FAM[fleet.slice(0, 5)] || (fleet ? "Other fleet nos." : "No fleet no."), lines: [], amt: 0, known: true, what };
+      if (fleet) byFleet[fleet] = k; if (plate && !byPlate[plate]) byPlate[plate] = k;
+    });
+    return { V, byFleet, byPlate };
+  }
   function readLists(fl, vt) {
+  if (vt && vt.has("Fleet")) return readVehicleOnly(vt);
+  if (!fl) return { V: {}, byFleet: {}, byPlate: {} };
   /* the fleet list */
   const V = {}, byFleet = {}, byPlate = {};
   fl.rows.forEach((r) => {
@@ -114,7 +135,7 @@
         /* p681 (Irwin): search box with a drop-down of every vehicle (Fleet.csv + Vehicle.csv) */
         search: async (x) => {
           const [fl, vt] = await Promise.all(["Fleet", "Vehicle"].map(x.load));
-          if (!fl) return [];
+          if (!fl && !(vt && vt.has("Fleet"))) return [];
           const { V } = readLists(fl, vt);
           return Object.values(V).filter((v) => v.known && !v.clash)
             .sort((a, b) => (a.fleet || "~").localeCompare(b.fleet || "~") || (+a.plate - +b.plate))
@@ -124,7 +145,7 @@
     async build(x, args) {
       const [ec, pv, fl, vt] = await Promise.all(["Ecost", "POVALUE2", "Fleet", "Vehicle"].map(x.load));
       if (!ec) return { error: "I can't find Ecost.csv in the CSV folder." };
-      if (!fl) return { error: "I can't find Fleet.csv in the CSV folder (the fleet list: Fleet No., Description with Vh No., Location)." };
+      if (!(vt && vt.has("Fleet")) && !fl) return { error: "I can't find Vehicle.csv (with a Fleet column) in the CSV folder." };
 
       const { V, byFleet, byPlate } = readLists(fl, vt);
 
@@ -238,7 +259,7 @@
         const html = "<div class=\"cc-page vh-page\">" + head("Vehicle Cost Report", "All years · Epicor data as of " + x.esc(asOf) + " · QAR") +
           "<div class=\"vh-hero\"><div><div class=\"vh-plate\"><i>QATAR</i><b>" + x.esc(v.plate || "?") + "</b></div>" +
           "<div class=\"vh-lab\">Vehicle</div><div class=\"vh-val vh-name\">" + x.esc((v.what || "Not in Fleet.csv / Vehicle.csv") + (v.brand && v.what && v.what.toUpperCase().indexOf(v.brand.toUpperCase()) < 0 ? " · " + v.brand.toUpperCase() : "")) + "</div>" +
-          "<div class=\"vh-facts\">" + fact("Fleet No.", v.fleet) + fact("Model year", v.year) + fact("Location", v.loc) + fact("Sites used", String(sites)) + "</div></div>" +
+          "<div class=\"vh-facts\">" + fact("Fleet No.", v.fleet) + fact("Model year", v.year) + (v.driver !== undefined ? fact("Driver", v.driver) : fact("Location", v.loc)) + fact("Sites used", String(sites)) + "</div></div>" +
           "<div>" + picHtml + "</div></div>" +
           "<div class=\"vh-kpis\">" + kpi("Total cost", m(v.amt)) + kpi(NY + " (current)", m(sumY(v, NY))) + kpi(String(NY - 1), m(sumY(v, NY - 1))) + kpi("POs / lines", allPos.size + " / " + v.lines.length) + "</div>" +
           "<h3 class=\"vh-h\">Cost per year</h3><table class=\"vh-t vh-yt\"><thead><tr><th>Year</th><th class=\"r\">POs</th><th class=\"r\">Lines</th><th style=\"width:38%\"></th><th class=\"r\">Cost</th></tr></thead><tbody>" + yRows +
@@ -277,7 +298,7 @@
         });
       });
       if (!n) return { error: "Fleet.csv / Vehicle.csv have no vehicles." };
-      const html = "<div class=\"cc-page\">" + head("Vehicle & fleet list", "Fleet.csv + Vehicle.csv (CSV folder) · Ecost as of " + x.esc(asOf)) +
+      const html = "<div class=\"cc-page\">" + head("Vehicle & fleet list", (vt && vt.has("Fleet") ? "Vehicle.csv (CSV folder)" : "Fleet.csv + Vehicle.csv (CSV folder)") + " · Ecost as of " + x.esc(asOf)) +
         "<div class=\"cb-h\"><b>" + n + " vehicles</b><span class=\"cb-hc\">Click a vehicle for its cost page</span></div>" +
         "<table class=\"cc-t cb-t vh-st\"><thead><tr><th>Fleet No.</th><th>Plate</th><th>Vehicle</th><th>Brand</th><th>Model year</th><th class=\"r\">Ecost lines</th></tr></thead><tbody>" + body + "</tbody></table>" +
         "<p class=\"cc-note\">Ecost lines = how many Ecost lines name this vehicle in Comment Text (- = none yet).</p></div>";

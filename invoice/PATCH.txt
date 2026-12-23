@@ -1,3 +1,8 @@
+18.0.0 patch 688 - 23-Dec-2026
+1. Reports bot, Vehicle costs (Irwin): Vehicle.csv (with Fleet column) is the only vehicle list; Fleet.csv not needed. Driver on vehicle page; list grouped 9.904 / 9.905 / 9.906.
+IRIS note: Reports bot
+Files: index.html, js/iba-iris-brain.js, ../reports/index.html, ../reports/report-vehicle.js
+
 18.0.0 patch 687 - 23-Dec-2026
 1. Reports bot, Vehicle costs (Irwin): Cost by activity table (per Activity Name: last year, this year, all years); click a row or Expand sites to see the sites.
 IRIS note: Reports bot
