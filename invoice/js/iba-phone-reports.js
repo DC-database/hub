@@ -16,7 +16,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneReports) return;
-const VERSION = '18.0.0-p706';
+const VERSION = '18.0.0-p707';
 const RAW = 'https://raw.githubusercontent.com/DC-database/hub/main/reports/pack/';
 const REP = '../reports/';
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -83,7 +83,7 @@ function allowed() { return tabOn() && REPS.some(usable); }
 /* ---------- state + paint ---------- */
 const S = { page: 'list', rep: null, mode: 'site', q: '', args: {}, step: 0, out: null, err: '', busy: '', back: [], sp: null, flt: null, more: false, ionly: false };
 let repaint = () => {};
-function paint() { try { repaint(); } catch (e) { console.warn('[phone reports] paint', e); } }
+function paint() { try { repaint(); } catch (e) { console.warn('[phone reports] paint', e); } syncPop(); }
 
 /* ---------- phone pack (small files, kept per upload) ---------- */
 let metaP = null, metaAt = 0;
@@ -418,9 +418,14 @@ function vStatusPo(o) {
     const now = cur && i === cur;
     const steps = g && i.attention ? '<div class="who">With ' + esc(i.attention) + '</div>' : ''; // p703 (martin): no step dots, the status tag says it
     const pick = S.pick === i.key, both = /^paid$|with accounts/i.test(String(st).trim());
-    const docs = pick ? '<div class="docs">' + (both ? '<button type="button" data-rp-doc="INV" data-rp-ik="' + esc(i.key) + '">Invoice PDF</button><button type="button" data-rp-doc="SRV" data-rp-ik="' + esc(i.key) + '">SRV PDF</button>' : '') + (S.pickMsg ? '<small>' + esc(S.pickMsg) + '</small>' : '') + '</div>' : '';
+    const docs = pick && !S.pop && S.pickMsg ? '<div class="docs"><small>' + esc(S.pickMsg) + '</small></div>' : '';
     return '<div class="rp-inv ' + col + (now ? ' now' : '') + '"><span class="dot" aria-hidden="true"></span><div class="c"><button type="button" class="top" data-rp-inv="' + esc(i.key) + '" aria-label="Open the PDF of ' + esc(i.invNumber || i.invEntryID || 'this invoice') + '"><span class="seq">#' + i._seq + '</span><span class="m"><b>' + esc(i.invNumber || i.invEntryID || '—') + '</b><small>' + [i.invEntryID && i.invNumber ? esc(i.invEntryID) : '', i.invoiceDate ? esc(niceDate(i.invoiceDate)) : ''].filter(Boolean).join(' · ') + '</small></span><span class="tag ' + col + '">' + esc(st) + '</span></button><div class="val">QAR ' + money(invVal(i)) + '</div>' + steps + docs + '</div></div>';
   }).join('') || '<div class="rp-lbl">All invoices on this PO are paid.</div>') + '</div>';
+  /* p707 (martin): Paid / With Accounts -> pop-up: Invoice PDF or SRV PDF */
+  const pi = S.pop ? invs.find((i) => String(i.key) === String(S.pick)) : null;
+  if (pi) S.popHtml = '<div class="rp-pop"><div class="rp-psheet" role="dialog" aria-label="Open which PDF?"><b>#' + pi._seq + ' · ' + esc(pi.invNumber || pi.invEntryID || '') + '</b><small>' + esc(pi.status || '') + ' · QAR ' + money(invVal(pi)) + '</small>' +
+    (S.pickMsg ? '<p class="msg">' + esc(S.pickMsg) + '</p>' : '') +
+    '<button type="button" class="b1" data-rp-doc="INV" data-rp-ik="' + esc(pi.key) + '">Invoice PDF</button><button type="button" class="b2" data-rp-doc="SRV" data-rp-ik="' + esc(pi.key) + '">SRV PDF</button><button type="button" class="b3" data-rp-pclose>Close</button></div></div>';
   return '<div class="rp">' + h + '</div>';
 }
 /* p706 (martin): tap an invoice = its PDF; Paid / With Accounts asks Invoice PDF or SRV PDF. Same SharePoint links as Folders. */
@@ -432,7 +437,7 @@ function pdfUrl(kind, inv) {
 }
 function openPdf(kind, inv) {
   const u = pdfUrl(kind, inv);
-  if (!u) { S.pick = inv.key; S.pickMsg = 'No ' + (kind === 'SRV' ? 'SRV' : 'invoice') + ' PDF for this invoice yet.'; paint(); return; }
+  if (!u) { S.pick = inv.key; S.pop = /^paid$|with accounts/i.test(String(inv.status || '').trim()); S.pickMsg = 'No ' + (kind === 'SRV' ? 'SRV' : 'invoice') + ' PDF for this invoice yet.'; paint(); return; }
   try { window.open(u, '_blank', 'noopener'); } catch (_) { location.href = u; }
 }
 function invByKey(k) { return S.out && S.out.invs ? S.out.invs.find((x) => String(x.key) === String(k)) : null; }
@@ -497,6 +502,7 @@ function vOut() {
   return '<div class="rp">' + h + '<div class="rp-out">' + o.html + '</div></div>';
 }
 function view() {
+  S.popHtml = '';
   if (S.busy) return '<div class="rp">' + backBtn() + busy(S.busy) + '</div>';
   if (S.page === 'pick') return vPick();
   if (S.page === 'out') return S.rep === 'status' ? vStatus() : vOut();
@@ -512,7 +518,7 @@ async function go(fn, label) {
 }
 function scrollTop() { const b = document.querySelector('#iba-phx [data-body]'); if (b) b.scrollTop = 0; }
 function openStatus(mode, key) {
-  if (mode === 'po') { S.ionly = false; S.pick = null; S.pickMsg = ''; } else { S.flt = null; S.more = false; S.sp = null; }
+  if (mode === 'po') { S.ionly = false; S.pick = null; S.pop = false; S.pickMsg = ''; } else { S.flt = null; S.more = false; S.sp = null; }
   return go(async () => {
     const out = await statusRun(mode, key);
     if (out.error) return out;
@@ -546,10 +552,11 @@ function click(b) {
   if (d.rpMore !== undefined) { S.more = true; paint(); return true; }
   if (d.rpInv) {
     const inv = invByKey(d.rpInv); if (!inv) return true;
-    if (/^paid$|with accounts/i.test(String(inv.status || '').trim())) { S.pickMsg = ''; S.pick = S.pick === inv.key ? null : inv.key; paint(); return true; }
-    S.pick = null; S.pickMsg = ''; openPdf('INV', inv); return true;
+    if (/^paid$|with accounts/i.test(String(inv.status || '').trim())) { S.pickMsg = ''; S.pick = inv.key; S.pop = true; paint(); return true; }
+    S.pick = null; S.pop = false; S.pickMsg = ''; openPdf('INV', inv); return true;
   }
-  if (d.rpDoc) { const inv = invByKey(d.rpIk); if (inv) { S.pickMsg = ''; openPdf(d.rpDoc, inv); } return true; }
+  if (d.rpDoc) { const inv = invByKey(d.rpIk); if (inv) { S.pickMsg = ''; if (pdfUrl(d.rpDoc, inv)) { S.pop = false; S.pick = null; paint(); } openPdf(d.rpDoc, inv); } return true; }
+  if (d.rpPclose !== undefined) { S.pop = false; S.pick = null; S.pickMsg = ''; paint(); return true; }
   if (d.rpIonly) { S.ionly = d.rpIonly === '1'; paint(); return true; }
   if (d.rpVeh) { runReport('vehicle', { veh: d.rpVeh }); return true; }
   if (d.rpArg) {
@@ -592,6 +599,16 @@ function input(el) {
   }, 250);
   return true;
 }
+document.addEventListener('click', (e) => { if (S.popHtml && e.target.closest && e.target.closest('#iba-phx [data-v]')) { S.pop = false; S.pick = null; S.popHtml = ''; syncPop(); } }, true);
+/* the pop-up sits on #iba-phx itself (not inside the animated page), so it always covers the screen */
+function syncPop() {
+  const r = document.getElementById('iba-phx'); if (!r) return;
+  let host = r.querySelector(':scope > .rp-pophost');
+  if (!S.popHtml) { if (host) host.innerHTML = ''; return; }
+  if (!host) { host = document.createElement('div'); host.className = 'rp-pophost'; r.appendChild(host); }
+  host.innerHTML = S.popHtml;
+}
+document.addEventListener('click', (e) => { if (e.target && e.target.classList && e.target.classList.contains('rp-pop')) { e.preventDefault(); e.stopPropagation(); S.pop = false; S.pick = null; S.pickMsg = ''; paint(); } }, true);
 document.addEventListener('click', (e) => { if (clickOut(e)) { e.preventDefault(); e.stopPropagation(); } }, true);
 
 /* ---------- look ---------- */
@@ -691,6 +708,15 @@ const CSS = `
 #iba-phx .rp-inv .docs button{min-height:40px;padding:0 14px!important;border-radius:10px;background:#1FA3B5;color:#FFFFFF;font-weight:700;font-size:14px}
 #iba-phx .rp-inv .docs button+button{background:#5B4BC4}
 #iba-phx .rp-inv .docs small{flex-basis:100%;font-size:12.5px;color:#F5C46B}
+#iba-phx .rp-pop,#iba-phx .rp-pop *{box-sizing:border-box}
+#iba-phx .rp-pop{position:fixed;inset:0;z-index:3000;background:rgba(5,12,18,.6);display:flex;align-items:flex-end;justify-content:center}
+#iba-phx .rp-psheet{width:100%;max-width:520px;background:#33546B;border-top:1px solid rgba(63,184,200,.45);border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;animation:rpUp .2s ease-out}
+@keyframes rpUp{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+#iba-phx .rp-psheet b{font-size:17px}#iba-phx .rp-psheet small{font-size:13px;opacity:.75;margin-top:-6px}
+#iba-phx .rp-psheet .msg{font-size:13px;color:#F5C46B;margin:0}
+#iba-phx .rp-psheet button{min-height:50px;border-radius:14px;text-align:center!important;font-weight:700;font-size:16px;width:100%!important}
+#iba-phx .rp-psheet .b1{background:#1FA3B5;color:#FFFFFF}#iba-phx .rp-psheet .b2{background:#5B4BC4;color:#FFFFFF}#iba-phx .rp-psheet .b3{border:1px solid rgba(255,255,255,.25)!important}
+#iba-phx.light .rp-psheet{background:#FFFFFF;color:#0F2230}#iba-phx.light .rp-psheet .b3{border-color:rgba(15,34,48,.2)!important}#iba-phx.light .rp-psheet .msg{color:#A65E00}
 #iba-phx .rp-inv .seq{flex:none;min-width:36px;height:30px;padding:0 6px;border-radius:8px;background:#F5A524;color:#1e1405;display:grid;place-items:center;font-weight:800;font-size:13px}
 #iba-phx .rp-inv.paid .seq{background:rgba(110,231,160,.2);color:#6EE7A0}
 #iba-phx .rp-inv .m{flex:1;min-width:0}#iba-phx .rp-inv .m b{display:block;font-size:15px}#iba-phx .rp-inv .m small{display:block;font-size:12px;opacity:.75}
@@ -766,7 +792,7 @@ new MutationObserver(() => { if (document.querySelector('#iba-phx .rp-out td:not
 
 window.ibaPhoneReports = {
   VERSION, allowed, click, submit, input,
-  view() { css(); return view(); },
+  view() { css(); const h = view(); setTimeout(syncPop, 0); return h; },
   setPaint(fn) { repaint = fn; },
   reset() { S.page = 'list'; S.rep = null; S.out = null; S.err = ''; S.busy = ''; S.back = []; },
   _S: S
