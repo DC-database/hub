@@ -9,6 +9,7 @@ on:
       - 'POVALUE2.csv'
       - 'Site.csv'
       - 'Fleet.csv'
+      - 'Vehicle.csv'
       - 'Vehicle-list.csv'
       - 'tools/phone-pack.js'
   workflow_dispatch:
