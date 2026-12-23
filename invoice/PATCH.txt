@@ -1,3 +1,8 @@
+18.0.0 patch 686 - 23-Dec-2026
+1. Reports bot, Vehicle costs (Irwin): plate right after a dot counts ("NO.820045"). 820045: 67 lines, 50,977.
+IRIS note: Reports bot
+Files: index.html, js/iba-iris-brain.js, ../reports/index.html, ../reports/report-vehicle.js
+
 18.0.0 patch 685 - 23-Dec-2026
 1. Reports bot, Vehicle costs (Irwin): every Comment Text number that is a known plate (Fleet.csv / Vehicle.csv) counts, any wording ("no. 59150", "59150 | driver", "V# 59150"); more labels for unknown plates (Vehicle 12345, Vehcile, Vechile, V#, Plate No.). Lines naming several vehicles are split equally. 59150: 45 -> 179 lines. Excel adds Activity Name + Shared by columns. Cost by activity and site table is built but hidden (sample, waiting Irwin's go).
 IRIS note: Reports bot

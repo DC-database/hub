@@ -13,7 +13,7 @@
   const VRE = /\b(?:veh(?:icle)?|veh?c[hi]+le|vech?ile|vh|v(?=#)|plate)\s*(?:no\b|number\b|#|:|\.|-)?[\s.:#\-]*(\d{1,6})(?!\d)/gi;
   /* p684: ANY number that is a plate in Fleet.csv / Vehicle.csv counts, whatever words are around it ("no. 59150", "59150 | driver") */
   const SHOW_ACT = /[?&]vact=1\b/.test(location.search); // p684: Cost by activity and site - sample only until Irwin says go
-  const NRE = /(?<![\d.,])0*(\d{3,6})(?![.,]\d|\d)/g;
+  const NRE = /(?<!\d)(?<!\d[.,])0*(\d{3,6})(?![.,]\d|\d)/g; // p686: "NO.820045" counts (only 1.234 style decimals are skipped)
   const FRE = /(?<![\d.])(\d\.\d{3}\.\d{5})(?!\d)/g;
   const FLABEL = /fleet\s*(?:no\b|#)?[\s.:#\-]*(\d\.\d{3}\.\d{5})(?!\d)/gi;
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
