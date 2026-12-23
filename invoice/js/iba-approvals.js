@@ -345,6 +345,13 @@
             updates.esn = esn;
             updates.approvalCount = count;
         }
+        // p678 (Irwin): the reject reason also stays in the invoice Note box,
+        // so everyone sees why (not only in the history). Old note is kept.
+        if (action === 'Rejected' && note) {
+            const oldNote = String(inv.note || '').trim();
+            const add = 'Rejected: ' + note;
+            if (!oldNote.endsWith(add)) updates.note = oldNote ? oldNote + ' · ' + add : add;
+        }
         if (inv.approvalFlow === 'site') {
             updates.esnState = (back && action === 'Approved') ? 'approved' : null;
             updates.esnPrintedAt = null;

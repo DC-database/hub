@@ -1,3 +1,8 @@
+18.0.0 patch 678 - 23-Dec-2026
+1. Reject reason in the Note (Irwin): when an approver rejects an invoice (For Approval / COO Approval / CEO Approval, desktop, phone, My Desk), the reason is also written into the invoice Note box as "Rejected: <reason>", after the old note (joined with " · "), so everyone sees it, not only in the history. Status and history unchanged.
+IRIS note: Invoice flow
+Files: index.html, js/iba-approvals.js, js/iba-iris-brain.js
+
 18.0.0 patch 677 - 23-Dec-2026
 1. Print helper (PC only, not on GitHub): DN scans in 09 - DN\done are deleted 1 day after they were combined (Irwin). Kept invoice originals (helper data folder dna-originals) are deleted after 7 days. Manual is never touched. Tidy runs at most once an hour when Ana checks 09 - DN. Undo still works for today's moves.
 IRIS note: Scan folders pipeline
