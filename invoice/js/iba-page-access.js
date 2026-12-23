@@ -56,7 +56,8 @@
       { id: 'reports-po', name: 'Purchase Order print (Epicor CSV, needs DC Files\\CSV on their PC)' },
       { id: 'reports-committed', name: 'Committed cost by site (Epicor CSV, needs DC Files\\CSV on their PC)' },
       { id: 'reports-balance', name: 'Committed POs by activity / PO balance list (Epicor CSV, needs DC Files\\CSV on their PC)' },
-      { id: 'reports-material', name: 'Material list CSV by group (Material Stock)' }], fixed: 'Each tick is one report in the Reports bot. The bot opens from the assistant, IBA Information and the AI Office command bar when at least one report is ticked.' },
+      { id: 'reports-material', name: 'Material list CSV by group (Material Stock)' },
+      { id: 'reports-vehicle', name: 'Vehicle costs per fleet no. / plate (Epicor CSV + Fleet.csv, needs DC Files\\CSV on their PC)' }], fixed: 'Each tick is one report in the Reports bot. The bot opens from the assistant, IBA Information and the AI Office command bar when at least one report is ticked.' },
     { id: 'brief', where: 'brief', name: 'Brief sections', data: '', pages: [
       { id: 'brief-invoice', name: 'My invoice and WorkDesk tasks' },
       { id: 'brief-company', name: 'Company invoices: In Process and approvals (Admins)' },

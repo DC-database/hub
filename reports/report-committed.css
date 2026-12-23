@@ -79,3 +79,12 @@ table.cc-t{width:100%;border-collapse:collapse}
 .pb-act td{background:#d9e8f1;color:#0b3a5b;border-color:#b8c4cc}
 .pb-act td span{color:#4b6a7e}
 .pb-also{display:block;font-size:9.5px;color:#777}
+
+/* p675 Vehicle costs */
+.vh-t .vh-note{color:#5b6b7a;font-size:.86em;margin-top:2px;white-space:pre-wrap}
+.vh-t tr.vh-none td{color:#9aa5b1}
+.vh-t.cb-t{table-layout:auto}
+.vh-t.cb-t th{white-space:nowrap}
+.vh-t.cb-t th:nth-child(n){width:auto}
+.vh-t th{text-align:left!important}.vh-t th.r{text-align:right!important}
+.vh-t td{font-size:11px;vertical-align:top}

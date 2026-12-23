@@ -1,3 +1,8 @@
+18.0.0 patch 675 - 23-Dec-2026
+1. Reports bot, new report "Vehicle costs" (Irwin): Ecost lines whose Comment Text names a vehicle (Veh.No. / Vehicle No. / Vh No. / Vehicle# + plate, any capitals, or a fleet no. like 9.905.01455), matched to Fleet.csv in the CSV folder (fleet no. + plate + vehicle + HO / Site Vehicle). One vehicle or All vehicles (grouped HO Vehicle / Site Vehicle / Not in Fleet.csv, click a vehicle for its lines, Back returns). Year choices like Committed cost. Print / CSV. New Page access tick "Vehicle costs" (reports-vehicle).
+IRIS note: Reports bot
+Files: index.html, js/iba-reports-link.js, js/iba-page-access.js, js/iba-iris-brain.js, ../reports/index.html, ../reports/report-vehicle.js, ../reports/report-committed.css
+
 18.0.0 patch 674 - 22-Dec-2026
 1. Reports bot, Committed cost (Irwin: "when I go back it's gone, I have to search again"): clicking an activity (Preliminaries, MEP ...) still opens its POs, but the Committed cost report is kept behind it. "‹ Back" (top left of the report bar), Esc, Alt+Left or the browser / mouse Back button return to it at the same scroll place, no new search. While the PO list is made the Committed cost report stays on screen ("Making ..."). Close leaves all reports and takes the Back steps out of the browser history, so Back works for the app as before.
 IRIS note: Reports bot
