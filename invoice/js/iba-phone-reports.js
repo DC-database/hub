@@ -16,7 +16,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneReports) return;
-const VERSION = '18.0.0-p702';
+const VERSION = '18.0.0-p703';
 const RAW = 'https://raw.githubusercontent.com/DC-database/hub/main/reports/pack/';
 const REP = '../reports/';
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -416,13 +416,7 @@ function vStatusPo(o) {
   h += '<div class="rp-tl">' + (newest.map((i) => {
     const st = i.status || '—', g = stage(st), paid = low(st) === 'paid', col = paid ? 'paid' : g ? 'ip' : 'other';
     const now = cur && i === cur;
-    let steps = '';
-    if (now) {
-      const order = ['srv', 'appr', 'acc'], at = order.indexOf(g);
-      const step = (t, sub, state) => '<div class="rp-step ' + state + '"><i></i><div><b>' + t + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div></div>';
-      const who = esc(st) + (i.attention ? ' · with ' + esc(i.attention) : '');
-      steps = '<div class="rp-steps">' + step('SRV / site', at === 0 ? who : '', at > 0 ? 'd' : 'n') + step('Approvals', at === 1 ? who : '', at > 1 ? 'd' : at === 1 ? 'n' : 'o') + step('Accounts, then Paid', at === 2 ? who : '', at === 2 ? 'n' : 'o') + '</div>';
-    }
+    const steps = g && i.attention ? '<div class="who">With ' + esc(i.attention) + '</div>' : ''; // p703 (martin): no step dots, the status tag says it
     return '<div class="rp-inv ' + col + (now ? ' now' : '') + '"><span class="dot" aria-hidden="true"></span><div class="c"><div class="top"><span class="seq">#' + i._seq + '</span><span class="m"><b>' + esc(i.invNumber || i.invEntryID || '—') + '</b><small>' + [i.invEntryID && i.invNumber ? esc(i.invEntryID) : '', i.invoiceDate ? esc(niceDate(i.invoiceDate)) : ''].filter(Boolean).join(' · ') + '</small></span><span class="tag ' + col + '">' + esc(st) + '</span></div><div class="val">QAR ' + money(invVal(i)) + '</div>' + steps + '</div></div>';
   }).join('') || '<div class="rp-lbl">All invoices on this PO are paid.</div>') + '</div>';
   return '<div class="rp">' + h + '</div>';
@@ -678,7 +672,7 @@ const CSS = `
 #iba-phx .rp-inv .tag{font-size:11.5px;font-weight:700;border:1px solid;border-radius:999px;padding:2px 9px;white-space:nowrap}
 #iba-phx .rp-inv .tag.paid{color:#6EE7A0}#iba-phx .rp-inv .tag.ip{color:#F5A524}#iba-phx .rp-inv .tag.other{color:#B7C6D1}
 #iba-phx .rp-inv .val{font-weight:700;font-size:15px;margin:6px 0 0 46px}
-#iba-phx .rp-steps{display:flex;flex-direction:column;gap:6px;margin:10px 0 0 46px}
+#iba-phx .rp-inv .who{margin:4px 0 0 46px;font-size:12.5px;color:#F5C46B}#iba-phx.light .rp-inv .who{color:#A65E00}
 #iba-phx .rq{display:flex;flex-direction:column;gap:8px}
 #iba-phx .rq-head h2{font:700 21px/1.2 "Space Grotesk",Inter,sans-serif}#iba-phx .rq-head small{display:block;font-size:12px;opacity:.7;margin-top:3px}
 #iba-phx .rq-part{font-size:15px;margin:12px 0 0}

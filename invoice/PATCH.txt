@@ -1,3 +1,8 @@
+18.0.0 patch 703 - 23-Dec-2026
+1. Phone Reports, PO status (martin): invoices on a PO no longer show the SRV / Approvals / Accounts step dots; the status tag is enough, with a "With <person>" line on unpaid invoices.
+IRIS note: Phone Reports tab
+Files: index.html, js/iba-phone-reports.js, js/iba-iris-brain.js
+
 18.0.0 patch 702 - 23-Dec-2026
 1. Phone Reports, PO status (martin): the tiles are buttons. Tap PO value / Delivered / Balance / In process, or For SRV / Approvals / Accounts, to filter or sort the PO list below; tap again or Show all to undo.
 2. PO rows and invoices now look different: PO rows have a teal PO badge with the balance on the right; one PO opens with a PO header card and its invoices as a timeline (#3, #2, #1 newest on top, current one boxed with its step), with an All / Not paid switch.
