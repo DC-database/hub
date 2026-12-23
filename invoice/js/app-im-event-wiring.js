@@ -915,11 +915,11 @@ if (settingsVacationCheckbox) {
         if (typeof populateBatchAttentionDropdownForRow === 'function') await populateBatchAttentionDropdownForRow(card.choicesInstance, statusText, site, group, true);
         else if (typeof populateAttentionDropdown === 'function') await populateAttentionDropdown(card.choicesInstance, statusText, site, true);
         let autoAttention = '';
-        if (statusLower === 'report' || statusLower === 'ceo approval' || statusLower === 'in process') {
+        if (statusLower === 'report' || statusLower === 'ceo approval' || statusLower === 'in process' || statusLower === 'coo approval') { // p698
             if (typeof imBatchFixedAttentionForStatus === 'function') autoAttention = imBatchFixedAttentionForStatus(statusText);
             else if (statusLower === 'report') autoAttention = findBatchApproverName('gio', 'GIO');
             else if (statusLower === 'ceo approval') autoAttention = findBatchApproverName('hamad', 'Hamad');
-            else if (statusLower === 'in process') autoAttention = findBatchApproverName('coo', 'COO');
+            else if (statusLower === 'in process' || statusLower === 'coo approval') autoAttention = findBatchApproverName('coo', 'COO');
         } else if (statusLower === 'for srv') {
             let candidates = [];
             try {

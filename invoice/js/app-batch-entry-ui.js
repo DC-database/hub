@@ -346,6 +346,7 @@ async function handleAddPOToBatch() {
                         <option value="In Process">In Process</option>
                         <option value="For Summary">For Summary</option>
                 <option value="Retention">Retention</option>
+                        <option value="COO Approval">COO Approval</option>
                         <option value="CEO Approval">CEO Approval</option>
                         <option value="Report">Report</option>
                         <option value="Report Approval">Report Approval</option>
@@ -548,6 +549,7 @@ async function addInvoiceToBatchTable(invData) {
                     <option value="In Process">In Process</option>
                     <option value="For Summary">For Summary</option>
                 <option value="Retention">Retention</option>
+                    <option value="COO Approval">COO Approval</option>
                     <option value="CEO Approval">CEO Approval</option>
                     <option value="Report">Report</option>
                     <option value="Report Approval">Report Approval</option>

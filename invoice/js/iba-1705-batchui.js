@@ -15,7 +15,7 @@
 (function () {
     'use strict';
     const $ = (id) => document.getElementById(id);
-    const MOST = ['With Accounts', 'For SRV', 'In Process', 'Report', 'For Summary', 'CEO Approval'];
+    const MOST = ['With Accounts', 'For SRV', 'In Process', 'Report', 'For Summary', 'COO Approval', 'CEO Approval']; // p698: COO Approval (martin)
     const QUICK = {
         CA: { status: 'CEO Approval', person: 'Hamad', sub: 'Hamad' },
         IP: { status: 'In Process', person: 'E.Ali', sub: 'E.Ali' },

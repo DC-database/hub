@@ -1908,6 +1908,7 @@ html.iba-preview-shell #wd-activetask.hidden { display:block !important; }
 <option value="On Hold">On Hold</option>
 <option value="For Approval">For Approval</option>
 <option value="For Inquiry">For Inquiry</option>
+<option value="COO Approval">COO Approval</option>
 <option value="CEO Approval">CEO Approval</option>
 <option value="Report">Report</option>
 <option value="Report Approval">Report Approval</option>
@@ -2118,6 +2119,7 @@ html.iba-preview-shell #wd-activetask.hidden { display:block !important; }
 <option value="In Process">In Process</option>
 <option value="For Summary">For Summary</option>
 <option value="Retention">Retention</option>
+<option value="COO Approval">COO Approval</option>
 <option value="CEO Approval">CEO Approval</option>
 <option value="Report">Report</option>
 <option value="Report Approval">Report Approval</option>
@@ -3863,7 +3865,7 @@ html.iba-preview-shell #wd-activetask.hidden { display:block !important; }
 <script src="js/app-utils.js?v=18.0.0-p522"></script>
 <script src="js/app-vacation.js?v=18.0.0"></script>
 <script src="js/app-dom-refs.js?v=18.0.0"></script>
-<script src="app.js?v=18.0.0-p660"></script>
+<script src="app.js?v=18.0.0-p698"></script>
 <script src="js/iba-approvals.js?v=18.0.0-p678"></script>
 <script src="js/app-time-clock.js?v=18.0.0-p130"></script>
 <script src="js/app-domain-migration-notice.js?v=18.0.0"></script>
@@ -3887,13 +3889,13 @@ html.iba-preview-shell #wd-activetask.hidden { display:block !important; }
 <script src="js/app-report-workflow.js?v=18.0.0"></script>
 <script src="js/app-ui-shortcuts.js?v=18.0.0"></script>
 <script src="js/app-modal-navigation-clear.js?v=18.0.0"></script>
-<script src="js/app-invoice-entry-search.js?v=18.0.0-p697"></script>
-<script src="js/app-attention-validation.js?v=18.0.0"></script>
+<script src="js/app-invoice-entry-search.js?v=18.0.0-p698"></script>
+<script src="js/app-attention-validation.js?v=18.0.0-p698"></script>
 <script src="js/iba-attention-picker.js?v=18.0.0-p572"></script>
-<script src="js/app-batch-entry-ui.js?v=18.0.0-p613"></script>
+<script src="js/app-batch-entry-ui.js?v=18.0.0-p698"></script>
 <script src="js/iba-1705-batchval.js?v=18.0.0"></script>
 <script src="js/iba-ui-skin.js?v=18.0.0-p130"></script>
-<script src="js/app-im-event-wiring.js?v=18.0.0-p105"></script>
+<script src="js/app-im-event-wiring.js?v=18.0.0-p698"></script>
 <script src="js/iba-1800-saveasnew.js?v=18.0.0-p92"></script>
 <script src="js/iba-1800-p93.js?v=18.0.0-p93"></script>
 <script src="js/iba-1800-stuck.js?v=18.0.0-p162"></script>
@@ -3905,7 +3907,7 @@ html.iba-preview-shell #wd-activetask.hidden { display:block !important; }
 <script src="js/iba-entry-po-mirror.js?v=18.0.0"></script>
 <script>
       window.IBA_SYSTEM_VERSION = '18.0.0';
- window.IBA_PATCH = '697'; window.IBA_PATCH_DATE = '23-Dec-2026'; // bump on every upload (Settings > System Version)
+ window.IBA_PATCH = '698'; window.IBA_PATCH_DATE = '23-Dec-2026'; // bump on every upload (Settings > System Version)
       window.IBA_CURRENT_PATCH_NOTES = { patch: '626', text: [
           'DNA (Delivery Note Approval): D in My invoice tasks marks invoices for Ana\'s DNA list; Confirm and start; Ana matches DN scans (09 - DN) by OCR, puts the DN page in front of the INV PDF and sends it to COO Approval or For Approval.',
           'Approvals return to Irwin; his PC stamps the ESN on the DN page, moves to COO Approval, and after the COO prints page 1 on A4 Color and moves to CEO Approval. P reprints page 1. Avatar bubble shows approved / rejected DNA.',
@@ -3932,7 +3934,7 @@ html.iba-preview-shell #wd-activetask.hidden { display:block !important; }
 <script src="js/iba-1705-idle.js?v=18.0.0-p157"></script>
 <script src="js/iba-1705-dashtools.js?v=18.0.0-p26"></script>
 <script src="js/iba-1800-mind.js?v=18.0.0-p62"></script>
-<script src="js/iba-iris-brain.js?v=18.0.0-p696"></script>
+<script src="js/iba-iris-brain.js?v=18.0.0-p698"></script>
 <script src="js/iba-reports-link.js?v=18.0.0-p675"></script>
 <script src="js/iba-assistant.js?v=18.0.0-p628"></script>
 <script src="js/iba-1717-slide.js?v=18.0.0-p118"></script>
@@ -3946,7 +3948,7 @@ html.iba-preview-shell #wd-activetask.hidden { display:block !important; }
 <script src="js/iba-1800-iris-guide.js?v=18.0.0-p51"></script>
 <script src="js/iba-1800-tidy.js?v=18.0.0-p93"></script>
 <script src="js/iba-1800-lpo.js?v=18.0.0-p597"></script>
-<script src="js/iba-status-options.js?v=18.0.0"></script>
+<script src="js/iba-status-options.js?v=18.0.0-p698"></script>
 <script src="js/iba-job-po-fill.js?v=18.0.0"></script>
 <script src="js/iba-17-p1.js?v=18.0.0"></script>
 <script src="js/iba-1800-fuzzy.js?v=18.0.0-p5"></script>
@@ -4011,7 +4013,7 @@ html.iba-preview-shell #wd-activetask.hidden { display:block !important; }
 <script src="js/iba-1705-n2a.js?v=18.0.0-p522"></script>
 <script src="js/iba-1705-keep.js?v=18.0.0"></script>
 <script src="js/iba-1705-ieui.js?v=18.0.0"></script>
-<script src="js/iba-1705-batchui.js?v=18.0.0-p105"></script>
+<script src="js/iba-1705-batchui.js?v=18.0.0-p698"></script>
 <script src="js/iba-1800-batchbar.js?v=18.0.0-p105"></script>
 <script src="js/iba-1705-mhome.js?v=18.0.0-p95"></script>
 <script src="js/iba-1705-receive.js?v=18.0.0"></script>

@@ -87,7 +87,7 @@ async function autoSetAttentionForStatus(status, siteCode, choicesInstance, grou
 
     if (st === 'ceo approval') {
         targetName = findPersonByKeyword('hamad', true);
-    } else if (st === 'in process') {
+    } else if (st === 'in process' || st === 'coo approval') { // p698: COO Approval = the COO too
         // 11.2.4: In Process should route to COO (not the old E.Ali fallback).
         targetName = findPersonByKeyword('coo', true);
     } else if (st === 'report') {
@@ -542,7 +542,7 @@ function imBatchFixedAttentionForStatus(statusValue) {
     const fallback = imBatchFallbackAttentionName();
     if (st === 'report') return imBatchFindPersonByNameOrPosition('gio', '', '') || fallback;
     if (st === 'ceo approval') return imBatchFindPersonByNameOrPosition('hamad', '', '') || fallback;
-    if (st === 'in process') return imBatchFindPersonByNameOrPosition('', 'coo', '') || fallback;
+    if (st === 'in process' || st === 'coo approval') return imBatchFindPersonByNameOrPosition('', 'coo', '') || fallback; // p698
     return '';
 }
 // 15.0.0 patch 29: For SRV with several people at the site -> pick by rank
@@ -669,7 +669,7 @@ async function imBatchResolveAttentionForSave(statusValue, siteCode, groupValue,
     if (attn === 'None') attn = '';
     if (imBatchShouldForceAttentionNoneForStatus(statusValue)) return '';
     await imBatchEnsureApproverData();
-    if (st === 'report' || st === 'ceo approval' || st === 'in process') return attn || imBatchFixedAttentionForStatus(statusValue) || '';
+    if (st === 'report' || st === 'ceo approval' || st === 'in process' || st === 'coo approval') return attn || imBatchFixedAttentionForStatus(statusValue) || '';
     if (st === 'for srv') {
         if (attn) return attn;
         const candidates = await imBatchGetAttentionCandidatesForSRV(siteCode, groupValue);

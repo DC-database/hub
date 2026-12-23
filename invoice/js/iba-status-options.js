@@ -42,6 +42,13 @@
     }
 
     function fill(sel, withOther) {
+        // p698 (martin): COO Approval in every list, just before CEO Approval
+        if (!has(sel, 'COO Approval')) {
+            const ceo = Array.from(sel.options).find((o) => o.value === 'CEO Approval');
+            const c = opt('COO Approval');
+            c.setAttribute('data-iba-p698', '1');
+            if (ceo) ceo.before(c); else sel.appendChild(c);
+        }
         // after CEO Approval when the list has it, else before the end
         const anchor = Array.from(sel.options).find((o) => o.value === 'CEO Approval');
         let after = anchor || null;

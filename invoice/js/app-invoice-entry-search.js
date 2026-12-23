@@ -2031,7 +2031,7 @@ function ibaFilterAttention(status, siteRaw) {
     var names = ibaAllAttentionNames();
     var st = String(status || '').trim().toLowerCase();
     var siteId = String(siteRaw || '').trim().split(/[\s\-]+/)[0].toLowerCase();
-    if (st === 'in process') return names.filter(function (item) { return /coo|chief operating/i.test(item.position); });
+    if (st === 'in process' || st === 'coo approval') return names.filter(function (item) { return /coo|chief operating/i.test(item.position); }); // p698
     if (st === 'ceo approval') return names.filter(function (item) { return /(^|[^a-z])ceo([^a-z]|$)/i.test(item.position); });
     if (st === 'report') return names.filter(function (item) { return /account/i.test(item.position); });
     if (st === 'ipc application') return names.filter(function (item) { return ibaIsQs(item.position); });
@@ -2076,8 +2076,8 @@ async function ibaPrepareAttention() {
         else if (!real.length && names.length === 1) auto = names[0].value;
     } else {
         names = ibaFilterAttention(status, siteRaw);
-        if (st === 'in process' || st === 'ceo approval' || st === 'report') {
-            var keyword = st === 'in process' ? 'coo' : (st === 'ceo approval' ? 'hamad' : 'gio');
+        if (st === 'in process' || st === 'coo approval' || st === 'ceo approval' || st === 'report') {
+            var keyword = (st === 'in process' || st === 'coo approval') ? 'coo' : (st === 'ceo approval' ? 'hamad' : 'gio');
             if (typeof findPersonByKeyword === 'function') {
                 try { auto = findPersonByKeyword(keyword, true) || ''; } catch (err) { auto = ''; }
             }

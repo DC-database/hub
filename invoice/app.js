@@ -5752,7 +5752,8 @@ async function imBatchSaveRun() {
             if (!key) continue;
             const statusEl = row.querySelector('[name="status"]');
             const finalStatus = batchGlobalStatus || (statusEl ? String(statusEl.value || '').trim() : '');
-            if (window.ibaApprovals.statusNorm(finalStatus) !== 'for approval') continue;
+            const fsN = window.ibaApprovals.statusNorm(finalStatus);
+            if (fsN !== 'for approval' && fsN !== 'coo approval') continue; // p698: COO Approval needs a free ESN slot too
             checks.push(window.ibaApprovals.countApprovals(row.dataset.po, key).then((used) => {
                 if (used >= window.ibaApprovals.MAX_APPROVALS) {
                     const invInput = row.querySelector('input[name="invNumber"]');
