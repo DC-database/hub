@@ -16,7 +16,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneReports) return;
-const VERSION = '18.0.0-p721';
+const VERSION = '18.0.0-p723';
 const RAW = 'https://raw.githubusercontent.com/DC-database/hub/main/reports/pack/';
 const REP = '../reports/';
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -433,7 +433,8 @@ function vStatusPo(o) {
     const steps = g && i.attention ? '<div class="who">With ' + esc(i.attention) + '</div>' : ''; // p703 (martin): no step dots, the status tag says it
     const pick = S.pick === i.key, both = /^paid$|with accounts/i.test(String(st).trim());
     const docs = pick && !S.pop && S.pickMsg ? '<div class="docs"><small>' + esc(S.pickMsg) + '</small></div>' : '';
-    return '<div class="rp-inv ' + col + (now ? ' now' : '') + '"><span class="dot" aria-hidden="true"></span><div class="c"><button type="button" class="top" data-rp-inv="' + esc(i.key) + '" aria-label="Open the PDF of ' + esc(i.invNumber || i.invEntryID || 'this invoice') + '"><span class="seq">#' + i._seq + '</span><span class="m"><b>' + esc(i.invNumber || i.invEntryID || '—') + '</b><small>' + [i.invEntryID && i.invNumber ? esc(i.invEntryID) : '', i.invoiceDate ? esc(niceDate(i.invoiceDate)) : ''].filter(Boolean).join(' · ') + '</small></span><span class="tag ' + col + '">' + esc(st) + '</span></button><div class="val">QAR ' + money(invVal(i)) + '</div>' + steps + docs + '</div></div>';
+    const last = S.last != null && String(S.last) === String(i.key);
+    return '<div class="rp-inv ' + col + (now ? ' now' : '') + (last ? ' last' : '') + '"><span class="dot" aria-hidden="true"></span><div class="c"><button type="button" class="top" data-rp-inv="' + esc(i.key) + '" aria-label="Open the PDF of ' + esc(i.invNumber || i.invEntryID || 'this invoice') + '"><span class="seq">#' + i._seq + '</span><span class="m"><b>' + esc(i.invNumber || i.invEntryID || '—') + '</b><small>' + [i.invEntryID && i.invNumber ? esc(i.invEntryID) : '', i.invoiceDate ? esc(niceDate(i.invoiceDate)) : ''].filter(Boolean).join(' · ') + '</small></span><span class="tag ' + col + '">' + esc(st) + '</span></button><div class="val">QAR ' + money(invVal(i)) + '</div>' + steps + docs + (last ? '<div class="last-tx">You opened this last</div>' : '') + '</div></div>';
   }).join('') || '<div class="rp-lbl">All invoices on this PO are paid.</div>') + '</div>';
   /* p707 (martin): Paid / With Accounts -> pop-up: Invoice PDF or SRV PDF */
   const pi = S.pop ? invs.find((i) => String(i.key) === String(S.pick)) : null;
@@ -452,7 +453,19 @@ function pdfUrl(kind, inv) {
 function openPdf(kind, inv) {
   const u = pdfUrl(kind, inv);
   if (!u) { S.pick = inv.key; S.pickMsg = 'No ' + (kind === 'SRV' ? 'SRV' : 'invoice') + ' PDF for this invoice yet.'; paint(); return; }
+  markLast(inv.key);
   try { window.open(u, '_blank', 'noopener'); } catch (_) { location.href = u; }
+}
+/* p723 (martin): the invoice whose PDF you opened last stays marked (teal box + "You opened this last") so you find your place after closing the PDF */
+function markLast(key) {
+  S.last = key;
+  document.querySelectorAll('#iba-phx .rp-inv').forEach((el) => {
+    const on = !!el.querySelector('[data-rp-inv="' + String(key).replace(/"/g, '') + '"]');
+    el.classList.toggle('last', on);
+    const t = el.querySelector('.last-tx');
+    if (on && !t) el.querySelector('.c').insertAdjacentHTML('beforeend', '<div class="last-tx">You opened this last</div>');
+    if (!on && t) t.remove();
+  });
 }
 function invByKey(k) { return S.out && S.out.invs ? S.out.invs.find((x) => String(x.key) === String(k)) : null; }
 /* p702: Committed cost / Committed POs on the phone = own cards (the PC tables read badly on a phone) */
@@ -592,7 +605,7 @@ async function go(fn, label) {
 }
 function scrollTop() { const b = document.querySelector('#iba-phx [data-body]'); if (b) b.scrollTop = 0; }
 function openStatus(mode, key) {
-  if (mode === 'po') { S.ionly = false; S.pick = null; S.pop = false; S.pickMsg = ''; } else { S.flt = null; S.more = false; S.sp = null; }
+  if (mode === 'po') { S.ionly = false; S.last = null; S.pick = null; S.pop = false; S.pickMsg = ''; } else { S.flt = null; S.more = false; S.sp = null; }
   return go(async () => {
     const out = await statusRun(mode, key);
     if (out.error) return out;
@@ -800,7 +813,7 @@ const CSS = `
 #iba-phx.light .rp-psheet{background:#FFFFFF;color:#0F2230}#iba-phx.light .rp-psheet .b3{border-color:rgba(15,34,48,.2)!important}#iba-phx.light .rp-psheet .msg{color:#A65E00}
 #iba-phx .rp-inv .seq{flex:none;min-width:36px;height:30px;padding:0 6px;border-radius:8px;background:#F5A524;color:#1e1405;display:grid;place-items:center;font-weight:800;font-size:13px}
 #iba-phx .rp-inv.paid .seq{background:rgba(110,231,160,.2);color:#6EE7A0}
-#iba-phx .rp-inv .m{flex:1;min-width:0}#iba-phx .rp-inv .m b{display:block;font-size:15px}#iba-phx .rp-inv .m small{display:block;font-size:12px;opacity:.75}
+#iba-phx .rp-inv .m{flex:1;min-width:0}#iba-phx .rp-inv .tag{flex:none}#iba-phx .rp-inv .m b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#iba-phx .rp-inv .m b{display:block;font-size:15px}#iba-phx .rp-inv .m small{display:block;font-size:12px;opacity:.75}
 #iba-phx .rp-inv .tag{font-size:11.5px;font-weight:700;border:1px solid;border-radius:999px;padding:2px 9px;white-space:nowrap}
 #iba-phx .rp-inv .tag.paid{color:#6EE7A0}#iba-phx .rp-inv .tag.ip{color:#F5A524}#iba-phx .rp-inv .tag.other{color:#B7C6D1}
 #iba-phx .rp-inv .val{font-weight:700;font-size:15px;margin:6px 0 0 46px}
@@ -829,6 +842,8 @@ const CSS = `
 #iba-phx.light .rq-fold{background:#EEF3F6;border-color:rgba(15,34,48,.1)}
 #iba-phx.light .c-bal{color:#A65E00}#iba-phx.light .pi{color:#13788A}#iba-phx.light .rp-fl button{color:#13788A}
 #iba-phx.light .rp-inv .dot{background:#F4F8FA}#iba-phx.light .rp-tl::before{background:rgba(15,34,48,.18)}#iba-phx.light .rp-load b{color:#A65E00}
+#iba-phx .rp-inv.last .c{background:#1E4A57!important;border:2px solid #1FA3B5!important}#iba-phx .rp-inv .last-tx{margin:6px 0 0 46px;font-size:12.5px;font-weight:700;color:#8FE3EE}
+#iba-phx.light .rp-inv.last .c{background:#E3F4F7!important}#iba-phx.light .rp-inv .last-tx{color:#13788A}
 #iba-phx.light .rp-inv .tag.paid{color:#1F7A44}#iba-phx.light .rp-inv .tag.ip{color:#A65E00}#iba-phx.light .rp-inv.paid .seq{color:#1F7A44}
 /* p710: Vehicle costs on the phone */
 #iba-phx .vq{display:flex;flex-direction:column;gap:10px}

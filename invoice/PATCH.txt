@@ -1,3 +1,8 @@
+18.0.0 patch 723 - 23-Dec-2026
+1. Phone Reports PO page: the invoice you opened last is marked (teal box, "You opened this last"). Long invoice numbers no longer overlap the status tag.
+IRIS note: Phone Reports tab
+Files: index.html, js/iba-phone-reports.js, js/iba-iris-brain.js
+
 18.0.0 patch 722 - 23-Dec-2026
 1. Phone Light screen: dark header = solid colour, straight edge (no fade over the text below).
 IRIS note: Phone Reports tab
