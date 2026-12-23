@@ -16,7 +16,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneReports) return;
-const VERSION = '18.0.0-p715';
+const VERSION = '18.0.0-p716';
 const RAW = 'https://raw.githubusercontent.com/DC-database/hub/main/reports/pack/';
 const REP = '../reports/';
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -828,7 +828,7 @@ const CSS = `
 #iba-phx.light .rp-tile.tb.on,#iba-phx.light .rq-card.tot,#iba-phx.light .rp-pohead{background:#E6F5F7;border-color:#1FA3B5}
 #iba-phx.light .rq-fold{background:#EEF3F6;border-color:rgba(15,34,48,.1)}
 #iba-phx.light .c-bal{color:#A65E00}#iba-phx.light .pi{color:#13788A}#iba-phx.light .rp-fl button{color:#13788A}
-#iba-phx.light .rp-inv .dot{background:#F4F8FA}#iba-phx.light .rp-tl::before{background:rgba(15,34,48,.15)}
+#iba-phx.light .rp-inv .dot{background:#F4F8FA}#iba-phx.light .rp-tl::before{background:rgba(234,241,245,.35)}
 #iba-phx.light .rp-inv .tag.paid{color:#1F7A44}#iba-phx.light .rp-inv .tag.ip{color:#A65E00}#iba-phx.light .rp-inv.paid .seq{color:#1F7A44}
 /* p710: Vehicle costs on the phone */
 #iba-phx .vq{display:flex;flex-direction:column;gap:10px}
