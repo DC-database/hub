@@ -1,3 +1,8 @@
+18.0.0 patch 676 - 23-Dec-2026
+1. Reports bot, Vehicle costs (Irwin's samples): one vehicle opens a vehicle page - Qatar plate, vehicle from Fleet.csv, fleet no., model year, location, sites used, drawn picture by type; tiles total / this year / last year / POs-lines; Cost per year table; Cost history by PO for the previous + current month only (PO date, PO #, supplier, site, lines, PO total for this vehicle), click a PO for its lines (Line #, Class Description, Line Amount), Expand all, Show older POs. Only Comment Text is read now (not Description). No year question any more (always all years). All vehicles shows last year / this year / total; a click opens the vehicle page.
+IRIS note: Reports bot
+Files: index.html, js/iba-iris-brain.js, ../reports/index.html, ../reports/report-vehicle.js, ../reports/report-committed.css
+
 18.0.0 patch 675 - 23-Dec-2026
 1. Reports bot, new report "Vehicle costs" (Irwin): Ecost lines whose Comment Text names a vehicle (Veh.No. / Vehicle No. / Vh No. / Vehicle# + plate, any capitals, or a fleet no. like 9.905.01455), matched to Fleet.csv in the CSV folder (fleet no. + plate + vehicle + HO / Site Vehicle). One vehicle or All vehicles (grouped HO Vehicle / Site Vehicle / Not in Fleet.csv, click a vehicle for its lines, Back returns). Year choices like Committed cost. Print / CSV. New Page access tick "Vehicle costs" (reports-vehicle).
 IRIS note: Reports bot
