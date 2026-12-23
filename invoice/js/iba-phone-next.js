@@ -24,7 +24,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p720';
+const VERSION = '18.0.0-p721';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -292,11 +292,18 @@ html.iba-phx-on,body.iba-phx{overscroll-behavior-y:none!important}#iba-phx .body
 #iba-phx .toast[hidden]{display:none}
 /* Light screen (p505, martin: Settings choice Dark / Light). Same layout, only colours. */
 #iba-phx.light{background:linear-gradient(180deg,#F4F8FA 0,#EAF1F5 55%,#E1EBF0);color:#0F2230;color-scheme:light}
-/* p714 (martin): light screen = dark page so IRIS glows, cards / boxes / buttons stay white with dark text */
-#iba-phx.light{background:linear-gradient(180deg,#0E2230 0,#132A3B 55%,#16304A)!important;color:#EAF1F5}
-#iba-phx.light>.top small,#iba-phx.light :is(.hello p,.empty,.empty p,.up-more){color:#B9CCD8!important}#iba-phx.light .view>.msg,#iba-phx.light .view>.muted,#iba-phx.light .view>p:not(.note){color:#D0DCE5!important}#iba-phx.light .view>p.note{color:#2C4252!important}#iba-phx.light .hleg{color:#B9CCD8!important}#iba-phx.light .view>.msg.bad{color:#FF9A8F!important}#iba-phx.light .sec h3{color:#DCE8EF!important}
-#iba-phx.light .tile.off{opacity:1;background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.12)!important;box-shadow:none!important;color:rgba(234,241,245,.6)!important}
-#iba-phx.light .tile.off *{color:inherit!important}
+/* p714/p721 (martin): light screen. IRIS carries a dark page: dark while the big IRIS is in the middle (Home, Folders), light page with only a dark header when IRIS sits in the header. Cards / boxes stay white with dark text. */
+#iba-phx .irisdark{display:none}
+#iba-phx.light .irisdark{display:block;position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,#0E2230 0,#132A3B 55%,#16304A)}
+#iba-phx.light.iris-in-header .irisdark{clip-path:circle(0px at 36px 36px)}
+#iba-phx.light>.top{background:linear-gradient(180deg,#0E2230,#132A3B);color:#EAF1F5;position:relative}
+#iba-phx.light>.top::after{content:"";position:absolute;left:0;right:0;bottom:-14px;height:14px;background:linear-gradient(#132A3B,rgba(19,42,59,0));pointer-events:none}
+#iba-phx.light:not(.iris-in-header)>.top::after{display:none}
+#iba-phx.light:not(.iris-in-header){color:#EAF1F5}
+#iba-phx.light>.top small{color:#B9CCD8!important}#iba-phx.light:not(.iris-in-header) :is(.hello p,.empty,.empty p,.up-more){color:#B9CCD8!important}#iba-phx.light:not(.iris-in-header) .view>.msg,#iba-phx.light:not(.iris-in-header) .view>.muted,#iba-phx.light:not(.iris-in-header) .view>p:not(.note){color:#D0DCE5!important}#iba-phx.light:not(.iris-in-header) .view>p.note{color:#2C4252!important}#iba-phx.light:not(.iris-in-header) .hleg{color:#B9CCD8!important}#iba-phx.light:not(.iris-in-header) .view>.msg.bad{color:#FF9A8F!important}#iba-phx.light:not(.iris-in-header) .sec h3{color:#DCE8EF!important}
+#iba-phx.light:not(.iris-in-header) .tile.off{opacity:1;background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.12)!important;box-shadow:none!important;color:rgba(234,241,245,.6)!important}
+#iba-phx.light:not(.iris-in-header) .tile.off *{color:inherit!important}
+#iba-phx.light.iris-in-header .chips button{color:#13788A!important}
 #iba-phx.light :is(.ac,.ask,.av,.bar i,.btn,.desk,.docs button,.hgw,.hmon button,.menu,.menu button,.meta div,.meta label,.nav,.note,.posum div,.row,.rp-big,.rp-box,.rp-card,.rp-chips button,.rp-inv .c,.rp-inv .dot,.rp-out,.rp-out tr,.rp-out tr.cb-grand,.rp-out tr.cb-sub,.rp-out tr.cc-grand,.rp-out tr.cc-tot,.rp-pick,.rp-po,.rp-pohead,.rp-pop,.rp-psheet,.rp-row .seq,.rp-seg,.rp-site,.rp-sites button,.rp-tile,.rp-tile.tb.on,.rq-card,.rq-card.tot,.rq-fold,.seg,.seg button[aria-pressed=true],.selbar,.sheet,.sheet li,.sheet textarea,.side,.stock,.tile,.tk,.toast,.vq-card,.vq-facts span,.vq-fold,.vq-hero,.vq-kpis div,.vq-po){color:#0F2230}
 #iba-phx.light input,#iba-phx.light textarea{color:#0F2230}
 #iba-phx.light .top small,#iba-phx.light .hello p,#iba-phx.light .tile small,#iba-phx.light .row .m small,#iba-phx.light .row .r,#iba-phx.light .ac .amt small,#iba-phx.light .muted,#iba-phx.light .meta small,#iba-phx.light .trk .e small,#iba-phx.light .posum small,#iba-phx.light .stock .h small,#iba-phx.light .empty,#iba-phx.light .msg,#iba-phx.light .sheet p,#iba-phx.light .seg button{color:#56697A}
@@ -543,6 +550,7 @@ function moveIris(from, to, previousBounds) {
     { transform: `translate(${dx}px,${dy}px) scale(${b.width / a.width})` }],
     { duration: 480, easing: 'cubic-bezier(.25,.8,.3,1)' });
   irisFlight = animation;
+  darkFollow(a, b, to.hasAttribute('data-center-orb'));
   const finish = () => {
     copy.remove();
     if (irisFlight !== animation) return;
@@ -550,6 +558,17 @@ function moveIris(from, to, previousBounds) {
     root.classList.remove('iris-moving');
   };
   animation.finished.then(finish, finish);
+}
+/* p721 (martin): on the light screen the dark page travels with IRIS: it shrinks into IRIS as IRIS flies up to the header and spreads out of IRIS when IRIS comes back to the middle */
+function darkFollow(a, b, toCenter) {
+  const el = root && root.querySelector('.irisdark');
+  if (!el || !root.classList.contains('light') || !el.animate) return;
+  const z = zoomNow(), R = root.getBoundingClientRect();
+  const pt = (r) => [((r.left + r.width / 2) - R.left) / z, ((r.top + r.height / 2) - R.top) / z, r.width / 2 / z];
+  const [ax, ay, ar] = pt(a), [bx, by, br] = pt(b), far = Math.hypot(R.width / z, R.height / z) + 40;
+  const kf = toCenter ? [{ clipPath: `circle(${ar}px at ${ax}px ${ay}px)` }, { clipPath: `circle(${far}px at ${bx}px ${by}px)` }]
+    : [{ clipPath: `circle(${far}px at ${ax}px ${ay}px)` }, { clipPath: `circle(${br}px at ${bx}px ${by}px)` }];
+  el.animate(kf, { duration: 520, easing: toCenter ? 'cubic-bezier(.5,0,.75,0)' : 'cubic-bezier(.25,.8,.3,1)' });
 }
 function stopOrbs() { orbs.forEach((o) => o.stop()); orbs = []; if (headOrb) { headOrb.stop(); headOrb = null; } }
 // bigger on phones (martin, Z Flip 8: "all a bit tiny"): the screen is drawn as if it were about 375 px wide
@@ -568,7 +587,7 @@ function build() {
   root = document.createElement('div');
   root.id = 'iba-phx';
   if (theme() === 'light') root.classList.add('light');
-  root.innerHTML = `<div class="top"><canvas class="orb" data-head></canvas><div style="flex:1"><b>IBA Information</b><small data-who></small></div><button type="button" class="av" data-menu aria-label="Menu"></button></div>
+  root.innerHTML = `<div class="irisdark" aria-hidden="true"></div><div class="top"><canvas class="orb" data-head></canvas><div style="flex:1"><b>IBA Information</b><small data-who></small></div><button type="button" class="av" data-menu aria-label="Menu"></button></div>
     <div class="side" data-active="inv" role="group" aria-label="Invoice or Material">
       <button type="button" data-side="inv" aria-pressed="true"><i class="fa-solid fa-file-invoice" aria-hidden="true"></i> Invoice<span class="side-count" hidden></span></button>
       <button type="button" data-side="mat" aria-pressed="false"><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i> Material<span class="side-count" hidden></span></button>

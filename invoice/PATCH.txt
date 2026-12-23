@@ -1,3 +1,8 @@
+18.0.0 patch 721 - 23-Dec-2026
+1. Phone Light screen: IRIS carries the dark page. Home and Folders (big IRIS in the middle) = dark page; other pages (IRIS in the header) = light page with only a dark header. The darkness shrinks into IRIS as it flies up and spreads out of IRIS when it comes back. Small grey header IRIS + energy hand-over unchanged. Text colours set for both page states.
+IRIS note: Phone Reports tab
+Files: index.html, js/iba-phone-next.js, js/iba-phone-reports.js, js/iba-iris-brain.js
+
 18.0.0 patch 720 - 23-Dec-2026
 1. Phone Light screen: Manpower request note box text readable (dark on light box); Schedule legend light on the dark page.
 IRIS note: Phone Reports tab
