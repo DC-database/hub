@@ -170,6 +170,16 @@
     a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
+  /* p694 (Irwin): after a report: start the same report again, pick another, or clear the chat - no scrolling up */
+  let lastRep = null;
+  function againBtns(d, report) {
+    const box = document.createElement("div"); box.className = "picks again";
+    const add = (label, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "pick"; b.textContent = label; b.addEventListener("click", fn); box.appendChild(b); };
+    if (report && (report.inputs || []).length) add("New " + report.name + " search", () => { bubble("me", esc("New " + report.name)); begin(report, {}); });
+    add("Other report", () => showPicks("Which report do you need?"));
+    add("Clear & start again", () => { pending = null; $("chat").innerHTML = ""; showPicks("Which report do you need?"); });
+    d.appendChild(box);
+  }
   function showPicks(intro) {
     const d = say(intro);
     d.classList.add("wide");
@@ -272,7 +282,7 @@
     try {
       const out = await p.report.build({ load, photos, esc, money, num, niceDate, host: host(), download }, p.args);
       wait.remove();
-      if (out.error) { uncover(); fromView = null; say(out.error); return; }
+      if (out.error) { uncover(); fromView = null; againBtns(say(out.error), p.report); return; }
       if (out.file) {                         // a file report (CSV): download, no viewer
         uncover(); fromView = null;
         download(out.file.name, out.file.text);
@@ -283,13 +293,16 @@
         const b = document.createElement("button"); b.type = "button"; b.className = "pick"; b.textContent = "Download again";
         b.addEventListener("click", () => download(out.file.name, out.file.text));
         const box = document.createElement("div"); box.className = "picks"; box.appendChild(b); d.appendChild(box);
+        againBtns(d, p.report);
         return;
       }
+      lastRep = (p.report.inputs || []).length ? p.report : null; $("vnew").hidden = !lastRep;
       openViewer(out.title, out.html, out.csv);
       const d = say((out.note || "Done: " + out.title) + " ");
       const b = document.createElement("button"); b.type = "button"; b.className = "pick"; b.textContent = "Open again";
       b.addEventListener("click", () => openViewer(out.title, out.html, out.csv));
       const box = document.createElement("div"); box.className = "picks"; box.appendChild(b); d.appendChild(box);
+      againBtns(d, p.report);
     } catch (e) {
       wait.remove(); uncover(); fromView = null; say("Something went wrong: " + (e && e.message || e));
       console.error(e);
@@ -399,7 +412,7 @@
   });
   function closeViewer(keepBack) {
     if (keepBack !== true) dropBack();      // Close = leave all reports
-    try { const h = host(); if (h && h.size) h.size(false); } catch (e) {} $("viewer").classList.remove("on"); document.title = "IBA Reports"; $("q").focus(); }
+    try { const h = host(); if (h && h.size) h.size(false); } catch (e) {} $("viewer").classList.remove("on"); document.title = "IBA Reports"; $("chat").scrollTop = 1e9; $("q").focus(); }
 
   /* ---------- formats ---------- */
   function num(v) { const n = parseFloat(String(v == null ? "" : v).replace(/[^0-9.\-]/g, "")); return isNaN(n) ? 0 : n; }
@@ -424,6 +437,7 @@
       if (pending && waitFolder) { waitFolder = false; next(); }
     });
     $("vclose").addEventListener("click", closeViewer);
+    $("vnew").addEventListener("click", () => { const r = lastRep; closeViewer(); if (r) { bubble("me", esc("New " + r.name)); begin(r, {}); } });
     $("vback").addEventListener("click", backClick);
     $("vprint").addEventListener("click", () => window.print());
     $("vcsv").addEventListener("click", () => { if (viewCsv) download(viewCsv.name, viewCsv.text); });
