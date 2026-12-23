@@ -24,7 +24,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p704';
+const VERSION = '18.0.0-p705';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -1455,11 +1455,13 @@ function superMe() { try { return typeof imIsCurrentUserSuperAdmin === 'function
 async function menu() {
   const ver = esc(String(window.IBA_SYSTEM_VERSION || '') + (window.IBA_PATCH ? ' · patch ' + window.IBA_PATCH : '') + (window.IBA_PATCH_DATE ? ' · ' + window.IBA_PATCH_DATE : ''));
   const sup = superMe();
+  const inst = (() => { try { return window.ibaApp && !window.ibaApp.standalone(); } catch (_) { return false; } })();
   const admin = sup ? `<small>Admin · only you see this</small><button type="button" data-y="pwd">Passwords</button><button type="button" data-y="access">Page access</button>` : '';
-  const v = await sheet(`<h4>${esc(myName())}</h4><p>${esc((me() || {}).Position || '')}</p><div class="menu"><small>Version</small><div class="scr"><div class="ver"><b>${ver || 'Unknown'}</b><span>Tap Reload after an update</span></div><button type="button" data-y="reload">Reload</button></div>${admin}<small>Screen</small><div class="scr"><button type="button" data-y="dark" aria-pressed="${theme() === 'dark'}">Dark</button><button type="button" data-y="light" aria-pressed="${theme() === 'light'}">Light</button></div><button type="button" data-y="refresh">Refresh</button><small>Sounds (clicks and alerts in the app)</small><div class="scr"><button type="button" data-y="snd-on" aria-pressed="${!window.isAudioMuted}">On</button><button type="button" data-y="snd-off" aria-pressed="${!!window.isAudioMuted}">Off</button></div><button type="button" data-y="logout">Logout</button><button type="button" data-x>Close</button></div>`);
+  const v = await sheet(`<h4>${esc(myName())}</h4><p>${esc((me() || {}).Position || '')}</p><div class="menu"><small>Version</small><div class="scr"><div class="ver"><b>${ver || 'Unknown'}</b><span>Tap Reload after an update</span></div><button type="button" data-y="reload">Reload</button></div>${inst ? '<button type="button" data-y="install">Install app on this phone</button>' : ''}${admin}<small>Screen</small><div class="scr"><button type="button" data-y="dark" aria-pressed="${theme() === 'dark'}">Dark</button><button type="button" data-y="light" aria-pressed="${theme() === 'light'}">Light</button></div><button type="button" data-y="refresh">Refresh</button><small>Sounds (clicks and alerts in the app)</small><div class="scr"><button type="button" data-y="snd-on" aria-pressed="${!window.isAudioMuted}">On</button><button type="button" data-y="snd-off" aria-pressed="${!!window.isAudioMuted}">Off</button></div><button type="button" data-y="logout">Logout</button><button type="button" data-x>Close</button></div>`);
   if (v === 'dark' || v === 'light') { try { localStorage.setItem(THEME_LS, v); } catch (_) {} applyTheme(); toast(v === 'light' ? 'Light screen on' : 'Dark screen on'); return; }
   if (v === 'refresh') { refresh(); toast('Refreshing…'); }
   if (v === 'reload') { toast('Reloading the newest version…'); try { if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map((r) => r.update().catch(() => {}))); } } catch (_) {} setTimeout(() => { const u = new URL(location.href); u.searchParams.set('r', Date.now().toString(36)); location.replace(u.toString()); }, 300); return; }
+  if (v === 'install') { try { window.ibaApp.guide(true); } catch (_) { toast('Use the browser menu: Add to Home Screen.'); } return; }
   if (v === 'pwd') { try { window.ibaPwd.openAdmin(); } catch (e) { toast('Passwords could not open.'); } return; }
   if (v === 'access') { try { window.ibaPageAccess.open(); } catch (e) { toast('Page access could not open.'); } return; }
   if (v === 'snd-on' || v === 'snd-off') { const off = v === 'snd-off'; try { if (!!window.isAudioMuted !== off && typeof window.toggleSystemAudio === 'function') window.toggleSystemAudio(); } catch (_) {} toast(off ? 'Sounds off' : 'Sounds on'); }
@@ -1586,7 +1588,9 @@ async function enter() {
   if (st.on) return;
   st.on = true;
   build();
-  document.body.classList.add('iba-phx'); document.documentElement.classList.add('iba-phx-on');
+  document.body.classList.add('iba-phx');
+  /* p705 (martin): iPhone users get the "Add to Home Screen" steps once (Android has its own install offer); later from the menu */
+  try { if (window.ibaApp && window.ibaApp.ios && !window.ibaApp.standalone() && !localStorage.getItem('iba-phx-install-hint-v1')) setTimeout(() => { if (!st.on) return; localStorage.setItem('iba-phx-install-hint-v1', String(Date.now())); window.ibaApp.guide(true); }, 2500); } catch (_) {} document.documentElement.classList.add('iba-phx-on');
   applyZoom();
   await PA()?.whenReady?.();
   if (!st.on) return;

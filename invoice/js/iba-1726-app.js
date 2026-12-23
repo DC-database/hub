@@ -19,7 +19,7 @@
 (function () {
     'use strict';
     if (window.ibaApp) return;
-    var VERSION = '18.0.0-p234';
+    var VERSION = '18.0.0-p705';
     var INSTALLED = 'iba-app-installed-v1';
     var SET_PATH = 'system_settings/app_install';
     var deferred = null;
@@ -150,8 +150,8 @@
         var g = $('iba-app-guide'); if (g) g.remove();
         try { var u = new URL(location.href); if (u.searchParams.has('install')) { u.searchParams.delete('install'); history.replaceState(null, '', u.pathname + (u.search ? u.search : '') + u.hash); } } catch (_) {}
     }
-    function paintGuide() {
-        if (!/[?&]install=(1|ios|android)\b/.test(location.search) || standalone()) return;
+    function paintGuide(force) { // p705: force = opened from the phone menu "Install app" / first-visit hint
+        if ((!force && !/[?&]install=(1|ios|android)\b/.test(location.search)) || standalone()) return;
         var steps;
         if (IOS) {
             steps = '<ol><li><span class="n">1</span><span>Tap ' + SHARE + ' <b style="display:inline;margin:0">Share</b> at the bottom of Safari</span></li>' +
@@ -310,5 +310,5 @@
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 
-    window.ibaApp = { VERSION: VERSION, gateOn: gateOn, readGate: readGate, link: link, card: paintCard, guide: paintGuide, settings: paintSettings, standalone: standalone, _deferred: function () { return deferred; } };
+    window.ibaApp = { VERSION: VERSION, gateOn: gateOn, readGate: readGate, link: link, card: paintCard, guide: paintGuide, settings: paintSettings, standalone: standalone, ios: IOS, _deferred: function () { return deferred; } };
 })();
