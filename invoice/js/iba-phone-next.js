@@ -24,7 +24,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p717';
+const VERSION = '18.0.0-p718';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -1174,7 +1174,7 @@ function vHomeHr() {
   const endRows = ending.map((p) => `<article class="ac"><div class="h"><b>${esc(p.e.name || p.e.code || '—')}</b><span class="tag r">Ends tomorrow</span></div><span class="muted">${esc(p.x.reqNo || '')} · Site ${esc(siteTxt(p.x.toSite))} · last day ${esc(day(p.b))}</span>
       <div class="btns b2"><button type="button" class="btn wa" data-hr-wa="${esc(p.x.key)}|${esc(p.k)}">WhatsApp</button><button type="button" class="btn" data-hr-mail="${esc(p.x.key)}|${esc(p.k)}">Email again</button></div></article>`).join('');
   const rejRows = rej.map((x) => `<button type="button" class="ac hcard" data-hr-open="${esc(x.key)}"><div class="h"><b>${esc(x.reqNo || '')}</b><span class="tag r">Rejected</span></div><span class="muted">${esc((x.decision && x.decision.by) || '')}${x.decision && x.decision.note ? ': ' + esc(x.decision.note) : ''}</span></button>`).join('');
-  const needs = signRows + endRows + waitRows + rejRows;
+  const needs = signRows + endRows + rejRows; /* p718 (martin): requests waiting on someone else's signature are not "needs you" */
   const recentApprovals = st.hrAll
     .filter(request => !request.test && !request.cancelled && request.status !== 'Rejected' && request.signs?.coo &&
       (norm(request.createdBy) === meN || Object.values(request.signs).some(signature => norm(signature?.by) === meN)))
@@ -1186,6 +1186,7 @@ function vHomeHr() {
     <div class="tiles">${tiles}</div>${hrSearchBox()}
     ${recentApprovals ? '<div class="sec"><h3>Recent approvals</h3></div>' + recentApprovals : ''}
     <div class="sec"><h3>Needs you</h3></div>${needs || '<div class="empty">Nothing needs you right now.</div>'}
+    ${waitRows ? '<div class="sec"><h3>Waiting on others</h3></div>' + waitRows : ''}
     <div class="sec"><h3>Active</h3></div>${active.map(hrRow).join('') || '<div class="empty">No one is on a transfer today.</div>'}`;
 }
 // p559: month Gantt like the desktop schedule. One row per person, swipe sideways, red line = today, tap a bar for the request.
