@@ -1,3 +1,10 @@
+18.0.0 patch 714 - 23-Dec-2026
+1. Phone IRIS orb (martin picked the sample): solid ball replaced by an orange light-thread core in a blue plasma web; rings unchanged.
+2. Phone Light screen: whole page dark navy, cards and boxes stay white with dark text.
+3. No coloured left stripe on phone report cards (PO, site, vehicle PO, report cards) or PC Vehicle activity PO rows.
+IRIS note: Phone Reports tab
+Files: index.html, js/iba-phone-next.js, js/iba-phone-reports.js, js/iba-iris-brain.js, ../reports/report-committed.css, ../reports/index.html
+
 18.0.0 patch 713 - 23-Dec-2026
 1. Phone LPO (martin): the LPO file name list is now saved in system_settings/lpo_names (readable by every signed-in phone) instead of lpo_names. The office PC with the Proc - LPO folder re-sends the full list once. Phones still try the old lpo_names as a fallback. Clearer phone message when a PO has no name yet.
 IRIS note: Phone Reports tab

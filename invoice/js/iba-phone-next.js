@@ -24,7 +24,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p713';
+const VERSION = '18.0.0-p714';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -291,6 +291,12 @@ html.iba-phx-on,body.iba-phx{overscroll-behavior-y:none!important}#iba-phx .body
 #iba-phx .toast[hidden]{display:none}
 /* Light screen (p505, martin: Settings choice Dark / Light). Same layout, only colours. */
 #iba-phx.light{background:linear-gradient(180deg,#F4F8FA 0,#EAF1F5 55%,#E1EBF0);color:#0F2230;color-scheme:light}
+/* p714 (martin): light screen = dark page so IRIS glows, cards / boxes / buttons stay white with dark text */
+#iba-phx.light{background:linear-gradient(180deg,#0E2230 0,#132A3B 55%,#16304A)!important;color:#EAF1F5}
+#iba-phx.light :is(.top small,.hello p,.empty,.empty p){color:rgba(234,241,245,.72)}#iba-phx.light .sec h3{color:rgba(234,241,245,.85)}
+#iba-phx.light .tile.off{opacity:1;background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.12)!important;box-shadow:none!important;color:rgba(234,241,245,.6)!important}
+#iba-phx.light .tile.off *{color:inherit!important}
+#iba-phx.light :is(.ac,.ask,.av,.bar i,.btn,.chips button,.desk,.docs button,.hgw,.hmon button,.menu,.menu button,.meta div,.meta label,.nav,.note,.posum div,.row,.rp-big,.rp-box,.rp-card,.rp-chips button,.rp-inv .c,.rp-inv .dot,.rp-out,.rp-out tr,.rp-out tr.cb-grand,.rp-out tr.cb-sub,.rp-out tr.cc-grand,.rp-out tr.cc-tot,.rp-pick,.rp-po,.rp-pohead,.rp-pop,.rp-psheet,.rp-row .seq,.rp-seg,.rp-site,.rp-sites button,.rp-tile,.rp-tile.tb.on,.rq-card,.rq-card.tot,.rq-fold,.seg,.seg button[aria-pressed=true],.selbar,.sheet,.sheet li,.sheet textarea,.side,.stock,.tile,.tk,.toast,.vq-card,.vq-facts span,.vq-fold,.vq-hero,.vq-kpis div,.vq-po){color:#0F2230}
 #iba-phx.light input,#iba-phx.light textarea{color:#0F2230}
 #iba-phx.light .top small,#iba-phx.light .hello p,#iba-phx.light .tile small,#iba-phx.light .row .m small,#iba-phx.light .row .r,#iba-phx.light .ac .amt small,#iba-phx.light .muted,#iba-phx.light .meta small,#iba-phx.light .trk .e small,#iba-phx.light .posum small,#iba-phx.light .stock .h small,#iba-phx.light .empty,#iba-phx.light .msg,#iba-phx.light .sheet p,#iba-phx.light .seg button{color:#56697A}
 #iba-phx.light .sec h3{color:#3C5162}
@@ -427,11 +433,52 @@ const ICON = {
 };
 const DESK = (t) => `<div class="desk">${ICON.desk}${esc(t)}</div>`;
 
+// ---------------------------------------------------------------- p714 IRIS core (orange threads + blue plasma web)
+function makeCore(w) {
+  let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const big = w > 200, nT = big ? 70 : w > 120 ? 46 : 26, nW = big ? 150 : w > 120 ? 100 : 46;
+  const T = []; for (let i = 0; i < nT; i++) { const u = rnd() * 2 - 1, a = rnd() * 6.283, r = Math.sqrt(1 - u * u), ax = [Math.cos(a) * r, u, Math.sin(a) * r];
+    const b = Math.abs(ax[0]) < .9 ? [1, 0, 0] : [0, 1, 0]; let e1 = [ax[1] * b[2] - ax[2] * b[1], ax[2] * b[0] - ax[0] * b[2], ax[0] * b[1] - ax[1] * b[0]]; const l = Math.hypot(...e1); e1 = e1.map((q) => q / l);
+    const e2 = [ax[1] * e1[2] - ax[2] * e1[1], ax[2] * e1[0] - ax[0] * e1[2], ax[0] * e1[1] - ax[1] * e1[0]]; T.push({ e1, e2, s: rnd() * 6.28, len: 1.5 + rnd() * 4, sp: (rnd() - .5) * .9, rr: .82 + rnd() * .2, j: rnd() * 6 }); }
+  const P = []; for (let i = 0; i < nW; i++) { const u = rnd() * 2 - 1, a = rnd() * 6.283, r = Math.sqrt(1 - u * u), q = 1.0 + rnd() * .6; P.push({ p: [Math.cos(a) * r * q, u * q, Math.sin(a) * r * q], j: rnd() * 6.28 }); }
+  const E = []; P.forEach((A, i) => { const ds = P.map((B, k) => [k, (A.p[0] - B.p[0]) ** 2 + (A.p[1] - B.p[1]) ** 2 + (A.p[2] - B.p[2]) ** 2]).sort((m, n) => m[1] - n[1]); for (let k = 1; k <= 2; k++) if (ds[k][0] > i) E.push([i, ds[k][0], rnd() - .5, rnd() - .5]); });
+  return { T, P, E };
+}
+function newCore(g, c, R, px, t, state, lite, NC) {
+  const k = state === 'think' ? 3 : state === 'speak' ? 1.6 : 1, v = state === 'speak' ? Math.abs(Math.sin(t * 7)) : 0;
+  const ry = t * .35 * k, rx = .35, cy = Math.cos(ry), sy = Math.sin(ry), cx = Math.cos(rx), sx = Math.sin(rx);
+  const rot = (p) => { const X = p[0] * cy + p[2] * sy; let Z = -p[0] * sy + p[2] * cy; const Y = p[1] * cx - Z * sx; Z = p[1] * sx + Z * cx; return [X, Y, Z]; };
+  g.save(); if (!lite) g.globalCompositeOperation = 'lighter';
+
+  /* blue plasma web around the core */
+  const pts = NC.P.map((n) => { const w = 1 + .07 * Math.sin(t * 1.3 * k + n.j) + v * .08 * Math.sin(t * 9 + n.j); return rot(n.p.map((q) => q * w)); });
+  const BL = lite ? '20,100,200' : '80,170,255';
+  for (const pass of lite ? [1] : [0, 1]) { g.lineWidth = (pass ? .9 : 3) * px;
+    for (const e of NC.E) { const A = pts[e[0]], B = pts[e[1]], z = ((A[2] + B[2]) / 2 + 1.6) / 3.2, fl = .55 + .45 * Math.sin(t * 6 * k + e[0]);
+      g.strokeStyle = `rgba(${BL},${(lite ? .6 : .85) * z * fl * (pass ? 1 : .3)})`; g.beginPath(); g.moveTo(c + A[0] * R, c + A[1] * R);
+      const mx = (A[0] + B[0]) / 2 + e[2] * .15 + .04 * Math.sin(t * 3 * k + e[0]), my = (A[1] + B[1]) / 2 + e[3] * .15;
+      g.quadraticCurveTo(c + mx * R, c + my * R, c + B[0] * R, c + B[1] * R); g.stroke(); } }
+  for (let i = 0; i < pts.length; i += 2) { const p = pts[i], z = (p[2] + 1.6) / 3.2; g.fillStyle = lite ? `rgba(20,90,180,${.3 + z * .5})` : `rgba(210,235,255,${.2 + z * .7})`; g.fillRect(c + p[0] * R, c + p[1] * R, (1 + z) * px * 1.4, (1 + z) * px * 1.4); }
+  if (Math.random() < .25 * k) { let a = pts[(Math.random() * pts.length) | 0]; g.strokeStyle = lite ? 'rgba(20,90,180,.7)' : 'rgba(230,245,255,.7)'; g.lineWidth = 1.2 * px; g.beginPath(); g.moveTo(c + a[0] * R, c + a[1] * R); for (let s = 0; s < 4; s++) { a = [a[0] + (Math.random() - .5) * .25, a[1] + (Math.random() - .5) * .25]; g.lineTo(c + a[0] * R, c + a[1] * R); } g.stroke(); }
+  /* hot core glow */
+  const hg = g.createRadialGradient(c, c, 0, c, c, R * .7); hg.addColorStop(0, lite ? 'rgba(255,170,40,.35)' : `rgba(255,240,200,${.75 + v * .25})`); hg.addColorStop(.35, lite ? 'rgba(255,140,0,.25)' : 'rgba(255,160,40,.4)'); hg.addColorStop(1, 'rgba(255,120,0,0)');
+  g.fillStyle = hg; g.beginPath(); g.arc(c, c, R * .7 * (1 + v * .15), 0, 6.283); g.fill();
+
+  /* orange light-thread sphere */
+  g.lineWidth = .9 * px;
+  for (const h of NC.T) { const s0 = h.s + t * h.sp * k; g.beginPath();
+    for (let i = 0; i <= 22; i++) { const a = s0 + h.len * i / 22, w = h.rr * (1 + .05 * Math.sin(a * 3 + t * 2.5 * k + h.j) + v * .1 * Math.sin(a * 5 + t * 16));
+      const p = rot([(h.e1[0] * Math.cos(a) + h.e2[0] * Math.sin(a)) * w, (h.e1[1] * Math.cos(a) + h.e2[1] * Math.sin(a)) * w, (h.e1[2] * Math.cos(a) + h.e2[2] * Math.sin(a)) * w]);
+      i ? g.lineTo(c + p[0] * R, c + p[1] * R) : g.moveTo(c + p[0] * R, c + p[1] * R); }
+    g.strokeStyle = lite ? `rgba(235,${105 + (h.j * 10 | 0)},0,.7)` : `rgba(255,${110 + (h.j * 12 | 0)},30,.42)`; g.stroke(); }
+  g.restore();
+}
+
 // ---------------------------------------------------------------- IRIS orb (same Jarvis orb as the AI Office: js/iba-office.js irisOrb, p464)
 function irisOrb(canvas, still = false) {
   const g = canvas.getContext('2d'), COL_D = { idle: [95, 225, 242], think: [242, 193, 78], speak: [111, 227, 166] },
     COL_L = { idle: [14, 138, 162], think: [205, 140, 10], speak: [24, 150, 95] }; // light screen: deeper rings so they show on white (p511)
-  const lite = () => !!canvas.closest('#iba-phx.light'); let COL = lite() ? COL_L : COL_D;
+  const lite = () => false; /* p714: the light screen has a dark page too, so the dark-screen colours fit both */ let COL = COL_D; const NC = makeCore(canvas.width);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; let state = canvas.hasAttribute('data-think') ? 'think' : 'idle', cur = [...COL.idle], raf = 0, t0 = performance.now(), live = true;
   function draw(now) {
     if (!live) return; COL = lite() ? COL_L : COL_D; const t = (now - t0) / 1000, w = canvas.width, c = w / 2, want = COL[state] || COL.idle;
@@ -452,9 +499,8 @@ function irisOrb(canvas, still = false) {
       for (const [rad, spd, len, wdt, al] of [[R * 1.5, .9, 1.1, 2.4, .85], [R * 1.5, .9, .5, 2.4, .5], [R * 1.7, -.55, .8, 1.4, .6]]) {
         const a0 = t * spd * sp + (al === .5 ? Math.PI : 0); g.beginPath(); g.arc(0, 0, rad, a0, a0 + len); g.strokeStyle = col(al); g.lineWidth = wdt * px; g.lineCap = 'round'; g.stroke(); }
       g.restore(); }
-    const core = g.createRadialGradient(c - R * .25, c - R * .3, R * .1, c, c, R); core.addColorStop(0, '#ffffff'); core.addColorStop(.25, `rgb(${r},${gg},${b})`); core.addColorStop(1, '#08202b');
-    g.beginPath(); g.arc(c, c, R * (1 + Math.sin(t * 2) * .012), 0, Math.PI * 2); g.fillStyle = core; g.fill();
-    if (state === 'think') { const y = c - R + ((t * 160 * px) % (2 * R)); g.save(); g.beginPath(); g.arc(c, c, R, 0, Math.PI * 2); g.clip(); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(c - R, y, 2 * R, 3 * px); g.restore(); }
+    /* p714 (martin): no solid ball any more: orange light-thread core inside a blue plasma web */
+    newCore(g, c, R, px, t, state, false, NC);
     raf = reduce || still ? 0 : requestAnimationFrame(draw);
   }
   raf = requestAnimationFrame(draw);
