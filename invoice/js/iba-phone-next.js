@@ -24,7 +24,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p726';
+const VERSION = '18.0.0-p727';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -486,10 +486,10 @@ function newCore(g, c, R, px, t, state, lite, NC) {
 
 // ---------------------------------------------------------------- IRIS orb (same Jarvis orb as the AI Office: js/iba-office.js irisOrb, p464)
 function irisOrb(canvas, still = false) {
-  const g = canvas.getContext('2d'), COL_D = { idle: [95, 225, 242], think: [242, 193, 78], speak: [111, 227, 166] },
+  const g = canvas.getContext('2d'), COL_D = { idle: [95, 225, 242], think: [242, 193, 78], speak: [111, 227, 166], miss: [255, 82, 82] },
     COL_L = { idle: [14, 138, 162], think: [205, 140, 10], speak: [24, 150, 95] }; // light screen: deeper rings so they show on white (p511)
   const lite = () => false; /* p714: the light screen has a dark page too, so the dark-screen colours fit both */ let COL = COL_D; const NC = makeCore(canvas.width);
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; let state = canvas.hasAttribute('data-think') ? 'think' : 'idle', cur = [...COL.idle], raf = 0, t0 = performance.now(), live = true;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; let state = canvas.hasAttribute('data-miss') ? 'miss' : canvas.hasAttribute('data-think') ? 'think' : 'idle', cur = [...COL.idle], raf = 0, t0 = performance.now(), live = true;
   function draw(now) {
     if (!live) return; COL = lite() ? COL_L : COL_D; const t = (now - t0) / 1000, w = canvas.width, c = w / 2, want = COL[state] || COL.idle;
     for (let i = 0; i < 3; i++) cur[i] += (want[i] - cur[i]) * .07; const [r, gg, b] = cur.map(Math.round), R = w * .27, px = w / 240;
@@ -526,7 +526,7 @@ function startOrbs(scope) {
 }
 let irisFlight = null;
 function centerOrb(thinking = false) {
-  return `<canvas class="orb big" data-center-orb aria-hidden="true"${thinking ? ' data-think' : ''}></canvas>`;
+  return `<canvas class="orb big" data-center-orb aria-hidden="true"${thinking === 'miss' ? ' data-miss' : thinking ? ' data-think' : ''}></canvas>`;
 }
 function activeOrb() {
   return root.querySelector('[data-center-orb]') || root.querySelector('[data-head]');
@@ -692,8 +692,12 @@ function deptGroups() {
 /* p726 (martin): IRIS takes time to think before the answer shows: a random 5, 7, 9, 12 or 15 seconds (or longer if the search itself is slower) */
 const THINK_S = [5, 7, 9, 12, 15];
 const thinkSeq = {};
+/* p727 (martin): the app's success / error sounds when IRIS gives the answer (menu Sounds On/Off still rules) */
+function irisSound(ok) { try { if (window.armSearchIntent) window.armSearchIntent(); const f = ok ? window.playSystemSuccess : window.playSystemError; if (typeof f === 'function') f(); } catch (_) {} }
 function thinkTimer(kind) { const id = (thinkSeq[kind] = (thinkSeq[kind] || 0) + 1), ms = THINK_S[Math.floor(Math.random() * THINK_S.length)] * 1000, t0 = Date.now();
-  return { id, wait: () => new Promise((ok) => setTimeout(ok, Math.max(0, ms - (Date.now() - t0)))), live: () => id === thinkSeq[kind] }; }
+  return { id, wait: () => new Promise((ok) => setTimeout(ok, Math.max(0, ms - (Date.now() - t0)))), live: () => id === thinkSeq[kind],
+    /* p727 (martin): nothing found = IRIS turns red and keeps looking 3 to 5 more seconds before saying so */
+    miss: async () => { st.irisMiss = kind; if (st.on) paint(); await new Promise((ok) => setTimeout(ok, (3 + Math.floor(Math.random() * 3)) * 1000)); if (st.irisMiss === kind) st.irisMiss = ''; } }; }
 async function runTrack(q) {
   q = String(q || '').trim().replace(/[?!.]+$/, '').replace(/^(po|lpo)[\s#:-]*/i, '');
   st.q = q; st.fold = null; st.po = null; st.track = null;
@@ -708,6 +712,7 @@ async function runTrack(q) {
   catch (e) { console.warn('[phone next] search', e); st.track = { mode: 'error', message: 'The search failed. Try again.' }; }
   st.dirHits = await dirP;
   await tk.wait(); if (!tk.live()) return;
+  { const t = st.track, miss = !(st.dirHits || []).length && (!t || (t.mode !== 'pos' && t.mode !== 'suggest')); if (miss) { await tk.miss(); if (!tk.live()) return; } irisSound(!miss); }
   st.tracking = false;
   if (st.on) paint();
 }
@@ -753,6 +758,7 @@ async function runMat(q) {
     }
   } catch (e) { console.warn('[phone next] material search', e); st.mres = { error: 'Material search failed. Try again.' }; }
   await tk.wait(); if (!tk.live()) return;
+  { const miss = !st.mres || st.mres.error || !(st.mres.rows || []).length; if (miss) { await tk.miss(); if (!tk.live()) return; } irisSound(!miss); }
   st.msearching = false;
   if (st.on) paint();
 }
@@ -1003,7 +1009,7 @@ function vApproveMat() {
 // folders (invoice)
 function vSearch() {
   const form = `<form class="ask" data-form="inv"><input type="search" name="q" value="${esc(st.q)}" placeholder="PO number or vendor" aria-label="Search" enterkeyhint="search" autocomplete="off"><button type="submit">Ask</button></form>`;
-  if (st.tracking) return form + '<div class="empty">Looking through the cabinets…</div>';
+  if (st.tracking) return form + '<div class="empty">' + (st.irisMiss === 'inv' ? 'Still looking… checking every cabinet again' : 'Looking through the cabinets…') + '</div>';
   const t = st.track;
   if (!t) return form + chips('data-q') + '<div class="empty">Type a PO number or a vendor. The folders show where each invoice is.</div>';
   if (t.mode === 'suggest') return form + `<p class="msg">${esc(t.message || 'Which vendor?')}</p><div class="chips" style="margin:0">${(t.suggestions || []).map((v) => `<button type="button" data-q="${esc(v)}">${esc(v)}</button>`).join('')}</div>`;
@@ -1016,7 +1022,7 @@ function vSearch() {
   }
   const dirFold = dh.length ? `<button type="button" class="fold" style="--c:#7FE3D6" data-fold="__direct"><span class="n">${dh.length}</span><b>Direct approval</b><small>${esc(['PO ' + dh[0].po, dh[0].vendor].filter(Boolean).join(' · '))}</small></button>` : '';
   if (t.mode !== 'pos' && dirFold) return form + `<div class="sec" style="margin-top:0"><h3>Found in Direct approval</h3><button type="button" data-clear>Clear</button></div><div class="folds">${dirFold}</div>`;
-  if (t.mode !== 'pos') return form + `<p class="msg${t.mode === 'error' ? ' bad' : ''}">${esc(t.message || 'Nothing found.')}</p>` + (/^\d{3,}$/.test(st.q) ? `<div class="docs"><button type="button" data-lpo="${esc(st.q)}">LPO</button></div>` : '');
+  if (t.mode !== 'pos') return form + `<p class="msg${t.mode === 'error' ? ' bad' : ''}"><b>Nothing found.</b> ${esc(t.message && !/^nothing found\.?$/i.test(t.message) ? t.message : '')}</p>` + (/^\d{3,}$/.test(st.q) ? `<div class="docs"><button type="button" data-lpo="${esc(st.q)}">LPO</button></div>` : '');
   const pos = trackPos();
   if (st.po != null && pos[st.po]) {
     const p = pos[st.po], f = DEPTS.find((d) => d.id === st.fold);
@@ -1055,7 +1061,7 @@ function trfCard(r) {
 function myJobRows() { return matJobs().map((j) => ({ control: j.control, type: j.type, products: j.product, from: j.from, to: j.to, status: j.step, created: day(j.at), qty: j.qty, waiting_for: 'you' })); }
 function vSearchMat() {
   const form = `<form class="ask" data-form="mat"><input type="search" name="q" value="${esc(st.mq)}" placeholder="Item, vehicle or TRF no." aria-label="Search material" enterkeyhint="search" autocomplete="off"><button type="submit">Ask</button></form>`;
-  if (st.msearching) return form + '<div class="empty">Looking through the transfers…</div>';
+  if (st.msearching) return form + '<div class="empty">' + (st.irisMiss === 'mat' ? 'Still looking… checking every transfer again' : 'Looking through the transfers…') + '</div>';
   const rows = st.mq ? ((st.mres && st.mres.rows) || []) : myJobRows();
   if (st.mfold) {
     const f = MFOLDS.find((x) => x.id === st.mfold) || {};
@@ -1067,7 +1073,7 @@ function vSearchMat() {
   const stock = sk ? `<div class="stock"><div class="h"><b>${esc(sk.name)}</b><small>${esc(sk.code)} · stock now</small></div>${sk.rows.map(([n, v]) => `<div class="bar"><span>${esc(n)}</span><i><s style="width:${Math.max(3, Math.round(v / max * 100))}%"></s></i><span>${esc(qtyText(v))} ${esc(sk.unit)}</span></div>`).join('') || '<p class="muted" style="margin-top:6px">No stock at any site.</p>'}${sk.more ? `<p class="muted" style="margin-top:6px">${sk.more} more item${sk.more === 1 ? '' : 's'} match. Type more of the name to pick another.</p>` : ''}</div>` : '';
   const exact = st.mq && trfId(st.mq) ? rows.filter((r) => norm(r.control) === norm(trfId(st.mq))) : [];
   if (exact.length) return form + `<div class="sec" style="margin-top:0"><h3>Transfer found</h3><button type="button" data-mclear>Clear</button></div>` + exact.map(trfCard).join('');
-  const title = st.mq ? (rows.length ? 'Transfers for “' + esc(st.mq) + '”' : 'No transfers for “' + esc(st.mq) + '”') : (rows.length ? 'Your material jobs' : 'Type an item, vehicle or TRF no.');
+  const title = st.mq ? (rows.length ? 'Transfers for “' + esc(st.mq) + '”' : 'Nothing found for “' + esc(st.mq) + '”') : (rows.length ? 'Your material jobs' : 'Type an item, vehicle or TRF no.');
   return form + (st.mq ? '' : chips('data-mq')) + stock + `<div class="sec" style="margin-top:0"><h3>${title}</h3>${st.mq ? '<button type="button" data-mclear>Clear</button>' : ''}</div>
     ${rows.length ? `<div class="folds">${MFOLDS.map((f) => { const n = rows.filter((r) => stepOf(r.status) === f.id).length; return n ? `<button type="button" class="fold" style="--c:${f.c}" data-mf="${f.id}"><span class="n">${n}</span><b>${esc(f.name)}</b><small>${esc(f.sub)}</small></button>` : ''; }).join('')}</div>` : ''}
     ${st.mres && st.mres.note ? `<p class="msg" style="margin-top:12px">${esc(st.mres.note)}</p>` : ''}`;
@@ -1372,7 +1378,7 @@ function paint() {
   const previousBounds = previousOrb && previousOrb.getBoundingClientRect();
   const keep = body.dataset.v === st.side + st.view ? body.scrollTop : 0;
   const foldersOrb = st.view === 'search'
-    ? '<div class="folder-orb">' + centerOrb(m ? st.msearching : st.tracking) + '</div>' : '';
+    ? '<div class="folder-orb">' + centerOrb(st.irisMiss === (m ? 'mat' : 'inv') ? 'miss' : (m ? st.msearching : st.tracking)) + '</div>' : '';
   body.innerHTML = '<div class="view">' + foldersOrb
     + (st.view === 'next' ? upNext(true) : st.view === 'detail' ? vNextDetail() : V[st.view]()) + '</div>';
   const nextOrb = activeOrb();
