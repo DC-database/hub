@@ -130,3 +130,4 @@ table.vh-in{width:60%;border-collapse:collapse}.vh-in th{background:#0d3b5c;colo
 .vh-none-yet thead,.vh-none-yet tbody:last-child{display:none}.vh-none-yet.vh-show thead{display:table-header-group}
 tr.vh-clash td{background:#fff4f2}.vh-st .vh-note{color:#a4402e;font-size:10.5px}
 .vh-st td:first-child{white-space:nowrap}
+.vh-photo{width:100%;height:210px;object-fit:cover;border-radius:8px;display:block;background:#eef2f4}.vh-phcap{font-size:10px;color:#7a8a94;margin-top:3px;text-align:right}

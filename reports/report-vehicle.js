@@ -204,12 +204,22 @@
         const sites = new Set(v.lines.map((l) => l.site)).size;
         const fact = (l, val) => "<div class=\"vh-fact\"><div class=\"vh-lab\">" + l + "</div><div class=\"vh-val\">" + x.esc(val || "-") + "</div></div>";
         const kpi = (l, val) => "<div class=\"vh-kpi\"><span>" + l + "</span><b>" + val + "</b></div>";
+        /* p683: real photo from "Vehicle photos": named by plate or fleet no. first, else by model (HILUX.jpg, COASTER.jpg), else the drawing */
+        let picHtml = pic((v.what || "") + " " + (v.type || "") + " " + (v.brand || ""));
+        try {
+          const ph = await x.photos(), al = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+          const own = ph.find((f) => (v.plate && f.n === al(v.plate)) || (v.fleet && f.n === al(v.fleet)));
+          const desc = al([v.what, v.type, v.brand].join(" "));
+          const mod = own ? null : ph.filter((f) => f.n.length >= 3 && !/^\d+$/.test(f.n) && desc.indexOf(f.n) >= 0).sort((a, b) => b.n.length - a.n.length)[0];
+          const f = own || mod, url = f && await f.url();
+          if (url) picHtml = "<img class=\"vh-photo\" src=\"" + url + "\" alt=\"" + x.esc(f.name) + "\"><div class=\"vh-phcap\">" + (own ? "Photo of this vehicle" : "Model photo (" + x.esc(f.name) + ")") + "</div>";
+        } catch (e) { console.error(e); }
         const title = "Vehicle costs - " + label(v);
         const html = "<div class=\"cc-page vh-page\">" + head("Vehicle Cost Report", "All years · Epicor data as of " + x.esc(asOf) + " · QAR") +
           "<div class=\"vh-hero\"><div><div class=\"vh-plate\"><i>QATAR</i><b>" + x.esc(v.plate || "?") + "</b></div>" +
           "<div class=\"vh-lab\">Vehicle</div><div class=\"vh-val vh-name\">" + x.esc((v.what || "Not in Fleet.csv / Vehicle.csv") + (v.brand && v.what && v.what.toUpperCase().indexOf(v.brand.toUpperCase()) < 0 ? " · " + v.brand.toUpperCase() : "")) + "</div>" +
           "<div class=\"vh-facts\">" + fact("Fleet No.", v.fleet) + fact("Model year", v.year) + fact("Location", v.loc) + fact("Sites used", String(sites)) + "</div></div>" +
-          "<div>" + pic((v.what || "") + " " + (v.type || "") + " " + (v.brand || "")) + "</div></div>" +
+          "<div>" + picHtml + "</div></div>" +
           "<div class=\"vh-kpis\">" + kpi("Total cost", m(v.amt)) + kpi(NY + " (current)", m(sumY(v, NY))) + kpi(String(NY - 1), m(sumY(v, NY - 1))) + kpi("POs / lines", allPos.size + " / " + v.lines.length) + "</div>" +
           "<h3 class=\"vh-h\">Cost per year</h3><table class=\"vh-t vh-yt\"><thead><tr><th>Year</th><th class=\"r\">POs</th><th class=\"r\">Lines</th><th style=\"width:38%\"></th><th class=\"r\">Cost</th></tr></thead><tbody>" + yRows +
           "<tr class=\"vh-tot\"><td>Total</td><td class=\"r\">" + allPos.size + "</td><td class=\"r\">" + v.lines.length + "</td><td></td><td class=\"r\">" + m(v.amt) + "</td></tr></tbody></table>" +

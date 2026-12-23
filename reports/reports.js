@@ -117,6 +117,25 @@
     }
     return null;
   }
+  /* p683 (Irwin): pictures in a "Vehicle photos" sub-folder of the CSV folder (or picked with the CSVs).
+     Returns [{ n: name without extension, letters+digits only, lower case, name, url() }]. */
+  const IMG = /\.(jpe?g|png|webp|gif|bmp|avif)$/i;
+  let photoCache = null;
+  async function photos() {
+    const out = [], add = (name, get) => out.push({ n: name.replace(IMG, "").toLowerCase().replace(/[^a-z0-9]/g, ""), name,
+      url: async () => { const f = await get(); return f ? URL.createObjectURL(f) : ""; } });
+    if (pickedFiles) { pickedFiles.forEach((f, name) => { if (IMG.test(name)) add(f.name, async () => f); }); return out; }
+    if (!dirHandle) return out;
+    if (photoCache && Date.now() - photoCache.t < 60000) return photoCache.list;
+    try {
+      for await (const [name, h] of dirHandle.entries()) {
+        if (h.kind !== "directory" || !/^(vehicle\s*photos?|photos?)$/i.test(name.trim())) continue;
+        for await (const [fn, fh] of h.entries()) if (fh.kind === "file" && IMG.test(fn)) add(fn, () => fh.getFile());
+      }
+    } catch (e) { console.error(e); }
+    photoCache = { t: Date.now(), list: out };
+    return out;
+  }
   async function load(base) {
     const key = base.toLowerCase();
     const f = await fileFor(base);
@@ -251,7 +270,7 @@
     }
     const wait = say("Making " + p.report.name + "…");
     try {
-      const out = await p.report.build({ load, esc, money, num, niceDate, host: host(), download }, p.args);
+      const out = await p.report.build({ load, photos, esc, money, num, niceDate, host: host(), download }, p.args);
       wait.remove();
       if (out.error) { uncover(); fromView = null; say(out.error); return; }
       if (out.file) {                         // a file report (CSV): download, no viewer

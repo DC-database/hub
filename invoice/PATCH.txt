@@ -1,3 +1,8 @@
+18.0.0 patch 683 - 23-Dec-2026
+1. Reports bot, Vehicle costs (Irwin): real photos from DC Files\CSV\Vehicle photos. Plate / fleet no. named photo first ("Photo of this vehicle"), else model photo by name (HILUX.jpg, COASTER.jpg = "Model photo"), else the drawing. Picked-files mode also accepts the pictures.
+IRIS note: Reports bot
+Files: index.html, js/iba-iris-brain.js, ../reports/index.html, ../reports/reports.js, ../reports/report-vehicle.js, ../reports/report-committed.css
+
 18.0.0 patch 682 - 23-Dec-2026
 1. Reports bot, Vehicle costs (Irwin): "Which vehicle?" now has a search box with a drop-down of every vehicle (Fleet.csv + Vehicle.csv). Type plate, fleet no., type or brand (hilux finds HI-LUX), pick with click or arrows + Enter. Any report input can now offer a search list (reports.js searchBox).
 IRIS note: Reports bot
