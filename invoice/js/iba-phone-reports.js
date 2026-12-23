@@ -16,7 +16,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneReports) return;
-const VERSION = '18.0.0-p710';
+const VERSION = '18.0.0-p711';
 const RAW = 'https://raw.githubusercontent.com/DC-database/hub/main/reports/pack/';
 const REP = '../reports/';
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -183,14 +183,27 @@ async function statusData() {
 /* invoices of one PO (invoice_entries/<PO>), kept for this visit */
 const INV = {};
 function invDb() { try { return typeof invoiceDb !== 'undefined' && invoiceDb && invoiceDb.ref ? invoiceDb : null; } catch (_) { return null; } }
-function poInvoices(po) {
-  if (INV[po]) return INV[po];
+/* p711 (martin, Firebase 10 GB): a PO's invoices are read once a day per phone (Qatar day), kept in IndexedDB */
+const qDay = () => new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+function poInvoices(po, fresh) {
+  if (INV[po] && !fresh) return INV[po];
   const d = invDb();
-  INV[po] = !d ? Promise.resolve(null) : d.ref('invoice_entries/' + po).once('value').then((s) => {
-    const v = (s && s.val()) || {};
-    return Object.keys(v).map((k) => Object.assign({ key: k }, v[k] || {}));
-  }).catch(() => { delete INV[po]; return null; });
+  INV[po] = (async () => {
+    if (!fresh) { const c = await kv('inv:' + po); if (c && c.day === qDay() && Array.isArray(c.list)) return c.list; }
+    if (!d) return null;
+    const snap = await d.ref('invoice_entries/' + po).once('value');
+    const v = (snap && snap.val()) || {};
+    const list = Object.keys(v).map((k) => Object.assign({ key: k }, v[k] || {}));
+    kv('inv:' + po, { day: qDay(), list });
+    return list;
+  })().catch(() => { delete INV[po]; return null; });
   return INV[po];
+}
+function startInv(out) {
+  if (!out || out.inv || out.loading) return;
+  out.loading = true; out.done = 0;
+  manyInvoices(out.list.map((x) => x.po), () => { out.done++; if (out.done % 8 === 0 && S.out === out) paint(); }).then((m) => { out.inv = m; out.loading = false; if (S.out === out) paint(); });
+  paint();
 }
 async function manyInvoices(pos, onStep) {
   const out = {}; let i = 0;
@@ -330,7 +343,7 @@ function tiles(value, del, bal, inp, on) {
   const t = (k, v, c) => on
     ? '<button type="button" class="rp-tile tb' + (S.flt === k ? ' on' : '') + '" data-rp-flt="' + k + '" aria-pressed="' + (S.flt === k) + '"><small>' + FLT[k].t + '</small><b class="' + c + '">' + v + '</b></button>'
     : '<div class="rp-tile"><small>' + FLT[k].t + '</small><b class="' + c + '">' + v + '</b></div>';
-  return '<div class="rp-tiles">' + t('value', short(value), '') + t('del', short(del), 'c-del') + t('bal', short(bal), '') + t('ip', inp == null ? '…' : short(inp), 'c-ip') + '</div>';
+  return '<div class="rp-tiles">' + t('value', short(value), '') + t('del', short(del), 'c-del') + t('bal', short(bal), '') + t('ip', inp == null ? 'Tap' : short(inp), 'c-ip') + '</div>';
 }
 function bar(value, del, inp) {
   const p = (v) => (value > 0 ? Math.max(0, Math.min(100, v / value * 100)) : 0);
@@ -364,7 +377,8 @@ function vStatus() {
     (o.mode === 'site' ? esc(m && m.name ? m.name + ' · ' : '') : 'By vendor · ') + L.length + ' open PO' + (L.length === 1 ? '' : 's') + (o.total > L.length ? ' (of ' + o.total + ')' : '') + '</small></div>';
   if (!L.length) return '<div class="rp">' + h + '<div class="rp-lbl">No open POs (Open = TRUE in POVALUE2).</div></div>';
   h += tiles(T.v, T.d, T.v - T.d, ip, true) + bar(T.v, T.d, ip) + legend;
-  if (!inv) h += busy('Reading invoices ' + (o.done || 0) + ' of ' + L.length + '…');
+  if (!inv && o.loading) h += busy('Reading invoices ' + (o.done || 0) + ' of ' + L.length + '…');
+  else if (!inv) h += '<button type="button" class="rp-load" data-rp-loadinv><b>Show what is in process</b><small>Reads the invoices of these ' + L.length + ' open PO' + (L.length === 1 ? '' : 's') + ' (kept on this phone for today)</small></button>';
   else h += '<div class="rp-lbl">In process · where it is waiting · tap to filter</div><div class="rp-3">' +
     [['srv', 'For SRV / site'], ['appr', 'Approvals'], ['acc', 'Accounts']].map(([g, l]) => '<button type="button" class="rp-tile tb' + (S.flt === g ? ' on' : '') + '" data-rp-flt="' + g + '" aria-pressed="' + (S.flt === g) + '"><small>' + l + '</small><b>' + G[g][0] + ' · ' + short(G[g][1]) + '</b></button>').join('') + '</div>';
   const needInv = ['ip', 'srv', 'appr', 'acc'].includes(S.flt);
@@ -393,7 +407,7 @@ function poRow(x, s) {
   else if (f === 'del') { big = whole(x.del); lab = 'delivered'; }
   else if (f === 'ip' && s) { big = whole(s.amt); lab = 'in process'; }
   else if ((f === 'srv' || f === 'appr' || f === 'acc') && s) { big = whole(s[f][1]); lab = f === 'srv' ? 'for SRV' : f === 'appr' ? 'at approvals' : 'at Accounts'; }
-  const info = s ? (s.n ? s.n + ' invoice' + (s.n === 1 ? '' : 's') + ' in process' : 'nothing in process') : '…';
+  const info = s ? (s.n ? s.n + ' invoice' + (s.n === 1 ? '' : 's') + ' in process' : 'nothing in process') : 'tap for its invoices';
   return '<button type="button" class="rp-po" data-rp-po="' + esc(x.po) + '"><span class="pi">' + PO_IC + '<small>PO</small></span><span class="m"><b>' + esc(x.po) + '</b><small class="v">' + esc(x.vendor || '') + '</small>' + bar(x.value, x.del, s ? s.amt : 0) +
     '<small>' + (x.site && S.out && S.out.mode !== 'site' ? 'Site ' + esc(x.site) + ' · ' : '') + esc(info) + '</small></span><span class="amt"><b class="' + (lab === 'balance' ? 'c-bal' : lab === 'delivered' ? 'c-del' : lab === 'PO value' ? '' : 'c-ip') + '">' + big + '</b><small>' + lab + '</small></span></button>';
 }
@@ -581,8 +595,7 @@ function openStatus(mode, key) {
     const out = await statusRun(mode, key);
     if (out.error) return out;
     if (mode === 'po') { rememberPo(out.po); return out; }
-    const pos = out.list.map((x) => x.po); out.done = 0;
-    manyInvoices(pos, () => { out.done++; if (out.done % 8 === 0 && S.out === out) paint(); }).then((m) => { out.inv = m; if (S.out === out) paint(); });
+    out.done = 0; // p711: invoices load only when asked (In process / For SRV / Approvals / Accounts tile or the button)
     return out;
   }, 'Loading PO status…');
 }
@@ -606,7 +619,8 @@ function click(b) {
   if (d.rpVendor) { openStatus('vendor', d.rpVendor); return true; }
   if (d.rpPo) { if (S.out && S.out.mode !== 'po') S.back.push({ rep: 'status', out: S.out, args: {} }); openStatus('po', d.rpPo); return true; }
   if (d.rpSp) { S.sp = S.sp === d.rpSp ? null : d.rpSp; paint(); return true; }
-  if (d.rpFlt) { S.flt = S.flt === d.rpFlt ? null : d.rpFlt; S.more = false; paint(); return true; }
+  if (d.rpFlt) { S.flt = S.flt === d.rpFlt ? null : d.rpFlt; S.more = false; if (['ip', 'srv', 'appr', 'acc'].includes(S.flt) && S.out && S.out.list && !S.out.inv) startInv(S.out); paint(); return true; }
+  if (d.rpLoadinv !== undefined) { startInv(S.out); return true; }
   if (d.rpMore !== undefined) { S.more = true; paint(); return true; }
   if (d.rpInv) {
     const inv = invByKey(d.rpInv); if (!inv) return true;
@@ -734,6 +748,9 @@ const CSS = `
 #iba-phx .rp-tile.tb::after{content:'⌄';position:absolute;right:9px;top:6px;font-size:12px;opacity:.45}
 #iba-phx .rp-tile.tb.on{border:2px solid #5CD3E3;background:#22394A}
 #iba-phx .rp-tile.tb.on::after{content:'✓';opacity:1;color:#5CD3E3}
+#iba-phx .rp-load{display:flex!important;flex-direction:column;gap:2px;width:100%!important;text-align:left;padding:12px 14px!important;border-radius:14px;border:2px dashed rgba(245,165,36,.6)!important;background:rgba(245,165,36,.08)!important}
+#iba-phx .rp-load b{font-size:15px;color:#F5C46B}#iba-phx .rp-load small{font-size:12px;opacity:.75}
+#iba-phx.light .rp-load b{color:#A65E00}
 #iba-phx .rp-fl{display:flex;align-items:center;gap:10px;justify-content:space-between;background:rgba(92,211,227,.12);border:1px solid rgba(92,211,227,.45);border-radius:12px;padding:8px 10px;font-size:12.5px}
 #iba-phx .rp-fl button{flex:none;font-weight:700;color:#5CD3E3;min-height:36px;padding:0 6px!important}
 #iba-phx .rp-pos{display:flex;flex-direction:column;gap:8px}

@@ -1,3 +1,8 @@
+18.0.0 patch 711 - 23-Dec-2026
+1. Phone Reports, PO status (martin, Firebase limit): site / vendor view reads no invoices until In process / For SRV / Approvals / Accounts or "Show what is in process" is tapped (or one PO is opened). Each PO's invoices are read once a day per phone and kept in IndexedDB.
+IRIS note: Phone Reports tab
+Files: index.html, js/iba-phone-reports.js, js/iba-iris-brain.js
+
 18.0.0 patch 710 - 23-Dec-2026
 1. Phone Reports, Vehicle costs (martin, sample approved): own phone layout - vehicle card with Qatar plate + driver + picture + facts, big total + tiles, cost per year bars, cost by activity (tap for sites), cost history by PO cards (tap for lines, Show older POs). Same numbers as the PC page.
 IRIS note: Phone Reports tab
