@@ -1,3 +1,8 @@
+18.0.0 patch 691 - 23-Dec-2026
+1. Reports bot, Vehicle costs (Irwin): non-203 lines naming the vehicle count when the same PO has a 203xx line for that vehicle. Excel: Part # column.
+IRIS note: Reports bot
+Files: index.html, js/iba-iris-brain.js, ../reports/index.html, ../reports/report-vehicle.js
+
 18.0.0 patch 690 - 23-Dec-2026
 1. Direct Approval, Print ESN / Print all ESN (also the print button in Direct records): a small "Where should the ESN go?" pop-up asks Middle or Right bottom. Right bottom = 1st ESN Right bottom, 2nd Right middle, 3rd Right top (for papers with a hand signature in the middle). Last pick remembered on that PC.
 IRIS note: Direct Approval
