@@ -24,7 +24,7 @@
 (function () {
 'use strict';
 if (window.ibaPhoneNext) return;
-const VERSION = '18.0.0-p705';
+const VERSION = '18.0.0-p709';
 const PATH = 'system_settings/phone_view_v1';
 const LS = 'iba-phone-view-v1';
 const OFF_LS = 'iba-phone-view-off-v1'; // Super Admin "Old view" on this phone only
@@ -1590,7 +1590,7 @@ async function enter() {
   build();
   document.body.classList.add('iba-phx');
   /* p705 (martin): iPhone users get the "Add to Home Screen" steps once (Android has its own install offer); later from the menu */
-  try { if (window.ibaApp && window.ibaApp.ios && !window.ibaApp.standalone() && !localStorage.getItem('iba-phx-install-hint-v1')) setTimeout(() => { if (!st.on) return; localStorage.setItem('iba-phx-install-hint-v1', String(Date.now())); window.ibaApp.guide(true); }, 2500); } catch (_) {} document.documentElement.classList.add('iba-phx-on');
+  try { if (window.ibaApp && !window.ibaApp.standalone() && !localStorage.getItem('iba-phx-install-hint-v1')) setTimeout(() => { /* p709 (martin): iPhone AND Android get the install steps once */ if (!st.on) return; localStorage.setItem('iba-phx-install-hint-v1', String(Date.now())); window.ibaApp.guide(true); }, 2500); } catch (_) {} document.documentElement.classList.add('iba-phx-on');
   applyZoom();
   await PA()?.whenReady?.();
   if (!st.on) return;

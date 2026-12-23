@@ -1,3 +1,8 @@
+18.0.0 patch 709 - 23-Dec-2026
+1. Phone view (martin): Android phones also get the install steps once after sign-in (iPhone already did since p705); both can open them again from the menu "Install app on this phone".
+IRIS note: Phone view (new)
+Files: index.html, js/iba-phone-next.js, js/iba-iris-brain.js
+
 18.0.0 patch 708 - 23-Dec-2026
 1. Phone Reports, PO status (martin): Paid / With Accounts invoice with only one PDF (invoice or SRV) opens it straight away; the Invoice PDF / SRV PDF pop-up only when both exist.
 IRIS note: Phone Reports tab
