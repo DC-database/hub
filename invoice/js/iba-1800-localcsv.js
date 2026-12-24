@@ -6,7 +6,7 @@
         or when the GitHub upload is newer than the OneDrive file and differs from it;
      3. progress-po for one PO (unchanged, js/iba-1705-addpo.js).
    Only the Super Admin on a desktop PC, and only where the folder is set (martin's PC for now). Everyone else: GitHub as before.
-   A small chip at the bottom left shows the source + file date; click it for details / Allow folder / Reload.
+   A small chip at the bottom centre (a dot after 6 s, patch 735) shows the source + file date; click it for details / Allow folder / Reload.
    Hooks: app-data-cache.js fetchCsvTextWithFallback() asks ibaLocalCsv.text() first and calls ibaLocalCsv.note() after a GitHub read;
    imRefreshPOVALUE2CsvNowInternal() reloads when ibaLocalCsv.newer() says the OneDrive file changed;
    app-invoice-entry-search.js asks ibaLocalCsv.githubPO() when a PO is not in the OneDrive file. */
@@ -194,10 +194,12 @@
         const s = document.createElement('style');
         s.id = 'iba-lcsv-css';
         s.textContent =
-            '#iba-lcsv{position:fixed;left:10px;bottom:8px;z-index:2147480500;font:600 11px/1 system-ui,Segoe UI,sans-serif;color:#cfe3f3;background:rgba(13,17,23,.72);border:1px solid rgba(159,179,194,.35);border-radius:999px;padding:5px 10px;cursor:pointer;opacity:.75;user-select:none}' +
-            '#iba-lcsv:hover{opacity:1}#iba-lcsv.ask{color:#1b1300;background:#f2c14e;border-color:#f2c14e;opacity:1}' +
+            '#iba-lcsv{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:2147480500;font:600 11px/1 system-ui,Segoe UI,sans-serif;color:#cfe3f3;background:rgba(13,17,23,.8);border:1px solid rgba(159,179,194,.35);border-radius:999px;padding:5px 10px;cursor:pointer;white-space:nowrap;transition:opacity .25s,padding .25s}' +
+            '#iba-lcsv.mini{width:10px;height:10px;padding:0;font-size:0;opacity:.55;overflow:hidden}#iba-lcsv.mini:hover{width:auto;height:auto;padding:5px 10px;font-size:11px;opacity:1}' +
+            '#iba-lcsv.mini{background:#2f9e5b;border-color:#2f9e5b}#iba-lcsv.mini.gh{background:#3b6fb6;border-color:#3b6fb6}#iba-lcsv.mini:hover{background:rgba(13,17,23,.8);border-color:rgba(159,179,194,.35)}' +
+            '#iba-lcsv.ask{color:#1b1300;background:#f2c14e;border-color:#f2c14e;opacity:1}' +
             '#iba-lcsv b{color:#7ee0a1;font-weight:700}#iba-lcsv.gh b{color:#9fc4ff}' +
-            '#iba-lcsv-box{position:fixed;left:10px;bottom:34px;z-index:2147480501;width:330px;font:13px/1.4 system-ui,Segoe UI,sans-serif;color:#e6edf3;background:rgba(13,17,23,.94);border:1px solid rgba(159,179,194,.4);border-radius:12px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.45)}' +
+'#iba-lcsv-box{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);z-index:2147480501;width:330px;font:13px/1.4 system-ui,Segoe UI,sans-serif;color:#e6edf3;background:rgba(13,17,23,.94);border:1px solid rgba(159,179,194,.4);border-radius:12px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.45)}' +
             '#iba-lcsv-box h4{margin:0 0 8px;font-size:13px;color:#f2c14e}#iba-lcsv-box .r{padding:6px 0;border-top:1px solid rgba(255,255,255,.08)}' +
             '#iba-lcsv-box .r small{display:block;color:#9fb3c2}#iba-lcsv-box .b{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}' +
             '#iba-lcsv-box button{font:600 12px system-ui,Segoe UI,sans-serif;border-radius:8px;border:1px solid rgba(159,179,194,.45);background:#1f2a36;color:#e6edf3;padding:5px 10px;cursor:pointer}' +
@@ -210,7 +212,7 @@
         if (!s) return { cls: '', html: 'PO list: <b>…</b>' };
         return { cls: s.from === 'GitHub' ? 'gh' : '', html: 'PO list: <b>' + s.from + '</b>' + (s.date ? ' ' + fmt(s.date) : '') };
     }
-    let paintT = 0;
+    let paintT = 0, miniT = 0;
     function paint() { clearTimeout(paintT); paintT = setTimeout(paintNow, 60); }
     function paintNow() {
         let chip = document.getElementById('iba-lcsv');
@@ -224,7 +226,14 @@
             document.body.appendChild(chip);
         }
         const c = chipText();
-        chip.className = c.cls;
+        // 18.0.0 patch 735 (martin): bottom centre, shrinks to a small dot after a few seconds (hover = label, click = panel).
+        if (chip.dataset.t !== c.html) {
+            chip.dataset.t = c.html;
+            chip.dataset.mini = '0';
+            clearTimeout(miniT);
+            if (c.cls !== 'ask') miniT = setTimeout(() => { const x = document.getElementById('iba-lcsv'); if (x && !x.classList.contains('ask')) { x.classList.add('mini'); x.dataset.mini = '1'; } }, 6000);
+        }
+        chip.className = c.cls + (chip.dataset.mini === '1' && c.cls !== 'ask' ? ' mini' : '');
         chip.innerHTML = c.html;
         if (document.getElementById('iba-lcsv-box')) fillBox();
     }

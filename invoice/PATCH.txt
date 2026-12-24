@@ -1,3 +1,8 @@
+18.0.0 patch 737 - 24-Dec-2026
+1. PO details source label (martin: it covered the side menu): moved to the bottom centre and shrinks to a small dot after 6 s (green = OneDrive, blue = GitHub). Hover shows the label, click opens the panel. Yellow "CSV folder: Allow" stays full size. Still Super Admin on a PC with the CSV folder only.
+IRIS note: PO lookup
+Files: index.html, js/iba-1800-localcsv.js, js/iba-iris-brain.js
+
 18.0.0 patch 736 - 24-Dec-2026
 1. Work History "Waiting on": the name tag text turned white (unreadable on gold) when the row was highlighted. The tag styles now sit in the same CSS layer as the row-hover rule, so the dark text stays.
 IRIS note: Material transfers
