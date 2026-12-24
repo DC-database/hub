@@ -44,7 +44,7 @@ ol,ul{list-style:none;margin:0;padding:0}
 <p><a href="./">Back to the work map</a></p><h1>Add your work</h1>
 <p class="m">Tell us about one job, from the start until it is finished. Use one form for each job. Simple words are fine.</p>
 <fieldset><legend>1. About you</legend>
-<div class="two"><div><label for="dept">Department <small>(not in the list? Type it)</small></label><input id="dept" list="depts" data-k="dept"></div><div><label for="name">Your name</label><input id="name" data-k="name"></div></div>
+<div class="two"><div><label for="deptsel">Department</label><select id="deptsel"></select><div id="other" hidden><label for="dept">Name of your department</label><input id="dept" data-k="dept"></div></div><div><label for="name">Your name</label><input id="name" data-k="name"></div></div>
 <label for="pos">Your position</label><input id="pos" data-k="pos"></fieldset>
 <fieldset><legend>2. The job</legend>
 <label for="job">Name of the job</label><input id="job" data-k="job" placeholder="Example: Weekly site stock report">
@@ -61,14 +61,17 @@ ol,ul{list-style:none;margin:0;padding:0}
 </form>
 <section id="show" aria-label="Your work as a flow chart"></section>
 <div id="bar"><p id="msg" role="status"></p><button type="button" class="go" id="save">Save my work</button><button type="button" id="open">Open saved work</button><button type="button" id="print">Print</button><button type="button" id="new">Start a new job</button><input type="file" id="file" accept=".html" hidden></div>
-<datalist id="depts"></datalist><datalist id="people"></datalist>
+<datalist id="people"></datalist>
 <script>{
-const DEPTS=["Finance", "HR", "IT", "Logistics", "Management", "PRO", "Procurement", "Projects", "Reception", "Site"],PEOPLE=["Admin / Accounts", "COO", "Camp boss", "Department Manager", "Employees", "Executive Secretary", "Finance", "Finance Manager", "HOP", "HR / Finance Manager", "HR Manager", "HR Officer", "HR system", "IT Coordinator", "Insurance company", "Logistics", "MD", "MOI", "Ooredoo", "PRO", "Procurement", "Project Manager", "QS", "Reception", "Site or department", "Vendor", "Woqod"];
+const DEPTS=["Finance", "HR", "IT", "Logistics", "MD and COO office", "PRO", "Procurement", "Projects", "Reception", "Site"],PEOPLE=["Admin / Accounts", "COO", "Camp boss", "Department Manager", "Employees", "Executive Secretary", "Finance", "Finance Manager", "HOP", "HR / Finance Manager", "HR Manager", "HR Officer", "HR system", "IT Coordinator", "Insurance company", "Logistics", "MD", "MOI", "Ooredoo", "PRO", "Procurement", "Project Manager", "QS", "Reception", "Site or department", "Vendor", "Woqod"];
 const $=i=>document.getElementById(i),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const KEY='iba-add-your-work',FIELDS=['dept','name','pos','job','start','often','result','next','note'];
 const blank=()=>({v:1,...Object.fromEntries(FIELDS.map(k=>[k,''])),needs:[''],steps:[step(1),step(2)]});
 const step=id=>({id,who:'',what:'',more:'',ok:false,no:''});
-$('depts').innerHTML=DEPTS.map(x=>`<option value="${esc(x)}">`).join('');$('people').innerHTML=PEOPLE.map(x=>`<option value="${esc(x)}">`).join('');
+const OTHER='Other (type the name)';
+$('deptsel').innerHTML=['<option value="">Choose</option>',...DEPTS.map(x=>`<option>${esc(x)}</option>`),`<option value="other">${OTHER}</option>`].join('');
+$('deptsel').onchange=e=>{const o=e.target.value==='other';$('other').hidden=!o;w.dept=o?'':e.target.value;$('dept').value='';if(o)$('dept').focus();draw()};
+$('people').innerHTML=PEOPLE.map(x=>`<option value="${esc(x)}">`).join('');
 let w=blank();
 // Saved work comes from a file, so keep only the fields and types this form knows.
 function clean(d){const s=x=>typeof x==='string'?x:'',b=blank();FIELDS.forEach(k=>b[k]=s(d[k]));
@@ -93,7 +96,7 @@ function lists(){
   <label for="more${i}">More details <small>(if any)</small></label><textarea id="more${i}" data-s="more" rows="2">${esc(s.more)}</textarea>
   <label class="yes"><input type="checkbox" data-s="ok"${s.ok?' checked':''}>This person must approve or sign</label>
   <div${s.ok?'':' hidden'}><label for="no${i}">What happens if they do not agree?</label><select id="no${i}" data-s="no">${noOptions(s)}</select></div></li>`).join('')}
-function fill(){FIELDS.forEach(k=>$(k).value=w[k]);lists();draw()}
+function fill(){FIELDS.forEach(k=>$(k).value=w[k]);const o=!!w.dept&&!DEPTS.includes(w.dept);$('deptsel').value=o?'other':w.dept;$('other').hidden=!o;lists();draw()}
 function say(t,bad){$('msg').textContent=t;$('msg').className=bad?'bad':''}
 $('f').onsubmit=e=>e.preventDefault();
 $('f').addEventListener('input',e=>{const t=e.target,d=t.dataset;t.removeAttribute('aria-invalid');say('');
@@ -110,7 +113,7 @@ $('f').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)ret
     if(d.do==='del'){w.steps.splice(i,1);w.steps.forEach(x=>{if(x.no===String(s.id))x.no=''});lists();$('addstep').focus()}
     else{const to=i+(d.do==='up'?-1:1);w.steps.splice(i,1);w.steps.splice(to,0,s);lists();$('who'+to).focus()}}
   draw()});
-function missing(){const m=[];[['dept','your department'],['name','your name'],['job','the name of the job'],['result','the result']].forEach(([k,t])=>{if(!w[k].trim())m.push([$(k),t])});
+function missing(){const m=[];[['dept','your department'],['name','your name'],['job','the name of the job'],['result','the result']].forEach(([k,t])=>{if(!w[k].trim())m.push([k==='dept'&&$('other').hidden?$('deptsel'):$(k),t])});
   w.steps.forEach((s,i)=>{const on=s.who.trim()||s.what.trim()||s.more.trim();if(!on&&(i||used().length))return;if(!s.who.trim())m.push([$('who'+i),`who does step ${i+1}`]);if(!s.what.trim())m.push([$('what'+i),`what happens in step ${i+1}`])});return m}
 $('save').onclick=()=>{const m=missing();document.querySelectorAll('[aria-invalid]').forEach(x=>x.removeAttribute('aria-invalid'));
   if(m.length){m.forEach(x=>x[0].setAttribute('aria-invalid','true'));m[0][0].focus();return say(`Please fill in ${m.map(x=>x[1]).join(', ')}.`,true)}
@@ -123,7 +126,7 @@ $('open').onclick=()=>$('file').click();
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const x=new DOMParser().parseFromString(await f.text(),'text/html').getElementById('work');w=clean(JSON.parse(x.textContent));fill();say(`Opened "${f.name}". Save it again after you change it.`)}catch{say('This file was not saved from this form. Please choose another one.',true)}};
 $('print').onclick=()=>print();
-let sure=0;$('new').onclick=()=>{if(Date.now()-sure>6000){sure=Date.now();return say('This clears the form. Save your work first, then press "Start a new job" again.',true)}sure=0;w=blank();fill();say('');$('dept').focus();scrollTo(0,0)};
+let sure=0;$('new').onclick=()=>{if(Date.now()-sure>6000){sure=Date.now();return say('This clears the form. Save your work first, then press "Start a new job" again.',true)}sure=0;w=blank();fill();say('');$('deptsel').focus();scrollTo(0,0)};
 try{const d=JSON.parse(localStorage.getItem(KEY));if(d)w=clean(d)}catch{}
 fill();
 }</script></body></html>
