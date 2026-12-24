@@ -44,7 +44,7 @@ ol,ul{list-style:none;margin:0;padding:0}
 <p><a href="./">Back to the work map</a></p><h1>Add your work</h1>
 <p class="m">Tell us about one job, from the start until it is finished. Use one form for each job. Simple words are fine.</p>
 <fieldset><legend>1. About you</legend>
-<div class="two"><div><label for="dept">Department</label><input id="dept" list="depts" data-k="dept"></div><div><label for="name">Your name</label><input id="name" data-k="name"></div></div>
+<div class="two"><div><label for="dept">Department <small>(not in the list? Type it)</small></label><input id="dept" list="depts" data-k="dept"></div><div><label for="name">Your name</label><input id="name" data-k="name"></div></div>
 <label for="pos">Your position</label><input id="pos" data-k="pos"></fieldset>
 <fieldset><legend>2. The job</legend>
 <label for="job">Name of the job</label><input id="job" data-k="job" placeholder="Example: Weekly site stock report">
@@ -53,7 +53,7 @@ ol,ul{list-style:none;margin:0;padding:0}
 <label for="result">What is the result when it is finished?</label><input id="result" data-k="result" placeholder="Example: Stock report approved and filed"></fieldset>
 <fieldset><legend>3. What is needed before you can start?</legend><p class="m">Papers, forms, information or money. Leave it empty if nothing is needed.</p>
 <ol class="need" id="needs"></ol><button type="button" class="add" id="addneed">Add one more</button></fieldset>
-<fieldset><legend>4. The steps</legend><p class="m">Write each step in order. Add a new step each time the work goes to another person.</p>
+<fieldset><legend>4. The steps</legend><p class="m">Write each step in order. Add a new step each time the work goes to another person. If a person or department is not in the list, type the name.</p>
 <ol id="steps"></ol><button type="button" class="add go" id="addstep">Add the next step</button></fieldset>
 <fieldset><legend>5. Anything else?</legend>
 <label for="next">Which job or department is waiting for your result? <small>(if any)</small></label><input id="next" data-k="next">
