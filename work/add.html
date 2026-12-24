@@ -63,7 +63,7 @@ ol,ul{list-style:none;margin:0;padding:0}
 <div id="bar"><p id="msg" role="status"></p><button type="button" class="go" id="save">Save my work</button><button type="button" id="open">Open saved work</button><button type="button" id="print">Print</button><button type="button" id="new">Start a new job</button><input type="file" id="file" accept=".html" hidden></div>
 <datalist id="people"></datalist>
 <script>{
-const DEPTS=["Finance", "HR", "IT", "Logistics", "MD and COO office", "PRO", "Procurement", "Projects", "Reception", "Site"],PEOPLE=["Admin / Accounts", "COO", "Camp boss", "Department Manager", "Employees", "Executive Secretary", "Finance", "Finance Manager", "HOP", "HR / Finance Manager", "HR Manager", "HR Officer", "HR system", "IT Coordinator", "Insurance company", "Logistics", "MD", "MOI", "Ooredoo", "PRO", "Procurement", "Project Manager", "QS", "Reception", "Site or department", "Vendor", "Woqod"];
+const DEPTS=["Finance", "HR", "IT", "Logistics", "MD and COO office", "PRO", "Procurement", "Projects", "Reception", "Site"],PEOPLE=["Admin / Accounts", "COO", "Camp boss", "Department Manager", "Employees", "Executive Secretary", "Finance", "Finance Manager", "HR / Finance Manager", "HR Manager", "HR Officer", "HR system", "IT Coordinator", "Insurance company", "Logistics", "MD", "MOI", "Ooredoo", "PRO", "Procurement", "Project Manager", "QS", "Reception", "Site or department", "Vendor", "Woqod"];
 const $=i=>document.getElementById(i),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const KEY='iba-add-your-work',FIELDS=['dept','name','pos','job','start','often','result','next','note'];
 const blank=()=>({v:1,...Object.fromEntries(FIELDS.map(k=>[k,''])),needs:[''],steps:[step(1),step(2)],fix:null});
