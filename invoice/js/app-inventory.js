@@ -547,6 +547,72 @@ function filterAndRenderInventoryJobRecords(baseEntries = null) {
     renderInventoryJobRecordsTable(filteredEntries);
 }
 
+// 18.0.0 patch 735 (martin): Work History "Waiting on" column. Shows the person the job waits
+// for now (the row's attention, else the saved source / approver / receiver / requester) with
+// the steps. Nothing is saved; it only reads the record.
+function invWaitingOnInfo(entry) {
+    const e = entry || {};
+    const clean = (v) => { const s = String(v == null ? '' : v).trim(); return (!s || s === '-' || /^(records|all)$/i.test(s)) ? '' : s; };
+    const type = String(e.for || e.jobType || '').trim();
+    const st = String(e.remarks || e.status || '').trim();
+    const att = clean(e.attention);
+    const hist = (() => { const h = e.history; return Array.isArray(h) ? h.filter(Boolean) : (h && typeof h === 'object' ? Object.values(h).filter(Boolean) : []); })()
+        .sort((a, b) => (Number(a.timestamp) || 0) - (Number(b.timestamp) || 0));
+    const byFor = (action) => { for (let i = hist.length - 1; i >= 0; i--) if (String(hist[i].action || '').trim() === action) return hist[i]; return null; };
+    const fmt = (ts) => { const d = new Date(Number(ts) || 0); if (!(Number(ts) > 0) || isNaN(d)) return ''; return String(d.getDate()).padStart(2, '0') + '/' + ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][d.getMonth()] + '/' + d.getFullYear(); };
+    if (isInventoryRecordCompletedOrClosed(e)) {
+        const h = byFor('Completed');
+        const who = h ? clean(h.by) : '';
+        const verb = type === 'Usage' ? 'Closed by' : 'Received by';
+        return { done: true, text: who ? verb + ' ' + who + (fmt(h.timestamp) ? ' · ' + fmt(h.timestamp) : '') : '' };
+    }
+    if (st === 'Bounced') return { name: att || clean(e.requestor) || clean(e.enteredBy), role: 'Requester', back: true, tip: 'Lower the qty and send again, or cancel' };
+    const plain = (e.originalJobType === 'Restock' || e.originalJobType === 'Usage');
+    const flows = {
+        Transfer: [['Source', 'sourceContact', ['Pending Source']], ['Approval', 'approver', ['Pending Admin', 'Pending']], ['Receiver', 'receiver', ['In Transit']]],
+        Restock: [['Approval', 'approver', ['Pending Admin', 'Pending']], ['Receiver', 'receiver', ['In Transit']]],
+        Usage: [['Approval', 'approver', ['Pending Admin', 'Pending']], ['Confirm use', 'requestor', ['Pending Confirmation']]],
+        Return: plain ? [['Approval', 'approver', ['Pending Admin', 'Pending']]] : [['Approval', 'approver', ['Pending Admin', 'Pending']], ['Receiver', 'receiver', ['In Transit']]]
+    };
+    const flow = flows[type];
+    const at = flow ? flow.findIndex((s) => s[2].includes(st)) : -1;
+    if (at < 0) return att ? { name: att, role: 'Next' } : null;
+    // who finished the earlier steps (history line written when the job moved on)
+    const doneBy = flow.map((s, i) => { const nx = flow[i + 1]; const h = nx ? byFor(nx[2][0]) : null; return h ? clean(h.by) : ''; });
+    const role = flow[at][0] === 'Confirm use' ? 'Requester' : flow[at][0];
+    return {
+        name: att || clean(e[flow[at][1]]),
+        role,
+        tip: (type === 'Transfer' && at === 0 && e.fromSite) ? 'Checks stock at ' + e.fromSite : (type === 'Usage' && at === 1 ? 'Confirms how many were used' : ''),
+        steps: flow.map((s) => s[0]), at, doneBy
+    };
+}
+
+function invWaitingOnHtml(info, esc, opts = {}) {
+    if (!info) return '';
+    if (info.done) return info.text ? `<span class="iba-wo-done"><i class="fa-solid fa-circle-check"></i> ${esc(info.text)}</span>` : '';
+    const ini = (n) => String(n).replace(/^Engr\.?\s*/i, '').split(/[\s.]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+    const chip = info.name
+        ? `<span class="iba-wo-chip${info.back ? ' is-back' : ''}" title="${esc((info.back ? 'Sent back to ' : 'Waiting on ') + info.name)}"><i class="iba-wo-av">${esc(ini(info.name))}</i><b>${info.back ? 'Back to ' : ''}${esc(info.name)}</b><em>· ${esc(info.role)}</em></span>`
+        : `<span class="iba-wo-chip is-none"><i class="fa-solid fa-triangle-exclamation"></i> No ${esc(String(info.role).toLowerCase())} person set</span>`;
+    if (opts.chipOnly) return chip;
+    const tip = info.tip ? `<span class="iba-wo-tip">${esc(info.tip)}</span>` : '';
+    const steps = (info.steps && info.steps.length > 1)
+        ? `<span class="iba-wo-steps">${info.steps.map((s, i) => `<span class="${i < info.at ? 'is-ok' : (i === info.at ? 'is-now' : '')}"${i < info.at && info.doneBy[i] ? ` title="Done by ${esc(info.doneBy[i])}"` : ''}>${esc(s)}</span>`).join('<i class="iba-wo-gap"></i>')}</span>`
+        : '';
+    return chip + tip + steps;
+}
+
+function invWaitingOnGroupHtml(items, esc) {
+    const infos = (items || []).map(invWaitingOnInfo).filter((x) => x && !x.done);
+    if (!infos.length) return invWaitingOnHtml(invWaitingOnInfo((items || [])[0]), esc);
+    const seen = new Map();
+    infos.forEach((x) => { const k = (x.name || '#none-' + x.role).toLowerCase() + '|' + x.role + '|' + (x.back ? 1 : 0); if (!seen.has(k)) seen.set(k, x); });
+    const list = [...seen.values()];
+    if (list.length === 1) return invWaitingOnHtml(list[0], esc);
+    return list.slice(0, 2).map((x) => invWaitingOnHtml(x, esc, { chipOnly: true })).join('') + (list.length > 2 ? `<span class="iba-wo-more">+${list.length - 2} more</span>` : '');
+}
+
 function renderInventoryJobRecordsTable(entries) {
     if (!reportingTableBody) return;
     if (typeof wdUiSetRecordsHeroContext === 'function') wdUiSetRecordsHeroContext('inventory');
@@ -564,7 +630,7 @@ function renderInventoryJobRecordsTable(entries) {
             <tr>
                 <th>Control ID</th><th>Product Name</th><th>Site Route</th>
                 <th>Ordered Qty</th><th>Delivered Qty</th><th>Shipping Date</th>
-                <th>Arrival Date</th><th>Contact</th><th>Status</th><th>Actions</th>
+                <th>Arrival Date</th><th>Contact</th><th>Status</th><th class="inv-wo-col">Waiting on</th><th>Actions</th>
             </tr>`;
     }
 
@@ -576,7 +642,7 @@ function renderInventoryJobRecordsTable(entries) {
         if (countDisplay) countDisplay.textContent = `(Total Records: 0)`;
         if (typeof wdUiUpdateMiniMetrics === 'function') wdUiUpdateMiniMetrics('job-records-summary-strip', [], 'Inventory Records');
         paintInventoryWorkHistoryTxnSwitch(0, 0);
-        reportingTableBody.innerHTML = '<tr><td colspan="10"><div class="wd-modern-empty-row"><i class="fa-solid fa-box-open"></i><strong>No inventory records found</strong><span>Select another inventory category or search term.</span></div></td></tr>';
+        reportingTableBody.innerHTML = '<tr><td colspan="11"><div class="wd-modern-empty-row"><i class="fa-solid fa-box-open"></i><strong>No inventory records found</strong><span>Select another inventory category or search term.</span></div></td></tr>';
         return;
     }
 
@@ -662,6 +728,7 @@ function renderInventoryJobRecordsTable(entries) {
             <td>${esc(entry.arrivalDate || '')}</td>
             <td>${esc(entry.contactName || '')}</td>
             <td class="inv-status-cell">${st ? `<span class="iba-wh-st${isInventoryRecordCompletedOrClosed(entry) ? ' is-done' : ''}">${esc(st)}</span>` : ''}</td>
+            <td class="inv-wo-col">${invWaitingOnHtml(invWaitingOnInfo(entry), esc)}</td>
             <td class="inv-actions-cell">
                 <div class="inv-row-actions">${actions}</div>
             </td>
@@ -671,7 +738,7 @@ function renderInventoryJobRecordsTable(entries) {
     if (!visibleGroups.length) {
         if (tableHead) tableHead.style.display = 'none';
         const label = txnMode === 'multi' ? 'multi' : 'single';
-        reportingTableBody.innerHTML = `<tr><td colspan="10"><div class="wd-modern-empty-row"><i class="fa-solid fa-box-open"></i><strong>No ${label} records</strong><span>Nothing in this tab is a ${label} transaction.</span></div></td></tr>`;
+        reportingTableBody.innerHTML = `<tr><td colspan="11"><div class="wd-modern-empty-row"><i class="fa-solid fa-box-open"></i><strong>No ${label} records</strong><span>Nothing in this tab is a ${label} transaction.</span></div></td></tr>`;
         return;
     }
 
@@ -731,6 +798,7 @@ function renderInventoryJobRecordsTable(entries) {
             <td>${esc(firstArrivalDate)}</td>
             <td>${esc(firstContact)}</td>
             <td class="inv-status-cell">${groupStatusHtml}</td>
+            <td class="inv-wo-col">${invWaitingOnGroupHtml(items, esc)}</td>
             <td class="inv-group-actions-cell">
                 <span class="inv-expand-hint">Click to expand</span>
             </td>

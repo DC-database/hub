@@ -1,0 +1,35 @@
+/* 18.0.0 patch 735 (martin): inventory Work History "Waiting on" column - who must act next. */
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #wd-reporting table.inv-job-records-table th.inv-wo-col,
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #wd-reporting table.inv-job-records-table td.inv-wo-col {
+  display: table-cell !important; width: 260px !important; min-width: 240px !important; white-space: normal !important; vertical-align: middle !important;
+}
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #wd-reporting td.inv-wo-col .iba-wo-chip {
+  display: inline-flex !important; align-items: center !important; gap: 7px !important; max-width: 100% !important; margin: 2px 4px 2px 0 !important;
+  padding: 3px 10px 3px 3px !important; border-radius: 999px !important; background: #EBD8A8 !important; border: 0 !important;
+  color: #1a1208 !important; -webkit-text-fill-color: #1a1208 !important; text-shadow: none !important; font-size: 12.5px !important; font-weight: 700 !important; line-height: 1.3 !important; white-space: nowrap !important;
+}
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #wd-reporting td.inv-wo-col .iba-wo-chip b { font-weight: 800 !important; overflow: hidden !important; text-overflow: ellipsis !important; color: inherit !important; -webkit-text-fill-color: inherit !important; }
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #wd-reporting td.inv-wo-col .iba-wo-chip em { font-style: normal !important; font-weight: 600 !important; opacity: .72 !important; font-size: 11.5px !important; color: inherit !important; -webkit-text-fill-color: inherit !important; }
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #wd-reporting td.inv-wo-col .iba-wo-av {
+  flex: none !important; width: 22px !important; height: 22px !important; border-radius: 50% !important; display: grid !important; place-items: center !important;
+  background: #1a1208 !important; color: #EBD8A8 !important; -webkit-text-fill-color: #EBD8A8 !important; font-size: 10px !important; font-style: normal !important; font-weight: 800 !important;
+}
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #wd-reporting td.inv-wo-col .iba-wo-chip.is-back { background: #ffb4a8 !important; }
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #wd-reporting td.inv-wo-col .iba-wo-chip.is-none {
+  background: transparent !important; border: 1px dashed #ffcf7a !important; padding: 3px 10px !important; color: #ffcf7a !important; -webkit-text-fill-color: #ffcf7a !important;
+}
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #wd-reporting td.inv-wo-col .iba-wo-tip { display: block !important; margin-top: 4px !important; font-size: 11.5px !important; font-weight: 500 !important; color: #c9c2b6 !important; -webkit-text-fill-color: #c9c2b6 !important; }
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #wd-reporting td.inv-wo-col .iba-wo-steps { display: flex !important; flex-wrap: nowrap !important; align-items: center !important; gap: 4px !important; margin-top: 6px !important; font-size: 11px !important; font-weight: 600 !important; color: #9aa6b0 !important; -webkit-text-fill-color: #9aa6b0 !important; white-space: nowrap !important; }
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #wd-reporting td.inv-wo-col .iba-wo-steps > span { display: inline-flex !important; align-items: center !important; gap: 4px !important; color: inherit !important; -webkit-text-fill-color: inherit !important; }
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #wd-reporting td.inv-wo-col .iba-wo-steps > span::before { content: "" !important; width: 8px !important; height: 8px !important; border-radius: 50% !important; border: 1.5px solid #6b7480 !important; box-sizing: border-box !important; }
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #wd-reporting td.inv-wo-col .iba-wo-steps > span.is-ok { color: #7fd3a0 !important; -webkit-text-fill-color: #7fd3a0 !important; }
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #wd-reporting td.inv-wo-col .iba-wo-steps > span.is-ok::before { background: #7fd3a0 !important; border-color: #7fd3a0 !important; }
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #wd-reporting td.inv-wo-col .iba-wo-steps > span.is-now { color: #EBD8A8 !important; -webkit-text-fill-color: #EBD8A8 !important; }
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #wd-reporting td.inv-wo-col .iba-wo-steps > span.is-now::before { background: #EBD8A8 !important; border-color: #EBD8A8 !important; box-shadow: 0 0 0 3px rgba(235,216,168,.25) !important; }
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #wd-reporting td.inv-wo-col .iba-wo-gap { display: inline-block !important; width: 10px !important; height: 1.5px !important; background: #4b525b !important; }
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #wd-reporting td.inv-wo-col .iba-wo-done { display: inline-block !important; font-size: 12px !important; font-weight: 600 !important; color: #9aa6b0 !important; -webkit-text-fill-color: #9aa6b0 !important; }
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #wd-reporting td.inv-wo-col .iba-wo-more { font-size: 11.5px !important; font-weight: 700 !important; color: #EBD8A8 !important; -webkit-text-fill-color: #EBD8A8 !important; }
+@media (max-width: 768px) {
+  .inv-job-records-body td.inv-wo-col::before { content: 'Waiting on'; }
+  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #wd-reporting table.inv-job-records-table td.inv-wo-col { display: flex !important; width: auto !important; flex-wrap: wrap !important; }
+}

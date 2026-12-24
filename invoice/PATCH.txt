@@ -1,3 +1,8 @@
+18.0.0 patch 735 - 24-Dec-2026
+1. Inventory Work History (martin, layout B): new "Waiting on" column next to Status. Gold name tag of the person the job waits for now (Source / Approval / Receiver / Requester) + step line (done = green, hover = who did it). Bounced = red "Back to <requester>". No name saved = dashed amber "No source person set". Completed = "Received by <name> · date" from history. Multi groups: one tag, or up to 2 + "+N more". Reads the record only, nothing saved.
+IRIS note: Material transfers
+Files: index.html, js/app-inventory.js, css/iba-1800-whnext.css (new), js/iba-iris-brain.js
+
 18.0.0 patch 734 - 24-Dec-2026
 1. PO details source panel (martin): ECommit / ECommit2 "not loaded yet" now says what loads them (Invoice Records PO search or Batch Entry; Find packing slip). Normal: they load only when needed.
 IRIS note: PO lookup
