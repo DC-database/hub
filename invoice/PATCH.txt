@@ -1,3 +1,8 @@
+18.0.0 patch 734 - 24-Dec-2026
+1. PO details source panel (martin): ECommit / ECommit2 "not loaded yet" now says what loads them (Invoice Records PO search or Batch Entry; Find packing slip). Normal: they load only when needed.
+IRIS note: PO lookup
+Files: index.html, js/iba-1800-localcsv.js, js/iba-iris-brain.js
+
 18.0.0 patch 733 - 23-Dec-2026
 1. Phone home search: the invoice you opened last is marked (teal box, "You opened this last").
 IRIS note: Phone Reports tab

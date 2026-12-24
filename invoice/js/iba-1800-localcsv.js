@@ -16,6 +16,8 @@
 
     const CANON = { 'povalue2.csv': 'POVALUE2.csv', 'ecommit.csv': 'ECommit.csv', 'ecommit2.csv': 'ECommit2.csv' };
     const LABEL = { 'povalue2.csv': 'PO list (POVALUE2)', 'ecommit.csv': 'ECommit', 'ecommit2.csv': 'Packing slips (ECommit2)' };
+    /* 18.0.0 patch 734: ECommit / ECommit2 load only when a screen needs them; say which one. */
+    const WHEN = { 'ecommit.csv': 'loads when you search a PO in Invoice Records, or open Batch Entry', 'ecommit2.csv': 'loads when you press "Find packing slip" (Invoice Entry, New Invoice, Batch Entry)' };
     const RAW = 'https://raw.githubusercontent.com/DC-database/hub/main/';
     const API = 'https://api.github.com/repos/DC-database/hub/commits?per_page=1&path=';
     const TEN_MIN = 10 * 60 * 1000;
@@ -241,7 +243,7 @@
         let h = '<h4>PO details source</h4><div style="color:#9fb3c2;font-size:12px;margin-bottom:6px">1. CSV folder "' + esc(dir ? dir.name : '-') + '" on this PC · 2. GitHub · 3. progress-po (one PO)</div>';
         Object.keys(CANON).forEach((k) => {
             const s = src[k];
-            h += '<div class="r"><b>' + esc(LABEL[k]) + '</b>: ' + (s ? esc(s.from) + (s.date ? ' · ' + esc(fmt(s.date)) : '') : 'not loaded yet') +
+            h += '<div class="r"><b>' + esc(LABEL[k]) + '</b>: ' + (s ? esc(s.from) + (s.date ? ' · ' + esc(fmt(s.date)) : '') : 'not loaded yet' + (WHEN[k] ? '<small>' + esc(WHEN[k]) + '</small>' : '')) +
                 (s && s.why ? '<small>' + esc(s.why) + '</small>' : '') + '</div>';
         });
         h += '<div class="b">' + (perm !== 'granted' ? '<button class="y" data-a="allow">Allow folder</button>' : '') +
