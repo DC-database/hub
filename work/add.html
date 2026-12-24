@@ -25,7 +25,6 @@ ol,ul{list-style:none;margin:0;padding:0}
 .need li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:8px;align-items:center;margin-top:10px}.need b{color:var(--in)}
 .step{background:var(--bg);border-radius:12px;padding:14px 16px 16px;margin-top:14px}
 .head{display:flex;align-items:center;gap:6px}.head b{flex:1;font-size:18px}.head button{background:#fff;padding:0 13px;font-size:14px}.head button:hover{background:var(--btnh)}
-.yes{display:flex;gap:10px;align-items:center;min-height:44px;margin:12px 0 0;cursor:pointer}.yes input{width:22px;height:22px;accent-color:var(--main);flex:none}
 .add{margin-top:14px}
 #show{background:var(--bg);padding:32px;position:sticky;top:0;height:100vh;overflow:auto}
 .goal{background:var(--main);color:#fff;border-radius:12px;padding:14px 18px;margin:18px 0 0}.goal small{display:block;font-size:14px}.goal b{font:700 21px/1.2 "Red Hat Display","Segoe UI",sans-serif}
@@ -53,7 +52,7 @@ ol,ul{list-style:none;margin:0;padding:0}
 <label for="result">What is the result when it is finished?</label><input id="result" data-k="result" placeholder="Example: Stock report approved and filed"></fieldset>
 <fieldset><legend>3. What is needed before you can start?</legend><p class="m">Papers, forms, information or money. Leave it empty if nothing is needed.</p>
 <ol class="need" id="needs"></ol><button type="button" class="add" id="addneed">Add one more</button></fieldset>
-<fieldset><legend>4. The steps</legend><p class="m">Write each step in order. Add a new step each time the work goes to another person. If a person or department is not in the list, type the name.</p>
+<fieldset><legend>4. The steps</legend><p class="m">Start with the first person. In each step, write who gets it next, until the job is finished. If a person or department is not in the list, type the name.</p>
 <ol id="steps"></ol><button type="button" class="add go" id="addstep">Add the next step</button></fieldset>
 <fieldset><legend>5. Anything else?</legend>
 <label for="next">Which job or department is waiting for your result? <small>(if any)</small></label><input id="next" data-k="next">
@@ -67,24 +66,24 @@ const DEPTS=["Finance", "HR", "IT", "Logistics", "MD and COO office", "PRO", "Pr
 const $=i=>document.getElementById(i),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const KEY='iba-add-your-work',FIELDS=['dept','name','pos','job','start','often','result','next','note'];
 const blank=()=>({v:1,...Object.fromEntries(FIELDS.map(k=>[k,''])),needs:[''],steps:[step(1),step(2)]});
-const step=id=>({id,who:'',what:'',more:'',ok:false,no:''});
+const step=id=>({id,who:'',what:'',more:'',part:'',no:''});
 const OTHER='Other (type the name)';
 $('deptsel').innerHTML=['<option value="">Choose</option>',...DEPTS.map(x=>`<option>${esc(x)}</option>`),`<option value="other">${OTHER}</option>`].join('');
 $('deptsel').onchange=e=>{const o=e.target.value==='other';$('other').hidden=!o;w.dept=o?'':e.target.value;$('dept').value='';if(o)$('dept').focus();draw()};
-$('people').innerHTML=PEOPLE.map(x=>`<option value="${esc(x)}">`).join('');
+$('people').innerHTML=[...new Set([...PEOPLE,...DEPTS])].sort().map(x=>`<option value="${esc(x)}">`).join('');
 let w=blank();
 // Saved work comes from a file, so keep only the fields and types this form knows.
 function clean(d){const s=x=>typeof x==='string'?x:'',b=blank();FIELDS.forEach(k=>b[k]=s(d[k]));
   if(Array.isArray(d.needs)&&d.needs.length)b.needs=d.needs.map(s);
-  if(Array.isArray(d.steps)&&d.steps.length)b.steps=d.steps.map((x,i)=>({id:Number(x.id)||i+1,who:s(x.who),what:s(x.what),more:s(x.more),ok:x.ok===true,no:s(x.no)}));return b}
+  if(Array.isArray(d.steps)&&d.steps.length)b.steps=d.steps.map((x,i)=>({id:Number(x.id)||i+1,who:s(x.who),what:s(x.what),more:s(x.more),part:['review','approve'].includes(x.part)?x.part:x.ok===true?'approve':'',no:s(x.no)}));return b}
 const used=()=>w.steps.filter(s=>s.who.trim()||s.what.trim());
 // "If not agreed" is kept as a step's id, so it stays right when steps move.
-const noText=(s,l)=>{if(!s.ok||!s.no)return'';if(s.no==='stop')return'If not agreed: the job stops';if(s.no==='ask')return'If not agreed: not sure yet';const n=l.findIndex(x=>String(x.id)===s.no)+1;return n?`If not agreed: back to step ${n}`:''};
+const noText=(s,l)=>{if(!s.part||!s.no)return'';if(s.no==='stop')return'If not agreed: the job stops';if(s.no==='ask')return'If not agreed: not sure yet';const n=l.findIndex(x=>String(x.id)===s.no)+1;return n?`If not agreed: back to step ${n}`:''};
 function chart(){const l=used(),needs=w.needs.filter(x=>x.trim());
   return`<h2>${esc(w.job||'Your flow chart')}</h2><p class="m">${esc([w.dept,w.name,w.pos,w.often].filter(Boolean).join(' · ')||'It grows here while you type.')}</p>`+
   (w.start?`<p><b>Starts when:</b> ${esc(w.start)}</p>`:'')+(needs.length?`<p><b>Needed:</b> ${needs.map((x,i)=>`${i+1}. ${esc(x)}`).join(' &nbsp; ')}</p>`:'')+
   (w.result?`<div class="goal"><small>Result</small><b>${esc(w.result)}</b></div>`:'')+
-  `<ol class="way">${l.map((s,i)=>`<li class="${s.ok?'ok':''}"><i>${i+1}</i><b>${esc(s.who||'Who?')}</b><span class="do">${esc(s.what||'Does what?')}</span>${s.more?`<span>${esc(s.more)}</span>`:''}${s.ok?'<em>Approval or signature</em>':''}${noText(s,l)?`<em class="no">${esc(noText(s,l))}</em>`:''}</li>`).join('')}</ol>`+
+  `<ol class="way">${l.map((s,i)=>`<li class="${s.part?'ok':''}"><i>${i+1}</i><b>${esc(s.who||'Who?')}</b><span class="do">${esc(s.what||'Does what?')}</span>${s.more?`<span>${esc(s.more)}</span>`:''}${s.part?`<em>${s.part==='review'?'Review':'Approval or signature'}</em>`:''}${noText(s,l)?`<em class="no">${esc(noText(s,l))}</em>`:''}</li>`).join('')}</ol>`+
   (w.next?`<p><b>Waiting for the result:</b> ${esc(w.next)}</p>`:'')+(w.note?`<p><b>Not clear or often late:</b> ${esc(w.note)}</p>`:'')}
 function keep(){try{localStorage.setItem(KEY,JSON.stringify(w))}catch{}}
 function draw(){$('show').innerHTML=chart();keep()}
@@ -92,19 +91,25 @@ function noOptions(s){return[['','Choose'],['stop','The job stops'],...w.steps.m
 function lists(){
   $('needs').innerHTML=w.needs.map((x,i)=>`<li><b>${i+1}</b><input data-need="${i}" value="${esc(x)}" aria-label="Needed ${i+1}"><button type="button" data-delneed="${i}" aria-label="Remove needed ${i+1}">Remove</button></li>`).join('');
   $('steps').innerHTML=w.steps.map((s,i)=>`<li class="step" data-i="${i}"><div class="head"><b>Step ${i+1}</b><button type="button" data-do="up" aria-label="Move step ${i+1} up"${i?'':' disabled'}>Up</button><button type="button" data-do="down" aria-label="Move step ${i+1} down"${i<w.steps.length-1?'':' disabled'}>Down</button><button type="button" data-do="del" aria-label="Remove step ${i+1}"${w.steps.length>1?'':' disabled'}>Remove</button></div>
-  <div class="two"><div><label for="who${i}">Who does it?</label><input id="who${i}" list="people" data-s="who" value="${esc(s.who)}" placeholder="Position, such as HR Manager"></div><div><label for="what${i}">What do they do?</label><input id="what${i}" data-s="what" value="${esc(s.what)}" placeholder="Such as: Checks the form"></div></div>
+  <div class="two"><div><label for="who${i}">Which person or department?</label><input id="who${i}" list="people" data-s="who" value="${esc(s.who)}" placeholder="Such as HR Manager or Finance"></div><div><label for="what${i}">What do they do?</label><input id="what${i}" data-s="what" value="${esc(s.what)}" placeholder="Such as: Checks the form"></div></div>
   <label for="more${i}">More details <small>(if any)</small></label><textarea id="more${i}" data-s="more" rows="2">${esc(s.more)}</textarea>
-  <label class="yes"><input type="checkbox" data-s="ok"${s.ok?' checked':''}>This person must approve or sign</label>
-  <div${s.ok?'':' hidden'}><label for="no${i}">What happens if they do not agree?</label><select id="no${i}" data-s="no">${noOptions(s)}</select></div></li>`).join('')}
+  <div class="two"><div><label for="part${i}">What is their part?</label><select id="part${i}" data-s="part">${[['','Does the work'],['review','Reviews it'],['approve','Approves or signs it']].map(([v,t])=>`<option value="${v}"${v===s.part?' selected':''}>${t}</option>`).join('')}</select></div>
+  <div class="ifno"${s.part?'':' hidden'}><label for="no${i}">If they do not agree?</label><select id="no${i}" data-s="no">${noOptions(s)}</select></div></div>
+  <label for="to${i}">Who gets it next? <small>(${i<w.steps.length-1?`step ${i+2}`:'leave empty if the job is finished'})</small></label><input id="to${i}" list="people" data-next value="${esc(w.steps[i+1]?.who||'')}" placeholder="Person or department"></li>`).join('')}
 function fill(){FIELDS.forEach(k=>$(k).value=w[k]);const o=!!w.dept&&!DEPTS.includes(w.dept);$('deptsel').value=o?'other':w.dept;$('other').hidden=!o;lists();draw()}
 function say(t,bad){$('msg').textContent=t;$('msg').className=bad?'bad':''}
 $('f').onsubmit=e=>e.preventDefault();
 $('f').addEventListener('input',e=>{const t=e.target,d=t.dataset;t.removeAttribute('aria-invalid');say('');
   if(d.k)w[d.k]=t.value;else if(d.need)w.needs[d.need]=t.value;
-  else if(d.s){const li=t.closest('.step'),s=w.steps[li.dataset.i];s[d.s]=d.s==='ok'?t.checked:t.value;
-    if(d.s==='ok')li.querySelector('[data-s=no]').closest('div').hidden=!t.checked;
-    if(d.s==='who')$('steps').querySelectorAll('[data-s=no]').forEach((x,i)=>x.innerHTML=noOptions(w.steps[i]))}
+  else if(t.closest('.step')){const li=t.closest('.step'),i=+li.dataset.i,s=w.steps[i];
+    // "Who gets it next?" and the next step's person are the same answer, so both boxes always show the same.
+    if('next'in d){if(!w.steps[i+1])return;w.steps[i+1].who=t.value;$('who'+(i+1)).value=t.value}
+    else{s[d.s]=t.value;if(d.s==='who'&&i)$('to'+(i-1)).value=t.value;if(d.s==='part')li.querySelector('.ifno').hidden=!s.part}
+    if('next'in d||d.s==='who')$('steps').querySelectorAll('[data-s=no]').forEach((x,k)=>x.innerHTML=noOptions(w.steps[k]))}
   draw()});
+// Naming the next person on the last step opens a new step for them.
+$('f').addEventListener('change',e=>{const t=e.target,i=+t.closest('.step')?.dataset.i;if(!('next'in t.dataset)||w.steps[i+1]||!t.value.trim())return;
+  const s=step(Math.max(...w.steps.map(x=>x.id))+1);s.who=t.value;w.steps.push(s);lists();draw();$('what'+(i+1)).focus()});
 $('f').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(b.id==='addneed'){w.needs.push('');lists();$('needs').lastChild.querySelector('input').focus()}
   else if(b.id==='addstep'){w.steps.push(step(Math.max(...w.steps.map(s=>s.id))+1));lists();$('who'+(w.steps.length-1)).focus()}
@@ -117,7 +122,7 @@ function missing(){const m=[];[['dept','your department'],['name','your name'],[
   w.steps.forEach((s,i)=>{const on=s.who.trim()||s.what.trim()||s.more.trim();if(!on&&(i||used().length))return;if(!s.who.trim())m.push([$('who'+i),`who does step ${i+1}`]);if(!s.what.trim())m.push([$('what'+i),`what happens in step ${i+1}`])});return m}
 $('save').onclick=()=>{const m=missing();document.querySelectorAll('[aria-invalid]').forEach(x=>x.removeAttribute('aria-invalid'));
   if(m.length){m.forEach(x=>x[0].setAttribute('aria-invalid','true'));m[0][0].focus();return say(`Please fill in ${m.map(x=>x[1]).join(', ')}.`,true)}
-  const out={...w,needs:w.needs.filter(x=>x.trim()),steps:used(),saved:new Date().toISOString()};
+  const out={...w,needs:w.needs.filter(x=>x.trim()),steps:used().map(s=>({...s,ok:!!s.part})),saved:new Date().toISOString()};
   const page=`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(w.job)}</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>${document.querySelector('style').textContent}body{display:block}#show{position:static;height:auto;min-height:100vh}</style></head><body><section id="show">${chart()}</section><script type="application/json" id="work">${JSON.stringify(out).replace(/</g,'\\u003c')}<\/script></body></html>`;
   const a=document.createElement('a'),name=`${w.dept} - ${w.job}`.replace(/[\\/:*?"<>|\n\r]+/g,' ').replace(/\s+/g,' ').trim().slice(0,110)+'.html';
   a.href=URL.createObjectURL(new Blob([page],{type:'text/html'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000);
