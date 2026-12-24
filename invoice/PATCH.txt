@@ -1,3 +1,8 @@
+18.0.0 patch 736 - 24-Dec-2026
+1. Work History "Waiting on": the name tag text turned white (unreadable on gold) when the row was highlighted. The tag styles now sit in the same CSS layer as the row-hover rule, so the dark text stays.
+IRIS note: Material transfers
+Files: index.html, css/iba-1800-whnext.css, js/iba-iris-brain.js
+
 18.0.0 patch 735 - 24-Dec-2026
 1. Inventory Work History (martin, layout B): new "Waiting on" column next to Status. Gold name tag of the person the job waits for now (Source / Approval / Receiver / Requester) + step line (done = green, hover = who did it). Bounced = red "Back to <requester>". No name saved = dashed amber "No source person set". Completed = "Received by <name> · date" from history. Multi groups: one tag, or up to 2 + "+N more". Reads the record only, nothing saved.
 IRIS note: Material transfers

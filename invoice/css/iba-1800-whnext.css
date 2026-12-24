@@ -1,4 +1,5 @@
-/* 18.0.0 patch 735 (martin): inventory Work History "Waiting on" column - who must act next. */
+/* 18.0.0 patch 735 (martin): inventory Work History "Waiting on" column - who must act next.  p736: inside @layer iba-ui, because the app row-hover rule there (color: inherit !important) beat these and turned the tag text white. */
+@layer iba-ui {
 html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #wd-reporting table.inv-job-records-table th.inv-wo-col,
 html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #wd-reporting table.inv-job-records-table td.inv-wo-col {
   display: table-cell !important; width: 260px !important; min-width: 240px !important; white-space: normal !important; vertical-align: middle !important;
@@ -32,4 +33,5 @@ html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #wd-reporting 
 @media (max-width: 768px) {
   .inv-job-records-body td.inv-wo-col::before { content: 'Waiting on'; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #wd-reporting table.inv-job-records-table td.inv-wo-col { display: flex !important; width: auto !important; flex-wrap: wrap !important; }
+}
 }
