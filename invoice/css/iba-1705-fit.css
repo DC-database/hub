@@ -3264,6 +3264,7 @@ html body.iba-sidebar-pinned #wd-reporting #job-records-table.inv-job-records-ta
   @media print { html body .iba-sno-mv, html body #iba-sno-bar { display: none !important; } }
   /* p86: Summary Note Per PO: a PO paid off by this note is faded on screen and left out of the print */
   html body tr.is-done.iba-snpo-fin > td { opacity: .5 !important; }
+  html body #iba-snpo .iba-snpo-sws { display: inline-flex !important; align-items: center !important; gap: 14px !important; } /* p754 */
   html body .iba-snpo-done { display: block !important; color: #16a34a !important; -webkit-text-fill-color: #16a34a !important; font-weight: 700 !important; font-size: 11px !important; }
   /* p83: Find LPO: title bar drags the window; two pick buttons side by side */
   html body #iba-lpo-pop .iba-lpo-head { cursor: move !important; user-select: none !important; }
