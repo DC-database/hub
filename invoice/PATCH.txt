@@ -1,3 +1,8 @@
+18.0.0 patch 749 - 26-Dec-2026
+1. Pipeline edit (martin: no On Hold). The Status list in the Pipeline now has On Hold, so you can put an invoice on hold and keep it with a person (Attention). On Hold invoices stay visible in stage 4 Approval with the rejected ones.
+IRIS note: Office commands
+Files: index.html, js/iba-office-boot.js, js/iba-office.js, js/iba-iris-brain.js
+
 18.0.0 patch 748 - 26-Dec-2026
 1. Pipeline (martin: rejected COO Approval invoices were missing, he had to go back to the main system). Rejected invoices now sit in stage 4 Approval with the rest, so you can change their status, invoice no., attention or note right there (the reject reason is in the Note).
 IRIS note: Office commands

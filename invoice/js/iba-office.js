@@ -6487,14 +6487,14 @@ const PIPE = [
   { n: 'Reception', bots: ['Rina'], st: ['new entry', 'under review'], when: 'Sat to Thu, 8:00 AM and 4:00 PM', jobs: [['collect', 'Collect now'], ['set', 'Review the set']] },
   { n: 'Sorting', bots: ['Rina', 'Sami'], st: ['for srv', 'report'], when: 'when INV scans arrive', jobs: [['inv-scans', 'INV scan list'], ['check', 'Check PDFs now']] },
   { n: 'Delivery note', bots: ['Ana'], st: ['dna'], when: 'when DN scans arrive', jobs: [['@dna', 'Scan folders']] },
-  { n: 'Approval', bots: ['Rafi'], st: ['for approval', 'coo approval', 'approved', 'rejected'], when: 'ESN prints 8:30 AM to 6:00 PM', jobs: [['rtp', 'Ready to Print']] },
+  { n: 'Approval', bots: ['Rafi'], st: ['for approval', 'coo approval', 'approved', 'rejected', 'on hold'], when: 'ESN prints 8:30 AM to 6:00 PM', jobs: [['rtp', 'Ready to Print']] },
   { n: 'Receipts', bots: ['Sami', 'Rafi'], st: ['srv done', 'in process'], when: 'when you open it', jobs: [['review-srv-done', 'SRV Done receipts'], ['review-in-process', 'In Process to CEO'], ['invoice-tasks', 'My invoice tasks']] },
   { n: 'CEO set', bots: ['Rafi'], st: ['for summary', 'ceo approval'], when: '', jobs: [['rafi-close', 'Summary set'], ['rafi-summary', 'Summary notes to print'], ['ceo-list', 'CEO list']] },
   { n: 'SRV release', bots: ['Sami'], st: ['for accounts'], when: 'when SRV scans arrive', jobs: [['review-accounts-scans', 'SRV Releases'], ['sami-pull', 'PO Pull Out'], ['sami-sweep', 'Check open POs'], ['sami-print', 'Print pull-out']] },
   { n: 'With Accounts', bots: ['Accounts'], st: ['with accounts'], when: 'Accounts marks Paid', jobs: [['payments', 'Payments']] },
 ];
 const PIPE_REPORTS = [['PO statement of account', 'po statement'], ['PO report', 'purchase order'], ['PO status', 'po status'], ['Committed cost', 'committed cost report'], ['PO balance', 'po balance'], ['Material', 'material list'], ['Vehicle costs', 'vehicle costs report']];
-const PIPE_EDIT_ST = ['Under Review', 'For SRV', 'Report', 'COO Approval', 'For Approval', 'Approved', 'SRV Done', 'In Process', 'For Summary', 'CEO Approval'];
+const PIPE_EDIT_ST = ['Under Review', 'For SRV', 'Report', 'On Hold', 'COO Approval', 'For Approval', 'Approved', 'SRV Done', 'In Process', 'For Summary', 'CEO Approval'];
 let pipeOpen = -1;
 // p744 (martin: "that panel is okay but at least an option full view board"): Full view = the same Pipeline as a wide board
 let pipeWide = (() => { try { return localStorage.getItem('iba-pipe-wide-v1') === '1'; } catch (_) { return false; } })();
