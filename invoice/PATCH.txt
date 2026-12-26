@@ -1,3 +1,8 @@
+18.0.0 patch 755 - 26-Dec-2026
+1. Print completed POs (p754) now prints only a completed PO that HAS history (Previous more than 0, earlier invoices). A PO paid in full by this one note (no earlier invoices) stays out of the print, faded on screen as "Fully paid · not printed" (martin).
+IRIS note: Print summary notes
+Files: index.html, js/iba-1800-snpo.js, js/iba-iris-brain.js
+
 18.0.0 patch 754 - 26-Dec-2026
 1. Summary Note Per PO box: new tick "Print completed POs" (martin; OFF by default, remembered on this PC). Off = as before: a PO this note completes is faded on screen ("Fully paid · not printed") and left out of the print. On = it prints too, marked "Final payment · PO complete", with Previous, This note and Total, so the boss knows the PO is now complete; a line under it lists the earlier invoices counted in Previous (invoice number + amount, oldest first, max 12 then "+N more"). The list is skipped when Previous was typed by hand or Show previous is off. Same tick works for Ready to Print / batch notes; locked Rafi runs keep their own rule.
 IRIS note: Print summary notes

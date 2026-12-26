@@ -21,6 +21,8 @@
   // p754 (martin): tick "Print completed POs" (off by default, remembered on this PC). On = a PO this note completes
   // still prints, marked "Final payment · PO complete", with the earlier invoices listed under it, so the boss sees it is done
   function finOn() { return ls(FIN_KEY) === '1'; }
+  // p755 (martin): only a PO WITH history (earlier invoices / Previous > 0) prints as Final payment; a PO paid fully in one go stays out
+  function finPrint(d) { return done(d) && finOn() && prevOf(d).v > 0.005; }
   function noteKey() { var i = $('summary-note-current-input'); return String((i && i.value) || '').trim().toLowerCase(); }
   function overrides() { try { return JSON.parse(ls(OV_KEY) || '{}') || {}; } catch (_) { return {}; } }
   function setOverride(po, v) {
@@ -88,7 +90,7 @@
     var on = showPrev(), tn = 0, tp = 0;
     var body = data.map(function (d) {
       var p = prevOf(d); tn += d.note; tp += p.v;
-      var fin = done(d), fp = fin && finOn();
+      var fin = done(d), fp = finPrint(d);
       return '<tr' + (fin ? ' class="' + (fp ? 'iba-snpo-fin-p' : 'is-done iba-snpo-fin') + '" title="' + (fp ? 'Completed with this note: prints as Final payment' : 'Fully paid with this note: not printed') + '"' : '') + '><td><b>PO ' + esc(d.po) + '</b>' + (d.poValue ? '<small>PO value ' + money(d.poValue) + '</small>' : '') + (fin ? '<small class="iba-snpo-done">' + (fp ? 'Final payment · PO complete' : 'Fully paid · not printed') + '</small>' : '') + '</td>' +
         (on ? '<td class="r"><input type="text" inputmode="decimal" data-snpo-prev="' + esc(d.po) + '" value="' + (p.v ? money(p.v) : '') + '" placeholder="0.00" title="Type the previous total from the paper PO if the system missed an invoice">' +
           (p.edited ? '<button type="button" class="iba-snpo-ed" data-snpo-reset="' + esc(d.po) + '" title="Typed by you. Click to go back to the system figure (' + money(d.prev) + ')">edited ×</button>' : '<small>' + d.pn + ' invoice' + (d.pn === 1 ? '' : 's') + '</small>') + '</td>' : '') +
@@ -104,7 +106,7 @@
     if (!prepared && (!data.length || !boxOn())) return '';
     var rows = (prepared || data).filter(function (d) {
       if (progressOnly) return d.prev > 0 && d.note > 0 && d.poValue > d.note + .01;
-      return (!done(d) || finOn()) && (!prepared || (d.poValue > 0 && d.note > 0));
+      return (!done(d) || finPrint(d)) && (!prepared || (d.poValue > 0 && d.note > 0));
     });
     if (!rows.length) return '';
     var on = progressOnly || showPrev();
