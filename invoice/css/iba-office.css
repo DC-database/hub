@@ -1354,3 +1354,36 @@ dialog.iba-off-invedit{width:min(640px,calc(100% - 24px))}
 #iba-office-invoice-tasks nav .iba-invtask-total small{font-size:11px;opacity:.75}
 #iba-office-invoice-tasks nav .iba-invtask-total em{font-style:normal;color:#F7A531;opacity:1}
 #iba-office-invoice-tasks nav .iba-invtask-total b{font-size:17px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums}
+
+/* 18.0.0 p742: Pipeline tab (one source window) */
+#iba-office .iba-off-bt-body>section.iba-pipe-reps{background:#161B24;border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:10px 12px;margin-top:10px}
+#iba-office .iba-pipe-st{border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+#iba-office .iba-pipe-st[open]{border-color:#E3C98A;background:rgba(227,201,138,.06)}
+#iba-office .iba-pipe-st>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:22px minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:8px;row-gap:4px;align-items:center;padding:8px 10px}
+#iba-office .iba-pipe-st>summary::-webkit-details-marker{display:none}
+#iba-office .iba-pipe-st>summary:focus-visible{outline:2px solid #E3C98A;outline-offset:2px;border-radius:12px}
+#iba-office .iba-pipe-st .n{grid-row:1/3;width:22px;height:22px;border-radius:50%;background:#1F2735;color:#E3C98A;font:700 12px/22px Inter,system-ui,sans-serif;text-align:center}
+#iba-office .iba-pipe-st .t{display:flex;flex-direction:column;min-width:0}
+#iba-office .iba-pipe-st .t b{font-size:13.5px;color:#EEF2F7}
+#iba-office .iba-pipe-st .t small{font-size:11.5px;color:#9AA6B5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#iba-office .iba-pipe-st .c{font:800 20px/1 Inter,system-ui,sans-serif;color:#EEF2F7;text-align:right}
+#iba-office .iba-pipe-pill{grid-column:2/4;justify-self:start;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;border:1.5px solid}
+#iba-office .iba-pipe-pill.is-w{background:#F7A531;border-color:#F7A531;color:#0E131B}
+#iba-office .iba-pipe-pill.is-r{background:#3FD1C1;border-color:#3FD1C1;color:#0E131B}
+#iba-office .iba-pipe-pill.is-s{background:#5AA9FF;border-color:#5AA9FF;color:#0E131B}
+#iba-office .iba-pipe-pill.is-o{background:transparent;border-color:#8892A0;color:#C6CFDA}
+#iba-office .iba-pipe-body{display:flex;flex-direction:column;gap:8px;padding:0 10px 10px}
+#iba-office .iba-pipe-jobs{display:flex;flex-wrap:wrap;gap:6px}
+#iba-office .iba-pipe-jobs .is-go{background:#E3C98A;color:#0E131B;border-color:#E3C98A;font-weight:700}
+#iba-office .iba-pipe-jobs .is-go:disabled{opacity:.45}
+.iba-pipe-edit{width:min(1100px,96vw);max-height:90vh}
+.iba-pipe-edit .iba-pipe-q{width:100%;box-sizing:border-box;min-height:38px;margin:6px 0 10px;border-radius:8px;padding:0 10px;font-size:14px}
+.iba-pipe-edit .iba-pipe-rows{display:flex;flex-direction:column;gap:8px;overflow:auto;max-height:62vh}
+.iba-pipe-edit .iba-pipe-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.3fr) auto;gap:8px;align-items:end;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.iba-pipe-edit .iba-pipe-row .l{display:flex;flex-direction:column;min-width:0}
+.iba-pipe-edit .iba-pipe-row .l small{font-size:11.5px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iba-pipe-edit .iba-pipe-row label{display:flex;flex-direction:column;gap:3px;font-size:11.5px;opacity:.9}
+.iba-pipe-edit .iba-pipe-row input,.iba-pipe-edit .iba-pipe-row select{min-height:34px;border-radius:8px;font-size:13.5px;padding:0 8px;width:100%;box-sizing:border-box}
+.iba-pipe-edit .iba-pipe-row .s{grid-column:1/-1;margin:0;font-size:12px;min-height:0}
+.iba-pipe-edit .iba-pipe-row .s:empty{display:none}
+@media (max-width:760px){.iba-pipe-edit .iba-pipe-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}

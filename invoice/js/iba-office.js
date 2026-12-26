@@ -93,7 +93,7 @@ root.innerHTML = `
         </label>
       </div>
     </div>
-    <nav class="iba-off-bt-tabs" aria-label="Office panel"><button type="button" class="on" data-bt-tab="tasks">Tasks</button><button type="button" data-bt-tab="bots">Bots</button><button type="button" data-bt-tab="me">Prints</button></nav>
+    <nav class="iba-off-bt-tabs" aria-label="Office panel"><button type="button" class="on" data-bt-tab="tasks">Pipeline</button><button type="button" data-bt-tab="bots">Bots</button><button type="button" data-bt-tab="me">Prints</button></nav>
     <div class="iba-off-bt-body"></div></section>
     <details class="iba-off-cabs"><summary>In the cabinets</summary><div class="iba-off-sum"></div></details>
     <section><h3>Office log</h3><ul class="iba-off-feed"></ul></section>
@@ -6467,6 +6467,133 @@ function meHtml() {
     <div class="iba-off-btrows">${done.map((x) => `<div class="iba-off-btrow"><div class="l"><b>PO ${esc(x.po)}</b> · ${esc(x.esn || '')}<small>${esc(x.vendor || '')} · ${x.state === 'printed' ? 'printed ' + esc(when(x.printedAt)) : 'skipped ' + esc(when(x.skippedAt))}</small></div><button type="button" class="iba-off-sm" data-bt-reset="${esc(x.id)}" title="Forget this print: Rafi picks it up again and prints it by himself">Reset</button></div>`).join('')}</div>
     ${done.length ? '' : '<div class="iba-off-empty">Nothing printed yet.</div>'}<div class="iba-off-btsub"><span>Reset = Rafi picks it up again and prints by himself (8:30 AM - 6:00 PM).</span><button type="button" class="iba-off-sm" data-bt="rtp">Ready to Print</button></div></div>`;
 }
+// ===========================================================================================
+// 18.0.0 patch 742 (martin): ONE source window. The Tasks tab is the Pipeline: 8 stages from Reception to
+// With Accounts. Each stage = count of invoices (from the office copy `rows`, no new Firebase reads), its
+// state (Waiting for you / Running / Scheduled / Open anytime), the bots' asks for that stage, the job
+// buttons that used to sit on the bot cards, "Edit invoices" (status, invoice no., attention, note saved
+// in place with history) and, under the stages, every Reports bot report. Replaces Needs your answer.
+// ===========================================================================================
+const PIPE = [
+  { n: 'Reception', bots: ['Rina'], st: ['new entry', 'under review'], when: 'Sat to Thu, 8:00 AM and 4:00 PM', jobs: [['collect', 'Collect now'], ['set', 'Review the set']] },
+  { n: 'Sorting', bots: ['Rina', 'Sami'], st: ['for srv', 'report'], when: 'when INV scans arrive', jobs: [['inv-scans', 'INV scan list'], ['check', 'Check PDFs now']] },
+  { n: 'Delivery note', bots: ['Ana'], st: ['dna'], when: 'when DN scans arrive', jobs: [['@dna', 'Scan folders']] },
+  { n: 'Approval', bots: ['Rafi'], st: ['for approval', 'coo approval', 'approved'], when: 'ESN prints 8:30 AM to 6:00 PM', jobs: [['rtp', 'Ready to Print']] },
+  { n: 'Receipts', bots: ['Sami', 'Rafi'], st: ['srv done', 'in process'], when: 'when you open it', jobs: [['review-srv-done', 'SRV Done receipts'], ['review-in-process', 'In Process to CEO'], ['invoice-tasks', 'My invoice tasks']] },
+  { n: 'CEO set', bots: ['Rafi'], st: ['for summary', 'ceo approval'], when: '', jobs: [['rafi-close', 'Summary set'], ['rafi-summary', 'Summary notes to print'], ['ceo-list', 'CEO list']] },
+  { n: 'SRV release', bots: ['Sami'], st: ['for accounts'], when: 'when SRV scans arrive', jobs: [['review-accounts-scans', 'SRV Releases'], ['sami-pull', 'PO Pull Out'], ['sami-sweep', 'Check open POs'], ['sami-print', 'Print pull-out']] },
+  { n: 'With Accounts', bots: ['Accounts'], st: ['with accounts'], when: 'Accounts marks Paid', jobs: [['payments', 'Payments']] },
+];
+const PIPE_REPORTS = [['PO statement of account', 'po statement'], ['PO report', 'purchase order'], ['PO status', 'po status'], ['Committed cost', 'committed cost report'], ['PO balance', 'po balance'], ['Material', 'material list'], ['Vehicle costs', 'vehicle costs report']];
+const PIPE_EDIT_ST = ['Under Review', 'For SRV', 'Report', 'COO Approval', 'For Approval', 'Approved', 'SRV Done', 'In Process', 'For Summary', 'CEO Approval'];
+let pipeOpen = -1;
+const pipeStageOf = (st) => PIPE.findIndex((x) => x.st.includes(norm(st)));
+const pipeRows = (i) => rows.filter((r) => pipeStageOf(r.status) === i);
+function pipeAskStage(q) { const h = q.btns || '';
+  if (/data-bt="set"|data-bt-addpo|data-bt-recheck/.test(h)) return 0;
+  if (/data-bt="inv-scans"/.test(h)) return 1;
+  if (/data-ana-dna/.test(h)) return 2;
+  if (/data-bt="rtp"|data-bt-skip/.test(h)) return 3;
+  if (/review-srv-done|review-in-process/.test(h)) return 4;
+  if (/rafi-close|rafi-summary/.test(h)) return 5;
+  if (/review-accounts-scans|sami-pull/.test(h)) return 6;
+  return 0; }
+function pipeRunning(i) {
+  if (i === 1) return runWaiting().length ? `${runWaiting().length} waiting for PDF` : (window.ibaScanBatches?.status('inv')?.state === 'waiting' ? 'scanning' : '');
+  if (i === 3) { const n = prints().filter((x) => x.state === 'staged' || x.state === 'printing').length; return n ? `${n} to print` : ''; }
+  if (i === 6) return window.ibaScanBatches?.status('srv')?.state === 'waiting' ? 'scanning' : '';
+  if (i === 0 && collecting) return 'collecting';
+  return ''; }
+function pipeHtml(asks, tile) {
+  const by = PIPE.map(() => []); asks.forEach((q) => by[pipeAskStage(q)].push(q));
+  if (pipeOpen === -1) { pipeOpen = by.findIndex((x) => x.length); if (pipeOpen < 0) pipeOpen = 0; }
+  const due = sumCloseDue();
+  const stages = PIPE.map((st, i) => {
+    const n = pipeRows(i).length, run = pipeRunning(i), wait = by[i].length;
+    const sched = st.when || ('next set ' + sumcLabel(due.next || due.today));
+    const [lab, cls] = wait ? [`Waiting for you · ${wait}`, 'w'] : run ? [`Running · ${run}`, 'r'] : /when you open|Accounts marks/.test(sched) ? ['Open anytime', 'o'] : ['Scheduled', 's'];
+    const jobs = st.jobs.map(([a, l]) => a === '@dna' ? (window.ibaDna ? `<button type="button" class="iba-off-sm" data-ana-dna>${esc(l)}</button>` : '') : `<button type="button" class="iba-off-sm" data-bt="${a}">${esc(l)}</button>`).join('');
+    return `<details class="iba-pipe-st" data-pipe-i="${i}" ${i === pipeOpen ? 'open' : ''}><summary><span class="n">${i + 1}</span><span class="t"><b>${esc(st.n)}</b><small>${esc(st.bots.join(', '))} · ${esc(sched)}</small></span><span class="c">${n}</span><span class="iba-pipe-pill is-${cls}">${esc(lab)}</span></summary>
+      <div class="iba-pipe-body">${by[i].map(tile).join('')}<div class="iba-pipe-jobs">${jobs}${i < 7 ? `<button type="button" class="iba-off-sm is-go" data-pipe-edit="${i}" ${n ? '' : 'disabled'}>Edit invoices (${n})</button>` : ''}</div></div></details>`;
+  }).join('');
+  const reps = window.ibaReportsBot?.allowed?.() ? `<section class="iba-pipe-reps"><h3>Reports</h3><div class="iba-pipe-jobs">${PIPE_REPORTS.map(([l, q]) => `<button type="button" class="iba-off-sm" data-pipe-rep="${esc(q)}">${esc(l)}</button>`).join('')}</div></section>` : '';
+  return `<section class="iba-off-attention iba-pipe"><h3>Pipeline · <span>${asks.length}</span> waiting for you</h3>${stages}</section>${reps}`;
+}
+function pipeAttNames() { const s = new Set(); rows.forEach((r) => { if (r.attention) s.add(String(r.attention)); }); return [...s].sort((a, b) => a.localeCompare(b)); }
+function openPipeEdit(i) {
+  if (!isSuperNow() || GUEST) return;
+  root.querySelector('.iba-pipe-edit')?.remove();
+  const st = PIPE[i]; let q = '';
+  const dlg = document.createElement('dialog');
+  dlg.className = 'iba-off-box iba-scan-review iba-pipe-edit';
+  dlg.setAttribute('aria-labelledby', 'iba-pipe-edit-h');
+  dlg.innerHTML = `<header><h3 id="iba-pipe-edit-h">${i + 1} · ${esc(st.n)} · edit invoices</h3><button type="button" data-x>Close</button></header>
+    <p>Change status, invoice no., attention or note and press Save on that row. Same saved record as Invoice Entry, with a history line. For Accounts, With Accounts and Paid keep their own steps (SRV Releases, Accounts).</p>
+    <input type="search" class="iba-pipe-q" placeholder="Search PO, vendor, invoice no. or attention" aria-label="Search">
+    <datalist id="iba-pipe-att">${pipeAttNames().map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
+    <div class="iba-pipe-rows"></div>`;
+  root.appendChild(dlg);
+  const list = dlg.querySelector('.iba-pipe-rows');
+  const draw = () => {
+    const all = pipeRows(i).filter((r) => !q || [r.po, r.invNumber, r.attention, poInfo(r.po, r).vendor, r.note].some((v) => norm(v).includes(q)));
+    const shown = all.slice(0, 80);
+    list.innerHTML = (shown.length ? shown.map((r) => { const k = uid(r);
+      return `<form class="iba-pipe-row" data-k="${esc(k)}" autocomplete="off"><div class="l"><b>PO ${esc(r.po)}</b><small>${esc(poInfo(r.po, r).vendor || '')}</small><small>QAR ${esc(money(r.invValue))}</small></div>
+        <label>Status<select name="status">${(PIPE_EDIT_ST.some((x) => norm(x) === norm(r.status)) ? PIPE_EDIT_ST : [r.status].concat(PIPE_EDIT_ST)).map((x) => `<option ${norm(x) === norm(r.status) ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+        <label>Invoice no.<input name="invNumber" value="${esc(r.invNumber || '')}"></label>
+        <label>Attention<input name="attention" list="iba-pipe-att" value="${esc(r.attention || '')}"></label>
+        <label>Note<input name="note" value="${esc(r.note || '')}"></label>
+        <button type="submit" class="iba-off-sm is-go" disabled>Save</button><p role="status" class="s"></p></form>`; }).join('') : '<p class="iba-off-empty">No invoices here.</p>') + (all.length > shown.length ? `<p class="iba-off-empty">Showing 80 of ${all.length}. Search to narrow.</p>` : '');
+  };
+  draw();
+  dlg.querySelector('.iba-pipe-q').addEventListener('input', (e) => { q = norm(e.target.value); draw(); });
+  list.addEventListener('input', (e) => { const f = e.target.closest('form'); if (f) f.querySelector('button[type="submit"]').disabled = false; });
+  list.addEventListener('change', (e) => { const f = e.target.closest('form'); if (f) f.querySelector('button[type="submit"]').disabled = false; });
+  list.addEventListener('submit', async (e) => {
+    e.preventDefault(); const f = e.target, k = f.dataset.k, r = rows.find((x) => uid(x) === k), out = f.querySelector('.s'), b = f.querySelector('button[type="submit"]');
+    if (!r) { out.textContent = 'This invoice is no longer in the office list.'; return; }
+    const v = (n) => String(f.elements[n].value || '').trim();
+    b.disabled = true; out.textContent = 'Saving…';
+    try { const msg = await pipeSave(r, { status: v('status'), invNumber: v('invNumber'), attention: v('attention'), note: v('note') });
+      out.textContent = msg; log(msg); paintSum(); paintBots(true);
+      if (pipeStageOf(r.status) !== i) setTimeout(draw, 1200);
+    } catch (err) { out.textContent = err.message || String(err); b.disabled = false; }
+  });
+  dlg.querySelectorAll('[data-x]').forEach((x) => { x.onclick = () => dlg.close(); });
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.showModal();
+}
+async function pipeSave(row, want) {
+  if (!isSuperNow() || GUEST) throw new Error('Editing invoices here needs Super Admin access.');
+  const ref = invDb().ref('invoice_entries/' + row.po + '/' + row.key);
+  const original = (await ref.once('value')).val();
+  if (!original) throw new Error('This invoice could not be found at its saved record.');
+  if (['for accounts', 'with accounts', 'paid'].includes(norm(original.status))) throw new Error(`It is ${original.status} now: change it in its own step.`);
+  const upd = {}, ch = [];
+  if (want.status && norm(want.status) !== norm(original.status)) {
+    if (!PIPE_EDIT_ST.some((x) => norm(x) === norm(want.status))) throw new Error('That status keeps its own step.');
+    if (window.ibaDna?.holdApproved?.(original)) throw new Error('DNA invoice: Ana moves it on by herself.');
+    upd.status = want.status; upd.statusChangedAt = TS(); ch.push(`status ${original.status || '-'} → ${want.status}`); }
+  if (want.invNumber !== String(original.invNumber || '')) { if (!want.invNumber) throw new Error('Fill in the invoice no.'); upd.invNumber = want.invNumber; ch.push('invoice no. ' + want.invNumber); }
+  if (want.attention !== String(original.attention || '')) { upd.attention = want.attention; ch.push('attention ' + (want.attention || 'none')); }
+  if (want.note !== String(original.note || '')) { upd.note = want.note; ch.push('note changed'); }
+  if (!ch.length) return `PO ${row.po}: nothing changed.`;
+  Object.assign(upd, { updatedAt: TS(), lastUpdated: TS(), updatedBy: meName() });
+  if (upd.status) { const guard = await window.ibaApprovals?.prepareStatusSave?.(row.po, row.key, original, upd, upd.status); if (guard?.ok === false) throw new Error(guard.message); }
+  const fp = (r) => [r.status, r.attention, r.invNumber, r.note, r.lastUpdated].join('|');
+  const result = await ref.transaction((cur) => { if (cur === null) return null; if (fp(cur) === fp(original)) return { ...cur, ...upd }; }, undefined, false);
+  const saved = result.snapshot.val();
+  if (!result.committed || !saved) throw new Error('This invoice changed while you were editing it. Close and open the list again.');
+  Object.assign(row, saved);
+  try { const all = G('allInvoiceData'); if (all && all[row.po] && all[row.po][row.key]) Object.assign(all[row.po][row.key], saved); } catch (_) {}
+  const jobs = [
+    async () => { await G('updateInvoiceTaskLookup')?.(row.po, row.key, saved, original.attention); },
+    async () => { await window.logInvoiceHistory?.(row.po, row.key, saved.status, `Edited in AI Office Pipeline by ${meName()}: ${ch.join(', ')}`); }
+  ];
+  (await Promise.allSettled(jobs.map((run) => run()))).forEach((x) => { if (x.status === 'rejected') log('Pipeline edit follow-up: ' + esc(x.reason?.message || x.reason)); });
+  window.__imInvoiceReportingDirty = true;
+  return `Saved PO ${row.po}: ${ch.join(', ')}.`;
+}
 let lastAsks = []; // p482: the bots' asks from the last paint (Bots tab counts)
 function botReviewHtml(only) { // only = a bot's name: just that bot's task tiles (Bots tab)
   const list = setRows(), saved = setSaved(list), nSrv = list.filter((r) => ((SET.saved[skey(uid(r))] || {}).task || guessTask(r).task) === 'For SRV').length;
@@ -6536,13 +6663,7 @@ function botReviewHtml(only) { // only = a bot's name: just that bot's task tile
   lastAsks = asks;
   if (only) return asks.filter((q) => q.b === only).map(tile).join('');
   const cards = asks.map(tile).join('');
-  return `<button type="button" class="iba-off-invoice-launch" data-bt="invoice-tasks">
-      <i class="fa-solid fa-file-invoice" aria-hidden="true"></i>
-      <span><b>My invoice tasks</b><small>Confirm receipts and send to Accounts</small></span>
-      <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-    </button><section class="iba-off-attention"><h3>All bots · <span>${asks.length}</span> waiting</h3>
-    ${cards || '<p class="iba-off-empty">You’re caught up. No reviews are waiting.</p>'}</section>
-    <section class="iba-off-panel-tools"><h3>Other actions</h3><div class="iba-off-toolicons">` + // p325 (martin): small icons
+  return pipeHtml(asks, tile) + `<section class="iba-off-panel-tools"><h3>Other actions</h3><div class="iba-off-toolicons">` + // p325 (martin): small icons
     `<button type="button" data-bt="wa-review" title="Approval reminder (WhatsApp): who has invoices waiting for approval" aria-label="Approval reminder on WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i><i class="fa-solid fa-bell" aria-hidden="true"></i></button>` +
     `<button type="button" data-bt="wa-status" title="Invoice status on WhatsApp: send the current status picture of a PO" aria-label="Invoice status on WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i><i class="fa-solid fa-image" aria-hidden="true"></i></button>` +
     `<button type="button" data-bt="wa-original-po" title="Request original PO from Hafiz on WhatsApp" aria-label="Request original PO from Hafiz on WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i><i class="fa-solid fa-folder-open" aria-hidden="true"></i></button>` +
@@ -6555,22 +6676,8 @@ function botsHtml() {
   let mine = ''; try { mine = botReviewHtml(B.name); } catch (e) { console.warn('IBA Office: bot tasks', e); } // p482: the picked bot's own tasks, as tiles
   const cnt = (n) => { const k = lastAsks.filter((q) => q.b === n).length; return k ? `<i class="iba-off-cnt">${k}</i>` : ''; };
   const strip = `<div class="iba-off-bot-picker" aria-label="Select a bot">${BOTS.map(bot => `<button type="button" data-bt-sel="${bot.name.toLowerCase()}" aria-pressed="${bot === B}">${botAv(bot.name, BOTC[bot.name])}${cnt(bot.name)}<span><b>${esc(bot.name)}</b><small>${esc(btStatus(bot.name))}</small></span></button>`).join('')}</div>`;
-  const acts = [`<button type="button" class="iba-off-sm" data-bt="call">Call to my desk</button>`];
-  if (B.name === 'Rina') acts.push(`<button type="button" class="iba-off-sm" data-bt="collect" ${collecting ? 'disabled' : ''}>${collecting ? 'Collecting…' : 'Collect now'}</button>`, list.length ? `<button type="button" class="iba-off-sm" data-bt="set">Review the set</button>` : '');
-  if (B.name === 'Rina') {
-    const scan = window.ibaScanBatches?.status('inv');
-    // p741 (martin): one home for the INV scan list = Rina's card (the INV icon under Other actions is gone)
-    acts.push(`<button type="button" class="iba-off-sm" data-bt="inv-scans">${scan?.state === 'waiting' ? 'View scan batch' : `INV scan list (${setSaved() ? setRows().filter((r) => !(SET.saved[skey(uid(r))] || {}).skip).length : scan?.expected || 0})`}</button>`);
-  }
-  if (B.name === 'Sami' && runWaiting().length) acts.push(`<button type="button" class="iba-off-sm" data-bt="check">Check PDFs now</button>`);
-  if (B.name === 'Sami') acts.push('<button type="button" class="iba-off-sm" data-bt="sami-pull">PO Pull Out</button>', '<button type="button" class="iba-off-sm" data-bt="sami-sweep" title="Check every In Process and CEO Approval PO in Progress-PO; Active originals print and become Inactive">Check open POs</button>', '<button type="button" class="iba-off-sm" data-bt="sami-print" title="Pick the printer and print the pull-out now">Print pull-out</button>');
-  if (B.name === 'Sami') acts.push( // p741: always on Sami's card (the SRV icon under Other actions is gone)
-`<button type="button" class="iba-off-sm" data-bt="review-accounts-scans">${window.ibaScanBatches?.status('srv')?.state === 'waiting' ? 'Open SRV scan batch' : `Review SRV Releases (${accountsWaitingRows().length})`}</button>`);
-  if (B.name === 'Rafi') acts.push(
-    `<button type="button" class="iba-off-sm" data-bt="rafi-summary">Summary notes to print (${waitingSummaryCount()})</button>`,
-    '<button type="button" class="iba-off-sm" data-bt="ceo-list">CEO list</button>', // p387
-    `<button type="button" class="iba-off-sm" data-bt="rafi-close">Summary set${SUMC && !SUMC.saved && SUMC.groups?.length ? ' (' + SUMC.groups.length + ')' : ''} · next ${esc(sumcLabel(sumCloseDue().next || sumCloseDue().today))}</button>`, // p383: one schedule
-    '<button type="button" class="iba-off-sm" data-bt="rtp">Ready to Print</button>');
+  // p742 (martin: one source, no onion layers): the bot's job buttons moved to its stages on the Pipeline tab; the card keeps Call + a jump to each stage
+  const acts = [`<button type="button" class="iba-off-sm" data-bt="call">Call to my desk</button>`].concat(PIPE.map((st, i) => st.bots.includes(B.name) ? `<button type="button" class="iba-off-sm" data-pipe-go="${i}">${i + 1} · ${esc(st.n)}</button>` : '').filter(Boolean));
   const prof = `<div class="iba-off-prof" style="--c:${c}"><button type="button" class="iba-off-port" data-bt="${B.name === 'Rina' ? 'set' : 'none'}" title="${B.name === 'Rina' ? 'Open the Under Review set' : esc(B.name)}">${faceUrl(B.name) ? `<img src="${faceUrl(B.name)}" alt="">` : botFace(c)}</button><div><h4>${B.name === 'Rina' ? `<button type="button" class="iba-off-link" data-bt="set">${esc(B.name)}</button>` : esc(B.name)} <small>${esc(B.tag)}</small></h4><div class="iba-off-role">${esc(BOTROLE[B.name] || B.role)}</div><span class="iba-off-live"><i></i>LIVE · <span data-bot="${esc(B.name)}">${esc(btStatus(B.name))}</span></span><div class="iba-off-acts">${acts.join('')}</div></div></div>`;
 
   let run = ''; const all = runList();
@@ -6600,6 +6707,7 @@ function botsHtml() {
   return strip + prof + (mine ? `<section class="iba-off-attention iba-off-mine"><h3>${esc(B.name)}'s tasks</h3>${mine}</section>` : '') + hint + run + work; // p482, p484 hint
 }
 Q('.iba-off-side').addEventListener('click', (e) => { if (e.target.closest('[data-ana-dna]')) window.ibaDna?.open(); }); // p626
+Q('.iba-off-side').addEventListener('toggle', (e) => { const d = e.target; if (!d.matches?.('.iba-pipe-st')) return; const i = +d.dataset.pipeI; if (d.open) { pipeOpen = i; Q('.iba-off-side').querySelectorAll('.iba-pipe-st[open]').forEach((x) => { if (x !== d) x.open = false; }); } else if (pipeOpen === i) pipeOpen = -2; }, true); // p742: one stage open at a time
 root.addEventListener('click', (e) => { if (e.target.closest('[data-ana-dna]') && !e.target.closest('.iba-off-side')) window.ibaDna?.open(); }); // p660: Rina / Ana task tiles
 Q('.iba-off-side').addEventListener('submit', (e) => { const f = e.target.closest('.iba-off-ana'); if (!f) return; e.preventDefault(); const q = f.querySelector('input').value.trim(); if (!q) return;
   const b = BOTS[3]; log(`You asked <b>Ana</b>: "${esc(q)}"`); if (!b.busy) busy(b, async () => { b.hidden = false; status(b, 'Searching the cabinets'); await go(b, b.cab); await wait(600); findAny(/^\d{4,}$/.test(q) ? q : q, b); await wait(1500); status(b, b.role); await go(b, b.home); }); else findAny(q, b); });
@@ -6621,6 +6729,9 @@ Q('.iba-off-side').addEventListener('click', async (e) => {
   if (t.dataset.btRecheck) { const po = t.dataset.btRecheck; rinaCollect(true, po === 'all' ? '' : String(po).replace(/\D/g, '')); return; }
   if (t.dataset.btSkip) { try { await window.ibaOfficePrint.skipRow(t.dataset.btSkip); log('Rafi will not print that one (skipped).'); } catch (_) {} paintBots(true); return; }
   if (t.dataset.btPrint) { t.disabled = true; t.textContent = 'Printing…'; rtpCtx(); try { await window.ibaOfficePrint.printOne(t.dataset.btPrint); } catch (err) { log('Not printed: ' + esc(err.message || err)); } paintBots(true); return; }
+  if (t.dataset.pipeEdit) return openPipeEdit(+t.dataset.pipeEdit); // p742
+  if (t.dataset.pipeGo) { pipeOpen = +t.dataset.pipeGo; btTab = 'tasks'; paintBots(true); return; }
+  if (t.dataset.pipeRep) { if (!window.ibaReportsBot?.open) { log('The Reports bot is not loaded on this page.'); return; } window.ibaReportsBot.open(t.dataset.pipeRep); return; }
   if (t.dataset.bt === 'start-accounts-scans') return startSamiScanBatch(t);
   if (t.dataset.bt) return btAction(t.dataset.bt);
 });

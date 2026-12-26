@@ -1,3 +1,11 @@
+18.0.0 patch 742 - 26-Dec-2026
+1. AI Office Pipeline (martin: one source window, no onion layers; picked from the pipeline board sample). The first side-panel tab "Tasks" is now "Pipeline" and replaces Needs your answer: 8 stages Reception, Sorting, Delivery note, Approval, Receipts, CEO set, SRV release, With Accounts. Each stage: invoice count (office copy, no new Firebase reads), state (Waiting for you / Running / Scheduled / Open anytime), the bots' asks for it, its job buttons, and Edit invoices (N).
+2. Edit invoices: one window per stage, search, each row edits Status (Under Review ... CEO Approval), Invoice no., Attention, Note; Save writes the invoice (transaction, approvals guard), the task list and a history line "Edited in AI Office Pipeline by <you>". For Accounts / With Accounts / Paid and DNA invoices keep their own steps.
+3. Reports row under the stages opens each Reports bot report (PO statement of account, PO report, PO status, Committed cost, PO balance, Material, Vehicle costs).
+4. Bot cards: the job buttons moved to their stages (no duplicates); the card keeps Call to my desk + a jump button per stage. "My invoice tasks" is in stage 5 Receipts.
+IRIS note: Office commands
+Files: index.html, js/iba-office-boot.js, js/iba-office.js, css/iba-office.css, js/iba-iris-brain.js
+
 18.0.0 patch 741 - 26-Dec-2026
 1. AI Office, one button per job (martin: remove buttons that do the same thing). Other actions: the INV and SRV scan icons are gone; the lists live on the bot cards: Rina's card "INV scan list (N)" and Sami's card "SRV Releases (N)", now always shown. Rafi's "Combine summaries now" is gone (same as Summary set > Collect again). "Collect summary now" left My commands (typing it still works).
 2. Rafi's older Batch Entry queue (For Summary groups) is renamed "Summary notes to print" on his card and in Needs your answer, so it no longer looks like the Summary set.
