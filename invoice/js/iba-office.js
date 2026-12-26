@@ -1132,7 +1132,7 @@ function loop(t) { if (!running) return; const dt = Math.min(.08, (t - last) / 1
   raf = requestAnimationFrame(loop); }
 // ---------- side panel ----------
 function ampm(t) { const d = new Date(Number(t) || Date.now()); const h = d.getHours(); return (h % 12 || 12) + ':' + String(d.getMinutes()).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM'); }
-function log(html) { const ul = Q('.iba-off-feed'); const li = document.createElement('li'); li.innerHTML = `<time>${ampm()}</time><span>${html}</span>`; ul.prepend(li); while (ul.children.length > 40) ul.lastChild.remove(); }
+function log(html) { const ul = Q('.iba-off-feed'); const li = document.createElement('li'); li.innerHTML = `<time>${ampm()}</time><span>${html}</span>`; ul.prepend(li); while (ul.children.length > 40) ul.lastChild.remove(); try { pipeFillLog(); } catch (_) {} }
 function team() { paintBots(true); } // p157: the bots live in the Bot tasks panel
 function status(b, s) { b.status = s; const el = Q(`[data-bot="${b.name}"]`); if (el) el.textContent = btStatus(b.name); }
 let cabN = [], cabNewN = [];
@@ -6434,10 +6434,16 @@ function waitingSummaryCount() {
   rafiSummaryNames = [...groups].filter(([, eligible]) => eligible).map(([name]) => name).sort();
   return rafiSummaryNames.length;
 }
+// p744 (martin clicked Later by mistake: the panel repainted under his mouse): while the pointer is over the side panel,
+// a repaint that you did not start (no click in the panel in the last 2 s) waits until the pointer leaves the panel.
+let sideClickAt = 0, sidePending = false;
 function paintBots(force) {
   if (GUEST) return paintMyWork(force); // p172
   const box = Q('.iba-off-bt-body'); if (!box) return;
-  const a = document.activeElement; if (!force && a && box.contains(a) && a.tagName === 'INPUT') return; // never repaint under your typing
+  const side = Q('.iba-off-side');
+  if (side && btHtml && box.firstElementChild && Date.now() - sideClickAt > 2000 && side.matches(':hover')) { sidePending = true; return; }
+  sidePending = false;
+  const a = document.activeElement; if (!force && a && box.contains(a) && (a.tagName === 'INPUT' || a.tagName === 'SELECT')) return; // never repaint under your typing (p744: or an open status list)
   const profile = Q('.iba-off-profile-slot');
   const identity = meHead();
   if (profile._ibaIdentity !== identity) {
@@ -6453,10 +6459,13 @@ function paintBots(force) {
   if (html !== btHtml || !box.firstElementChild) {
     const focused = box.contains(a) && a?.matches('button') ? Array.from(box.querySelectorAll('button')).indexOf(a) : -1;
     btHtml = html;
+    pipeKeepDirty(box); // p744: typed-but-unsaved board rows survive a repaint
     box.innerHTML = html;
+    pipeFill();
     if (focused >= 0 && btLastTab === btTab) box.querySelectorAll('button')[focused]?.focus({ preventScroll: true });
   }
   btLastTab = btTab;
+  root.classList.toggle('iba-pipe-wide', pipeWide && btTab === 'tasks' && !GUEST); // p744
 }
 window.ibaOfficeRefreshProfile = () => { if (!root.hidden) paintBots(true); };
 function meHtml() {
@@ -6487,6 +6496,9 @@ const PIPE = [
 const PIPE_REPORTS = [['PO statement of account', 'po statement'], ['PO report', 'purchase order'], ['PO status', 'po status'], ['Committed cost', 'committed cost report'], ['PO balance', 'po balance'], ['Material', 'material list'], ['Vehicle costs', 'vehicle costs report']];
 const PIPE_EDIT_ST = ['Under Review', 'For SRV', 'Report', 'COO Approval', 'For Approval', 'Approved', 'SRV Done', 'In Process', 'For Summary', 'CEO Approval'];
 let pipeOpen = -1;
+// p744 (martin: "that panel is okay but at least an option full view board"): Full view = the same Pipeline as a wide board
+let pipeWide = (() => { try { return localStorage.getItem('iba-pipe-wide-v1') === '1'; } catch (_) { return false; } })();
+let pipeQ = '', pipeDirty = {}, pipeMsg = {};
 const pipeStageOf = (st) => PIPE.findIndex((x) => x.st.includes(norm(st)));
 const pipeRows = (i) => rows.filter((r) => pipeStageOf(r.status) === i);
 function pipeAskStage(q) { const h = q.btns || '';
@@ -6517,7 +6529,59 @@ function pipeHtml(asks, tile) {
       <div class="iba-pipe-body">${by[i].map(tile).join('')}<div class="iba-pipe-jobs">${jobs}${i < 7 ? `<button type="button" class="iba-off-sm is-go" data-pipe-edit="${i}" ${n ? '' : 'disabled'}>Edit invoices (${n})</button>` : ''}</div></div></details>`;
   }).join('');
   const reps = window.ibaReportsBot?.allowed?.() ? `<section class="iba-pipe-reps"><h3>Reports</h3><div class="iba-pipe-jobs">${PIPE_REPORTS.map(([l, q]) => `<button type="button" class="iba-off-sm" data-pipe-rep="${esc(q)}">${esc(l)}</button>`).join('')}</div></section>` : '';
-  return `<section class="iba-off-attention iba-pipe"><h3>Pipeline · <span>${asks.length}</span> waiting for you</h3>${stages}</section>${reps}`;
+  if (pipeWide) return pipeBoardHtml(asks, tile, by, due);
+  return `<section class="iba-off-attention iba-pipe"><h3 class="iba-pipe-h">Pipeline · <span>${asks.length}</span> waiting for you<button type="button" class="iba-off-sm" data-pipe-wide="1" title="Open the Pipeline as a wide board"><i class="fa-solid fa-expand" aria-hidden="true"></i> Full view</button></h3>${stages}</section>${reps}`;
+}
+// p744: the wide board = 8 stage cards in a row, Reports, then the picked stage (asks, jobs, its invoices editable in place) beside Today's log
+function pipeStageState(i, st, wait, run, due) {
+  const sched = st.when || ('next set ' + sumcLabel(due.next || due.today));
+  const [lab, cls] = wait ? [`Waiting for you · ${wait}`, 'w'] : run ? [`Running · ${run}`, 'r'] : /when you open|Accounts marks/.test(sched) ? ['Open anytime', 'o'] : ['Scheduled', 's'];
+  return { sched, lab, cls }; }
+function pipeBoardHtml(asks, tile, by, due) {
+  const pick = pipeOpen >= 0 ? pipeOpen : Math.max(0, by.findIndex((x) => x.length));
+  const cards = PIPE.map((st, i) => { const n = pipeRows(i).length, run = pipeRunning(i), wait = by[i].length, S = pipeStageState(i, st, wait, run, due);
+    return `<button type="button" class="iba-pipe-card${i === pick ? ' on' : ''}" data-pipe-pick="${i}" aria-pressed="${i === pick}"><small>Stage ${i + 1}</small><b>${esc(st.n)}</b><span class="bt"><i style="background:${BOTC[st.bots[0]] || '#8892A0'}"></i>${esc(st.bots.join(', '))}</span><strong>${n}</strong><span class="iba-pipe-pill is-${S.cls}">${esc(S.lab)}</span></button>`; }).join('');
+  const reps = window.ibaReportsBot?.allowed?.() ? `<div class="iba-pipe-reprow"><b>Reports</b>${PIPE_REPORTS.map(([l, q]) => `<button type="button" class="iba-off-sm" data-pipe-rep="${esc(q)}">${esc(l)}</button>`).join('')}</div>` : '';
+  const st = PIPE[pick], n = pipeRows(pick).length, S = pipeStageState(pick, st, by[pick].length, pipeRunning(pick), due);
+  const jobs = st.jobs.map(([a, l]) => a === '@dna' ? (window.ibaDna ? `<button type="button" class="iba-off-sm" data-ana-dna>${esc(l)}</button>` : '') : `<button type="button" class="iba-off-sm" data-bt="${a}">${esc(l)}</button>`).join('');
+  const edit = pick < 7 && isSuperNow() && !GUEST;
+  return `<section class="iba-pipe-board"><header class="iba-pipe-bh"><h3>Pipeline · <span>${asks.length}</span> waiting for you</h3><button type="button" class="iba-off-sm" data-pipe-wide="0" title="Back to the list"><i class="fa-solid fa-compress" aria-hidden="true"></i> List view</button></header>
+    <div class="iba-pipe-cards">${cards}</div>${reps}
+    <div class="iba-pipe-main"><section class="iba-pipe-detail"><header><h3>Stage ${pick + 1} · ${esc(st.n)}</h3><small>${esc(st.bots.join(', '))} · ${esc(S.sched)}</small></header>
+      ${by[pick].map(tile).join('')}<div class="iba-pipe-jobs">${jobs}</div>
+      ${pick < 7 ? `<h4>Invoices in this stage · ${n}</h4>${edit ? `<input type="search" class="iba-pipe-q" data-pipe-q value="${esc(pipeQ)}" placeholder="Search PO, vendor, invoice no. or attention" aria-label="Search invoices in this stage"><datalist id="iba-pipe-att-b">${pipeAttNames().map((x) => `<option value="${esc(x)}">`).join('')}</datalist>` : ''}<div class="iba-pipe-rows" data-pipe-rows="${pick}"></div>` : '<p class="iba-off-empty">With Accounts: Accounts marks Paid in Payments.</p>'}
+    </section><aside class="iba-pipe-log"><h3>Today's log</h3><ul data-pipe-log></ul></aside></div></section>`;
+}
+function pipeRowForm(r, att) { const k = uid(r);
+  return `<form class="iba-pipe-row" data-k="${esc(k)}" autocomplete="off"><div class="l"><b>PO ${esc(r.po)}</b><small>${esc(poInfo(r.po, r).vendor || '')}</small><small>QAR ${esc(money(r.invValue))}</small></div>
+    <label>Status<select name="status">${(PIPE_EDIT_ST.some((x) => norm(x) === norm(r.status)) ? PIPE_EDIT_ST : [r.status].concat(PIPE_EDIT_ST)).map((x) => `<option ${norm(x) === norm(r.status) ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+    <label>Invoice no.<input name="invNumber" value="${esc(r.invNumber || '')}"></label>
+    <label>Attention<input name="attention" list="${att}" value="${esc(r.attention || '')}"></label>
+    <label>Note<input name="note" value="${esc(r.note || '')}"></label>
+    <button type="submit" class="iba-off-sm is-go" disabled>Save</button><p role="status" class="s"></p></form>`; }
+function pipeFilter(i, q) { return pipeRows(i).filter((r) => !q || [r.po, r.invNumber, r.attention, poInfo(r.po, r).vendor, r.note].some((v) => norm(v).includes(q))); }
+const PIPE_F = ['status', 'invNumber', 'attention', 'note'];
+function pipeKeepDirty(box) { box.querySelectorAll('.iba-pipe-board .iba-pipe-row').forEach((f) => { if (!f.querySelector('button[type="submit"]').disabled) pipeDirty[f.dataset.k] = Object.fromEntries(PIPE_F.map((n) => [n, f.elements[n].value])); }); }
+function pipeFillLog() { const ul = Q('.iba-off-bt-body [data-pipe-log]'); if (!ul) return; // p744: the board log copies the office feed without repainting the panel
+  const li = [...(Q('.iba-off-feed')?.children || [])].slice(0, 12).map((x) => `<li>${x.innerHTML}</li>`).join(''); ul.innerHTML = li || '<li><span>Nothing yet.</span></li>'; }
+function pipeFill() {
+  pipeFillLog();
+  const list = Q('.iba-off-bt-body [data-pipe-rows]'); if (!list) return;
+  const i = +list.dataset.pipeRows;
+  if (!isSuperNow() || GUEST) { const all = pipeRows(i); list.innerHTML = all.length ? all.slice(0, 40).map((r) => `<div class="iba-pipe-row is-ro"><div class="l"><b>PO ${esc(r.po)}</b><small>${esc(poInfo(r.po, r).vendor || '')}</small></div><span>${esc(r.status || '')}</span><span>${esc(r.invNumber || '')}</span><span>${esc(r.attention || '')}</span></div>`).join('') : '<p class="iba-off-empty">No invoices here.</p>'; return; }
+  const all = pipeFilter(i, pipeQ), shown = all.slice(0, 60);
+  list.innerHTML = (shown.length ? shown.map((r) => pipeRowForm(r, 'iba-pipe-att-b')).join('') : '<p class="iba-off-empty">No invoices here.</p>') + (all.length > shown.length ? `<p class="iba-off-empty">Showing 60 of ${all.length}. Search to narrow.</p>` : '');
+  list.querySelectorAll('.iba-pipe-row').forEach((f) => { const d = pipeDirty[f.dataset.k]; if (d) { PIPE_F.forEach((n) => { f.elements[n].value = d[n]; }); f.querySelector('button[type="submit"]').disabled = false; }
+    const m = pipeMsg[f.dataset.k]; if (m) f.querySelector('.s').textContent = m; });
+}
+async function pipeSubmitRow(f) {
+  const k = f.dataset.k, r = rows.find((x) => uid(x) === k), out = f.querySelector('.s'), b = f.querySelector('button[type="submit"]');
+  if (!r) { out.textContent = 'This invoice is no longer in the office list.'; return null; }
+  const v = (n) => String(f.elements[n].value || '').trim();
+  b.disabled = true; out.textContent = 'Saving…';
+  try { const msg = await pipeSave(r, { status: v('status'), invNumber: v('invNumber'), attention: v('attention'), note: v('note') });
+    out.textContent = msg; log(msg); return r;
+  } catch (err) { out.textContent = err.message || String(err); b.disabled = false; return null; }
 }
 function pipeAttNames() { const s = new Set(); rows.forEach((r) => { if (r.attention) s.add(String(r.attention)); }); return [...s].sort((a, b) => a.localeCompare(b)); }
 function openPipeEdit(i) {
@@ -6535,29 +6599,18 @@ function openPipeEdit(i) {
   root.appendChild(dlg);
   const list = dlg.querySelector('.iba-pipe-rows');
   const draw = () => {
-    const all = pipeRows(i).filter((r) => !q || [r.po, r.invNumber, r.attention, poInfo(r.po, r).vendor, r.note].some((v) => norm(v).includes(q)));
+    const all = pipeFilter(i, q);
     const shown = all.slice(0, 80);
-    list.innerHTML = (shown.length ? shown.map((r) => { const k = uid(r);
-      return `<form class="iba-pipe-row" data-k="${esc(k)}" autocomplete="off"><div class="l"><b>PO ${esc(r.po)}</b><small>${esc(poInfo(r.po, r).vendor || '')}</small><small>QAR ${esc(money(r.invValue))}</small></div>
-        <label>Status<select name="status">${(PIPE_EDIT_ST.some((x) => norm(x) === norm(r.status)) ? PIPE_EDIT_ST : [r.status].concat(PIPE_EDIT_ST)).map((x) => `<option ${norm(x) === norm(r.status) ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
-        <label>Invoice no.<input name="invNumber" value="${esc(r.invNumber || '')}"></label>
-        <label>Attention<input name="attention" list="iba-pipe-att" value="${esc(r.attention || '')}"></label>
-        <label>Note<input name="note" value="${esc(r.note || '')}"></label>
-        <button type="submit" class="iba-off-sm is-go" disabled>Save</button><p role="status" class="s"></p></form>`; }).join('') : '<p class="iba-off-empty">No invoices here.</p>') + (all.length > shown.length ? `<p class="iba-off-empty">Showing 80 of ${all.length}. Search to narrow.</p>` : '');
+    list.innerHTML = (shown.length ? shown.map((r) => pipeRowForm(r, 'iba-pipe-att')).join('') : '<p class="iba-off-empty">No invoices here.</p>') + (all.length > shown.length ? `<p class="iba-off-empty">Showing 80 of ${all.length}. Search to narrow.</p>` : '');
   };
   draw();
   dlg.querySelector('.iba-pipe-q').addEventListener('input', (e) => { q = norm(e.target.value); draw(); });
   list.addEventListener('input', (e) => { const f = e.target.closest('form'); if (f) f.querySelector('button[type="submit"]').disabled = false; });
   list.addEventListener('change', (e) => { const f = e.target.closest('form'); if (f) f.querySelector('button[type="submit"]').disabled = false; });
   list.addEventListener('submit', async (e) => {
-    e.preventDefault(); const f = e.target, k = f.dataset.k, r = rows.find((x) => uid(x) === k), out = f.querySelector('.s'), b = f.querySelector('button[type="submit"]');
-    if (!r) { out.textContent = 'This invoice is no longer in the office list.'; return; }
-    const v = (n) => String(f.elements[n].value || '').trim();
-    b.disabled = true; out.textContent = 'Saving…';
-    try { const msg = await pipeSave(r, { status: v('status'), invNumber: v('invNumber'), attention: v('attention'), note: v('note') });
-      out.textContent = msg; log(msg); paintSum(); paintBots(true);
-      if (pipeStageOf(r.status) !== i) setTimeout(draw, 1200);
-    } catch (err) { out.textContent = err.message || String(err); b.disabled = false; }
+    e.preventDefault(); const r = await pipeSubmitRow(e.target); if (!r) return;
+    paintSum(); paintBots(true);
+    if (pipeStageOf(r.status) !== i) setTimeout(draw, 1200);
   });
   dlg.querySelectorAll('[data-x]').forEach((x) => { x.onclick = () => dlg.close(); });
   dlg.addEventListener('close', () => dlg.remove());
@@ -6707,8 +6760,19 @@ function botsHtml() {
   return strip + prof + (mine ? `<section class="iba-off-attention iba-off-mine"><h3>${esc(B.name)}'s tasks</h3>${mine}</section>` : '') + hint + run + work; // p482, p484 hint
 }
 Q('.iba-off-side').addEventListener('click', (e) => { if (e.target.closest('[data-ana-dna]')) window.ibaDna?.open(); }); // p626
+Q('.iba-off-side').addEventListener('pointerdown', () => { sideClickAt = Date.now(); }, true); // p744: your own clicks repaint at once
+Q('.iba-off-side').addEventListener('keydown', () => { sideClickAt = Date.now(); }, true);
+Q('.iba-off-side').addEventListener('mouseleave', () => { if (sidePending) paintBots(true); });
 Q('.iba-off-side').addEventListener('toggle', (e) => { const d = e.target; if (!d.matches?.('.iba-pipe-st')) return; const i = +d.dataset.pipeI; if (d.open) { pipeOpen = i; Q('.iba-off-side').querySelectorAll('.iba-pipe-st[open]').forEach((x) => { if (x !== d) x.open = false; }); } else if (pipeOpen === i) pipeOpen = -2; }, true); // p742: one stage open at a time
 root.addEventListener('click', (e) => { if (e.target.closest('[data-ana-dna]') && !e.target.closest('.iba-off-side')) window.ibaDna?.open(); }); // p660: Rina / Ana task tiles
+// p744: board rows save in place; the search narrows only the rows
+Q('.iba-off-side').addEventListener('input', (e) => { const t = e.target;
+  if (t.matches?.('[data-pipe-q]')) { pipeQ = norm(t.value); pipeKeepDirty(Q('.iba-off-bt-body')); pipeFill(); return; }
+  const f = t.closest?.('.iba-pipe-board .iba-pipe-row'); if (f) f.querySelector('button[type="submit"]').disabled = false; });
+Q('.iba-off-side').addEventListener('change', (e) => { const f = e.target.closest?.('.iba-pipe-board .iba-pipe-row'); if (f) f.querySelector('button[type="submit"]').disabled = false; });
+Q('.iba-off-side').addEventListener('submit', async (e) => { const f = e.target.closest('.iba-pipe-board .iba-pipe-row'); if (!f) return; e.preventDefault();
+  const k = f.dataset.k; const r = await pipeSubmitRow(f); pipeMsg = { [k]: f.querySelector('.s').textContent };
+  if (r) { delete pipeDirty[k]; paintSum(); paintBots(true); } });
 Q('.iba-off-side').addEventListener('submit', (e) => { const f = e.target.closest('.iba-off-ana'); if (!f) return; e.preventDefault(); const q = f.querySelector('input').value.trim(); if (!q) return;
   const b = BOTS[3]; log(`You asked <b>Ana</b>: "${esc(q)}"`); if (!b.busy) busy(b, async () => { b.hidden = false; status(b, 'Searching the cabinets'); await go(b, b.cab); await wait(600); findAny(/^\d{4,}$/.test(q) ? q : q, b); await wait(1500); status(b, b.role); await go(b, b.home); }); else findAny(q, b); });
 window.addEventListener('iba:scan-batch-status', (event) => {
@@ -6730,6 +6794,8 @@ Q('.iba-off-side').addEventListener('click', async (e) => {
   if (t.dataset.btSkip) { try { await window.ibaOfficePrint.skipRow(t.dataset.btSkip); log('Rafi will not print that one (skipped).'); } catch (_) {} paintBots(true); return; }
   if (t.dataset.btPrint) { t.disabled = true; t.textContent = 'Printing…'; rtpCtx(); try { await window.ibaOfficePrint.printOne(t.dataset.btPrint); } catch (err) { log('Not printed: ' + esc(err.message || err)); } paintBots(true); return; }
   if (t.dataset.pipeEdit) return openPipeEdit(+t.dataset.pipeEdit); // p742
+  if (t.dataset.pipeWide) { pipeWide = t.dataset.pipeWide === '1'; try { localStorage.setItem('iba-pipe-wide-v1', pipeWide ? '1' : '0'); } catch (_) {} paintBots(true); return; } // p744
+  if (t.dataset.pipePick) { const i = +t.dataset.pipePick; if (i !== pipeOpen) { pipeOpen = i; pipeQ = ''; } paintBots(true); return; }
   if (t.dataset.pipeGo) { pipeOpen = +t.dataset.pipeGo; btTab = 'tasks'; paintBots(true); return; }
   if (t.dataset.pipeRep) { if (!window.ibaReportsBot?.open) { log('The Reports bot is not loaded on this page.'); return; } window.ibaReportsBot.open(t.dataset.pipeRep); return; }
   if (t.dataset.bt === 'start-accounts-scans') return startSamiScanBatch(t);

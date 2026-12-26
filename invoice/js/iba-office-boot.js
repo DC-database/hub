@@ -7,7 +7,7 @@
    the buttons they already have, search and chat. No bots, no setup, no extra Firebase reads. */
 (function () {
     'use strict';
-    var V = '18.0.0-p574', cssV = '18.0.0-p742', hudV = '18.0.0-p633', layoutV = V + '-office-copy', realV = '18.0.0-p619-office-retry', loading = null;
+    var V = '18.0.0-p574', cssV = '18.0.0-p744', hudV = '18.0.0-p633', layoutV = V + '-office-copy', realV = '18.0.0-p619-office-retry', loading = null;
     window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([
         // p176: who may type "PO report N" / "Vendor report X" in the office (no rule = CEO, COO, Managing Director, Finance by Position)
         { id: 'office_report', name: 'Office: PO / Vendor report', group: 'Office',
@@ -44,7 +44,7 @@
             .then(function () {
                 if (window.ibaOffice?.ready) return;
                 return script('js/iba-office-layout.js?t=' + Date.now()).catch(function () { window.IBA_OFFICE_LAYOUT ||= null; })
-                    .then(function () { return script('js/iba-office.js?v=18.0.0-p742'); });
+                    .then(function () { return script('js/iba-office.js?v=18.0.0-p744'); });
             })
             .then(function () { if (!window.ibaOfficePrint) return script('js/iba-office-print.js?v=18.0.0-p660'); })
             .then(function () { if (!window.ibaDna) return script('js/iba-office-dna.js?v=18.0.0-p739'); }) // p626 DNA (Delivery Note Approval)
@@ -114,7 +114,7 @@
         'postprocessing/EffectComposer.js', 'postprocessing/RenderPass.js', 'postprocessing/GTAOPass.js', 'postprocessing/UnrealBloomPass.js', 'postprocessing/OutputPass.js'];
     function warmList() {
         var three = 'https://cdn.jsdelivr.net/npm/three@0.187.0/';
-        return ['js/iba-office.js?v=18.0.0-p742', 'js/iba-office-print.js?v=18.0.0-p660', 'js/iba-office-dna.js?v=18.0.0-p739', 'css/iba-office.css?v=' + cssV,
+        return ['js/iba-office.js?v=18.0.0-p744', 'js/iba-office-print.js?v=18.0.0-p660', 'js/iba-office-dna.js?v=18.0.0-p739', 'css/iba-office.css?v=' + cssV,
             three + 'build/three.module.js', 'js/iba-office-hud.js?v=' + hudV, 'js/iba-office-3d.js?v=' + V, 'js/iba-office-real.js?v=' + realV,
             'js/iba-office-arcade.js?v=' + V, 'js/iba-office-basement.js?v=' + V, 'js/iba-office-homebuild.js?v=' + layoutV,
             'js/iba-office-info.js?v=18.0.0-p628'].concat(JSM_ADDONS.map(function (p) { return three + 'examples/jsm/' + p; }));

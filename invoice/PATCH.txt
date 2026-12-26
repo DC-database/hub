@@ -1,3 +1,9 @@
+18.0.0 patch 744 - 26-Dec-2026
+1. AI Office Pipeline Full view (martin: "that panel is okay but at least an option full view board"). The Pipeline list gets a Full view button; it turns the same panel into a wide board like the sample: 8 stage cards side by side (count + state), Reports row, then the picked stage (bot asks, job buttons, its invoices editable in place with search: Status, Invoice no., Attention, Note, Save) beside Today's log. List view goes back. Last view remembered per PC (localStorage iba-pipe-wide-v1). No new Firebase reads; typed-but-unsaved rows survive the office repaint.
+2. Side panel no longer changes under your mouse (martin pressed Sami's Later by mistake while it refreshed): while the pointer is over the panel, background refreshes wait until the pointer leaves; your own clicks still update at once. Today's log on the board updates by itself without repainting the panel.
+IRIS note: Office commands
+Files: index.html, js/iba-office-boot.js, js/iba-office.js, css/iba-office.css, js/iba-iris-brain.js
+
 18.0.0 patch 743 - 26-Dec-2026
 1. PO statement of account (martin): now 2 pages. Page 1 = summary (vendor, scope, site, figures, balance) + PO lines; page 2 = the deliveries (SRV / DN) list. POs with more than 12 lines show short rows (no line comments) so page 1 stays one page.
 IRIS note: Reports bot
