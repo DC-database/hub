@@ -1748,7 +1748,12 @@ async function sumcLoad() {
   sumcLoaded = true; return SUMC;
 }
 async function sumcSave() { const d = mainDb(); if (!d || !SUMC) return; await d.ref(SUMC_PATH).set(SUMC); }
-function sumcPlan(date) { // the proposal from the invoices in the office copy (exact records are checked again on Save)
+function sumcPlan(date, keepGroups) { // the proposal from the invoices in the office copy (exact records are checked again on Save)
+  // p740 (martin): keepGroups = the groups of the set already on screen. A vendor whose note from that set is
+  // still on hold (at least one CEO Approval invoice carries it) keeps that note name; new CEO Approval invoices
+  // of that vendor join it (group shows "+N new", Save writes only the new ones). Nothing new = the group stays
+  // as it was (saved / printed kept). A note whose invoices all moved on is never reused.
+  const keepBy = new Map((keepGroups || []).map((g) => [norm(g.vendor), g]));
   const groups = new Map();
   for (const row of rows) {
     if (norm(row.status) !== 'ceo approval') continue;
@@ -1758,7 +1763,18 @@ function sumcPlan(date) { // the proposal from the invoices in the office copy (
   }
   const out = [], names = new Set();
   for (const g of groups.values()) {
+    const prev = keepBy.get(norm(g.vendor));
+    if (prev && prev.note && g.items.some((x) => norm(x.old) === norm(prev.note))) names.add(norm(prev.note));
+  }
+  for (const g of groups.values()) {
     if (g.items.length < 2) continue; // single: untouched
+    const prev = keepBy.get(norm(g.vendor));
+    if (prev && prev.note && g.items.some((x) => norm(x.old) === norm(prev.note))) { // p740: note still on hold -> reuse it
+      const added = g.items.filter((x) => norm(x.old) !== norm(prev.note)).length;
+      if (!added) { out.push({ ...prev, items: g.items }); continue; }
+      out.push({ vendor: g.vendor, note: prev.note, items: g.items, saved: false, printed: false, added, reprint: !!prev.printed });
+      continue;
+    }
     const olds = [...new Set(g.items.map((x) => norm(x.old)))];
     if (olds.length === 1 && olds[0]) continue; // already one note, nothing new: keep it
     const prefix = g.vendor.replace(/\s+/g, ' ').slice(0, 16).trimEnd(); let name = prefix + ' ' + sumcStamp(date), n = 1;
@@ -1784,7 +1800,7 @@ function sumcOpen(remake) {
   if (!isSuperNow() || GUEST) { log('The summary set is for Super Admins.'); return; }
   if (!sumcLoaded) { sumcLoad().then(() => sumcOpen(remake)); return; }
   const due = sumCloseDue();
-  if (remake) { const date = due.today; SUMC = { date, madeAt: Date.now(), by: meName(), saved: false, groups: sumcPlan(date) }; sumcSave().catch(() => {}); }
+  if (remake) sumcRecollect();
   const set = SUMC;
   showList('Rafi · Summary set' + (set ? ' · ' + sumcLabel(set.date) : ''),
     `Every 2 business weeks. All CEO Approval invoices of the same vendor go into one new summary note; old notes on hold are merged and their names removed. Single invoices are left untouched. Next closing day: ${due.next ? sumcLabel(due.next) : '-'}.`, [], false);
@@ -1797,7 +1813,8 @@ function sumcOpen(remake) {
   for (const g of set.groups) {
     const card = document.createElement('details'); card.open = !g.saved;
     const olds = [...new Set(g.items.map((x) => x.old).filter((x) => x && norm(x) !== norm(g.note)))];
-    card.innerHTML = `<summary><b>${esc(g.vendor)}</b> · ${g.items.length} invoices → <b>${esc(g.note)}</b>${g.printed ? ' · printed' : g.saved ? ' · saved' : ''}</summary>` +
+    card.innerHTML = `<summary><b>${esc(g.vendor)}</b> · ${g.items.length} invoices → <b>${esc(g.note)}</b>${g.added && !g.saved ? ` · <b>+${g.added} new</b>` : ''}${g.printed ? ' · printed' : g.saved ? ' · saved' : ''}</summary>` +
+      (g.reprint && !g.printed ? `<p><b>Printed before:</b> the paper no longer matches, print this note again.</p>` : '') +
       (olds.length ? `<p>Replaces: ${olds.map(esc).join(', ')}</p>` : '') +
       `<ul>${g.items.map((x) => `<li>PO ${esc(x.po)} · ${esc(x.inv)}${x.value ? ' · QAR ' + esc(money(x.value)) : ''}${x.old ? ' · was ' + esc(x.old) : ' · new'}${norm(status.get(x.po + '/' + x.key)) !== 'ceo approval' ? ' · <b>now ' + esc(status.get(x.po + '/' + x.key) || '?') + '</b>' : ''}</li>`).join('')}</ul>`;
     btn(card, 'Start printing', async (e) => {
@@ -1812,11 +1829,49 @@ function sumcOpen(remake) {
   }
   const pending = set.groups.filter((g) => !g.saved).length;
   btn(bar, pending ? `Save ${pending} combined note${pending === 1 ? '' : 's'}` : 'All saved', () => sumcCommit(), !pending, 'is-go');
-  btn(bar, 'Collect again', () => { if (!set.groups.some((g) => g.saved) || confirm('Collect the CEO Approval invoices again? Saved notes stay saved.')) sumcOpen(true); }, !loadedAt);
+  // p740 (martin): two ways to collect again. Both pick up invoices newly in CEO Approval; a vendor whose note
+  // from this set is still on hold gets the new invoices added to that same note.
+  btn(bar, 'Collect again + save', () => sumcCollectGo(false), !loadedAt || sumcBusy);
+  btn(bar, 'Collect again + start printing', () => sumcCollectGo(true), !loadedAt || sumcBusy);
 }
-async function sumcCommit() {
+function sumcRecollect() { // p740: re-plan, keeping the names (and saved / printed state) of notes in the set that are still on hold
+  const keep = SUMC && !SUMC.baseline ? (SUMC.groups || []) : [];
+  const date = sumCloseDue().today, groups = sumcPlan(date, keep);
+  SUMC = { date, madeAt: Date.now(), by: meName(), saved: !groups.some((g) => !g.saved), groups };
+  sumcSave().catch(() => {});
+  return SUMC;
+}
+async function sumcCollectGo(print) {
+  if (!isSuperNow() || GUEST || sumcBusy) return;
+  if (!sumcLoaded) await sumcLoad();
+  const set = sumcRecollect(), todo = set.groups.filter((g) => !g.saved);
+  const joined = todo.filter((g) => g.added), fresh = todo.filter((g) => !g.added);
+  const toPrint = () => set.groups.filter((g) => g.saved && !g.printed);
+  const lines = [
+    ...joined.map((g) => `+${g.added} new → ${g.note}${g.reprint ? ' (was printed: print again)' : ''}`),
+    ...fresh.map((g) => `New note: ${g.note} (${g.items.length} invoices)`),
+  ];
+  if (!todo.length) {
+    if (!print) { sumcOpen(); log('Rafi collected again: nothing new to combine. The set stays as it was.'); return; }
+    if (!toPrint().length) { sumcOpen(); log('Rafi collected again: nothing new, and every saved note is already printed.'); return; }
+  } else if (!confirm(`Rafi collected again:\n${lines.slice(0, 15).join('\n')}${lines.length > 15 ? `\n... and ${lines.length - 15} more` : ''}\n\nSave ${todo.length === 1 ? 'this note' : 'these ' + todo.length + ' notes'}${print ? ' and start printing' : ''}? Old note names on these invoices are replaced.`)) { sumcOpen(); return; }
+  if (todo.length) await sumcCommit({ silent: true, noReopen: print });
+  if (!print) return;
+  const list = toPrint();
+  if (!window.ibaSummaryBatch?.printLockedGroup) { alert('Summary printing is unavailable.'); sumcOpen(); return; }
+  for (const g of list) {
+    try {
+      const opened = await window.ibaSummaryBatch.printLockedGroup({ vendor: g.vendor, note: g.note, items: g.items }, close);
+      if (opened && confirm(`Did "${g.note}" print completely on A4 Color?`)) { g.printed = true; g.reprint = false; await sumcSave(); }
+      else if (!opened) break;
+    } catch (err) { alert(err.message); break; }
+  }
+  log(`Rafi printed ${list.filter((g) => g.printed).length} of ${list.length} summary note${list.length === 1 ? '' : 's'}.`);
+  sumcOpen(); paintBots?.(true);
+}
+async function sumcCommit(opts = {}) {
   const set = SUMC, d1 = invDb(); if (!set || !d1 || sumcBusy) return;
-  if (!confirm('Save the combined summary notes? Old note names on these invoices are replaced.')) return;
+  if (!opts.silent && !confirm('Save the combined summary notes? Old note names on these invoices are replaced.')) return;
   sumcBusy = true; const skipped = [], oldNames = new Set();
   try {
     for (const g of set.groups.filter((x) => !x.saved)) {
@@ -1838,7 +1893,7 @@ async function sumcCommit() {
         } catch (error) { console.warn('[Rafi summary] Active note lookup update failed', it.po, error); }
         keep.push(it);
       }
-      g.items = keep; g.saved = keep.length > 1;
+      g.items = keep; g.saved = keep.length > 1; if (g.saved) delete g.added;
     }
     set.groups = set.groups.filter((g) => g.items.length > 1);
     set.saved = true; set.savedAt = Date.now(); await sumcSave();
@@ -1848,7 +1903,8 @@ async function sumcCommit() {
     log(`Rafi saved ${set.groups.length} combined summary note${set.groups.length === 1 ? '' : 's'}${oldNames.size ? ` and removed ${oldNames.size} old note name${oldNames.size === 1 ? '' : 's'}` : ''}. Start printing is open.` + (skipped.length ? ` Left out (no longer CEO Approval): ${skipped.map(esc).join(', ')}.` : ''));
   } catch (e) { alert('Not all notes were saved: ' + (e.message || e)); }
   finally { sumcBusy = false; }
-  sumcOpen(); paintBots?.(true);
+  if (!opts.noReopen) sumcOpen();
+  paintBots?.(true);
 }
 // ===========================================================================================
 // 18.0.0 patch 387 (martin): Rafi's CEO list. Every invoice in CEO Approval, by vendor:

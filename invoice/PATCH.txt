@@ -1,3 +1,9 @@
+18.0.0 patch 740 - 26-Dec-2026
+1. Rafi · Summary set (martin): "Collect again" is now two buttons. "Collect again + save" picks up invoices newly in CEO Approval and saves, printing keeps the normal schedule. "Collect again + start printing" does the same and then prints every saved note not printed yet (asks after each one if it printed on A4 Color). A box lists the changes before saving.
+2. A vendor whose note from the set is still on hold (an invoice with that note is still in CEO Approval) keeps the same note name and the new invoices join it (+N new). If that note was printed already, it shows "Printed before: print this note again". Notes whose invoices all moved on are never reused. Before, Collect again dropped saved notes from the list and renamed with the new day's date.
+IRIS note: Summary Review
+Files: index.html, js/iba-office-boot.js, js/iba-office.js, js/iba-iris-brain.js
+
 18.0.0 patch 739 - 26-Dec-2026
 1. Ana · Scan folders, Delivery notes today (Irwin): a Normal row has a "Make urgent" button for invoices that were not marked at the start. It saves the same Urgent flag as the ⚡ tick / Advance / IPC (kept until CEO Approval), copies it to the approver's task list (the COO sees it Urgent in COO Approval) and writes a history line "Marked URGENT by <you> (missed at the start, from the delivery note list)".
 2. The header row of the tables in that window was white with pale text (an app table rule in a CSS layer won); the headers are dark again.
