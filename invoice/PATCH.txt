@@ -1,3 +1,10 @@
+18.0.0 patch 753 - 26-Dec-2026
+1. HR Requests lists in request number order (HR asked, via martin): HR-0001, HR-0002 first, then HR-TRF-0001, HR-TRF-0002 ... (series, then number). Applies to Pending approval, Scheduled, Ongoing and History on all three tabs. Pending keeps requests waiting on you at the top; History = newest number first. Ongoing was by end date, Scheduled by start date before.
+2. Number column fixed width so site names line up.
+3. Site names with a broken character (Site.csv non-breaking space, e.g. "Faisal Al Hammadi?Residence") show a space on HR screens and prints. Saved requests unchanged; HR reads Site.csv as UTF-8 or Windows-1252.
+IRIS note: HR manpower transfers
+Files: index.html, js/iba-hr.js, js/iba-iris-brain.js
+
 18.0.0 patch 752 - 26-Dec-2026
 1. ← Back in office windows (martin: go back to the earlier menu, list or preview without pressing the button or searching again). When an office window opens on top of another (for example a report or a PO from the CEO list, a cabinet list, Rina's list), the one below is kept as it was (same tab, same search, same buttons) and a "← Back" button appears next to Close. Back returns to it; Close still closes everything. Up to 8 steps back.
 IRIS note: Office commands

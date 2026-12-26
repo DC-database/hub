@@ -50,7 +50,9 @@ const WAITING = STEPS.map((s) => s.st);
 
 // ---------------------------------------------------------------- helpers
 const $ = (id) => document.getElementById(id);
-const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// p753: Site.csv is saved by Excel (Windows-1252), so a non-breaking space read as UTF-8 became "\uFFFD" in site names
+// (e.g. "Faisal Al Hammadi\uFFFDResidence"). Saved requests keep their text; HR screens and prints show a space instead.
+const esc = (v) => String(v == null ? '' : v).replace(/\uFFFD/g, ' ').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (v) => String(v == null ? '' : v).trim().toLowerCase().replace(/\s+/g, ' ');
 const num = (v) => { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) ? n : 0; };
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -381,8 +383,12 @@ function parseCsv(text) {
 }
 function sites() {
   try { if (typeof allSitesCSVData !== 'undefined' && Array.isArray(allSitesCSVData) && allSitesCSVData.length) return Promise.resolve(allSitesCSVData); } catch (_) {}
-  if (!sitesP) sitesP = fetch(SITE_URL + '?v=' + new Date().toISOString().slice(0, 10)).then((r) => r.text()).then(parseCsv).catch((e) => { sitesP = null; console.warn('[hr] Site.csv', e); return []; });
+  if (!sitesP) sitesP = fetch(SITE_URL + '?v=' + new Date().toISOString().slice(0, 10)).then((r) => r.arrayBuffer()).then(csvText).then(parseCsv).catch((e) => { sitesP = null; console.warn('[hr] Site.csv', e); return []; });
   return sitesP;
+}
+// p753: read UTF-8 when the file is UTF-8, otherwise Windows-1252 (Excel "CSV" save), so names keep their real spaces.
+function csvText(buf) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (_) { return new TextDecoder('windows-1252').decode(buf); }
 }
 function splitCsv(text) {
   const rows = []; let row = [], cur = '', q = false;
@@ -1423,7 +1429,7 @@ html body #iba-hr-dim .iba-hr-request-nav button[aria-pressed=true]{font-weight:
 }
 
 .iba-hr-side{flex:1.6;min-width:0;background:rgba(48,56,63,.55);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:16px;position:sticky;top:0}
-.iba-hr-row{display:grid;grid-template-columns:minmax(75px,auto) minmax(0,1fr) minmax(58px,auto);gap:12px;align-items:start;padding:10px 8px;border:0;border-radius:0;border-bottom:1px solid rgba(220,225,235,.18);margin:0;cursor:pointer;font-size:13px;width:100%;text-align:left;font-family:inherit}
+.iba-hr-row{display:grid;grid-template-columns:7.9em minmax(0,1fr) minmax(58px,auto);gap:12px;align-items:start;padding:10px 8px;border:0;border-radius:0;border-bottom:1px solid rgba(220,225,235,.18);margin:0;cursor:pointer;font-size:13px;width:100%;text-align:left;font-family:inherit}
 .iba-hr-row[aria-current=true]{box-shadow:inset 2px 0 #cbd3df!important}
 .iba-hr-row .c{min-width:0;overflow-wrap:anywhere}
 .iba-hr-row .m{color:#9AA7B0;-webkit-text-fill-color:#9AA7B0;font-size:12px}
@@ -1948,10 +1954,17 @@ function requestListRows(filter = ui.filter) {
     (filter === 'removal' ? x.removalRequest?.status === 'Pending' :
       filter === 'history' ? completedRequest(x) && (!ui.historyOutcome || requestStage(x) === ui.historyOutcome) : requestStage(x) === filter) &&
     (ui.requestType === requestType(x))).map(x => [x.key, x])).values()]
-    .sort((a, b) => filter === 'ongoing' ? String(a.endDay).localeCompare(String(b.endDay)) :
-      filter === 'scheduled' ? String(a.startDay).localeCompare(String(b.startDay)) :
-      Number(ownPendingAction(b)) - Number(ownPendingAction(a)) ||
-      (b.createdAt || 0) - (a.createdAt || 0));
+    .sort((a, b) => filter === 'history' ? reqNoOrder(b, a) :
+      filter === 'pending' || filter === 'removal' ? Number(ownPendingAction(b)) - Number(ownPendingAction(a)) || reqNoOrder(a, b) :
+      reqNoOrder(a, b));
+}
+// p753 (martin, HR): lists go in request number order (HR-0001, HR-0002, then HR-TRF-0001, HR-TRF-0002 ...).
+// Series first (older "HR-" numbers before "HR-TRF-"), then the number itself. History = newest number first.
+// Pending keeps "waiting on me" rows on top. "Expiring today" stays as the row tag.
+function reqNoOrder(a, b) {
+  const part = (x) => { const m = String(x.reqNo || '').trim().toUpperCase().match(/^(.*?)(\d+)$/); return m ? [m[1], Number(m[2])] : [String(x.reqNo || '~'), Infinity]; };
+  const [pa, na] = part(a), [pb, nb] = part(b);
+  return pa.localeCompare(pb) || na - nb || (a.createdAt || 0) - (b.createdAt || 0);
 }
 function tag(x) {
   const stage = requestStage(x), tone = ['cancelled', 'rejected', 'removed'].includes(stage) ? 'r' : ['scheduled', 'pending'].includes(stage) ? 'o' : 'g';
