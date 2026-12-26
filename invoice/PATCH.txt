@@ -1,3 +1,10 @@
+18.0.0 patch 746 - 26-Dec-2026
+1. Main system robot (martin: "too sensitive, the brief is showing not the search"). Clicking the robot now opens the chat with the cursor in the box; the Now brief no longer opens by itself. It still opens with the Brief icon, the "Open brief" bubble or by typing "brief".
+2. If the big Now brief window is open and you start typing (for example "report"), it goes back to the chat box and the letters go there, so the search / Reports bot runs. Asking a new question also closes the big brief window.
+3. A question typed while the brief is still loading is no longer ignored: it runs right after.
+IRIS note: Invoice System skills
+Files: index.html, js/iba-assistant.js, js/iba-iris-brain.js
+
 18.0.0 patch 745 - 26-Dec-2026
 1. PO statement of account (martin): the "What With Accounts means" note and the balance box (PO value, delivered, with Accounts, remaining balance) moved to the bottom of page 1, after the PO lines.
 IRIS note: Reports bot

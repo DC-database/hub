@@ -3398,9 +3398,17 @@
     }
     const DEEP_ASK = /\b(?:why|how come|how (?:do|does|can|should)|what should|should i|is (?:it|this|that) (?:right|ok|correct|normal)|explain|what happened|reason|makes? sense|wrong|mistake|compare|difference|plan)\b/i;
 
+    // 18.0.0 p746: a question typed while the assistant is busy waits (up to 20 s) instead of being dropped
+    function waitThenAsk(v) {
+        const t0 = Date.now();
+        const go = () => { if (!state.busy) return ask(v); if (Date.now() - t0 < 20000) setTimeout(go, 250); };
+        setTimeout(go, 250);
+    }
     async function ask(userText, opts) {
         const text = String(userText || '').trim();
         if (!text || state.busy) return;
+        // 18.0.0 p746: a new question while the big brief window is open = back to the chat, so the answer shows
+        if (!(opts && opts.silentUser) && wide && wide.card && wide.card.classList.contains('is-brief')) closeWide();
         if (hrMainBot()) {
             if (/\bbrief\b/i.test(text)) return openBrief();
             const hr = window.ibaHr;
@@ -4630,10 +4638,12 @@
         $('iba-ai-form').addEventListener('submit', (e) => {
             e.preventDefault();
             const t = $('iba-ai-text');
-            if (state.busy || !t.value.trim()) return; // keep the text until the last answer is in
+            if (!t.value.trim()) return;
             const v = t.value;
             t.value = '';
             autoSize(t);
+            // 18.0.0 p746: typed while the brief (or another answer) is still loading = run it right after, not lost
+            if (state.busy) { waitThenAsk(v); return; }
             ask(v);
         });
         $('iba-ai-track-kind').addEventListener('click', (e) => {
@@ -4656,6 +4666,16 @@
             if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('iba-ai-form').requestSubmit ? $('iba-ai-form').requestSubmit() : $('iba-ai-form').dispatchEvent(new Event('submit', { cancelable: true })); }
         });
         ta.addEventListener('input', () => autoSize(ta));
+        // 18.0.0 p746 (martin): the big Now brief window is open and you start typing (a search such as
+        // "report"): back to the chat box and the letters go there, so the search runs and not the brief
+        document.addEventListener('keydown', (e) => {
+            if (panel.hidden || !wide || !wide.card || !wide.card.classList.contains('is-brief')) return;
+            if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || String(e.key || '').length !== 1 || !/\S/.test(e.key)) return;
+            const tg = e.target;
+            if (tg && tg.closest && tg.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) return;
+            closeWide();
+            ta.focus();
+        }, true);
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && !panel.hidden && !document.querySelector('.modal-overlay:not(.hidden) .modal-container:focus-within')) { if (closeReceipt()) return; if (wide) closeWide(); else toggle(false); }
         });
@@ -4712,9 +4732,10 @@
                 if (state.view !== 'setup' && !(state.view === 'chat' && state.phoneChat)) showView('phone');
                 paintPhone();
             } else if (state.view === 'phone') showView('chat');
+            // 18.0.0 p746 (martin): opening the robot no longer opens the Now brief by itself (it took over the
+            // big window while he typed a search such as "report"). The Brief icon / "brief" still opens it.
             if (!onPhone() && !ready() && state.view === 'chat' && !$('iba-ai-log').querySelector('.is-user')) {
                 if (isSuper()) showView('setup');
-                else if (!$('iba-ai-log').querySelector('.iba-ai-card.is-brief')) setTimeout(openBrief, 0);
             }
             setTimeout(() => { const t = $('iba-ai-text'); if (t && state.view === 'chat') t.focus(); }, 30);
         }
