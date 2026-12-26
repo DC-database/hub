@@ -1,3 +1,8 @@
+18.0.0 patch 752 - 26-Dec-2026
+1. ← Back in office windows (martin: go back to the earlier menu, list or preview without pressing the button or searching again). When an office window opens on top of another (for example a report or a PO from the CEO list, a cabinet list, Rina's list), the one below is kept as it was (same tab, same search, same buttons) and a "← Back" button appears next to Close. Back returns to it; Close still closes everything. Up to 8 steps back.
+IRIS note: Office commands
+Files: index.html, js/iba-office-boot.js, js/iba-office.js, css/iba-office.css, js/iba-iris-brain.js
+
 18.0.0 patch 751 - 26-Dec-2026
 1. Pipeline: Approved invoices moved from stage 5 Receipts to stage 3 Delivery note. An Approved invoice is waiting for its delivery note scan (09 - DN); once Ana combines the DN it goes to COO Approval by itself (In Process if the COO switch is off), and after the COO signs it goes to CEO Approval by itself. No new automatic move added.
 IRIS note: Office commands

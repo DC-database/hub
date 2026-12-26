@@ -99,7 +99,7 @@ root.innerHTML = `
     <section><h3>Office log</h3><ul class="iba-off-feed"></ul></section>
   </aside>
 </div>
-<div class="iba-off-pop" hidden><div class="iba-off-box" role="dialog" aria-modal="true"><button type="button" class="iba-off-popx">Close</button><h3></h3><p></p><div class="iba-off-popb"></div></div></div>`;
+<div class="iba-off-pop" hidden><div class="iba-off-box" role="dialog" aria-modal="true"><button type="button" class="iba-off-popx">Close</button><button type="button" class="iba-off-popback" hidden aria-label="Back to the previous list">← Back</button><h3></h3><p></p><div class="iba-off-popb"></div></div></div>`;
 document.body.appendChild(root);
 const Q = (s) => root.querySelector(s);
 const officeSettings = Q('.iba-off-settings');
@@ -1147,8 +1147,8 @@ function paintSum() {
 function money(v) { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return Number.isFinite(n) ? n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''; }
 let popState = null;
 function showList(title, note, list, recent, side) {
+  popTitle(title); Q('.iba-off-pop p').textContent = note; // p752: title first, so ← Back keeps the list below with its own state
   popState = { list, recent, main: list, side: side || null };
-  Q('.iba-off-pop h3').textContent = title; Q('.iba-off-pop p').textContent = note;
   Q('.iba-off-popb').innerHTML = (side ? `<div class="iba-off-tabs"><button type="button" class="on" data-tab="main">Desk (${list.length})</button><button type="button" data-tab="side">Side cabinet (${side.length})</button></div>` : '') + '<div class="iba-off-search"><input type="search" placeholder="Search PO, invoice no., vendor, site, person or value" aria-label="Search"><span class="iba-off-cnt"></span></div><div class="iba-off-rows"></div>';
   const inp = Q('.iba-off-search input'); inp.addEventListener('input', () => renderRows(inp.value));
   Q('.iba-off-popb').querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { Q('.iba-off-popb').querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === b)); popState.list = b.dataset.tab === 'side' ? popState.side : popState.main; renderRows(inp.value); }));
@@ -1258,7 +1258,7 @@ async function openOfficeReport(query) {
     const title = query.po ? 'PO ' + query.po + ' report' : 'Vendor report · ' + (result.vendor || query.vendor);
     const content = reportContent(title, result, query);
     const panel = Q('.iba-off-pop');
-    Q('.iba-off-pop h3').textContent = title;
+    popTitle(title);
     Q('.iba-off-pop p').textContent = 'Check it, then press Print report (A4).';
     Q('.iba-off-popb').innerHTML = `<style>${REPORT_CSS}.iba-off-popb .rp{background:#fff;border-radius:10px;padding:14px;margin-top:8px}</style><button type="button" class="iba-off-sm" data-office-report-print>Print report</button>` + content;
     Q('[data-office-report-print]').addEventListener('click', () => printOfficeReport(title, content));
@@ -1278,7 +1278,31 @@ function printOfficeReport(title, content) {
   page.focus();
   page.print();
 }
-function hidePop() { try { if (window.ibaPdfPanel) window.ibaPdfPanel.close(); } catch (_) {} Q('.iba-off-pop').hidden = true; try { const bx = Q('.iba-off-pop .iba-off-box'); if (bx) bx.style.width = ''; } catch (_) {} } // p665 wide Rina list resets
+// p752 (martin: "go back to the earlier menu, list or preview, not redo the search"): every office window that opens over
+// another one keeps the one below (same buttons, same search) and shows ← Back; Close still closes all.
+let popStack = [];
+const popKey = (t) => norm(String(t || '').replace(/[\d().,·]+/g, ' ')).replace(/\s+/g, ' ').trim();
+function popBackBtn() { const b = Q('.iba-off-popback'); if (b) b.hidden = !popStack.length; }
+function popTitle(t) {
+  const pop = Q('.iba-off-pop'), h = Q('.iba-off-pop h3'), body = Q('.iba-off-popb');
+  if (pop.hidden) popStack = [];
+  else if (h.textContent && popKey(h.textContent) !== popKey(t) && body.childNodes.length) {
+    const frag = document.createDocumentFragment(); while (body.firstChild) frag.appendChild(body.firstChild);
+    const bx = Q('.iba-off-pop .iba-off-box');
+    popStack.push({ t: h.textContent, p: Q('.iba-off-pop p').textContent, frag, st: popState, w: bx ? bx.style.width : '' });
+    if (popStack.length > 8) popStack.shift();
+  }
+  h.textContent = t; popBackBtn();
+}
+function popBack() {
+  const x = popStack.pop(); if (!x) return;
+  try { if (window.ibaPdfPanel) window.ibaPdfPanel.close(); } catch (_) {}
+  Q('.iba-off-pop h3').textContent = x.t; Q('.iba-off-pop p').textContent = x.p;
+  Q('.iba-off-popb').replaceChildren(x.frag); popState = x.st;
+  const bx = Q('.iba-off-pop .iba-off-box'); if (bx) bx.style.width = x.w;
+  popBackBtn();
+}
+function hidePop() { popStack = []; popBackBtn(); try { if (window.ibaPdfPanel) window.ibaPdfPanel.close(); } catch (_) {} Q('.iba-off-pop').hidden = true; try { const bx = Q('.iba-off-pop .iba-off-box'); if (bx) bx.style.width = ''; } catch (_) {} } // p665 wide Rina list resets
 function openRecords(po) {
   close();
   const nav = document.querySelector('#iba-app-shell [data-iba-nav="im-reporting"]') || document.querySelector('[data-iba-nav="im-reporting"]');
@@ -1438,7 +1462,7 @@ const summaryEligible = r => ['srv done', 'in process', 'for summary'].includes(
 function openBatchPicker() {
   if (!isSuperNow() || GUEST) { log('The invoice batch list is available to Super Admins.'); return; }
   hidePop();
-  Q('.iba-off-pop h3').textContent = 'Open batch';
+  popTitle('Open batch');
   Q('.iba-off-pop p').textContent = 'Search an exact PO and add the invoice rows you need. Search the next PO when ready.';
   const body = Q('.iba-off-popb');
   body.innerHTML = '<form class="iba-off-search"><input type="search" inputmode="numeric" aria-label="PO number" placeholder="PO number" required><button type="submit" class="iba-off-sm">Search</button><button type="button" class="iba-off-sm" data-batch-review></button></form><p role="status" data-batch-feedback></p><div data-batch-results></div>';
@@ -5062,7 +5086,7 @@ function openSetup() {
   const list = approvers().sort((a, b) => String(a.Name).localeCompare(String(b.Name)));
   const opts = list.map((a) => `<option value="${esc(a.key)}">${esc(a.Name)}${a.Position ? ' · ' + esc(a.Position) : ''}${a.Site ? ' · ' + esc(a.Site) : ''}</option>`).join('');
   const rooms = (cfg && cfg.rooms) || {};
-  Q('.iba-off-pop h3').textContent = 'Office setup';
+  popTitle('Office setup');
   Q('.iba-off-pop p').textContent = 'Assign people to rooms, choose suit colours, and rename rooms. Manage Office entry and Overview in Settings → Page access → AI Office.';
   Q('.iba-off-popb').innerHTML = swapSetupHtml() + ROOM_SETUP.map((id) => { const label = id === 'me' ? 'Your office' : (FIXED_ROOM_NAMES[id] || (cfg.names || {})[id] || BASE_NAMES[id] || 'Support / expansion'); return `<div class="iba-off-room" data-room="${id}"><h4>${id === 'me' ? 'Your office' : `<input class="iba-off-rname" value="${esc(label)}" aria-label="Room name" maxlength="28">`} <small>${id === 'draft' ? 'shares the Site room desks' : setupSeats(id).length + ' desks'}</small></h4><div class="iba-off-ppl">${(rooms[id] || []).map((m) => pplRow(m)).join('')}</div><div class="iba-off-add"><select aria-label="Add a person to ${esc(label)}"><option value="">+ Add person…</option>${opts}</select></div></div>`; }).join('')
     + '<div class="iba-off-actions"><button type="button" class="iba-off-save">Save</button><button type="button" class="iba-off-reset">Reset to suggested</button></div>';
@@ -5115,6 +5139,7 @@ root.addEventListener('click', (e) => {
   if (t.closest('.iba-off-reset')) { cfg = defaultCfg(); openSetup(); return; }
   if (t.closest('.iba-off-open')) { openRecords(t.closest('.iba-off-open').dataset.po); return; }
   if (t.closest('.iba-off-pdf')) { const pb = t.closest('.iba-off-pdf'); if (!pb.disabled) openPdf(pb); return; }
+  if (t.closest('.iba-off-popback')) { popBack(); return; } // p752
   if (t.closest('.iba-off-popx') || t.classList.contains('iba-off-pop')) { hidePop(); return; }
   const sr = t.closest('.iba-off-sumrow'); if (sr) { openCab(CABS[+sr.dataset.cab]); return; }
   const b = t.closest('.iba-off-ctrl button, .iba-off-profile-actions [data-act]'); if (!b) return;
@@ -5829,7 +5854,7 @@ async function openTray() {
     const sfName = window.ibaScanFlow?.on() ? (String(r.invName || '').trim() && norm(r.invName) !== 'nil' ? rinaInvoiceName(String(r.invName).replace(/\.pdf$/i, '')) : autoName(r)) : ''; // p660: the name the scan got
     tray.choice[uid(r)] = { task, why: sv ? 'you saved it' : g.why, toWhy: sv ? 'you saved it' : (w.why || ''), name: sfName || (sv && sv.name) || r.invName || autoName(r), to: (sv && sv.to) || w.pick, skip: !!(sv && sv.skip), cands: w.list, cand: { [task]: w.list }, candWhy: { [task]: w.why || '' } };
   }
-  Q('.iba-off-pop h3').textContent = `Rina · Under Review (${list.length})`;
+  popTitle(`Rina · Under Review (${list.length})`);
   if (window.ibaScanFlow?.on()) { // p660 (Irwin): scans first. The bot already renamed + moved the scans it matched.
     Q('.iba-off-pop p').textContent = 'Scan the reception paper into 12 - Tempory scan\\03 - INV whenever you like: the bot matches each scan (PO on the front or last page + invoice no. or amount), renames it and moves it to DC Files\\INVOICE. Rows with PDF Found are ready: check the task and who it goes to, then Send. Rows not scanned yet wait here. Advance and IPC go Urgent by themselves.';
     Q('.iba-off-popb').innerHTML = `<div class="iba-off-trayhead"><label><input type="checkbox" class="iba-off-rina" ${rinaOn() ? 'checked' : ''}> Rina collects automatically (Sat–Thu, 8:00–9:00 AM catch-up and 4:00–4:30 PM Qatar time)</label><span class="iba-off-cnt" data-paper-match-count aria-live="polite"></span><button type="button" class="iba-off-copyall">Copy all for Excel</button></div><div class="iba-sf-tray" data-sf-inv>${window.ibaScanFlow.invHtml()}</div><div class="iba-off-rows"></div><div class="iba-off-actions"><button type="button" class="iba-off-setcancel">Close</button><button type="button" class="iba-off-done">Send</button></div>`;
@@ -6319,7 +6344,7 @@ function applyAway() {
 }
 function paintAwayBtn() { Q('.iba-off-away')?.classList.toggle('is-away', !!myAway); }
 function openAway() {
-  Q('.iba-off-pop h3').textContent = myAway ? awayText(myAway) : "You're in the office";
+  popTitle(myAway ? awayText(myAway) : "You're in the office");
   Q('.iba-off-pop p').textContent = 'Pick where you are going. Your avatar walks there and your chair shows it, so everyone looking at the office knows you are away.';
   Q('.iba-off-popb').innerHTML = `<div class="iba-off-awaybtns">${Object.keys(AWAY).filter((k) => AWAY[k].btn).map((k) => `<button type="button" data-away="${k}" class="${myAway && myAway.what === k ? 'on' : ''}">${AWAY[k].btn}</button>`).join('')}<button type="button" data-away="" class="iba-off-back">Back at my desk</button></div>`;
   Q('.iba-off-pop').hidden = false;
@@ -6342,7 +6367,7 @@ Q('.iba-off-pop').addEventListener('click', (e) => { const b = e.target.closest(
 // ==========================================================================
 function rtpCtx() {
   return {
-    body: Q('.iba-off-popb'), title: (t) => { Q('.iba-off-pop h3').textContent = t; }, note: (t) => { Q('.iba-off-pop p').textContent = t; },
+    body: Q('.iba-off-popb'), title: (t) => { popTitle(t); }, note: (t) => { Q('.iba-off-pop p').textContent = t; },
     show: () => { Q('.iba-off-pop').hidden = false; }, log, poInfo, refreshSum: paintSum,
     basket: () => openCab(CABS.find((q) => q.printer)),
     botSay: (n, t) => { const b = BOTS.find((q) => q.name === n); if (running && b && !b.busy) busy(b, async () => { b.hidden = false; await go(b, SPOT.myFront); say(b, t, 3200); await wait(2600); await go(b, b.home); }); },

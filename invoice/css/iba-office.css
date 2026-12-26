@@ -1432,3 +1432,6 @@ dialog.iba-off-invedit{width:min(640px,calc(100% - 24px))}
 #iba-office .iba-pipe-board .iba-pipe-row label{color:#9AA6B5;opacity:1;font-size:11.5px}
 /* p750: status groups inside a stage */
 #iba-office .iba-pipe-grp,.iba-pipe-edit .iba-pipe-grp{margin:8px 0 0;font:700 12.5px Inter,system-ui,sans-serif;color:#E3C98A;text-transform:none;letter-spacing:0;border-bottom:1px solid rgba(227,201,138,.25);padding-bottom:4px}
+/* p752: ← Back in office windows */
+#iba-office .iba-off-popback{float:right;border-radius:8px;margin-right:8px;font-weight:700}
+#iba-office .iba-off-popback[hidden]{display:none!important}
