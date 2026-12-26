@@ -1,3 +1,8 @@
+18.0.0 patch 748 - 26-Dec-2026
+1. Pipeline (martin: rejected COO Approval invoices were missing, he had to go back to the main system). Rejected invoices now sit in stage 4 Approval with the rest, so you can change their status, invoice no., attention or note right there (the reject reason is in the Note).
+IRIS note: Office commands
+Files: index.html, js/iba-office-boot.js, js/iba-office.js, js/iba-iris-brain.js
+
 18.0.0 patch 747 - 26-Dec-2026
 1. Pipeline Full view (martin: board was pushed to the right and the pop-ups covered it). The board now sits in the middle of the screen, below the top toolbar; office pop-ups are hidden while it is open (they are in Today's log). The Status box text was cut off: fixed, labels are readable.
 IRIS note: Office commands
