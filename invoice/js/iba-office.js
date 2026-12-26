@@ -6487,12 +6487,15 @@ const PIPE = [
   { n: 'Reception', bots: ['Rina'], st: ['new entry', 'under review'], when: 'Sat to Thu, 8:00 AM and 4:00 PM', jobs: [['collect', 'Collect now'], ['set', 'Review the set']] },
   { n: 'Sorting', bots: ['Rina', 'Sami'], st: ['for srv', 'report'], when: 'when INV scans arrive', jobs: [['inv-scans', 'INV scan list'], ['check', 'Check PDFs now']] },
   { n: 'Delivery note', bots: ['Ana'], st: ['dna'], when: 'when DN scans arrive', jobs: [['@dna', 'Scan folders']] },
-  { n: 'Approval', bots: ['Rafi'], st: ['for approval', 'coo approval', 'approved', 'rejected', 'on hold'], when: 'ESN prints 8:30 AM to 6:00 PM', jobs: [['rtp', 'Ready to Print']] },
-  { n: 'Receipts', bots: ['Sami', 'Rafi'], st: ['srv done', 'in process'], when: 'when you open it', jobs: [['review-srv-done', 'SRV Done receipts'], ['review-in-process', 'In Process to CEO'], ['invoice-tasks', 'My invoice tasks']] },
+  { n: 'Approval', bots: ['Rafi'], st: ['for approval', 'coo approval'], when: 'ESN prints 8:30 AM to 6:00 PM', jobs: [['rtp', 'Ready to Print']] },
+  { n: 'Receipts', bots: ['Sami', 'Rafi'], st: ['approved', 'srv done', 'in process'], when: 'when you open it', jobs: [['review-srv-done', 'SRV Done receipts'], ['review-in-process', 'In Process to CEO'], ['invoice-tasks', 'My invoice tasks']] },
   { n: 'CEO set', bots: ['Rafi'], st: ['for summary', 'ceo approval'], when: '', jobs: [['rafi-close', 'Summary set'], ['rafi-summary', 'Summary notes to print'], ['ceo-list', 'CEO list']] },
   { n: 'SRV release', bots: ['Sami'], st: ['for accounts'], when: 'when SRV scans arrive', jobs: [['review-accounts-scans', 'SRV Releases'], ['sami-pull', 'PO Pull Out'], ['sami-sweep', 'Check open POs'], ['sami-print', 'Print pull-out']] },
   { n: 'With Accounts', bots: ['Accounts'], st: ['with accounts'], when: 'Accounts marks Paid', jobs: [['payments', 'Payments']] },
+  // p750 (martin: stage 4 = only invoices still waiting for approval): rejected and on-hold invoices park here, Approved moved to Receipts
+  { n: 'On hold', bots: ['You'], st: ['on hold', 'rejected'], when: 'when you open it', jobs: [] },
 ];
+const PIPE_ACC = 7; // With Accounts: Accounts' own step, no edits
 const PIPE_REPORTS = [['PO statement of account', 'po statement'], ['PO report', 'purchase order'], ['PO status', 'po status'], ['Committed cost', 'committed cost report'], ['PO balance', 'po balance'], ['Material', 'material list'], ['Vehicle costs', 'vehicle costs report']];
 const PIPE_EDIT_ST = ['Under Review', 'For SRV', 'Report', 'On Hold', 'COO Approval', 'For Approval', 'Approved', 'SRV Done', 'In Process', 'For Summary', 'CEO Approval'];
 let pipeOpen = -1;
@@ -6526,7 +6529,7 @@ function pipeHtml(asks, tile) {
     const [lab, cls] = wait ? [`Waiting for you · ${wait}`, 'w'] : run ? [`Running · ${run}`, 'r'] : /when you open|Accounts marks/.test(sched) ? ['Open anytime', 'o'] : ['Scheduled', 's'];
     const jobs = st.jobs.map(([a, l]) => a === '@dna' ? (window.ibaDna ? `<button type="button" class="iba-off-sm" data-ana-dna>${esc(l)}</button>` : '') : `<button type="button" class="iba-off-sm" data-bt="${a}">${esc(l)}</button>`).join('');
     return `<details class="iba-pipe-st" data-pipe-i="${i}" ${i === pipeOpen ? 'open' : ''}><summary><span class="n">${i + 1}</span><span class="t"><b>${esc(st.n)}</b><small>${esc(st.bots.join(', '))} · ${esc(sched)}</small></span><span class="c">${n}</span><span class="iba-pipe-pill is-${cls}">${esc(lab)}</span></summary>
-      <div class="iba-pipe-body">${by[i].map(tile).join('')}<div class="iba-pipe-jobs">${jobs}${i < 7 ? `<button type="button" class="iba-off-sm is-go" data-pipe-edit="${i}" ${n ? '' : 'disabled'}>Edit invoices (${n})</button>` : ''}</div></div></details>`;
+      <div class="iba-pipe-body">${by[i].map(tile).join('')}<div class="iba-pipe-jobs">${jobs}${i !== PIPE_ACC ? `<button type="button" class="iba-off-sm is-go" data-pipe-edit="${i}" ${n ? '' : 'disabled'}>Edit invoices (${n})</button>` : ''}</div></div></details>`;
   }).join('');
   const reps = window.ibaReportsBot?.allowed?.() ? `<section class="iba-pipe-reps"><h3>Reports</h3><div class="iba-pipe-jobs">${PIPE_REPORTS.map(([l, q]) => `<button type="button" class="iba-off-sm" data-pipe-rep="${esc(q)}">${esc(l)}</button>`).join('')}</div></section>` : '';
   if (pipeWide) return pipeBoardHtml(asks, tile, by, due);
@@ -6544,12 +6547,12 @@ function pipeBoardHtml(asks, tile, by, due) {
   const reps = window.ibaReportsBot?.allowed?.() ? `<div class="iba-pipe-reprow"><b>Reports</b>${PIPE_REPORTS.map(([l, q]) => `<button type="button" class="iba-off-sm" data-pipe-rep="${esc(q)}">${esc(l)}</button>`).join('')}</div>` : '';
   const st = PIPE[pick], n = pipeRows(pick).length, S = pipeStageState(pick, st, by[pick].length, pipeRunning(pick), due);
   const jobs = st.jobs.map(([a, l]) => a === '@dna' ? (window.ibaDna ? `<button type="button" class="iba-off-sm" data-ana-dna>${esc(l)}</button>` : '') : `<button type="button" class="iba-off-sm" data-bt="${a}">${esc(l)}</button>`).join('');
-  const edit = pick < 7 && isSuperNow() && !GUEST;
+  const edit = pick !== PIPE_ACC && isSuperNow() && !GUEST;
   return `<section class="iba-pipe-board"><header class="iba-pipe-bh"><h3>Pipeline · <span>${asks.length}</span> waiting for you</h3><button type="button" class="iba-off-sm" data-pipe-wide="0" title="Back to the list"><i class="fa-solid fa-compress" aria-hidden="true"></i> List view</button></header>
     <div class="iba-pipe-cards">${cards}</div>${reps}
     <div class="iba-pipe-main"><section class="iba-pipe-detail"><header><h3>Stage ${pick + 1} · ${esc(st.n)}</h3><small>${esc(st.bots.join(', '))} · ${esc(S.sched)}</small></header>
       ${by[pick].map(tile).join('')}<div class="iba-pipe-jobs">${jobs}</div>
-      ${pick < 7 ? `<h4>Invoices in this stage · ${n}</h4>${edit ? `<input type="search" class="iba-pipe-q" data-pipe-q value="${esc(pipeQ)}" placeholder="Search PO, vendor, invoice no. or attention" aria-label="Search invoices in this stage"><datalist id="iba-pipe-att-b">${pipeAttNames().map((x) => `<option value="${esc(x)}">`).join('')}</datalist>` : ''}<div class="iba-pipe-rows" data-pipe-rows="${pick}"></div>` : '<p class="iba-off-empty">With Accounts: Accounts marks Paid in Payments.</p>'}
+      ${pick !== PIPE_ACC ? `<h4>Invoices in this stage · ${n}</h4>${edit ? `<input type="search" class="iba-pipe-q" data-pipe-q value="${esc(pipeQ)}" placeholder="Search PO, vendor, invoice no. or attention" aria-label="Search invoices in this stage"><datalist id="iba-pipe-att-b">${pipeAttNames().map((x) => `<option value="${esc(x)}">`).join('')}</datalist>` : ''}<div class="iba-pipe-rows" data-pipe-rows="${pick}"></div>` : '<p class="iba-off-empty">With Accounts: Accounts marks Paid in Payments.</p>'}
     </section><aside class="iba-pipe-log"><h3>Today's log</h3><ul data-pipe-log></ul></aside></div></section>`;
 }
 function pipeRowForm(r, att) { const k = uid(r);
@@ -6559,6 +6562,13 @@ function pipeRowForm(r, att) { const k = uid(r);
     <label>Attention<input name="attention" list="${att}" value="${esc(r.attention || '')}"></label>
     <label>Note<input name="note" value="${esc(r.note || '')}"></label>
     <button type="submit" class="iba-off-sm is-go" disabled>Save</button><p role="status" class="s"></p></form>`; }
+// p750 (martin: sort the list, one group per status, not mixed): rows grouped in the stage's status order, PO order inside
+function pipeGrouped(i, list, one) {
+  const order = PIPE[i].st, groups = order.map(() => []);
+  list.forEach((r) => { const g = order.indexOf(norm(r.status)); groups[g < 0 ? 0 : g].push(r); });
+  return groups.map((g) => g.sort((a, b) => String(a.po).localeCompare(String(b.po), undefined, { numeric: true }))).filter((g) => g.length)
+    .map((g) => `<h5 class="iba-pipe-grp">${esc(g[0].status || '')} · ${g.length}</h5>` + g.map(one).join('')).join('');
+}
 function pipeFilter(i, q) { return pipeRows(i).filter((r) => !q || [r.po, r.invNumber, r.attention, poInfo(r.po, r).vendor, r.note].some((v) => norm(v).includes(q))); }
 const PIPE_F = ['status', 'invNumber', 'attention', 'note'];
 function pipeKeepDirty(box) { box.querySelectorAll('.iba-pipe-board .iba-pipe-row').forEach((f) => { if (!f.querySelector('button[type="submit"]').disabled) pipeDirty[f.dataset.k] = Object.fromEntries(PIPE_F.map((n) => [n, f.elements[n].value])); }); }
@@ -6568,9 +6578,9 @@ function pipeFill() {
   pipeFillLog();
   const list = Q('.iba-off-bt-body [data-pipe-rows]'); if (!list) return;
   const i = +list.dataset.pipeRows;
-  if (!isSuperNow() || GUEST) { const all = pipeRows(i); list.innerHTML = all.length ? all.slice(0, 40).map((r) => `<div class="iba-pipe-row is-ro"><div class="l"><b>PO ${esc(r.po)}</b><small>${esc(poInfo(r.po, r).vendor || '')}</small></div><span>${esc(r.status || '')}</span><span>${esc(r.invNumber || '')}</span><span>${esc(r.attention || '')}</span></div>`).join('') : '<p class="iba-off-empty">No invoices here.</p>'; return; }
+  if (!isSuperNow() || GUEST) { const all = pipeRows(i); list.innerHTML = all.length ? pipeGrouped(i, all.slice(0, 40), (r) => `<div class="iba-pipe-row is-ro"><div class="l"><b>PO ${esc(r.po)}</b><small>${esc(poInfo(r.po, r).vendor || '')}</small></div><span>${esc(r.status || '')}</span><span>${esc(r.invNumber || '')}</span><span>${esc(r.attention || '')}</span></div>`) : '<p class="iba-off-empty">No invoices here.</p>'; return; }
   const all = pipeFilter(i, pipeQ), shown = all.slice(0, 60);
-  list.innerHTML = (shown.length ? shown.map((r) => pipeRowForm(r, 'iba-pipe-att-b')).join('') : '<p class="iba-off-empty">No invoices here.</p>') + (all.length > shown.length ? `<p class="iba-off-empty">Showing 60 of ${all.length}. Search to narrow.</p>` : '');
+  list.innerHTML = (shown.length ? pipeGrouped(i, shown, (r) => pipeRowForm(r, 'iba-pipe-att-b')) : '<p class="iba-off-empty">No invoices here.</p>') + (all.length > shown.length ? `<p class="iba-off-empty">Showing 60 of ${all.length}. Search to narrow.</p>` : '');
   list.querySelectorAll('.iba-pipe-row').forEach((f) => { const d = pipeDirty[f.dataset.k]; if (d) { PIPE_F.forEach((n) => { f.elements[n].value = d[n]; }); f.querySelector('button[type="submit"]').disabled = false; }
     const m = pipeMsg[f.dataset.k]; if (m) f.querySelector('.s').textContent = m; });
 }
@@ -6601,7 +6611,7 @@ function openPipeEdit(i) {
   const draw = () => {
     const all = pipeFilter(i, q);
     const shown = all.slice(0, 80);
-    list.innerHTML = (shown.length ? shown.map((r) => pipeRowForm(r, 'iba-pipe-att')).join('') : '<p class="iba-off-empty">No invoices here.</p>') + (all.length > shown.length ? `<p class="iba-off-empty">Showing 80 of ${all.length}. Search to narrow.</p>` : '');
+    list.innerHTML = (shown.length ? pipeGrouped(i, shown, (r) => pipeRowForm(r, 'iba-pipe-att')) : '<p class="iba-off-empty">No invoices here.</p>') + (all.length > shown.length ? `<p class="iba-off-empty">Showing 80 of ${all.length}. Search to narrow.</p>` : '');
   };
   draw();
   dlg.querySelector('.iba-pipe-q').addEventListener('input', (e) => { q = norm(e.target.value); draw(); });
