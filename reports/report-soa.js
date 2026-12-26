@@ -141,16 +141,16 @@
         "<div class=\"soa-bar\">" + B.map((b) => "<i style=\"background:" + b[0] + ";width:" + pct(b[1]) + "%\"></i>").join("") + "</div>" +
         "<div class=\"soa-leg\">" + B.map((b) => "<span style=\"--c:" + b[0] + "\">" + b[2] + " " + Math.round(pct(b[1])) + "%</span>").join("") + "<span class=\"q\">All amounts QAR</span></div>" +
         invNote + dnNote +
-        "<div class=\"soa-bot\"><div class=\"soa-fn\"><b>What \"With Accounts\" means</b><br>The invoice has reached Accounts / Finance (status With Accounts, or marked Paid). This report does not say whether it is paid, because payment is not confirmed in the system.<br><br>" +
-        "<b>Where the figures come from</b><br>PO value: Ecost lines (POVALUE2 when the PO has no lines) · Delivered: Ecost · SRV / DN: " + x.esc(ecTab ? ecTab.file : "ECommit2") + " · Invoice and status: invoice records.</div>" +
-        "<table class=\"soa-bal\"><tr><td>PO value</td><td class=\"v\">" + x.money(value) + "</td></tr><tr><td>Delivered (SRV / DN)</td><td class=\"v\">" + x.money(delivered) + "</td></tr>" +
-        "<tr><td>Already with Accounts</td><td class=\"v\">" + x.money(accSum) + "</td></tr><tr class=\"k\"><td>Remaining balance<small>PO value − delivered: what the vendor can still deliver</small></td><td class=\"v\">" + x.money(left) + "</td></tr></table></div>" +
         "<h3>PO lines (scope)</h3><table class=\"soa-t" + (lineRows.length > 12 ? " many" : "") + "\"><thead><tr><th>Line</th><th>Description</th><th class=\"r\">Line amount</th><th class=\"r\">Delivered</th><th class=\"r\">Not delivered</th></tr></thead><tbody>" +
         (lineRows.length ? lineRows.map((l) => "<tr><td>" + x.esc(l.n) + "</td><td>" + x.esc(l.d) + (l.c ? "<div class=\"soa-cm\">" + x.esc(l.c) + "</div>" : "") + "</td><td class=\"r\">" + x.money(l.amt) + "</td><td class=\"r\">" + x.money(l.del) + "</td><td class=\"r\">" + x.money(l.amt - l.del) + "</td></tr>").join("") +
           "<tr class=\"tot\"><td></td><td>Total</td><td class=\"r\">" + x.money(lineSum) + "</td><td class=\"r\">" + x.money(delSum) + "</td><td class=\"r\">" + x.money(lineSum - delSum) + "</td></tr>"
           : "<tr><td colspan=\"5\" class=\"soa-empty\">No PO lines in Ecost.csv (value from POVALUE2).</td></tr>") + "</tbody></table>" +
+        "<div class=\"soa-bot\"><div class=\"soa-fn\"><b>What \"With Accounts\" means</b><br>The invoice has reached Accounts / Finance (status With Accounts, or marked Paid). This report does not say whether it is paid, because payment is not confirmed in the system.<br><br>" +
+        "<b>Where the figures come from</b><br>PO value: Ecost lines (POVALUE2 when the PO has no lines) · Delivered: Ecost · SRV / DN: " + x.esc(ecTab ? ecTab.file : "ECommit2") + " · Invoice and status: invoice records.</div>" +
+        "<table class=\"soa-bal\"><tr><td>PO value</td><td class=\"v\">" + x.money(value) + "</td></tr><tr><td>Delivered (SRV / DN)</td><td class=\"v\">" + x.money(delivered) + "</td></tr>" +
+        "<tr><td>Already with Accounts</td><td class=\"v\">" + x.money(accSum) + "</td></tr><tr class=\"k\"><td>Remaining balance<small>PO value − delivered: what the vendor can still deliver</small></td><td class=\"v\">" + x.money(left) + "</td></tr></table></div>" +
         foot(1) + "</div>" +
-        /* p743 (martin): 2 pages - page 1 summary + PO lines, page 2 the deliveries */
+        /* p745 (martin): With Accounts note + balance box sit under the PO lines. p743: 2 pages - page 1 summary + PO lines, page 2 the deliveries */
         "<div class=\"soa-page p2\"><div class=\"soa-strip\"><b>PO " + x.esc(po) + "</b><span>" + x.esc(vendor || "") + "</span><span>" + x.esc((proj ? "Site " + proj : "") + (projName ? " · " + projName : "")) + "</span></div>" +
         "<h3>Deliveries (SRV / DN) and where each one is now</h3><table class=\"soa-t\"><thead><tr><th>Date</th><th>DN / packing slip</th><th>SRV</th><th class=\"r\">Delivered</th><th>Invoice no.</th><th>Where it is</th><th class=\"r\">PO balance after</th></tr></thead><tbody>" +
         dnHtml + "</tbody>" + (dns.length ? "<tfoot><tr><td colspan=\"3\">Total delivered</td><td class=\"r\">" + x.money(dnSum) + "</td><td colspan=\"2\">With Accounts " + x.money(accSum) + "</td><td class=\"r\">" + x.money(value - dnSum) + "</td></tr></tfoot>" : "") + "</table>" +
