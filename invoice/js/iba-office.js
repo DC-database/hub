@@ -3052,7 +3052,6 @@ function officeCommandEntries() {
     ['Prepare PO summary', 'Review eligible invoices for a PO.', value => 'prepare summary for PO ' + value, 'PO number'],
     ['Summary set', 'Every 2 business weeks: combine CEO Approval invoices of the same vendor into one note.', 'summary set'],
     ['CEO list', 'CEO Approval by vendor: Combine and Single tabs, printable.', 'ceo list'],
-    ['Collect summary now', 'Force Rafi to collect CEO Approval invoices now and show what can be combined.', 'collect summary now'],
     ['Rafi’s summary queue', 'Review For Summary and CEO Approval groups.', 'Rafi collect summary notes'],
     ['Print today’s summary notes', 'Open today’s summary print list.', 'print today’s summary notes'],
     ['Print summary notes', 'Open the CEO Approval summary print list.', 'print summary notes'],
@@ -6514,7 +6513,7 @@ function botReviewHtml(only) { // only = a bot's name: just that bot's task tile
   const summaryCount = waitingSummaryCount();
   const rafiSaved = window.ibaSummaryBatch?.rafiSavedCount?.() || 0;
   if (summaryCount && rafiSummaryLater !== JSON.stringify(rafiSummaryNames)) {
-    asks.push({ b: 'Rafi', t: `Summary set: <b>${summaryCount} vendor group${summaryCount === 1 ? '' : 's'}</b>. ${rafiSaved ? `${rafiSaved} saved. Press Start to print.` : 'Review and save the groups you want, then press Start.'}`,
+    asks.push({ b: 'Rafi', t: `Summary notes to print: <b>${summaryCount} vendor group${summaryCount === 1 ? '' : 's'}</b>. ${rafiSaved ? `${rafiSaved} saved. Press Start to print.` : 'Review and save the groups you want, then press Start.'}`,
       room: 'Printer · Review first',
       btns: `<button type="button" data-bt="rafi-summary">Review the set</button><div class="iba-off-btns"><button type="button" class="is-go" data-bt="rafi-summary-start" ${rafiSaved ? '' : 'disabled title="Review and Save first"'}>Start</button><button type="button" class="is-cancel" data-bt="rafi-summary-later">Later</button></div>` });
   }
@@ -6547,9 +6546,7 @@ function botReviewHtml(only) { // only = a bot's name: just that bot's task tile
     `<button type="button" data-bt="wa-review" title="Approval reminder (WhatsApp): who has invoices waiting for approval" aria-label="Approval reminder on WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i><i class="fa-solid fa-bell" aria-hidden="true"></i></button>` +
     `<button type="button" data-bt="wa-status" title="Invoice status on WhatsApp: send the current status picture of a PO" aria-label="Invoice status on WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i><i class="fa-solid fa-image" aria-hidden="true"></i></button>` +
     `<button type="button" data-bt="wa-original-po" title="Request original PO from Hafiz on WhatsApp" aria-label="Request original PO from Hafiz on WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i><i class="fa-solid fa-folder-open" aria-hidden="true"></i></button>` +
-    `<button type="button" data-bt="review-accounts-scans" title="SRV scans: review the ordered SRV scan list" aria-label="SRV scan list"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><small>SRV (${accountsWaitingRows().length})</small></button>` +
     `<button type="button" data-bt="payments" title="Payments: Accounts emails (cheques, bank transfers) matched to POs and invoices" aria-label="Payments report"><i class="fa-solid fa-money-check-dollar" aria-hidden="true"></i><small>Payments</small></button>` + // p374
-    `<button type="button" data-bt="inv-scans" title="INV scans: Rina's saved set in scan order (03 - INV)" aria-label="INV scan list"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><small>INV (${setSaved() ? setRows().filter((r) => !(SET.saved[skey(uid(r))] || {}).skip).length : window.ibaScanBatches?.status('inv')?.expected || 0})</small></button>` + // p372
     `</div></section>`;
 }
 function botsHtml() {
@@ -6562,17 +6559,16 @@ function botsHtml() {
   if (B.name === 'Rina') acts.push(`<button type="button" class="iba-off-sm" data-bt="collect" ${collecting ? 'disabled' : ''}>${collecting ? 'Collecting…' : 'Collect now'}</button>`, list.length ? `<button type="button" class="iba-off-sm" data-bt="set">Review the set</button>` : '');
   if (B.name === 'Rina') {
     const scan = window.ibaScanBatches?.status('inv');
-    if (scan?.state === 'waiting' || scan?.state === 'saved' || setSaved()) {
-      acts.push(`<button type="button" class="iba-off-sm" data-bt="inv-scans">${scan?.state === 'waiting' ? 'View scan batch' : 'Review INV scan list'}</button>`);
-    }
+    // p741 (martin): one home for the INV scan list = Rina's card (the INV icon under Other actions is gone)
+    acts.push(`<button type="button" class="iba-off-sm" data-bt="inv-scans">${scan?.state === 'waiting' ? 'View scan batch' : `INV scan list (${setSaved() ? setRows().filter((r) => !(SET.saved[skey(uid(r))] || {}).skip).length : scan?.expected || 0})`}</button>`);
   }
   if (B.name === 'Sami' && runWaiting().length) acts.push(`<button type="button" class="iba-off-sm" data-bt="check">Check PDFs now</button>`);
   if (B.name === 'Sami') acts.push('<button type="button" class="iba-off-sm" data-bt="sami-pull">PO Pull Out</button>', '<button type="button" class="iba-off-sm" data-bt="sami-sweep" title="Check every In Process and CEO Approval PO in Progress-PO; Active originals print and become Inactive">Check open POs</button>', '<button type="button" class="iba-off-sm" data-bt="sami-print" title="Pick the printer and print the pull-out now">Print pull-out</button>');
-  if (B.name === 'Sami' && (accountsWaitingRows().length || window.ibaScanBatches?.status('srv')?.state === 'waiting')) acts.push(`<button type="button" class="iba-off-sm" data-bt="review-accounts-scans">${window.ibaScanBatches?.status('srv')?.state === 'waiting' ? 'Open SRV scan batch' : `Review SRV Releases (${accountsWaitingRows().length})`}</button>`);
+  if (B.name === 'Sami') acts.push( // p741: always on Sami's card (the SRV icon under Other actions is gone)
+`<button type="button" class="iba-off-sm" data-bt="review-accounts-scans">${window.ibaScanBatches?.status('srv')?.state === 'waiting' ? 'Open SRV scan batch' : `Review SRV Releases (${accountsWaitingRows().length})`}</button>`);
   if (B.name === 'Rafi') acts.push(
-    `<button type="button" class="iba-off-sm" data-bt="rafi-summary">Summary notes (${waitingSummaryCount()})</button>`,
+    `<button type="button" class="iba-off-sm" data-bt="rafi-summary">Summary notes to print (${waitingSummaryCount()})</button>`,
     '<button type="button" class="iba-off-sm" data-bt="ceo-list">CEO list</button>', // p387
-    '<button type="button" class="iba-off-sm" data-bt="rafi-combine-now">Combine summaries now</button>',
     `<button type="button" class="iba-off-sm" data-bt="rafi-close">Summary set${SUMC && !SUMC.saved && SUMC.groups?.length ? ' (' + SUMC.groups.length + ')' : ''} · next ${esc(sumcLabel(sumCloseDue().next || sumCloseDue().today))}</button>`, // p383: one schedule
     '<button type="button" class="iba-off-sm" data-bt="rtp">Ready to Print</button>');
   const prof = `<div class="iba-off-prof" style="--c:${c}"><button type="button" class="iba-off-port" data-bt="${B.name === 'Rina' ? 'set' : 'none'}" title="${B.name === 'Rina' ? 'Open the Under Review set' : esc(B.name)}">${faceUrl(B.name) ? `<img src="${faceUrl(B.name)}" alt="">` : botFace(c)}</button><div><h4>${B.name === 'Rina' ? `<button type="button" class="iba-off-link" data-bt="set">${esc(B.name)}</button>` : esc(B.name)} <small>${esc(B.tag)}</small></h4><div class="iba-off-role">${esc(BOTROLE[B.name] || B.role)}</div><span class="iba-off-live"><i></i>LIVE · <span data-bot="${esc(B.name)}">${esc(btStatus(B.name))}</span></span><div class="iba-off-acts">${acts.join('')}</div></div></div>`;

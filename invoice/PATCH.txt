@@ -1,3 +1,9 @@
+18.0.0 patch 741 - 26-Dec-2026
+1. AI Office, one button per job (martin: remove buttons that do the same thing). Other actions: the INV and SRV scan icons are gone; the lists live on the bot cards: Rina's card "INV scan list (N)" and Sami's card "SRV Releases (N)", now always shown. Rafi's "Combine summaries now" is gone (same as Summary set > Collect again). "Collect summary now" left My commands (typing it still works).
+2. Rafi's older Batch Entry queue (For Summary groups) is renamed "Summary notes to print" on his card and in Needs your answer, so it no longer looks like the Summary set.
+IRIS note: Office commands
+Files: index.html, js/iba-office-boot.js, js/iba-office.js, js/iba-iris-brain.js
+
 18.0.0 patch 740 - 26-Dec-2026
 1. Rafi · Summary set (martin): "Collect again" is now two buttons. "Collect again + save" picks up invoices newly in CEO Approval and saves, printing keeps the normal schedule. "Collect again + start printing" does the same and then prints every saved note not printed yet (asks after each one if it printed on A4 Color). A box lists the changes before saving.
 2. A vendor whose note from the set is still on hold (an invoice with that note is still in CEO Approval) keeps the same note name and the new invoices join it (+N new). If that note was printed already, it shows "Printed before: print this note again". Notes whose invoices all moved on are never reused. Before, Collect again dropped saved notes from the list and renamed with the new day's date.
