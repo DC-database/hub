@@ -1,3 +1,8 @@
+18.0.0 patch 743 - 26-Dec-2026
+1. PO statement of account (martin): now 2 pages. Page 1 = summary (vendor, scope, site, figures, balance) + PO lines; page 2 = the deliveries (SRV / DN) list. POs with more than 12 lines show short rows (no line comments) so page 1 stays one page.
+IRIS note: Reports bot
+Files: index.html, js/iba-iris-brain.js, ../reports/index.html, ../reports/report-soa.js, ../reports/report-soa.css
+
 18.0.0 patch 742 - 26-Dec-2026
 1. AI Office Pipeline (martin: one source window, no onion layers; picked from the pipeline board sample). The first side-panel tab "Tasks" is now "Pipeline" and replaces Needs your answer: 8 stages Reception, Sorting, Delivery note, Approval, Receipts, CEO set, SRV release, With Accounts. Each stage: invoice count (office copy, no new Firebase reads), state (Waiting for you / Running / Scheduled / Open anytime), the bots' asks for it, its job buttons, and Edit invoices (N).
 2. Edit invoices: one window per stage, search, each row edits Status (Under Review ... CEO Approval), Invoice no., Attention, Note; Save writes the invoice (transaction, approvals guard), the task list and a history line "Edited in AI Office Pipeline by <you>". For Accounts / With Accounts / Paid and DNA invoices keep their own steps.
