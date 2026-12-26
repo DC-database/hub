@@ -1,3 +1,8 @@
+18.0.0 patch 738 - 26-Dec-2026
+1. Reports bot: new report "PO statement of account" (martin approved the sample). Type e.g. "statement of account 67867" or "po statement 67867". One PO on an A4 page: vendor, scope, site and project name at the top; PO value, delivered (SRV / DN), already with Accounts, delivered but not yet with Accounts, remaining balance = PO value - delivered (martin's pick). Every DN / packing slip is listed with its invoice no. and where it is (With Accounts / its status / Not invoiced yet) and the PO balance after it. "With Accounts" = status With Accounts or Paid; the report never says paid. Invoice status only when the bot is opened inside the app (reads that one PO's invoices, kept 10 min). Uses the "PO status" tick in Page access > Reports bot.
+IRIS note: Reports bot
+Files: index.html, js/iba-reports-link.js, js/iba-page-access.js, js/iba-iris-brain.js, ../reports/index.html, ../reports/report-soa.js (new), ../reports/report-soa.css (new)
+
 18.0.0 patch 737 - 24-Dec-2026
 1. PO details source label (martin: it covered the side menu): moved to the bottom centre and shrinks to a small dot after 6 s (green = OneDrive, blue = GitHub). Hover shows the label, click opens the panel. Yellow "CSV folder: Allow" stays full size. Still Super Admin on a PC with the CSV folder only.
 IRIS note: PO lookup

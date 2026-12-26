@@ -1,0 +1,48 @@
+/* PO statement of account (A4), p738 - same look as the sample martin approved */
+.soa-page{width:210mm;min-height:297mm;margin:0 auto 20px;background:#fff;color:#111;padding:11mm 11mm 14mm;font-family:Arial,Helvetica,sans-serif;font-size:12px;position:relative;box-shadow:0 2px 12px rgba(0,0,0,.4)}
+.soa-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.soa-top img{height:40px;display:block;margin-bottom:6px}
+.soa-top h1{font:bold 25px/1.1 Georgia,"Times New Roman",serif;margin:0}
+.soa-sub{font-size:11px;color:#555;margin-top:4px}
+.soa-meta{border-collapse:separate;border-spacing:0 4px}
+.soa-meta td{padding:2px 6px;font-weight:bold;text-align:right;font-size:11px}
+.soa-meta td.v{border:1px solid #555;font-weight:normal;text-align:center;min-width:96px}
+.soa-hl{margin:12px 0 10px;background:#0E2230;color:#fff;border-radius:6px;display:grid;grid-template-columns:1fr 1fr;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.soa-hl div{padding:9px 12px}
+.soa-hl small{display:block;font-size:10px;color:#8FE3EE;margin-bottom:2px}
+.soa-hl b{font-size:15px;line-height:1.25}
+.soa-hl .wide{grid-column:1/-1;border-top:1px solid #24435a}
+.soa-sum{display:grid;grid-template-columns:repeat(5,1fr);border:1px solid #555;border-radius:6px;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.soa-sum div{padding:7px 8px;border-left:1px solid #bbb}
+.soa-sum div:first-child{border-left:0}
+.soa-sum small{display:block;font-size:10px;color:#444;line-height:1.25;min-height:2.5em}
+.soa-sum b{font-size:15px;white-space:nowrap}
+.soa-sum .acc{background:#E3F4F6}.soa-sum .acc b{color:#0F6E7C}
+.soa-sum .gap{background:#FFF4DE}.soa-sum .gap b{color:#9A5B00}
+.soa-bar{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:8px 0 3px;background:#e7e7e7;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.soa-bar i{display:block}
+.soa-leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:10px;color:#444}
+.soa-leg span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px;background:var(--c);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.soa-leg .q{color:#777}.soa-leg .q::before{display:none}
+.soa-warn{margin-top:8px;padding:6px 9px;border:1px solid #E0B25A;background:#FFF7E6;font-size:11px;color:#6b4a00}
+.soa-page h3{font-size:13px;margin:14px 0 4px}
+table.soa-t{width:100%;border-collapse:collapse;font-size:11px}
+.soa-t th{background:#bdbdbd;border:1px solid #555;padding:4px;text-align:left;white-space:nowrap;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.soa-t td{border:1px solid #888;padding:4px;vertical-align:top}
+.soa-t .r{text-align:right;white-space:nowrap}
+.soa-t tfoot td,.soa-t tr.tot td{font-weight:bold;background:#f1f1f1}
+.soa-t tr{page-break-inside:avoid}
+.soa-cm{color:#555;font-size:10px;white-space:pre-wrap;margin-top:2px}
+.soa-empty{color:#666;font-style:italic}
+.soa-tag{display:inline-block;padding:1px 6px;border-radius:9px;font-size:10px;font-weight:bold;white-space:nowrap;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.soa-tag.a{background:#D7F0F3;color:#0F6E7C}.soa-tag.p{background:#FFEFCF;color:#8A5200}.soa-tag.n{background:#eee;color:#555}
+.soa-bot{display:flex;gap:10px;margin-top:10px;align-items:flex-start;page-break-inside:avoid}
+.soa-fn{flex:1;border:1px solid #555;padding:7px 9px;font-size:10.5px;line-height:1.5}
+.soa-fn b{font-size:11px}
+.soa-bal{width:300px;border-collapse:separate;border-spacing:0 5px}
+.soa-bal td{padding:4px 6px;font-weight:bold;font-size:11.5px}
+.soa-bal td.v{border:1px solid #555;text-align:right;font-weight:normal;white-space:nowrap;width:110px}
+.soa-bal tr.k td.v{border:2px solid #0E2230;font-weight:bold}
+.soa-bal small{display:block;font-weight:normal;color:#555;font-size:10px}
+.soa-foot{display:flex;justify-content:space-between;font-size:9.5px;color:#555;margin-top:14px;border-top:1px solid #ccc;padding-top:5px}
+@media print{.soa-page{box-shadow:none;margin:0;page-break-after:always;min-height:0}}
