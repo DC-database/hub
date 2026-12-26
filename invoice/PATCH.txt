@@ -1,3 +1,8 @@
+18.0.0 patch 747 - 26-Dec-2026
+1. Pipeline Full view (martin: board was pushed to the right and the pop-ups covered it). The board now sits in the middle of the screen, below the top toolbar; office pop-ups are hidden while it is open (they are in Today's log). The Status box text was cut off: fixed, labels are readable.
+IRIS note: Office commands
+Files: index.html, js/iba-office-boot.js, css/iba-office.css, js/iba-iris-brain.js
+
 18.0.0 patch 746 - 26-Dec-2026
 1. Main system robot (martin: "too sensitive, the brief is showing not the search"). Clicking the robot now opens the chat with the cursor in the box; the Now brief no longer opens by itself. It still opens with the Brief icon, the "Open brief" bubble or by typing "brief".
 2. If the big Now brief window is open and you start typing (for example "report"), it goes back to the chat box and the letters go there, so the search / Reports bot runs. Asking a new question also closes the big brief window.

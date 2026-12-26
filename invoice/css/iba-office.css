@@ -1390,7 +1390,8 @@ dialog.iba-off-invedit{width:min(640px,calc(100% - 24px))}
 /* 18.0.0 p744: Pipeline Full view board (same panel, wide) */
 #iba-office .iba-pipe-h{display:flex;align-items:center;gap:8px}
 #iba-office .iba-pipe-h button{margin-left:auto;text-transform:none;letter-spacing:0;white-space:nowrap}
-#iba-office.iba-hud.iba-real.hud-p-tasks.iba-pipe-wide .iba-off-side{top:104px!important;left:290px!important;right:12px!important;bottom:140px!important;width:auto!important;background:#0E1218!important}
+#iba-office.iba-hud.iba-real.hud-p-tasks.iba-pipe-wide .iba-off-side{top:96px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;bottom:96px!important;width:min(1560px,calc(100% - 24px))!important;background:#0E1218!important;z-index:30}
+#iba-office.iba-pipe-wide.hud-p-tasks .hud-toasts{display:none!important} /* p745: the board has Today's log; pop-ups must not cover it */
 #iba-office .iba-pipe-board{display:flex;flex-direction:column;gap:10px;color:#EEF2F7}
 #iba-office .iba-pipe-bh{display:flex;align-items:center;gap:10px}
 #iba-office .iba-pipe-bh h3{margin:0;font:800 18px Inter,system-ui,sans-serif}
@@ -1425,3 +1426,7 @@ dialog.iba-off-invedit{width:min(640px,calc(100% - 24px))}
 #iba-office .iba-pipe-board .iba-pipe-row :is(input,select){background:#0E1218;color:#EEF2F7;border:1px solid rgba(255,255,255,.15)}
 #iba-office .iba-pipe-board .iba-pipe-row select{min-height:34px;height:34px;border-radius:8px}
 #iba-office .iba-pipe-detail h4{text-transform:none;letter-spacing:0;color:#EEF2F7}
+/* p745: status box text was clipped; labels readable */
+#iba-office .iba-pipe-board .iba-pipe-row :is(input,select){height:36px!important;min-height:36px!important;padding:0 8px!important;line-height:normal!important;font:500 13.5px Inter,system-ui,sans-serif!important;box-sizing:border-box}
+#iba-office .iba-pipe-board .iba-pipe-row select{padding-right:26px!important}
+#iba-office .iba-pipe-board .iba-pipe-row label{color:#9AA6B5;opacity:1;font-size:11.5px}

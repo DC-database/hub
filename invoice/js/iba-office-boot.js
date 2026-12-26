@@ -7,7 +7,7 @@
    the buttons they already have, search and chat. No bots, no setup, no extra Firebase reads. */
 (function () {
     'use strict';
-    var V = '18.0.0-p574', cssV = '18.0.0-p744', hudV = '18.0.0-p633', layoutV = V + '-office-copy', realV = '18.0.0-p619-office-retry', loading = null;
+    var V = '18.0.0-p574', cssV = '18.0.0-p747', hudV = '18.0.0-p633', layoutV = V + '-office-copy', realV = '18.0.0-p619-office-retry', loading = null;
     window.ibaSkillAccessExtra = (window.ibaSkillAccessExtra || []).concat([
         // p176: who may type "PO report N" / "Vendor report X" in the office (no rule = CEO, COO, Managing Director, Finance by Position)
         { id: 'office_report', name: 'Office: PO / Vendor report', group: 'Office',
