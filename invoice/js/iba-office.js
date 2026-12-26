@@ -6486,13 +6486,13 @@ function meHtml() {
 const PIPE = [
   { n: 'Reception', bots: ['Rina'], st: ['new entry', 'under review'], when: 'Sat to Thu, 8:00 AM and 4:00 PM', jobs: [['collect', 'Collect now'], ['set', 'Review the set']] },
   { n: 'Sorting', bots: ['Rina', 'Sami'], st: ['for srv', 'report'], when: 'when INV scans arrive', jobs: [['inv-scans', 'INV scan list'], ['check', 'Check PDFs now']] },
-  { n: 'Delivery note', bots: ['Ana'], st: ['dna'], when: 'when DN scans arrive', jobs: [['@dna', 'Scan folders']] },
+  { n: 'Delivery note', bots: ['Ana'], st: ['approved', 'dna'], when: 'when DN scans arrive', jobs: [['@dna', 'Scan folders']] },
   { n: 'Approval', bots: ['Rafi'], st: ['for approval', 'coo approval'], when: 'ESN prints 8:30 AM to 6:00 PM', jobs: [['rtp', 'Ready to Print']] },
-  { n: 'Receipts', bots: ['Sami', 'Rafi'], st: ['approved', 'srv done', 'in process'], when: 'when you open it', jobs: [['review-srv-done', 'SRV Done receipts'], ['review-in-process', 'In Process to CEO'], ['invoice-tasks', 'My invoice tasks']] },
+  { n: 'Receipts', bots: ['Sami', 'Rafi'], st: ['srv done', 'in process'], when: 'when you open it', jobs: [['review-srv-done', 'SRV Done receipts'], ['review-in-process', 'In Process to CEO'], ['invoice-tasks', 'My invoice tasks']] },
   { n: 'CEO set', bots: ['Rafi'], st: ['for summary', 'ceo approval'], when: '', jobs: [['rafi-close', 'Summary set'], ['rafi-summary', 'Summary notes to print'], ['ceo-list', 'CEO list']] },
   { n: 'SRV release', bots: ['Sami'], st: ['for accounts'], when: 'when SRV scans arrive', jobs: [['review-accounts-scans', 'SRV Releases'], ['sami-pull', 'PO Pull Out'], ['sami-sweep', 'Check open POs'], ['sami-print', 'Print pull-out']] },
   { n: 'With Accounts', bots: ['Accounts'], st: ['with accounts'], when: 'Accounts marks Paid', jobs: [['payments', 'Payments']] },
-  // p750 (martin: stage 4 = only invoices still waiting for approval): rejected and on-hold invoices park here, Approved moved to Receipts
+  // p750 (martin: stage 4 = only invoices still waiting for approval): rejected and on-hold invoices park here. p751: Approved = waiting for its DN scan (Ana moves it to COO Approval / CEO Approval), so it sits in stage 3
   { n: 'On hold', bots: ['You'], st: ['on hold', 'rejected'], when: 'when you open it', jobs: [] },
 ];
 const PIPE_ACC = 7; // With Accounts: Accounts' own step, no edits

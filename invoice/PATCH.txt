@@ -1,3 +1,8 @@
+18.0.0 patch 751 - 26-Dec-2026
+1. Pipeline: Approved invoices moved from stage 5 Receipts to stage 3 Delivery note. An Approved invoice is waiting for its delivery note scan (09 - DN); once Ana combines the DN it goes to COO Approval by itself (In Process if the COO switch is off), and after the COO signs it goes to CEO Approval by itself. No new automatic move added.
+IRIS note: Office commands
+Files: index.html, js/iba-office-boot.js, js/iba-office.js, js/iba-iris-brain.js
+
 18.0.0 patch 750 - 26-Dec-2026
 1. Pipeline sorted (martin). Every stage's invoice list is grouped by status with a header per group (e.g. For Approval · 12, then COO Approval · 5), PO order inside each group, in the board and the Edit invoices window.
 2. Stage 4 Approval holds only invoices still waiting for approval: For Approval (normal) and COO Approval. Approved invoices moved to stage 5 Receipts (their next step). Rejected and On Hold invoices have their own last card, stage 9 "On hold", so they no longer mix with the approvals.
