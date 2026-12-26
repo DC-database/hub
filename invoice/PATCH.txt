@@ -1,3 +1,9 @@
+18.0.0 patch 739 - 26-Dec-2026
+1. Ana · Scan folders, Delivery notes today (Irwin): a Normal row has a "Make urgent" button for invoices that were not marked at the start. It saves the same Urgent flag as the ⚡ tick / Advance / IPC (kept until CEO Approval), copies it to the approver's task list (the COO sees it Urgent in COO Approval) and writes a history line "Marked URGENT by <you> (missed at the start, from the delivery note list)".
+2. The header row of the tables in that window was white with pale text (an app table rule in a CSS layer won); the headers are dark again.
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-office-dna.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 738 - 26-Dec-2026
 1. Reports bot: new report "PO statement of account" (martin approved the sample). Type e.g. "statement of account 67867" or "po statement 67867". One PO on an A4 page: vendor, scope, site and project name at the top; PO value, delivered (SRV / DN), already with Accounts, delivered but not yet with Accounts, remaining balance = PO value - delivered (martin's pick). Every DN / packing slip is listed with its invoice no. and where it is (With Accounts / its status / Not invoiced yet) and the PO balance after it. "With Accounts" = status With Accounts or Paid; the report never says paid. Invoice status only when the bot is opened inside the app (reads that one PO's invoices, kept 10 min). Uses the "PO status" tick in Page access > Reports bot.
 IRIS note: Reports bot

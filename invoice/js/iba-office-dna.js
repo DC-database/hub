@@ -487,11 +487,30 @@ function fullHtml() {
   let h = `<h3>Delivery notes today <button type="button" class="sm" data-dnfull style="margin-left:auto">Hide</button></h3>`;
   if (dnScans.length) h += `<div class="dn-h">In 09 - DN now · ${dnScans.length}</div><table><thead><tr><th>Scan</th><th>Scanned</th><th>What is happening</th></tr></thead><tbody>${dnScans.map((x) => `<tr><td><b>${esc(x.name)}</b></td><td>${esc(hhmmOf(x.mtime))}</td><td class="${esc(x.cls || '')}">${esc(x.state || 'Waiting')}</td></tr>`).join('')}</tbody></table>`;
   h += `<div class="dn-h" style="margin-top:12px">Combined today · ${done.length}</div>` + (done.length ? `<table><thead><tr><th>Scan</th><th>Combined</th><th>PO</th><th>Vendor</th><th>Site</th><th class="n">Amount</th><th>Priority</th><th>Status now</th><th>Attention</th><th></th></tr></thead><tbody>${done.map((x) => { const r = row(x), s = r ? String(r.status || '') : x.to;
-    return `<tr><td><b>${esc(x.file)}</b></td><td>${esc(hhmmOf(x.at))}</td><td>${esc(x.po)}</td><td>${esc((r && vendorOf(r)) || x.vendor)}</td><td>${esc(r ? siteOf(r) : '')}</td><td class="n">${esc(r ? money(amountOf(r)) : '')}</td><td>${r ? (r.urgent === true || typeUrgent(r) || (r.dna && r.dna.urgent) ? '<span class="pill u">Urgent</span>' : '<span class="muted">Normal</span>') : ''}</td><td><span class="pill ${/coo approval/i.test(s) ? 'coo' : /in process/i.test(s) ? 'ip' : 'wait'}">${esc(s)}</span></td><td>${esc((r && r.attention) || '')}</td><td>${x.pdf ? `<button type="button" class="sm" data-dnpdf="${esc(x.pdf)}" title="${esc(x.pdf)}">Open PDF</button>` : ''}</td></tr>`; }).join('')}</tbody></table>` : '<p class="muted">None yet.</p>');
+    return `<tr><td><b>${esc(x.file)}</b></td><td>${esc(hhmmOf(x.at))}</td><td>${esc(x.po)}</td><td>${esc((r && vendorOf(r)) || x.vendor)}</td><td>${esc(r ? siteOf(r) : '')}</td><td class="n">${esc(r ? money(amountOf(r)) : '')}</td><td>${r ? (r.urgent === true || typeUrgent(r) || (r.dna && r.dna.urgent) ? '<span class="pill u">Urgent</span>' : `<span class="muted">Normal</span> <button type="button" class="sm" data-dnurg="${esc(x.id)}" title="Forgot to mark it at the start? Make it Urgent now (the approver sees it Urgent)">Make urgent</button>`) : ''}</td><td><span class="pill ${/coo approval/i.test(s) ? 'coo' : /in process/i.test(s) ? 'ip' : 'wait'}">${esc(s)}</span></td><td>${esc((r && r.attention) || '')}</td><td>${x.pdf ? `<button type="button" class="sm" data-dnpdf="${esc(x.pdf)}" title="${esc(x.pdf)}">Open PDF</button>` : ''}</td></tr>`; }).join('')}</tbody></table>` : '<p class="muted">None yet.</p>');
   return `<div class="dn-full">${h}</div>`;
 }
 // p670 (Irwin): the invoice's status + attention NOW (live office rows), so you can see it really moved
 function dnNow(x) { const r = x.id ? allRows().find((q) => idOf(q) === x.id) : null; if (!r) return x.to ? `<span class="pill wait">${esc(x.to)}</span>` : ''; const s = String(r.status || ''); return `<span class="pill ${/coo approval/i.test(s) ? 'coo' : /in process/i.test(s) ? 'ip' : 'wait'}">${esc(s)}</span>${r.attention ? '<small class="muted"> ' + esc(r.attention) + '</small>' : ''}`; }
+// p739 (Irwin): mark an invoice Urgent from Combined today when it was missed at the start.
+// Same flag the ⚡ tick and Advance / IPC use (urgent + urgentBy + urgentAt), kept until CEO Approval like the type ones,
+// copied to the approver's task list so the COO sees it Urgent in COO Approval.
+async function makeUrgent(id) {
+  const r = allRows().find((q) => idOf(q) === id); if (!r) throw new Error('Invoice not found in the list. Refresh and try again.');
+  const ref = invDb().ref('invoice_entries/' + r.po + '/' + r.key);
+  const cur = (await ref.once('value')).val(); if (!cur) throw new Error('PO ' + r.po + ' is gone.');
+  if (cur.urgent === true) { Object.assign(r, { urgent: true }); return; }
+  const upd = { urgent: true, urgentBy: me(), urgentAt: Date.now(), urgentWhy: 'type', lastUpdated: Date.now() };
+  await ref.update(upd);
+  Object.assign(r, upd);
+  try { const f = G('updateInvoiceTaskLookup'); if (typeof f === 'function') await f(r.po, r.key, Object.assign({}, cur, upd), String(cur.attention || '').trim()); } catch (_) {}
+  try { await window.logInvoiceHistory?.(r.po, r.key, cur.status || '', 'Marked URGENT by ' + me() + ' (missed at the start, from the delivery note list)'); } catch (_) {}
+  try { const all = G('allInvoiceData'); if (all && all[r.po] && all[r.po][r.key]) Object.assign(all[r.po][r.key], upd); } catch (_) {}
+  try { O()?.sync(r, Object.assign({}, cur, upd)); } catch (_) {}
+  log(`<b>Ana</b> PO ${esc(r.po)} ${esc(vendorOf(r))}: marked <b>Urgent</b>.`);
+}
+// p739: the app's table rules (in a CSS layer, !important) painted this window's header row white; an inline !important wins
+function fixHeads(root) { (root || dlg)?.querySelectorAll?.('th').forEach((th) => { th.style.setProperty('background', '#0f1a2a', 'important'); th.style.setProperty('color', '#9fb3c8', 'important'); }); }
 async function openDnPdf(file) {
   const w = window.open('', '_blank'); // open now (a click), fill after the read, so the browser does not block it
   try { const bytes = await P().helper('/pdf?kind=inv&file=' + encodeURIComponent(file), { bytes: true, timeout: 60000 });
@@ -500,7 +519,7 @@ async function openDnPdf(file) {
     setTimeout(() => URL.revokeObjectURL(url), 600000); }
   catch (e) { try { w && w.close(); } catch (_) {} setMsg('Could not open ' + file + ': ' + (e.message || e)); }
 }
-function paintScans() { const el = document.querySelector('#iba-dna [data-dna-scans]'); if (el) el.innerHTML = scansHtml(); const f = document.querySelector('#iba-dna [data-dna-full]'); if (f) f.innerHTML = fullHtml(); }
+function paintScans() { const el = document.querySelector('#iba-dna [data-dna-scans]'); if (el) el.innerHTML = scansHtml(); const f = document.querySelector('#iba-dna [data-dna-full]'); if (f) { f.innerHTML = fullHtml(); fixHeads(f); } }
 async function tick(force) {
   if (ticking || !isSuper() || !P() || !P().isPrimary() || !O()) return;
   ticking = true;
@@ -884,7 +903,7 @@ function oldHtml() {
     <div class="msg" data-dna-msg>${esc(msg || '')}</div><div class="bar"><button type="button" data-check>Check now</button></div>`;
 }
 function rowById(k) { return allRows().find((r) => idOf(r) === k); }
-function paint() { if (!dlg || !dlg.open) return; const top = dlg.scrollTop; dlg.innerHTML = html(); dlg.scrollTop = top; }
+function paint() { if (!dlg || !dlg.open) return; const top = dlg.scrollTop; dlg.innerHTML = html(); fixHeads(); dlg.scrollTop = top; }
 let lastCount = '';
 function refreshUi() { paint(); const k = JSON.stringify(backCount()); if (k !== lastCount) { lastCount = k; try { window.dispatchEvent(new Event('iba-dna-count')); } catch (_) {} } }
 async function open() {
@@ -898,6 +917,7 @@ async function open() {
       const b = e.target.closest('button'); if (!b || b.disabled) return;
       if (b.hasAttribute('data-close')) { dlg.close(); return; }
       if (b.hasAttribute('data-dnfull')) { dnFull = !dnFull; paintScans(); if (dnFull) document.querySelector('#iba-dna [data-dna-full]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      if (b.hasAttribute('data-dnurg')) { b.disabled = true; b.textContent = 'Saving…'; try { await makeUrgent(b.getAttribute('data-dnurg')); paintScans(); } catch (err) { b.disabled = false; b.textContent = 'Make urgent'; setMsg('Could not mark it Urgent: ' + (err.message || err)); } return; }
       if (b.hasAttribute('data-dnmandone')) { b.disabled = true; try { await manualDone(b.getAttribute('data-dnmandone'), false); refreshUi(); } catch (err) { b.disabled = false; setMsg('Could not clear it: ' + (err.message || err) + ' (restart the print helper once so it knows this button).'); } return; }
       if (b.hasAttribute('data-dnpdf')) { openDnPdf(b.getAttribute('data-dnpdf')); return; }
       if (b.hasAttribute('data-rina')) { dlg.close(); try { window.ibaOffice?.openRina?.(); } catch (_) {} return; }
@@ -921,7 +941,7 @@ async function open() {
       paint();
     });
   }
-  dlg.innerHTML = html();
+  dlg.innerHTML = html(); fixHeads();
   if (!dlg.open) dlg.showModal();
 }
 
