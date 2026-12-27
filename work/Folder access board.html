@@ -279,7 +279,8 @@ function sheet(){const b=el('tbody');for(const g of S.groups){const l=S.folders.
  const k=done(),n=S.folders.length;return el('div',{id:'sheet'},el('h1',{},'Folder access list'),el('p',{},el('span',{class:'bx e'},'E'),' can edit   ',el('span',{class:'bx v'},'V'),' can view   ',el('span',{class:'bx v o'},'V'),` orange line: only their own site, project or department.   ${k} of ${n} folders approved.   `,el('b',{class:'ver'},version())),el('div',{class:'sc'},el('table',{},el('thead',{},el('tr',{},el('th',{}),...S.pos.map(p=>el('th',{scope:'col'},el('span',{},p.name))),el('th',{scope:'col'},el('span',{},'Approved')))),b)),el('div',{class:'sign'},...['Name','Signature','Date'].map(x=>el('div',{},x))),el('p',{class:'rule'},`This page, when signed, is the approved list. Any copy, digital or printed, with a check code other than ${code()} is void.`))}
 /* draw with moves */
 function draw(anim){const old=new Map($$('#stage [data-k]').map(e=>[e.dataset.k,e.getBoundingClientRect()])),same=$('#stage').dataset.f===cur;const y=$('#main').scrollTop,was=anim===true&&!cur?spots():null;rail();if(view==='list')$('#main').replaceChildren(top_(),sheet());else board();if(anim===true)document.scrollingElement.scrollTop=0;$('#main').scrollTop=anim===true?0:y;if(was)glide(was);stage();$('#stage').dataset.f=cur||'';
- if(cur&&same&&!calm)$$('#stage [data-k]').forEach(e=>{const o=old.get(e.dataset.k);if(!o)return;const n=e.getBoundingClientRect(),dx=o.left-n.left,dy=o.top-n.top;if(dx||dy)e.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:320,easing:'cubic-bezier(.2,.9,.3,1)'})})}
+ if(cur&&same&&!calm)$$('#stage [data-k]').forEach(e=>{const o=old.get(e.dataset.k);if(!o)return;const n=e.getBoundingClientRect(),dx=o.left-n.left,dy=o.top-n.top;if(dx||dy)e.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:320,easing:'cubic-bezier(.2,.9,.3,1)'})});
+ if(!dr)tellPick()}
 /* dialogs */
 const dlg=$('#dlg'),shut=()=>dlg.close();dlg.addEventListener('click',e=>{if(e.target===dlg)shut()});
 function form(title,rows,del,ok){dlg.replaceChildren(el('h2',{},title),...rows,el('div',{class:'act'},del,el('button',{class:'sp',onclick:shut},'Cancel'),el('button',{class:'go',onclick:ok},'OK')));dlg.showModal();dlg.querySelector('input').focus()}
@@ -309,7 +310,7 @@ function loop(){if(!dr||!dr.on)return;const m=dr.stage?dr.o:innerWidth<=760?docu
 function land(d,ok){const id=d.c.dataset.f,was=spots();was.set(id,d.g.getBoundingClientRect());d.g.remove();d.c.classList.remove('lift');$('#shelves').classList.remove('mv');
  const stop=e=>{e.stopPropagation();e.preventDefault()};addEventListener('click',stop,{capture:true,once:true});setTimeout(()=>removeEventListener('click',stop,true),60);
  if(ok&&d.z&&focus)put(id,[focus],d.z);glide(was)}
-function end(ok){if(!dr)return;const d=dr;dr=null;clearTimeout(d.hold);if(!d.on){if(ok&&d.c._act)d.c._act();return}document.body.style.cursor='';if(d.o)d.o.classList.remove('drop','open','over');if(d.mv)return land(d,ok);const g=d.g;
+function end(ok){if(!dr)return;const d=dr;dr=null;clearTimeout(d.hold);tellPick();if(!d.on){if(ok&&d.c._act)d.c._act();return}document.body.style.cursor='';if(d.o)d.o.classList.remove('drop','open','over');if(d.mv)return land(d,ok);const g=d.g;
  if(!ok||!d.o||!d.z){g.remove();return}const ids=d.c.dataset.dept?kids(d.c.dataset.dept).map(p=>p.id):[d.c.dataset.pos],fid=d.stage?cur:d.o.dataset.f;put(fid,ids,d.z);
  if(d.stage||calm){g.remove();return}const f=$(`.fo[data-f="${fid}"]`),b=f.getBoundingClientRect();f.classList.add('gulp');setTimeout(()=>f.classList.remove('gulp'),420);g.animate([{transform:g.style.transform,opacity:1},{transform:`translate(${b.left+30}px,${b.top+40}px) scale(.25)`,opacity:.2}],{duration:260,easing:'ease-in'}).onfinish=()=>g.remove()}
 document.addEventListener('pointerup',e=>{if(dr&&e.pointerId===dr.id)end(true)});document.addEventListener('pointercancel',()=>end(false));
@@ -317,9 +318,12 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(dr)end(false);el
 /* inside the work map (frame), or opened from that frame to save */
 const framed=parent!==window;let kid=null;
 const send=(w,m)=>{try{w.postMessage(m,'*')}catch(e){}};
+// inside the map: say who is picked here, so the map follows. A pick that came from the map is not sent back.
+const who=()=>JSON.stringify([focus,team&&team.name]);let told=who();
+function tellPick(){if(!framed||who()===told)return;told=who();send(parent,{iba:'picked',pos:focus})}
 function tell(){if(framed)send(parent,{iba:'folders',stamp:S.stamp,saved,pos:S.pos.map(p=>({id:p.id,name:p.name})),folders:S.folders.map(f=>({name:f.name,group:f.group,ok:f.ok,acc:f.acc}))})}
 addEventListener('message',e=>{const m=e.data;if(!m||typeof m!=='object')return;
- if(framed&&e.source===parent){if(m.iba==='folders?')tell();if(m.iba==='focus'&&(m.pos===null||P(m.pos))){if(dr)end(false);if(dlg.open)shut();cur=null;sel=null;view='board';focus=m.pos;const g=m.pos===null&&m.team;team=g&&typeof g.name==='string'&&Array.isArray(g.pos)?{name:g.name,pos:g.pos.filter(i=>P(i))}:null;draw(true);const t=focus&&$(`#rail .tk[data-pos="${focus}"]`);if(t)t.scrollIntoView({block:'nearest'})}}
+ if(framed&&e.source===parent){if(m.iba==='folders?')tell();if(m.iba==='focus'&&(m.pos===null||P(m.pos))){if(dr)end(false);if(dlg.open)shut();cur=null;sel=null;view='board';focus=m.pos;const g=m.pos===null&&m.team;team=g&&typeof g.name==='string'&&Array.isArray(g.pos)?{name:g.name,pos:g.pos.filter(i=>P(i))}:null;told=who();draw(true);const t=focus&&$(`#rail .tk[data-pos="${focus}"]`);if(t)t.scrollIntoView({block:'nearest'})}}
  if(framed&&kid&&e.source===kid){if(m.iba==='state?')send(kid,{iba:'state',state:S,saved});if(m.iba==='saved'&&m.state&&Array.isArray(m.state.folders)){S=m.state;undo=[];redo=[];cur=focus=sel=null;keep();saved=true;draw();tell();toast('Saved. This board now shows the saved version.')}}
  if(!framed&&opener&&e.source===opener&&m.iba==='state'&&!m.saved&&m.state&&Array.isArray(m.state.folders)&&!undo.length){S=m.state;keep();draw();toast('Your changes are here. Press Save.')}});
 if(!framed&&opener)send(opener,{iba:'state?'});
