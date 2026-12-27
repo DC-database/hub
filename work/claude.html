@@ -27,8 +27,8 @@ button:hover{border-color:var(--blue);background:#F1F6FA}button:focus-visible{ou
 small{position:absolute;right:16px;top:6px;font-size:14px;color:#CFE0EE}
 [hidden]{display:none!important}
 @media(max-width:760px){#cap{padding:0 16px;gap:14px;height:104px}#cap p{font-size:24px}#cap b{width:44px;height:44px;font-size:25px}footer{padding:8px 12px}footer img,#full{display:none}.c{flex:1}#chap{flex:1 1 100%;margin:0}small{font-size:13px}}
-@media(min-width:761px) and (max-width:1700px){footer{justify-content:center}#chap{flex:1 1 100%;justify-content:center;margin:0}#chap button{min-height:38px;padding:5px 9px}}
-@media(min-width:761px) and (max-width:1420px){#chap button{padding:5px 6px;font-size:14px}}
+@media(min-width:761px) and (max-width:2199px){footer{justify-content:center}#chap{flex:1 1 100%;justify-content:center;margin:0}#chap button{min-height:38px;padding:5px 9px}}
+@media(min-width:761px) and (max-width:1640px){#chap button{padding:5px 6px;font-size:14px}}
 @media(min-width:2200px){#cap,footer,small{zoom:1.35}}@media(min-width:3000px){#cap,footer,small{zoom:1.9}}
 </style></head><body>
 <div id="stage"><svg id="bg" aria-hidden="true"></svg><svg id="svg" role="img" aria-label="Moving film: each department uses Claude and saves the result in SharePoint"></svg><small>Example papers, not IBA data</small></div>
@@ -56,10 +56,10 @@ LOG:{need:'The job: check the fuel of every car',title:'Fuel report',name:'Logis
 IT:{need:'The job: renew every licence in time',title:'Renewal plan',name:'IT',job:'Licence renewals',files:['Licence list'],ask:'What ends soon?',
  sheets:[['Licences',['15 Jan*','2 Mar','30 Sep']]],find:'Claude checks every date and finds the first one',build:'Claude makes the renewal plan',rep:'dates',by:'IT',save:'IT licences and site setup',why:'No system stops because a licence ended'}
 };
-const TOUR=['WHY','TEAMS','HR','PROC','ACC','PROJ','SEC','MAIL','MD','LIMIT','PLAN','END'],EXTRA=['TEND','LOG','IT'];
-const LAB={WHY:'Start',TEAMS:'Not like Teams',MAIL:'Outlook',LIMIT:'Expectation vs reality',PLAN:'Which plan',MD:'The MD',END:'Summary'};
+const TOUR=['WHY','SHARE','FOLD','TEAMS','HR','PROC','ACC','PROJ','SEC','MAIL','MD','LIMIT','PLAN','END'],EXTRA=['TEND','LOG','IT'];
+const LAB={WHY:'Start',SHARE:'SharePoint',FOLD:'Folders',TEAMS:'Not like Teams',MAIL:'Outlook',LIMIT:'Expectation vs reality',PLAN:'Which plan',MD:'The MD',END:'Summary'};
 // time at which each step ends, in seconds
-const CUT={dept:[2.6,5.7,9,13.2,16.8,19.2,22,26],WHY:[5.5,11.5],TEAMS:[5.5,11,18],MAIL:[2.6,7.5,12,16.5,20.5],LIMIT:[7.5,21],PLAN:[15,27],MD:[2.6,7,10.5,13,18.5,22],END:[9]};
+const CUT={dept:[2.6,5.7,9,13.2,16.8,19.2,22,26],WHY:[5.5,11.5],TEAMS:[5.5,11,18],MAIL:[2.6,7.5,12,16.5,20.5],LIMIT:[7.5,21],PLAN:[15,27],SHARE:[7,14.5,26],FOLD:[8,16,22.5,28],MD:[2.6,7,10.5,13,18.5,22],END:[9]};
 const cuts=c=>CUT[c]||CUT.dept;
 function words(c,k){
  if(c==='WHY')return[['','Today: work stays on each computer, and the MD must ask everyone'],['','Our plan: Claude on each desk, and one shared place for the results']][k];
@@ -67,6 +67,8 @@ function words(c,k){
  if(c==='MAIL')return[['','The job: answer an email'],[1,'Open the email and ask Claude for a reply'],[2,'Claude writes a draft. Nothing is sent.'],[3,'The person reads it and corrects it'],[4,'Only the person presses Send']][k];
  if(c==='LIMIT')return[['','What most people expect from Claude'],['','What Claude really does']][k];
  if(c==='PLAN')return[['','Same seat price. The difference is how we pay for the use.'],['','Why the Team plan fits IBA better']][k];
+ if(c==='SHARE')return[['','Save once. Everyone with access has the newest file.'],['','Only people we add can open it, to view or to edit'],['','Why SharePoint is right for IBA']][k];
+ if(c==='FOLD')return[['','Our work map shows who prepares, checks and approves each job'],['','So each position opens only the folders its work needs'],['','Now we need the MD to approve the folder list'],['','Then everyone, and Claude, uses one source']][k];
  if(c==='END')return['','Claude prepares the work. Our people check it and decide.'];
  if(c==='MD')return[['','What the MD sees'],[1,'Every department saves its report in SharePoint'],[2,'The MD asks one question'],[3,'Claude reads all the reports'],[4,'The MD sees the whole company on one page'],[5,'The MD decides. Claude does not sign or approve.']][k];
  const d=D[c];return[['',d.need],[1,'Upload the papers to Claude'],[2,'Ask in simple words'],[3,d.find],[4,d.build],[5,d.by+' checks and confirms it, not Claude'],[6,'Save it in the shared folder'],['✓',d.why]][k];
@@ -91,7 +93,7 @@ const desk=(y)=>R(-1500,y,4600,440,'url(#ds)')+R(-1500,y+439,4600,1500,'#6A4222'
 const wall=()=>R(-1500,-900,4600,900,'#1E3347')+R(-1500,-1,4600,800,'url(#wl)')+R(-1500,798,4600,1400,'#3E5C76');
 const view=(x,y,w,h)=>{let a=x+6,c='';[70,40,118,58,150,46,96,132,64,84,122,56].forEach((k,i)=>{const b=44+i%3*16;if(a+b<x+w){const t=k*h/210;c+=R(a,y+h-t,b,t,'url(#ct)');for(let j=0;j<t/26-1;j++)c+=R(a+8,y+h-t+10+j*24,b-16,5,'#FBE3C6',1,'opacity=".5"');a+=b+7}});return R(x-13,y-13,w+26,h+26,'#14253A')+R(x,y,w,h,'url(#sk)')+`<circle cx="${x+w*.74}" cy="${y+h*.34}" r="24" fill="#FFF3DC"/>`+c+R(x+w/2-4,y,8,h,'#14253A')+R(x-24,y+h+12,w+48,12,'#0F1D2E')};
 function room(){
- if(c==='END'||c==='LIMIT'||c==='PLAN')return wall();
+ if(c==='END'||['LIMIT','PLAN','SHARE','FOLD'].includes(c))return wall();
  if(c==='WHY')return wall()+(V?'':desk(650));
  return wall()+(c==='TEAMS'&&t<CUT.TEAMS[1]?'':V?view(560,196,300,420)+`<circle cx="120" cy="560" r="330" fill="url(#lm)"/>`+desk(752):view(1180,46,372,400)+`<circle cx="170" cy="430" r="340" fill="url(#lm)"/>`+desk(572)+keys(590,672));
 }
@@ -246,6 +248,53 @@ function plan(t){
  const fit=p<=0?'':G_(X,V?74:62,1,p,R(0,0,W,V?120:92,G,6)+T(W/2,V?76:62,V?46:48,'Team plan for IBA','#fff','middle',700))+FITS.map((q,i)=>{const a=se(t,k+.7+i*1.7,k+1.2+i*1.7);return G_(X-(1-a)*40,Y+i*GP,1,a,R(0,0,W,H,'#fff',6)+tick(V?70:76,H/2,V?34:32)+(V?wrap(q,28):[q]).map((m,j,l)=>T(V?130:140,H/2+15+(j-(l.length-1)/2)*50,V?42:42,m,N,'start',600)).join(''))}).join('');
  return table+fit;
 }
+const cross=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#A93226"/>`+L(`M${x-r*.36} ${y-r*.36}l${r*.72} ${r*.72}M${x+r*.36} ${y-r*.36}l${-r*.72} ${r*.72}`,'#fff',r*.2);
+const lines=(q,n,x,y,f,c,a,w)=>wrap(q,n).map((m,j,l)=>T(x,y+f*.35+(j-(l.length-1)/2)*(f+8),f,m,c,a,w)).join('');
+const GOOD=['Already in our Microsoft 365, no extra cost','1 TB of shared space, more with each licence','Save from the computer, like a normal folder','Nobody outside IBA, when IT closes outside sharing','Old versions and deleted files can come back','Claude reads it, with each person’s own access'];
+const ticks=(a,t0,t,gap)=>{const X=V?24:170,w=V?852:1260,n=a.length,h=V?160:98,g=V?178:112,y=V?100:62;return a.map((q,i)=>{const u=se(t,t0+i*gap,t0+.5+i*gap);return G_(X-(1-u)*40,y+i*g,1,u,R(0,0,w,h,'#fff',6)+tick(V?66:62,h/2,V?32:28)+lines(q,V?30:60,V?124:120,h/2,V?39:40,N,'start',600))}).join('')};
+function share(t){
+ const k=CUT.SHARE,sp=V?[450,300]:[800,215];let s='';
+ if(t>=k[1])return ticks(GOOD,k[1]+.3,t,1.5);
+ if(t<k[0]){
+  const P=V?[[40,800],[335,800],[630,800]]:[[170,440],[670,440],[1170,440]],z=V?1:1.12;
+  P.forEach((p,i)=>{const from=[p[0]+115*z,p[1]-20],to=[sp[0]+(i-1)*(V?70:110),sp[1]+(V?135:120)];s+=L(`M${from}L${to}`,O,6);
+   const has=i?t>4.2+i*.2:true;
+   s+=mini(p[0],p[1],z,['HR','Accounts','MD'][i],R(0,0,230,140,has&&(i||t>.8)?'#E4F1E8':PA,3)+`<g transform="translate(115 72) scale(.72)">${paper('',has&&(i||t>.8)?G:'#8FA6B8')}</g>`+(has&&(i||t>.8)?tick(186,104,24):''));
+   const v=i?se(t,2.9,4.2+i*.2):se(t,1.4,2.7);if(v>0&&v<1)s+=G_(mix(i?to[0]:from[0],i?from[0]:to[0],v),mix(i?to[1]:from[1],i?from[1]:to[1],v),.6,1,paper('',G))});
+  return s+G_(sp[0],sp[1],V?1.4:1.2,1,folder(t>1.4&&t<4?.8:0,''))+(t>4.8?G_(sp[0],V?70:44,1,se(t,4.8,5.3),T(0,14,V?46:46,'One file, always the newest',WH,'middle',700)):'')}
+ const z=t-k[0],A=[['@iba.com.qa','Can edit',G],['@iba.com.qa','Can view',B],['Outside email','No access','#A93226']];
+ A.forEach((a,i)=>{const x=V?170:290+i*510,y=V?640+i*200:560,u=se(z,.2+i*1.5,.8+i*1.5),q=se(z,.8+i*1.5,1.5+i*1.5),m=se(z,1.5+i*1.5,1.9+i*1.5);
+  if(V)s+=G_(24,y-82,1,u,R(0,0,852,172,'#fff',6)+user(90,80,2,i>1?'#6B7C8C':N)+T(190,100,40,a[0],N,'start',600)+(m>0?G_(0,0,1,m,R(560,42,270,88,a[2],6)+T(700,100,42,a[1],'#fff','middle',700)):''));
+  else{const st=[x,y-150],en=[sp[0]+(i-1)*120,sp[1]+(i===1?100:50)],e=i>1?.55:1;s+=u>0?L(`M${st}L${mix(st[0],en[0],q*e)} ${mix(st[1],en[1],q*e)}`,a[2],9):'';if(i>1&&m>0)s+=cross(mix(st[0],en[0],.55),mix(st[1],en[1],.55),34*m);
+   s+=G_(x-215,y-140,1,u,R(0,0,430,270,'#fff',8)+user(215,72,1.7,i>1?'#6B7C8C':N)+T(215,168,36,a[0],N,'middle',600)+(m>0?G_(0,0,1,m,R(70,190,290,62,a[2],6)+T(215,234,38,a[1],'#fff','middle',700)):''))}});
+ return s+G_(sp[0],V?300:sp[1],V?1.5:1.2,1,folder(0,''));
+}
+const ACCS=[['Overtime','Edit','No access','View'],['Quotations','No access','Edit','No access'],['Payroll','No access','No access','Edit']],WHOM=['Site office','Procurement','HR'];
+function fold(t){
+ const k=CUT.FOLD;let s='';
+ if(t<k[0]){const S=[['Prepares',B],['Checks',B],['Approves',G]];
+  s+=T(W/2,V?120:96,V?52:60,'The work map',WH,'middle',700)+T(W/2,V?176:148,V?34:36,'46 jobs, 28 positions',SK);
+  S.forEach((a,i)=>{const u=se(t,.5+i*1.2,1.1+i*1.2),x=V?450:300+i*500,y=V?330+i*290:380;
+   s+=G_(x,y,1,u,R(-165,-110,330,220,'#fff',8)+user(0,-24,1.9,a[1])+T(0,82,44,a[0],N,'middle',700)+(i===2&&t>4?tick(150,-100,34):''));
+   if(i<2)s+=V?arrow([x,y+116],[x,y+172],t>1.2+i*1.2):arrow([x+182,y],[x+318,y],t>1.2+i*1.2)});
+  const u=se(t,4.8,5.4);if(u>0)s+=G_(0,0,1,u,V?L('M640 910H790V330H650','#E0705F',9)+L('M672 308l-24 22 24 22','#E0705F',9)+`<g transform="translate(838 620) rotate(90)">${T(0,12,38,'Rejected: fix it',WH,'middle',700)}</g>`:L('M1300 505V620H300V512','#E0705F',9)+L('M278 536l22-26 22 26','#E0705F',9)+T(800,680,42,'Rejected: it goes back to be fixed',WH,'middle',700));
+  return s}
+ if(t<k[1]){const z=t-k[0],x0=V?24:100,cw=V?200:330,w0=V?252:410,h=V?170:130,g=V?186:146,y0=V?330:250,f=V?32:42;
+  s+=T(W/2,V?120:96,V?48:60,'Example from the folder list',WH,'middle',700);
+  WHOM.forEach((a,j)=>s+=T(x0+w0+j*cw+cw/2,V?290:212,V?31:42,a,SK,'middle',700));
+  ACCS.forEach((a,i)=>{const u=se(z,.4+i*.5,.9+i*.5);s+=G_(x0,y0+i*g,1,u,R(0,0,V?852:1400,h,'#fff',6)+(V?'':G_(62,h/2+4,.26,1,folder(0,'')))+T(V?20:118,h/2+f*.35,V?35:44,a[0],N,'start',700)+[1,2,3].map(j=>{const m=se(z,1.8+(i*3+j)*.4,2.2+(i*3+j)*.4),c=a[j]==='Edit'?G:a[j]==='View'?B:'#E3E8EC';return G_(w0+(j-1)*cw+cw/2,h/2,1,m,R(-cw/2+10,-h/2+(V?36:26),cw-20,h-(V?72:52),c,6)+T(0,f*.35,V?30:40,a[j],a[j]==='No access'?'#5B6C7A':'#fff','middle',700))}).join(''))});
+  return s}
+ if(t<k[2]){const z=t-k[1],x=V?100:430,y=V?150:36,h=V?920:700,w=V?700:740,ln=['Buying','Projects','Money','Company','HR','IT'];
+  s+=R(x+10,y+12,w,h,'#000',6,'opacity=".25"')+R(x,y,w,h,'#fff',6)+R(x,y,w,V?110:92,B,6)+T(x+36,y+(V?72:62),V?46:44,'Folder access list','#fff','start',700)+T(x+w-36,y+(V?70:60),V?32:32,'39 folders','#fff','end');
+  ln.forEach((n,i)=>{const yy=y+(V?170:138)+i*(V?82:64);s+=T(x+36,yy+16,V?38:36,n,N,'start',600)+R(x+230,yy-9,w-350,18,PA,4)+(z>.5+i*.35?`<circle cx="${x+w-60}" cy="${yy+2}" r="${V?22:19}" fill="none" stroke="${O}" stroke-width="7"/>`:'')});
+  const yy=y+h-(V?170:104);s+=R(x+36,yy+(V?80:52),w-72,3,LN)+T(x+36,yy+(V?64:38),V?40:38,'MD signature',N,'start',600);
+  const q=se(z,2.8,3.3),b=z>3.3?1+.03*Math.sin((z-3.3)*4):1;if(q>0)s+=G_(x+w-(V?230:60),yy-(V?70:40),mix(1.5,1,q)*b,q,R(-225,-62,450,124,'#fff',10,`stroke="${OD}" stroke-width="9"`)+T(0,19,52,'Waits for the MD',OD,'middle',700),-6);
+  return s}
+ const z=t-k[2],c=V?[450,640]:[800,330],N5=V?[[190,130],[710,130],[190,330],[710,330],[450,1020]]:[[230,170],[230,520],[1370,170],[1370,520],[800,650]],nm=['Sites','Procurement','Accounts','HR','Claude'];
+ N5.forEach((p,i)=>{const u=se(z,.2+i*.35,.7+i*.35),v=(z*.5+i*.2)%1;s+=L(`M${p}L${c}`,O,7,`opacity="${u}"`)+G_(mix(p[0],c[0],v),mix(p[1],c[1],v),.42,u*Math.min(1,v*6,(1-v)*6),paper('',i%2?OD:B))});
+ N5.forEach((p,i)=>{const u=se(z,.2+i*.35,.7+i*.35);s+=G_(...p,1,u,R(-(V?135:165),-48,V?270:330,96,i===4?B:'#fff',8)+T(0,16,V?42:46,nm[i],i===4?'#fff':N,'middle',700))});
+ return s+G_(...c,V?1.5:1.4,1,folder(0,'One source'));
+}
 // ---------- Player ----------
 const $=i=>document.getElementById(i),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let shown='',c='WHY',t=3.6,playing=false,last=0;
@@ -253,7 +302,7 @@ const stepAt=()=>{const i=cuts(c).findIndex(x=>t<x);return i<0?cuts(c).length-1:
 function draw(){
  const w=$('stage').clientWidth,h=$('stage').clientHeight;V=w<h*1.15;W=V?900:1600;H=V?1220:770;const key=c+V+(c==='TEAMS'&&t<CUT.TEAMS[1]);
  for(const g of['bg','svg'])$(g).setAttribute('viewBox',`0 0 ${W} ${H}`);if(key!==shown){shown=key;$('bg').innerHTML=DEF+room()}
- document.querySelector('small').style.visibility=c==='PLAN'||c==='LIMIT'?'hidden':'';$('svg').innerHTML=c==='WHY'?why(t):c==='TEAMS'?teams(t):c==='MAIL'?mail(t):c==='LIMIT'?limit(t):c==='PLAN'?plan(t):c==='MD'?mdScene(t):c==='END'?end(t):dept(c,t);
+ document.querySelector('small').style.visibility=['PLAN','LIMIT','SHARE','FOLD'].includes(c)?'hidden':'';$('svg').innerHTML=c==='WHY'?why(t):c==='TEAMS'?teams(t):c==='MAIL'?mail(t):c==='LIMIT'?limit(t):c==='PLAN'?plan(t):c==='SHARE'?share(t):c==='FOLD'?fold(t):c==='MD'?mdScene(t):c==='END'?end(t):dept(c,t);
  const k=stepAt(),x=words(c,k),a=k?cuts(c)[k-1]:0;if($('txt').textContent!==x[1])$('txt').textContent=x[1];
  $('num').hidden=x[0]==='';$('num').textContent=x[0];$('bar').style.width=cl((t-a)/(cuts(c)[k]-a))*100+'%';
 }
@@ -266,7 +315,7 @@ function frame(n){if(n-last<30)return requestAnimationFrame(frame);const dt=Math
  if(playing){t+=dt;const e=cuts(c).at(-1);if(t>=e){const i=TOUR.indexOf(c);if(i>=0&&i<TOUR.length-1)go(TOUR[i+1],true);else{t=e-.02;playing=false;mark();draw()}}else draw()}
  requestAnimationFrame(frame)}
 const toggle=()=>{if(playing)playing=false;else{if(!started||(c==='END'&&t>8.9)){go('WHY',true)}else if(t>=cuts(c).at(-1)-.06&&TOUR.indexOf(c)<0)go(c,true);playing=true}started=true;mark()};let started=false;
-$('chap').innerHTML=[...TOUR.slice(0,7),...EXTRA,...TOUR.slice(7)].map(x=>`<button data-c="${x}">${LAB[x]||D[x].name}</button>`).join('');
+$('chap').innerHTML=[...TOUR.slice(0,9),...EXTRA,...TOUR.slice(9)].map(x=>`<button data-c="${x}">${LAB[x]||D[x].name}</button>`).join('');
 $('chap').onclick=e=>{const b=e.target.closest('button');if(b){started=true;go(b.dataset.c,true)}};
 $('play').onclick=toggle;$('next').onclick=()=>{started=true;next()};$('prev').onclick=prev;
 if(!document.fullscreenEnabled)$('full').hidden=true;
