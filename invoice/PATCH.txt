@@ -1,3 +1,8 @@
+18.0.0 patch 764 - 27-Dec-2026
+1. COO approval now goes on to CEO Approval (martin). An invoice sent straight to COO Approval (Invoice Entry / Batch Entry, no delivery note scan) came back Approved after the COO's ESN and stayed there, even after Rafi printed its ESN page on Ready to Print. Now, once Rafi prints page 1 with the COO's ESN, the invoice moves to CEO Approval (attention = the CEO, Urgent cleared), the same as Ana's delivery note route. COO-approved invoices that Rafi already printed before this patch and that still sit in Approved are moved on at the next office check. Other approvers' ESNs still go to the COO as In Process (paper), unchanged.
+IRIS note: Invoice flow
+Files: index.html, js/iba-office-print.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 763 - 27-Dec-2026
 1. Summary print: Irwin's signature over Prepared By 15% bigger again (martin), 36 mm -> 41.5 mm high.
 Files: index.html, js/iba-17-p27.js

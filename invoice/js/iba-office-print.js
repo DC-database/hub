@@ -25,7 +25,7 @@
 (function () {
 'use strict';
 if (window.ibaOfficePrint) return;
-const VERSION = '18.0.0-p759';
+const VERSION = '18.0.0-p764';
 const HELPER_MIN = '18.0.0-p151'; // patch 151: helper that checks the Windows queue
 const ROOT = 'system_settings/office_print_queue';
 const HELPER = 'http://localhost:47123';
@@ -134,11 +134,20 @@ async function handoffPrinted(row) {
   const invoiceRef = invDb().ref(`invoice_entries/${row.po}/${row.key}`);
   const at = Date.now();
   const historyKey = invoiceRef.child('history').push().key;
+  // p764 (martin): a COO approval (manual COO Approval, p698/699) is the last approval before the CEO. Once its ESN
+  // page is printed it goes on to CEO Approval, the same as Ana's DN scan route does. Before p764 it stayed Approved.
+  const fixedAtt = G('imBatchFixedAttentionForStatus');
+  const ceo = String((typeof fixedAtt === 'function' && fixedAtt('CEO Approval')) || '').trim();
   const result = await invoiceRef.transaction((current) => {
     if (!current) return current;
     if (current.officeEsnHandoff?.esn === row.esn) return current;
     if (!wants(current) || String(current.esn).trim() !== row.esn) return;
-    if (isCooApproval(current)) return current;
+    if (isCooApproval(current)) return { ...current, status: 'CEO Approval', remarks: 'CEO Approval', ...(ceo ? { attention: ceo } : {}),
+      statusChangedAt: at, statusQueueAt: at, updatedAt: at, lastUpdated: at, updatedBy: me(), approvalReturnOpen: false,
+      urgent: null, urgentBy: null, urgentAt: null,
+      officeEsnHandoff: { esn: row.esn, previousAttention: current.attention || '', at, to: 'CEO Approval' },
+      history: { ...current.history, [historyKey]: { action: 'CEO Approval', by: me(), timestamp: at,
+        note: `Rafi printed COO ESN ${row.esn}. Sent to CEO Approval${ceo ? ' (' + ceo + ')' : ''}.` } } };
     return { ...current, status: 'In Process', remarks: 'In Process', attention: coo.Name.trim(),
       statusChangedAt: at, statusQueueAt: at, updatedAt: at, lastUpdated: at, updatedBy: me(), approvalReturnOpen: false,
       officeEsnHandoff: { esn: row.esn, previousAttention: current.attention || '', at },
@@ -146,16 +155,23 @@ async function handoffPrinted(row) {
         note: `Rafi printed ESN ${row.esn}. Handed over to ${coo.Name.trim()} (COO).` } } };
   }, undefined, false);
   const current = result.snapshot.val();
-  if (current?.officeEsnHandoff?.esn === row.esn && norm(current.status) === 'in process' && current.attention === coo.Name.trim()) {
+  if (current?.officeEsnHandoff?.esn === row.esn && (norm(current.status) === 'ceo approval' || (norm(current.status) === 'in process' && current.attention === coo.Name.trim()))) {
     await lookup(row.po, row.key, current, current.officeEsnHandoff.previousAttention);
     G('updateLocalInvoiceCache')?.(row.po, row.key, current);
   }
   await mainDb().ref(`${ROOT}/${row.id}`).transaction((entry) => entry?.esn === row.esn ? { ...entry, handoffPending: null } : undefined, undefined, false);
 }
 
-async function retryHandoffs() {
+async function retryHandoffs(rows) {
   for (const row of rowsOf('printed').filter((entry) => entry.handoffPending)) {
     try { await handoffPrinted(row); } catch (error) { console.warn('[ESN handoff]', row.po, error); }
+  }
+  // p764: COO-approved invoices whose ESN page Rafi printed before p764 stayed Approved (the handoff skipped them).
+  // Same ESN printed + still Approved with the COO decision = move them on to CEO Approval now.
+  for (const r of rows || []) {
+    const q = Qd[idOf(r.po, r.key)];
+    if (!q || q.state !== 'printed' || q.handoffPending || q.esn !== String(r.esn || '').trim() || !wants(r) || !isCooApproval(r)) continue;
+    try { await handoffPrinted({ id: idOf(r.po, r.key), ...q, handoffPending: true }); } catch (error) { console.warn('[ESN handoff] COO catch-up', r.po, error); }
   }
 }
 
@@ -182,7 +198,7 @@ async function scan(rows, c, force, reuseMs) {
   if (c) ctx = c; if (scanning || !isPrimary()) return 0; scanning = true; let n = 0;
   try {
     await loadQueue(reuseMs);
-    await retryHandoffs();
+    await retryHandoffs(rows);
     if (!meta.startedAt) { meta.startedAt = Date.now(); try { await mainDb().ref(ROOT + '/_meta').update({ startedAt: meta.startedAt, by: me() }); } catch (_) {} }
     const cand = (rows || []).filter((r) => wants(r) && !((Qd[idOf(r.po, r.key)] || {}).esn === String(r.esn).trim()));
     olderList = cand.filter((r) => approvedAt(r) && approvedAt(r) < meta.startedAt); olderN = olderList.length;
