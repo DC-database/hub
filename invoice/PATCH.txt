@@ -1,3 +1,8 @@
+18.0.0 patch 756 - 27-Dec-2026
+1. ESN page 1 prints (Ready to Print for normal approvals, Ana's DNA page 1 for COO approvals) lost the left and top edges: since the helper prints at actual size (p681), a scanned page a little bigger than A4 ran into the strip the printer cannot ink, and the ESN drifted toward the corner (martin's scan, PO 67510). Now a page 1 bigger than A4 is fitted to A4 first (centred, same shape, fitA4 in iba-office-print.js); a true A4 page still prints unchanged at actual size (martin picked "fix only oversized pages"). No PC helper change needed.
+IRIS note: ESN printing
+Files: index.html, js/iba-office-print.js, js/iba-office-dna.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 755 - 26-Dec-2026
 1. Print completed POs (p754) now prints only a completed PO that HAS history (Previous more than 0, earlier invoices). A PO paid in full by this one note (no earlier invoices) stays out of the print, faded on screen as "Fully paid · not printed" (martin).
 IRIS note: Print summary notes

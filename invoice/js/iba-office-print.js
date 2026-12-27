@@ -25,7 +25,7 @@
 (function () {
 'use strict';
 if (window.ibaOfficePrint) return;
-const VERSION = '18.0.0-p660';
+const VERSION = '18.0.0-p756';
 const HELPER_MIN = '18.0.0-p151'; // patch 151: helper that checks the Windows queue
 const ROOT = 'system_settings/office_print_queue';
 const HELPER = 'http://localhost:47123';
@@ -319,6 +319,30 @@ async function stampPage1(bytes, x, place, opt) {
   return await out.save();
 }
 
+// p756 (martin): a scanned page 1 a little BIGGER than A4 printed at actual size (helper p681 'noscale') lost its
+// edges in the strip the printer can't ink, and the ESN drifted toward the corner. Oversized pages only are fitted to
+// A4 (centred, same shape); a true A4 page is returned untouched, so actual size stays for normal pages.
+const A4W = 595.28, A4H = 841.89, A4_SLACK = 2;
+async function fitA4(bytes) {
+  const L = await pdfLib();
+  const src = await L.PDFDocument.load(bytes, { ignoreEncryption: true });
+  if (!src.getPageCount()) throw new Error('The PDF has no pages.');
+  const pg = src.getPage(0), box = pg.getCropBox ? pg.getCropBox() : pg.getMediaBox();
+  const rot = ((pg.getRotation().angle % 360) + 360) % 360, side = rot === 90 || rot === 270;
+  const Wv = side ? box.height : box.width, Hv = side ? box.width : box.height;
+  const land = Wv > Hv, TW = land ? A4H : A4W, TH = land ? A4W : A4H;
+  if (Wv <= TW + A4_SLACK && Hv <= TH + A4_SLACK) return bytes; // A4 or smaller: actual size, unchanged
+  const s = Math.min(TW / Wv, TH / Hv), dx = (TW - Wv * s) / 2, dy = (TH - Hv * s) / 2;
+  const out = await L.PDFDocument.create(), page = out.addPage([TW, TH]);
+  const emb = await out.embedPage(pg, { left: box.x, bottom: box.y, right: box.x + box.width, top: box.y + box.height });
+  const w = box.width * s, h = box.height * s; // unrotated size after scaling
+  // /Rotate turns the page clockwise; drawPage turns counter-clockwise around (x, y)
+  const at = { 0: [dx, dy, 0], 90: [dx, dy + w, -90], 180: [dx + w, dy + h, 180], 270: [dx + h, dy, 90] }[rot] || [dx, dy, 0];
+  page.drawPage(emb, { x: at[0], y: at[1], xScale: s, yScale: s, rotate: L.degrees(at[2]) });
+  console.info('[ready to print] page 1 ' + Math.round(Wv / 72 * 25.4) + 'x' + Math.round(Hv / 72 * 25.4) + ' mm fitted to A4 (' + Math.round(s * 1000) / 10 + '%)');
+  return await out.save();
+}
+
 // ---------------------------------------------------------------- preview (pdf.js, already on the page)
 async function renderPreview(bytes, canvas) {
   if (!window.pdfjsLib) throw new Error('The PDF viewer is not loaded on this page.');
@@ -332,7 +356,7 @@ async function prepare(x, place) {
   let file = x.file || '';
   if (!file) { const f = await findPdf(x); if (!f.found) { const err = new Error(f.problem); err.candidates = f.candidates; throw err; } file = f.found; }
   const raw = await helper('/pdf?file=' + encodeURIComponent(file), { bytes: true, timeout: 60000 });
-  const bytes = await stampPage1(raw, x, place);
+  const bytes = await stampPage1(await fitA4(raw), x, place); // p756: oversized scans fitted to A4 first, so the ESN lands in its place
   return { file, bytes };
 }
 async function claim(x, again) {
@@ -638,6 +662,6 @@ async function printDailyPullOut(day, rows, opt) {
   return { printer: want, queue: receipt.queue || '' };
 }
 
-window.ibaOfficePrint = { VERSION, helper, isPrimary, isCooName, PLACES, dnaSkip, printDailyPullOut, pullPrinter, setPullPrinter, scan, count, open, loadQueue, stampPage1, pdfLib, checkHelper, inHours, PRINTER, findPdf, findSrvPdf, scanBatch, list, resetRow, skipRow, helperState, retainedCooApproval, printOne: (id) => { const x = Object.assign({ id }, Qd[id] || {}); return x.place === '' ? Promise.resolve(false) : printOne(x, x.place || 'M', false); } };
+window.ibaOfficePrint = { VERSION, helper, isPrimary, isCooName, PLACES, dnaSkip, printDailyPullOut, pullPrinter, setPullPrinter, scan, count, open, loadQueue, stampPage1, pdfLib, checkHelper, inHours, fitA4, PRINTER, findPdf, findSrvPdf, scanBatch, list, resetRow, skipRow, helperState, retainedCooApproval, printOne: (id) => { const x = Object.assign({ id }, Qd[id] || {}); return x.place === '' ? Promise.resolve(false) : printOne(x, x.place || 'M', false); } };
 console.info('%cIBA Office Ready to Print ' + VERSION + ' loaded', 'color:#138A97;font-weight:700');
 })();
