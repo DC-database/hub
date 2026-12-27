@@ -42,7 +42,7 @@
 (function () {
 'use strict';
 if (window.ibaDna) return;
-const VERSION = '18.0.0-p757';
+const VERSION = '18.0.0-p758';
 const G = (n) => { try { return eval('typeof ' + n + ' !== "undefined" ? ' + n + ' : undefined'); } catch (_) { return undefined; } };
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (v) => String(v == null ? '' : v).trim().toLowerCase().replace(/[_]+/g, ' ').replace(/\s+/g, ' ');
@@ -378,7 +378,7 @@ async function printFirst(r, again) {
   const src = await L.PDFDocument.load(inv.bytes, { ignoreEncryption: true }), one = await L.PDFDocument.create();
   const [pg] = await one.copyPages(src, [0]); one.addPage(pg);
   const job = ('dna_' + r.po + '_' + r.key + '_' + String(r.esn || '').replace(/[^A-Za-z0-9]/g, '')).replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 120);
-  const body = P().fitA4 ? await P().fitA4(await one.save()) : await one.save(); // p756: oversized DN/invoice scans fitted to A4 (edges were cut)
+  const body = P().fitA4 ? await P().fitA4(await one.save()) : await one.save(); // p756/p758: page 1 fitted inside A4 with a 10 mm safe margin (edges were cut)
   const res = await P().helper('/print?job=' + encodeURIComponent(job) + (again ? '&again=1' : ''), { method: 'POST', body, headers: { 'Content-Type': 'application/pdf' }, timeout: 90000 });
   const up = { 'dna/printedAt': Date.now(), 'dna/printedBy': me(), 'dna/printedEsn': String(r.esn || '').trim(), 'dna/printQueue': String(res.queue || '') };
   await invDb().ref('invoice_entries/' + r.po + '/' + r.key).update(up);

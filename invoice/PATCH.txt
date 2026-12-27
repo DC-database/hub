@@ -1,3 +1,8 @@
+18.0.0 patch 758 - 27-Dec-2026
+1. ESN page 1 still cut on the left after p756 (martin: "try fit"). Now EVERY page 1 printed with an ESN (Ready to Print and Ana's DNA page 1) is fitted inside A4 with a 10 mm safe margin on each side (about 90%, centred, same shape), then the ESN is stamped on the A4 paper (Ready to Print). p756 only fitted pages bigger than A4. Also used by "Printed today" reprints.
+IRIS note: ESN printing
+Files: index.html, js/iba-office-print.js, js/iba-office-dna.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 757 - 27-Dec-2026
 1. Ready to Print: the "Recently Printed ESNs" box is replaced by "Printed today" (martin). It lists every ESN page 1 printed today (Qatar time), from Ready to Print (normal approvals) AND Ana's DNA page 1 (COO / DN scan), oldest first, each with a tick (all ticked by default), "Tick all / Untick all" and "Print ticked again (N)". One confirm, then the pages print one by one in the order shown (same ESN already on page 1, same place; oversized pages fitted to A4 as in p756). The list starts empty each day. Only the primary office PC prints.
 IRIS note: ESN printing
