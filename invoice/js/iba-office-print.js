@@ -25,7 +25,7 @@
 (function () {
 'use strict';
 if (window.ibaOfficePrint) return;
-const VERSION = '18.0.0-p758';
+const VERSION = '18.0.0-p759';
 const HELPER_MIN = '18.0.0-p151'; // patch 151: helper that checks the Windows queue
 const ROOT = 'system_settings/office_print_queue';
 const HELPER = 'http://localhost:47123';
@@ -323,7 +323,7 @@ async function stampPage1(bytes, x, place, opt) {
 // printer can't ink. p758 (martin "try fit"): p756 only fixed pages bigger than A4 and the left side was still cut,
 // so EVERY page 1 is now fitted inside A4 with a 10 mm safe margin on each side (about 90%, centred, same shape).
 // 10 mm, not 5: the A4 Color driver also seems to enlarge the page ~2.7% (ESN drifted toward the corner on the scan).
-const A4W = 595.28, A4H = 841.89, SAFE_MM = 10;
+const A4W = 595.28, A4H = 841.89, SAFE_MM = 10; // p759: the ESN is stamped BEFORE this fit, so it shrinks and moves with the page
 async function fitA4(bytes) {
   const L = await pdfLib();
   const src = await L.PDFDocument.load(bytes, { ignoreEncryption: true });
@@ -356,7 +356,7 @@ async function prepare(x, place) {
   let file = x.file || '';
   if (!file) { const f = await findPdf(x); if (!f.found) { const err = new Error(f.problem); err.candidates = f.candidates; throw err; } file = f.found; }
   const raw = await helper('/pdf?file=' + encodeURIComponent(file), { bytes: true, timeout: 60000 });
-  const bytes = await stampPage1(await fitA4(raw), x, place); // p756/p758: page 1 fitted inside A4 (10 mm safe margin) first, then the ESN is stamped on the A4 paper
+  const bytes = await fitA4(await stampPage1(raw, x, place)); // p759: ESN stamped on the page first, then page + ESN fitted inside A4 together (p758 stamped after the fit, so the ESN sat lower than the page, on the signature line)
   return { file, bytes };
 }
 async function claim(x, again) {
