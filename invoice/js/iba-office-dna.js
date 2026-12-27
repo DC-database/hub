@@ -42,7 +42,7 @@
 (function () {
 'use strict';
 if (window.ibaDna) return;
-const VERSION = '18.0.0-p756';
+const VERSION = '18.0.0-p757';
 const G = (n) => { try { return eval('typeof ' + n + ' !== "undefined" ? ' + n + ' : undefined'); } catch (_) { return undefined; } };
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (v) => String(v == null ? '' : v).trim().toLowerCase().replace(/[_]+/g, ' ').replace(/\s+/g, ' ');
@@ -946,7 +946,9 @@ async function open() {
   if (!dlg.open) dlg.showModal();
 }
 
-window.ibaDna = { VERSION, mark, open, count, backCount, markSeen, holdApproved, isDna, reprint, tick, list: draftRows, dnWaits: (r) => on() && dnWaits(r), // p660
+// p757 (martin): Ready to Print "Printed today" lists DNA page 1 prints too, so all of today's ESN pages can be printed again
+function printedSince(t) { return allRows().filter((r) => isDna(r) && Number(r.dna.printedAt) >= t && String(r.dna.printedEsn || '').trim() === String(r.esn || '').trim()); }
+window.ibaDna = { VERSION, mark, open, count, backCount, markSeen, holdApproved, isDna, reprint, printedSince, rowById, vendorOf, tick, list: draftRows, dnWaits: (r) => on() && dnWaits(r), // p660
   undo, counts, cooOn, setCoo, _test: { facts, score, assign, freePlace, slipFit, core, dnWaits, ceoGroups } };
 // p660: scan folders run the pipeline (My invoice tasks, Rina's list, bot tiles ask here)
 window.ibaScanFlow = { on, cooOn, setCoo, counts, line, invHtml, tick, undo, open, log: logGet };

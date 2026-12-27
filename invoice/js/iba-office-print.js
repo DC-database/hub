@@ -25,7 +25,7 @@
 (function () {
 'use strict';
 if (window.ibaOfficePrint) return;
-const VERSION = '18.0.0-p756';
+const VERSION = '18.0.0-p757';
 const HELPER_MIN = '18.0.0-p151'; // patch 151: helper that checks the Windows queue
 const ROOT = 'system_settings/office_print_queue';
 const HELPER = 'http://localhost:47123';
@@ -461,15 +461,44 @@ function sessionBar() {
   if (isPrimary()) return '<div class="iba-rtp-head">Primary office session · ESN automation enabled</div>';
   return '<div class="iba-rtp-head">Secondary session <button type="button" data-rtp="primary">Make this the primary office PC</button></div>';
 }
+// p757 (martin): "Printed today" = every ESN page 1 printed today (Ready to Print + Ana's DNA page 1), with ticks,
+// so the whole day can go to the printer again in one go. Starts empty each day (Qatar time).
+let todayPick = {}, todayDay = '', todayBusy = '';
+function todayStart() { const day = 86400000, offset = 3 * 3600000, now = Date.now(); return Math.floor((now + offset) / day) * day - offset; }
+function printedToday() {
+  const since = todayStart(), now = Date.now() + 60000;
+  const rtp = rowsOf('printed').filter((row) => Number(row.printedAt) >= since && Number(row.printedAt) <= now)
+    .map((row) => ({ id: 'rtp:' + row.id, kind: 'rtp', at: Number(row.printedAt), po: row.po, inv: row.invNumber || '', vendor: row.vendor || '', esn: row.esn || '', place: placeName(row.place), again: row.again || 0, row }));
+  let dna = [];
+  try { dna = (window.ibaDna && window.ibaDna.printedSince ? window.ibaDna.printedSince(since) : []).map((r) => ({ id: 'dna:' + r.po + '/' + r.key, kind: 'dna', at: Number(r.dna.printedAt), po: r.po, inv: r.invNumber || r.invoiceNumber || '', vendor: (window.ibaDna.vendorOf && window.ibaDna.vendorOf(r)) || r.vendorName || r.vendor_name || '', esn: r.esn || '', place: 'DN page', again: 0, row: r })); } catch (_) {}
+  const seen = new Set(rtp.map((x) => x.po + '|' + x.esn));
+  return rtp.concat(dna.filter((x) => !seen.has(x.po + '|' + x.esn))).sort((a, b) => a.at - b.at);
+}
 function recentPrints() {
-  const day = 86400000, offset = 3 * 3600000, now = Date.now();
-  const since = Math.floor((now + offset) / day) * day - day - offset;
-  const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Qatar', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const recent = rowsOf('printed').filter((row) => Number(row.printedAt) >= since && Number(row.printedAt) <= now).sort((a, b) => b.printedAt - a.printedAt);
-  return '<div class="iba-rtp-head"><b>Recently Printed ESNs</b><span>Today and yesterday · Qatar time</span></div>' +
-    (recent.length ? '<table class="iba-off-tray"><thead><tr><th>Printed</th><th>PO</th><th>Invoice</th><th>ESN</th></tr></thead><tbody>' + recent.map((row) =>
-      `<tr><td>${esc(clock.format(Number(row.printedAt)))}</td><td>${esc(row.po)}</td><td>${esc(row.invNumber)}</td><td>${esc(row.esn)}</td></tr>`).join('') + '</tbody></table>' :
-      '<div class="iba-off-empty">No successful ESN prints in this period.</div>');
+  const day = new Date(todayStart()).toISOString().slice(0, 10); if (day !== todayDay) { todayDay = day; todayPick = {}; }
+  const list = printedToday(), ready = health && health.ok;
+  const on = (x) => todayPick[x.id] !== false, n = list.filter(on).length;
+  const clk = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Qatar', hour: '2-digit', minute: '2-digit' });
+  return `<div class="iba-rtp-head"><b>Printed today (${list.length})</b><span>Clears every day · Qatar time · prints in this order, top first</span>${list.length ? `<button type="button" data-rtp="todayall">${n === list.length ? 'Untick all' : 'Tick all'}</button><button type="button" data-rtp="todayagain" class="is-go" ${ready && n && !todayBusy ? '' : 'disabled'}>${todayBusy ? esc(todayBusy) : `Print ticked again (${n})`}</button>` : ''}</div>` +
+    (list.length ? '<div class="iba-off-rows"><table class="iba-off-tray iba-rtp-today"><thead><tr><th></th><th>Printed</th><th>PO</th><th>Invoice</th><th>Vendor</th><th>ESN</th><th>Where</th></tr></thead><tbody>' + list.map((x) =>
+      `<tr data-today="${esc(x.id)}"><td><input type="checkbox" data-today-tick ${on(x) ? 'checked' : ''} aria-label="Print PO ${esc(x.po)} again"></td><td>${esc(clk.format(x.at))}${x.again ? `<br><small>again ×${x.again}</small>` : ''}</td><td><b>${esc(x.po)}</b></td><td>${esc(x.inv)}</td><td>${esc(x.vendor)}</td><td>${esc(x.esn)}</td><td>${esc(x.place)}</td></tr>`).join('') + '</tbody></table></div>' :
+      '<div class="iba-off-empty">No ESN pages printed today yet.</div>');
+}
+async function printTodayAgain(b) {
+  const list = printedToday().filter((x) => todayPick[x.id] !== false);
+  if (!list.length) return;
+  if (!confirm(`Print page 1 again for ${list.length} invoice${list.length === 1 ? '' : 's'} on ${PRINTER}? They print one by one, in the order shown.`)) return;
+  if (todayBusy) return; let ok = 0; const bad = [];
+  const say = (t) => { todayBusy = t; const btn = body && body.querySelector('[data-rtp="todayagain"]'); if (btn) { btn.disabled = true; btn.textContent = t; } };
+  try { for (const [i, x] of list.entries()) {
+    say(`Printing ${i + 1} of ${list.length}…`);
+    try {
+      if (x.kind === 'rtp') { const cur = Object.assign({ id: x.row.id }, Qd[x.row.id] || x.row); await printOne(cur, cur.place || 'M', true); if ((Qd[x.row.id] || {}).state === 'printed') ok++; else bad.push('PO ' + x.po); }
+      else { const res = await window.ibaDna.reprint([x.row]); ok += res.n; bad.push(...res.errors); }
+    } catch (e) { bad.push('PO ' + x.po + ': ' + (e.message || e)); }
+  } } finally { todayBusy = ''; }
+  ctx.log(`<b>Rafi</b> printed ${ok} of today's page${list.length === 1 ? '' : 's'} again on ${PRINTER}.${bad.length ? ' Not printed: ' + esc(bad.join(' · ')) : ''}`);
+  paint();
 }
 function isSessionAdmin() {
   return !window.ibaTestAs && typeof imIsCurrentUserSuperAdmin === 'function' && imIsCurrentUserSuperAdmin();
@@ -530,10 +559,12 @@ async function onClick(e) {
     try { await window.ibaSessionLock.setPrimary(); } catch (error) { ctx.log(esc(error.message)); }
     return;
   }
-  if (!isPrimary() && ['older', 'print', 'again', 'done', 'skip', 'reset', 'unskip'].includes(act)) { ctx.log('Use the primary office PC to change the ESN print queue.'); return; }
+  if (!isPrimary() && ['older', 'print', 'again', 'done', 'skip', 'reset', 'unskip', 'todayagain'].includes(act)) { ctx.log('Use the primary office PC to change the ESN print queue.'); return; }
   if (act === 'check') { const t = body.querySelector('.iba-rtp-token'); if (t) { try { localStorage.setItem(TOKEN_KEY, t.value.trim()); } catch (_) {} } b.textContent = 'Checking…'; await checkHelper(); paint(); return; }
   if (act === 'basket') { if (ctx.basket) ctx.basket(); return; }
   if (act === 'test') return testPrint(b);
+  if (act === 'todayall') { const l = printedToday(), all = l.every((x) => todayPick[x.id] !== false); l.forEach((x) => { todayPick[x.id] = !all; }); paint(); return; }
+  if (act === 'todayagain') return printTodayAgain(b);
   if (act === 'closeprev') { body.querySelector('.iba-rtp-prev').hidden = true; return; }
   if (act === 'older') { b.disabled = true; b.textContent = 'Adding…'; let n = 0; for (const r of olderList) { try { if (await stage(r, 'you (older)')) n++; } catch (_) {} } olderN = 0; olderList = []; ctx.log(`Added ${n} older approved invoice${n === 1 ? '' : 's'} to Ready to Print.`); paint(); if (ctx.refreshSum) ctx.refreshSum(); return; }
   if (!x) return;
@@ -564,6 +595,7 @@ async function onClick(e) {
   if (act === 'unskip') { await mainDb().ref(`${ROOT}/${x.id}`).update({ state: 'staged', skippedAt: null, skippedBy: null }); Object.assign(Qd[x.id], { state: 'staged' }); showDone = true; paint(); if (ctx.refreshSum) ctx.refreshSum(); }
 }
 async function onChange(e) {
+  if (body && body.contains(e.target) && e.target.matches('[data-today-tick]')) { const tr = e.target.closest('tr[data-today]'); if (tr) { todayPick[tr.dataset.today] = e.target.checked; paint(); } return; }
   if (!isPrimary() || !body || !body.contains(e.target)) return; const t = e.target; const x = rowOf(t); if (!x) return;
   if (t.dataset.f === 'place') { tmp[x.id] = Object.assign(tmp[x.id] || {}, { place: t.value }); try { await mainDb().ref(`${ROOT}/${x.id}/place`).set(t.value); Qd[x.id].place = t.value; } catch (_) {} }
   if (t.dataset.f === 'file' && t.value) { try { await mainDb().ref(`${ROOT}/${x.id}/file`).set(t.value); Qd[x.id].file = t.value; } catch (_) {} ctx.log(`PO ${esc(x.po)}: PDF picked: ${esc(t.value)}.`); paint(); }
