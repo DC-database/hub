@@ -1,3 +1,7 @@
+18.0.0 patch 763 - 27-Dec-2026
+1. Summary print: Irwin's signature over Prepared By 15% bigger again (martin), 36 mm -> 41.5 mm high.
+Files: index.html, js/iba-17-p27.js
+
 18.0.0 patch 762 - 27-Dec-2026
 1. Summary print: Irwin's signature over Prepared By a little bigger (martin), 30 mm -> 36 mm high.
 Files: index.html, js/iba-17-p27.js

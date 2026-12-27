@@ -63,8 +63,8 @@
         '.sign b{font-size:11.5pt}.sign small{font-size:9pt;color:var(--mut)}',
         // 18.0.0 p761 (martin): Irwin's signature over the Prepared By line (picture only on his PC's print helper)
         '.sign div.pb{position:relative}',
-        '.sign .sg{position:absolute;left:8mm;top:-31mm;height:36mm;width:auto;pointer-events:none}',
-        '.sign .sgw{position:absolute;left:35mm;top:-8.5mm;font-size:7.5pt;line-height:1.25;color:#141f6e;font-style:normal}'
+        '.sign .sg{position:absolute;left:8mm;top:-36mm;height:41.5mm;width:auto;pointer-events:none}',
+        '.sign .sgw{position:absolute;left:39mm;top:-8.5mm;font-size:7.5pt;line-height:1.25;color:#141f6e;font-style:normal}'
     ].join('\n');
     const amount = (s) => String(s || '').replace(/\s*Qatari Riyals?\s*$/i, '').trim();
 
