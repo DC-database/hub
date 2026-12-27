@@ -36,7 +36,25 @@
     desc: "One PO: delivered, with Accounts, balance",
     keywords: ["statement of account", "statement of accounts", "account statement", "po statement", "statement", "soa", "po status"],
     files: ["POVALUE2", "Ecost", "Site", "ECommit2", "ECommit"],
-    inputs: [{ key: "po", label: "a PO number", ask: "Which PO number?", hint: "Type the number, e.g. 67867.", extract: poFrom }],
+    inputs: [{ key: "po", label: "a PO number", ask: "Which PO? Type the PO number, or part of the vendor name, site or project.", hint: "Type the number, e.g. 67867.", extract: poFrom,
+      /* p760 (martin): find the PO by vendor (any part of the name), site or project when the number is not known */
+      searchFromText: true, searchTop: 5,
+      searchHint: "Search: vendor, PO no., site or project (e.g. fahad, 62600, M40)",
+      searchAsk: "Latest POs that match (newest on top). Pick one, or See more for older ones:",
+      searchNone: "Nothing matches. Try another part of the vendor name, or type the PO number.",
+      search: async (x) => {
+        const [hdrT, siteT] = await Promise.all([x.load("POVALUE2"), x.load("Site")]);
+        if (!hdrT) return [];
+        const proj = {}; if (siteT) siteT.rows.forEach((r) => { proj[siteT.get(r, "Warehouse").toUpperCase()] = siteT.get(r, "Description"); });
+        const seen = new Set(), out = [];
+        hdrT.rows.forEach((r) => {
+          const po = hdrT.get(r, "PO"); if (!po || seen.has(po)) return; seen.add(po);
+          const site = hdrT.get(r, "Project ID").toUpperCase(), d = hdrT.get(r, "Order Date");
+          out.push({ value: po, dn: dateNum(d), label: "PO " + po + " · " + hdrT.get(r, "Supplier Name"),
+            sub: [site ? "Site " + site + (proj[site] ? " " + proj[site] : "") : "", x.niceDate(d), "QAR " + x.money(hdrT.get(r, "Amount")), /^(true|yes|1)$/i.test(hdrT.get(r, "Open")) ? "Open" : "Closed"].filter(Boolean).join(" · ") });
+        });
+        return out.sort((a, b) => b.dn - a.dn || +b.value - +a.value);
+      } }],
 
     async build(x, args) {
       const po = args.po;

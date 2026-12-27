@@ -219,13 +219,16 @@
       if (/^(cancel|stop|no|back)$/.test(t)) { pending = null; fromView = null; say("Cancelled."); return; }
       const need = pending.report.inputs[pending.needIdx];
       const v = need.extract ? need.extract(text) : text;
+      if (!v && need.search) {           // p760 (martin): no number typed = use the words to search (e.g. a vendor name)
+        const d = say(need.searchAsk || "Pick it from the list:"); d.classList.add("wide"); d.appendChild(searchBox(pending, need, text)); return;
+      }
       if (!v) { say("I need " + need.label + ". " + (need.hint || "")); return; }
       pending.args[need.key] = v; pending.needIdx++;
       next(); return;
     }
 
     const r = matchReport(t);
-    if (r) { begin(r, prefill(r, text)); return; }
+    if (r) { begin(r, prefill(r, text), null, leftover(r, text)); return; }
     if (REPORT_WORDS.test(t)) { showPicks("Which report do you want?"); return; }
     showPicks("I only make reports from the Epicor CSV files. Pick one:");
   }
@@ -234,9 +237,15 @@
     (r.inputs || []).forEach((n) => { if (n.extract) { const v = n.extract(text); if (v) a[n.key] = v; } });
     return a;
   }
-  function begin(report, args, from) {
+  /* p760: words typed with the report name that are not the report name (e.g. "po statement fahad" -> "fahad") */
+  function leftover(r, text) {
+    let t = " " + String(text || "").toLowerCase() + " ";
+    (r.keywords || []).slice().sort((a, b) => String(b).length - String(a).length).forEach((k) => { if (typeof k === "string") t = t.split(" " + k + " ").join(" "); });
+    return t.replace(/\b(for|of|the|a|an|report|show|me|make|give|please|po|pos|statement|account|accounts)\b/g, " ").replace(/\s+/g, " ").trim();
+  }
+  function begin(report, args, from, q) {
     fromView = from || null;              // p674: the report this one was opened from (Back returns to it)
-    pending = { report, args: args || {}, needIdx: 0 };
+    pending = { report, args: args || {}, needIdx: 0, q: q || "" };
     next();
   }
   async function next() {
@@ -256,7 +265,7 @@
         });
         d.appendChild(box);
       }
-      if (n.search) { d.classList.add("wide"); d.appendChild(searchBox(p, n)); return; }
+      if (n.search) { d.classList.add("wide"); d.appendChild(searchBox(p, n, n.searchFromText ? p.q : "")); p.q = ""; return; }
       $("q").focus(); return;
     }
     pending = null;
@@ -311,12 +320,13 @@
 
   /* p681: a search box with a drop-down list for an input that has search(tools) -> [{value,label,sub}].
      The list loads on the first click / typing (the CSV folder may need that click to be allowed). */
-  function searchBox(p, n) {
+  function searchBox(p, n, init) {
     const wrap = document.createElement("div"); wrap.className = "sbox";
     const inp = document.createElement("input"); inp.type = "text"; inp.placeholder = n.searchHint || "Search…"; inp.autocomplete = "off";
     const dd = document.createElement("div"); dd.className = "sdrop"; dd.hidden = true;
     wrap.append(inp, dd);
-    let items = null, loading = null, hits = [], sel = 0;
+    if (init) inp.value = init;
+    let items = null, loading = null, hits = [], sel = 0, more = 0, lastQ = null;
     const pick = (it) => {
       if (pending !== p || p.report.inputs[p.needIdx] !== n) return;
       dd.hidden = true; inp.disabled = true; inp.value = it.label;
@@ -324,10 +334,15 @@
     };
     const paint = () => {
       const words = inp.value.toLowerCase().split(/\s+/).filter(Boolean);
-      hits = (items || []).filter((it) => { const t = (it.label + " " + (it.sub || "")).toLowerCase(); const t2 = t.replace(/[^a-z0-9]/g, ""); return words.every((w) => t.includes(w) || t2.includes(w.replace(/[^a-z0-9]/g, ""))); }).slice(0, 40);
+      const all = (items || []).filter((it) => { const t = (it.label + " " + (it.sub || "")).toLowerCase(); const t2 = t.replace(/[^a-z0-9]/g, ""); return words.every((w) => t.includes(w) || t2.includes(w.replace(/[^a-z0-9]/g, ""))); });
+      /* p760 (martin): n.searchTop = show only the top N (newest first) + "See more" for older ones */
+      if (lastQ !== inp.value) { lastQ = inp.value; more = 0; }
+      const cap = n.searchTop ? n.searchTop + more : 40;
+      hits = all.slice(0, cap);
+      const rest = n.searchTop ? all.length - hits.length : 0;
       sel = Math.min(sel, Math.max(0, hits.length - 1));
-      dd.innerHTML = hits.length ? hits.map((it, i) => "<div class=\"sopt" + (i === sel ? " on" : "") + "\" data-i=\"" + i + "\"><b>" + esc(it.label) + "</b>" + (it.sub ? "<small>" + esc(it.sub) + "</small>" : "") + "</div>").join("")
-        : "<div class=\"snone\">" + (items ? "Nothing matches. Type the plate or fleet no. below and press Send." : "Loading…") + "</div>";
+      dd.innerHTML = hits.length ? hits.map((it, i) => "<div class=\"sopt" + (i === sel ? " on" : "") + "\" data-i=\"" + i + "\"><b>" + esc(it.label) + "</b>" + (it.sub ? "<small>" + esc(it.sub) + "</small>" : "") + "</div>").join("") + (rest > 0 ? "<div class=\"smore\">See more (" + rest + " older)</div>" : "")
+        : "<div class=\"snone\">" + (items ? (n.searchNone || "Nothing matches. Type the plate or fleet no. below and press Send.") : "Loading…") + "</div>";
       dd.hidden = false;
       const on = dd.querySelector(".sopt.on"); if (on) on.scrollIntoView({ block: "nearest" });
     };
@@ -351,7 +366,7 @@
       else if (e.key === "Enter") { e.preventDefault(); if (hits[sel]) pick(hits[sel]); }
       else if (e.key === "Escape") { dd.hidden = true; e.stopPropagation(); }
     });
-    dd.addEventListener("mousedown", (e) => { const o = e.target.closest(".sopt"); if (o) { e.preventDefault(); pick(hits[+o.dataset.i]); } });
+    dd.addEventListener("mousedown", (e) => { if (e.target.closest(".smore")) { e.preventDefault(); more += 10; paint(); return; } const o = e.target.closest(".sopt"); if (o) { e.preventDefault(); pick(hits[+o.dataset.i]); } });
     inp.addEventListener("blur", () => setTimeout(() => { dd.hidden = true; }, 150));
     setTimeout(() => inp.focus(), 0);
     return wrap;

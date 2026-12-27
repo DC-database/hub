@@ -1,3 +1,8 @@
+18.0.0 patch 760 - 27-Dec-2026
+1. PO statement of account (martin): find the PO by vendor when you don't remember the number. Type part of the vendor name (or site / project), e.g. "fahad" or "po statement fahad": a list shows the 5 newest matching POs (newest on top) with site, date, value and Open/Closed; "See more" shows older ones. Pick one to open its statement.
+IRIS note: Reports bot
+Files: index.html, js/iba-iris-brain.js, ../reports/index.html, ../reports/reports.js, ../reports/report-soa.js
+
 18.0.0 patch 759 - 27-Dec-2026
 1. Ready to Print: after p758 the ESN printed a little low, on the signature line (martin's photo, PO 67524). p758 fitted the page inside A4 first and then stamped the ESN at its fixed place on the paper, so the page shrank up but the ESN did not. Now the ESN is stamped on page 1 first and page + ESN are fitted inside A4 together (same as Ana's DNA print), so the ESN stays where it belongs on the page.
 IRIS note: ESN printing
