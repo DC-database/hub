@@ -1,3 +1,10 @@
+18.0.0 patch 761 - 27-Dec-2026
+1. Irwin's signature on the SRV (martin): when Irwin puts his Epicor SRV PDF (Stock Receipt Voucher / Subcontract Receipt) in 09 - DN and Ana combines it in front of the invoice, his signature (Signature 1 of his 4 samples) goes on every page on the Store Keeper / Procurement line, bottom left, with "Irwin" and the date beside it. Only when the invoice is SRV Done and Irwin marked SRV Done himself (newest SRV Done in the history is his), the PDF is from Epicor (never a paper scan), and this PC's print helper has the signature picture (D:\IBA OFFICE\print-helper\signature\srv-signature.png, not on GitHub). History says "Irwin's signature put on the SRV".
+2. Summary print (martin): when Irwin prints a Summary Note (single, Print summary notes, Rafi's sets), his signature goes over the Prepared By line with "Irwin" and the date. Only on Irwin's login and only where his PC's print helper has the picture; everyone else prints the empty line as before.
+PC side: new helper route /dna-signature in D:\IBA OFFICE\print-helper\iba-dna.ps1 (backup .before-p761) + the signature picture; restart the print helper once.
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-office-dna.js, js/iba-office-boot.js, js/iba-17-p27.js, js/iba-iris-brain.js
+
 18.0.0 patch 760 - 27-Dec-2026
 1. PO statement of account (martin): find the PO by vendor when you don't remember the number. Type part of the vendor name (or site / project), e.g. "fahad" or "po statement fahad": a list shows the 5 newest matching POs (newest on top) with site, date, value and Open/Closed; "See more" shows older ones. Pick one to open its statement.
 IRIS note: Reports bot

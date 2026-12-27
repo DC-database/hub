@@ -42,7 +42,7 @@
 (function () {
 'use strict';
 if (window.ibaDna) return;
-const VERSION = '18.0.0-p758';
+const VERSION = '18.0.0-p761';
 const G = (n) => { try { return eval('typeof ' + n + ' !== "undefined" ? ' + n + ' : undefined'); } catch (_) { return undefined; } };
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (v) => String(v == null ? '' : v).trim().toLowerCase().replace(/[_]+/g, ' ').replace(/\s+/g, ' ');
@@ -688,21 +688,65 @@ async function dnTick(force) {
   setMsg((n ? n + ' combined and sent on. ' : '') + (moved.length ? moved.length + ' not read, moved to 09 - DN\\Manual: ' + moved.join(', ') + '. Combine them by hand; the bot sends the invoice on when its PDF date changes. ' : '') + (errors.length ? 'Problems: ' + errors.join(' · ') : ''));
   if (moved.length) log(`<b>Ana</b> could not read ${moved.length} DN scan${moved.length > 1 ? 's' : ''}: moved to 09 - DN\\Manual.`);
 }
+// ---- p761 (martin): Irwin's handwritten signature on the SRV he put in 09 - DN.
+// Only when ALL are true: the PDF was made by Epicor (Crystal Reports: Stock Receipt Voucher or Subcontract
+// Receipt, never a paper scan), the invoice is SRV Done, the newest "SRV Done" in its history was saved by
+// Irwin himself (not "(DN scan)", not another user), this PC is logged in as Irwin, and the PC print helper
+// has the signature picture (D:\IBA OFFICE\print-helper\signature\srv-signature.png, never on GitHub).
+// Placed on every page at the bottom-left line (Store Keeper / Procurement) where martin picked it, with
+// "Irwin" + today's date beside it. Returns the line name, or '' when not signed.
+const SIGNER = 'irwin';
+let sigPng = null, sigMissAt = 0;
+async function srvDoneByIrwin(r) {
+  if (st(r) !== 'srv done' || norm(me()) !== SIGNER) return false;
+  let h = null;
+  try { h = (await invDb().ref('invoice_entries/' + r.po + '/' + r.key + '/history').once('value')).val(); } catch (_) { return false; }
+  const done = Object.values(h || {}).filter((x) => x && typeof x === 'object' && norm(x.status) === 'srv done')
+    .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+  const by = done.length ? String(done[0].updatedBy || done[0].by || '') : String(r.srvDoneBy || '');
+  return norm(by) === SIGNER;
+}
+async function signature() {
+  if (sigPng) return sigPng;
+  if (Date.now() - sigMissAt < 600000) return null;
+  try { sigPng = await P().helper('/dna-signature', { bytes: true, timeout: 15000 }); return sigPng; }
+  catch (_) { sigMissAt = Date.now(); return null; }
+}
+async function signSrv(L, r, dn) {
+  const made = String((dn.getCreator && dn.getCreator()) || '') + ' ' + String((dn.getProducer && dn.getProducer()) || '');
+  if (!/crystal/i.test(made)) return '';
+  if (!(await srvDoneByIrwin(r))) return '';
+  const png = await signature();
+  if (!png) { log(`<b>Ana</b> PO ${esc(r.po)}: SRV not signed: the signature picture is not on this PC's print helper.`); return ''; }
+  const img = await dn.embedPng(png), font = await dn.embedFont(L.StandardFonts.Helvetica), ink = L.rgb(0.08, 0.12, 0.43);
+  const H = 130, W = H * img.width / img.height;
+  const day = new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Qatar', day: '2-digit', month: '2-digit', year: 'numeric' });
+  for (const page of dn.getPages()) {
+    const { height } = page.getSize(), lineY = height - 802; // Epicor A4 form: the signature lines sit 802 pt from the top
+    page.drawImage(img, { x: 14, y: lineY - 26, width: W, height: H });
+    page.drawText('Irwin', { x: 14 + W + 4, y: lineY + 10, size: 6.5, font, color: ink });
+    page.drawText(day, { x: 14 + W + 4, y: lineY + 3, size: 6.5, font, color: ink });
+  }
+  log(`<b>Ana</b> PO ${esc(r.po)}: your signature put on the SRV (${dn.getPageCount()} page${dn.getPageCount() > 1 ? 's' : ''}).`);
+  return 'Store Keeper / Procurement';
+}
 async function combineAuto(r, scan) {
   const inv = await readInv(r);
+  let signed = '';
   const marker = 'IBA-DNA:' + safeKey(scan);
   if (!(await keywords(inv.bytes)).some((k) => k.startsWith('IBA-DNA:'))) {
     const L = await P().pdfLib();
     const dnBytes = await P().helper('/dna-scan?file=' + encodeURIComponent(scan), { bytes: true, timeout: 60000 });
     const dn = await L.PDFDocument.load(dnBytes, { ignoreEncryption: true }), src = await L.PDFDocument.load(inv.bytes, { ignoreEncryption: true });
+    signed = await signSrv(L, r, dn); // p761: Irwin's signature on his own Epicor SRV
     const out = await L.PDFDocument.create();
     (await out.copyPages(dn, dn.getPageIndices())).forEach((p) => out.addPage(p));
     (await out.copyPages(src, src.getPageIndices())).forEach((p) => out.addPage(p));
     out.setTitle(src.getTitle() || pdfName(r).replace(/\.pdf$/i, ''));
-    out.setKeywords([marker]);
+    out.setKeywords(signed ? [marker, 'IBA-SRV-SIGNED'] : [marker]);
     await savePdf(inv.file, inv.sha, await out.save(), scan);
   }
-  await routeAuto(r, 'DN page ' + scan + ' combined into the invoice PDF by Ana', scan, inv.file);
+  await routeAuto(r, 'DN page ' + scan + ' combined into the invoice PDF by Ana' + (signed ? '; Irwin\'s signature put on the SRV (' + signed + ' line)' : ''), scan, inv.file);
   return inv.file;
 }
 // after the DN is in front: approver ESN on the DN page, then COO Approval (switch on) or In Process

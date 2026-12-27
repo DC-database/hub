@@ -60,7 +60,11 @@
         '.note b{color:var(--b);font-size:8.5pt;letter-spacing:1px;text-transform:uppercase;margin-right:2mm}',
         '.sign{display:grid;grid-template-columns:1fr 1fr;gap:12mm;margin-top:22mm;break-inside:avoid}',
         '.sign div{border-top:.4mm solid var(--ink);padding-top:2mm;display:flex;justify-content:space-between;align-items:baseline}',
-        '.sign b{font-size:11.5pt}.sign small{font-size:9pt;color:var(--mut)}'
+        '.sign b{font-size:11.5pt}.sign small{font-size:9pt;color:var(--mut)}',
+        // 18.0.0 p761 (martin): Irwin's signature over the Prepared By line (picture only on his PC's print helper)
+        '.sign div.pb{position:relative}',
+        '.sign .sg{position:absolute;left:8mm;top:-26mm;height:30mm;width:auto;pointer-events:none}',
+        '.sign .sgw{position:absolute;left:30mm;top:-8.5mm;font-size:7.5pt;line-height:1.25;color:#141f6e;font-style:normal}'
     ].join('\n');
     const amount = (s) => String(s || '').replace(/\s*Qatari Riyals?\s*$/i, '').trim();
 
@@ -110,6 +114,30 @@
             ' } }';
     }
 
+    // ---- 18.0.0 p761 (martin): Irwin's handwritten signature on Prepared By when HE prints a summary.
+    // The picture comes only from the print helper on his own PC (/dna-signature, never on GitHub);
+    // read once in the background, so the print itself never waits. Anyone else: the empty line as before.
+    let sig = '', sigTry = 0;
+    const isIrwin = () => { try { const u = (typeof currentApprover !== 'undefined' && currentApprover) || window.currentApprover || {}; return !window.ibaTestAs && String(u.Name || '').trim().toLowerCase() === 'irwin'; } catch (_) { return false; } };
+    async function loadSig() {
+        if (sig || !isIrwin() || Date.now() - sigTry < 60000) return;
+        const P = window.ibaOfficePrint; if (!P || typeof P.helper !== 'function') return;
+        sigTry = Date.now();
+        try {
+            const b = await P.helper('/dna-signature', { bytes: true, timeout: 15000 });
+            let bin = ''; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+            sig = 'data:image/png;base64,' + btoa(bin);
+        } catch (_) {}
+    }
+    setTimeout(loadSig, 8000); setInterval(loadSig, 60000);
+    document.addEventListener('pointerover', (e) => { if (!sig && e.target && e.target.closest && e.target.closest('#summary-note-print-btn, #summary-note-printable-area')) loadSig(); }, true);
+    function sigHtml() {
+        if (!sig || !isIrwin()) return '';
+        const day = new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Qatar', day: '2-digit', month: '2-digit', year: 'numeric' });
+        return '<img class="sg" alt="" src="' + sig + '"><em class="sgw">Irwin<br>' + esc(day) + '</em>';
+    }
+    window.ibaSummarySignatureReady = () => !!sig && isIrwin();
+
     function build(options) {
         // 17.0.5 patch 130: "Print summary notes" has filled #sn-c with many notes
         if (window.__ibaSnBatch) return;
@@ -155,7 +183,7 @@
             '<div class="sum"><div class="words"><span>Amount in words</span><div>' + esc(txt('sn-total-in-words')) + '</div></div>' +
                 '<div class="total"><span>Total current payment · QAR</span><b>' + esc(txt('sn-total-numeric')) + '</b></div></div>' +
             (note ? '<div class="note"><b>Notes</b><span>' + esc(note) + '</span></div>' : '') +
-            '<div class="sign"><div><b>Prepared By</b><small>Name · Signature · Date</small></div><div><b>Managing Director</b><small>Name · Signature · Date</small></div></div>' +
+            '<div class="sign"><div class="pb">' + sigHtml() + '<b>Prepared By</b><small>Name · Signature · Date</small></div><div><b>Managing Director</b><small>Name · Signature · Date</small></div></div>' +
             // 18.0.0 patch 62/64: Per PO box (Previous | This note | Total) UNDER the signatures (extra info, martin), iba-1800-snpo.js
             (options?.perPoHtml ?? (window.ibaSnPo ? window.ibaSnPo.printHtml() : '')) +
             '</div>';
