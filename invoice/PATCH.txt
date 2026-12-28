@@ -1,3 +1,8 @@
+18.0.0 patch 767 - 28-Dec-2026
+1. HR transfers signing order (martin, confirmed with the HR officer): COO -> HR Manager (Mr. Mostafa) -> Managing Director -> Ready for deployment (Mufahim; Tousif backup). If the COO waives the MD: COO -> HR Manager -> Ready for deployment. Printed form boxes in the same order. The next signer is always the first one in that order who is named and has not signed, so requests already part-way never skip a signature or ask anyone twice (waiting for MD with HR Manager not signed -> HR Manager after the MD; waiting for HR Manager after the MD signed -> Ready for deployment after him).
+IRIS note: HR manpower transfers
+Files: index.html, js/iba-hr.js, js/iba-iris-brain.js
+
 18.0.0 patch 766 - 28-Dec-2026
 1. HR transfers: the HR Manager signs again (martin). The HR Manager on transfers is Mr. Mostafa (Finance Manager). Since patch 618 every new request skipped the HR Manager signature, so after the MD it went straight to Ready for deployment and Mostafa never got it on the PC or the phone. Now: COO -> Managing Director -> HR Manager -> Ready for deployment (Mufahim Asraf; Mohammed Tousif stays as backup). The HR Manager box on the request form fills in the Finance Manager by itself (HR can change it; None (skip) still skips). Requests still waiting for the COO or MD that name an HR Manager go to him after the MD; requests already at Ready for deployment are unchanged. Third step shows HR Manager / HR Manager ✓ · HR confirmation / HR Manager ✓ · Deployed ✓ on PC and phone. A Finance Manager position now counts as an HR signer position (HR Requests opens for him unless Page access says no).
 IRIS note: HR manpower transfers

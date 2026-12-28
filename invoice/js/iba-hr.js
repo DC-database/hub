@@ -40,12 +40,13 @@ const CFG = {
 const ROOT = 'hr_requests', EMP = 'hr_employees', META = 'hr_meta', ESN_ROOT = 'hr_esn';
 const LOGO = 'https://raw.githubusercontent.com/DC-database/hub/refs/heads/main/logo%20(1).png';
 const SITE_URL = 'https://raw.githubusercontent.com/DC-database/Hub/main/Site.csv';
-// Signing order (paper form: COO, Managing Director, HR Manager)
+// Signing order (p767: COO, HR Manager, Managing Director)
 const STEPS = [
   { k: 'coo', st: 'For COO', label: 'COO', rx: /\b(coo|chief operating officer|chief operations officer)\b/i },
-  { k: 'md', st: 'For MD', label: 'Managing Director', rx: /managing director|\bceo\b|chief executive/i },
+  // p767 (martin + HR 28-Dec-2026): real order is COO -> HR Manager -> Managing Director (MD waived: COO -> HR Manager)
   // p766 (martin 28-Dec-2026): the HR Manager who signs transfers is the Finance Manager (Mr. Mostafa), so that position counts too
-  { k: 'hrm', st: 'For HR Manager', label: 'HR Manager', rx: /\b(hr|human resources?)\b.*\bmanager\b|\bhr manager\b|\bfinance manager\b/i, pick: /\bfinance manager\b/i }
+  { k: 'hrm', st: 'For HR Manager', label: 'HR Manager', rx: /\b(hr|human resources?)\b.*\bmanager\b|\bhr manager\b|\bfinance manager\b/i, pick: /\bfinance manager\b/i },
+  { k: 'md', st: 'For MD', label: 'Managing Director', rx: /managing director|\bceo\b|chief executive/i }
 ];
 const WAITING = STEPS.map((s) => s.st);
 
@@ -146,9 +147,10 @@ function awaitingRelease(x) { return x?.status === 'Active' && x.requireSchedule
 function legacyDeployed(x) { return !!x && !x.requireScheduleRelease && x.status === 'Active' && !(x.signs || {}).hrm; }
 // p766: since this patch the HR Manager signs again after the MD (then HR confirms deployment), so on those requests
 // the third step is done only when HR has confirmed the deployment too.
-function hrStepDone(x) { return x?.requireScheduleRelease ? !!x.scheduleRelease : !!((x?.signs || {}).hrm || legacyDeployed(x)); }
+// p767: the HR Manager now signs before the MD, so his box is just his signature; deployment shows in the status / Next step box.
+function hrStepDone(x) { return x?.requireScheduleRelease ? !!((x.signs || {}).hrm || x.scheduleRelease) : !!((x?.signs || {}).hrm || legacyDeployed(x)); }
 function hrStepLabel(x) {
-  if (x?.requireScheduleRelease && (x.signs || {}).hrm) return x.scheduleRelease ? 'HR Manager ✓ · Deployed ✓' : 'HR Manager ✓ · HR confirmation';
+  if (x?.requireScheduleRelease && (x.signs || {}).hrm) return 'HR Manager ✓';
   if (x?.requireScheduleRelease && (x.status === 'Active' || !String((x.signers || {}).hrm || '').trim())) return x.scheduleRelease ? 'HR · Deployment confirmed ✓' : 'HR confirmation';
   if ((x?.signs || {}).hrm) return 'HR Manager ✓';
   return legacyDeployed(x) ? 'HR · Deployed ✓' : 'HR Manager';
@@ -299,10 +301,12 @@ function hrTodo(list) {
 }
 
 function stepOf(x) { return !x || x.returnedForDates || x.removed || x.deleted || x.cancelled ? null : STEPS.find((s) => s.st === x.status) || null; }
-function nextStep(x, after) {
-  const i = after ? STEPS.findIndex((s) => s.k === after) + 1 : 0;
-  for (let j = i; j < STEPS.length; j++) {
+// p767: the next step is the first one in STEPS order that is named and not signed yet (not "the step after the last one"),
+// so a request that was part-way when the order changed never skips a signature or asks anyone twice.
+function nextStep(x, after) { // eslint-disable-line no-unused-vars
+  for (let j = 0; j < STEPS.length; j++) {
     const step = STEPS[j];
+    if ((x.signs || {})[step.k]) continue;
     // p766 (martin 28-Dec-2026): the HR Manager signs again when one is named (p618 skipped this step for every new request,
     // so the HR Manager never got it). "None (skip)" still skips it. HR's Ready for deployment comes after, unchanged.
     if (step.k === 'md' && x.mdWaiver) continue;
@@ -2016,7 +2020,7 @@ function sideHtml() {
   const mdPaper = hr && st?.k === 'md' && x.requireScheduleRelease;
   const canRelease = awaitingRelease(x) && canScheduleRelease(x);
   const nextAction = mdPaper ? `<div class="iba-hr-next"><b>${x.mdPrintOpenedAt ? 'Next step · Confirm the Managing Director signed' : 'Next step · Print for the Managing Director'}</b>
-    <p>${x.mdPrintOpenedAt ? 'When the signed paper is back, confirm it here. Then the request goes to ' + (String((x.signers || {}).hrm || '').trim() ? 'the HR Manager (' + esc(x.signers.hrm) + '), then to Ready for deployment.' : 'Ready for deployment.') : 'Print the form and send it to the Managing Director to sign on paper.'}</p>
+    <p>${x.mdPrintOpenedAt ? 'When the signed paper is back, confirm it here. Then the request goes to ' + (String((x.signers || {}).hrm || '').trim() && !(x.signs || {}).hrm ? 'the HR Manager (' + esc(x.signers.hrm) + '), then to Ready for deployment.' : 'Ready for deployment.') : 'Print the form and send it to the Managing Director to sign on paper.'}</p>
     ${x.mdPrintOpenedAt ? `<button type="button" class="iba-hr-btn ok" data-paper="${esc(x.key)}">MD signed on paper</button>` : `<button type="button" class="iba-hr-btn ok" data-md-print="${esc(x.key)}">Print for MD</button>`}</div>`
     : awaitingRelease(x) ? `<div class="iba-hr-next"><b>Next step · Confirm deployment</b><p>${canRelease ? 'Confirm the approved dates to release this deployment to the schedule.' : 'Waiting for HR (Mufahim Asraf or Mohammed Tousif) to confirm the deployment.'}</p>
       ${canRelease ? `<button type="button" class="iba-hr-btn ok" data-release-schedule="${esc(x.key)}">Ready for deployment</button>` : ''}</div>`
