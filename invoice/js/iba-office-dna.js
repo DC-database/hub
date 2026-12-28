@@ -42,7 +42,7 @@
 (function () {
 'use strict';
 if (window.ibaDna) return;
-const VERSION = '18.0.0-p761';
+const VERSION = '18.0.0-p765';
 const G = (n) => { try { return eval('typeof ' + n + ' !== "undefined" ? ' + n + ' : undefined'); } catch (_) { return undefined; } };
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (v) => String(v == null ? '' : v).trim().toLowerCase().replace(/[_]+/g, ' ').replace(/\s+/g, ' ');
@@ -712,22 +712,29 @@ async function signature() {
   try { sigPng = await P().helper('/dna-signature', { bytes: true, timeout: 15000 }); return sigPng; }
   catch (_) { sigMissAt = Date.now(); return null; }
 }
+// p765 (martin): Report invoices too. After the report Irwin makes the SRV himself and puts SRV + report in
+// 09 - DN, so a Report invoice is signed when its Invoice Value has a value (empty / 0 = skipped).
+// Epicor PDF = every page (as SRV Done); any other file (paper scan with the report pages) = page 1 only (the SRV).
+function hasInvValue(r) { const n = parseFloat(String(r && r.invValue != null ? r.invValue : '').replace(/,/g, '')); return Number.isFinite(n) && n !== 0; }
 async function signSrv(L, r, dn) {
   const made = String((dn.getCreator && dn.getCreator()) || '') + ' ' + String((dn.getProducer && dn.getProducer()) || '');
-  if (!/crystal/i.test(made)) return '';
-  if (!(await srvDoneByIrwin(r))) return '';
+  const epicor = /crystal/i.test(made);
+  const report = st(r) === 'report' && norm(me()) === SIGNER;
+  if (report) { if (!hasInvValue(r)) return ''; }
+  else if (!epicor || !(await srvDoneByIrwin(r))) return '';
   const png = await signature();
   if (!png) { log(`<b>Ana</b> PO ${esc(r.po)}: SRV not signed: the signature picture is not on this PC's print helper.`); return ''; }
   const img = await dn.embedPng(png), font = await dn.embedFont(L.StandardFonts.Helvetica), ink = L.rgb(0.08, 0.12, 0.43);
   const H = 130, W = H * img.width / img.height;
   const day = new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Qatar', day: '2-digit', month: '2-digit', year: 'numeric' });
-  for (const page of dn.getPages()) {
+  const pages = report && !epicor ? dn.getPages().slice(0, 1) : dn.getPages();
+  for (const page of pages) {
     const { height } = page.getSize(), lineY = height - 802; // Epicor A4 form: the signature lines sit 802 pt from the top
     page.drawImage(img, { x: 14, y: lineY - 26, width: W, height: H });
     page.drawText('Irwin', { x: 14 + W + 4, y: lineY + 10, size: 6.5, font, color: ink });
     page.drawText(day, { x: 14 + W + 4, y: lineY + 3, size: 6.5, font, color: ink });
   }
-  log(`<b>Ana</b> PO ${esc(r.po)}: your signature put on the SRV (${dn.getPageCount()} page${dn.getPageCount() > 1 ? 's' : ''}).`);
+  log(`<b>Ana</b> PO ${esc(r.po)}: your signature put on the SRV (${pages.length} page${pages.length > 1 ? 's' : ''}${report ? ', Report invoice' : ''}).`);
   return 'Store Keeper / Procurement';
 }
 async function combineAuto(r, scan) {
