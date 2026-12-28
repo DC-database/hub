@@ -1,3 +1,8 @@
+18.0.0 patch 766 - 28-Dec-2026
+1. HR transfers: the HR Manager signs again (martin). The HR Manager on transfers is Mr. Mostafa (Finance Manager). Since patch 618 every new request skipped the HR Manager signature, so after the MD it went straight to Ready for deployment and Mostafa never got it on the PC or the phone. Now: COO -> Managing Director -> HR Manager -> Ready for deployment (Mufahim Asraf; Mohammed Tousif stays as backup). The HR Manager box on the request form fills in the Finance Manager by itself (HR can change it; None (skip) still skips). Requests still waiting for the COO or MD that name an HR Manager go to him after the MD; requests already at Ready for deployment are unchanged. Third step shows HR Manager / HR Manager ✓ · HR confirmation / HR Manager ✓ · Deployed ✓ on PC and phone. A Finance Manager position now counts as an HR signer position (HR Requests opens for him unless Page access says no).
+IRIS note: HR manpower transfers
+Files: index.html, js/iba-hr.js, js/iba-iris-brain.js
+
 18.0.0 patch 765 - 28-Dec-2026
 1. Irwin's SRV signature also for Report invoices (martin): after the report Irwin makes the SRV, scans SRV + report into 09 - DN, and Ana combines it in front of the invoice and sends it to COO Approval. Now a Report invoice gets his signature on the Store Keeper / Procurement line when its Invoice Value has a value (empty or 0 = skipped). Epicor PDF = every page; a paper scan = page 1 only (the SRV page, not the report pages). Same PC + helper picture rule as patch 761.
 IRIS note: Scan folders pipeline
