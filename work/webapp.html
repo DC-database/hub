@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Office · The invoice system story</title>
+<style>
+:root{--gold:#d9b45a;--ink:#e8eef5;--mute:#8fa3b8;--bg:#05090f;--pan:rgba(12,20,32,.86)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Inter,"Segoe UI",system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#frame{position:relative;width:min(100vw,calc(100vh*16/9));aspect-ratio:16/9;overflow:hidden;background:#000;box-shadow:0 0 80px rgba(0,0,0,.6)}
+.layer{position:absolute;inset:0;opacity:0;transition:opacity .7s ease}
+.layer.on{opacity:1}
+.layer img,.layer video{width:100%;height:100%;object-fit:cover;display:block}
+.kb-a{animation:kba 22s linear forwards}.kb-b{animation:kbb 22s linear forwards}
+@keyframes kba{from{transform:scale(1)}to{transform:scale(1.045)}}
+@keyframes kbb{from{transform:scale(1.045)}to{transform:scale(1)}}
+#top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:14px;padding:14px 20px;background:linear-gradient(#000a,#0000);font-size:14px;z-index:5;transition:opacity .4s}
+#top b{color:var(--gold);letter-spacing:.04em}#top span{color:var(--mute)}
+#sub{position:absolute;left:6%;right:6%;bottom:8.5%;text-align:center;z-index:5;pointer-events:none}
+#sub p{display:inline;background:rgba(5,10,18,.78);box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:.25em .6em;line-height:1.75;font-size:clamp(14px,1.55vw,24px);border-radius:6px}
+#bar{position:absolute;left:0;right:0;bottom:0;z-index:6;display:flex;align-items:center;gap:10px;padding:10px 16px;background:linear-gradient(#0000,#000c);transition:opacity .4s}
+button{font:inherit;color:var(--ink);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:7px 12px;cursor:pointer}
+button:hover{background:rgba(217,180,90,.22);border-color:var(--gold)}
+#prog{flex:1;display:flex;gap:3px;height:6px}
+#prog i{flex:1;background:rgba(255,255,255,.16);border-radius:3px;cursor:pointer;position:relative;overflow:hidden}
+#prog i.done{background:rgba(217,180,90,.7)}#prog i u{position:absolute;inset:0;background:var(--gold);transform-origin:left;transform:scaleX(0)}
+#prog i.gap{margin-left:8px}
+#qhr{position:absolute;right:2%;top:12%;width:min(31%,420px);z-index:6;background:var(--pan);border:1px solid rgba(217,180,90,.35);border-radius:14px;padding:16px 18px;font-size:clamp(12px,1.05vw,15px);line-height:1.5;transform:translateX(120%);transition:transform .45s ease}
+#qhr.show{transform:none}
+#qhr h4{margin:10px 0 2px;font-size:.78em;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}#qhr h4:first-child{margin-top:0}
+#qhr p{margin:0}
+#start{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at center,rgba(5,9,15,.55),rgba(5,9,15,.92));text-align:center}
+#start h1{margin:0;font-size:clamp(26px,3.6vw,54px);letter-spacing:.01em}#start h1 em{color:var(--gold);font-style:normal}
+#start p{margin:0;color:var(--mute);font-size:clamp(13px,1.2vw,18px);max-width:720px}
+#start .go{font-size:20px;padding:14px 34px;background:var(--gold);color:#121a24;border:0;font-weight:700;border-radius:40px}
+#start .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#chap{position:absolute;left:2%;top:12%;z-index:7;background:var(--pan);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:10px;width:min(30%,360px);max-height:76%;overflow:auto;display:none;font-size:13px}
+#chap.show{display:block}
+#chap div.h{color:var(--gold);font-weight:700;margin:8px 6px 4px;font-size:12px;letter-spacing:.06em}
+#chap a{display:block;padding:5px 8px;border-radius:6px;color:var(--ink);text-decoration:none;cursor:pointer}
+#chap a:hover,#chap a.cur{background:rgba(217,180,90,.2)}
+#chap a small{color:var(--mute);margin-right:6px}
+.idle #top,.idle #bar{opacity:0}
+.kbd{color:var(--mute);font-size:12px}
+</style></head><body>
+<div id="stage"><div id="frame">
+ <div id="A" class="layer"></div><div id="B" class="layer"></div>
+ <div id="top"><b id="act"></b><span id="ttl"></span><span style="margin-left:auto" id="cnt"></span></div>
+ <div id="sub"><p id="subp"></p></div>
+ <aside id="qhr"><h4>Question</h4><p id="q"></p><h4>How</h4><p id="how"></p><h4>Result</h4><p id="res"></p></aside>
+ <nav id="chap"></nav>
+ <div id="bar">
+  <button id="bPrev" title="Previous (←)">‹</button><button id="bPlay" title="Play / pause (Space)">❚❚</button><button id="bNext" title="Next (→)">›</button>
+  <div id="prog"></div>
+  <button id="bQ" title="Question · How · Result (Q)">Q·H·R</button><button id="bC" title="Chapters (C)">Chapters</button><button id="bCC" title="Subtitles (S)">CC</button><button id="bFS" title="Full screen (F)">⛶</button>
+ </div>
+ <div id="start">
+  <h1>The <em>AI Office</em> invoice system</h1>
+  <p>A short story: how one DC admin and a team of bots move every invoice from the gate to Accounts. All names, vendors and amounts are made up.</p>
+  <div class="row"><button class="go" id="go">▶ Play the film</button></div>
+  <div class="row"><button id="goP">Present step by step (I click Next)</button></div>
+  <p class="kbd">Space play/pause · ← → scene · Q question/how/result · C chapters · S subtitles · F full screen</p>
+ </div>
+</div></div>
+<audio id="au" preload="auto"></audio>
+<script>
+const D=[{"act": "Act 1 · The problem", "title": "The paper mountain", "say": "Imagine you are the DC admin of a busy construction company. It's 8:12 on a Sunday, and the phone is already ringing. Where's my invoice? Is it approved? Did Accounts get it? Every answer is buried somewhere in paper.", "q": "Why does every invoice need me to chase it?", "how": "Paper moves by hand, desk to desk.", "res": "Long days, lost papers, the same questions again and again.", "img": "webapp/img/f-01.jpg", "aud": "webapp/audio/n01.mp3", "clip": "webapp/clips/paper.mp4"}, {"act": "Act 2 · The question", "title": "The idea", "say": "One night, you stop asking how to work faster, and ask a better question: what if the routine could do itself?", "q": "What if the routine could do itself?", "how": "You write down every repetitive job you do.", "res": "A clear list of jobs to hand over.", "img": "webapp/img/f-02.jpg", "aud": "webapp/audio/n02.mp3", "clip": "webapp/clips/idea.mp4"}, {"act": "Act 2 · The question", "title": "Ask a question, get a working feature", "say": "You take each question to Claude, an AI. Can a bot rename every scan for me? Together you plan it, Claude writes the code, you test it, and it works. Question, how, result. The same loop built every part of the system.", "q": "Can a bot rename every scan for me?", "how": "Claude plans it with you and writes the code; you test it.", "res": "A working feature, then the next question.", "img": "webapp/img/f-03.jpg", "aud": "webapp/audio/n03.mp3", "clip": ""}, {"act": "Act 3 · How it works", "title": "One web app, connected to every department", "say": "The result is one web app that connects every department: Reception, the sites, the QS, the managers, the COO, the Managing Director, Accounts and Logistics. Everyone works on the same invoice, on a phone or a PC.", "q": "How do all departments see the same invoice?", "how": "One shared web app, on phone and PC.", "res": "No copies, no versions, one record.", "img": "webapp/img/f-04.jpg", "aud": "webapp/audio/n04.mp3", "clip": ""}, {"act": "Act 3 · How it works", "title": "Meet the team", "say": "And you are not alone at the desk anymore. Meet the team. Rina runs Reception. Sami sorts and files. Ana handles delivery notes. Rafi prints. IRIS answers questions. And the Reports bot builds reports.", "q": "Who does the routine jobs now?", "how": "One bot for each job.", "res": "You get a team that never forgets a step.", "img": "webapp/img/f-05.jpg", "aud": "webapp/audio/n05.mp3", "clip": "webapp/clips/team.mp4"}, {"act": "Act 3 · How it works", "title": "Step by step: who does what", "say": "Here is one invoice's whole journey, in twelve steps. Look at the tags: staff, bots, scans, and you. Your part is small: the scans, and one press of Send.", "q": "What is left for me to do?", "how": "The bots take every routine step.", "res": "Your part: scan, then one Send.", "img": "webapp/img/f-06.jpg", "aud": "webapp/audio/n06.mp3", "clip": ""}, {"act": "Act 3 · How it works", "title": "The invoice arrives at Reception", "say": "Eight in the morning. A vendor brings invoice INV-2201 for PO 70001. Reception logs it, and from this second it is in the system.", "q": "How does an invoice enter the system?", "how": "Reception logs it as a new job.", "res": "It can't get lost on a desk.", "img": "webapp/img/f-07.jpg", "aud": "webapp/audio/n07.mp3", "clip": ""}, {"act": "Act 3 · How it works", "title": "Rina collects the day's entries", "say": "Four o'clock. Rina collects every entry of the day and turns each one into an invoice, Under Review, sorted by site. If a PO is missing, she doesn't guess. She tells you why.", "q": "Who gathers the day's invoices?", "how": "Rina collects them on schedule.", "res": "A clean list, sorted by site.", "img": "webapp/img/f-08.jpg", "aud": "webapp/audio/n08.mp3", "clip": ""}, {"act": "Act 3 · How it works", "title": "The bot reads the scan and files it", "say": "You scan the paper, in any order. The bot reads the PO on the front page, finds the right invoice, gives the file its correct name and moves it to the invoice folder.", "q": "Who renames and files every scan?", "how": "The bot reads the PO and invoice number.", "res": "Correct name, right folder, no typing.", "img": "webapp/img/f-09.jpg", "aud": "webapp/audio/n09.mp3", "clip": ""}, {"act": "Act 3 · How it works", "title": "Who gets it? The bot already knows", "say": "Who should check it? The type decides. IPC goes to the QS, Logistic to Logistics, Advance to you. A normal invoice goes to the site team, and if a site has two people, the bot picks the one you sent to last time, and shows why.", "q": "Who should check this invoice?", "how": "The bot follows the type, the site list and your history.", "res": "The right person, with the reason shown.", "img": "webapp/img/f-10.jpg", "aud": "webapp/audio/n10.mp3", "clip": ""}, {"act": "Act 3 · How it works", "title": "You check the picks, then press Send", "say": "You glance at the list, change a name if you want, and press Send once. The whole set goes out together.", "q": "How do tasks go out?", "how": "One review, one Send.", "res": "Every task delivered at once.", "img": "webapp/img/f-11.jpg", "aud": "webapp/audio/n11.mp3", "clip": ""}, {"act": "Act 3 · How it works", "title": "The bots tell you what needs you", "say": "While you work, the bots report back. The Pipeline shows every stage as scheduled, running, or waiting for you, and Today's log says what each bot did and when.", "q": "How do I know what's happening?", "how": "The Pipeline and Today's log.", "res": "You only open what needs you.", "img": "webapp/img/f-12.jpg", "aud": "webapp/audio/n12.mp3", "clip": ""}, {"act": "Act 3 · How it works", "title": "The site confirms the delivery", "say": "Next morning, the site confirms the delivery from a phone, and the manager approves with an electronic signature number, the ESN. No paper travels to the site.", "q": "How does the site confirm without paper?", "how": "SRV Done and ESN approval on the phone.", "res": "Confirmed the same morning.", "img": "webapp/img/f-13.jpg", "aud": "webapp/audio/n13.mp3", "clip": ""}, {"act": "Act 3 · How it works", "title": "Ana joins the delivery note", "say": "The delivery note is scanned. Ana finds the right invoice by PO, amount, vendor and site, puts the note in front, stamps the ESN and sends it to the COO.", "q": "Who matches the delivery note?", "how": "Ana matches four details and stamps the ESN.", "res": "Ready for the COO, no hand matching.", "img": "webapp/img/f-14.jpg", "aud": "webapp/audio/n14.mp3", "clip": ""}, {"act": "Act 3 · How it works", "title": "COO approves, Rafi prints page 1", "say": "The COO approves on screen. Rafi prints page one with the approval number in place and moves the invoice on to the Managing Director's step.", "q": "Who prints and moves it on?", "how": "Rafi prints page 1 and changes the status.", "res": "Next step reached by itself.", "img": "webapp/img/f-15.jpg", "aud": "webapp/audio/n15.mp3", "clip": ""}, {"act": "Act 3 · How it works", "title": "Summary note for the Managing Director", "say": "Rafi groups the invoices by vendor into a summary note. The Managing Director signs it on paper, one of the few papers left, because it needs a real signature.", "q": "How does the MD approve many invoices?", "how": "One summary note per vendor.", "res": "One signature instead of many.", "img": "webapp/img/f-16.jpg", "aud": "webapp/audio/n16.mp3", "clip": ""}, {"act": "Act 3 · How it works", "title": "Sami hands it to Accounts", "say": "The signed SRV is scanned. Sami names it, files it and hands the invoice to Accounts.", "q": "Who files the SRV and tells Accounts?", "how": "Sami names, files and hands over.", "res": "Accounts has it, with the right files.", "img": "webapp/img/f-17.jpg", "aud": "webapp/audio/n17.mp3", "clip": ""}, {"act": "Act 3 · How it works", "title": "Accounts pays and marks it Paid", "say": "Accounts pays on Saturdays and Tuesdays, and only Accounts marks an invoice Paid. Everyone knows who did what.", "q": "Who marks it Paid?", "how": "Accounts, on payment day.", "res": "Clear roles, clear record.", "img": "webapp/img/f-18.jpg", "aud": "webapp/audio/n18.mp3", "clip": ""}, {"act": "Act 3 · How it works", "title": "The Pipeline board", "say": "The Pipeline board shows all stages side by side. You can review a bot's job, let it run on schedule, start it now or put it on hold.", "q": "Where do I see everything at once?", "how": "One board, every stage.", "res": "One place instead of ten tabs.", "img": "webapp/img/f-19.jpg", "aud": "webapp/audio/n19.mp3", "clip": ""}, {"act": "Act 3 · How it works", "title": "Ask IRIS", "say": "IRIS is your assistant. Ask about a PO and the live status and full history appear. Ask how something works and IRIS explains it.", "q": "What's the status of any invoice?", "how": "Ask IRIS.", "res": "Answer and history in seconds.", "img": "webapp/img/f-20.jpg", "aud": "webapp/audio/n20.mp3", "clip": ""}, {"act": "Act 3 · How it works", "title": "Where IRIS gets its brain", "say": "IRIS learns from notes kept in Obsidian, one for each part of the system. Every change in the system updates its note, so IRIS always knows today's way of working.", "q": "How does IRIS know the rules?", "how": "Notes in Obsidian, packed into the app.", "res": "Always current answers.", "img": "webapp/img/f-21.jpg", "aud": "webapp/audio/n21.mp3", "clip": ""}, {"act": "Act 3 · How it works", "title": "Where the information lives", "say": "Invoice records live in a cloud database, and each PC keeps a saved copy of what changed. PDFs live in OneDrive, Epicor exports in the CSV folder, and the brain in its notes. Paper is left only where a signature is needed.", "q": "Where is everything kept?", "how": "One home for each kind of information.", "res": "Nothing to hunt for.", "img": "webapp/img/f-22.jpg", "aud": "webapp/audio/n22.mp3", "clip": ""}, {"act": "Act 3 · How it works", "title": "Reports straight from the source", "say": "The Reports bot reads the Epicor files directly, so the numbers come from the source and are never retyped.", "q": "How do I get accurate reports?", "how": "Built straight from Epicor files.", "res": "No retyping, no copy mistakes.", "img": "webapp/img/f-23.jpg", "aud": "webapp/audio/n23.mp3", "clip": ""}, {"act": "Act 4 · The result", "title": "The boss walks in", "say": "Then the Managing Director stops by: where are we with Gulf Star Steel? Seconds later, you have the answer.", "q": "Where are we with Gulf Star Steel?", "how": "IRIS reads the same live records.", "res": "A calm answer in seconds.", "img": "webapp/img/f-24.jpg", "aud": "webapp/audio/n24.mp3", "clip": "webapp/clips/boss.mp4"}, {"act": "Act 4 · The result", "title": "Someone asks you. You answer in seconds", "say": "A department head asks where their invoice is. A site asks if the SRV reached Accounts. Everything sits in one organised system, so everyone gets the same correct answer, right away.", "q": "Can I answer anyone, any time?", "how": "One organised system.", "res": "Same correct answer for everyone.", "img": "webapp/img/f-25.jpg", "aud": "webapp/audio/n25.mp3", "clip": ""}, {"act": "Act 4 · The result", "title": "Before and after", "say": "Before: paper on every desk. Now: one place, and a team of bots doing the routine.", "q": "What changed?", "how": "Paper moved into one system.", "res": "Less paper, less chasing.", "img": "webapp/img/f-26.jpg", "aud": "webapp/audio/n26.mp3", "clip": ""}, {"act": "Act 4 · The result", "title": "What the app does for you, every day", "say": "Renaming, filing, sending tasks, following up, getting approvals, checking status, keeping everyone informed: most of the daily repetitive work now runs by itself. You focus on the decisions. This is the system I designed, built together with Claude: my ideas, turned into a working system.", "q": "What did the questions build?", "how": "Question, how, result, again and again.", "res": "A working system that does the routine.", "img": "webapp/img/f-27.jpg", "aud": "webapp/audio/n27.mp3", "clip": ""}];
+const $=id=>document.getElementById(id);
+const au=$('au');let i=0,playing=false,auto=true,cc=false,flip=0,advT=null,preT=null;
+const prog=$('prog');
+D.forEach((d,k)=>{const e=document.createElement('i');if(k&&d.act!==D[k-1].act)e.className='gap';e.title=d.title;e.innerHTML='<u></u>';e.onclick=()=>go(k);prog.appendChild(e)});
+let last='';D.forEach((d,k)=>{if(d.act!==last){const h=document.createElement('div');h.className='h';h.textContent=d.act;$('chap').appendChild(h);last=d.act}
+ const a=document.createElement('a');a.innerHTML='<small>'+(k+1)+'</small>';a.appendChild(document.createTextNode(d.title));a.onclick=()=>{go(k);$('chap').classList.remove('show')};$('chap').appendChild(a)});
+// preload images
+D.forEach(d=>{const im=new Image();im.src=d.img});
+function paint(k){
+ const d=D[k];flip^=1;const L=flip?$('A'):$('B'),O=flip?$('B'):$('A');
+ L.innerHTML='';let el;
+ if(d.clip){el=document.createElement('video');el.src=d.clip;el.muted=true;el.playsInline=true;el.poster=d.img;el.preload='auto';el.play().catch(()=>{});}
+ else{el=document.createElement('img');el.src=d.img;el.alt=d.title;el.className=(k%2?'kb-b':'kb-a');}
+ L.appendChild(el);L.classList.add('on');O.classList.remove('on');
+ setTimeout(()=>{if(!O.classList.contains('on'))O.innerHTML=''},900);
+ $('act').textContent=d.act;$('ttl').textContent=d.title;$('cnt').textContent=(k+1)+' / '+D.length;
+ $('subp').textContent=d.say;$('sub').style.display=cc?'':'none';
+ $('q').textContent=d.q;$('how').textContent=d.how;$('res').textContent=d.res;
+ [...prog.children].forEach((e,j)=>{e.classList.toggle('done',j<k);e.firstChild.style.transform='scaleX(0)'});
+ [...$('chap').querySelectorAll('a')].forEach((a,j)=>a.classList.toggle('cur',j===k));
+}
+function go(k){
+ if(k<0||k>=D.length)return;i=k;clearTimeout(advT);clearTimeout(preT);paint(k);
+ au.pause();au.src=D[k].aud;au.currentTime=0;
+ if(playing)preT=setTimeout(()=>au.play().catch(()=>{}),500);
+}
+au.onended=()=>{if(playing&&auto)advT=setTimeout(()=>{if(i<D.length-1)go(i+1);else{playing=false;setBtn()}},1100)};
+au.ontimeupdate=()=>{const u=prog.children[i].firstChild;if(au.duration)u.style.transform='scaleX('+(au.currentTime/au.duration)+')'};
+function setBtn(){$('bPlay').textContent=playing?'❚❚':'▶'}
+function toggle(){playing=!playing;setBtn();const v=document.querySelector('.layer.on video');
+ if(playing){if(au.ended||!au.src){go(i)}else au.play().catch(()=>{});v&&v.play().catch(()=>{})}else{au.pause();clearTimeout(advT);clearTimeout(preT);v&&v.pause()}}
+function start(isAuto){auto=isAuto;$('start').style.display='none';playing=true;setBtn();go(0)}
+$('go').onclick=()=>start(true);$('goP').onclick=()=>start(false);
+$('bPlay').onclick=toggle;$('bNext').onclick=()=>go(i+1);$('bPrev').onclick=()=>go(i-1);
+$('bQ').onclick=()=>$('qhr').classList.toggle('show');$('bC').onclick=()=>$('chap').classList.toggle('show');
+$('bCC').onclick=()=>{cc=!cc;$('sub').style.display=cc?'':'none'};
+$('bFS').onclick=()=>{document.fullscreenElement?document.exitFullscreen():$('frame').requestFullscreen().catch(()=>{})};
+document.addEventListener('keydown',e=>{if($('start').style.display!=='none'){if(e.key===' '||e.key==='Enter'){e.preventDefault();start(true)}return}
+ const k=e.key.toLowerCase();if(k===' '){e.preventDefault();toggle()}else if(k==='arrowright'||k==='pagedown')go(i+1);else if(k==='arrowleft'||k==='pageup')go(i-1);
+ else if(k==='q')$('bQ').click();else if(k==='c')$('bC').click();else if(k==='f')$('bFS').click();else if(k==='s')$('bCC').click()});
+let idleT;const fr=$('frame');fr.addEventListener('mousemove',()=>{fr.classList.remove('idle');clearTimeout(idleT);idleT=setTimeout(()=>{if(playing)fr.classList.add('idle')},2500)});
+paint(0);
+</script></body></html>
