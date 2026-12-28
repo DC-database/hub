@@ -170,11 +170,20 @@ dialog input,dialog select,dialog textarea{display:block;width:100%;margin-top:4
 .col .gt{display:grid;grid-template-columns:1fr auto;column-gap:6px;border-right:0;border-bottom:1.5px solid #b9cbe9;border-radius:10.5px 10.5px 0 0;padding:9px 11px}
 .col .gt h2{font-size:18px}.col .gt p{margin:0;font-size:12.5px;grid-row:2;grid-column:1/-1}.col .gt p span{display:inline}.col .gt p span+span::before{content:', '}
 .col .gt button{font-size:0;margin:0;min-height:26px;width:26px;padding:0}.col .gt button::after{content:'+';font-size:18px;line-height:22px}
-.col .sh .r{flex-direction:column;flex-wrap:nowrap;gap:4px;padding:8px 6px}
-.col .fo{width:100%;height:53px}.col .fo::before{width:46%;height:14px}.col .fo .bk{inset:5px 0 0}.col .fo .pp{top:8px;height:24px}.col .fo .pp+.pp{top:10px}
-.col .fo .fr{inset:12px 0 0;flex-direction:row;align-items:center;padding:1px 7px;gap:4px;font-size:12px;line-height:1.02;letter-spacing:-.01em}
-.col .fo .fr>span:first-child{min-width:0}.col .fo .ds{flex:none;margin:0 0 0 auto;font-size:11.5px}.col .fo .ds u{display:none}
-.col .fo.drop{transform:scale(1.16)}.col .fo .hv{inset:12px 0 0}
+.col .sh .r{flex-direction:column;flex-wrap:nowrap;gap:5px;padding:10px 8px}
+.col .fo{width:100%;height:auto;min-height:48px;padding:1px;border-radius:9px;display:flex;align-items:center;--tx:#0d1f3f}
+.col .fo:hover{background:#edf3fd}
+.col .fo::before{left:4px;top:4px;width:25px;height:12px;border-radius:5px 6px 0 0}
+.col .fo .bk{inset:8px auto auto 4px;width:52px;height:36px;border-radius:3px 6px 6px 6px}
+.col .fo .pp{left:8px;right:auto;top:11px;width:44px;height:20px;border-radius:3px}.col .fo .pp+.pp{left:10px;top:13px;width:43px}
+.col .fo .fr{position:relative;inset:auto;flex:1;min-width:0;min-height:46px;flex-direction:row;align-items:center;padding:3px 4px 3px 64px;background:none;box-shadow:none;transform:none;font-size:14px;line-height:1.15}
+.col .fo .fr::before{content:"";position:absolute;left:3px;top:15px;width:52px;height:28px;border-radius:5px 5px 6px 6px;background:linear-gradient(var(--f1),var(--f2));box-shadow:inset 0 1.5px 0 #ffffff80,0 -1px 3px #0002;transform-origin:50% 100%;transition:transform .28s cubic-bezier(.2,1,.4,1)}
+.col .fo:hover .fr::before{transform:perspective(200px) rotateX(-24deg)}
+.col .fo:hover .pp,.col .fo.open .pp{transform:translateY(-4px)}.col .fo:hover .pp+.pp,.col .fo.open .pp+.pp{transform:translateY(-2px)}
+.col .fo .ds{position:absolute;left:3px;top:15px;width:52px;height:28px;margin:0;justify-content:center;font-size:12px;color:#321600}.col .fo.ok .ds{color:#fff}
+.col .fo .ds u{display:none}.col .fo .ds em{margin:0}
+.col .fo.drop{transform:scale(1.06)}.col .fo .hv{inset:2px 0;border-radius:9px}
+@media(max-width:1600px){.col .sh .r{padding:10px 5px}.col .fo .fr{padding:3px 0 3px 50px;font-size:13px;letter-spacing:-.01em}.col .fo .bk,.col .fo .fr::before,.col .fo .ds{width:42px}.col .fo .pp{width:34px}.col .fo .pp+.pp{width:33px}.col .fo::before{width:21px}}
 }
 @media print{@page{size:A4 landscape;margin:8mm 10mm 9mm;@bottom-left{content:"IBA Trading, folder access plan";font:8pt sans-serif;color:#4d5f7d}@bottom-right{content:"Page " counter(page) " of " counter(pages);font:8pt sans-serif;color:#4d5f7d}}html,body{height:auto;overflow:visible}#app,#stage,#toast,dialog,#stamp{display:none!important}#pr{display:block}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}#pr #sheet{max-width:none}#pr h1{font-size:14pt;line-height:1.1}#pr p{font-size:8.5pt;margin:1mm 0}#pr table{font-size:7pt}#pr thead th{height:26mm;padding-bottom:1mm;width:auto;min-width:0}#pr thead th span{font-size:7pt}#pr tbody th{padding:0 3mm 0 0;line-height:var(--rh,2.85mm)}#pr tbody td{padding:0;line-height:var(--rh,2.85mm);font-size:6.6pt}#pr tbody tr.g th{padding-top:.5mm;font-size:8pt;border-bottom-width:1px}#pr .bx{width:5.6mm;height:calc(var(--rh,2.85mm) - .25mm);font:650 6pt/calc(var(--rh,2.85mm) - .25mm) IS,sans-serif;border-radius:.8mm}#pr .bx.o{border-bottom-width:.6mm;line-height:2.1mm}#pr .sign{margin-top:10mm;font-size:8.5pt}#pr .sc{overflow:visible}#pr tr{break-inside:avoid}
 #pr>*+*{break-before:page}
