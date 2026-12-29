@@ -1,3 +1,8 @@
+18.0.0 patch 781 - 29-Dec-2026
+1. MD Approval (martin): "Send to" now has two choices, Me (test) and MD. MD = no TEST marks on the PDF, file name or email; the email opens without an address. It always starts on Me (test). No status changes by itself yet.
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-md-approval.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 780 - 29-Dec-2026
 1. MD Approval email (martin): the invoice name is the link, no long address. "Email the links to me" copies the text and opens the email; press Ctrl+V in the message.
 IRIS note: Scan folders pipeline

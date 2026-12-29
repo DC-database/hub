@@ -4,12 +4,13 @@
      - the other ticked ones, 2+ at the same site = one summary page for the site
      - only one left at a site                    = the invoice PDF itself (a copy) with the Not OK + sign box on page 1
    and saves them in SharePoint IBA Projects > Documents > MD Approval (the folder is picked once in this browser), then opens an email with the links.
-   For now it only sends to the person who presses it, as a TEST: no invoice, status, note or history is changed, and the
-   PDFs in DC Files\INVOICE are only read. Sending to the MD opens when the signed PDF can be read back. */
+   Send to: Me (test) = marked TEST, email to the person who presses it. MD (p781) = no TEST marks, he types the MD's address.
+   Either way no invoice, status, note or history is changed, and the PDFs in DC Files\INVOICE are only read: the signed PDF
+   is not read back yet, so after the MD signs the status is changed by hand. */
 (function () {
 'use strict';
 if (window.ibaMdApproval) return;
-const VERSION = 'p780', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
+const VERSION = 'p781', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
 const MM = 72 / 25.4, MAX_LINES = 20;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -31,7 +32,7 @@ const LIB = '/sites/IBAProjects/Shared Documents', VIEW = 'https://ibaqatar.shar
 const mdUrl = (file) => { const e = (s) => encodeURIComponent(s).replace(/%2F/g, '/'), d = LIB + '/' + FOLDER; return VIEW + (file ? e(d + '/' + file) + '&parent=' : '') + e(d); };
 
 // ---------------------------------------------------------------- what is ticked, and what it becomes
-const ticked = new Set(), made = new Set(); let busy = false, last = null, pane = 'vendor'; // made = a PDF was made since this page was opened
+const ticked = new Set(), made = new Set(); let busy = false, last = null, pane = 'vendor', toMd = false; /* p781: always starts on Me */ // made = a PDF was made since this page was opened
 const idOf = (x) => x.r.po + '/' + x.r.key;
 const noVendor = (v) => !v || norm(v) === 'vendor not found';
 function siteName(code) {
@@ -237,8 +238,8 @@ async function findInv(x) {
   if (j.found && j.how === 'exact') return j.found;
   throw new Error(j.found ? 'only a similar PDF name found' : 'PDF not found in DC Files\\INVOICE');
 }
-async function proceed(picked, say) {
-  const out = { files: [], problems: [] }, what = (x) => `PO ${x.r.po} · ${x.r.invNumber || x.r.invEntryID || ''}`;
+async function proceed(picked, say, md) {
+  const out = { files: [], problems: [], md }, what = (x) => `PO ${x.r.po} · ${x.r.invNumber || x.r.invEntryID || ''}`;
   const h = await folder();
   const ok = await P().checkHelper(); if (!ok || !ok.ok) throw new Error('The print helper is not running on this PC. It is needed to read the invoice PDFs.');
   L = await P().pdfLib();
@@ -251,9 +252,9 @@ async function proceed(picked, say) {
   for (let i = 0; i < groups.length; i++) {
     const g = groups[i], ref = `MDA-${stamp}-${i + 1}`; say(`Making PDF ${i + 1} of ${groups.length}`);
     const one = g.items[0], label = g.kind === 'single' ? `PO ${one.r.po} ${fileText(noVendor(one.vendor) ? '' : one.vendor)}` : `${g.kind === 'vendor' ? 'Vendor' : 'Site'} ${fileText(g.name)}`;
-    const name = `TEST ${label.trim()} ${ref}.pdf`;
+    const name = `${md ? '' : 'TEST '}${label.trim()} ${ref}.pdf`;
     try {
-      const bytes = g.kind === 'single' ? await singlePdf(await P().helper('/pdf?kind=inv&file=' + encodeURIComponent(one.file), { bytes: true, timeout: 60000 }), ref, true, one.h) : await summaryPdf(g, ref, date, true);
+      const bytes = g.kind === 'single' ? await singlePdf(await P().helper('/pdf?kind=inv&file=' + encodeURIComponent(one.file), { bytes: true, timeout: 60000 }), ref, !md, one.h) : await summaryPdf(g, ref, date, !md);
       await saveFile(h, name, bytes);
       g.items.forEach((x) => { ticked.delete(idOf(x)); made.add(idOf(x)); }); // p776: done = unticked, so Proceed cannot make it twice by mistake
       out.files.push({ name, kind: g.kind, title: `${label.trim()}${g.part ? ' (part ' + g.part + ')' : ''}`, n: g.items.length, total: g.items.reduce((s, x) => s + pay(x), 0) });
@@ -263,15 +264,15 @@ async function proceed(picked, say) {
 }
 // p780 (martin): in the email the invoice name is the link, no long address. A mailto: email is plain text only, so the text is
 // copied with real links and he pastes it (Ctrl+V) in the email that opens. No clipboard = the old plain text email.
-async function emailLinks(files) {
+async function emailLinks(files, md) {
   const html = `<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt"><p>For your approval:</p>${files.map((f) => `<p><a href="${esc(mdUrl(f.name))}">${esc(f.title)}</a> - QAR ${money(f.total)}</p>`).join('')}</div>`;
   const text = ['For your approval:', '', ...files.flatMap((f) => [`${f.title} - QAR ${money(f.total)}`, mdUrl(f.name), ''])].join('\r\n');
   try { await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]); }
-  catch (_) { return { url: mailto(files), pasted: false }; }
-  return { url: mailto(files).split('&body=')[0], pasted: true };
+  catch (_) { return { url: mailto(files, md), pasted: false }; }
+  return { url: mailto(files, md).split('&body=')[0], pasted: true };
 }
-function mailto(files) { // opens the PC's own mail program; the links go in while the address stays short enough for Windows
-  const to = String(me().Email || '').trim(), subject = `TEST - MD Approval - ${files.length} PDF${files.length === 1 ? '' : 's'} to sign`;
+function mailto(files, md) { // opens the PC's own mail program; the links go in while the address stays short enough for Windows
+  const to = md ? '' : String(me().Email || '').trim(), subject = `${md ? '' : 'TEST - '}MD Approval - ${files.length} PDF${files.length === 1 ? '' : 's'} to sign`; // the MD's address is not in this (public) code: he types it
   const make = (links) => 'mailto:' + encodeURIComponent(to).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(
     ['For your approval:', '', ...files.flatMap((f) => [`${f.title} - QAR ${money(f.total)}`, ...(links ? [mdUrl(f.name)] : []), '']), ...(links ? [] : ['Open them in the MD Approval folder:', mdUrl(''), ''])].join('\r\n'));
   const full = make(true); if (full.length <= 1900) return full;
@@ -299,7 +300,7 @@ function render(host, groups) {
   host.innerHTML = `<style>
     .iba-mda{font-size:14px;color:#EAF0F7;min-height:62vh}.iba-mda input[type=checkbox]{width:19px;height:19px;margin:0;flex:none;accent-color:#3FD1C1;cursor:pointer}
     .iba-mda .bar{position:sticky;top:-14px;z-index:2;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 14px;margin:0 0 12px;background:#17202D;border:1px solid #33445A;border-radius:12px}
-    .iba-mda .to{display:flex;align-items:center;gap:8px;color:#9FB0C2}.iba-mda .seg{display:flex;border:1px solid #33445A;border-radius:9px;overflow:hidden}.iba-mda .seg span{padding:7px 12px;color:#EAF0F7}.iba-mda .seg .on{background:#24435A;font-weight:700}.iba-mda .seg .no{color:#8FA0B3}
+    .iba-mda .to{display:flex;align-items:center;gap:8px;color:#9FB0C2}.iba-mda .seg{display:flex;border:1px solid #33445A;border-radius:9px;overflow:hidden}#iba-office .iba-mda .seg button,.iba-mda .seg button{padding:7px 12px;color:#EAF0F7;background:none;border:0;border-radius:0;margin:0;font:inherit;cursor:pointer}#iba-office .iba-mda .seg .on,.iba-mda .seg .on{background:#24435A;font-weight:700}#iba-office .iba-mda .seg .on.md,.iba-mda .seg .on.md{background:#E5C985;color:#1A1405}
     .iba-mda .sum{flex:1;min-width:210px}.iba-mda .sum b{display:block;font-size:17px;font-variant-numeric:tabular-nums}.iba-mda .sum small{color:#9FB0C2;font-size:12.5px}
     #iba-office .iba-mda [data-mda-go],#iba-office .iba-mda [data-mda-mail],.iba-mda [data-mda-go],.iba-mda [data-mda-mail]{font-size:15px;font-weight:700;padding:10px 22px;border-radius:10px}
     .iba-mda .tabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 10px;border-bottom:1px solid #33445A}
@@ -317,7 +318,7 @@ function render(host, groups) {
     @media(max-width:760px){.iba-mda .ln,.iba-mda .cd.vendor .ln{grid-template-columns:19px minmax(0,1fr) auto}.iba-mda .ln>span:not(.m){grid-column:2}.iba-mda .ln i{grid-column:3;grid-row:1}.iba-mda .all em{display:none}}
     .iba-mda .out:not(:empty){margin:0 0 12px;padding:13px 15px;border:1px solid #2F6B62;border-radius:12px;background:#12241F;line-height:1.55}.iba-mda .out a{color:#E3C98A}.iba-mda .out p{margin:9px 0 0}.iba-mda .out small{color:#9FB0C2}.iba-mda .out button{margin-top:8px}
   </style><div class="iba-mda">
-    <div class="bar"><div class="to">Send to <div class="seg"><span class="on">Me (test)</span><span class="no" title="Opens when the signed PDF can be read back">MD · not open yet</span></div></div><div class="sum" data-mda-sum></div><button type="button" class="iba-off-sm is-go" data-mda-go></button><button type="button" class="iba-off-sm is-go" data-mda-mail hidden>Email the links to me</button></div>
+    <div class="bar"><div class="to">Send to <div class="seg"><button type="button" data-mda-to="me">Me (test)</button><button type="button" data-mda-to="md">MD</button></div></div><div class="sum" data-mda-sum></div><button type="button" class="iba-off-sm is-go" data-mda-go></button><button type="button" class="iba-off-sm is-go" data-mda-mail hidden>Email the links to me</button></div>
     <div class="out" data-mda-out></div>${all.length ? `<div class="tabs" role="tablist">${TABS.map(([k, t]) => `<button type="button" role="tab" data-mda-tab="${k}">${t}<em></em></button>`).join('')}</div>${TABS.map(([k, , note]) => `<div data-mda-pane="${k}" role="tabpanel">${paneHtml(k, note)}</div>`).join('')}` : '<p>No invoice is in CEO Approval.</p>'}</div>`;
   const $ = (s) => host.querySelector(s), go = $('[data-mda-go]'), box = $('[data-mda-out]');
   const pickedNow = () => all.filter((x) => ticked.has(idOf(x)));
@@ -328,13 +329,13 @@ function render(host, groups) {
     host.querySelectorAll('[data-mda-tab]').forEach((b) => { const k = b.dataset.mdaTab, t = of[k].filter((x) => ticked.has(idOf(x))).length, e = b.querySelector('em'); b.classList.toggle('on', k === pane); b.setAttribute('aria-selected', k === pane); e.textContent = t ? `${t} of ${of[k].length}` : of[k].length; e.classList.toggle('k', !!t); });
     host.querySelectorAll('[data-mda-pane]').forEach((d) => { d.hidden = d.dataset.mdaPane !== pane; });
     const p = pickedNow(), g = plan(p), n = (k) => g.filter((x) => x.kind === k).length;
-    const sent = !busy && !p.length && !!last?.files.length, mail = $('[data-mda-mail]'); mail.hidden = busy || !last?.files.length; go.hidden = sent; go.disabled = busy || !p.length; go.textContent = busy ? 'Working...' : 'Proceed';
+    const sent = !busy && !p.length && !!last?.files.length, mail = $('[data-mda-mail]'); mail.textContent = last?.md ? 'Email the links to the MD' : 'Email the links to me'; host.querySelectorAll('[data-mda-to]').forEach((b) => { const on = (b.dataset.mdaTo === 'md') === toMd; b.className = on ? 'on' + (toMd ? ' md' : '') : ''; b.setAttribute('aria-pressed', on); b.disabled = busy; }); mail.hidden = busy || !last?.files.length; go.hidden = sent; go.disabled = busy || !p.length; go.textContent = busy ? 'Working...' : 'Proceed';
     const parts = [[n('vendor'), 'vendor summary', 'vendor summaries'], [n('site'), 'site summary', 'site summaries'], [n('single'), 'single invoice', 'single invoices']].filter((x) => x[0]).map((x) => x[0] + ' ' + x[x[0] === 1 ? 1 : 2]).join(', ');
-    $('[data-mda-sum]').innerHTML = p.length ? `<b>${p.length} ticked · QAR ${money(sumOf(p))}</b><small>Makes ${g.length} PDF${g.length === 1 ? '' : 's'}: ${parts}</small>` : sent ? `<b>${last.files.length} PDF${last.files.length === 1 ? '' : 's'} ready</b><small>Email the links, or tick more invoices to make new PDFs.</small>` : '<b>Tick what may proceed</b><small>Ticks in all three tabs go together. Unticked invoices stay in the list.</small>';
+    $('[data-mda-sum]').innerHTML = p.length ? `<b>${p.length} ticked · QAR ${money(sumOf(p))}</b><small>Makes ${g.length} PDF${g.length === 1 ? '' : 's'}: ${parts}${toMd ? '. For the MD: not marked TEST' : ''}</small>` : sent ? `<b>${last.files.length} PDF${last.files.length === 1 ? '' : 's'} ready</b><small>Email the links, or tick more invoices to make new PDFs.</small>` : '<b>Tick what may proceed</b><small>Ticks in all three tabs go together. Unticked invoices stay in the list.</small>';
   };
   const showOut = () => {
     if (!last) { box.replaceChildren(); return; }
-    box.innerHTML = (last.files.length ? `<b>${last.files.length} test PDF${last.files.length === 1 ? '' : 's'} saved in SharePoint, IBA Projects &gt; MD Approval.</b> No invoice was changed.<br>${last.files.map((f) => `<a href="${esc(mdUrl(f.name))}" target="_blank" rel="noopener">${esc(f.title)}</a> · QAR ${money(f.total)}`).join('<br>')}<br><small data-mda-next>Next: press <b>Email the links to me</b> above. The email opens in your mail program: press <b>Ctrl+V</b> in the message, then Send. The links work after OneDrive has uploaded the files.</small>` : '') +
+    box.innerHTML = (last.files.length ? `<b>${last.files.length} ${last.md ? '' : 'test '}PDF${last.files.length === 1 ? '' : 's'} saved in SharePoint, IBA Projects &gt; MD Approval.</b> ${last.md ? 'The invoices stay in CEO Approval: after the signature, change the status yourself.' : 'No invoice was changed.'}<br>${last.files.map((f) => `<a href="${esc(mdUrl(f.name))}" target="_blank" rel="noopener">${esc(f.title)}</a> · QAR ${money(f.total)}`).join('<br>')}<br><small data-mda-next>Next: press <b>Email the links to ${last.md ? 'the MD' : 'me'}</b> above. The email opens in your mail program: ${last.md ? 'type the MD's address, ' : ''}press <b>Ctrl+V</b> in the message, then Send. The links work after OneDrive has uploaded the files.</small>` : '') +
       (last.problems.length ? `<p><b>Not made (${last.problems.length}):</b><br>${last.problems.map(esc).join('<br>')}</p>` : '');
   };
   host.addEventListener('change', (e) => {
@@ -342,13 +343,14 @@ function render(host, groups) {
     if (c.dataset.mdaId) ticked[c.checked ? 'add' : 'delete'](c.dataset.mdaId); else if (c.dataset.mdaG) shown[+c.dataset.mdaG].items.forEach(set); else if (c.dataset.mdaAll) of[c.dataset.mdaAll].forEach(set); else return;
     paint();
   });
+  host.querySelectorAll('[data-mda-to]').forEach((b) => b.addEventListener('click', () => { if (!busy) { toMd = b.dataset.mdaTo === 'md'; paint(); } }));
   host.querySelectorAll('[data-mda-tab]').forEach((b) => b.addEventListener('click', () => { pane = b.dataset.mdaTab; paint(); }));
   const toTop = () => { try { const bx = host.closest('.iba-off-box'); if (bx) bx.scrollTop = 0; } catch (_) {} };
-  $('[data-mda-mail]').addEventListener('click', async () => { if (!last?.files.length) return; const m = await emailLinks(last.files), t = $('[data-mda-next]'); if (t && m.pasted) t.innerHTML = '<b>The email is open: click in the message and press Ctrl+V.</b> The names go in as links. Then press Send.'; location.href = m.url; });
+  $('[data-mda-mail]').addEventListener('click', async () => { if (!last?.files.length) return; const m = await emailLinks(last.files, last.md), t = $('[data-mda-next]'); if (t && m.pasted) t.innerHTML = '<b>The email is open: click in the message and press Ctrl+V.</b> The names go in as links. ' + (last.md ? 'Type the MD\'s address, then press Send.' : 'Then press Send.'); location.href = m.url; });
   go.addEventListener('click', async () => {
     if (busy || !isSuper()) return; const p = pickedNow(); if (!p.length) return;
     busy = true; last = null; paint(); toTop(); box.textContent = dir ? 'Starting...' : 'Choose the folder IBA Projects - Documents > MD Approval (only the first time).';
-    try { last = await proceed(p, (t) => { box.textContent = t; }); showOut(); }
+    try { last = await proceed(p, (t) => { box.textContent = t; }, toMd); showOut(); }
     catch (e) { box.textContent = e.name === 'AbortError' ? 'No folder was chosen, so nothing was made.' : 'Nothing more was made: ' + (e.message || e); }
     finally { busy = false; paint(); }
   });
