@@ -42,7 +42,7 @@
 (function () {
 'use strict';
 if (window.ibaDna) return;
-const VERSION = '18.0.0-p765';
+const VERSION = '18.0.0-p768';
 const G = (n) => { try { return eval('typeof ' + n + ' !== "undefined" ? ' + n + ' : undefined'); } catch (_) { return undefined; } };
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (v) => String(v == null ? '' : v).trim().toLowerCase().replace(/[_]+/g, ' ').replace(/\s+/g, ' ');
@@ -88,7 +88,7 @@ function activeBatchId() {
   return open.length ? open.sort((a, b) => (b.dna.startedAt || 0) - (a.dna.startedAt || 0))[0].dna.batch : '';
 }
 function waitingRows() { const id = activeBatchId(); return batchRows(id).filter((r) => st(r) === 'dna'); }
-function backApproved() { const seen = Number(localStorage.getItem(SEEN_KEY) || 0); return allRows().filter((r) => isDna(r) && r.dna.printedAt && st(r) === 'ceo approval' && Number(r.dna.printedAt) > seen); }
+function backApproved() { const seen = Number(localStorage.getItem(SEEN_KEY) || 0); return allRows().filter((r) => isDna(r) && (r.dna.printedAt || r.dna.phoneAt) && st(r) === 'ceo approval' && Math.max(Number(r.dna.printedAt) || 0, Number(r.dna.phoneAt) || 0) > seen); }
 function backRejected() { return allRows().filter((r) => isDna(r) && st(r) === 'rejected' && r.approvalReturnOpen === true); }
 function backCount() { return { ok: backApproved().length, rej: backRejected().length }; }
 function markSeen() { try { localStorage.setItem(SEEN_KEY, String(Date.now())); } catch (_) {} O()?.paintSum?.(); refreshUi(); }
@@ -365,11 +365,15 @@ async function stampEsn(r) {
       'ESN ' + esn + ' stamped on the DN page; sent to the COO (' + to + ') by Ana');
     return;
   }
-  await printFirst(r, false);
+  // p768: CEO Approval (phone) On = the ESN is in the PDF, nothing is printed
+  const phone = await P().ceoPhone(true);
+  if (phone === null) throw new Error('the CEO Approval (phone) switch could not be read. Ana tries again.');
+  if (!phone) await printFirst(r, false);
   const ceo = ceoName();
   await saveEntry(r, (x) => holdApproved(x) && String(x.esn || '').trim() === esn,
-    { status: 'CEO Approval', remarks: 'CEO Approval', ...(ceo ? { attention: ceo } : {}), ...stamp(), approvalReturnOpen: false, urgent: null, urgentBy: null, urgentAt: null },
-    'COO ESN ' + esn + ' stamped on the DN page, page 1 printed on A4 Color; sent to CEO Approval by Ana');
+    { status: 'CEO Approval', remarks: 'CEO Approval', ...(ceo ? { attention: ceo } : {}), ...stamp(), approvalReturnOpen: false, urgent: null, urgentBy: null, urgentAt: null,
+      ...(phone ? { phoneEsn: esn, phoneEsnAt: Date.now(), phonePrintedAt: null, dna: { phoneAt: Date.now() } } : {}) },
+    'COO ESN ' + esn + ' stamped on the DN page, ' + (phone ? 'not printed (CEO Approval on phone)' : 'page 1 printed on A4 Color') + '; sent to CEO Approval by Ana');
   O()?.paintSum?.();
 }
 async function printFirst(r, again) {
@@ -385,6 +389,18 @@ async function printFirst(r, again) {
   Object.assign(r.dna, { printedAt: up['dna/printedAt'], printedEsn: up['dna/printedEsn'] });
   try { await window.logInvoiceHistory?.(r.po, r.key, r.status, (again ? 'Reprinted' : 'Printed') + ' DNA page 1 on A4 Color (' + (res.queue || 'sent') + ')'); } catch (_) {}
   log(`<b>Ana</b> PO ${esc(r.po)}: page 1 ${again ? 'reprinted' : 'printed'} on <b>A4 Color</b>.`);
+}
+// p768: invoices that went to CEO Approval without paper (phone switch On) and have no printed page 1 yet
+function phoneNoPaper() { return allRows().filter((r) => st(r) === 'ceo approval' && r.phoneEsn && r.phoneEsn === String(r.esn || '').trim() && !r.phonePrintedAt && !(isDna(r) && r.dna.printedEsn === r.phoneEsn)); }
+async function printPhone(r) {
+  if (isDna(r)) return printFirst(r, false);
+  const file = r.phoneEsnFile || (await findInv(r)).file; if (!file) throw new Error('PO ' + r.po + ': invoice PDF not found in DC Files\\INVOICE.');
+  const L = await P().pdfLib(), src = await L.PDFDocument.load(await P().helper('/pdf?kind=inv&file=' + encodeURIComponent(file), { bytes: true, timeout: 60000 }), { ignoreEncryption: true }), one = await L.PDFDocument.create();
+  const [pg] = await one.copyPages(src, [0]); one.addPage(pg);
+  const job = ('phone_' + r.po + '_' + r.key + '_' + r.phoneEsn).replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 120);
+  await P().helper('/print?job=' + encodeURIComponent(job), { method: 'POST', body: await P().fitA4(await one.save()), headers: { 'Content-Type': 'application/pdf' }, timeout: 90000 });
+  const at = Date.now(); await invDb().ref('invoice_entries/' + r.po + '/' + r.key).update({ phonePrintedAt: at }); r.phonePrintedAt = at;
+  try { await window.logInvoiceHistory?.(r.po, r.key, r.status, 'Page 1 with the COO ESN printed on A4 Color (CEO Approval back to paper)'); } catch (_) {}
 }
 async function reprint(list) {
   await helperReady();
@@ -420,16 +436,22 @@ let cfg = { coo: true, at: 0 }, cfgAt = 0;
 function helperNew() { try { return localStorage.getItem(HELPER_KEY) === '1'; } catch (_) { return false; } }
 function on() { return isSuper() && helperNew(); }
 function cooOn() { return cfg.coo !== false; }
+function phoneOn() { return cfg.ceoPhone === true; }
 async function loadCfg(force) {
   if (!force && Date.now() - cfgAt < 120000) return cfg;
   cfgAt = Date.now();
-  try { const v = (await mainDb().ref(PIPE).once('value')).val() || {}; cfg = { coo: v.coo !== false, at: Number(v.at) || 0, by: v.by || '' }; } catch (e) { console.warn('[scan folders] settings', e); }
+  try { const v = (await mainDb().ref(PIPE).once('value')).val() || {}; cfg = { coo: v.coo !== false, ceoPhone: v.ceoPhone === true, at: Number(v.at) || 0, by: v.by || '' }; } catch (e) { console.warn('[scan folders] settings', e); }
   return cfg;
 }
 async function setCoo(val) {
   await mainDb().ref(PIPE).update({ coo: !!val, at: Date.now(), by: me() });
   cfg.coo = !!val; cfgAt = Date.now();
   log(`<b>Ana</b>: COO Approval (ESN) switched <b>${val ? 'on' : 'off'}</b>. Delivery notes now go to ${val ? 'COO Approval' : 'In Process'}.`);
+}
+async function setPhone(val) {
+  await mainDb().ref(PIPE).update({ ceoPhone: !!val, ceoPhoneAt: Date.now(), ceoPhoneBy: me() });
+  cfg.ceoPhone = !!val; await P().ceoPhone(true);
+  log(`<b>Ana</b>: CEO Approval (phone) switched <b>${val ? 'on' : 'off'}</b>. COO-approved invoices ${val ? 'are not printed; the ESN goes into the PDF' : 'print page 1 with the ESN again'}.`);
 }
 const typeUrgent = (r) => /^(advance|ipc)$/.test(norm(r.group || r.invoiceGroup)) || /\bipc\b/i.test(String(r.invoiceConvertedFrom || r.convertedFromFor || ''));
 function stateGet() { const d = jget(STATE_KEY, {}); const today = new Date().toDateString(); if (d.day !== today) return { day: today, inv: { moved: 0, left: [] }, srv: { moved: 0, left: [] }, dn: { moved: 0, left: [] } }; return d; }
@@ -916,7 +938,7 @@ const CSS = `#iba-dna{width:min(1180px,94vw);max-height:88vh;overflow:auto;backg
 #iba-dna .cooback{border:1px solid #a98bff66;border-radius:12px;padding:10px 12px;margin-top:8px;background:#a98bff10}
 #iba-dna .dn-sum{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:12.5px;color:#c5d0df}#iba-dna .dn-full{margin-top:6px}#iba-dna td.n,#iba-dna th.n{text-align:right}#iba-dna .dn-h{font:700 11.5px system-ui;color:#9fb3c8;margin:0 0 3px}#iba-dna .dn-l table{font-size:12px}#iba-dna .dn-l td{padding:4px 6px}
 #iba-dna .dn-ok{color:#a9efc8}#iba-dna .dn-rd{color:#8fe3e3}#iba-dna .dn-bad{color:#ffb0b0}` + SF_CSS;
-let dlg = null, cooAsk = null;
+let dlg = null, cooAsk = null, phoneAsk = null;
 function moneyRows(list) { return list.map((r) => `<tr><td>${esc(r.po)}</td><td>${esc(vendorOf(r))}</td><td>${esc(siteOf(r))}</td><td>${esc(money(amountOf(r)))}</td><td><span class="pill wait">${esc(r.status)}</span>${r.urgent || typeUrgent(r) ? '<span class="pill u">Urgent</span>' : ''}</td></tr>`).join(''); }
 function html() {
   if (!on()) return oldHtml();
@@ -926,6 +948,11 @@ function html() {
   if (cooAsk) out += `<div class="cooback"><b>COO is back.</b> ${cooAsk.length} invoice${cooAsk.length === 1 ? ' is' : 's are'} in COO Approval and not signed yet. Move them to In Process so you can hand over the paper?
     <table><thead><tr><th></th><th>PO</th><th>Vendor</th><th>Site</th><th>Amount</th></tr></thead><tbody>${cooAsk.map((r) => `<tr><td><input type="checkbox" data-cooask="${esc(idOf(r))}" checked></td><td>${esc(r.po)}</td><td>${esc(vendorOf(r))}</td><td>${esc(siteOf(r))}</td><td>${esc(money(amountOf(r)))}</td></tr>`).join('')}</tbody></table>
     <div class="bar"><span class="l">ESN-signed ones are already Approved, so they are not listed.</span><button type="button" data-cookeep>Keep in COO Approval</button><button type="button" class="go" data-coomove>Move ticked to In Process</button></div></div>`;
+  // p768 (martin): same kind of switch for the MD
+  out += `<div class="sw"><button type="button" class="tg ${phoneOn() ? 'on' : ''}" data-ceophone aria-pressed="${phoneOn()}" aria-label="CEO Approval (phone)"></button><div><b>CEO Approval (phone) · ${phoneOn() ? 'On' : 'Off'}</b><small>On = the MD signs PDFs on his phone: after the COO's ESN nothing is printed, the ESN goes into the invoice PDF and the invoice goes to CEO Approval. Off = normal paper: page 1 with the ESN prints on A4 Color. Keep it Off for now: the PDFs for the MD Approval folder are not made yet.</small></div></div>`;
+  if (phoneAsk) out += `<div class="cooback"><b>Back to paper.</b> ${phoneAsk.length} invoice${phoneAsk.length === 1 ? '' : 's'} in CEO Approval ${phoneAsk.length === 1 ? 'has' : 'have'} the COO's ESN only in the PDF. Print page 1 for the paper?
+    <table><thead><tr><th></th><th>PO</th><th>Vendor</th><th>Site</th><th>Amount</th></tr></thead><tbody>${phoneAsk.map((r) => `<tr><td><input type="checkbox" data-phoneask="${esc(idOf(r))}" checked></td><td>${esc(r.po)}</td><td>${esc(vendorOf(r))}</td><td>${esc(siteOf(r))}</td><td>${esc(money(amountOf(r)))}</td></tr>`).join('')}</tbody></table>
+    <div class="bar"><span class="l"></span><button type="button" data-phonekeep>Do not print</button><button type="button" class="go" data-phoneprint>Print ticked</button></div></div>`;
   if (helperMsg) out += `<div class="sf-note e">${esc(helperMsg)}</div>`;
   out += `<div class="grid">
     <div class="card"><div class="f">03 - INV</div><h4>New invoices</h4><div class="muted" style="font-size:12px">${c.inv.under} Under Review. Matches any of them, renames, moves to DC Files\\INVOICE.</div>${totalsHtml(c.inv.moved + c.inv.left, c.inv.moved, c.inv.left, ['Scanned today', 'Matched', 'Need you'])}${leftHtml(S.inv.left)}${S.inv.err ? `<div class="sf-note e">${esc(S.inv.err)}</div>` : ''}<button type="button" data-rina>Open Rina's list</button></div>
@@ -942,7 +969,7 @@ function html() {
     : `<tr><td><span class="pill wait">Scan</span> single</td><td>${esc(g.items[0].po)}</td><td>${esc(vendorOf(g.items[0]))}</td><td>${esc(siteOf(g.items[0]))}</td><td>${esc(money(amountOf(g.items[0])))}</td></tr>`).join('')}</tbody></table>${groups.length > 80 ? `<p class="muted">… ${groups.length - 80} more</p>` : ''}` : '<p class="muted">None.</p>');
   out += `<h3>Back from approval</h3>`;
   out += back.ok.length || back.rej.length ? `<table><thead><tr><th></th><th>PO</th><th>Vendor</th><th>Amount</th><th>What happened</th></tr></thead><tbody>` +
-    back.ok.map((r) => `<tr><td><span class="pill ok">✓</span></td><td>${esc(r.po)}</td><td>${esc(vendorOf(r))}</td><td>${esc(money(amountOf(r)))}</td><td>COO approved · page 1 printed ${esc(clock(r.dna.printedAt))} · now CEO Approval <button type="button" class="sm" data-reprint="${esc(idOf(r))}">Reprint page 1</button></td></tr>`).join('') +
+    back.ok.map((r) => `<tr><td><span class="pill ok">✓</span></td><td>${esc(r.po)}</td><td>${esc(vendorOf(r))}</td><td>${esc(money(amountOf(r)))}</td><td>COO approved · ${r.dna.printedAt ? 'page 1 printed ' + esc(clock(r.dna.printedAt)) : 'ESN in the PDF, not printed'} · now CEO Approval <button type="button" class="sm" data-reprint="${esc(idOf(r))}">${r.dna.printedAt ? 'Reprint' : 'Print'} page 1</button></td></tr>`).join('') +
     back.rej.map((r) => `<tr><td><span class="pill u">✕</span></td><td>${esc(r.po)}</td><td>${esc(vendorOf(r))}</td><td>${esc(money(amountOf(r)))}</td><td>Rejected by ${esc(r.last_approver || '')}: ${esc(r.approvalNote || (r.approvalDecision || {}).remarks || '')}. Send it again with A in My invoice tasks.</td></tr>`).join('') + '</tbody></table>'
     : '<p class="muted">Nothing new.</p>';
   const lg = logGet().filter((x) => new Date(x.at).toDateString() === new Date().toDateString());
@@ -964,7 +991,7 @@ async function open() {
   await loadCfg(true);
   if (!dlg) {
     dlg = document.createElement('dialog'); dlg.id = 'iba-dna'; document.body.appendChild(dlg);
-    dlg.addEventListener('close', () => { markSeen(); cooAsk = null; });
+    dlg.addEventListener('close', () => { markSeen(); cooAsk = null; phoneAsk = null; });
     dlg.addEventListener('click', async (e) => {
       const b = e.target.closest('button'); if (!b || b.disabled) return;
       if (b.hasAttribute('data-close')) { dlg.close(); return; }
@@ -978,6 +1005,19 @@ async function open() {
         if (b.hasAttribute('data-coo')) {
           const now = !cooOn(); await setCoo(now);
           cooAsk = now ? null : cooWaiting(); if (cooAsk && !cooAsk.length) cooAsk = null;
+        }
+        else if (b.hasAttribute('data-ceophone')) {
+          if (!P().isPrimary()) throw new Error('Use the primary office PC for this switch.');
+          const now = !phoneOn();
+          if (now && !confirm('Switch CEO Approval (phone) On?\n\nCOO-approved invoices will not be printed any more. The PDFs for the MD Approval folder are not made yet, so use this only for a test.')) { b.disabled = false; return; }
+          await setPhone(now);
+          phoneAsk = now ? null : phoneNoPaper(); if (phoneAsk && !phoneAsk.length) phoneAsk = null;
+        }
+        else if (b.hasAttribute('data-phonekeep')) phoneAsk = null;
+        else if (b.hasAttribute('data-phoneprint')) {
+          const list = [...dlg.querySelectorAll('[data-phoneask]:checked')].map((x) => rowById(x.dataset.phoneask)).filter(Boolean); let n = 0; const errs = [];
+          for (const r of list) { try { await printPhone(r); n++; } catch (e) { errs.push('PO ' + r.po + ': ' + e.message); } }
+          phoneAsk = null; setMsg(n + ' printed on A4 Color.' + (errs.length ? ' ' + errs.join(' · ') : ''));
         }
         else if (b.hasAttribute('data-cookeep')) cooAsk = null;
         else if (b.hasAttribute('data-coomove')) {
@@ -1000,7 +1040,7 @@ async function open() {
 // p757 (martin): Ready to Print "Printed today" lists DNA page 1 prints too, so all of today's ESN pages can be printed again
 function printedSince(t) { return allRows().filter((r) => isDna(r) && Number(r.dna.printedAt) >= t && String(r.dna.printedEsn || '').trim() === String(r.esn || '').trim()); }
 window.ibaDna = { VERSION, mark, open, count, backCount, markSeen, holdApproved, isDna, reprint, printedSince, rowById, vendorOf, tick, list: draftRows, dnWaits: (r) => on() && dnWaits(r), // p660
-  undo, counts, cooOn, setCoo, _test: { facts, score, assign, freePlace, slipFit, core, dnWaits, ceoGroups } };
+  undo, counts, cooOn, setCoo, phoneOn, setPhone, _test: { stampEsn, phoneNoPaper, printPhone, facts, score, assign, freePlace, slipFit, core, dnWaits, ceoGroups } };
 // p660: scan folders run the pipeline (My invoice tasks, Rina's list, bot tiles ask here)
 window.ibaScanFlow = { on, cooOn, setCoo, counts, line, invHtml, tick, undo, open, log: logGet };
 console.info('%cIBA DNA ' + VERSION + ' loaded', 'color:#138A97;font-weight:700');

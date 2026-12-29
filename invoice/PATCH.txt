@@ -1,3 +1,9 @@
+18.0.0 patch 768 - 29-Dec-2026
+1. CEO Approval (phone) switch in Ana - Scan folders, beside COO Approval (ESN) (martin). OFF by default = nothing changes. On = after the COO's ESN page 1 is not printed: the ESN goes into the invoice PDF in DC Files\INVOICE (helper keeps the original 7 days) and the invoice goes to CEO Approval, for the delivery note route (Ana) and manual COO Approval (Rafi). Switching Off offers to print page 1 of those that have no paper yet. Step 1 of the MD Approval plan; the PDFs for the MD Approval folder come later.
+2. Ready to Print never puts the same ESN on a page twice when the PDF already has it.
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-office-print.js, js/iba-office-dna.js, js/iba-office.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 767 - 28-Dec-2026
 1. HR transfers signing order (martin, confirmed with the HR officer): COO -> HR Manager (Mr. Mostafa) -> Managing Director -> Ready for deployment (Mufahim; Tousif backup). If the COO waives the MD: COO -> HR Manager -> Ready for deployment. Printed form boxes in the same order. The next signer is always the first one in that order who is named and has not signed, so requests already part-way never skip a signature or ask anyone twice (waiting for MD with HR Manager not signed -> HR Manager after the MD; waiting for HR Manager after the MD signed -> Ready for deployment after him).
 IRIS note: HR manpower transfers

@@ -2219,6 +2219,7 @@ function dnaTag(row, t) {
   if (!row || !row.dna || typeof row.dna !== 'object') return '';
   if (t !== 'ceo approval' && t !== 'summary') return ' · DNA';
   const at = Number(row.dna.printedAt) || 0, seen = Number(localStorage.getItem('iba-dna-seen-v1') || 0);
+  if (!at && row.dna.phoneAt) return ' · DNA · ESN in the PDF, no paper'; // p768
   if (!at) return ' · DNA · page 1 not printed yet';
   const d = new Date(at);
   return ' · DNA · printed ' + d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) + ' ' + ((d.getHours() % 12) || 12) + ':' + String(d.getMinutes()).padStart(2, '0') + (d.getHours() < 12 ? ' AM' : ' PM') + (at > seen ? ' · NEW' : '');
@@ -6498,7 +6499,7 @@ function meHtml() {
   const done = prints().filter((x) => x.state === 'printed' || x.state === 'skipped').sort((a, b) => (b.printedAt || b.skippedAt || 0) - (a.printedAt || a.skippedAt || 0)).slice(0, 25);
   const when = (t) => { if (!t) return ''; const d = new Date(Number(t)); const same = new Date().toDateString() === d.toDateString(); return (same ? '' : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) + ' ') + ampm(t); };
   return `<div class="iba-off-card"><div class="iba-off-bh">${av('@me', '#E3C98A', 'I')}<span class="iba-off-nm"><b>IRWIN</b><small>Your print history · Reset sends it back to Rafi</small></span><button type="button" class="iba-off-sm" data-bt="desk">My desk</button></div>
-    <div class="iba-off-btrows">${done.map((x) => `<div class="iba-off-btrow"><div class="l"><b>PO ${esc(x.po)}</b> · ${esc(x.esn || '')}<small>${esc(x.vendor || '')} · ${x.state === 'printed' ? 'printed ' + esc(when(x.printedAt)) : 'skipped ' + esc(when(x.skippedAt))}</small></div><button type="button" class="iba-off-sm" data-bt-reset="${esc(x.id)}" title="Forget this print: Rafi picks it up again and prints it by himself">Reset</button></div>`).join('')}</div>
+    <div class="iba-off-btrows">${done.map((x) => `<div class="iba-off-btrow"><div class="l"><b>PO ${esc(x.po)}</b> · ${esc(x.esn || '')}<small>${esc(x.vendor || '')} · ${x.state === 'printed' ? (x.noPaper ? 'ESN in the PDF, no paper ' : 'printed ') + esc(when(x.printedAt)) : 'skipped ' + esc(when(x.skippedAt))}</small></div><button type="button" class="iba-off-sm" data-bt-reset="${esc(x.id)}" title="Forget this print: Rafi picks it up again and prints it by himself">Reset</button></div>`).join('')}</div>
     ${done.length ? '' : '<div class="iba-off-empty">Nothing printed yet.</div>'}<div class="iba-off-btsub"><span>Reset = Rafi picks it up again and prints by himself (8:30 AM - 6:00 PM).</span><button type="button" class="iba-off-sm" data-bt="rtp">Ready to Print</button></div></div>`;
 }
 // ===========================================================================================
