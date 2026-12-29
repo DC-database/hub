@@ -10,7 +10,7 @@
 (function () {
 'use strict';
 if (window.ibaMdApproval) return;
-const VERSION = 'p781', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
+const VERSION = 'p782', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
 const MM = 72 / 25.4, MAX_LINES = 20;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -335,7 +335,7 @@ function render(host, groups) {
   };
   const showOut = () => {
     if (!last) { box.replaceChildren(); return; }
-    box.innerHTML = (last.files.length ? `<b>${last.files.length} ${last.md ? '' : 'test '}PDF${last.files.length === 1 ? '' : 's'} saved in SharePoint, IBA Projects &gt; MD Approval.</b> ${last.md ? 'The invoices stay in CEO Approval: after the signature, change the status yourself.' : 'No invoice was changed.'}<br>${last.files.map((f) => `<a href="${esc(mdUrl(f.name))}" target="_blank" rel="noopener">${esc(f.title)}</a> · QAR ${money(f.total)}`).join('<br>')}<br><small data-mda-next>Next: press <b>Email the links to ${last.md ? 'the MD' : 'me'}</b> above. The email opens in your mail program: ${last.md ? 'type the MD's address, ' : ''}press <b>Ctrl+V</b> in the message, then Send. The links work after OneDrive has uploaded the files.</small>` : '') +
+    box.innerHTML = (last.files.length ? `<b>${last.files.length} ${last.md ? '' : 'test '}PDF${last.files.length === 1 ? '' : 's'} saved in SharePoint, IBA Projects &gt; MD Approval.</b> ${last.md ? 'The invoices stay in CEO Approval: after the signature, change the status yourself.' : 'No invoice was changed.'}<br>${last.files.map((f) => `<a href="${esc(mdUrl(f.name))}" target="_blank" rel="noopener">${esc(f.title)}</a> · QAR ${money(f.total)}`).join('<br>')}<br><small data-mda-next>Next: press <b>Email the links to ${last.md ? 'the MD' : 'me'}</b> above. The email opens in your mail program: ${last.md ? 'type the address of the MD, ' : ''}press <b>Ctrl+V</b> in the message, then Send. The links work after OneDrive has uploaded the files.</small>` : '') +
       (last.problems.length ? `<p><b>Not made (${last.problems.length}):</b><br>${last.problems.map(esc).join('<br>')}</p>` : '');
   };
   host.addEventListener('change', (e) => {

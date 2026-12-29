@@ -1,3 +1,7 @@
+18.0.0 patch 782 - 29-Dec-2026
+1. MD Approval: patch 781 had a typing error that stopped the For MD tab from loading. Fixed.
+Files: index.html, js/iba-md-approval.js, js/iba-office-boot.js
+
 18.0.0 patch 781 - 29-Dec-2026
 1. MD Approval (martin): "Send to" now has two choices, Me (test) and MD. MD = no TEST marks on the PDF, file name or email; the email opens without an address. It always starts on Me (test). No status changes by itself yet.
 IRIS note: Scan folders pipeline
