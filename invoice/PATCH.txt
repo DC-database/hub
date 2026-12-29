@@ -1,3 +1,8 @@
+18.0.0 patch 775 - 29-Dec-2026
+1. MD Approval links: the PDF opened in Word (patch 773 link). They now use the OneDrive viewer address, the same as clicking the file in the MD Approval folder.
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-md-approval.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 774 - 29-Dec-2026
 1. MD Approval list in three tabs (martin): Vendor summary, Site summary with several vendors, Single invoice. One full-width list each, not side by side. Ticks in all three tabs go together.
 2. Fixed: dark text in that list that could not be read, and site names that were missing in the list and on the PDFs.
