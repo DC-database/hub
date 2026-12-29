@@ -1,3 +1,8 @@
+18.0.0 patch 778 - 29-Dec-2026
+1. MD Approval (martin renamed the SharePoint folder): the PDFs are saved in IBA Projects > Documents > MD Approval. The old folder DC Files\MD Approval is refused, so the two are not mixed.
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-md-approval.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 777 - 29-Dec-2026
 1. MD Approval (martin): the PDFs are now saved in SharePoint, IBA Projects > Documents > Approval, not in DC Files\MD Approval. The email links open from there. The browser asks for the folder once.
 IRIS note: Scan folders pipeline

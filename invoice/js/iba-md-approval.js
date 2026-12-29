@@ -3,13 +3,13 @@
      - vendor with 2+ ticked invoices             = one summary page for the vendor
      - the other ticked ones, 2+ at the same site = one summary page for the site
      - only one left at a site                    = the invoice PDF itself (a copy) with the Not OK + sign box on page 1
-   and saves them in SharePoint IBA Projects > Documents > Approval (the folder is picked once in this browser), then opens an email with the links.
+   and saves them in SharePoint IBA Projects > Documents > MD Approval (the folder is picked once in this browser), then opens an email with the links.
    For now it only sends to the person who presses it, as a TEST: no invoice, status, note or history is changed, and the
    PDFs in DC Files\INVOICE are only read. Sending to the MD opens when the signed PDF can be read back. */
 (function () {
 'use strict';
 if (window.ibaMdApproval) return;
-const VERSION = 'p777', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'Approval';
+const VERSION = 'p778', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
 const MM = 72 / 25.4, MAX_LINES = 20;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -25,7 +25,7 @@ const me = () => G('currentApprover') || window.currentApprover || {};
 const plain = (s) => String(s ?? '').replace(/[\u2013\u2014]/g, '-').replace(/[\u2018\u2019]/g, "'").replace(/[^\x20-\x7E\u00A1-\u00FF]/g, ' ').replace(/\s+/g, ' ').trim(); // the PDF fonts know Latin letters only
 const fileText = (s) => plain(s).replace(/·/g, '-').replace(/[\\/:*?"<>|#%~&{}]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40).replace(/[. ]+$/, '');
 const invUrl = (file) => ROOT + 'INVOICE/' + encodeURIComponent(file);
-// p777 (martin): the PDFs are in the SharePoint site IBA Projects > Documents > Approval. The link is the library page with the file in id=, what
+// p777 (martin): the PDFs are in the SharePoint site IBA Projects > Documents > MD Approval. The link is the library page with the file in id=, what
 // SharePoint itself uses when a PDF is clicked = its PDF viewer. (Plain link = browser's own PDF page, ?web=1 = Word.)
 const LIB = '/sites/IBAProjects/Shared Documents', VIEW = 'https://ibaqatar.sharepoint.com' + encodeURI(LIB) + '/Forms/AllItems.aspx?id=';
 const mdUrl = (file) => { const e = (s) => encodeURIComponent(s).replace(/%2F/g, '/'), d = LIB + '/' + FOLDER; return VIEW + (file ? e(d + '/' + file) + '&parent=' : '') + e(d); };
@@ -204,7 +204,7 @@ async function singlePdf(bytes, ref, test, h) {
   return src.save({ updateFieldAppearances: false });
 }
 
-// ---------------------------------------------------------------- the SharePoint Approval folder, synced on this PC (picked once, Chrome / Edge)
+// ---------------------------------------------------------------- the SharePoint MD Approval folder, synced on this PC (picked once, Chrome / Edge)
 function idb(mode, fn) {
   return new Promise((res) => {
     let rq; try { rq = indexedDB.open('iba-md-approval', 1); } catch (_) { res(null); return; }
@@ -214,15 +214,17 @@ function idb(mode, fn) {
 }
 let dir = null; idb('readonly', (s) => s.get('sp-approval')).then((h) => { dir = dir || h; });
 async function folder() { // must run from the click: the browser may ask
-  if (!window.showDirectoryPicker) throw new Error('Use Chrome or Edge on the office PC: this browser cannot save into the Approval folder.');
-  if (dir) { let p = await dir.queryPermission({ mode: 'readwrite' }); if (p !== 'granted') p = await dir.requestPermission({ mode: 'readwrite' }); if (p !== 'granted') throw new Error('The browser was not allowed to save in the Approval folder.'); try { for await (const _ of dir.keys()) break; return dir; } catch (_) { dir = null; throw new Error('The Approval folder was moved or renamed. Press Proceed again and choose it.'); } }
+  if (!window.showDirectoryPicker) throw new Error('Use Chrome or Edge on the office PC: this browser cannot save into the MD Approval folder.');
+  if (dir) { let p = await dir.queryPermission({ mode: 'readwrite' }); if (p !== 'granted') p = await dir.requestPermission({ mode: 'readwrite' }); if (p !== 'granted') throw new Error('The browser was not allowed to save in the MD Approval folder.'); try { for await (const _ of dir.keys()) break; return dir; } catch (_) { dir = null; throw new Error('The MD Approval folder was moved or renamed. Press Proceed again and choose it.'); } }
   let h = await window.showDirectoryPicker({ id: 'iba-sp-approval', mode: 'readwrite' });
-  if (norm(h.name) !== norm(FOLDER)) { try { h = await h.getDirectoryHandle(FOLDER); } catch (_) { throw new Error('Choose the folder "Approval" (OneDrive - IBA > IBA Projects - Documents > Approval).'); } }
+  if (norm(h.name) !== norm(FOLDER)) { try { h = await h.getDirectoryHandle(FOLDER); } catch (_) { throw new Error('Choose the folder "MD Approval" (OneDrive - IBA > IBA Projects - Documents > MD Approval).'); } }
+  const old = await idb('readonly', (s) => s.get('dir')); // p778: the first tests used DC Files\MD Approval, same name: refuse that one
+  if (old && await h.isSameEntry(old)) throw new Error('This is the old folder in DC Files. Press Proceed again and choose IBA Projects - Documents > MD Approval (SharePoint).');
   dir = h; await idb('readwrite', (s) => s.put(h, 'sp-approval')); return h;
 }
 async function saveFile(h, name, bytes) {
   let there = true; try { await h.getFileHandle(name); } catch (e) { if (e.name !== 'NotFoundError') throw e; there = false; }
-  if (there) throw new Error('a file with this name is already in Approval');
+  if (there) throw new Error('a file with this name is already in MD Approval');
   const f = await h.getFileHandle(name, { create: true }), w = await f.createWritable();
   try { await w.write(bytes); await w.close(); } catch (e) { try { await w.abort(); } catch (_) {} try { await h.removeEntry(name); } catch (_) {} throw e; }
 }
@@ -262,10 +264,10 @@ async function proceed(picked, say) {
 function mailto(files) { // opens the PC's own mail program; the links go in while the address stays short enough for Windows
   const to = String(me().Email || '').trim(), subject = `TEST - MD Approval - ${files.length} PDF${files.length === 1 ? '' : 's'} to sign`;
   const make = (links) => 'mailto:' + encodeURIComponent(to).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(
-    ['For your approval:', '', ...files.flatMap((f) => [`${f.title} - QAR ${money(f.total)}`, ...(links ? [mdUrl(f.name)] : []), '']), 'All files (Approval folder):', mdUrl(''), ''].join('\r\n'));
+    ['For your approval:', '', ...files.flatMap((f) => [`${f.title} - QAR ${money(f.total)}`, ...(links ? [mdUrl(f.name)] : []), '']), 'All files (MD Approval folder):', mdUrl(''), ''].join('\r\n'));
   const full = make(true); if (full.length <= 1900) return full;
   const short = make(false); if (short.length <= 1900) return short;
-  return 'mailto:' + encodeURIComponent(to).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent('For your approval:\r\n\r\nApproval folder:\r\n' + mdUrl('') + '\r\n');
+  return 'mailto:' + encodeURIComponent(to).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent('For your approval:\r\n\r\nMD Approval folder:\r\n' + mdUrl('') + '\r\n');
 }
 
 // ---------------------------------------------------------------- the tab in Rafi's CEO list
@@ -323,7 +325,7 @@ function render(host, groups) {
   };
   const showOut = () => {
     if (!last) { box.replaceChildren(); return; }
-    box.innerHTML = (last.files.length ? `<b>${last.files.length} test PDF${last.files.length === 1 ? '' : 's'} saved in SharePoint, IBA Projects &gt; Approval.</b> No invoice was changed.<br>${last.files.map((f) => `<a href="${esc(mdUrl(f.name))}" target="_blank" rel="noopener">${esc(f.title)}</a> · QAR ${money(f.total)}`).join('<br>')}<br><small>Next: press <b>Email the links to me</b> above. The links work after OneDrive has uploaded the files. The email opens in your mail program, press Send there.</small>` : '') +
+    box.innerHTML = (last.files.length ? `<b>${last.files.length} test PDF${last.files.length === 1 ? '' : 's'} saved in SharePoint, IBA Projects &gt; MD Approval.</b> No invoice was changed.<br>${last.files.map((f) => `<a href="${esc(mdUrl(f.name))}" target="_blank" rel="noopener">${esc(f.title)}</a> · QAR ${money(f.total)}`).join('<br>')}<br><small>Next: press <b>Email the links to me</b> above. The links work after OneDrive has uploaded the files. The email opens in your mail program, press Send there.</small>` : '') +
       (last.problems.length ? `<p><b>Not made (${last.problems.length}):</b><br>${last.problems.map(esc).join('<br>')}</p>` : '');
   };
   host.addEventListener('change', (e) => {
@@ -336,7 +338,7 @@ function render(host, groups) {
   $('[data-mda-mail]').addEventListener('click', () => { if (last?.files.length) location.href = mailto(last.files); });
   go.addEventListener('click', async () => {
     if (busy || !isSuper()) return; const p = pickedNow(); if (!p.length) return;
-    busy = true; last = null; paint(); toTop(); box.textContent = dir ? 'Starting...' : 'Choose the folder IBA Projects - Documents > Approval (only the first time).';
+    busy = true; last = null; paint(); toTop(); box.textContent = dir ? 'Starting...' : 'Choose the folder IBA Projects - Documents > MD Approval (only the first time).';
     try { last = await proceed(p, (t) => { box.textContent = t; }); showOut(); }
     catch (e) { box.textContent = e.name === 'AbortError' ? 'No folder was chosen, so nothing was made.' : 'Nothing more was made: ' + (e.message || e); }
     finally { busy = false; paint(); }
