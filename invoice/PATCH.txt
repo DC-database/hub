@@ -1,3 +1,8 @@
+18.0.0 patch 773 - 29-Dec-2026
+1. MD Approval links open the PDF in the OneDrive viewer (Edit, pen, Save changes) instead of the browser's own PDF page, where martin could tick but not sign.
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-md-approval.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 772 - 29-Dec-2026
 1. MD Approval always uses the amount to pay, never the invoice value (martin). An invoice with no amount to pay shows "No amount to pay" and cannot be ticked.
 IRIS note: Scan folders pipeline

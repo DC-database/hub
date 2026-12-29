@@ -9,7 +9,7 @@
 (function () {
 'use strict';
 if (window.ibaMdApproval) return;
-const VERSION = 'p772', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
+const VERSION = 'p773', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
 const MM = 72 / 25.4, MAX_LINES = 20;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -25,7 +25,8 @@ const me = () => G('currentApprover') || window.currentApprover || {};
 const plain = (s) => String(s ?? '').replace(/[\u2013\u2014]/g, '-').replace(/[\u2018\u2019]/g, "'").replace(/[^\x20-\x7E\u00A1-\u00FF]/g, ' ').replace(/\s+/g, ' ').trim(); // the PDF fonts know Latin letters only
 const fileText = (s) => plain(s).replace(/·/g, '-').replace(/[\\/:*?"<>|#%~&{}]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40).replace(/[. ]+$/, '');
 const invUrl = (file) => ROOT + 'INVOICE/' + encodeURIComponent(file);
-const mdUrl = (file) => ROOT + encodeURIComponent(FOLDER) + (file ? '/' + encodeURIComponent(file) : '');
+// p773: ?web=1 opens the OneDrive / SharePoint viewer, which has Edit + pen + Save changes; the plain link opens the browser's own PDF viewer (nowhere to sign and save back)
+const mdUrl = (file) => ROOT + encodeURIComponent(FOLDER) + (file ? '/' + encodeURIComponent(file) + '?web=1' : '');
 
 // ---------------------------------------------------------------- what is ticked, and what it becomes
 const ticked = new Set(); let busy = false, last = null;
