@@ -1,3 +1,8 @@
+18.0.0 patch 777 - 29-Dec-2026
+1. MD Approval (martin): the PDFs are now saved in SharePoint, IBA Projects > Documents > Approval, not in DC Files\MD Approval. The email links open from there. The browser asks for the folder once.
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-md-approval.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 776 - 29-Dec-2026
 1. MD Approval (martin): after Proceed the button is replaced by "Email the links to me". The invoices whose PDF was made are unticked and marked "PDF made"; one that failed stays ticked. Proceed comes back when something is ticked.
 IRIS note: Scan folders pipeline
