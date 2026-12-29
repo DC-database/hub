@@ -1,3 +1,8 @@
+18.0.0 patch 769 - 29-Dec-2026
+1. MD Approval pick list (martin): new tab "For MD - PDF" in Rafi's CEO list. Tick what may proceed (unticked stay), Proceed makes the PDFs: vendor summary (2+ invoices), site summary (2+ single-invoice vendors at a site) or the invoice copy with a sign box (only one left), each with Not OK (red X) and a comment per invoice. Saved in DC Files\MD Approval, links by email. TEST ONLY for now: Send to = Me; no invoice is changed and the PDFs in DC Files\INVOICE are only read. Sending to the MD is not open yet.
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-md-approval.js (new), js/iba-office.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 768 - 29-Dec-2026
 1. CEO Approval (phone) switch in Ana - Scan folders, beside COO Approval (ESN) (martin). OFF by default = nothing changes. On = after the COO's ESN page 1 is not printed: the ESN goes into the invoice PDF in DC Files\INVOICE (helper keeps the original 7 days) and the invoice goes to CEO Approval, for the delivery note route (Ana) and manual COO Approval (Rafi). Switching Off offers to print page 1 of those that have no paper yet. Step 1 of the MD Approval plan; the PDFs for the MD Approval folder come later.
 2. Ready to Print never puts the same ESN on a page twice when the PDF already has it.

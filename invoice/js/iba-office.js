@@ -1966,14 +1966,15 @@ function ceoListPrint(kind) {
   const d = f.contentDocument; d.open(); d.write(html); d.close();
   setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { log('Could not print: ' + esc(e.message || e)); } }, 250);
 }
-function openCeoList(tab = 'combine') {
+function openCeoList(tab = 'combine') { // p769: third tab 'md' = tick, Proceed, PDFs for MD Approval (js/iba-md-approval.js)
   if (!isSuperNow() || GUEST) { log('The CEO list is for Super Admins.'); return; }
   const G2 = ceoListGroups(), cnt = (k) => G2[k].reduce((s, x) => s + x.items.length, 0);
   showList('Rafi · CEO list', 'Every invoice in CEO Approval, by vendor. Combine = the vendor has 2 or more: keep them for the combined summary note. Single = only one: it can go to the CEO on its own now.', [], false);
   const panel = Q('.iba-off-popb');
-  panel.innerHTML = `<div class="iba-off-tabs"><button type="button" data-ceo-tab="combine" class="${tab === 'combine' ? 'on' : ''}">Combine · ${G2.combine.length} vendors · ${cnt('combine')} inv.</button><button type="button" data-ceo-tab="single" class="${tab === 'single' ? 'on' : ''}">Single · ${cnt('single')} inv.</button>${tab === 'combine' ? '<button type="button" class="iba-off-sm" data-ceo-collect>Review &amp; combine now</button>' : ''}<button type="button" class="iba-off-sm" data-ceo-print>Print this tab</button></div><div class="iba-off-rows">${ceoListTable(G2[tab], tab)}</div>`;
+  panel.innerHTML = `<div class="iba-off-tabs"><button type="button" data-ceo-tab="combine" class="${tab === 'combine' ? 'on' : ''}">Combine · ${G2.combine.length} vendors · ${cnt('combine')} inv.</button><button type="button" data-ceo-tab="single" class="${tab === 'single' ? 'on' : ''}">Single · ${cnt('single')} inv.</button><button type="button" data-ceo-tab="md" class="${tab === 'md' ? 'on' : ''}">For MD · PDF</button>${tab === 'combine' ? '<button type="button" class="iba-off-sm" data-ceo-collect>Review &amp; combine now</button>' : ''}${tab === 'md' ? '' : '<button type="button" class="iba-off-sm" data-ceo-print>Print this tab</button>'}</div>${tab === 'md' ? '<div data-ceo-md></div>' : `<div class="iba-off-rows">${ceoListTable(G2[tab], tab)}</div>`}`;
+  if (tab === 'md') { const host = panel.querySelector('[data-ceo-md]'); if (window.ibaMdApproval) window.ibaMdApproval.render(host, [...G2.combine, ...G2.single]); else host.textContent = 'This part did not load. Refresh the page.'; }
   panel.querySelectorAll('[data-ceo-tab]').forEach((b) => b.addEventListener('click', () => openCeoList(b.dataset.ceoTab)));
-  panel.querySelector('[data-ceo-print]').addEventListener('click', () => ceoListPrint(tab));
+  panel.querySelector('[data-ceo-print]')?.addEventListener('click', () => ceoListPrint(tab));
   panel.querySelector('[data-ceo-collect]')?.addEventListener('click', () => sumcOpen(true));
 }
 function openOfficeBatch(posText, summary) {
