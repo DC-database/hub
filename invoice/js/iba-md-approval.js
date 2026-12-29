@@ -9,15 +9,15 @@
 (function () {
 'use strict';
 if (window.ibaMdApproval) return;
-const VERSION = 'p771', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
+const VERSION = 'p772', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
 const MM = 72 / 25.4, MAX_LINES = 20;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
 const cents = (v) => Math.round((parseFloat(String(v ?? '').replace(/,/g, '')) || 0) * 100);
 const money = (c) => (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-// amount to pay, the same fields as the Summary Note; without one the invoice value (nothing typed yet)
+// p772 (martin): always the amount to pay, the same fields as the Summary Note, never the invoice value. None typed = cannot be ticked
 const toPay = (r) => { for (const k of ['amountPaid', 'amtPaid', 'paidAmount', 'amount_paid', 'paymentAmount', 'actualPaid']) { const c = cents(r?.[k]); if (c > 0) return c; } return 0; };
-const pay = (x) => toPay(x.r) || cents(x.r.invValue);
+const pay = (x) => toPay(x.r);
 const P = () => window.ibaOfficePrint;
 const G = (n) => { try { return (0, eval)('typeof ' + n + ' !== "undefined" ? ' + n + ' : undefined'); } catch (_) { return undefined; } };
 const isSuper = () => { try { const f = G('imIsCurrentUserSuperAdmin'); return typeof f === 'function' && !!f(); } catch (_) { return false; } };
@@ -267,11 +267,11 @@ function mailto(files) { // opens the PC's own mail program; the links go in whi
 // ---------------------------------------------------------------- the tab in Rafi's CEO list
 function render(host, groups) {
   const all = groups.flatMap((g) => g.items.map((x) => ({ vendor: g.vendor, site: String(x.site || ''), r: x.r })));
-  const live = new Set(all.map(idOf)); [...ticked].forEach((k) => { if (!live.has(k)) ticked.delete(k); });
+  const live = new Set(all.map(idOf)); [...ticked].forEach((k) => { if (!live.has(k)) ticked.delete(k); }); all.forEach((x) => { if (!pay(x)) ticked.delete(idOf(x)); });
   const shown = plan(all), sumOf = (l) => l.reduce((n, x) => n + pay(x), 0), many = (n) => `${n} invoice${n === 1 ? '' : 's'}`;
   // p770 (martin: best layout): one card per PDF that Proceed would make, the vendor or site said once, long lists folded after 5 lines
   const line = (x, kind) => { const main = kind === 'vendor' ? 'PO ' + x.r.po : x.vendor, sub = [kind === 'vendor' ? '' : 'PO ' + x.r.po, 'Inv ' + (x.r.invNumber || x.r.invEntryID || '-'), kind === 'site' ? '' : siteLabel(x.site)].filter(Boolean).join(' · ');
-    return `<label class="ln"><input type="checkbox" data-mda-id="${esc(idOf(x))}" aria-label="PO ${esc(x.r.po)}"><span><b>${esc(main)}</b><small>${esc(sub)}</small></span><i>${money(pay(x))}</i></label>`; };
+    return `<label class="ln"><input type="checkbox" data-mda-id="${esc(idOf(x))}" aria-label="PO ${esc(x.r.po)}"${pay(x) ? '' : ' data-none disabled'}><span><b>${esc(main)}</b><small>${esc(sub)}</small></span><i${pay(x) ? '' : ' class="none" title="Type the amount to pay on the invoice, then refresh the office"'}>${pay(x) ? money(pay(x)) : 'No amount to pay'}</i></label>`; };
   const lines = (items, kind) => items.slice(0, 5).map((x) => line(x, kind)).join('') + (items.length > 5 ? `<details><summary>Show ${items.length - 5} more</summary>${items.slice(5).map((x) => line(x, kind)).join('')}</details>` : '');
   const card = (g, i) => `<section class="cd"><label class="hd"><input type="checkbox" data-mda-g="${i}" aria-label="Tick all of ${esc(g.name)}"><span><b>${esc(g.name)}</b><small>${many(g.items.length)}${g.part ? ' · part ' + g.part : ''}</small></span><i>${money(sumOf(g.items))}</i></label>${lines(g.items, g.kind)}</section>`;
   const block = (kind, title, note) => { const l = shown.map((g, i) => [g, i]).filter(([g]) => g.kind === kind); if (!l.length) return '';
@@ -289,7 +289,7 @@ function render(host, groups) {
     .iba-mda .cd{background:#131B27;border:1px solid #2B3A4E;border-radius:12px;overflow:hidden}
     .iba-mda .cd label{display:flex;gap:11px;align-items:center;padding:9px 14px;cursor:pointer}.iba-mda .cd label:hover{background:#1B2737}
     .iba-mda .cd label>span{flex:1;min-width:0}.iba-mda .cd b,.iba-mda .cd small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.iba-mda .cd small{color:#9FB0C2;font-size:12.5px;margin-top:1px}
-    .iba-mda .cd i{font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap}.iba-mda .hd{background:#1D2A3B;border-bottom:1px solid #2B3A4E}.iba-mda .hd b{font-size:15px}.iba-mda .hd i{font-weight:700}
+    .iba-mda .cd i{font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap}.iba-mda .cd i.none{color:#FF9A8B;font-size:12.5px}.iba-mda .hd{background:#1D2A3B;border-bottom:1px solid #2B3A4E}.iba-mda .hd b{font-size:15px}.iba-mda .hd i{font-weight:700}
     .iba-mda .ln b{font-weight:600}.iba-mda .ln+.ln,.iba-mda details .ln{border-top:1px solid #223042}.iba-mda .ln.t{background:#16322F}.iba-mda summary{padding:9px 14px;color:#7FD8CC;cursor:pointer;border-top:1px solid #223042}
     .iba-mda .out:not(:empty){margin:0 0 12px;padding:13px 15px;border:1px solid #2F6B62;border-radius:12px;background:#12241F;line-height:1.55}.iba-mda .out a{color:#E3C98A}.iba-mda .out p{margin:9px 0 0}.iba-mda .out small{color:#9FB0C2}.iba-mda .out button{margin-top:8px}
   </style><div class="iba-mda">
@@ -299,8 +299,8 @@ function render(host, groups) {
   const $ = (s) => host.querySelector(s), go = $('[data-mda-go]'), box = $('[data-mda-out]');
   const pickedNow = () => all.filter((x) => ticked.has(idOf(x)));
   const paint = () => {
-    host.querySelectorAll('[data-mda-id]').forEach((c) => { c.checked = ticked.has(c.dataset.mdaId); c.disabled = busy; c.parentNode.classList.toggle('t', c.checked); });
-    const state = (c, items) => { const n = items.filter((x) => ticked.has(idOf(x))).length; c.checked = !!n && n === items.length; c.indeterminate = !!n && n < items.length; c.disabled = busy; };
+    host.querySelectorAll('[data-mda-id]').forEach((c) => { c.checked = ticked.has(c.dataset.mdaId); c.disabled = busy || c.hasAttribute('data-none'); c.parentNode.classList.toggle('t', c.checked); });
+    const state = (c, list) => { const items = list.filter(pay); const n = items.filter((x) => ticked.has(idOf(x))).length; c.checked = !!n && n === items.length; c.indeterminate = !!n && n < items.length; c.disabled = busy || !items.length; };
     host.querySelectorAll('[data-mda-g]').forEach((c) => state(c, shown[+c.dataset.mdaG].items)); state($('[data-mda-all]'), all);
     const p = pickedNow(), g = plan(p), n = (k) => g.filter((x) => x.kind === k).length;
     go.disabled = busy || !p.length; go.textContent = busy ? 'Working...' : p.length ? 'Proceed' : 'Proceed';
@@ -314,7 +314,7 @@ function render(host, groups) {
     box.querySelector('[data-mda-mail]')?.addEventListener('click', () => { location.href = mailto(last.files); });
   };
   host.addEventListener('change', (e) => {
-    const c = e.target, set = (x) => ticked[c.checked ? 'add' : 'delete'](idOf(x));
+    const c = e.target, set = (x) => { if (pay(x)) ticked[c.checked ? 'add' : 'delete'](idOf(x)); };
     if (c.dataset.mdaId) ticked[c.checked ? 'add' : 'delete'](c.dataset.mdaId); else if (c.dataset.mdaG) shown[+c.dataset.mdaG].items.forEach(set); else if (c.hasAttribute('data-mda-all')) all.forEach(set); else return;
     paint();
   });

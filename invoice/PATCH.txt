@@ -1,3 +1,8 @@
+18.0.0 patch 772 - 29-Dec-2026
+1. MD Approval always uses the amount to pay, never the invoice value (martin). An invoice with no amount to pay shows "No amount to pay" and cannot be ticked.
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-md-approval.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 771 - 29-Dec-2026
 1. MD Approval pages show Previous + This = Total per PO (martin), the same rule as the Per PO box on the Summary Note: vendor summary, site summary and the single invoice (above its sign box). Read fresh, only the ticked POs. If a PO's earlier invoices can't be read, its PDF is not made and the list says so.
 2. MD Approval amounts = amount to pay, like the Summary Note (invoice value when no amount to pay is typed).
