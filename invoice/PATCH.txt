@@ -1,3 +1,9 @@
+18.0.0 patch 770 - 29-Dec-2026
+1. MD Approval pick list, new look (martin): one card per PDF that Proceed makes, the vendor or site said once, long lists folded, ticked total and Proceed always on top.
+2. MD Approval summary page made for the iPhone: bigger text, bigger Not OK boxes, full-width sign box, one total at the top.
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-md-approval.js, js/iba-office.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 769 - 29-Dec-2026
 1. MD Approval pick list (martin): new tab "For MD - PDF" in Rafi's CEO list. Tick what may proceed (unticked stay), Proceed makes the PDFs: vendor summary (2+ invoices), site summary (2+ single-invoice vendors at a site) or the invoice copy with a sign box (only one left), each with Not OK (red X) and a comment per invoice. Saved in DC Files\MD Approval, links by email. TEST ONLY for now: Send to = Me; no invoice is changed and the PDFs in DC Files\INVOICE are only read. Sending to the MD is not open yet.
 IRIS note: Scan folders pipeline

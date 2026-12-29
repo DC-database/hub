@@ -9,7 +9,7 @@
 (function () {
 'use strict';
 if (window.ibaMdApproval) return;
-const VERSION = 'p769', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
+const VERSION = 'p770', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
 const MM = 72 / 25.4, MAX_LINES = 20;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -72,59 +72,54 @@ async function logoOf(pdf) { // the same logo as the Summary Note print; without
 async function summaryPdf(g, ref, date, test) {
   const pdf = await L.PDFDocument.create(), page = pdf.addPage([595.28, 841.89]), C = COL();
   const reg = await pdf.embedFont(L.StandardFonts.Helvetica), bold = await pdf.embedFont(L.StandardFonts.HelveticaBold), form = pdf.getForm();
-  const LX = 37, RX = 558, H = 841.89, total = g.items.reduce((s, x) => s + cents(x.r.invValue), 0);
+  const LX = 34, RX = 561, H = 841.89, total = g.items.reduce((s, x) => s + cents(x.r.invValue), 0), n = g.items.length;
   const t = (s, x, y, size, font, color, right) => { const v = plain(s); page.drawText(v, { x: right ? x - font.widthOfTextAtSize(v, size) : x, y, size, font, color: color || C.ink }); };
-  const png = qrPng(ref); if (png) page.drawImage(await pdf.embedPng(png), { x: RX - 50, y: H - 84, width: 50, height: 50 });
-  const logo = await logoOf(pdf); if (logo) { const s = Math.min(176 / logo.width, 50 / logo.height); page.drawImage(logo, { x: LX, y: H - 84 + (50 - logo.height * s) / 2, width: logo.width * s, height: logo.height * s }); } else { t('IBA', LX, H - 58, 24, bold, C.blue); t('Invoice approval', LX, H - 73, 9.5, reg, C.grey); }
-  t('MD APPROVAL REF', RX - 58, H - 48, 7, bold, C.grey, true); t(ref, RX - 58, H - 61, 10, bold, C.ink, true);
-  if (test) t('TEST - no invoice changes', RX - 58, H - 75, 9, bold, C.red, true);
-  t('MD Approval', LX, H - 114, 24, bold); t(g.kind === 'vendor' ? 'Vendor summary' : 'Site summary', LX + bold.widthOfTextAtSize('MD Approval ', 24), H - 114, 24, bold, C.blue);
-  t(`Sent ${date}${g.part ? ' - part ' + g.part : ''}`, LX, H - 131, 10, reg, C.grey);
-  // strip: name, number, total
-  const sy = H - 184; page.drawRectangle({ x: LX, y: sy, width: RX - LX, height: 42, borderColor: C.line, borderWidth: 1 });
-  page.drawRectangle({ x: 408, y: sy + .5, width: RX - 408.5, height: 41, color: C.pale });
-  t(g.kind === 'vendor' ? 'VENDOR' : 'SITE', LX + 10, sy + 28, 7.5, bold, C.grey); t(clip(bold, g.name, 13, 265), LX + 10, sy + 10, 13, bold);
-  t('INVOICES', 330, sy + 28, 7.5, bold, C.grey); t(String(g.items.length), 330, sy + 10, 13, bold);
-  t('TOTAL - QAR', RX - 10, sy + 28, 7.5, bold, C.grey, true);
-  // table: vendor name = link to the invoice PDF; comment under the line, or beside it when the list is long
-  const top = sy - 16, long = g.items.length > 8, room = top - 20 - 208, rowH = Math.min(long ? 30 : 48, room / g.items.length), box = Math.min(20, rowH - 4);
-  page.drawRectangle({ x: LX, y: top - 18, width: RX - LX, height: 18, color: C.blue });
-  const head = (s, x, r) => t(s, x, top - 12, 7.5, bold, C.white, r);
-  const cx = long ? { no: 60, amt: 372, cm: 380, cw: 134 } : { no: 60, amt: 500, cm: 128, cw: 372 };
-  head('S/N', LX + 4); head('VENDOR / INVOICE', cx.no); if (!long) head('P.O. NO.', 330); head('AMOUNT (QAR)', cx.amt, true); if (long) head('COMMENT', cx.cm); head('NOT OK', RX - 5, true);
+  const logo = await logoOf(pdf); if (logo) { const s = Math.min(200 / logo.width, 46 / logo.height); page.drawImage(logo, { x: LX, y: H - 78 + (46 - logo.height * s) / 2, width: logo.width * s, height: logo.height * s }); } else t('IBA', LX, H - 64, 28, bold, C.blue);
+  const png = qrPng(ref); if (png) page.drawImage(await pdf.embedPng(png), { x: RX - 46, y: H - 78, width: 46, height: 46 });
+  t(ref, RX - 54, H - 46, 9, bold, C.ink, true); t(`Sent ${date}${g.part ? ' - part ' + g.part : ''}`, RX - 54, H - 59, 9, reg, C.grey, true);
+  if (test) t('TEST - no invoice changes', RX - 54, H - 73, 9.5, bold, C.red, true);
+  // p770 (martin: best layout): made to be read on an iPhone, where the page is shown at about 2/3 size. Name and total first, big rows, big boxes.
+  page.drawLine({ start: { x: LX, y: H - 92 }, end: { x: RX, y: H - 92 }, thickness: 1.2, color: C.blue });
+  let ns = 22; while (ns > 15 && bold.widthOfTextAtSize(plain(g.name), ns) > 320) ns -= 1;
+  t(clip(bold, g.name, ns, 320), LX, H - 122, ns, bold); t(`${g.kind === 'vendor' ? 'Vendor summary' : 'Site summary'} - ${n} invoice${n === 1 ? '' : 's'} for your approval`, LX, H - 141, 12, reg, C.grey);
+  t('Total QAR', RX, H - 108, 11, reg, C.grey, true);
+  const sy = H - 146, top = H - 158, big = n <= 6, floor = 200, gap = big ? 8 : 0, headH = big ? 0 : 20, room = top - headH - floor - 6, rowH = Math.min(big ? 74 : 40, room / n), box = big ? 32 : Math.min(24, rowH - 4);
+  if (!big) {
+    page.drawRectangle({ x: LX, y: top - 20, width: RX - LX, height: 20, color: C.blue });
+    t('Vendor / invoice', LX + 26, top - 14, 9, bold, C.white); t('Amount', 366, top - 14, 9, bold, C.white, true); t('Comment', 376, top - 14, 9, bold, C.white); t('Not OK', RX - 4, top - 14, 9, bold, C.white, true);
+  }
   const amts = [], annots = [];
   g.items.forEach((x, i) => {
-    const y0 = top - 18 - rowH * (i + 1), base = long ? y0 + rowH / 2 + 1 : y0 + rowH - 14, amt = cents(x.r.invValue); amts.push(amt);
-    const f1 = long ? 9 : 10.5, name = clip(bold, x.vendor, f1, long ? 230 : 262), w = bold.widthOfTextAtSize(name, f1);
-    t(String(i + 1), LX + 8, base - 3, 9.5, reg);
-    t(name, cx.no, base, f1, bold, C.blue); page.drawLine({ start: { x: cx.no, y: base - 1.6 }, end: { x: cx.no + w, y: base - 1.6 }, thickness: .7, color: C.blue });
-    annots.push(pdf.context.register(pdf.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [cx.no - 2, base - 4, cx.no + w + 2, base + f1 + 1], Border: [0, 0, 0], A: { Type: 'Action', S: 'URI', URI: L.PDFString.of(invUrl(x.file)) } })));
-    const inv = 'Inv ' + (x.r.invNumber || x.r.invEntryID || '-');
-    t(clip(reg, long ? `PO ${x.r.po} - ${inv}${g.kind === 'vendor' && x.site ? ' - site ' + x.site : ''}` : inv + (g.kind === 'vendor' && x.site ? ' - site ' + siteLabel(x.site) : ''), 8, long ? 232 : 262), cx.no, base - 11, 8, reg, C.grey);
-    if (!long) t(x.r.po, 330, base - 3, 10, reg);
-    t(money(amt), cx.amt, base - 3, 10, bold, C.ink, true);
-    const cy = long ? y0 + 4 : y0 + 5, ch = long ? rowH - 8 : 15; if (!long) t('COMMENT LINE ' + (i + 1), cx.no, cy + 5, 6.5, bold, C.grey);
-    const cm = form.createTextField('comment' + i); cm.addToPage(page, { x: cx.cm, y: cy, width: cx.cw, height: ch, borderWidth: .8, borderColor: C.cbd, backgroundColor: C.cbg, font: reg }); cm.setFontSize(8);
-    const bx = RX - box - 8, by = long ? y0 + (rowH - box) / 2 : base - 9, nok = form.createCheckBox('nok' + i);
+    const y1 = top - headH - rowH * i, y0 = y1 - rowH + gap, amt = cents(x.r.invValue), inv = 'Inv ' + (x.r.invNumber || x.r.invEntryID || '-'); amts.push(amt);
+    const f1 = big ? 15 : Math.min(11, rowH * .42), f2 = big ? 11 : Math.min(9, rowH * .34), nx = LX + (big ? 34 : 26), nw = big ? 272 : 230, base = big ? y1 - 21 : y0 + rowH / 2 + 1.5, sub = big ? base - 15 : base - f2 - 1.5, ax = big ? 488 : 366;
+    if (big) page.drawRectangle({ x: LX, y: y0, width: RX - LX, height: rowH - gap, borderColor: C.line, borderWidth: 1 }); else page.drawLine({ start: { x: LX, y: y0 }, end: { x: RX, y: y0 }, thickness: .6, color: C.line });
+    t(String(i + 1), LX + (big ? 12 : 6), base, f1, big ? bold : reg, C.grey);
+    const name = clip(bold, x.vendor, f1, nw), w = bold.widthOfTextAtSize(name, f1); // vendor name = link to the invoice PDF
+    t(name, nx, base, f1, bold, C.blue); page.drawLine({ start: { x: nx, y: base - 2 }, end: { x: nx + w, y: base - 2 }, thickness: .8, color: C.blue });
+    annots.push(pdf.context.register(pdf.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [nx - 4, sub - 2, nx + Math.max(w, 120) + 4, base + f1 + 2], Border: [0, 0, 0], A: { Type: 'Action', S: 'URI', URI: L.PDFString.of(invUrl(x.file)) } })));
+    t(clip(reg, `PO ${x.r.po} - ${inv}${g.kind === 'vendor' && x.site ? ' - site ' + (big ? siteLabel(x.site) : x.site) : ''}`, f2, big ? 300 : nw), nx, sub, f2, reg, C.grey);
+    t(money(amt), ax, base, big ? 15 : f1, bold, C.ink, true);
+    const cm = form.createTextField('comment' + i);
+    cm.addToPage(page, { x: big ? nx + 58 : 376, y: big ? y0 + 5 : y0 + 3, width: big ? ax - nx - 58 : 144, height: big ? 19 : rowH - 6, borderWidth: .8, borderColor: C.cbd, backgroundColor: C.cbg, font: reg }); cm.setFontSize(big ? 11 : 9);
+    if (big) t('Comment', nx, y0 + 11, 10, reg, C.grey);
+    const bx = RX - box - (big ? 14 : 8), by = big ? y0 + 9 : y0 + (rowH - box) / 2, nok = form.createCheckBox('nok' + i); if (big) t('Not OK', bx + box / 2 + bold.widthOfTextAtSize('Not OK', 10) / 2, by + box + 5, 10, bold, C.red, true);
     nok.addToPage(page, { x: bx, y: by, width: box, height: box, borderColor: C.red, borderWidth: 1.2, backgroundColor: C.white }); redX(pdf, nok, box);
     // red line through the row (hidden until X), shown by viewers that run the PDF's own script (Adobe)
-    const st = form.createTextField('strike' + i); st.addToPage(page, { x: LX, y: base - 1, width: (long ? cx.amt : bx - 6) - LX, height: 1.8, borderWidth: 0, backgroundColor: C.red, font: reg }); st.enableReadOnly();
+    const st = form.createTextField('strike' + i); st.addToPage(page, { x: LX + 6, y: base + f1 * .3, width: ax - LX - 6, height: 1.8, borderWidth: 0, backgroundColor: C.red, font: reg }); st.enableReadOnly();
     st.acroField.getWidgets()[0].dict.set(L.PDFName.of('F'), L.PDFNumber.of(2));
     nok.acroField.getWidgets()[0].dict.set(L.PDFName.of('A'), js(pdf, `var s=this.getField('strike${i}');s.display=event.target.value!='Off'?display.visible:display.hidden;this.calculateNow();`));
-    page.drawLine({ start: { x: LX, y: y0 }, end: { x: RX, y: y0 }, thickness: .6, color: C.line });
   });
   const list = page.node.lookupMaybe(L.PDFName.of('Annots'), L.PDFArray); annots.forEach((a) => list.push(a));
-  const end = top - 18 - rowH * g.items.length; t('Total for approval - QAR', 408, end - 22, 10, reg, C.grey, true);
   const co = [];
-  [[430, sy + 5, 118, 19, 14, C.blue, C.pale], [418, end - 29, 140, 21, 15, C.ink, C.white]].forEach(([x, y, w, h, size, color, bg], n) => {
+  [[RX - 180, sy + 2, 180, 30, 24, C.ink, C.white]].forEach(([x, y, w, h, size, color, bg], n) => {
     const f = form.createTextField('total' + n); f.setText(money(total)); f.setAlignment(L.TextAlignment.Right);
     f.addToPage(page, { x, y, width: w, height: h, borderWidth: 0, backgroundColor: bg, textColor: color, font: bold }); f.setFontSize(size); f.updateAppearances(bold); f.enableReadOnly();
     f.acroField.dict.set(L.PDFName.of('AA'), pdf.context.obj({ C: js(pdf, `var a=[${amts.join(',')}],t=0;for(var i=0;i<a.length;i++)if(this.getField('nok'+i).value=='Off')t+=a[i];event.value=util.printf('%,0.2f',t/100);`) })); co.push(f.ref);
   });
   form.acroForm.dict.set(L.PDFName.of('CO'), pdf.context.obj(co));
-  page.drawRectangle({ x: LX, y: 46, width: 250, height: 125, borderColor: C.blue, borderWidth: 1.3, borderDashArray: [5, 3] });
-  t('MANAGING DIRECTOR - SIGN HERE TO APPROVE', LX + 9, 157, 8, bold, C.blue);
-  t(ref, RX, 24, 7, reg, C.grey, true);
+  page.drawRectangle({ x: LX, y: 40, width: RX - LX, height: 146, borderColor: C.blue, borderWidth: 1.6, borderDashArray: [6, 4] });
+  t('Managing Director - sign here to approve', LX + 12, 167, 12, bold, C.blue);
+  t(ref, RX, 24, 8, reg, C.grey, true);
   pdf.setTitle(ref); pdf.setSubject('IBA MD Approval'); pdf.setKeywords(['IBA-MDA:' + ref, ...(test ? ['IBA-MDA-TEST'] : [])]);
   return pdf.save({ updateFieldAppearances: false });
 }
@@ -238,21 +233,44 @@ function mailto(files) { // opens the PC's own mail program; the links go in whi
 function render(host, groups) {
   const all = groups.flatMap((g) => g.items.map((x) => ({ vendor: g.vendor, site: String(x.site || ''), r: x.r })));
   const live = new Set(all.map(idOf)); [...ticked].forEach((k) => { if (!live.has(k)) ticked.delete(k); });
-  const shown = plan(all), kinds = { vendor: 'Vendor summary', site: 'Site summary', single: 'Single invoice' };
-  host.innerHTML = `<style>.iba-mda-bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:0 0 8px}.iba-mda-bar label{white-space:nowrap}.iba-mda-out:not(:empty){margin:0 0 10px;padding:9px 11px;border:1px solid #3A4A5E;border-radius:8px}.iba-mda-out a{color:#E3C98A}.iba-mda-t td:first-child,.iba-mda-t th:first-child{width:26px;text-align:center}.iba-mda-t input{width:17px;height:17px}.iba-mda-t .g td{border-top:1px solid #3A4A5E;font-weight:700}</style>
-    <div class="iba-mda-bar"><b>Send to:</b><label><input type="radio" name="iba-mda-to" checked> Me (test)</label><label title="Opens when his signed PDF can be read back"><input type="radio" name="iba-mda-to" disabled> MD (not open yet)</label>
-    <button type="button" class="iba-off-sm is-go" data-mda-go></button><span data-mda-sum></span></div><div class="iba-mda-out" data-mda-out></div>
-    <div class="iba-off-rows"><table class="iba-ceo-t iba-mda-t"><thead><tr><th><input type="checkbox" data-mda-all aria-label="Tick all"></th><th>Vendor</th><th>PO</th><th>Invoice no.</th><th>Site</th><th class="n">Amount</th></tr></thead><tbody>${shown.map((g, i) => `<tr class="g"><td>${g.items.length > 1 ? `<input type="checkbox" data-mda-g="${i}" aria-label="Tick group">` : ''}</td><td colspan="4">${kinds[g.kind]} · ${esc(g.kind === 'single' ? siteLabel(g.items[0].site) : g.name)}${g.part ? ' · part ' + g.part : ''} · ${g.items.length} invoice${g.items.length === 1 ? '' : 's'}</td><td class="n">${money(g.items.reduce((s, x) => s + cents(x.r.invValue), 0))}</td></tr>` +
-      g.items.map((x) => `<tr><td><input type="checkbox" data-mda-id="${esc(idOf(x))}" aria-label="PO ${esc(x.r.po)}"></td><td>${esc(x.vendor)}</td><td>${esc(x.r.po)}</td><td>${esc(x.r.invNumber || x.r.invEntryID || '')}</td><td>${esc(x.site)}</td><td class="n">${money(cents(x.r.invValue))}</td></tr>`).join('')).join('') || '<tr><td colspan="6">No invoice is in CEO Approval.</td></tr>'}</tbody></table></div>`;
+  const shown = plan(all), sumOf = (l) => l.reduce((n, x) => n + cents(x.r.invValue), 0), many = (n) => `${n} invoice${n === 1 ? '' : 's'}`;
+  // p770 (martin: best layout): one card per PDF that Proceed would make, the vendor or site said once, long lists folded after 5 lines
+  const line = (x, kind) => { const main = kind === 'vendor' ? 'PO ' + x.r.po : x.vendor, sub = [kind === 'vendor' ? '' : 'PO ' + x.r.po, 'Inv ' + (x.r.invNumber || x.r.invEntryID || '-'), kind === 'site' ? '' : siteLabel(x.site)].filter(Boolean).join(' · ');
+    return `<label class="ln"><input type="checkbox" data-mda-id="${esc(idOf(x))}" aria-label="PO ${esc(x.r.po)}"><span><b>${esc(main)}</b><small>${esc(sub)}</small></span><i>${money(cents(x.r.invValue))}</i></label>`; };
+  const lines = (items, kind) => items.slice(0, 5).map((x) => line(x, kind)).join('') + (items.length > 5 ? `<details><summary>Show ${items.length - 5} more</summary>${items.slice(5).map((x) => line(x, kind)).join('')}</details>` : '');
+  const card = (g, i) => `<section class="cd"><label class="hd"><input type="checkbox" data-mda-g="${i}" aria-label="Tick all of ${esc(g.name)}"><span><b>${esc(g.name)}</b><small>${many(g.items.length)}${g.part ? ' · part ' + g.part : ''}</small></span><i>${money(sumOf(g.items))}</i></label>${lines(g.items, g.kind)}</section>`;
+  const block = (kind, title, note) => { const l = shown.map((g, i) => [g, i]).filter(([g]) => g.kind === kind); if (!l.length) return '';
+    return `<h4>${title} <small>${note}</small></h4><div class="${kind === 'single' ? 'gr' : 'co'}">${kind === 'single' ? l.map(([g]) => `<section class="cd">${line(g.items[0], 'single')}</section>`).join('') : l.map(([g, i]) => card(g, i)).join('')}</div>`; };
+  try { const bx = host.closest('.iba-off-box'); if (bx) { bx.style.width = 'min(1120px,96vw)'; } } catch (_) {}
+  host.innerHTML = `<style>
+    .iba-mda{font-size:14px;color:#EAF0F7}.iba-mda input[type=checkbox]{width:19px;height:19px;margin:0;flex:none;accent-color:#3FD1C1;cursor:pointer}
+    .iba-mda .bar{position:sticky;top:-14px;z-index:2;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 14px;margin:0 0 12px;background:#17202D;border:1px solid #33445A;border-radius:12px}
+    .iba-mda .to{display:flex;align-items:center;gap:8px;color:#9FB0C2}.iba-mda .seg{display:flex;border:1px solid #33445A;border-radius:9px;overflow:hidden}.iba-mda .seg span{padding:7px 12px;color:#EAF0F7}.iba-mda .seg .on{background:#24435A;font-weight:700}.iba-mda .seg .no{color:#8FA0B3}
+    .iba-mda .sum{flex:1;min-width:210px}.iba-mda .sum b{display:block;font-size:17px;font-variant-numeric:tabular-nums}.iba-mda .sum small{color:#9FB0C2;font-size:12.5px}
+    #iba-office .iba-mda [data-mda-go],.iba-mda [data-mda-go]{font-size:15px;font-weight:700;padding:10px 22px;border-radius:10px}
+    .iba-mda .all{display:flex;gap:9px;align-items:center;margin:0 0 4px 15px;color:#9FB0C2;cursor:pointer;width:max-content}
+    .iba-mda h4{margin:16px 2px 8px;font-size:15px;color:#E3C98A}.iba-mda h4 small{color:#9FB0C2;font-weight:400;font-size:12.5px;margin-left:6px}
+    .iba-mda .gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:10px;align-items:start}.iba-mda .co{columns:430px 2;column-gap:10px}.iba-mda .co .cd{break-inside:avoid;margin:0 0 10px}
+    .iba-mda .cd{background:#131B27;border:1px solid #2B3A4E;border-radius:12px;overflow:hidden}
+    .iba-mda .cd label{display:flex;gap:11px;align-items:center;padding:9px 14px;cursor:pointer}.iba-mda .cd label:hover{background:#1B2737}
+    .iba-mda .cd label>span{flex:1;min-width:0}.iba-mda .cd b,.iba-mda .cd small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.iba-mda .cd small{color:#9FB0C2;font-size:12.5px;margin-top:1px}
+    .iba-mda .cd i{font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap}.iba-mda .hd{background:#1D2A3B;border-bottom:1px solid #2B3A4E}.iba-mda .hd b{font-size:15px}.iba-mda .hd i{font-weight:700}
+    .iba-mda .ln b{font-weight:600}.iba-mda .ln+.ln,.iba-mda details .ln{border-top:1px solid #223042}.iba-mda .ln.t{background:#16322F}.iba-mda summary{padding:9px 14px;color:#7FD8CC;cursor:pointer;border-top:1px solid #223042}
+    .iba-mda .out:not(:empty){margin:0 0 12px;padding:13px 15px;border:1px solid #2F6B62;border-radius:12px;background:#12241F;line-height:1.55}.iba-mda .out a{color:#E3C98A}.iba-mda .out p{margin:9px 0 0}.iba-mda .out small{color:#9FB0C2}.iba-mda .out button{margin-top:8px}
+  </style><div class="iba-mda">
+    <div class="bar"><div class="to">Send to <div class="seg"><span class="on">Me (test)</span><span class="no" title="Opens when the signed PDF can be read back">MD · not open yet</span></div></div><div class="sum" data-mda-sum></div><button type="button" class="iba-off-sm is-go" data-mda-go></button></div>
+    <div class="out" data-mda-out></div>${all.length ? `<label class="all"><input type="checkbox" data-mda-all aria-label="Tick all"> Tick all ${many(all.length)}</label>` : '<p>No invoice is in CEO Approval.</p><input type="checkbox" data-mda-all hidden>'}
+    ${block('vendor', 'Vendor summary', 'one page for each vendor with 2 or more')}${block('site', 'Site summary', 'other vendors at the same site, on one page')}${block('single', 'Single invoice', 'only one at the site: the invoice itself, with a sign box')}</div>`;
   const $ = (s) => host.querySelector(s), go = $('[data-mda-go]'), box = $('[data-mda-out]');
   const pickedNow = () => all.filter((x) => ticked.has(idOf(x)));
   const paint = () => {
-    host.querySelectorAll('[data-mda-id]').forEach((c) => { c.checked = ticked.has(c.dataset.mdaId); c.disabled = busy; });
+    host.querySelectorAll('[data-mda-id]').forEach((c) => { c.checked = ticked.has(c.dataset.mdaId); c.disabled = busy; c.parentNode.classList.toggle('t', c.checked); });
     const state = (c, items) => { const n = items.filter((x) => ticked.has(idOf(x))).length; c.checked = !!n && n === items.length; c.indeterminate = !!n && n < items.length; c.disabled = busy; };
     host.querySelectorAll('[data-mda-g]').forEach((c) => state(c, shown[+c.dataset.mdaG].items)); state($('[data-mda-all]'), all);
     const p = pickedNow(), g = plan(p), n = (k) => g.filter((x) => x.kind === k).length;
-    go.disabled = busy || !p.length; go.textContent = busy ? 'Working...' : p.length ? `Proceed with ${p.length}` : 'Proceed';
-    $('[data-mda-sum]').textContent = p.length ? `QAR ${money(p.reduce((s, x) => s + cents(x.r.invValue), 0))} · makes ${g.length} PDF${g.length === 1 ? '' : 's'}: ${[[n('vendor'), 'vendor summary'], [n('site'), 'site summary'], [n('single'), 'single invoice']].filter((x) => x[0]).map((x) => x.join(' ')).join(', ')}` : 'Tick what may proceed. Unticked invoices stay in this list.';
+    go.disabled = busy || !p.length; go.textContent = busy ? 'Working...' : p.length ? 'Proceed' : 'Proceed';
+    const parts = [[n('vendor'), 'vendor summary', 'vendor summaries'], [n('site'), 'site summary', 'site summaries'], [n('single'), 'single invoice', 'single invoices']].filter((x) => x[0]).map((x) => x[0] + ' ' + x[x[0] === 1 ? 1 : 2]).join(', ');
+    $('[data-mda-sum]').innerHTML = p.length ? `<b>${p.length} ticked · QAR ${money(sumOf(p))}</b><small>Makes ${g.length} PDF${g.length === 1 ? '' : 's'}: ${parts}</small>` : '<b>Tick what may proceed</b><small>Unticked invoices stay in this list.</small>';
   };
   const showOut = () => {
     if (!last) { box.replaceChildren(); return; }
@@ -265,9 +283,10 @@ function render(host, groups) {
     if (c.dataset.mdaId) ticked[c.checked ? 'add' : 'delete'](c.dataset.mdaId); else if (c.dataset.mdaG) shown[+c.dataset.mdaG].items.forEach(set); else if (c.hasAttribute('data-mda-all')) all.forEach(set); else return;
     paint();
   });
+  const toTop = () => { try { const bx = host.closest('.iba-off-box'); if (bx) bx.scrollTop = 0; } catch (_) {} };
   go.addEventListener('click', async () => {
     if (busy || !isSuper()) return; const p = pickedNow(); if (!p.length) return;
-    busy = true; last = null; paint(); box.textContent = dir ? 'Starting...' : 'Choose the folder DC Files > MD Approval (only the first time).';
+    busy = true; last = null; paint(); toTop(); box.textContent = dir ? 'Starting...' : 'Choose the folder DC Files > MD Approval (only the first time).';
     try { last = await proceed(p, (t) => { box.textContent = t; }); showOut(); }
     catch (e) { box.textContent = e.name === 'AbortError' ? 'No folder was chosen, so nothing was made.' : 'Nothing more was made: ' + (e.message || e); }
     finally { busy = false; paint(); }
