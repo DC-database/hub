@@ -9,7 +9,7 @@
 (function () {
 'use strict';
 if (window.ibaMdApproval) return;
-const VERSION = 'p773', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
+const VERSION = 'p774', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
 const MM = 72 / 25.4, MAX_LINES = 20;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -29,13 +29,13 @@ const invUrl = (file) => ROOT + 'INVOICE/' + encodeURIComponent(file);
 const mdUrl = (file) => ROOT + encodeURIComponent(FOLDER) + (file ? '/' + encodeURIComponent(file) + '?web=1' : '');
 
 // ---------------------------------------------------------------- what is ticked, and what it becomes
-const ticked = new Set(); let busy = false, last = null;
+const ticked = new Set(); let busy = false, last = null, pane = 'vendor';
 const idOf = (x) => x.r.po + '/' + x.r.key;
 const noVendor = (v) => !v || norm(v) === 'vendor not found';
 function siteName(code) {
   const list = G('allSitesCSVData'); if (!Array.isArray(list)) return '';
-  const hit = list.find((s) => String(s.Warehouse ?? '').trim() === String(code).trim());
-  return hit ? plain(hit.Description) : '';
+  const hit = list.find((s) => String(s.site ?? s.Warehouse ?? '').trim() === String(code).trim());
+  return hit ? plain(hit.description ?? hit.Description) : '';
 }
 const siteLabel = (code) => { const n = siteName(code); return code ? code + (n ? ' · ' + n : '') : 'No site'; };
 function plan(items) { // items: { vendor, site, r }
@@ -270,43 +270,53 @@ function render(host, groups) {
   const all = groups.flatMap((g) => g.items.map((x) => ({ vendor: g.vendor, site: String(x.site || ''), r: x.r })));
   const live = new Set(all.map(idOf)); [...ticked].forEach((k) => { if (!live.has(k)) ticked.delete(k); }); all.forEach((x) => { if (!pay(x)) ticked.delete(idOf(x)); });
   const shown = plan(all), sumOf = (l) => l.reduce((n, x) => n + pay(x), 0), many = (n) => `${n} invoice${n === 1 ? '' : 's'}`;
-  // p770 (martin: best layout): one card per PDF that Proceed would make, the vendor or site said once, long lists folded after 5 lines
-  const line = (x, kind) => { const main = kind === 'vendor' ? 'PO ' + x.r.po : x.vendor, sub = [kind === 'vendor' ? '' : 'PO ' + x.r.po, 'Inv ' + (x.r.invNumber || x.r.invEntryID || '-'), kind === 'site' ? '' : siteLabel(x.site)].filter(Boolean).join(' · ');
-    return `<label class="ln"><input type="checkbox" data-mda-id="${esc(idOf(x))}" aria-label="PO ${esc(x.r.po)}"${pay(x) ? '' : ' data-none disabled'}><span><b>${esc(main)}</b><small>${esc(sub)}</small></span><i${pay(x) ? '' : ' class="none" title="Type the amount to pay on the invoice, then refresh the office"'}>${pay(x) ? money(pay(x)) : 'No amount to pay'}</i></label>`; };
-  const lines = (items, kind) => items.slice(0, 5).map((x) => line(x, kind)).join('') + (items.length > 5 ? `<details><summary>Show ${items.length - 5} more</summary>${items.slice(5).map((x) => line(x, kind)).join('')}</details>` : '');
-  const card = (g, i) => `<section class="cd"><label class="hd"><input type="checkbox" data-mda-g="${i}" aria-label="Tick all of ${esc(g.name)}"><span><b>${esc(g.name)}</b><small>${many(g.items.length)}${g.part ? ' · part ' + g.part : ''}</small></span><i>${money(sumOf(g.items))}</i></label>${lines(g.items, g.kind)}</section>`;
-  const block = (kind, title, note) => { const l = shown.map((g, i) => [g, i]).filter(([g]) => g.kind === kind); if (!l.length) return '';
-    return `<h4>${title} <small>${note}</small></h4><div class="${kind === 'single' ? 'gr' : 'co'}">${kind === 'single' ? l.map(([g]) => `<section class="cd">${line(g.items[0], 'single')}</section>`).join('') : l.map(([g, i]) => card(g, i)).join('')}</div>`; };
+  // p774 (martin): a tab each for vendor summary, site summary (single vendors at one site) and single invoice; one full-width list, one row per invoice.
+  // Ticks in all three tabs count together. A group head = one PDF that Proceed would make.
+  const TABS = [['vendor', 'Vendor summary', 'Vendors with 2 or more invoices: one page for each vendor.'], ['site', 'Site summary · several vendors', 'Single vendors at the same site: one page for each site.'], ['single', 'Single invoice', 'Only one at the site: the invoice itself, with a sign box.']];
+  const of = Object.fromEntries(TABS.map(([k]) => [k, shown.flatMap((g) => g.kind === k ? g.items : [])]));
+  if (!of[pane].length) pane = (TABS.find(([k]) => of[k].length) || TABS[0])[0];
+  const row = (x, kind) => { const po = 'PO ' + x.r.po, inv = 'Inv ' + (x.r.invNumber || x.r.invEntryID || '-'), c = kind === 'vendor' ? [po, inv, siteLabel(x.site)] : kind === 'site' ? [x.vendor, po, inv] : [x.vendor, po + ' · ' + inv, siteLabel(x.site)];
+    return `<label class="ln"><input type="checkbox" data-mda-id="${esc(idOf(x))}" aria-label="PO ${esc(x.r.po)}"${pay(x) ? '' : ' data-none disabled'}>${c.map((v, i) => `<span class="${i ? '' : 'm'}" title="${esc(v)}">${esc(v)}</span>`).join('')}<i${pay(x) ? '' : ' class="none" title="Type the amount to pay on the invoice, then refresh the office"'}>${pay(x) ? money(pay(x)) : 'No amount to pay'}</i></label>`; };
+  const paneHtml = (k, note) => { const l = shown.map((g, i) => [g, i]).filter(([g]) => g.kind === k);
+    if (!l.length) return '<p>Nothing here now.</p>';
+    return `<label class="all"><input type="checkbox" data-mda-all="${k}" aria-label="Tick all in this tab"><span>Tick all ${of[k].length} in this tab</span><em>${note}</em></label>` + (k === 'single' ? `<section class="cd ${k}">${l.map(([g]) => row(g.items[0], k)).join('')}</section>`
+      : l.map(([g, i]) => `<section class="cd ${k}"><label class="hd"><input type="checkbox" data-mda-g="${i}" aria-label="Tick all of ${esc(g.name)}"><span><b>${esc(g.name)}</b><small>${many(g.items.length)}${g.part ? ' · part ' + g.part : ''}</small></span><i>${money(sumOf(g.items))}</i></label>${g.items.map((x) => row(x, k)).join('')}</section>`).join('')); };
   try { const bx = host.closest('.iba-off-box'); if (bx) { bx.style.width = 'min(1120px,96vw)'; } } catch (_) {}
   host.innerHTML = `<style>
-    .iba-mda{font-size:14px;color:#EAF0F7}.iba-mda input[type=checkbox]{width:19px;height:19px;margin:0;flex:none;accent-color:#3FD1C1;cursor:pointer}
+    .iba-mda{font-size:14px;color:#EAF0F7;min-height:62vh}.iba-mda input[type=checkbox]{width:19px;height:19px;margin:0;flex:none;accent-color:#3FD1C1;cursor:pointer}
     .iba-mda .bar{position:sticky;top:-14px;z-index:2;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 14px;margin:0 0 12px;background:#17202D;border:1px solid #33445A;border-radius:12px}
     .iba-mda .to{display:flex;align-items:center;gap:8px;color:#9FB0C2}.iba-mda .seg{display:flex;border:1px solid #33445A;border-radius:9px;overflow:hidden}.iba-mda .seg span{padding:7px 12px;color:#EAF0F7}.iba-mda .seg .on{background:#24435A;font-weight:700}.iba-mda .seg .no{color:#8FA0B3}
     .iba-mda .sum{flex:1;min-width:210px}.iba-mda .sum b{display:block;font-size:17px;font-variant-numeric:tabular-nums}.iba-mda .sum small{color:#9FB0C2;font-size:12.5px}
     #iba-office .iba-mda [data-mda-go],.iba-mda [data-mda-go]{font-size:15px;font-weight:700;padding:10px 22px;border-radius:10px}
-    .iba-mda .all{display:flex;gap:9px;align-items:center;margin:0 0 4px 15px;color:#9FB0C2;cursor:pointer;width:max-content}
-    .iba-mda h4{margin:16px 2px 8px;font-size:15px;color:#E3C98A}.iba-mda h4 small{color:#9FB0C2;font-weight:400;font-size:12.5px;margin-left:6px}
-    .iba-mda .gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:10px;align-items:start}.iba-mda .co{columns:430px 2;column-gap:10px}.iba-mda .co .cd{break-inside:avoid;margin:0 0 10px}
-    .iba-mda .cd{background:#131B27;border:1px solid #2B3A4E;border-radius:12px;overflow:hidden}
-    .iba-mda .cd label{display:flex;gap:11px;align-items:center;padding:9px 14px;cursor:pointer}.iba-mda .cd label:hover{background:#1B2737}
-    .iba-mda .cd label>span{flex:1;min-width:0}.iba-mda .cd b,.iba-mda .cd small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.iba-mda .cd small{color:#9FB0C2;font-size:12.5px;margin-top:1px}
-    .iba-mda .cd i{font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap}.iba-mda .cd i.none{color:#FF9A8B;font-size:12.5px}.iba-mda .hd{background:#1D2A3B;border-bottom:1px solid #2B3A4E}.iba-mda .hd b{font-size:15px}.iba-mda .hd i{font-weight:700}
-    .iba-mda .ln b{font-weight:600}.iba-mda .ln+.ln,.iba-mda details .ln{border-top:1px solid #223042}.iba-mda .ln.t{background:#16322F}.iba-mda summary{padding:9px 14px;color:#7FD8CC;cursor:pointer;border-top:1px solid #223042}
+    .iba-mda .tabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 10px;border-bottom:1px solid #33445A}
+    #iba-office .iba-mda .tabs button,.iba-mda .tabs button{background:none;border:0;border-bottom:3px solid transparent;border-radius:8px 8px 0 0;padding:10px 16px;font-size:14px;font-weight:600;color:#B4C3D2;cursor:pointer}
+    #iba-office .iba-mda .tabs button.on,.iba-mda .tabs button.on{color:#FFF;background:#1D2A3B;border-bottom-color:#E3C98A}
+    .iba-mda .tabs em{font-style:normal;margin-left:7px;padding:1px 8px;border-radius:99px;background:#2B3A4E;color:#EAF0F7;font-size:12px;font-variant-numeric:tabular-nums}.iba-mda .tabs em.k{background:#3FD1C1;color:#06231F}
+    html body .iba-mda.iba-mda label{margin:0!important}.iba-mda [hidden]{display:none!important}
+    .iba-mda .all{display:flex;gap:12px;align-items:center;padding:4px 14px 10px;cursor:pointer}.iba-mda .all em{font-style:normal;font-size:12.5px;margin-left:auto}
+    .iba-mda .cd{background:#131B27;border:1px solid #2B3A4E;border-radius:12px;overflow:hidden;margin:0 0 12px}
+    .iba-mda .hd{display:flex;gap:12px;align-items:center;padding:10px 14px;cursor:pointer;background:#1D2A3B}.iba-mda .hd>span{flex:1;min-width:0}.iba-mda .hd b{font-size:15px}.iba-mda .hd small{margin-left:10px;font-size:12.5px}.iba-mda .hd i{font-weight:700;font-size:15px}
+    .iba-mda .ln{display:grid;grid-template-columns:19px minmax(0,1.5fr) minmax(0,1.3fr) minmax(0,1.5fr) 130px;gap:12px;align-items:center;padding:9px 14px;cursor:pointer;border-top:1px solid #223042}.iba-mda .cd.vendor .ln{grid-template-columns:19px 110px minmax(0,1fr) minmax(0,1.5fr) 130px}.iba-mda .single .ln:first-child{border-top:0}
+    .iba-mda .ln>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.iba-mda .ln .m{font-weight:600}.iba-mda .cd i{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .iba-mda .ln:hover{background:#1B2737}.iba-mda .ln.t{background:#16322F}
+    html body .iba-mda.iba-mda.iba-mda .cd :is(label,.m,b,i){color:#EAF0F7!important;-webkit-text-fill-color:currentColor!important;opacity:1!important}html body .iba-mda.iba-mda.iba-mda :is(.ln>span:not(.m),.hd small,.all,.all span,.all em){color:#B4C3D2!important;-webkit-text-fill-color:currentColor!important;opacity:1!important}html body .iba-mda.iba-mda.iba-mda .cd i.none{color:#FF9A8B!important;font-size:12.5px}
+    @media(max-width:760px){.iba-mda .ln,.iba-mda .cd.vendor .ln{grid-template-columns:19px minmax(0,1fr) auto}.iba-mda .ln>span:not(.m){grid-column:2}.iba-mda .ln i{grid-column:3;grid-row:1}.iba-mda .all em{display:none}}
     .iba-mda .out:not(:empty){margin:0 0 12px;padding:13px 15px;border:1px solid #2F6B62;border-radius:12px;background:#12241F;line-height:1.55}.iba-mda .out a{color:#E3C98A}.iba-mda .out p{margin:9px 0 0}.iba-mda .out small{color:#9FB0C2}.iba-mda .out button{margin-top:8px}
   </style><div class="iba-mda">
     <div class="bar"><div class="to">Send to <div class="seg"><span class="on">Me (test)</span><span class="no" title="Opens when the signed PDF can be read back">MD · not open yet</span></div></div><div class="sum" data-mda-sum></div><button type="button" class="iba-off-sm is-go" data-mda-go></button></div>
-    <div class="out" data-mda-out></div>${all.length ? `<label class="all"><input type="checkbox" data-mda-all aria-label="Tick all"> Tick all ${many(all.length)}</label>` : '<p>No invoice is in CEO Approval.</p><input type="checkbox" data-mda-all hidden>'}
-    ${block('vendor', 'Vendor summary', 'one page for each vendor with 2 or more')}${block('site', 'Site summary', 'other vendors at the same site, on one page')}${block('single', 'Single invoice', 'only one at the site: the invoice itself, with a sign box')}</div>`;
+    <div class="out" data-mda-out></div>${all.length ? `<div class="tabs" role="tablist">${TABS.map(([k, t]) => `<button type="button" role="tab" data-mda-tab="${k}">${t}<em></em></button>`).join('')}</div>${TABS.map(([k, , note]) => `<div data-mda-pane="${k}" role="tabpanel">${paneHtml(k, note)}</div>`).join('')}` : '<p>No invoice is in CEO Approval.</p>'}</div>`;
   const $ = (s) => host.querySelector(s), go = $('[data-mda-go]'), box = $('[data-mda-out]');
   const pickedNow = () => all.filter((x) => ticked.has(idOf(x)));
   const paint = () => {
     host.querySelectorAll('[data-mda-id]').forEach((c) => { c.checked = ticked.has(c.dataset.mdaId); c.disabled = busy || c.hasAttribute('data-none'); c.parentNode.classList.toggle('t', c.checked); });
     const state = (c, list) => { const items = list.filter(pay); const n = items.filter((x) => ticked.has(idOf(x))).length; c.checked = !!n && n === items.length; c.indeterminate = !!n && n < items.length; c.disabled = busy || !items.length; };
-    host.querySelectorAll('[data-mda-g]').forEach((c) => state(c, shown[+c.dataset.mdaG].items)); state($('[data-mda-all]'), all);
+    host.querySelectorAll('[data-mda-g]').forEach((c) => state(c, shown[+c.dataset.mdaG].items)); host.querySelectorAll('[data-mda-all]').forEach((c) => state(c, of[c.dataset.mdaAll]));
+    host.querySelectorAll('[data-mda-tab]').forEach((b) => { const k = b.dataset.mdaTab, t = of[k].filter((x) => ticked.has(idOf(x))).length, e = b.querySelector('em'); b.classList.toggle('on', k === pane); b.setAttribute('aria-selected', k === pane); e.textContent = t ? `${t} of ${of[k].length}` : of[k].length; e.classList.toggle('k', !!t); });
+    host.querySelectorAll('[data-mda-pane]').forEach((d) => { d.hidden = d.dataset.mdaPane !== pane; });
     const p = pickedNow(), g = plan(p), n = (k) => g.filter((x) => x.kind === k).length;
-    go.disabled = busy || !p.length; go.textContent = busy ? 'Working...' : p.length ? 'Proceed' : 'Proceed';
+    go.disabled = busy || !p.length; go.textContent = busy ? 'Working...' : 'Proceed';
     const parts = [[n('vendor'), 'vendor summary', 'vendor summaries'], [n('site'), 'site summary', 'site summaries'], [n('single'), 'single invoice', 'single invoices']].filter((x) => x[0]).map((x) => x[0] + ' ' + x[x[0] === 1 ? 1 : 2]).join(', ');
-    $('[data-mda-sum]').innerHTML = p.length ? `<b>${p.length} ticked · QAR ${money(sumOf(p))}</b><small>Makes ${g.length} PDF${g.length === 1 ? '' : 's'}: ${parts}</small>` : '<b>Tick what may proceed</b><small>Unticked invoices stay in this list.</small>';
+    $('[data-mda-sum]').innerHTML = p.length ? `<b>${p.length} ticked · QAR ${money(sumOf(p))}</b><small>Makes ${g.length} PDF${g.length === 1 ? '' : 's'}: ${parts}</small>` : '<b>Tick what may proceed</b><small>Ticks in all three tabs go together. Unticked invoices stay in the list.</small>';
   };
   const showOut = () => {
     if (!last) { box.replaceChildren(); return; }
@@ -316,9 +326,10 @@ function render(host, groups) {
   };
   host.addEventListener('change', (e) => {
     const c = e.target, set = (x) => { if (pay(x)) ticked[c.checked ? 'add' : 'delete'](idOf(x)); };
-    if (c.dataset.mdaId) ticked[c.checked ? 'add' : 'delete'](c.dataset.mdaId); else if (c.dataset.mdaG) shown[+c.dataset.mdaG].items.forEach(set); else if (c.hasAttribute('data-mda-all')) all.forEach(set); else return;
+    if (c.dataset.mdaId) ticked[c.checked ? 'add' : 'delete'](c.dataset.mdaId); else if (c.dataset.mdaG) shown[+c.dataset.mdaG].items.forEach(set); else if (c.dataset.mdaAll) of[c.dataset.mdaAll].forEach(set); else return;
     paint();
   });
+  host.querySelectorAll('[data-mda-tab]').forEach((b) => b.addEventListener('click', () => { pane = b.dataset.mdaTab; paint(); }));
   const toTop = () => { try { const bx = host.closest('.iba-off-box'); if (bx) bx.scrollTop = 0; } catch (_) {} };
   go.addEventListener('click', async () => {
     if (busy || !isSuper()) return; const p = pickedNow(); if (!p.length) return;
