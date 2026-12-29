@@ -10,7 +10,7 @@
 (function () {
 'use strict';
 if (window.ibaMdApproval) return;
-const VERSION = 'p783', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
+const VERSION = 'p784', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
 const MM = 72 / 25.4, MAX_LINES = 20;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -241,7 +241,9 @@ async function findInv(x) {
 async function proceed(picked, say, md) {
   const out = { files: [], problems: [], md }, what = (x) => `PO ${x.r.po} · ${x.r.invNumber || x.r.invEntryID || ''}`;
   const h = await folder();
-  const ok = await P().checkHelper(); if (!ok || !ok.ok) throw new Error('The print helper is not running on this PC. It is needed to read the invoice PDFs.');
+  // p784: a busy helper answers late (it does one job at a time), so ask again before giving up, and say the real reason
+  let ok = null; for (let i = 0; i < 4 && !ok?.ok; i++) { if (i) { say(`Waiting for the print helper · try ${i + 1} of 4`); await new Promise((r) => setTimeout(r, 2500)); } ok = await P().checkHelper(); if (/token|key/i.test(ok?.error || '')) break; }
+  if (!ok?.ok) throw new Error(`${String(ok?.error || 'The print helper did not answer').replace(/\.\s*$/, '')}. ${/token|key/i.test(ok?.error || '') ? 'Paste its key in Ready to Print.' : 'Double-click "Install print helper.bat" in D:\\IBA OFFICE\\print-helper, wait 10 seconds, then press Proceed again.'}`);
   L = await P().pdfLib();
   const good = [];
   for (const x of picked) { say(`Looking for the invoice PDFs · ${good.length + out.problems.length + 1} of ${picked.length}`); try { x.file = await findInv(x); good.push(x); } catch (e) { out.problems.push(what(x) + ': ' + (e.message || e)); } }

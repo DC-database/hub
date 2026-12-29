@@ -1,3 +1,8 @@
+18.0.0 patch 784 - 29-Dec-2026
+1. MD Approval: Proceed said "print helper is not running" also when the helper was only busy. It now tries 4 times and shows the real reason and what to do.
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-md-approval.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 783 - 29-Dec-2026
 1. MD Approval email (martin): the email opens already filled, with the invoice names as links. The button downloads a ready Outlook email; click the downloaded file. No Ctrl+V any more.
 IRIS note: Scan folders pipeline
