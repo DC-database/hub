@@ -10,7 +10,7 @@
 (function () {
 'use strict';
 if (window.ibaMdApproval) return;
-const VERSION = 'p784', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
+const VERSION = 'p785', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
 const MM = 72 / 25.4, MAX_LINES = 20;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -264,11 +264,31 @@ async function proceed(picked, say, md) {
   }
   return out;
 }
-// p783 (martin): the email must open already filled, the invoice name = the link. A mailto: email is plain text only, so a draft file
-// (.eml, X-Unsent = Outlook opens it as a new email ready to send) is downloaded; he clicks it once.
+// p783 (martin): the email is already filled, the invoice name = the link. The ready email file (.eml, X-Unsent) is the way without the helper.
+const mailHtml = (files) => `<html><head><meta charset="utf-8"></head><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt"><p>For your approval:</p>${files.map((f) => `<p><a href="${esc(mdUrl(f.name))}">${esc(f.title)}</a> - QAR ${money(f.total)}</p>`).join('')}</body></html>`;
+// p785 (martin): the Send to switch decides who gets it. The MD = the one user whose Position is Managing Director / CEO in the user list.
+function mdEmail() {
+  const all = Object.values(G('allApproverData') || G('allApproverDataCache') || {}).filter((u) => u && /managing director|\bceo\b|chief executive/i.test(String(u.Position || '')) && /^\S+@\S+\.\S+$/.test(String(u.Email || '').trim()));
+  const list = [...new Set(all.map((u) => String(u.Email).trim().toLowerCase()))]; return list.length === 1 ? list[0] : '';
+}
+const mailTo = (md) => md ? mdEmail() : String(me().Email || '').trim();
+const mailSubject = (files, md) => `${md ? '' : 'TEST - '}MD Approval - ${files.length} PDF${files.length === 1 ? '' : 's'} to sign`;
+// The print helper gives it to Outlook on this PC: Me (test) = sent at once, MD = opened filled, he presses Send himself.
+// A helper without this job (or not running) = nothing was sent, so the ready email file is downloaded instead.
+async function email(files, md) {
+  const to = mailTo(md);
+  try {
+    const a = await P().helper('/dna-mail', { method: 'POST', timeout: 45000, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, subject: mailSubject(files, md), html: mailHtml(files), send: !md && !!to }) });
+    if (a.sent) return `<b>Sent to you (${esc(to)}).</b>${a.outlookOpen ? '' : ' Outlook was closed: open it so the email leaves the Outbox.'}`;
+    return `<b>Outlook opened the email.</b> ${to ? `It is addressed to ${esc(to)}. ` : 'Type the address, '}${to ? 'Check it, then press Send.' : 'then press Send.'}`;
+  } catch (e) {
+    const m = String(e.message || e); if (!/Unknown request|not running|^Outlook: /i.test(m)) return `<b>The email was not confirmed:</b> ${esc(m)}`;
+    saveDraft(files, md); if (/^Outlook: /.test(m)) return `<b>Outlook could not be used from the app.</b> Double-click the downloaded file "MD Approval email" (Ctrl+J) instead. <small>${esc(m)}</small>`;
+    return '<b>Double-click the downloaded file "MD Approval email" (Ctrl+J).</b> Outlook opens it filled, then press Send. To skip this file next time, run "Install print helper.bat" once.';
+  }
+}
 function draft(files, md) {
-  const m = mailto(files, md), to = decodeURIComponent(m.slice(7, m.indexOf('?'))), subject = decodeURIComponent(m.match(/subject=([^&]*)/)[1]);
-  const html = `<html><head><meta charset="utf-8"></head><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt"><p>For your approval:</p>${files.map((f) => `<p><a href="${esc(mdUrl(f.name))}">${esc(f.title)}</a> - QAR ${money(f.total)}</p>`).join('')}</body></html>`;
+  const to = mailTo(md), subject = mailSubject(files, md), html = mailHtml(files);
   const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(html))).replace(/.{76}/g, '$&\r\n');
   return [...(to ? ['To: ' + to] : []), 'Subject: ' + subject, 'X-Unsent: 1', 'MIME-Version: 1.0', 'Content-Type: text/html; charset="utf-8"', 'Content-Transfer-Encoding: base64', '', b64, ''].join('\r\n');
 }
@@ -276,17 +296,9 @@ function saveDraft(files, md) {
   const a = document.createElement('a'), u = URL.createObjectURL(new Blob([draft(files, md)], { type: 'message/rfc822' }));
   a.href = u; a.download = 'MD Approval email.eml'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
 }
-function mailto(files, md) { // opens the PC's own mail program; the links go in while the address stays short enough for Windows
-  const to = md ? '' : String(me().Email || '').trim(), subject = `${md ? '' : 'TEST - '}MD Approval - ${files.length} PDF${files.length === 1 ? '' : 's'} to sign`; // the MD's address is not in this (public) code: he types it
-  const make = (links) => 'mailto:' + encodeURIComponent(to).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(
-    ['For your approval:', '', ...files.flatMap((f) => [`${f.title} - QAR ${money(f.total)}`, ...(links ? [mdUrl(f.name)] : []), '']), ...(links ? [] : ['Open them in the MD Approval folder:', mdUrl(''), ''])].join('\r\n'));
-  const full = make(true); if (full.length <= 1900) return full;
-  const short = make(false); if (short.length <= 1900) return short;
-  return 'mailto:' + encodeURIComponent(to).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent('For your approval:\r\n\r\nMD Approval folder:\r\n' + mdUrl('') + '\r\n');
-}
-
 // ---------------------------------------------------------------- the tab in Rafi's CEO list
 function render(host, groups) {
+  try { window.ibaEnsureApproversFresh?.(); } catch (_) {} // the user list, for the MD's address
   const all = groups.flatMap((g) => g.items.map((x) => ({ vendor: g.vendor, site: String(x.site || ''), r: x.r })));
   const live = new Set(all.map(idOf)); [...ticked].forEach((k) => { if (!live.has(k)) ticked.delete(k); }); all.forEach((x) => { if (!pay(x)) ticked.delete(idOf(x)); });
   const shown = plan(all), sumOf = (l) => l.reduce((n, x) => n + pay(x), 0), many = (n) => `${n} invoice${n === 1 ? '' : 's'}`;
@@ -336,11 +348,11 @@ function render(host, groups) {
     const p = pickedNow(), g = plan(p), n = (k) => g.filter((x) => x.kind === k).length;
     const sent = !busy && !p.length && !!last?.files.length, mail = $('[data-mda-mail]'); mail.textContent = last?.md ? 'Email the links to the MD' : 'Email the links to me'; host.querySelectorAll('[data-mda-to]').forEach((b) => { const on = (b.dataset.mdaTo === 'md') === toMd; b.className = on ? 'on' + (toMd ? ' md' : '') : ''; b.setAttribute('aria-pressed', on); b.disabled = busy; }); mail.hidden = busy || !last?.files.length; go.hidden = sent; go.disabled = busy || !p.length; go.textContent = busy ? 'Working...' : 'Proceed';
     const parts = [[n('vendor'), 'vendor summary', 'vendor summaries'], [n('site'), 'site summary', 'site summaries'], [n('single'), 'single invoice', 'single invoices']].filter((x) => x[0]).map((x) => x[0] + ' ' + x[x[0] === 1 ? 1 : 2]).join(', ');
-    $('[data-mda-sum]').innerHTML = p.length ? `<b>${p.length} ticked · QAR ${money(sumOf(p))}</b><small>Makes ${g.length} PDF${g.length === 1 ? '' : 's'}: ${parts}${toMd ? '. For the MD: not marked TEST' : ''}</small>` : sent ? `<b>${last.files.length} PDF${last.files.length === 1 ? '' : 's'} ready</b><small>Email the links, or tick more invoices to make new PDFs.</small>` : '<b>Tick what may proceed</b><small>Ticks in all three tabs go together. Unticked invoices stay in the list.</small>';
+    $('[data-mda-sum]').innerHTML = p.length ? `<b>${p.length} ticked · QAR ${money(sumOf(p))}</b><small>Makes ${g.length} PDF${g.length === 1 ? '' : 's'}: ${parts}${toMd ? '. For the MD' + (mdEmail() ? ' (' + esc(mdEmail()) + ')' : '') + ': not marked TEST' : ''}</small>` : sent ? `<b>${last.files.length} PDF${last.files.length === 1 ? '' : 's'} ready</b><small>Email the links, or tick more invoices to make new PDFs.</small>` : '<b>Tick what may proceed</b><small>Ticks in all three tabs go together. Unticked invoices stay in the list.</small>';
   };
   const showOut = () => {
     if (!last) { box.replaceChildren(); return; }
-    box.innerHTML = (last.files.length ? `<b>${last.files.length} ${last.md ? '' : 'test '}PDF${last.files.length === 1 ? '' : 's'} saved in SharePoint, IBA Projects &gt; MD Approval.</b> ${last.md ? 'The invoices stay in CEO Approval: after the signature, change the status yourself.' : 'No invoice was changed.'}<br>${last.files.map((f) => `<a href="${esc(mdUrl(f.name))}" target="_blank" rel="noopener">${esc(f.title)}</a> · QAR ${money(f.total)}`).join('<br>')}<br><small data-mda-next>Next: press <b>Email the links to ${last.md ? 'the MD' : 'me'}</b> above. Then click the downloaded file: Outlook opens the email already filled, ${last.md ? 'type the address of the MD, ' : ''}then Send. The links work after OneDrive has uploaded the files.</small>` : '') +
+    box.innerHTML = (last.files.length ? `<b>${last.files.length} ${last.md ? '' : 'test '}PDF${last.files.length === 1 ? '' : 's'} saved in SharePoint, IBA Projects &gt; MD Approval.</b> ${last.md ? 'The invoices stay in CEO Approval: after the signature, change the status yourself.' : 'No invoice was changed.'}<br>${last.files.map((f) => `<a href="${esc(mdUrl(f.name))}" target="_blank" rel="noopener">${esc(f.title)}</a> · QAR ${money(f.total)}`).join('<br>')}<br><small data-mda-next>Next: press <b>Email the links to ${last.md ? 'the MD' : 'me'}</b> above. ${last.md ? 'Outlook opens the email ready, you press Send.' : 'It is sent through your Outlook.'} The links work after OneDrive has uploaded the files.</small>` : '') +
       (last.problems.length ? `<p><b>Not made (${last.problems.length}):</b><br>${last.problems.map(esc).join('<br>')}</p>` : '');
   };
   host.addEventListener('change', (e) => {
@@ -351,7 +363,10 @@ function render(host, groups) {
   host.querySelectorAll('[data-mda-to]').forEach((b) => b.addEventListener('click', () => { if (!busy) { toMd = b.dataset.mdaTo === 'md'; paint(); } }));
   host.querySelectorAll('[data-mda-tab]').forEach((b) => b.addEventListener('click', () => { pane = b.dataset.mdaTab; paint(); }));
   const toTop = () => { try { const bx = host.closest('.iba-off-box'); if (bx) bx.scrollTop = 0; } catch (_) {} };
-  $('[data-mda-mail]').addEventListener('click', () => { if (!last?.files.length) return; saveDraft(last.files, last.md); const t = $('[data-mda-next]'); if (t) t.innerHTML = '<b>Click the downloaded file "MD Approval email" at the top right of the browser.</b> Outlook opens the email already filled. ' + (last.md ? 'Type the address of the MD, then press Send.' : 'Then press Send.'); });
+  $('[data-mda-mail]').addEventListener('click', async () => {
+    if (busy || !last?.files.length) return; const l = last, t = $('[data-mda-next]'); busy = true; paint(); t.textContent = l.md ? 'Opening the email in Outlook...' : 'Sending the email to you...';
+    try { t.innerHTML = await email(l.files, l.md); } finally { busy = false; paint(); }
+  });
   go.addEventListener('click', async () => {
     if (busy || !isSuper()) return; const p = pickedNow(); if (!p.length) return;
     busy = true; last = null; paint(); toTop(); box.textContent = dir ? 'Starting...' : 'Choose the folder IBA Projects - Documents > MD Approval (only the first time).';
@@ -361,6 +376,6 @@ function render(host, groups) {
   });
   showOut(); paint();
 }
-window.ibaMdApproval = { VERSION, render, _test: { plan, summaryPdf: async (...a) => { L = await P().pdfLib(); return summaryPdf(...a); }, singlePdf: async (...a) => { L = await P().pdfLib(); return singlePdf(...a); }, mailto, draft, ticked } };
+window.ibaMdApproval = { VERSION, render, _test: { plan, summaryPdf: async (...a) => { L = await P().pdfLib(); return summaryPdf(...a); }, singlePdf: async (...a) => { L = await P().pdfLib(); return singlePdf(...a); }, email, draft, ticked } };
 console.info('%cIBA MD Approval ' + VERSION + ' loaded', 'color:#138A97;font-weight:700');
 })();
