@@ -10,8 +10,10 @@ Warehouse,Description
 1008,IBA RE Accommodation Maintena
 1009,IBA Labor Camp Maintenance
 1061,M.E Dafna V Maintenance
-1065,"IBA Workers Accomm, Store"
+1065,IBA Workers Accomm Store
+1066,Al Shahad Tower Operation
 1067,Foxhills K06/K14 MAINITINANCE
+1069,Al Arqam Academy 2 Operation
 1111,Maintenance Projects
 1112,IBA Interior Factory M
 1113,Ain Khaled Villa M
@@ -61,13 +63,14 @@ Warehouse,Description
 174,New Hilal Majilis
 175, Leonardo Projects  Brooq1
 176,Ashghal Chemical Store
-177,"Lusail foxhills muh01, 2 ,3"
+177,Lusail foxhills muh01 2 3
 178,Lusail WR-RES. 27
 179, Dar Al Hekma Al Khessa
 180,New Dafna Majlis
 181,Abdullah H. Al Emadi Villa
 182,Abdulrahaman & Salman Villa
 183,Nayef Al Emadi Palace
+183.M1,Nayef Al Emadi Villa - ME - M1
 184,Brooq 1 WASS Submarine Systems
 2222,IBA Machinery
 91,Ninty One Consultancy & Agency
@@ -81,6 +84,7 @@ A M22,NuiIja Building
 A M32,3 Hilal Villas
 A M33,ALMansoura Building
 A M34,Ghazal Compound
+A100,AMC - AC - Head Officce
 A1061,1061 DAFNA PALACE
 A13719,R19 Marina Lusail
 A140,Foxhills A D5-D6
@@ -105,7 +109,7 @@ M17,59 Real Estate
 M170,Faisal Al Hammadi Residence
 M172,Al Thumama 2 Villas
 M173,Azure Towers Maints
-M177,"Lusail fox hills muh01, 2 ,3"
+M177,Lusail fox hills muh01 2 3
 M178,Lusail WR-RES 27
 M179, Dar Al Hekma Al Khessa M
 M18,IBA  Al-Kiranah Store
