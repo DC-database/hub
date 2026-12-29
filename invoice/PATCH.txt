@@ -1,3 +1,8 @@
+18.0.0 patch 779 - 29-Dec-2026
+1. MD Approval email (martin): the "All files (MD Approval folder)" link is removed. Each PDF has its own link. Only when there are too many links for one email, the email has the folder link instead.
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-md-approval.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 778 - 29-Dec-2026
 1. MD Approval (martin renamed the SharePoint folder): the PDFs are saved in IBA Projects > Documents > MD Approval. The old folder DC Files\MD Approval is refused, so the two are not mixed.
 IRIS note: Scan folders pipeline

@@ -9,7 +9,7 @@
 (function () {
 'use strict';
 if (window.ibaMdApproval) return;
-const VERSION = 'p778', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
+const VERSION = 'p779', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
 const MM = 72 / 25.4, MAX_LINES = 20;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -264,7 +264,7 @@ async function proceed(picked, say) {
 function mailto(files) { // opens the PC's own mail program; the links go in while the address stays short enough for Windows
   const to = String(me().Email || '').trim(), subject = `TEST - MD Approval - ${files.length} PDF${files.length === 1 ? '' : 's'} to sign`;
   const make = (links) => 'mailto:' + encodeURIComponent(to).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(
-    ['For your approval:', '', ...files.flatMap((f) => [`${f.title} - QAR ${money(f.total)}`, ...(links ? [mdUrl(f.name)] : []), '']), 'All files (MD Approval folder):', mdUrl(''), ''].join('\r\n'));
+    ['For your approval:', '', ...files.flatMap((f) => [`${f.title} - QAR ${money(f.total)}`, ...(links ? [mdUrl(f.name)] : []), '']), ...(links ? [] : ['Open them in the MD Approval folder:', mdUrl(''), ''])].join('\r\n'));
   const full = make(true); if (full.length <= 1900) return full;
   const short = make(false); if (short.length <= 1900) return short;
   return 'mailto:' + encodeURIComponent(to).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent('For your approval:\r\n\r\nMD Approval folder:\r\n' + mdUrl('') + '\r\n');
