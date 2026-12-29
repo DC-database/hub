@@ -9,7 +9,7 @@
 (function () {
 'use strict';
 if (window.ibaMdApproval) return;
-const VERSION = 'p775', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
+const VERSION = 'p776', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
 const MM = 72 / 25.4, MAX_LINES = 20;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -31,7 +31,7 @@ const VIEW = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/_layouts
 const mdUrl = (file) => file ? VIEW + encodeURIComponent(FOLDER) + '/' + encodeURIComponent(file) : ROOT + encodeURIComponent(FOLDER);
 
 // ---------------------------------------------------------------- what is ticked, and what it becomes
-const ticked = new Set(); let busy = false, last = null, pane = 'vendor';
+const ticked = new Set(), made = new Set(); let busy = false, last = null, pane = 'vendor'; // made = a PDF was made since this page was opened
 const idOf = (x) => x.r.po + '/' + x.r.key;
 const noVendor = (v) => !v || norm(v) === 'vendor not found';
 function siteName(code) {
@@ -253,6 +253,7 @@ async function proceed(picked, say) {
     try {
       const bytes = g.kind === 'single' ? await singlePdf(await P().helper('/pdf?kind=inv&file=' + encodeURIComponent(one.file), { bytes: true, timeout: 60000 }), ref, true, one.h) : await summaryPdf(g, ref, date, true);
       await saveFile(h, name, bytes);
+      g.items.forEach((x) => { ticked.delete(idOf(x)); made.add(idOf(x)); }); // p776: done = unticked, so Proceed cannot make it twice by mistake
       out.files.push({ name, kind: g.kind, title: `${label.trim()}${g.part ? ' (part ' + g.part + ')' : ''}`, n: g.items.length, total: g.items.reduce((s, x) => s + pay(x), 0) });
     } catch (e) { out.problems.push(`${label}: ${e.message || e}`); }
   }
@@ -289,7 +290,7 @@ function render(host, groups) {
     .iba-mda .bar{position:sticky;top:-14px;z-index:2;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 14px;margin:0 0 12px;background:#17202D;border:1px solid #33445A;border-radius:12px}
     .iba-mda .to{display:flex;align-items:center;gap:8px;color:#9FB0C2}.iba-mda .seg{display:flex;border:1px solid #33445A;border-radius:9px;overflow:hidden}.iba-mda .seg span{padding:7px 12px;color:#EAF0F7}.iba-mda .seg .on{background:#24435A;font-weight:700}.iba-mda .seg .no{color:#8FA0B3}
     .iba-mda .sum{flex:1;min-width:210px}.iba-mda .sum b{display:block;font-size:17px;font-variant-numeric:tabular-nums}.iba-mda .sum small{color:#9FB0C2;font-size:12.5px}
-    #iba-office .iba-mda [data-mda-go],.iba-mda [data-mda-go]{font-size:15px;font-weight:700;padding:10px 22px;border-radius:10px}
+    #iba-office .iba-mda [data-mda-go],#iba-office .iba-mda [data-mda-mail],.iba-mda [data-mda-go],.iba-mda [data-mda-mail]{font-size:15px;font-weight:700;padding:10px 22px;border-radius:10px}
     .iba-mda .tabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 10px;border-bottom:1px solid #33445A}
     #iba-office .iba-mda .tabs button,.iba-mda .tabs button{background:none;border:0;border-bottom:3px solid transparent;border-radius:8px 8px 0 0;padding:10px 16px;font-size:14px;font-weight:600;color:#B4C3D2;cursor:pointer}
     #iba-office .iba-mda .tabs button.on,.iba-mda .tabs button.on{color:#FFF;background:#1D2A3B;border-bottom-color:#E3C98A}
@@ -298,33 +299,32 @@ function render(host, groups) {
     .iba-mda .all{display:flex;gap:12px;align-items:center;padding:4px 14px 10px;cursor:pointer}.iba-mda .all em{font-style:normal;font-size:12.5px;margin-left:auto}
     .iba-mda .cd{background:#131B27;border:1px solid #2B3A4E;border-radius:12px;overflow:hidden;margin:0 0 12px}
     .iba-mda .hd{display:flex;gap:12px;align-items:center;padding:10px 14px;cursor:pointer;background:#1D2A3B}.iba-mda .hd>span{flex:1;min-width:0}.iba-mda .hd b{font-size:15px}.iba-mda .hd small{margin-left:10px;font-size:12.5px}.iba-mda .hd i{font-weight:700;font-size:15px}
-    .iba-mda .ln{display:grid;grid-template-columns:19px minmax(0,1.5fr) minmax(0,1.3fr) minmax(0,1.5fr) 130px;gap:12px;align-items:center;padding:9px 14px;cursor:pointer;border-top:1px solid #223042}.iba-mda .cd.vendor .ln{grid-template-columns:19px 110px minmax(0,1fr) minmax(0,1.5fr) 130px}.iba-mda .single .ln:first-child{border-top:0}
+    .iba-mda .ln{display:grid;grid-template-columns:19px minmax(0,1.5fr) minmax(0,1.3fr) minmax(0,1.5fr) 130px;gap:12px;align-items:center;padding:9px 14px;cursor:pointer;border-top:1px solid #223042}.iba-mda .cd.vendor .ln{grid-template-columns:19px 160px minmax(0,1fr) minmax(0,1.5fr) 130px}.iba-mda .single .ln:first-child{border-top:0}
     .iba-mda .ln>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.iba-mda .ln .m{font-weight:600}.iba-mda .cd i{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-    .iba-mda .ln:hover{background:#1B2737}.iba-mda .ln.t{background:#16322F}
+    .iba-mda .ln:hover{background:#1B2737}.iba-mda .ln.t{background:#16322F}.iba-mda .ln.made .m::after{content:'PDF made';margin-left:8px;padding:1px 7px;border-radius:99px;background:#24435A;font-size:11px;font-weight:600}
     html body .iba-mda.iba-mda.iba-mda .cd :is(label,.m,b,i){color:#EAF0F7!important;-webkit-text-fill-color:currentColor!important;opacity:1!important}html body .iba-mda.iba-mda.iba-mda :is(.ln>span:not(.m),.hd small,.all,.all span,.all em){color:#B4C3D2!important;-webkit-text-fill-color:currentColor!important;opacity:1!important}html body .iba-mda.iba-mda.iba-mda .cd i.none{color:#FF9A8B!important;font-size:12.5px}
     @media(max-width:760px){.iba-mda .ln,.iba-mda .cd.vendor .ln{grid-template-columns:19px minmax(0,1fr) auto}.iba-mda .ln>span:not(.m){grid-column:2}.iba-mda .ln i{grid-column:3;grid-row:1}.iba-mda .all em{display:none}}
     .iba-mda .out:not(:empty){margin:0 0 12px;padding:13px 15px;border:1px solid #2F6B62;border-radius:12px;background:#12241F;line-height:1.55}.iba-mda .out a{color:#E3C98A}.iba-mda .out p{margin:9px 0 0}.iba-mda .out small{color:#9FB0C2}.iba-mda .out button{margin-top:8px}
   </style><div class="iba-mda">
-    <div class="bar"><div class="to">Send to <div class="seg"><span class="on">Me (test)</span><span class="no" title="Opens when the signed PDF can be read back">MD · not open yet</span></div></div><div class="sum" data-mda-sum></div><button type="button" class="iba-off-sm is-go" data-mda-go></button></div>
+    <div class="bar"><div class="to">Send to <div class="seg"><span class="on">Me (test)</span><span class="no" title="Opens when the signed PDF can be read back">MD · not open yet</span></div></div><div class="sum" data-mda-sum></div><button type="button" class="iba-off-sm is-go" data-mda-go></button><button type="button" class="iba-off-sm is-go" data-mda-mail hidden>Email the links to me</button></div>
     <div class="out" data-mda-out></div>${all.length ? `<div class="tabs" role="tablist">${TABS.map(([k, t]) => `<button type="button" role="tab" data-mda-tab="${k}">${t}<em></em></button>`).join('')}</div>${TABS.map(([k, , note]) => `<div data-mda-pane="${k}" role="tabpanel">${paneHtml(k, note)}</div>`).join('')}` : '<p>No invoice is in CEO Approval.</p>'}</div>`;
   const $ = (s) => host.querySelector(s), go = $('[data-mda-go]'), box = $('[data-mda-out]');
   const pickedNow = () => all.filter((x) => ticked.has(idOf(x)));
   const paint = () => {
-    host.querySelectorAll('[data-mda-id]').forEach((c) => { c.checked = ticked.has(c.dataset.mdaId); c.disabled = busy || c.hasAttribute('data-none'); c.parentNode.classList.toggle('t', c.checked); });
+    host.querySelectorAll('[data-mda-id]').forEach((c) => { c.checked = ticked.has(c.dataset.mdaId); c.disabled = busy || c.hasAttribute('data-none'); c.parentNode.classList.toggle('t', c.checked); c.parentNode.classList.toggle('made', made.has(c.dataset.mdaId)); });
     const state = (c, list) => { const items = list.filter(pay); const n = items.filter((x) => ticked.has(idOf(x))).length; c.checked = !!n && n === items.length; c.indeterminate = !!n && n < items.length; c.disabled = busy || !items.length; };
     host.querySelectorAll('[data-mda-g]').forEach((c) => state(c, shown[+c.dataset.mdaG].items)); host.querySelectorAll('[data-mda-all]').forEach((c) => state(c, of[c.dataset.mdaAll]));
     host.querySelectorAll('[data-mda-tab]').forEach((b) => { const k = b.dataset.mdaTab, t = of[k].filter((x) => ticked.has(idOf(x))).length, e = b.querySelector('em'); b.classList.toggle('on', k === pane); b.setAttribute('aria-selected', k === pane); e.textContent = t ? `${t} of ${of[k].length}` : of[k].length; e.classList.toggle('k', !!t); });
     host.querySelectorAll('[data-mda-pane]').forEach((d) => { d.hidden = d.dataset.mdaPane !== pane; });
     const p = pickedNow(), g = plan(p), n = (k) => g.filter((x) => x.kind === k).length;
-    go.disabled = busy || !p.length; go.textContent = busy ? 'Working...' : 'Proceed';
+    const sent = !busy && !p.length && !!last?.files.length, mail = $('[data-mda-mail]'); mail.hidden = busy || !last?.files.length; go.hidden = sent; go.disabled = busy || !p.length; go.textContent = busy ? 'Working...' : 'Proceed';
     const parts = [[n('vendor'), 'vendor summary', 'vendor summaries'], [n('site'), 'site summary', 'site summaries'], [n('single'), 'single invoice', 'single invoices']].filter((x) => x[0]).map((x) => x[0] + ' ' + x[x[0] === 1 ? 1 : 2]).join(', ');
-    $('[data-mda-sum]').innerHTML = p.length ? `<b>${p.length} ticked · QAR ${money(sumOf(p))}</b><small>Makes ${g.length} PDF${g.length === 1 ? '' : 's'}: ${parts}</small>` : '<b>Tick what may proceed</b><small>Ticks in all three tabs go together. Unticked invoices stay in the list.</small>';
+    $('[data-mda-sum]').innerHTML = p.length ? `<b>${p.length} ticked · QAR ${money(sumOf(p))}</b><small>Makes ${g.length} PDF${g.length === 1 ? '' : 's'}: ${parts}</small>` : sent ? `<b>${last.files.length} PDF${last.files.length === 1 ? '' : 's'} ready</b><small>Email the links, or tick more invoices to make new PDFs.</small>` : '<b>Tick what may proceed</b><small>Ticks in all three tabs go together. Unticked invoices stay in the list.</small>';
   };
   const showOut = () => {
     if (!last) { box.replaceChildren(); return; }
-    box.innerHTML = (last.files.length ? `<b>${last.files.length} test PDF${last.files.length === 1 ? '' : 's'} saved in DC Files\\MD Approval.</b> No invoice was changed.<br>${last.files.map((f) => `<a href="${esc(mdUrl(f.name))}" target="_blank" rel="noopener">${esc(f.title)}</a> · QAR ${money(f.total)}`).join('<br>')}<br><button type="button" class="iba-off-sm is-go" data-mda-mail>Email the links to me</button> <small>The links work after OneDrive has uploaded the files. The email opens in your mail program, press Send there.</small>` : '') +
+    box.innerHTML = (last.files.length ? `<b>${last.files.length} test PDF${last.files.length === 1 ? '' : 's'} saved in DC Files\\MD Approval.</b> No invoice was changed.<br>${last.files.map((f) => `<a href="${esc(mdUrl(f.name))}" target="_blank" rel="noopener">${esc(f.title)}</a> · QAR ${money(f.total)}`).join('<br>')}<br><small>Next: press <b>Email the links to me</b> above. The links work after OneDrive has uploaded the files. The email opens in your mail program, press Send there.</small>` : '') +
       (last.problems.length ? `<p><b>Not made (${last.problems.length}):</b><br>${last.problems.map(esc).join('<br>')}</p>` : '');
-    box.querySelector('[data-mda-mail]')?.addEventListener('click', () => { location.href = mailto(last.files); });
   };
   host.addEventListener('change', (e) => {
     const c = e.target, set = (x) => { if (pay(x)) ticked[c.checked ? 'add' : 'delete'](idOf(x)); };
@@ -333,6 +333,7 @@ function render(host, groups) {
   });
   host.querySelectorAll('[data-mda-tab]').forEach((b) => b.addEventListener('click', () => { pane = b.dataset.mdaTab; paint(); }));
   const toTop = () => { try { const bx = host.closest('.iba-off-box'); if (bx) bx.scrollTop = 0; } catch (_) {} };
+  $('[data-mda-mail]').addEventListener('click', () => { if (last?.files.length) location.href = mailto(last.files); });
   go.addEventListener('click', async () => {
     if (busy || !isSuper()) return; const p = pickedNow(); if (!p.length) return;
     busy = true; last = null; paint(); toTop(); box.textContent = dir ? 'Starting...' : 'Choose the folder DC Files > MD Approval (only the first time).';

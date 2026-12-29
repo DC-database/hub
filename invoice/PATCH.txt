@@ -1,3 +1,8 @@
+18.0.0 patch 776 - 29-Dec-2026
+1. MD Approval (martin): after Proceed the button is replaced by "Email the links to me". The invoices whose PDF was made are unticked and marked "PDF made"; one that failed stays ticked. Proceed comes back when something is ticked.
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-md-approval.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 775 - 29-Dec-2026
 1. MD Approval links: the PDF opened in Word (patch 773 link). They now use the OneDrive viewer address, the same as clicking the file in the MD Approval folder.
 IRIS note: Scan folders pipeline
