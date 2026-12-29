@@ -9,7 +9,7 @@
 (function () {
 'use strict';
 if (window.ibaMdApproval) return;
-const VERSION = 'p779', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
+const VERSION = 'p780', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
 const MM = 72 / 25.4, MAX_LINES = 20;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -261,6 +261,15 @@ async function proceed(picked, say) {
   }
   return out;
 }
+// p780 (martin): in the email the invoice name is the link, no long address. A mailto: email is plain text only, so the text is
+// copied with real links and he pastes it (Ctrl+V) in the email that opens. No clipboard = the old plain text email.
+async function emailLinks(files) {
+  const html = `<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt"><p>For your approval:</p>${files.map((f) => `<p><a href="${esc(mdUrl(f.name))}">${esc(f.title)}</a> - QAR ${money(f.total)}</p>`).join('')}</div>`;
+  const text = ['For your approval:', '', ...files.flatMap((f) => [`${f.title} - QAR ${money(f.total)}`, mdUrl(f.name), ''])].join('\r\n');
+  try { await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]); }
+  catch (_) { return { url: mailto(files), pasted: false }; }
+  return { url: mailto(files).split('&body=')[0], pasted: true };
+}
 function mailto(files) { // opens the PC's own mail program; the links go in while the address stays short enough for Windows
   const to = String(me().Email || '').trim(), subject = `TEST - MD Approval - ${files.length} PDF${files.length === 1 ? '' : 's'} to sign`;
   const make = (links) => 'mailto:' + encodeURIComponent(to).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(
@@ -325,7 +334,7 @@ function render(host, groups) {
   };
   const showOut = () => {
     if (!last) { box.replaceChildren(); return; }
-    box.innerHTML = (last.files.length ? `<b>${last.files.length} test PDF${last.files.length === 1 ? '' : 's'} saved in SharePoint, IBA Projects &gt; MD Approval.</b> No invoice was changed.<br>${last.files.map((f) => `<a href="${esc(mdUrl(f.name))}" target="_blank" rel="noopener">${esc(f.title)}</a> · QAR ${money(f.total)}`).join('<br>')}<br><small>Next: press <b>Email the links to me</b> above. The links work after OneDrive has uploaded the files. The email opens in your mail program, press Send there.</small>` : '') +
+    box.innerHTML = (last.files.length ? `<b>${last.files.length} test PDF${last.files.length === 1 ? '' : 's'} saved in SharePoint, IBA Projects &gt; MD Approval.</b> No invoice was changed.<br>${last.files.map((f) => `<a href="${esc(mdUrl(f.name))}" target="_blank" rel="noopener">${esc(f.title)}</a> · QAR ${money(f.total)}`).join('<br>')}<br><small data-mda-next>Next: press <b>Email the links to me</b> above. The email opens in your mail program: press <b>Ctrl+V</b> in the message, then Send. The links work after OneDrive has uploaded the files.</small>` : '') +
       (last.problems.length ? `<p><b>Not made (${last.problems.length}):</b><br>${last.problems.map(esc).join('<br>')}</p>` : '');
   };
   host.addEventListener('change', (e) => {
@@ -335,7 +344,7 @@ function render(host, groups) {
   });
   host.querySelectorAll('[data-mda-tab]').forEach((b) => b.addEventListener('click', () => { pane = b.dataset.mdaTab; paint(); }));
   const toTop = () => { try { const bx = host.closest('.iba-off-box'); if (bx) bx.scrollTop = 0; } catch (_) {} };
-  $('[data-mda-mail]').addEventListener('click', () => { if (last?.files.length) location.href = mailto(last.files); });
+  $('[data-mda-mail]').addEventListener('click', async () => { if (!last?.files.length) return; const m = await emailLinks(last.files), t = $('[data-mda-next]'); if (t && m.pasted) t.innerHTML = '<b>The email is open: click in the message and press Ctrl+V.</b> The names go in as links. Then press Send.'; location.href = m.url; });
   go.addEventListener('click', async () => {
     if (busy || !isSuper()) return; const p = pickedNow(); if (!p.length) return;
     busy = true; last = null; paint(); toTop(); box.textContent = dir ? 'Starting...' : 'Choose the folder IBA Projects - Documents > MD Approval (only the first time).';
@@ -345,6 +354,6 @@ function render(host, groups) {
   });
   showOut(); paint();
 }
-window.ibaMdApproval = { VERSION, render, _test: { plan, summaryPdf: async (...a) => { L = await P().pdfLib(); return summaryPdf(...a); }, singlePdf: async (...a) => { L = await P().pdfLib(); return singlePdf(...a); }, mailto, ticked } };
+window.ibaMdApproval = { VERSION, render, _test: { plan, summaryPdf: async (...a) => { L = await P().pdfLib(); return summaryPdf(...a); }, singlePdf: async (...a) => { L = await P().pdfLib(); return singlePdf(...a); }, mailto, emailLinks, ticked } };
 console.info('%cIBA MD Approval ' + VERSION + ' loaded', 'color:#138A97;font-weight:700');
 })();

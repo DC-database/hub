@@ -1,3 +1,8 @@
+18.0.0 patch 780 - 29-Dec-2026
+1. MD Approval email (martin): the invoice name is the link, no long address. "Email the links to me" copies the text and opens the email; press Ctrl+V in the message.
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-md-approval.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 779 - 29-Dec-2026
 1. MD Approval email (martin): the "All files (MD Approval folder)" link is removed. Each PDF has its own link. Only when there are too many links for one email, the email has the folder link instead.
 IRIS note: Scan folders pipeline
