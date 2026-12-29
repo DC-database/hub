@@ -9,12 +9,15 @@
 (function () {
 'use strict';
 if (window.ibaMdApproval) return;
-const VERSION = 'p770', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
+const VERSION = 'p771', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
 const MM = 72 / 25.4, MAX_LINES = 20;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
 const cents = (v) => Math.round((parseFloat(String(v ?? '').replace(/,/g, '')) || 0) * 100);
 const money = (c) => (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// amount to pay, the same fields as the Summary Note; without one the invoice value (nothing typed yet)
+const toPay = (r) => { for (const k of ['amountPaid', 'amtPaid', 'paidAmount', 'amount_paid', 'paymentAmount', 'actualPaid']) { const c = cents(r?.[k]); if (c > 0) return c; } return 0; };
+const pay = (x) => toPay(x.r) || cents(x.r.invValue);
 const P = () => window.ibaOfficePrint;
 const G = (n) => { try { return (0, eval)('typeof ' + n + ' !== "undefined" ? ' + n + ' : undefined'); } catch (_) { return undefined; } };
 const isSuper = () => { try { const f = G('imIsCurrentUserSuperAdmin'); return typeof f === 'function' && !!f(); } catch (_) { return false; } };
@@ -46,6 +49,23 @@ function plan(items) { // items: { vendor, site, r }
   return out;
 }
 
+// p771 (martin): Previous + This + Total per PO, the same rule as the Summary Note "Per PO" box (iba-1800-snpo.js): Previous = amount
+// to pay of the PO's other invoices already With Accounts or Paid. Read fresh, only invoice_entries/<PO> of the ticked POs.
+async function addHistory(list) {
+  const db = G('invoiceDb') || window.invoiceDb; if (!db) throw new Error('The invoice records are not connected. Refresh the page.');
+  const by = new Map(); for (const x of list) { const po = String(x.r.po); if (!by.has(po)) by.set(po, []); by.get(po).push(x); }
+  const bad = [];
+  await Promise.all([...by].map(async ([po, xs]) => {
+    try {
+      const all = (await db.ref('invoice_entries/' + po).once('value')).val() || {}, mine = new Set(xs.map((x) => String(x.r.key))); let prev = 0, n = 0;
+      for (const [k, v] of Object.entries(all)) { const st = norm(v?.status); if (mine.has(k) || !(/with accounts/.test(st) || (/\bpaid\b/.test(st) && !/unpaid/.test(st)))) continue; prev += toPay(v); n++; }
+      const d = (G('allPOData') || {})[po], now = xs.reduce((s, x) => s + pay(x), 0), h = { po, prev, n, now, k: xs.length, total: prev + now, value: cents(d?.Amount) };
+      h.final = h.value > 0 && prev > 0 && h.total >= h.value - 1; xs.forEach((x) => { x.h = h; });
+    } catch (_) { xs.forEach((x) => bad.push(x)); }
+  }));
+  return bad;
+}
+
 // ---------------------------------------------------------------- PDF pieces
 let L = null;
 function qrPng(text) {
@@ -72,7 +92,7 @@ async function logoOf(pdf) { // the same logo as the Summary Note print; without
 async function summaryPdf(g, ref, date, test) {
   const pdf = await L.PDFDocument.create(), page = pdf.addPage([595.28, 841.89]), C = COL();
   const reg = await pdf.embedFont(L.StandardFonts.Helvetica), bold = await pdf.embedFont(L.StandardFonts.HelveticaBold), form = pdf.getForm();
-  const LX = 34, RX = 561, H = 841.89, total = g.items.reduce((s, x) => s + cents(x.r.invValue), 0), n = g.items.length;
+  const LX = 34, RX = 561, H = 841.89, total = g.items.reduce((s, x) => s + pay(x), 0), n = g.items.length;
   const t = (s, x, y, size, font, color, right) => { const v = plain(s); page.drawText(v, { x: right ? x - font.widthOfTextAtSize(v, size) : x, y, size, font, color: color || C.ink }); };
   const logo = await logoOf(pdf); if (logo) { const s = Math.min(200 / logo.width, 46 / logo.height); page.drawImage(logo, { x: LX, y: H - 78 + (46 - logo.height * s) / 2, width: logo.width * s, height: logo.height * s }); } else t('IBA', LX, H - 64, 28, bold, C.blue);
   const png = qrPng(ref); if (png) page.drawImage(await pdf.embedPng(png), { x: RX - 46, y: H - 78, width: 46, height: 46 });
@@ -83,26 +103,34 @@ async function summaryPdf(g, ref, date, test) {
   let ns = 22; while (ns > 15 && bold.widthOfTextAtSize(plain(g.name), ns) > 320) ns -= 1;
   t(clip(bold, g.name, ns, 320), LX, H - 122, ns, bold); t(`${g.kind === 'vendor' ? 'Vendor summary' : 'Site summary'} - ${n} invoice${n === 1 ? '' : 's'} for your approval`, LX, H - 141, 12, reg, C.grey);
   t('Total QAR', RX, H - 108, 11, reg, C.grey, true);
-  const sy = H - 146, top = H - 158, big = n <= 6, floor = 200, gap = big ? 8 : 0, headH = big ? 0 : 20, room = top - headH - floor - 6, rowH = Math.min(big ? 74 : 40, room / n), box = big ? 32 : Math.min(24, rowH - 4);
+  const sy = H - 146, top = H - 158, big = n <= 5, floor = 200, gap = big ? 8 : 0, headH = big ? 0 : 20, room = top - headH - floor - 6, rowH = Math.min(big ? 94 : 42, room / n), box = big ? 32 : Math.min(24, rowH - 4);
   if (!big) {
     page.drawRectangle({ x: LX, y: top - 20, width: RX - LX, height: 20, color: C.blue });
-    t('Vendor / invoice', LX + 26, top - 14, 9, bold, C.white); t('Amount', 366, top - 14, 9, bold, C.white, true); t('Comment', 376, top - 14, 9, bold, C.white); t('Not OK', RX - 4, top - 14, 9, bold, C.white, true);
+    t('Vendor / invoice', LX + 26, top - 14, 9, bold, C.white); t('Previous', 294, top - 14, 9, bold, C.white, true); t('This', 362, top - 14, 9, bold, C.white, true); t('PO total', 430, top - 14, 9, bold, C.white, true); t('Comment', 438, top - 14, 9, bold, C.white); t('Not OK', RX - 4, top - 14, 9, bold, C.white, true);
   }
   const amts = [], annots = [];
   g.items.forEach((x, i) => {
-    const y1 = top - headH - rowH * i, y0 = y1 - rowH + gap, amt = cents(x.r.invValue), inv = 'Inv ' + (x.r.invNumber || x.r.invEntryID || '-'); amts.push(amt);
-    const f1 = big ? 15 : Math.min(11, rowH * .42), f2 = big ? 11 : Math.min(9, rowH * .34), nx = LX + (big ? 34 : 26), nw = big ? 272 : 230, base = big ? y1 - 21 : y0 + rowH / 2 + 1.5, sub = big ? base - 15 : base - f2 - 1.5, ax = big ? 488 : 366;
+    const y1 = top - headH - rowH * i, y0 = y1 - rowH + gap, amt = pay(x), inv = 'Inv ' + (x.r.invNumber || x.r.invEntryID || '-'); amts.push(amt);
+    const f1 = big ? 15 : Math.min(10, rowH * .4), f2 = big ? 11 : Math.min(9, rowH * .34), nx = LX + (big ? 34 : 26), nw = big ? 272 : 172, base = big ? y1 - 21 : y0 + rowH / 2 + 1.5, sub = big ? base - 15 : base - f2 - 1.5, ax = big ? 488 : 362, lastOfPo = !g.items.slice(i + 1).some((o) => o.r.po === x.r.po), lineOf = 1 + g.items.map((o) => o.r.po).lastIndexOf(x.r.po);
     if (big) page.drawRectangle({ x: LX, y: y0, width: RX - LX, height: rowH - gap, borderColor: C.line, borderWidth: 1 }); else page.drawLine({ start: { x: LX, y: y0 }, end: { x: RX, y: y0 }, thickness: .6, color: C.line });
     t(String(i + 1), LX + (big ? 12 : 6), base, f1, big ? bold : reg, C.grey);
     const name = clip(bold, x.vendor, f1, nw), w = bold.widthOfTextAtSize(name, f1); // vendor name = link to the invoice PDF
     t(name, nx, base, f1, bold, C.blue); page.drawLine({ start: { x: nx, y: base - 2 }, end: { x: nx + w, y: base - 2 }, thickness: .8, color: C.blue });
     annots.push(pdf.context.register(pdf.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [nx - 4, sub - 2, nx + Math.max(w, 120) + 4, base + f1 + 2], Border: [0, 0, 0], A: { Type: 'Action', S: 'URI', URI: L.PDFString.of(invUrl(x.file)) } })));
-    t(clip(reg, `PO ${x.r.po} - ${inv}${g.kind === 'vendor' && x.site ? ' - site ' + (big ? siteLabel(x.site) : x.site) : ''}`, f2, big ? 300 : nw), nx, sub, f2, reg, C.grey);
+    t(clip(reg, `PO ${x.r.po} - ${inv}${g.kind === 'vendor' && x.site ? ' - site ' + (big ? siteLabel(x.site) : x.site) : ''}`, f2, big ? 290 : nw), nx, sub, f2, reg, C.grey);
     t(money(amt), ax, base, big ? 15 : f1, bold, C.ink, true);
-    const cm = form.createTextField('comment' + i);
-    cm.addToPage(page, { x: big ? nx + 58 : 376, y: big ? y0 + 5 : y0 + 3, width: big ? ax - nx - 58 : 144, height: big ? 19 : rowH - 6, borderWidth: .8, borderColor: C.cbd, backgroundColor: C.cbg, font: reg }); cm.setFontSize(big ? 11 : 9);
+    const h = x.h; // previous payments on this PO: once per PO, on its last line
+    if (big) {
+      const y = sub - 18, txt = !h ? '' : !lastOfPo ? `PO ${h.po}: previous and total are on line ${lineOf}` : `Previous ${money(h.prev)} (${h.n} inv)  +  This ${money(h.now)}${h.k > 1 ? ` (${h.k} inv)` : ''}  =  `;
+      page.drawRectangle({ x: nx - 6, y: y - 5, width: ax - nx + 6, height: 17, color: C.pale }); t(txt, nx, y, 10.5, reg);
+      if (h && lastOfPo) { const w1 = reg.widthOfTextAtSize(txt, 10.5), tot = `Total ${money(h.total)}`; t(tot, nx + w1, y, 10.5, bold); if (h.final) t('PO complete', ax - 5, sub, 10, bold, L.rgb(.06, .42, .23), true); else if (h.value) t(`PO value ${money(h.value)}`, ax, sub, 9.5, reg, C.grey, true); }
+    } else if (h) {
+      const y = base; if (lastOfPo) { t(h.prev ? money(h.prev) : '-', 294, y, f1 * .92, reg, C.ink, true); t(money(h.total), 430, y, f1 * .92, bold, C.ink, true); t(h.n ? `${h.n} inv` : '', 294, sub, f2, reg, C.grey, true); t(h.final ? 'PO complete' : h.k > 1 ? `${h.k} inv + previous` : '', 430, sub, f2, reg, C.grey, true); } else t(`see line ${lineOf}`, 430, y, f2, reg, C.grey, true);
+    }
+    const cm = form.createTextField('comment' + i); if (!big && rowH > 26) cm.enableMultiline();
+    cm.addToPage(page, { x: big ? nx + 58 : 438, y: big ? y0 + 5 : y0 + 3, width: big ? ax - nx - 58 : 88, height: big ? 19 : rowH - 6, borderWidth: .8, borderColor: C.cbd, backgroundColor: C.cbg, font: reg }); cm.setFontSize(big ? 11 : 8);
     if (big) t('Comment', nx, y0 + 11, 10, reg, C.grey);
-    const bx = RX - box - (big ? 14 : 8), by = big ? y0 + 9 : y0 + (rowH - box) / 2, nok = form.createCheckBox('nok' + i); if (big) t('Not OK', bx + box / 2 + bold.widthOfTextAtSize('Not OK', 10) / 2, by + box + 5, 10, bold, C.red, true);
+    const bx = RX - box - (big ? 14 : 8), by = big ? y0 + (rowH - gap - box) / 2 - 7 : y0 + (rowH - box) / 2, nok = form.createCheckBox('nok' + i); if (big) t('Not OK', bx + box / 2 + bold.widthOfTextAtSize('Not OK', 10) / 2, by + box + 5, 10, bold, C.red, true);
     nok.addToPage(page, { x: bx, y: by, width: box, height: box, borderColor: C.red, borderWidth: 1.2, backgroundColor: C.white }); redX(pdf, nok, box);
     // red line through the row (hidden until X), shown by viewers that run the PDF's own script (Adobe)
     const st = form.createTextField('strike' + i); st.addToPage(page, { x: LX + 6, y: base + f1 * .3, width: ax - LX - 6, height: 1.8, borderWidth: 0, backgroundColor: C.red, font: reg }); st.enableReadOnly();
@@ -126,8 +154,8 @@ async function summaryPdf(g, ref, date, test) {
 
 // One invoice: a copy of its own PDF. The boxes go where page 1 is empty (bottom right first); on a full page the page is made
 // smaller and the boxes go under it, so nothing is covered.
-async function singlePdf(bytes, ref, test) {
-  const BW = 88, BH = 60, GAP = 2, src = await L.PDFDocument.load(bytes, { ignoreEncryption: true }); let page = src.getPage(0);
+async function singlePdf(bytes, ref, test, h) {
+  const BW = 88, BH = h ? 70 : 60, GAP = 2, src = await L.PDFDocument.load(bytes, { ignoreEncryption: true }); let page = src.getPage(0);
   if (src.isEncrypted) throw new Error('this PDF is locked, it cannot be stamped');
   if (['nok0', 'comment0'].some((n) => src.getForm().getFieldMaybe(n))) throw new Error('this PDF already has an MD Approval box');
   const rebuild = async (k, up) => {
@@ -160,6 +188,11 @@ async function singlePdf(bytes, ref, test) {
   page.drawText('NOT OK', { x: X(0), y: Y(55.5), size: 6.5 * hit.k, font: bold, color: C.red });
   page.drawText('COMMENT (IF NOT OK)', { x: X(12), y: Y(55.5), size: 6.5 * hit.k, font: bold, color: C.grey });
   page.drawText(ref, { x: X(88) - reg.widthOfTextAtSize(ref, 6 * hit.k), y: Y(43.2), size: 6 * hit.k, font: reg });
+  if (h) { // p771: the PO's previous payments above the boxes
+    page.drawRectangle({ x: X(0), y: Y(60.5), width: Z(88), height: Z(9.5), color: C.pale, borderColor: C.line, borderWidth: .6 });
+    const cell = (label, v, x, f, z) => { page.drawText(label, { x: X(x), y: Y(66.6), size: 6 * hit.k, font: bold, color: C.grey }); page.drawText(v, { x: X(x), y: Y(62.3), size: z * hit.k, font: f, color: C.ink }); };
+    cell(`PREVIOUS${h.n ? ` (${h.n} INV)` : ''}`, money(h.prev), 2, reg, 9); cell('THIS INVOICE', money(h.now), 31, reg, 9); cell(h.final ? 'TOTAL - PO COMPLETE' : 'TOTAL ON PO ' + plain(h.po), money(h.total), 58, bold, 9);
+  }
   const png = qrPng(ref); if (png) page.drawImage(await src.embedPng(png), { x: X(74), y: Y(46), width: Z(14), height: Z(14) });
   const form = src.getForm(), nok = form.createCheckBox('nok0'), cm = form.createTextField('comment0');
   nok.addToPage(page, { x: X(0), y: Y(46), width: Z(9), height: Z(9), borderColor: C.red, borderWidth: 1.2, backgroundColor: C.white }); redX(src, nok, Z(9));
@@ -206,16 +239,18 @@ async function proceed(picked, say) {
   L = await P().pdfLib();
   const good = [];
   for (const x of picked) { say(`Looking for the invoice PDFs · ${good.length + out.problems.length + 1} of ${picked.length}`); try { x.file = await findInv(x); good.push(x); } catch (e) { out.problems.push(what(x) + ': ' + (e.message || e)); } }
-  const groups = plan(good), now = new Date(), q = new Date(now.getTime() + 3 * 3600e3).toISOString(), stamp = q.slice(0, 10).replace(/-/g, '') + '-' + q.slice(11, 19).replace(/:/g, '');
+  say('Reading the previous payments');
+  const lost = new Set(await addHistory(good)); lost.forEach((x) => out.problems.push(what(x) + ': the previous payments could not be read, try again'));
+  const groups = plan(good.filter((x) => !lost.has(x))), now = new Date(), q = new Date(now.getTime() + 3 * 3600e3).toISOString(), stamp = q.slice(0, 10).replace(/-/g, '') + '-' + q.slice(11, 19).replace(/:/g, '');
   const date = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Qatar' });
   for (let i = 0; i < groups.length; i++) {
     const g = groups[i], ref = `MDA-${stamp}-${i + 1}`; say(`Making PDF ${i + 1} of ${groups.length}`);
     const one = g.items[0], label = g.kind === 'single' ? `PO ${one.r.po} ${fileText(noVendor(one.vendor) ? '' : one.vendor)}` : `${g.kind === 'vendor' ? 'Vendor' : 'Site'} ${fileText(g.name)}`;
     const name = `TEST ${label.trim()} ${ref}.pdf`;
     try {
-      const bytes = g.kind === 'single' ? await singlePdf(await P().helper('/pdf?kind=inv&file=' + encodeURIComponent(one.file), { bytes: true, timeout: 60000 }), ref, true) : await summaryPdf(g, ref, date, true);
+      const bytes = g.kind === 'single' ? await singlePdf(await P().helper('/pdf?kind=inv&file=' + encodeURIComponent(one.file), { bytes: true, timeout: 60000 }), ref, true, one.h) : await summaryPdf(g, ref, date, true);
       await saveFile(h, name, bytes);
-      out.files.push({ name, kind: g.kind, title: `${label.trim()}${g.part ? ' (part ' + g.part + ')' : ''}`, n: g.items.length, total: g.items.reduce((s, x) => s + cents(x.r.invValue), 0) });
+      out.files.push({ name, kind: g.kind, title: `${label.trim()}${g.part ? ' (part ' + g.part + ')' : ''}`, n: g.items.length, total: g.items.reduce((s, x) => s + pay(x), 0) });
     } catch (e) { out.problems.push(`${label}: ${e.message || e}`); }
   }
   return out;
@@ -233,10 +268,10 @@ function mailto(files) { // opens the PC's own mail program; the links go in whi
 function render(host, groups) {
   const all = groups.flatMap((g) => g.items.map((x) => ({ vendor: g.vendor, site: String(x.site || ''), r: x.r })));
   const live = new Set(all.map(idOf)); [...ticked].forEach((k) => { if (!live.has(k)) ticked.delete(k); });
-  const shown = plan(all), sumOf = (l) => l.reduce((n, x) => n + cents(x.r.invValue), 0), many = (n) => `${n} invoice${n === 1 ? '' : 's'}`;
+  const shown = plan(all), sumOf = (l) => l.reduce((n, x) => n + pay(x), 0), many = (n) => `${n} invoice${n === 1 ? '' : 's'}`;
   // p770 (martin: best layout): one card per PDF that Proceed would make, the vendor or site said once, long lists folded after 5 lines
   const line = (x, kind) => { const main = kind === 'vendor' ? 'PO ' + x.r.po : x.vendor, sub = [kind === 'vendor' ? '' : 'PO ' + x.r.po, 'Inv ' + (x.r.invNumber || x.r.invEntryID || '-'), kind === 'site' ? '' : siteLabel(x.site)].filter(Boolean).join(' · ');
-    return `<label class="ln"><input type="checkbox" data-mda-id="${esc(idOf(x))}" aria-label="PO ${esc(x.r.po)}"><span><b>${esc(main)}</b><small>${esc(sub)}</small></span><i>${money(cents(x.r.invValue))}</i></label>`; };
+    return `<label class="ln"><input type="checkbox" data-mda-id="${esc(idOf(x))}" aria-label="PO ${esc(x.r.po)}"><span><b>${esc(main)}</b><small>${esc(sub)}</small></span><i>${money(pay(x))}</i></label>`; };
   const lines = (items, kind) => items.slice(0, 5).map((x) => line(x, kind)).join('') + (items.length > 5 ? `<details><summary>Show ${items.length - 5} more</summary>${items.slice(5).map((x) => line(x, kind)).join('')}</details>` : '');
   const card = (g, i) => `<section class="cd"><label class="hd"><input type="checkbox" data-mda-g="${i}" aria-label="Tick all of ${esc(g.name)}"><span><b>${esc(g.name)}</b><small>${many(g.items.length)}${g.part ? ' · part ' + g.part : ''}</small></span><i>${money(sumOf(g.items))}</i></label>${lines(g.items, g.kind)}</section>`;
   const block = (kind, title, note) => { const l = shown.map((g, i) => [g, i]).filter(([g]) => g.kind === kind); if (!l.length) return '';
