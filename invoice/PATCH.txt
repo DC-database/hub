@@ -1,3 +1,8 @@
+18.0.0 patch 783 - 29-Dec-2026
+1. MD Approval email (martin): the email opens already filled, with the invoice names as links. The button downloads a ready Outlook email; click the downloaded file. No Ctrl+V any more.
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-md-approval.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 782 - 29-Dec-2026
 1. MD Approval: patch 781 had a typing error that stopped the For MD tab from loading. Fixed.
 Files: index.html, js/iba-md-approval.js, js/iba-office-boot.js
