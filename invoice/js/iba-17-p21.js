@@ -214,7 +214,7 @@
     function start() {
         buildClock();
         tick();
-        setInterval(tick, 1000);
+        setInterval(() => { if (!document.hidden && !(document.body && document.body.classList.contains('iba-office-on'))) tick(); }, 1000); // p787: not hidden / under the AI Office
         addCardButtons();
         try { new MutationObserver(queue).observe(document.body, { childList: true, subtree: true }); } catch (_) {}
     }

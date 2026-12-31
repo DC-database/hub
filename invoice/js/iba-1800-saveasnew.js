@@ -84,6 +84,6 @@
         paint();
     }
 
-    setInterval(paint, 800);
+    setInterval(() => { if (!document.hidden && !(document.body && document.body.classList.contains('iba-office-on'))) paint(); }, 800); // p787: not hidden / under the AI Office
     window.ibaSaveAsNew = { run, paint };
 })();

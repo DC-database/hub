@@ -7378,7 +7378,7 @@ document.querySelectorAll('.sidebar-version-display').forEach(el => {
     setTimeout(refreshWelcomePremiumDetails, 250);
     setTimeout(refreshWelcomePremiumDetails, 1200);
     if (!window.__ibaWelcomeClockInterval) {
-        window.__ibaWelcomeClockInterval = setInterval(refreshWelcomePremiumDetails, 1000);
+        window.__ibaWelcomeClockInterval = setInterval(function () { if (!document.hidden && !(document.body && document.body.classList.contains('iba-office-on'))) refreshWelcomePremiumDetails(); }, 1000); // p787
     }
 
     if (typeof window.showView === 'function' && !window.__ibaWelcomeShowViewWrapped) {

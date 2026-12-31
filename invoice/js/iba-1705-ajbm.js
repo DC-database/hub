@@ -138,7 +138,7 @@
     function start() {
         css();
         sync();
-        setInterval(sync, 700);
+        setInterval(() => { if (!(document.body && document.body.classList.contains('iba-office-on'))) sync(); }, 700); // p787: not under the AI Office
         try {
             const mo = new MutationObserver(() => { clearTimeout(start.t); start.t = setTimeout(sync, 60); });
             const l = $('im-entry-sidebar-list'); if (l) mo.observe(l, { childList: true });

@@ -125,6 +125,6 @@
             const x = top.querySelector('[data-iph-x]'); top.insertBefore(b, x || null);
         }
     }
-    setInterval(addButtons, 1200);
+    setInterval(() => { if (!document.hidden) addButtons(); }, 1200); // p787
     window.ibaIrisGuide = { open, close, _sections: SECTIONS };
 })();

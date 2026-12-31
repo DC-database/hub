@@ -118,7 +118,9 @@
   function small() { return onPhone(); }
   // where the rain is drawn: the phone workspace (its photo is its own background) or the desktop photo layer
   function host() { return phoneRoot() || document.getElementById('iba-bg-layer'); }
-  function wanted() { return LEVELS[level()] > 0 && !reduced() && !cover() && !document.hidden && !!host(); }
+  // 18.0.0 patch 787 (martin: AI Office slow): the AI Office covers the page, so no weather / video is drawn under it
+  function underOffice() { var b = document.body; return !!(b && b.classList.contains('iba-office-on')); }
+  function wanted() { return LEVELS[level()] > 0 && !reduced() && !cover() && !document.hidden && !underOffice() && !!host(); }
   function count() { var n = LEVELS[level()]; return small() ? Math.round(n * 0.4) : n; }
 
   function drop(top) {
@@ -297,7 +299,7 @@
   // background): the old video now keeps playing until the new one really plays, then the new one fades
   // in OVER it (no photo gap). The last 3 videos stay loaded (paused), so going back is instant.
   var vd = null, pool = {}, poolOrder = [];
-  function vWanted() { var n = vshown[cur()]; return n && !reduced() && !onPhone() && document.getElementById('iba-bg-layer') ? n : ''; }
+  function vWanted() { var n = vshown[cur()]; return n && !reduced() && !onPhone() && !underOffice() && document.getElementById('iba-bg-layer') ? n : ''; }
   function vids(host) { return Array.prototype.filter.call(host.children, function (c) { return c.tagName === 'VIDEO'; }); }
   function onTop(host, el) { var vs = vids(host); var last = vs[vs.length - 1]; if (last !== el) host.insertBefore(el, last ? last.nextSibling : host.firstChild); }
   function hideOthers() { Object.keys(pool).forEach(function (k) { var o = pool[k]; if (o && o !== vd) { o.style.opacity = '0'; try { o.pause(); } catch (_) {} o.removeAttribute('id'); } }); }

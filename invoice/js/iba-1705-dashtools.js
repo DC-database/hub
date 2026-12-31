@@ -49,7 +49,7 @@
         g.insertBefore(b, g.firstChild);
     }
     function tick() { try { move(); } catch (_) {} try { n2a(); } catch (_) {} }
-    function start() { tick(); setInterval(tick, 1500); }
+    function start() { tick(); setInterval(() => { if (!document.hidden && !(document.body && document.body.classList.contains('iba-office-on'))) tick(); }, 1500); } // p787
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
     window.ibaDashTools = { move };
 })();

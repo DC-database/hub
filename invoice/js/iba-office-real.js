@@ -56,7 +56,9 @@ const rnd = (() => { let s = 1234567; return () => (s = (s * 16807) % 2147483647
 /* ---------- renderer ---------- */
 const canvas = document.createElement('canvas'); canvas.className = 'iba-real-canvas'; // p180
 const TOUCH = !!window.matchMedia?.('(pointer: coarse)').matches; // p428: phone / tablet = game-style controls, bigger tap areas
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+// p787: Light mode PCs (Settings > Speed) skip the screen's edge smoothing; the office is drawn through the effect passes anyway
+const LITE_PC = (() => { try { return !!window.ibaLite?.on() && quality === 'performance'; } catch (_) { return false; } })();
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LITE_PC, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, quality === 'performance' ? 1 : 2));
 renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -6767,18 +6769,23 @@ function updateLabs() {
   const w = canvas.clientWidth, h = canvas.clientHeight, dist = camera.position.distanceTo(controls.target);
   const viewingFloor = LOFT ? (loftBasementInView() ? -1 : currentLoftPosition()?.floor) : 0;
   const upOnly = LOFT && controls.target.y > 2; // p276: looking at the upper floor: hide ground floor names (they show through the floor)
-  const put = (d, v) => { if (deptFocus && !deptFocusHas(v.x, v.z, .2, v.y)) { d.hidden = true; return false; } if ((LOFT && (viewingFloor === -1 ? v.y >= -.15 : v.y < -.15)) || (viewingFloor === 2 && v.y < LHT) || (upOnly && v.y < LMZ - .4)) { d.hidden = true; return false; } v.project(camera); if (v.z > 1 || v.x < -1.2 || v.x > 1.2 || v.y < -1.2 || v.y > 1.2) { d.hidden = true; return false; } d.hidden = false; d.style.left = ((v.x + 1) / 2 * w) + 'px'; d.style.top = ((1 - v.y) / 2 * h) + 'px'; return true; };
+  // p787 (martin: office slow): only touch a label when it really moved (whole pixels) or changes shown/hidden. Writing every
+  // label every frame made the browser recheck the whole page about 30 times a second, even with the camera standing still.
+  const hide = (d) => { if (!d.hidden) d.hidden = true; return false; };
+  const put = (d, v) => { if (deptFocus && !deptFocusHas(v.x, v.z, .2, v.y)) return hide(d); if ((LOFT && (viewingFloor === -1 ? v.y >= -.15 : v.y < -.15)) || (viewingFloor === 2 && v.y < LHT) || (upOnly && v.y < LMZ - .4)) return hide(d); v.project(camera); if (v.z > 1 || v.x < -1.2 || v.x > 1.2 || v.y < -1.2 || v.y > 1.2) return hide(d); if (d.hidden) d.hidden = false;
+    const x = Math.round((v.x + 1) / 2 * w), y = Math.round((1 - v.y) / 2 * h);
+    if (d._lx !== x || !d.style.left) { d._lx = x; d.style.left = x + 'px'; } if (d._ly !== y || !d.style.top) { d._ly = y; d.style.top = y + 'px'; } return true; };
   for (const l of ROOMLAB) {
     const avatar = l.privateHatch && currentLoftPosition();
     if (l.privateHatch && (!loftOwner() || avatar?.floor !== 0 ||
         Math.hypot(avatar.x - privateLift.x, avatar.z - privateLift.z) > 4 || loftTrip)) {
-      l.d.hidden = true;
+      hide(l.d);
     } else put(l.d, _w.copy(l.pos));
   }
-  CABS3.forEach((c) => { if (c.always || c.n > 0) put(c.lab, _w.copy(c.pos)); else c.lab.hidden = true; });
-  ACT.forEach((a, ap) => { const p = a.p; if (ap.hidden) { a.lab.hidden = true; if (a.bub) a.bub.hidden = true; return; }
+  CABS3.forEach((c) => { if (c.always || c.n > 0) put(c.lab, _w.copy(c.pos)); else hide(c.lab); });
+  ACT.forEach((a, ap) => { const p = a.p; if (ap.hidden) { hide(a.lab); if (a.bub) hide(a.bub); return; }
     p.root.getWorldPosition(_w); const sitting = a.mode === 'seat'; _w.y += p.cute ? (sitting ? 1.5 : 1.45) : sitting ? 1.55 : 1.95; const y0 = _w.y;
-    if (dist > 40 && !ap.me) a.lab.hidden = true; else put(a.lab, _w);
+    if (dist > 40 && !ap.me) hide(a.lab); else put(a.lab, _w);
     const talk = ap.bubble && performance.now() < ap.bubbleT ? String(ap.bubble) : '';
     if (talk !== a.bubT) { a.bubT = talk; if (a.bub) { a.bub.remove(); a.bub = null; } if (talk) { a.bub = document.createElement('div'); a.bub.className = 'bubl' + (ap.chatBubble === 'pub' ? ' pub' : ''); a.bub.textContent = talk.length > 120 ? talk.slice(0, 119) + '…' : talk; labelsEl.appendChild(a.bub); } }
     if (a.bub) { _w.set(0, 0, 0); p.root.getWorldPosition(_w); _w.y = y0 + .45; put(a.bub, _w); } });

@@ -203,6 +203,7 @@
   }
 
   function tickClock() {
+    if (document.hidden || (document.body && document.body.classList.contains('iba-office-on'))) return; // 18.0.0 patch 787: no clock work hidden / under the AI Office
     const now = (window.ibaQatarNow ? window.ibaQatarNow() : new Date()); // 18.0.0 patch 95: Qatar time on every device
     const h = now.getHours() % 12;
     const m = now.getMinutes();

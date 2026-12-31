@@ -593,6 +593,18 @@
  "text": "Since **18.0.0 patch 610** (martin, 17-Dec-2026): the moving background (page video, rain, snow, thunder and the other weather) is **off by default for everyone**. People see the page's still photo.\n\n- The Super Admin decides. Settings > My background has two switches:\n  - **Me**: turns the moving background on or off for the Super Admin's own screen on this PC.\n  - **Everyone else**: Off (still photo, the default) or On. Saved online for everyone (system_settings/shell_backgrounds/movingForAll).\n- When Everyone else is On, people see the video and weather the Super Admin picked, and people with the \"Background: Moving / Still switch\" skill (Accounts by default) can still turn it off for their own screen.\n- Which video and weather each page gets is still set in Settings > Shell Backgrounds > Moving background. Preview there always plays, even when your own switch is off.\n- Light speed mode, phones' Z Flip cover screen and \"reduce motion\" on the PC still keep the background still.\n\nRelated: [[Window look (pop-ups)]]"
 },
  {
+  "id": "speed-light-mode",
+  "title": "Speed (Light mode)",
+  "who": "all",
+  "status": "ready",
+  "links": [
+   "Moving background",
+   "AI Office"
+  ],
+  "words": "slow speed lag laggy light mode full auto faster performance office pc graphics settings speed",
+  "text": "Since **18.0.0 patch 787** (martin, 31-Dec-2026, \"the system is slow, both Invoice Management and the AI Office\"):\n\n- **Settings > Speed** (each PC): Auto (best) / Light / Full. Light = no moving background, weather, glass blur or endless glow animations. Everything else works the same.\n- **Auto now picks Light** when the PC has 4 cores or less, 4 GB or less, OR uses built-in graphics (Intel / basic) with 8 cores or less (most office PCs). It also switches to Light when the page is stuck more than 10% of a minute twice in the first 20 minutes (remembered 7 days). Anyone can still pick Full.\n- **While the AI Office is open** the invoice pages under it rest: no background video, rain or weather, no clocks, list fitting or page buttons checks. They come back the moment the office closes.\n- **AI Office name labels** (rooms, people, cabinets) are only moved when they really move, not every frame. On Light mode PCs the office also skips edge smoothing.\n- Still heavy (later, in small steps): every page loads about 257 files (10 MB) and very big style files; tidying those is planned.\n\nRelated: [[Moving background]], [[AI Office]]"
+ },
+ {
   "id": "window-look",
   "title": "Window look (pop-ups)",
   "who": "all",

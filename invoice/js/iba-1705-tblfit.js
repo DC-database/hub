@@ -83,6 +83,7 @@
     }
     function fit() {
         if (document.hidden || (Date.now() - (window.ibaScrollAt || 0) < 600)) return; // 18.0.0 patch 130: no measuring while a list scrolls
+        if (document.body && document.body.classList.contains('iba-office-on')) return; // 18.0.0 patch 787: the AI Office covers the page, nothing to fit under it
         if (api.off || !pcOk()) { release(); return; }
         const w = pick();
         if (!w) { release(); return; }

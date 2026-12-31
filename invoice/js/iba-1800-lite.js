@@ -12,7 +12,21 @@
   function mode() { var m = ls(MODE); return m === 'on' || m === 'off' ? m : 'auto'; }
   function cores() { return Number(navigator.hardwareConcurrency) || 8; }
   function mem() { return Number(navigator.deviceMemory) || 8; }
-  function weakHw() { return cores() <= 4 || mem() <= 4; }
+  // 18.0.0 patch 787 (martin: system slow): most office PCs report 8 threads / 8 GB, so the old test (4 or less) never
+  // switched Light on. Now also Light when the PC draws with its built-in (Intel / basic) graphics and has 8 threads or less.
+  var gpuName = null;
+  function gpu() {
+    if (gpuName !== null) return gpuName;
+    gpuName = '';
+    try {
+      var c = document.createElement('canvas'), gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+      if (gl) { var x = gl.getExtension('WEBGL_debug_renderer_info'); gpuName = String((x && gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || '');
+        var lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); }
+    } catch (_) {}
+    return gpuName;
+  }
+  function basicGpu() { return /intel|uhd|iris|hd graphics|microsoft basic|swiftshader|llvmpipe|software/i.test(gpu()); }
+  function weakHw() { return cores() <= 4 || mem() <= 4 || (cores() <= 8 && basicGpu()); }
   function slowSeen() { try { var o = JSON.parse(ls(AUTO) || 'null'); return !!(o && o.slow && Date.now() - o.at < 7 * 864e5); } catch (_) { return false; } }
   function pc() { try { return window.matchMedia('(pointer: fine)').matches && window.innerWidth >= 900; } catch (_) { return true; } }
   function on() { var m = mode(); return m === 'on' || (m === 'auto' && pc() && (weakHw() || slowSeen())); }
@@ -20,7 +34,8 @@
     var m = mode();
     if (m === 'on') return 'Light (you chose it)';
     if (m === 'off') return 'Full (you chose it)';
-    if (weakHw()) return 'Auto: light, this PC has ' + cores() + ' cores' + (navigator.deviceMemory ? ' / ' + mem() + ' GB' : '');
+    if (cores() <= 4 || mem() <= 4) return 'Auto: light, this PC has ' + cores() + ' cores' + (navigator.deviceMemory ? ' / ' + mem() + ' GB' : '');
+    if (weakHw()) return 'Auto: light, this PC uses built-in graphics (' + cores() + ' cores)';
     if (slowSeen()) return 'Auto: light, the screen was drawing slowly';
     return 'Auto: full, this PC is fast enough';
   }
@@ -64,6 +79,21 @@
     requestAnimationFrame(f);
   }
   window.addEventListener('load', function () { setTimeout(measure, 6000); });
+  // 18.0.0 patch 787: also watch real work. If the page is stuck (long jobs) more than 10% of a minute, twice within
+  // the first 20 minutes, this PC is too slow for the effects: Light from now on (remembered 7 days, auto mode only).
+  (function watchBusy() {
+    if (!window.PerformanceObserver || !pc()) return;
+    var sum = 0, bad = 0, minutes = 0, obs = null;
+    try { obs = new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { sum += e.duration; }); }); obs.observe({ type: 'longtask', buffered: false }); } catch (_) { return; }
+    var t = setInterval(function () {
+      var busy = sum; sum = 0;
+      if (document.hidden) return;
+      minutes++;
+      if (mode() === 'auto' && !on() && busy > 6000) bad++;
+      if (bad >= 2) { ls(AUTO, JSON.stringify({ slow: true, at: Date.now(), busy: Math.round(busy) })); apply(); }
+      if (bad >= 2 || minutes >= 20 || mode() !== 'auto' || on()) { clearInterval(t); try { obs.disconnect(); } catch (_) {} }
+    }, 60000);
+  })();
 
   // Settings > Speed (everyone, this PC only)
   function paint() {
