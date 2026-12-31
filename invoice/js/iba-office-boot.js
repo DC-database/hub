@@ -48,7 +48,7 @@
             })
             .then(function () { if (!window.ibaOfficePrint) return script('js/iba-office-print.js?v=18.0.0-p768'); })
             .then(function () { if (!window.ibaDna) return script('js/iba-office-dna.js?v=18.0.0-p768'); }) // p626 DNA (Delivery Note Approval)
-            .then(function () { if (!window.ibaMdApproval) return script('js/iba-md-approval.js?v=18.0.0-p785').catch(function () {}); }) // p769 MD Approval pick list (CEO list tab)
+            .then(function () { if (!window.ibaMdApproval) return script('js/iba-md-approval.js?v=18.0.0-p786').catch(function () {}); }) // p769 MD Approval pick list (CEO list tab)
             .catch(function (e) { coreLoading = null; throw e; });
         return coreLoading;
     }

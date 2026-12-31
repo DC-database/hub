@@ -1,3 +1,8 @@
+18.0.0 patch 786 - 31-Dec-2026
+1. MD Approval (martin): the PDFs are saved in DC Files\MD Approval again, and the email links open from there. The SharePoint folder IBA Projects > MD Approval is refused, so the two are not mixed.
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-md-approval.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 785 - 29-Dec-2026
 1. MD Approval email (martin): the Send to switch decides who gets it. Me (test) = sent to you through Outlook. MD = Outlook opens the finished email with the MD's address, you press Send. No downloaded file any more.
 2. PC side: print-helper iba-dna.ps1 (new /dna-mail) + new iba-mail.ps1. Run "Install print helper.bat" once. Without it the ready email file is downloaded as before.
