@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#170f2b">
+<title>Karaoke Remote</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Outfit:wght@400;600;800&family=Share+Tech+Mono&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="remote.css">
+</head>
+<body class="remote">
+<main class="r-wrap">
+  <header class="r-head">
+    <div class="brand">Karaoke Remote</div>
+    <span id="conn" class="r-conn">Connecting…</span>
+  </header>
+
+  <section class="r-now">
+    <div class="section-label" id="nowLabel">Now</div>
+    <div id="nowTitle" class="r-now-title">Nothing playing</div>
+    <div id="nowScore" class="r-score" hidden></div>
+  </section>
+
+  <section class="r-display">
+    <div id="digits" class="digits empty">----</div>
+    <div id="digitsInfo" class="display-info">Type a number, then press Enter</div>
+  </section>
+
+  <div class="keypad r-keypad" id="keypad">
+    <button type="button" data-key="1">1</button><button type="button" data-key="2">2</button><button type="button" data-key="3">3</button>
+    <button type="button" data-key="4">4</button><button type="button" data-key="5">5</button><button type="button" data-key="6">6</button>
+    <button type="button" data-key="7">7</button><button type="button" data-key="8">8</button><button type="button" data-key="9">9</button>
+    <button type="button" data-key="clear" class="k-clear">Clear</button><button type="button" data-key="0">0</button><button type="button" data-key="back" class="k-back" aria-label="Delete last digit">&#9003;</button>
+    <button type="button" data-key="enter" class="k-enter">Enter &#9654;</button>
+  </div>
+
+  <div class="r-actions">
+    <button id="stopBtn" class="chip danger" type="button">Stop &amp; score</button>
+    <button id="sceneBtn" class="chip" type="button">Change scenery</button>
+    <button id="otherBtn" class="chip" type="button">Other video</button>
+    <button id="nextBtn" class="chip" type="button">Next song</button>
+  </div>
+
+  <section class="r-mic">
+    <button id="micBtn" class="big-btn" type="button">Use this phone as the mic</button>
+    <div class="meter"><span class="meter-label">Mic</span><div class="meter-track"><div id="meterFill" class="meter-fill"></div></div></div>
+    <p id="micNote" class="muted"></p>
+  </section>
+
+  <section>
+    <div class="section-label">Up next</div>
+    <ol id="queueList" class="queue-list"></ol>
+    <p id="queueEmpty" class="muted">No songs waiting.</p>
+  </section>
+
+  <section>
+    <div class="book-head">
+      <div class="section-label">Song book</div>
+      <input id="search" type="search" placeholder="Search title or artist" autocomplete="off">
+    </div>
+    <p id="bookCount" class="muted book-count"></p>
+    <ul id="songList" class="song-list"></ul>
+    <div id="online" class="online" hidden>
+      <button id="onlineBtn" class="big-btn" type="button"></button>
+      <p id="onlineMsg" class="muted" hidden></p>
+      <ul id="onlineList" class="song-list"></ul>
+    </div>
+  </section>
+</main>
+<script src="songs.js"></script>
+<script src="catalog.js"></script>
+<script src="mic.js"></script>
+<script src="remote.js"></script>
+</body>
+</html>

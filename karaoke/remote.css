@@ -1,0 +1,22 @@
+body.remote { font-size: 17px; }
+.r-wrap {
+  max-width: 560px; margin: 0 auto; display: grid; gap: 16px;
+  padding-block: 16px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.r-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.r-head .brand { font-size: 26px; }
+.r-conn { font-size: 14px; color: var(--muted); }
+.r-conn.ok { color: var(--good); }
+.r-now { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+.r-now-title { font-weight: 800; font-size: 20px; overflow-wrap: anywhere; }
+.r-score { font-family: var(--f-led); color: var(--led); font-size: 56px; line-height: 1; margin-top: 6px; }
+.r-display { background: #0c0716; border-radius: 12px; padding: 10px 14px; border: 2px solid #000; }
+.r-display .digits { font-size: 64px; }
+.r-keypad button { font-size: 30px; padding-block: 12px; }
+.r-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.r-actions .chip { flex: 1 1 140px; justify-content: center; }
+.r-mic { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: grid; gap: 10px; }
+.r-mic .big-btn[aria-pressed="true"] { background: var(--good); color: #062a1c; }
+.r-mic .muted { margin: 0; }

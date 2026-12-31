@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Home Karaoke</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Outfit:wght@400;600;800&family=Share+Tech+Mono&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ SONG BOOK / NUMBER PAD ============ -->
+<main id="home" class="screen">
+  <header class="topbar">
+    <h1 class="brand">Home Karaoke</h1>
+    <div class="topbar-actions">
+      <button id="micBtn" class="chip" type="button" aria-pressed="false">
+        <span class="dot" aria-hidden="true"></span><span id="micLabel">Turn on mic</span>
+      </button>
+      <button id="soundBtn" class="chip" type="button" aria-pressed="true">
+        <span class="dot" aria-hidden="true"></span><span id="soundLabel">Sounds on</span>
+      </button>
+      <label class="chip select-chip" for="scenerySelect">Scenery
+        <select id="scenerySelect"></select>
+      </label>
+      <input id="ownVideo" type="file" accept="video/*" hidden>
+      <button id="addSongBtn" class="chip" type="button">+ Add song</button>
+      <button id="devicesBtn" class="chip" type="button" hidden>Phone remote &amp; TV</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <section class="machine" aria-label="Number pad">
+      <div class="display" aria-live="polite">
+        <div class="display-label">Song number</div>
+        <div id="numberDisplay" class="digits">----</div>
+        <div id="numberInfo" class="display-info">Type a number, then press Enter</div>
+      </div>
+
+      <div class="keypad" id="keypad">
+        <button type="button" data-key="1">1</button>
+        <button type="button" data-key="2">2</button>
+        <button type="button" data-key="3">3</button>
+        <button type="button" data-key="4">4</button>
+        <button type="button" data-key="5">5</button>
+        <button type="button" data-key="6">6</button>
+        <button type="button" data-key="7">7</button>
+        <button type="button" data-key="8">8</button>
+        <button type="button" data-key="9">9</button>
+        <button type="button" data-key="clear" class="k-clear">Clear</button>
+        <button type="button" data-key="0">0</button>
+        <button type="button" data-key="back" class="k-back" aria-label="Delete last digit">&#9003;</button>
+        <button type="button" data-key="enter" class="k-enter">Enter &#9654;</button>
+      </div>
+
+      <div class="queue">
+        <div class="section-label">Up next</div>
+        <ol id="queueList" class="queue-list"></ol>
+        <p id="queueEmpty" class="muted">No songs waiting. Enter a number to add one.</p>
+      </div>
+    </section>
+
+    <section class="book" aria-label="Song book">
+      <div class="book-head">
+        <div class="section-label">Song book</div>
+        <input id="search" type="search" placeholder="Search title or artist" autocomplete="off">
+      </div>
+      <div id="groupTabs" class="group-tabs" role="group" aria-label="Song groups"></div>
+      <p id="bookCount" class="muted book-count"></p>
+      <ul id="songList" class="song-list"></ul>
+      <p id="noResults" class="muted" hidden>That song isn't in the book.</p>
+      <button id="moreBtn" class="chip more-btn" type="button" hidden>Show more songs</button>
+      <div id="online" class="online" hidden>
+        <button id="onlineBtn" class="big-btn" type="button"></button>
+        <p id="onlineMsg" class="muted" hidden></p>
+        <ul id="onlineList" class="song-list"></ul>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- ============ PLAYER ============ -->
+<section id="stage" class="screen" hidden>
+  <div id="playerWrap" class="player-wrap">
+    <div class="scenery-layer" aria-hidden="true">
+      <canvas id="scenery3d" hidden></canvas>
+      <div id="scenery"></div>
+      <video id="sceneryLocal" muted loop playsinline hidden></video>
+    </div>
+    <div class="karaoke-layer"><div id="player"></div></div>
+    <div id="finding" class="finding" hidden><span class="spin" aria-hidden="true"></span><span id="findingText"></span></div>
+  </div>
+
+  <div id="reserveToast" class="reserve-toast" hidden>
+    <span class="reserve-label">Reserve</span>
+    <span id="reserveDigits" class="digits small"></span>
+    <span id="reserveInfo" class="reserve-info"></span>
+  </div>
+
+  <div class="stage-bar">
+    <div class="now">
+      <span id="nowNumber" class="now-number"></span>
+      <span id="nowTitle" class="now-title"></span>
+    </div>
+    <div class="meter" title="Microphone level">
+      <span class="meter-label" id="meterLabel">Mic</span>
+      <div class="meter-track"><div id="meterFill" class="meter-fill"></div></div>
+    </div>
+    <button id="sceneBtn" class="chip" type="button" title="Change the background">Scenery: <span id="sceneLabel">Mix</span></button>
+    <button id="screenBtn" class="chip" type="button" title="Change how the lyrics sit on the scenery">Screen: <span id="screenLabel">Medium</span></button>
+    <button id="otherBtn" class="chip" type="button" title="Try a different video for this song">Other video</button>
+    <button id="stopBtn" class="chip danger" type="button">Stop &amp; score</button>
+  </div>
+  <p class="stage-hint">Type a number and press Enter to reserve the next song. Esc stops.</p>
+</section>
+
+<!-- ============ SCORE ============ -->
+<section id="scoreScreen" class="screen score-screen" hidden>
+  <div class="score-card">
+    <div class="score-song" id="scoreSong"></div>
+    <div class="score-label">Your score</div>
+    <div class="score-number" id="scoreNumber">0</div>
+    <div class="stars" id="scoreStars" aria-hidden="true"></div>
+    <div class="score-comment" id="scoreComment"></div>
+    <dl class="breakdown" id="scoreBreakdown">
+      <div><dt>Singing time</dt><dd id="bdTime">0%</dd></div>
+      <div><dt>Steadiness</dt><dd id="bdSteady">0%</dd></div>
+      <div><dt>Power</dt><dd id="bdPower">0%</dd></div>
+    </dl>
+    <p class="muted" id="scoreNote"></p>
+    <div class="score-actions">
+      <button id="nextBtn" class="big-btn" type="button">Next song</button>
+      <button id="homeBtn" class="big-btn ghost" type="button">Song book</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ADD SONG ============ -->
+<div id="addDialog" class="modal" hidden>
+  <form id="addForm" class="modal-card">
+    <h2>Add a song</h2>
+    <p class="muted">Find a karaoke version on YouTube, copy the link from the address bar, and paste it here.</p>
+    <label for="fNumber">Number</label>
+    <input id="fNumber" type="number" min="1" max="99999" required>
+    <label for="fTitle">Song title</label>
+    <input id="fTitle" type="text" required>
+    <label for="fArtist">Artist</label>
+    <input id="fArtist" type="text">
+    <label for="fLink">YouTube link</label>
+    <input id="fLink" type="text" placeholder="https://www.youtube.com/watch?v=..." required>
+    <p id="formError" class="form-error" hidden></p>
+    <div class="modal-actions">
+      <button type="button" id="cancelAdd" class="big-btn ghost">Cancel</button>
+      <button type="submit" class="big-btn">Save song</button>
+    </div>
+    <p class="muted small-print">Songs you add here are saved in this browser on this computer.</p>
+  </form>
+</div>
+
+<!-- ============ DEVICES ============ -->
+<div id="devicesDialog" class="modal" hidden>
+  <div class="modal-card wide">
+    <h2>Phone remote &amp; TV</h2>
+    <p class="muted">Open one of these on a phone, tablet, TV or another computer. Scan the code with your phone camera.</p>
+    <div id="tsSetup" class="ts-setup" hidden>
+      <p><strong>Use the phone as a microphone too.</strong> Phones only allow the mic on a secure link. Tailscale can make one for this computer.</p>
+      <button id="tsBtn" class="big-btn" type="button">Turn on Tailscale secure link</button>
+      <p id="tsMsg" class="muted"></p>
+    </div>
+    <div id="devicesList" class="dev-list"></div>
+    <div class="modal-actions"><button type="button" id="closeDevices" class="big-btn ghost">Close</button></div>
+  </div>
+</div>
+
+<!-- ============ START SCREEN ============ -->
+<div id="splash" class="splash" role="button" tabindex="0">
+  <div class="splash-inner">
+    <div class="brand big">Home Karaoke</div>
+    <div class="splash-tap">Tap or press any key to start</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="songs.js"></script>
+<script src="catalog.js"></script>
+<script src="scenes3d.js"></script>
+<script src="mic.js"></script>
+<script src="fx.js"></script>
+<script src="scenery.js"></script>
+<script src="app.js"></script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</body>
+</html>
