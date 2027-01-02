@@ -1011,11 +1011,27 @@ async function returnHr(key) {
 function hrForm(key) {
   const t = st.hr.find((x) => String(x.key) === String(key)); if (!t || !H() || !H().formHtml) return toast('The form is not ready yet.');
   sheet(`<h4>${esc(t.reqNo || 'Transfer')} · form</h4><div class="hrwrap" style="overflow:hidden;border-radius:10px;background:#fff;margin:8px 0"><iframe class="hrform" sandbox="allow-same-origin" title="Manpower form" style="width:1100px;height:800px;border:0;transform-origin:0 0;display:block"></iframe></div>
-    <div class="btns b2"><button type="button" class="btn rej" data-hrej="${esc(t.key)}">Reject</button><button type="button" class="btn ok" data-hok="${esc(t.key)}">Approve</button></div><button type="button" class="btn" style="width:100%;margin-top:8px" data-x>Close</button>`);
+    <div class="btns b2"><button type="button" class="btn rej" data-hrej="${esc(t.key)}">Reject</button><button type="button" class="btn ok" data-hok="${esc(t.key)}">Approve</button></div><button type="button" class="btn" style="width:100%;margin-top:8px" data-hr-full="${esc(t.key)}">Full screen</button><button type="button" class="btn" style="width:100%;margin-top:8px" data-x>Close</button>`);
   const f = root.querySelector('[data-sheet] iframe.hrform'); if (!f) return;
   // the A4 landscape form is drawn 1100 px wide and shrunk to the phone width, so the COO / MD boxes show without side scrolling
   f.onload = () => { try { const w = f.parentNode.clientWidth || 340, h = Math.max(500, f.contentDocument.documentElement.scrollHeight), k = w / 1100; f.style.height = h + 'px'; f.style.transform = 'scale(' + k + ')'; f.parentNode.style.height = Math.ceil(h * k) + 'px'; } catch (_) {} };
   f.srcdoc = H().formHtml(t);
+}
+// p816 (martin): the form in full screen. Fit = whole width of the phone; Zoom = real size, move around with the finger. Turn the phone for a bigger view.
+function hrFull(key) {
+  const t = st.hr.find((x) => String(x.key) === String(key)); if (!t || !H() || !H().formHtml) return;
+  let o = root.querySelector('[data-hrfull]'); if (o) o.remove();
+  o = document.createElement('div'); o.setAttribute('data-hrfull', ''); o.style.cssText = 'position:fixed;inset:0;z-index:50;background:#0F2230;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)';
+  o.innerHTML = `<div style="display:flex;align-items:center;gap:8px;padding:8px 10px"><b style="flex:1;font-size:15px;color:#fff">${esc(t.reqNo || 'Form')}</b><button type="button" class="btn" data-hrzoom style="padding:0 14px;min-height:38px;line-height:38px">Zoom</button><button type="button" class="btn ok" data-hrclose style="padding:0 14px;min-height:38px;line-height:38px">Close</button></div>
+    <div data-hrbox style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;background:#fff"><div data-hrin><iframe sandbox="allow-same-origin" title="Manpower form" style="width:1100px;height:800px;border:0;transform-origin:0 0;display:block;background:#fff"></iframe></div></div>`;
+  root.appendChild(o);
+  const box = o.querySelector('[data-hrbox]'), inner = o.querySelector('[data-hrin]'), f = o.querySelector('iframe'); let zoom = false, h = 800;
+  const fit = () => { const k = zoom ? 1 : (box.clientWidth || 360) / 1100; f.style.transform = 'scale(' + k + ')'; inner.style.width = Math.ceil(1100 * k) + 'px'; inner.style.height = Math.ceil(h * k) + 'px'; o.querySelector('[data-hrzoom]').textContent = zoom ? 'Fit' : 'Zoom'; };
+  f.onload = () => { try { h = Math.max(600, f.contentDocument.documentElement.scrollHeight); f.style.height = h + 'px'; } catch (_) {} fit(); };
+  f.srcdoc = H().formHtml(t);
+  const onR = () => { if (!o.isConnected) return removeEventListener('resize', onR); fit(); }; addEventListener('resize', onR);
+  o.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); if (b.hasAttribute('data-hrclose')) { o.remove(); removeEventListener('resize', onR); } else if (b.hasAttribute('data-hrzoom')) { zoom = !zoom; fit(); } });
+  fit();
 }
 async function approveHr(key) {
   const t = st.hr.find((x) => String(x.key) === String(key)); if (!t || !H()) return;
@@ -1747,6 +1763,7 @@ function onClick(e) {
     if (d.snOk) return approveInv(g.rows.filter((t) => st.sel.has('i' + t.key)).map((t) => t.key));
     const ok = g.rows.filter(tickOk).map((t) => 'i' + t.key), on = ok.length && ok.every((k) => st.sel.has(k)); ok.forEach((k) => (on ? st.sel.delete(k) : st.sel.add(k))); return paint(); }
   if (d.hrForm) return hrForm(d.hrForm);
+  if (d.hrFull) return hrFull(d.hrFull);
   if (d.tick && d.tick[0] === 'i' && !tickOk(st.inv.find((x) => 'i' + x.key === d.tick))) return toast('Open the invoice first (View invoice), then tick it.');
   if (d.tick) { st.sel.has(d.tick) ? st.sel.delete(d.tick) : st.sel.add(d.tick); return paint(); }
   if (d.all) { const list = d.all === 'i' ? ceoSingles().filter(tickOk) : d.all === 'd' ? st.dir : st.stk, keys = list.map((x) => d.all + x.key), on = keys.length && keys.every((k) => st.sel.has(k)); keys.forEach((k) => (on ? st.sel.delete(k) : st.sel.add(k))); return paint(); }

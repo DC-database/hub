@@ -1,3 +1,8 @@
+18.0.0 patch 816 - 02-Jan-2027
+1. Phone HR form (View form): new Full screen button. Opens the form over the whole screen, Fit (whole width) or Zoom (real size, move with the finger); turning the phone gives a bigger view.
+IRIS note: CEO Approval
+Files: index.html, js/iba-phone-next.js, js/iba-iris-brain.js
+
 18.0.0 patch 815 - 02-Jan-2027
 1. HR transfers (martin): HR requests waiting for the signed-in person (e.g. Mostafa as HR Manager) now add to the side menu Active Task badge and make it pulse, like pending invoice approvals. The HR tab inside Active Task is unchanged.
 IRIS note: HR manpower transfers
