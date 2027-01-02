@@ -1472,7 +1472,7 @@ function vHrDetail() {
     <div class="meta"><div><small>Start</small><b>${esc(day(x.startDay))}</b></div><div><small>Completion</small><b>${esc(day(x.endDay))}</b></div><div><small>Duration</small><b>${esc(window.ibaHr && window.ibaHr.durDays ? window.ibaHr.durDays(x) : (x.days != null ? x.days + ' days' : '—'))}</b></div></div>
     ${x.status === 'Rejected' && x.decision ? `<div class="note r">Rejected by ${esc(x.decision.by || '')}${x.decision.note ? ': ' + esc(x.decision.note) : ''}</div>` : ''}
     ${x.comments ? `<div class="note">${esc(x.comments)}</div>` : ''}
-    <button type="button" class="btn" style="width:100%;margin:8px 0" data-hr-form="${esc(x.key)}">View form${Object.values(signs).some((g) => g && g.esn) ? ' · with ESNs' : ''}</button>
+    <button type="button" class="btn" style="width:100%;margin:8px 0" data-hr-form="${esc(x.key)}">View form</button>
     ${mine ? `<div class="btns b2"><button type="button" class="btn rej" data-hrej="${esc(x.key)}">Reject</button><button type="button" class="btn ok" data-hok="${esc(x.key)}">Approve</button></div>` : ''}
     ${!mine && X && X.canRemindSigner && X.canRemindSigner(x) ? `<p class="muted">Waiting for ${esc(X.signerOf(x).name)} (${esc(X.signerOf(x).st.label)}). The reminder sends a link to the approval page; they approve in the app.</p><div class="btns b2"><button type="button" class="btn wa" data-hr-rem-wa="${esc(x.key)}">Remind on WhatsApp</button><button type="button" class="btn" data-hr-rem-mail="${esc(x.key)}">Remind by email</button></div>` : ''}</article>
     <article class="ac">${tasks.length === 1 ? `<b class="htask">${esc(tasks[0])}</b>` : ''}${hrWageGroups(emps, person)}</article>
