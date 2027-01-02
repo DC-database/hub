@@ -1,3 +1,8 @@
+18.0.0 patch 815 - 02-Jan-2027
+1. HR transfers (martin): HR requests waiting for the signed-in person (e.g. Mostafa as HR Manager) now add to the side menu Active Task badge and make it pulse, like pending invoice approvals. The HR tab inside Active Task is unchanged.
+IRIS note: HR manpower transfers
+Files: index.html, js/iba-hr.js, js/iba-iris-brain.js
+
 18.0.0 patch 814 - 02-Jan-2027
 1. Phone Approve (MD, CEO Approval): invoices come as summary notes (Vendor summary / Site summary) and Single invoices. Open a note, View invoice, tick (tick unlocks only after viewing), Approve the ticked ones; unticked stay in CEO Approval.
 2. PO box on each CEO invoice card: PO value, Previous invoices of the PO (With Accounts or Paid) with links, This invoice, Total, Balance (PO complete at 0).
