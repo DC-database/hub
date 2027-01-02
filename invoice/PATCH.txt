@@ -1,3 +1,8 @@
+18.0.0 patch 806 - 02-Jan-2027
+1. Advance payment skill (martin): no small leftover decimals. A PO total within 0.10 of a whole number (175,000.01, 174,999.99, 175,000.1) becomes that whole number, so the Advance / Outstanding lines read 175,000 x 0.20 = 35,000 and 140,000 (not 175,000.01 / 140,000.01). Bigger decimals like 1,234.50 stay. Outstanding = total - advance, so the two always add up to the total. The check before Download says when the PO lines were rounded. The office PC drop-folder helper uses the same rule.
+IRIS note: Invoice System skills
+Files: index.html, js/iba-1800-advance.js, js/iba-iris-brain.js
+
 18.0.0 patch 805 - 02-Jan-2027
 1. Rina's Under Review list (martin): ONE list with two tabs, always - Waiting for scan / Ready · scan matched. Irwin always gets it (before, the browser had to have seen the new print helper, otherwise the old Save/Start list showed).
 2. Send = the invoice moves at once (status For SRV / Report, attention, Advance/IPC Urgent, history). No second PDF check, no watch list, no "waiting for PDF". Kept: only rows whose PDF was found can be sent; an invoice someone already moved is not sent (named in the log).
