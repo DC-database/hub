@@ -223,5 +223,135 @@
         return W;
     }
 
-    window.ibaAdvance = { open, build, pctFromName, allowed: isSuper };
+    // ------------------------------------------------------------------
+    // 18.0.0 patch 808 (martin): PO DECIMAL CHECK, a side helper for Procurement (separate from Advance).
+    // Procurement's lines carry decimals, so the PO total ends up xxx.01 / xxx.02. The PO TOTAL is the
+    // base point: it goes to a whole number (above .5 up, .5 and below dropped). Every line then becomes
+    // a whole number too: each line is rounded down, and the lines with the biggest decimals get +1 until
+    // the lines add up exactly to that total (so no line moves by 1 or more). Quantity stays; Unit Price
+    // = new line total / quantity (4 decimals). A line 4 decimals cannot make .00 is marked "not exact".
+    // Saves "<name> - decimals fixed.xlsx"; the original file is never changed.
+    const r4 = (n) => Math.round((Number(n) + Number.EPSILON) * 10000) / 10000;
+    function whole(v) { const w = Math.floor(v + 1e-9), f = v - w; return f > 0.5 + 1e-9 ? w + 1 : w; }
+    async function buildDecimals(buf, fileName) {
+        const ExcelJS = await lib();
+        const wb = new ExcelJS.Workbook();
+        try { await wb.xlsx.load(buf); } catch (e) { throw new Error('This is not an .xlsx file Excel can read (save it as .xlsx first).'); }
+        const ws = wb.worksheets[0];
+        if (!ws) throw new Error('The file has no sheet.');
+        const col = {};
+        ws.getRow(1).eachCell({ includeEmpty: false }, (c, n) => { const h = text(c.value).trim(); if (h && !col[h]) col[h] = n; });
+        const miss = ['Line', 'Our Quantity', 'Unit Price', 'Document Extended Cost'].filter((h) => !col[h]);
+        if (miss.length) throw new Error('Column' + (miss.length > 1 ? 's' : '') + ' not found in row 1: ' + miss.join(', '));
+        let last = 1;
+        for (let r = 2; r <= ws.rowCount; r++) { const v = ws.getRow(r).getCell(col.Line).value; if (v != null && text(v).trim() !== '') last = r; }
+        if (last < 2) throw new Error('No PO lines found under the header.');
+        const rows = [];
+        for (let r = 2; r <= last; r++) {
+            const row = ws.getRow(r);
+            const qty = num(row.getCell(col['Our Quantity']).value), up = num(row.getCell(col['Unit Price']).value);
+            const ext = num(row.getCell(col['Document Extended Cost']).value);
+            const val = qty && up != null ? r2(qty * up) : (ext || 0);
+            rows.push({ r, line: text(row.getCell(col.Line).value), qty, up, ext: ext != null ? ext : val, val });
+        }
+        const oldTotal = r2(rows.reduce((a, x) => a + x.val, 0));
+        const newTotal = whole(oldTotal);
+        rows.forEach((x) => { x.w = Math.floor(x.val + 1e-9); x.f = x.val - x.w; });
+        let need = Math.round(newTotal - rows.reduce((a, x) => a + x.w, 0));
+        const order = rows.slice().sort((a, b) => b.f - a.f);
+        for (let i = 0; i < order.length && need > 0; i++) { if (order[i].f > 1e-9) { order[i].w += 1; need--; } }
+        const changes = [];
+        rows.forEach((x) => {
+            const same = Math.abs(x.val - x.w) < 1e-9 && Math.abs(x.ext - x.w) < 0.005;
+            if (same) return;
+            const row = ws.getRow(x.r);
+            let newUp = x.up, got = x.w, exact = true;
+            if (x.qty) { newUp = r4(x.w / x.qty); got = r2(x.qty * newUp); exact = Math.abs(got - x.w) < 0.005; row.getCell(col['Unit Price']).value = newUp; }
+            row.getCell(col['Document Extended Cost']).value = exact ? x.w : got;
+            x.final = exact ? x.w : got;
+            changes.push({ line: x.line, qty: x.qty, oldUp: x.up, newUp, oldExt: x.ext, newExt: exact ? x.w : got, exact });
+        });
+        const out = await wb.xlsx.writeBuffer();
+        const base = String(fileName || 'PO.xlsx').replace(/\.(xlsx|xlsm|xls)$/i, '');
+        const fileTotal = r2(rows.reduce((a, x) => a + (x.final != null ? x.final : x.w), 0)); // what the lines add up to now
+        return { buffer: out, changes, oldTotal, newTotal, fileTotal, lines: rows.length, outName: base + ' - decimals fixed.xlsx' };
+    }
+    function decAllowed() {
+        if (isSuper()) return true;
+        try {
+            const u = (typeof currentApprover !== 'undefined' && currentApprover) ? currentApprover : window.currentApprover;
+            return /procure|purchas/i.test(String(u && u.Position || ''));
+        } catch (_) { return false; }
+    }
+    const up4 = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+    function changesHtml(res) {
+        if (!res.changes.length) return '<div class="iba-adv-row" style="margin:-2px 0 8px;opacity:.8"><i class="fa-solid fa-check"></i> Every line is already a whole number. Nothing to change.</div>';
+        const bad = res.changes.filter((c) => !c.exact).length;
+        return '<details class="iba-adv-ch"' + (bad ? ' open' : '') + '><summary>' + res.changes.length + ' line' + (res.changes.length === 1 ? '' : 's') + ' changed' +
+            (bad ? ' · <span class="bad">' + bad + ' not exact</span>' : '') + ' (click to see)</summary>' +
+            '<table><thead><tr><th>Line</th><th>Qty</th><th>Unit Price</th><th>Line total</th><th></th></tr></thead><tbody>' +
+            res.changes.map((c) => '<tr' + (c.exact ? '' : ' class="is-bad"') + '><td>' + esc(c.line) + '</td><td>' + esc(up4(c.qty)) + '</td>' +
+                '<td>' + esc(up4(c.oldUp)) + ' → <b>' + esc(up4(c.newUp)) + '</b></td><td>' + money(c.oldExt) + ' → <b>' + money(c.newExt) + '</b></td>' +
+                '<td>' + (c.exact ? '<i class="fa-solid fa-check" style="color:#22c55e"></i>' : '<span class="bad" title="With 4 decimals in the Unit Price this quantity cannot give .00 exactly. Check this line.">⚠ not exact</span>') + '</td></tr>').join('') +
+            '</tbody></table></details>';
+    }
+    function decCss() {
+        css();
+        if (document.getElementById('iba-dec-css')) return;
+        const st = document.createElement('style');
+        st.id = 'iba-dec-css';
+        st.textContent =
+            '.iba-adv-ch { margin: 0 0 8px; }' +
+            '.iba-adv-ch summary { cursor: pointer; opacity: .9; }' +
+            '.iba-adv-ch table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12.5px; font-variant-numeric: tabular-nums; }' +
+            '.iba-adv-ch th, .iba-adv-ch td { text-align: left; padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,.08); }' +
+            '.iba-adv-ch tr.is-bad td { background: rgba(239,68,68,.12); }';
+        document.head.appendChild(st);
+    }
+    function openDecimals() {
+        const f = window.ibaEsnFlow;
+        if (!f || !f.openWin) { alert('PO decimal check could not open (page not ready). Please try again.'); return; }
+        decCss();
+        lib().catch(() => {});
+        const W = f.openWin('PO decimal check', 'fa-broom',
+            '<p style="margin:0 0 10px;opacity:.8">The PO total loses its small decimals (185,000.02 → 185,000) and every line becomes a whole number that adds up to it. Quantities stay; unit prices change.</p>' +
+            '<label class="iba-adv-drop" data-adv-drop tabindex="0"><i class="fa-solid fa-file-excel"></i>' +
+            '<b>Drop the PO Excel file here</b><small>or click to pick it · several files at once is fine</small>' +
+            '<input type="file" accept=".xlsx,.xlsm" multiple hidden data-adv-file></label>' +
+            '<div class="iba-adv-list" data-adv-list></div>',
+            '<small style="flex:1;opacity:.7"><i class="fa-solid fa-lock"></i> Runs in this browser only. Your file is not uploaded.</small>' +
+            '<button type="button" class="secondary-btn" data-esn-x>Close</button>', false);
+        W.w.querySelector('.iba-esn-box').classList.add('iba-adv-box');
+        const drop = W.w.querySelector('[data-adv-drop]'), inp = W.w.querySelector('[data-adv-file]'), list = W.w.querySelector('[data-adv-list]');
+        function item(file) {
+            const el = document.createElement('div');
+            el.className = 'iba-adv-item';
+            list.prepend(el);
+            el.innerHTML = '<b class="n">' + esc(file.name) + '</b><span><i class="fa-solid fa-spinner fa-spin"></i> Checking…</span>';
+            file.arrayBuffer().then((buf) => buildDecimals(buf, file.name)).then((res) => {
+                el.innerHTML = '<b class="n"><i class="fa-solid fa-circle-check" style="color:#22c55e"></i> ' + esc(file.name) + '</b>' +
+                    '<div class="iba-adv-nums">' +
+                    '<div><small>PO lines</small><strong>' + res.lines + '</strong></div>' +
+                    '<div><small>Lines changed</small><strong>' + res.changes.length + '</strong></div>' +
+                    '<div><small>Old PO total</small><strong>' + money(res.oldTotal) + '</strong></div>' +
+                    '<div><small>New PO total</small><strong>' + money(res.fileTotal) + '</strong></div></div>' +
+                    (res.fileTotal !== res.newTotal ? '<div class="bad" style="margin:-2px 0 8px">Target total ' + money(res.newTotal) + ', but the lines add up to ' + money(res.fileTotal) + ' because of the not-exact line(s). Fix those by hand.</div>' : '') +
+                    changesHtml(res) +
+                    (res.changes.length ? '<div class="iba-adv-row"><button type="button" class="primary-btn" data-adv-dl><i class="fa-solid fa-download"></i> Download ' + esc(res.outName) + '</button></div>' : '');
+                const b = el.querySelector('[data-adv-dl]');
+                if (b) b.addEventListener('click', () => download(res.buffer, res.outName));
+            }).catch((e) => {
+                el.classList.add('is-bad');
+                el.innerHTML = '<b class="n"><i class="fa-solid fa-triangle-exclamation" style="color:#ef4444"></i> ' + esc(file.name) + '</b><div class="bad">' + esc(e && e.message || e) + '</div>';
+            });
+        }
+        function take(files) { Array.from(files || []).filter((x) => /\.(xlsx|xlsm)$/i.test(x.name)).forEach(item); }
+        drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('is-over'); });
+        drop.addEventListener('dragleave', () => drop.classList.remove('is-over'));
+        drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('is-over'); take(e.dataTransfer && e.dataTransfer.files); });
+        inp.addEventListener('change', () => { take(inp.files); inp.value = ''; });
+        return W;
+    }
+
+    window.ibaAdvance = { open, build, pctFromName, allowed: isSuper, openDecimals, buildDecimals, decAllowed };
 })();

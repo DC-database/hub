@@ -1,3 +1,8 @@
+18.0.0 patch 808 - 02-Jan-2027
+1. New assistant skill "PO decimal check" (All skills > LPO and PO file; Procurement + Super Admin, martin): a side helper for Procurement, separate from Advance payment. Drop a PO Excel file. The PO total is the base point and loses its small decimals (185,000.02 -> 185,000; above .5 up, .5 and below dropped). Every line becomes a whole number and the lines add up exactly to that total (each line rounded down, the biggest decimals get +1). Quantity stays, Unit Price = line total / qty (4 decimals); a line 4 decimals cannot make .00 is marked "not exact". Lists every changed line + old/new PO total, then Download "<name> - decimals fixed.xlsx". Browser only, original never changed.
+IRIS note: Invoice System skills
+Files: index.html, js/iba-1800-advance.js, js/iba-assistant.js, js/iba-iris-brain.js
+
 18.0.0 patch 807 - 02-Jan-2027
 1. Advance payment skill (martin): rounding rule widened. The PO total and the advance go to the nearest whole number (175,000.01 -> 175,000, 1,234.60 -> 1,235, 174,999.99 -> 175,000); only an amount ending in exactly .50 stays (1,234.50). Outstanding = total - advance. Replaces patch 806's "only within 0.10" rule. Office PC drop-folder helper: same rule.
 IRIS note: Invoice System skills
