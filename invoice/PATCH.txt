@@ -1,3 +1,11 @@
+18.0.0 patch 805 - 02-Jan-2027
+1. Rina's Under Review list (martin): ONE list with two tabs, always - Waiting for scan / Ready · scan matched. Irwin always gets it (before, the browser had to have seen the new print helper, otherwise the old Save/Start list showed).
+2. Send = the invoice moves at once (status For SRV / Report, attention, Advance/IPC Urgent, history). No second PDF check, no watch list, no "waiting for PDF". Kept: only rows whose PDF was found can be sent; an invoice someone already moved is not sent (named in the log).
+3. Removed: Save + Start, the old INV scan list window (count must match), Rina's "working on your set" card (Check now / Stop watching), Sami's and the Pipeline's "waiting for PDF", Pipeline jobs "INV scan list" and "Check PDFs now". Old doors (command "inv scans", My Desk tool) open Rina's list.
+4. Invoices left on the old watch list show in Rina's list again; the background check still sends one once if it is Under Review and its PDF is there, and clears it if it already moved. Never sent twice.
+5. Print helper off on this screen: every row stays on Waiting for scan and the list says to open it on the office PC.
+Files: index.html, js/iba-office-boot.js, js/iba-office.js, js/iba-iris-brain.js
+
 18.0.0 patch 804 - 02-Jan-2027
 1. COO approved · print page 1 (martin): the list is in vendor order A-Z (then PO number), not-printed invoices first. Pages print in this order.
 Files: index.html, js/iba-coo-print.js
