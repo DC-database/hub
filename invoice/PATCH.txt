@@ -1,6 +1,7 @@
 18.0.0 patch 836 - 02-Jan-2027
 1. MD phone Payment Summary fits small screens (Duo / fold cover, 380 px and under): bill date under the description, cards on two rows, nothing cut off.
-Files: index.html, js/iba-phone-next.js
+IRIS note: CEO Approval
+Files: index.html, js/iba-phone-next.js, js/iba-iris-brain.js
 
 18.0.0 patch 835 - 02-Jan-2027
 1. MD phone: the note is now the Payment Summary page drawn in the app (no printing needed): PO number opens the invoice, tick in the OK column, Approve / Reject ticked, Per PO box, Prepared By with martin's signature (saved once by his office PC). The saved printed copy (p829/830) is removed.
