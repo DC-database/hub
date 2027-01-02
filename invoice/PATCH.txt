@@ -1,3 +1,8 @@
+18.0.0 patch 821 - 02-Jan-2027
+1. CEO approver test switch (Me (test)): the Super Admin also counts as the COO, so a COO Approval he approves himself moves on to CEO Approval like the real COO's. Approvals made from COO Approval status always count as the COO step. Switch on MD = real COO and MD only.
+IRIS note: CEO Approval
+Files: index.html, js/iba-office-boot.js, js/iba-office-print.js, js/iba-iris-brain.js
+
 18.0.0 patch 820 - 02-Jan-2027
 1. HR transfers: the approval line at the top of a request lists COO, HR Manager, Managing Director in that order (HR Manager next to the COO, like the printed form).
 Files: index.html, js/iba-hr.js

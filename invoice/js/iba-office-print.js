@@ -25,7 +25,7 @@
 (function () {
 'use strict';
 if (window.ibaOfficePrint) return;
-const VERSION = '18.0.0-p810';
+const VERSION = '18.0.0-p821';
 const HELPER_MIN = '18.0.0-p151'; // patch 151: helper that checks the Windows queue
 const ROOT = 'system_settings/office_print_queue';
 const HELPER = 'http://localhost:47123';
@@ -64,6 +64,9 @@ function isCooName(value) {
   const key = nameKey(value);
   if (!key) return false;
   if (/^(?:engr?|mr)?eali$/.test(key)) return true;
+  // p817 (martin): while the "CEO approver · Me (test)" switch is On, the Super Admin also counts as the COO, so a test
+  // COO Approval he approves himself goes on to CEO Approval like the real COO's
+  try { if (window.ibaCeoTest?.on?.() && key === nameKey(window.SUPER_ADMIN_NAME || (typeof SUPER_ADMIN_NAME !== 'undefined' ? SUPER_ADMIN_NAME : 'Irwin'))) return true; } catch (_) {}
   let directory = typeof window.getApproversDataSafe === 'function' ? window.getApproversDataSafe() : null;
   if (!directory || !Object.keys(directory).length) directory = G('allApproverData') || {};
   return Object.values(directory).some(person => person && nameKey(person.Name || person.name) === key &&
@@ -71,6 +74,7 @@ function isCooName(value) {
 }
 function isCooApproval(invoice) {
   const decision = invoice.approvalDecision || {};
+  if (decision.kind === 'coo') return true; // p817: approved from COO Approval status = the COO step, whoever was named
   const names = [decision.name, decision.nameShort].filter(Boolean);
   if (!names.length) names.push(invoice.last_approver);
   return names.some(isCooName);
