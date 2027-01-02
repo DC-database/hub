@@ -1,3 +1,8 @@
+18.0.0 patch 794 - 02-Jan-2027
+1. Invoice System assistant (IRIS chat in the main app, martin): "coo approved", "print coo", "coo print", "coo" open the COO approved · print page 1 window instead of skill picks (nothing prints until you press Print). "po pull" / "pull out" open the PO pull-out list.
+IRIS note: Office commands
+Files: index.html, js/iba-assistant.js, js/iba-iris-brain.js
+
 18.0.0 patch 793 - 02-Jan-2027
 1. AI Office command bar (martin): "print" followed by words it does not know (for example "print xyz") now says "I don't quite get what you want" and shows the print windows to pick (Ready to Print, COO approved · print page 1, Print summary notes, Print pull-out, Print Bot) instead of sending it to IRIS. "print coo" already opens COO approved · print page 1.
 IRIS note: Office commands

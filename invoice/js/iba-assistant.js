@@ -3424,6 +3424,14 @@
             }
             return;
         }
+        // 18.0.0 patch 794 (martin typed "coo approved" and got skill picks): window names open their window
+        if (!(opts && opts.silentUser)) {
+            const t0 = text.replace(/[?!.]+$/, '').trim();
+            if (window.ibaCooPrint && /^(?:(?:open|show)\s+(?:the\s+)?)?(?:print\s+)?coo(?:\s+(?:approved?|approval|aproved?|aproval|apr?o?v\w*|appr\w*))?(?:\s+(?:print(?:\s+page\s*1)?|page\s*1|list|window))?$/i.test(t0)) {
+                showView('chat'); addUser(text); addNote('Opening COO approved · print page 1. Nothing prints until you press Print.'); window.ibaCooPrint.open(); return;
+            }
+            if (SKILL_TPL.po_pull && /^(?:(?:open|show)\s+(?:the\s+)?)?(?:po\s*)?(?:pull[\s-]?out|pul+\s*out|pulout)(?:\s+list)?$|^po\s*pul+(?:[\s-]?out)?(?:\s+list)?$/i.test(t0)) { await runTemplateNow('po_pull', {}, text); return; }
+        }
         if (window.ibaReportsBot && window.ibaReportsBot.wants(text)) { addUser(text); addNote('Opening the Reports bot (Epicor CSV files).'); window.ibaReportsBot.open(text); return; } // 18.0.0 p628
         // 15.0.0 patch 4: a transfer number (TRF-0361, STK-, USE-, RET-) is
         // answered straight away without the AI: no key needed, no quota used.
