@@ -916,11 +916,47 @@ function invCard(t) {
 const tickOk = (t) => !t || t.kind !== 'ceo' || st.seen.has(String(t.key)) || !(A() && A().pdfUrl(t));
 function ceoNotes(list) {
   const low = (v) => String(v || '').trim().replace(/\s+/g, ' ').toLowerCase(), vend = new Map(), out = [], one = [];
+  // p829: invoices of one real Summary Note (the one martin printed and signed) stay together first
+  const byNote = new Map(); list.forEach((t) => { const n = String(t.summaryNote || '').trim(); if (n) { if (!byNote.has(n)) byNote.set(n, []); byNote.get(n).push(t); } });
+  const inNote = new Set(); [...byNote].sort((a, b) => a[0].localeCompare(b[0])).forEach(([n, rows]) => { if (rows.length < 2) return; const vs = new Set(rows.map((t) => low(t.vendorName))); out.push({ id: 'n:' + n, kind: vs.size === 1 ? 'vendor' : 'site', label: vs.size === 1 ? rows[0].vendorName : n, note: n, rows }); rows.forEach((t) => inNote.add(t)); });
+  list = list.filter((t) => !inNote.has(t));
   list.forEach((t) => { const v = low(t.vendorName) || '?'; if (!vend.has(v)) vend.set(v, []); vend.get(v).push(t); });
   [...vend].sort((a, b) => a[0].localeCompare(b[0])).forEach(([v, rows]) => { if (rows.length > 1 && v !== '?') out.push({ id: 'v:' + v, kind: 'vendor', label: rows[0].vendorName, rows }); else one.push(...rows); });
   const site = new Map(); one.forEach((t) => { const s = low(t.site) || '?'; if (!site.has(s)) site.set(s, []); site.get(s).push(t); });
   [...site].sort((a, b) => a[0].localeCompare(b[0])).forEach(([s, rows]) => { if (rows.length > 1 && s !== '?') out.push({ id: 's:' + s, kind: 'site', label: 'Site ' + (rows[0].site || ''), rows }); else rows.forEach((t) => out.push({ id: 'i:' + t.key, kind: 'single', label: t.vendorName, rows: [t] })); });
   return out;
+}
+// p829 (martin): the signed Payment Summary (saved when martin printed it, js/iba-17-p27.js) opens first; a PO number opens that invoice
+st.sumPage = {};
+async function loadSumPage(note, open) {
+  if (st.sumPage[note]) { if (open && st.sumPage[note].html) sumFull(note); return; }
+  const c = st.sumPage[note] = { loading: true };
+  try { const d = mainDb(); const v = d ? (await d.ref('system_settings/md_summary_pages/' + note.replace(/[.#$\[\]\/]/g, '_').slice(0, 200)).once('value')).val() : null; if (v && v.html) Object.assign(c, v); } catch (_) {}
+  c.loading = false; if (st.view === 'approve' && st.note) { paint(); if (open && c.html && st.note === 'n:' + note) sumFull(note); }
+}
+function sumBox(g) {
+  if (!g.note) return '';
+  const c = st.sumPage[g.note]; if (!c) { loadSumPage(g.note, true); return ''; }
+  if (c.loading || !c.html) return '';
+  return `<div class="pobox" style="display:flex;align-items:center;gap:10px"><div style="flex:1"><b>Payment Summary</b><small>Prepared by ${esc(c.by || 'Irwin')} · ${esc(day(c.at))} · tap a PO number to open its invoice</small></div><button type="button" class="btn ok" data-sum-page="${esc(g.note)}" style="padding:0 14px;min-height:40px;line-height:40px">View summary</button></div>`;
+}
+function sumFull(note) {
+  const c = st.sumPage[note]; if (!c || !c.html) return;
+  let o = root.querySelector('[data-hrfull]'); if (o) o.remove();
+  o = document.createElement('div'); o.setAttribute('data-hrfull', ''); o.style.cssText = 'position:fixed;inset:0;z-index:50;background:#0F2230;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)';
+  o.innerHTML = `<div style="display:flex;align-items:center;gap:8px;padding:8px 10px"><b style="flex:1;font-size:14px;color:#fff">Payment Summary · tap a PO number</b><button type="button" class="btn" data-hrzoom style="padding:0 14px;min-height:38px;line-height:38px">Zoom</button><button type="button" class="btn ok" data-hrclose style="padding:0 14px;min-height:38px;line-height:38px">Tick invoices</button></div>
+    <div data-hrbox style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;background:#fff"><div data-hrin><iframe sandbox="allow-same-origin" title="Payment Summary" style="width:780px;height:1100px;border:0;transform-origin:0 0;display:block;background:#fff"></iframe></div></div>`;
+  root.appendChild(o);
+  const W = 780, box = o.querySelector('[data-hrbox]'), inner = o.querySelector('[data-hrin]'), f = o.querySelector('iframe'); let zoom = false, h = 1100;
+  const fit = () => { const k = zoom ? 1 : Math.min(1, (box.clientWidth || 360) / W); f.style.transform = 'scale(' + k + ')'; inner.style.width = Math.ceil(W * k) + 'px'; inner.style.height = Math.ceil(h * k) + 'px'; o.querySelector('[data-hrzoom]').textContent = zoom ? 'Fit' : 'Zoom'; };
+  f.onload = () => { try { const doc = f.contentDocument; h = Math.max(900, doc.documentElement.scrollHeight); f.style.height = h + 'px';
+    doc.addEventListener('click', (e) => { const td = e.target.closest && e.target.closest('[data-k]'); if (!td) return; const t = st.inv.find((x) => String(x.key) === td.getAttribute('data-k'));
+      if (!t) return td.insertAdjacentText('beforeend', ' (done)'); st.seen.add(String(t.key)); if (!td.dataset.seen) { td.dataset.seen = '1'; td.insertAdjacentText('beforeend', ' ✓'); } openUrl(A() ? A().pdfUrl(t) : ''); });
+    doc.querySelectorAll('[data-k]').forEach((td) => { if (st.seen.has(td.getAttribute('data-k'))) { td.dataset.seen = '1'; td.insertAdjacentText('beforeend', ' ✓'); } }); } catch (_) {} fit(); };
+  f.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;padding:14px;background:#fff;font-family:Segoe UI,Arial,sans-serif}</style></head><body>' + c.html + '</body></html>';
+  const onR = () => { if (!o.isConnected) return removeEventListener('resize', onR); fit(); }; addEventListener('resize', onR);
+  o.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); if (b.hasAttribute('data-hrclose')) { o.remove(); removeEventListener('resize', onR); paint(); } else if (b.hasAttribute('data-hrzoom')) { zoom = !zoom; fit(); } });
+  fit();
 }
 function noteCard(g) {
   const tot = g.rows.reduce((a, t) => a + num(amtOf(t)), 0), seen = g.rows.filter((t) => st.seen.has(String(t.key))).length;
@@ -932,7 +968,7 @@ function vNote(g, seg) {
   const keys = g.rows.map((t) => 'i' + t.key), n = keys.filter((k) => st.sel.has(k)).length;
   const tot = g.rows.filter((t) => st.sel.has('i' + t.key)).reduce((a, t) => a + num(amtOf(t)), 0), open = g.rows.filter(tickOk);
   return `<button type="button" class="back" data-sn-close>‹ All approvals</button><div class="sec" style="margin-top:0;flex-wrap:wrap"><h3 style="font-size:16px;color:inherit">${esc(g.label || '')}</h3><span class="muted">${g.kind === 'vendor' ? 'Vendor summary' : 'Site summary'} · ${g.rows.length} invoices · QAR ${esc(fmtQ(g.rows.reduce((a, t) => a + num(amtOf(t)), 0)))}</span></div>
-    <p class="muted" style="margin:0 0 10px">View each invoice, tick it, then approve the ticked ones. Unticked invoices stay in CEO Approval.</p>
+    ${sumBox(g)}<p class="muted" style="margin:0 0 10px">View each invoice, tick it, then approve the ticked ones. Unticked invoices stay in CEO Approval.</p>
     <div class="selbar"><button type="button" class="all" data-sn-all="${esc(g.id)}"${open.length ? '' : ' disabled'}><span class="tick" aria-pressed="${n > 0 && n === open.length}"></span>Tick all viewed ${open.length}</button><button type="button" class="btn ok go" data-sn-ok="${esc(g.id)}"${n ? '' : ' disabled'}>Approve${n ? ' ' + n + ' · ' + fmtQ(tot) : ''}</button></div>
     ${g.rows.map(invCard).join('')}`;
 }
@@ -1011,7 +1047,7 @@ async function returnHr(key) {
 const hrRec = (key) => st.hr.find((x) => String(x.key) === String(key)) || st.hrAll.find((x) => String(x.key) === String(key));
 function hrForm(key) {
   const t = hrRec(key); if (!t || !H() || !H().formHtml) return toast('The form is not ready yet.');
-  const mine = st.hr.some((x) => x === t); // p828: from the schedule the form is view only (Approve / Reject only while it waits for me)
+  const mine = st.hr.some((x) => x === t); // p829: from the schedule the form is view only (Approve / Reject only while it waits for me)
   sheet(`<h4>${esc(t.reqNo || 'Transfer')} · form</h4><div class="hrwrap" style="overflow:hidden;border-radius:10px;background:#fff;margin:8px 0"><iframe class="hrform" sandbox="allow-same-origin" title="Manpower form" style="width:1100px;height:800px;border:0;transform-origin:0 0;display:block"></iframe></div>
     ${mine ? `<div class="btns b2"><button type="button" class="btn rej" data-hrej="${esc(t.key)}">Reject</button><button type="button" class="btn ok" data-hok="${esc(t.key)}">Approve</button></div>` : ''}<button type="button" class="btn" style="width:100%;margin-top:8px" data-hr-full="${esc(t.key)}">Full screen</button><button type="button" class="btn" style="width:100%;margin-top:8px" data-x>Close</button>`);
   const f = root.querySelector('[data-sheet] iframe.hrform'); if (!f) return;
@@ -1069,7 +1105,7 @@ function apTabs() {
   if (sideOk('hr')) tabs.push(['hr', 'Manpower', nh, '']);
   return tabs;
 }
-// p828 (martin): Approve follows the top switch. Invoice = Urgent | Normal | Direct, Material = Material, Manpower = Manpower only.
+// p829 (martin): Approve follows the top switch. Invoice = Urgent | Normal | Direct, Material = Material, Manpower = Manpower only.
 function apSideTabs() { return apTabs().filter((x) => AP_SIDE[x[0]] === st.side); }
 function apSideCount() { return apSideTabs().reduce((a, x) => a + (Number(x[2]) || 0), 0); }
 const AP_NONE = { inv: 'No invoice approvals for you on the phone.', mat: 'No material approvals for you on the phone.', hr: 'No manpower transfers for you to sign.' };
@@ -1480,11 +1516,11 @@ function paint() {
     if (b.dataset.side === 'hr') { b.setAttribute('aria-pressed', String(st.side === 'hr')); const bg = b.querySelector('.side-count'); if (bg) { bg.textContent = st.hr.length || ''; bg.hidden = !st.hr.length; } return; }
     const mat = b.dataset.side === 'mat', badge = b.querySelector('.side-count');
     b.setAttribute('aria-pressed', String(b.dataset.side === st.side));
-    badge.hidden = (mat ? !canMat() || !st.stkReady || !!st.stkErr || !st.stk.length : !st.invReady || !!st.invErr || !invoiceApprovalCount()); // p828: counts show on every page (Approve now lists one side)
+    badge.hidden = (mat ? !canMat() || !st.stkReady || !!st.stkErr || !st.stk.length : !st.invReady || !!st.invErr || !invoiceApprovalCount()); // p829: counts show on every page (Approve now lists one side)
     badge.textContent = mat ? (canMat() ? st.stk.length : 0) : invoiceApprovalCount();
     b.setAttribute('aria-label', (mat ? 'Material' : 'Invoice') + (badge.hidden ? '' : ', ' + badge.textContent + ' pending'));
   });
-  /* p828 (martin): Approve keeps the picked side lit (was p566: nothing lit until a tab is picked) */
+  /* p829 (martin): Approve keeps the picked side lit (was p566: nothing lit until a tab is picked) */
   const m = st.side === 'mat', canAp = m ? canMat() : canInv();
 
   const apN = m ? st.stk.length : apCount(), tkN = m ? matJobs().length : invTaskCount();
@@ -1497,10 +1533,10 @@ function paint() {
   const hrS = st.side === 'hr';
   nav.querySelector('[data-v=search]').lastChild.textContent = hrS ? 'Search' : 'Folders';
   nav.querySelector('[data-v=tasks]').childNodes.forEach((n) => { if (n.nodeType === 3) n.textContent = hrS ? 'Schedule' : 'Tasks'; });
-  { const ab = nav.querySelector('[data-v=approve]'); ab.hidden = !apTabs().length; nav.style.gridTemplateColumns = 'repeat(' + (ab.hidden ? 3 : 4) + ',minmax(0,1fr))'; nav.querySelector('[data-bd=approve]').textContent = apSideCount() || ''; } // p828: Approve shows the picked side only
+  { const ab = nav.querySelector('[data-v=approve]'); ab.hidden = !apTabs().length; nav.style.gridTemplateColumns = 'repeat(' + (ab.hidden ? 3 : 4) + ',minmax(0,1fr))'; nav.querySelector('[data-bd=approve]').textContent = apSideCount() || ''; } // p829: Approve shows the picked side only
   if (hrS) nav.querySelector('[data-bd=tasks]').textContent = '';
   /* p701: Reports tab (js/iba-phone-reports.js) - Super Admin or Page access "Reports tab (phone)" + a report tick */
-  { const rb = nav.querySelector('[data-v=reports]'); rb.hidden = !repOk() || hrS; /* p828 (martin): no Reports on the Manpower side */ nav.style.gridTemplateColumns = 'repeat(' + nav.querySelectorAll('[data-v]:not([hidden])').length + ',minmax(0,1fr))'; if (st.view === 'reports' && rb.hidden) st.view = 'home'; }
+  { const rb = nav.querySelector('[data-v=reports]'); rb.hidden = !repOk() || hrS; /* p829 (martin): no Reports on the Manpower side */ nav.style.gridTemplateColumns = 'repeat(' + nav.querySelectorAll('[data-v]:not([hidden])').length + ',minmax(0,1fr))'; if (st.view === 'reports' && rb.hidden) st.view = 'home'; }
   if (st.view === 'reports') { root.querySelector('.side').hidden = true; }
   const V = hrS ? { home: vHomeHr, approve: vApproveAll, search: vSearchHr, tasks: vSchedHr, hrd: vHrDetail } : m ? { home: vHomeMat, approve: vApproveAll, search: vSearchMat, tasks: vTasksMat } : { home: vHome, approve: vApproveAll, search: vSearch, tasks: vTasks };
   if (repOk() && !hrS) V.reports = vReports;
@@ -1776,6 +1812,7 @@ function onClick(e) {
     const ok = g.rows.filter(tickOk).map((t) => 'i' + t.key), on = ok.length && ok.every((k) => st.sel.has(k)); ok.forEach((k) => (on ? st.sel.delete(k) : st.sel.add(k))); return paint(); }
   if (d.hrForm) return hrForm(d.hrForm);
   if (d.hrFull) return hrFull(d.hrFull);
+  if (d.sumPage) return sumFull(d.sumPage);
   if (d.tick && d.tick[0] === 'i' && !tickOk(st.inv.find((x) => 'i' + x.key === d.tick))) return toast('Open the invoice first (View invoice), then tick it.');
   if (d.tick) { st.sel.has(d.tick) ? st.sel.delete(d.tick) : st.sel.add(d.tick); return paint(); }
   if (d.all) { const list = d.all === 'i' ? ceoSingles().filter(tickOk) : d.all === 'd' ? st.dir : st.stk, keys = list.map((x) => d.all + x.key), on = keys.length && keys.every((k) => st.sel.has(k)); keys.forEach((k) => (on ? st.sel.delete(k) : st.sel.add(k))); return paint(); }

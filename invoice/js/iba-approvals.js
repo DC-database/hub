@@ -501,6 +501,7 @@
                     amount: inv.invValue || c.row.amount || '',
                     amountPaid: inv.amountPaid || inv.invValue || c.row.amountPaid || '',
                     invName: inv.invName || c.row.invName || '',
+                    summaryNote: (() => { try { return String((window.ibaSumNoteOf ? window.ibaSumNoteOf(inv) : inv.summaryNote) || '').trim(); } catch (_) { return ''; } })(), // p829: the MD's phone groups by the real summary note
                     note: inv.note || '',
                     // 18.0.0 patch 98: carry the ⚡ Urgent tick (phone Urgent | Normal tabs)
                     urgent: inv.urgent === true ? true : null,
