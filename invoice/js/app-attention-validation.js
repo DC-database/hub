@@ -541,7 +541,11 @@ function imBatchFixedAttentionForStatus(statusValue) {
     const st = imBatchNormalizeKey(statusValue);
     const fallback = imBatchFallbackAttentionName();
     if (st === 'report') return imBatchFindPersonByNameOrPosition('gio', '', '') || fallback;
-    if (st === 'ceo approval') return imBatchFindPersonByNameOrPosition('hamad', '', '') || fallback;
+    if (st === 'ceo approval') {
+        // p810 (martin): "CEO approver: Me (test)" switch = CEO Approval goes to the Super Admin so he can try the MD's approval first
+        if (window.ibaCeoTest && window.ibaCeoTest.on()) return imBatchFindPersonByNameOrPosition((typeof SUPER_ADMIN_NAME !== 'undefined' && SUPER_ADMIN_NAME) || 'irwin', '', '') || fallback;
+        return imBatchFindPersonByNameOrPosition('hamad', '', '') || fallback;
+    }
     if (st === 'in process' || st === 'coo approval') return imBatchFindPersonByNameOrPosition('', 'coo', '') || fallback; // p698
     return '';
 }

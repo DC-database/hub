@@ -2272,6 +2272,7 @@ function openMyInvoiceTasks(initial = '') { // p315: no tab given = IRIS front s
         if (statusTabs.includes(norm(row.status)) || norm(row.status) === 'dna' || !window.ibaAccountsFlow?.canRelease(row)) continue;
       } else if (norm(row.status) !== t || (t === 'ceo approval' && note)) continue;
       if (t === 'approved' && window.ibaDna?.holdApproved?.(row)) continue; // p626: Ana handles approved DNA invoices
+      if (t === 'approved' && (row.approvalDecision || {}).kind === 'ceo') continue; // p810: MD approved in the app = Rafi prints his ESN, then SRV Releases by itself
       const id = t === 'summary' ? norm(note) : uid(row), po = poInfo(row.po,row);
       const group = grouped.get(id) || { note: t === 'summary' ? note : '', items: [], label: t === 'summary' ? note : 'PO ' + row.po + ' · ' + (row.invNumber || row.invEntryID) + ' · ' + (po.vendor || '') + (money(row.invValue) ? ' · QAR ' + money(row.invValue) : '') + dnaTag(row, t) }; // p322: no "→ next" on rows (martin: confusing)
       group.items.push(row); grouped.set(id,group);
@@ -4972,6 +4973,7 @@ const OFFICE_WINDOWS = [
   { id: 'pullwait', name: 'POs waiting to be pulled', say: ['which po to pull', 'waiting pull out'], run: () => checkWaitingPullOut() },
   { id: 'srv', name: 'SRV Releases', say: ['srv releases', 'srv release', 'srv scans', 'srv scan list', 'accounts scans', 'release srv'], run: () => btAction('review-accounts-scans') },
   { id: 'inv', name: 'INV scan list', say: ['inv scans', 'inv scan list', 'invoice scans', 'invoice scan list'], run: () => btAction('inv-scans') },
+  { id: 'mdprint', name: 'MD approved · print page 1', say: ['md approved', 'md print', 'print md', 'ceo approved', 'md approved print', 'print md approved'], run: () => window.ibaCooPrint ? window.ibaCooPrint.open({ mode: 'md' }) : null }, // p810
   { id: 'cooprint', name: 'COO approved · print page 1', say: ['coo approved', 'coo print', 'print coo', 'coo approved print', 'print coo approved', 'coo page 1'], run: () => btAction('coo-print') }, // p791
   { id: 'rtp', name: 'Ready to Print', say: ['ready to print', 'ready print', 'esn print', 'print esn', 'rtp'], run: () => btAction('rtp') },
   { id: 'dna', name: 'Scan folders (delivery notes)', say: ['scan folders', 'dn scans', 'delivery note scans', 'delivery notes', 'dna', 'ana scans'], run: () => { if (window.ibaDna?.open) window.ibaDna.open(); else log('The scan folders are not loaded on this page.'); } },

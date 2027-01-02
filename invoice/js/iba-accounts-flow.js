@@ -67,7 +67,7 @@
     if (target === CEO ? oldStatus !== 'in process' : !canSend(oldStatus)) throw changed(old, `This invoice already moved to ${old.status || 'another status'}.`);
     if (target === CEO || options.scan ? !mine(old) : !canRelease(old)) throw changed(old, `This invoice is ${old.status || 'unassigned'}${old.attention ? ' with ' + old.attention : ' and has no assignee'}. SRV Releases was not changed.`);
     if (options.scan && (oldStatus !== norm(WAITING) || old.srvName !== options.scan)) return false;
-    const assignee = target === CEO ? findPersonByKeyword('hamad', false) : target === WAITING ? user().Name : '';
+    const assignee = target === CEO ? ((typeof imBatchFixedAttentionForStatus === 'function' && imBatchFixedAttentionForStatus(CEO)) || findPersonByKeyword('hamad', false)) : target === WAITING ? user().Name : '';
     if (target === CEO && !assignee) throw new Error('The CEO Approval assignee could not be found.');
     let srv = options.nil ? 'NIL' : target === WAITING ? makeSrv(po, old) : clean(old.srvName);
     if (target === WAITING && srv && oldStatus !== norm(WAITING) && window.ibaFreeSrvName) srv = await window.ibaFreeSrvName(srv); // p409: not an existing PDF / waiting name
@@ -79,7 +79,7 @@
       releaseDate: `${date.year}-${date.month}-${date.day}`, statusChangedAt: at, statusQueueAt: at, updatedAt: at, lastUpdated: at, updatedBy: by };
     if (target !== CEO) updates.srvName = srv;
     const from = `From ${old.status}${old.attention ? ' · assigned to ' + old.attention : ''}`;
-    const note = options.scan ? `Matching SRV found: ${fileName(srv)}` : options.nil ? `No scan required (NIL). ${from}` : target === WAITING ? `Waiting for ${fileName(srv)}. ${from}` : 'Sent to CEO Approval from My Invoice Tasks';
+    const note = options.md ? `MD approved in the app (ESN ${clean(old.esn)}), page 1 printed. ${from}` : options.scan ? `Matching SRV found: ${fileName(srv)}` : options.nil ? `No scan required (NIL). ${from}` : target === WAITING ? `Waiting for ${fileName(srv)}. ${from}` : 'Sent to CEO Approval from My Invoice Tasks';
     const result = await ref.transaction((current) => {
       if (!current) return current;
       if (norm(current.status) !== oldStatus || current.attention !== old.attention || clean(current.srvName) !== clean(old.srvName)) return;
@@ -130,8 +130,8 @@
   async function action(task, mode) {
     const po = clean(task.originalPO || task.po);
     const key = clean(task.originalKey || task.invoiceKey || task.key);
-    const target = mode === 'ceo' ? CEO : mode === 'nil' ? ACCOUNTS : WAITING;
-    const saved = await apply(po, key, target, { nil: mode === 'nil' });
+    const target = mode === 'ceo' ? CEO : (mode === 'nil' || mode === 'md') ? ACCOUNTS : WAITING;
+    const saved = await apply(po, key, target, { nil: mode === 'nil', md: mode === 'md' });
     refresh();
     return saved;
   }

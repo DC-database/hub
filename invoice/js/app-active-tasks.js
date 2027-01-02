@@ -920,7 +920,7 @@ function renderWorkdeskActiveTaskTable(tasks) {
             actionsCell.innerHTML = esnActions;
         } else if (apv && apv.isOpenReturn(task)) {
             actionsCell.innerHTML = apv.rowActionsHtml(task);
-        } else if (['For Approval', 'COO Approval'].includes(task.remarks) && (isManager || namedApprover)) {
+        } else if ((['For Approval', 'COO Approval'].includes(task.remarks) && (isManager || namedApprover)) || (task.remarks === 'CEO Approval' && task.source === 'invoice' && apv && apv.canDecide(task))) { // p810: the MD approves CEO Approval with the same routine (own ESN, CEO slot)
             const approveBtn = document.createElement('button');
             approveBtn.className = 'action-btn approve-btn wd-row-action wd-action-approve';
             approveBtn.innerHTML = '<i class="fa-solid fa-check"></i>';

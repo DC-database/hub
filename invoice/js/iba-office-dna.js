@@ -950,6 +950,8 @@ function html() {
     <div class="bar"><span class="l">ESN-signed ones are already Approved, so they are not listed.</span><button type="button" data-cookeep>Keep in COO Approval</button><button type="button" class="go" data-coomove>Move ticked to In Process</button></div></div>`;
   // p768 (martin): same kind of switch for the MD
   out += `<div class="sw"><button type="button" class="tg ${phoneOn() ? 'on' : ''}" data-ceophone aria-pressed="${phoneOn()}" aria-label="CEO Approval (phone)"></button><div><b>CEO Approval (phone) · ${phoneOn() ? 'On' : 'Off'}</b><small>On = the MD signs PDFs on his phone: after the COO's ESN nothing is printed, the ESN goes into the invoice PDF and the invoice goes to CEO Approval. Off = normal paper: page 1 with the ESN prints on A4 Color. Keep it Off for now: the PDFs for the MD Approval folder are not made yet.</small></div></div>`;
+  { const t = !!(window.ibaCeoTest && window.ibaCeoTest.on()); // p810 (martin): try the MD's in-app approval yourself first
+    out += `<div class="sw"><button type="button" class="tg ${t ? 'on' : ''}" data-ceotest aria-pressed="${t}" aria-label="CEO approver: Me (test)"></button><div><b>CEO approver · ${t ? 'Me (test)' : 'MD'}</b><small>Me (test) = invoices that go to CEO Approval from now on are sent to you, and you approve them on your phone or PC the way the MD will (your ESN). Then print them from "MD approved · print page 1" and they go to With Accounts. MD = normal: CEO Approval goes to the MD.</small></div></div>`; }
   if (phoneAsk) out += `<div class="cooback"><b>Back to paper.</b> ${phoneAsk.length} invoice${phoneAsk.length === 1 ? '' : 's'} in CEO Approval ${phoneAsk.length === 1 ? 'has' : 'have'} the COO's ESN only in the PDF. Print page 1 for the paper?
     <table><thead><tr><th></th><th>PO</th><th>Vendor</th><th>Site</th><th>Amount</th></tr></thead><tbody>${phoneAsk.map((r) => `<tr><td><input type="checkbox" data-phoneask="${esc(idOf(r))}" checked></td><td>${esc(r.po)}</td><td>${esc(vendorOf(r))}</td><td>${esc(siteOf(r))}</td><td>${esc(money(amountOf(r)))}</td></tr>`).join('')}</tbody></table>
     <div class="bar"><span class="l"></span><button type="button" data-phonekeep>Do not print</button><button type="button" class="go" data-phoneprint>Print ticked</button></div></div>`;
@@ -1012,6 +1014,12 @@ async function open() {
           if (now && !confirm('Switch CEO Approval (phone) On?\n\nCOO-approved invoices will not be printed any more. The PDFs for the MD Approval folder are not made yet, so use this only for a test.')) { b.disabled = false; return; }
           await setPhone(now);
           phoneAsk = now ? null : phoneNoPaper(); if (phoneAsk && !phoneAsk.length) phoneAsk = null;
+        }
+        else if (b.hasAttribute('data-ceotest')) {
+          const now = !(window.ibaCeoTest && window.ibaCeoTest.on());
+          if (!window.ibaCeoTest) throw new Error('Reload the page (the approval module is not loaded).');
+          if (now && !confirm('CEO approver = Me (test)?\n\nInvoices sent to CEO Approval from now on go to YOU instead of the MD, until you switch back. Invoices already with the MD stay with him.')) { b.disabled = false; return; }
+          await window.ibaCeoTest.set(now);
         }
         else if (b.hasAttribute('data-phonekeep')) phoneAsk = null;
         else if (b.hasAttribute('data-phoneprint')) {

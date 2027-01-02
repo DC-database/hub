@@ -49,12 +49,33 @@
         return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
+    // p810 (martin): the MD approves CEO Approval himself (PC + phone). "Managing Director" counts as the CEO
+    // (same person; documents say Managing Director). Test switch "CEO approver: Me (test)" makes the
+    // Super Admin the CEO approver so martin can try it first (system_settings/ceo_approver_v1 = 'test').
     function isCEOUser(u) {
         u = u || user();
         const pos = String((u && u.Position) || '').trim().toLowerCase();
         const tokens = pos.split(/[^a-z0-9]+/).filter(Boolean);
-        return tokens.includes('ceo') || pos === 'chief executive officer';
+        if (tokens.includes('ceo') || /chief executive|managing director/.test(pos)) return true;
+        return ceoTest.on() && norm(u && u.Name) === norm(superAdminName());
     }
+    const CEO_TEST_PATH = 'system_settings/ceo_approver_v1', CEO_TEST_LS = 'iba-ceo-approver-v1';
+    const ceoTest = {
+        v: (() => { try { return localStorage.getItem(CEO_TEST_LS) === 'test'; } catch (_) { return false; } })(),
+        on() { return this.v === true; },
+        async load() {
+            try { const d = mainDb(); if (!d) return this.v; const x = (await d.ref(CEO_TEST_PATH).once('value')).val(); this.v = x === 'test'; localStorage.setItem(CEO_TEST_LS, this.v ? 'test' : ''); } catch (_) {}
+            return this.v;
+        },
+        async set(on) {
+            await mainDb().ref(CEO_TEST_PATH).set(on ? 'test' : null);
+            this.v = !!on; try { localStorage.setItem(CEO_TEST_LS, on ? 'test' : ''); } catch (_) {}
+            try { window.dispatchEvent(new CustomEvent('iba:ceo-approver', { detail: { test: this.v } })); } catch (_) {}
+            return this.v;
+        }
+    };
+    window.ibaCeoTest = ceoTest;
+    setTimeout(() => { ceoTest.load(); }, 4000);
 
     function superAdminName() {
         try { return (typeof SUPER_ADMIN_NAME !== 'undefined' && SUPER_ADMIN_NAME) ? SUPER_ADMIN_NAME : 'Irwin'; } catch (_) { return 'Irwin'; }

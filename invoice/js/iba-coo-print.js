@@ -9,10 +9,14 @@
    Reads: the office rows when the office is loaded, else window.ibaInvoiceEntriesLoad() (saved copy +
    changes, never a new full read of invoice_entries). Writes per printed invoice: cooPagePrintedAt/By
    (+ phonePrintedAt for no-paper rows) and one history line.
+   p810 (martin): second tab "MD approved": invoices the MD (or martin with "CEO approver: Me (test)") approved in
+   the app (status Approved, approvalDecision.kind 'ceo'). Print ticked = the COO ESN (if not in the PDF yet) and
+   the MD ESN go into the invoice PDF (helper /dna-save keeps the original), page 1 prints with both, and the
+   invoice goes to With Accounts (window.ibaAccountsFlow.action mode 'md').
    ========================================================================== */
 (function () {
   'use strict';
-  const VERSION = '18.0.0-p804';
+  const VERSION = '18.0.0-p810';
   const P = () => window.ibaOfficePrint || null;
   const G = (n) => { try { return eval('typeof ' + n + ' !== "undefined" ? ' + n + ' : undefined'); } catch (_) { return undefined; } };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -54,7 +58,13 @@
     if (!noPaper(r)) return Number((r.officeEsnHandoff || {}).at) || -1; // paper route: Rafi / Ana printed it when it moved on
     return 0;
   }
-  function list(all) {
+  // p810: approved by the MD in the app, waiting for page 1 + With Accounts
+  function mdApproved(r) { return !!r && norm(r.status) === 'approved' && (r.approvalDecision || {}).kind === 'ceo' && !!esnOf(r); }
+  function cooEsnOf(r) { const h = r.officeEsnHandoff || {}; return String(r.phoneEsn || (h.to === 'CEO Approval' && h.esn) || r.cooPagePrintedEsn || (r.dna && r.dna.printedEsn) || '').trim(); }
+  let mode = 'coo';
+  function list(all, m) {
+    if ((m || mode) === 'md') return (all || []).filter(mdApproved).map((r) => Object.assign({}, r, { __printed: 0 }))
+      .sort((a, b) => poInfo(a).vendor.localeCompare(poInfo(b).vendor, 'en', { sensitivity: 'base' }) || String(a.po).localeCompare(String(b.po), 'en', { numeric: true }));
     return (all || []).filter((r) => r && norm(r.status) === 'ceo approval' && cooApproved(r))
       .map((r) => Object.assign({}, r, { __printed: printedAt(r) }))
       // p804 (martin): vendor A-Z (then PO), not printed first; pages print in this order
@@ -83,7 +93,39 @@
     if (j.found && j.how === 'exact') return j.found;
     throw new Error(j.found ? 'only a similar PDF name was found (' + j.found + ')' : (j.problem || 'invoice PDF not found in DC Files\\INVOICE'));
   }
+  // p810: MD approved -> COO + MD ESN into the PDF, page 1 on paper, then With Accounts
+  const RIGHT = ['RB', 'RM', 'RT'];
+  async function printMdRow(r) {
+    const p = P(), esn = esnOf(r), coo = cooEsnOf(r);
+    try { if (!queue) queue = await p.loadQueue(15 * 60000); } catch (_) { queue = {}; }
+    const qc = Object.values(queue || {}).find((q) => q && q.po === r.po && q.key === r.key && (!coo || q.esn === coo)) || null;
+    const cooPlace = (qc && qc.place) || 'RB', mdPlace = RIGHT[RIGHT.indexOf(cooPlace) + 1] || (cooPlace === 'RB' ? 'RM' : 'RT');
+    const file = await findFile(r, qc);
+    const raw = await p.helper('/pdf?kind=inv&file=' + encodeURIComponent(file), { bytes: true, timeout: 60000 });
+    const L = await p.pdfLib(), has = async (bytes, e) => String((await L.PDFDocument.load(bytes, { ignoreEncryption: true })).getKeywords() || '').split(/\s+/).includes('IBA-DNA-ESN:' + safe(e));
+    let out = raw;
+    if (coo && !(await has(out, coo))) out = await p.stampPage1(out, { po: r.po, key: r.key, esn: coo }, cooPlace, { whole: true, keyword: 'IBA-DNA-ESN:' + safe(coo) });
+    if (!(await has(out, esn))) out = await p.stampPage1(out, { po: r.po, key: r.key, esn, approver: r.last_approver || '' }, mdPlace, { whole: true, keyword: 'IBA-DNA-ESN:' + safe(esn) });
+    if (out !== raw) {
+      if (!p.isPrimary()) throw new Error('use the primary office PC (the PDF is saved back to DC Files)');
+      const sha = [...new Uint8Array(await crypto.subtle.digest('SHA-256', raw))].map((b) => b.toString(16).padStart(2, '0')).join('');
+      await p.helper('/dna-save?file=' + encodeURIComponent(file) + '&sha256=' + sha, { method: 'POST', body: out, headers: { 'Content-Type': 'application/pdf' }, timeout: 120000 });
+    }
+    const src = await L.PDFDocument.load(out, { ignoreEncryption: true }), one = await L.PDFDocument.create(); const [pg] = await one.copyPages(src, [0]); one.addPage(pg);
+    const body = await p.fitA4(await one.save());
+    const job = ('md_' + r.po + '_' + r.key + '_' + esn).replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 120);
+    const res = await p.helper('/print?job=' + encodeURIComponent(job), { method: 'POST', body, headers: { 'Content-Type': 'application/pdf' }, timeout: 90000 });
+    const at = Date.now(), up = { mdPagePrintedAt: at, mdPagePrintedBy: me(), mdPagePrintedEsn: esn, mdEsnFile: file };
+    await invDb().ref('invoice_entries/' + r.po + '/' + r.key).update(up);
+    try { await window.logInvoiceHistory?.(r.po, r.key, 'Approved', 'Page 1 with the MD ESN ' + esn + (coo ? ' and COO ESN ' + coo : '') + ' printed on ' + (p.PRINTER || 'A4 Color') + (res && res.queue ? ' (' + res.queue + ')' : '') + ', both saved in the invoice PDF, by ' + me()); } catch (_) {}
+    const F = window.ibaAccountsFlow;
+    if (!F || !F.action) throw new Error('printed, but SRV Releases / With Accounts is not loaded: move it to With Accounts by hand');
+    try { await F.action({ originalPO: r.po, originalKey: r.key, po: r.po, key: r.key }, 'md'); }
+    catch (e) { throw new Error('printed, but not moved to With Accounts (' + (e.message || e) + ')'); }
+    Object.assign(r, up, { __printed: at, __moved: true });
+  }
   async function printRow(r) {
+    if (mode === 'md') return printMdRow(r);
     const p = P(), esn = esnOf(r), q = await queueRow(r);
     const file = await findFile(r, q);
     const raw = await p.helper('/pdf?kind=inv&file=' + encodeURIComponent(file), { bytes: true, timeout: 60000 });
@@ -127,19 +169,20 @@
   .iba-coop .tag.ok{background:#173A2A;color:#8FE3B0}
   .iba-coop .empty{padding:28px;text-align:center;color:#9FB0C3}
   .iba-coop input[type=checkbox]{width:17px;height:17px;accent-color:#3FD1C1}`;
-  function shown() { return show === 'all' ? rowsNow : rowsNow.filter((r) => !r.__printed); }
+  function shown() { return mode === 'md' ? rowsNow.filter((r) => !r.__moved) : show === 'all' ? rowsNow : rowsNow.filter((r) => !r.__printed); }
   const kid = (r) => r.po + '/' + r.key;
   const ticked = (r) => pick[kid(r)] != null ? pick[kid(r)] : !r.__printed;
   function paint() {
     if (!host) return;
     const L = shown(), wait = rowsNow.filter((r) => !r.__printed).length, n = L.filter(ticked).length, all = L.length && L.every(ticked);
-    host.querySelector('.bar').innerHTML = `<button type="button" data-cp-show="wait" class="${show === 'wait' ? 'on' : ''}">Not printed (${wait})</button><button type="button" data-cp-show="all" class="${show === 'all' ? 'on' : ''}">All COO approved (${rowsNow.length})</button><span class="sp"></span>`
+    const tabs = `<button type="button" data-cp-mode="coo" class="${mode === 'coo' ? 'on' : ''}">COO approved</button><button type="button" data-cp-mode="md" class="${mode === 'md' ? 'on' : ''}">MD approved</button><span style="width:14px"></span>`;
+    host.querySelector('.bar').innerHTML = tabs + (mode === 'md' ? '<span class="sp"></span>' : `<button type="button" data-cp-show="wait" class="${show === 'wait' ? 'on' : ''}">Not printed (${wait})</button><button type="button" data-cp-show="all" class="${show === 'all' ? 'on' : ''}">All COO approved (${rowsNow.length})</button><span class="sp"></span>`)
       + `<button type="button" data-cp="reload" ${busy ? 'disabled' : ''}>Refresh</button>${L.length ? `<button type="button" data-cp="tickall" ${busy ? 'disabled' : ''}>${all ? 'Untick all' : 'Tick all'}</button>` : ''}<button type="button" class="go" data-cp="print" ${busy || !n ? 'disabled' : ''}>${busy ? esc(busy) : `Print page 1 (${n})`}</button>`;
     const hp = host.querySelector('.hp'); hp.textContent = helperTxt; hp.className = 'hp' + (/not|needs|older/i.test(helperTxt) ? ' bad' : '');
     const m = host.querySelector('.msg'); m.innerHTML = msg; m.className = 'msg' + (/not printed|failed|could not/i.test(msg) ? ' bad' : ''); m.hidden = !msg;
-    host.querySelector('.tb').innerHTML = L.length ? '<table><thead><tr><th></th><th>PO</th><th>Invoice</th><th>Vendor</th><th>Site</th><th style="text-align:right">Amount</th><th>COO ESN</th><th>In CEO Approval</th><th>Page 1</th></tr></thead><tbody>' + L.map((r) => { const i = poInfo(r), t = r.__printed;
-      return `<tr data-k="${esc(kid(r))}"><td><input type="checkbox" data-cp-tick ${ticked(r) ? 'checked' : ''} ${busy ? 'disabled' : ''} aria-label="Print PO ${esc(r.po)}"></td><td><b>${esc(r.po)}</b></td><td>${esc(r.invNumber || '')}</td><td>${esc(i.vendor)}</td><td>${esc(i.site)}</td><td style="text-align:right">${esc(money(r.amountPaid != null && String(r.amountPaid).trim() !== '' ? r.amountPaid : r.invValue))}</td><td>${esc(esnOf(r))}</td><td>${esc(when(r.statusChangedAt))}</td><td>${t ? `<span class="tag ok">Printed${t > 0 ? ' ' + esc(when(t)) : ''}</span>` : '<span class="tag">Not printed</span>'}</td></tr>`; }).join('') + '</tbody></table>'
-      : `<div class="empty">${show === 'wait' ? 'Every COO approved invoice in CEO Approval has its page 1 printed.' : 'No COO approved invoices in CEO Approval.'}</div>`;
+    host.querySelector('.tb').innerHTML = L.length ? '<table><thead><tr><th></th><th>PO</th><th>Invoice</th><th>Vendor</th><th>Site</th><th style="text-align:right">Amount</th>' + (mode === 'md' ? '<th>MD ESN</th><th>COO ESN</th><th>Approved</th><th>Page 1</th>' : '<th>COO ESN</th><th>In CEO Approval</th><th>Page 1</th>') + '</tr></thead><tbody>' + L.map((r) => { const i = poInfo(r), t = r.__printed;
+      return `<tr data-k="${esc(kid(r))}"><td><input type="checkbox" data-cp-tick ${ticked(r) ? 'checked' : ''} ${busy ? 'disabled' : ''} aria-label="Print PO ${esc(r.po)}"></td><td><b>${esc(r.po)}</b></td><td>${esc(r.invNumber || '')}</td><td>${esc(i.vendor)}</td><td>${esc(i.site)}</td><td style="text-align:right">${esc(money(r.amountPaid != null && String(r.amountPaid).trim() !== '' ? r.amountPaid : r.invValue))}</td><td>${esc(esnOf(r))}</td>${mode === 'md' ? `<td>${esc(cooEsnOf(r) || '—')}</td>` : ''}<td>${esc(when(r.statusChangedAt))}</td><td>${mode === 'md' ? (r.__moved ? '<span class="tag ok">Printed · With Accounts</span>' : '<span class="tag">Not printed</span>') : t ? `<span class="tag ok">Printed${t > 0 ? ' ' + esc(when(t)) : ''}</span>` : '<span class="tag">Not printed</span>'}</td></tr>`; }).join('') + '</tbody></table>'
+      : mode === 'md' ? '<div class="empty">Nothing approved by the MD is waiting for page 1.</div>' : `<div class="empty">${show === 'wait' ? 'Every COO approved invoice in CEO Approval has its page 1 printed.' : 'No COO approved invoices in CEO Approval.'}</div>`;
   }
   async function helperCheck() {
     try { const h = await P().checkHelper(); helperTxt = h && h.ok ? (h.printerFound === false ? 'Print helper connected, but printer ' + (h.printer || 'A4 Color') + ' is not found on this PC.' : 'Print helper connected · printer ' + (h.printer || 'A4 Color') + (h.printerStatus ? ' · Windows says ' + h.printerStatus : ' · ready'))
@@ -149,24 +192,30 @@
   }
   async function reload(fresh) {
     busy = 'Reading…'; paint();
-    try { rowsNow = list(await loadRows(fresh)); queue = null; msg = ''; } catch (e) { msg = 'The list could not be read: ' + esc(e.message || e); }
+    try { rowsNow = list(await loadRows(fresh || mode === 'md')); queue = null; msg = ''; } catch (e) { msg = 'The list could not be read: ' + esc(e.message || e); }
     busy = ''; paint();
   }
   async function printTicked() {
     const L = shown().filter(ticked); if (!L.length || busy) return;
-    if (!confirm('Print page 1 with the COO ESN for ' + L.length + ' invoice' + (L.length === 1 ? '' : 's') + ' on ' + (P().PRINTER || 'A4 Color') + '? They print one by one, in the order shown.')) return;
+    if (mode === 'md' ? !confirm('Print page 1 with the MD ESN (and the COO ESN) for ' + L.length + ' invoice' + (L.length === 1 ? '' : 's') + ' on ' + (P().PRINTER || 'A4 Color') + '?\n\nBoth ESNs are saved in the invoice PDF too. Each printed invoice then goes to With Accounts.') :
+        !confirm('Print page 1 with the COO ESN for ' + L.length + ' invoice' + (L.length === 1 ? '' : 's') + ' on ' + (P().PRINTER || 'A4 Color') + '? They print one by one, in the order shown.')) return;
     let ok = 0; const bad = [];
     for (const [i, r] of L.entries()) {
       busy = 'Printing ' + (i + 1) + ' of ' + L.length + '…'; paint();
       try { await printRow(r); ok++; delete pick[kid(r)]; } catch (e) { bad.push('PO ' + r.po + ': ' + (e.message || e)); }
     }
-    busy = ''; msg = `Printed page 1 for ${ok} of ${L.length} invoice${L.length === 1 ? '' : 's'}.` + (bad.length ? ' Not printed: ' + esc(bad.join(' · ')) : '');
+    busy = ''; msg = `Printed page 1 for ${ok} of ${L.length} invoice${L.length === 1 ? '' : 's'}${mode === 'md' ? ' and moved ' + (ok === 1 ? 'it' : 'them') + ' to With Accounts' : ''}.` + (bad.length ? ' Problems: ' + esc(bad.join(' · ')) : '');
+    if (mode === 'md') { try { window.ibaOffice?.dna?.log?.(`<b>Rafi</b> printed page 1 of ${ok} MD approved invoice${ok === 1 ? '' : 's'}, now With Accounts.`); } catch (_) {} paint(); return; }
     try { window.ibaOffice?.dna?.log?.(`<b>Rafi</b> printed page 1 of ${ok} COO approved invoice${ok === 1 ? '' : 's'} (CEO Approval).`); window.ibaOffice?.dna?.paintSum?.(); } catch (_) {}
     paint();
   }
   function close() { if (host) { host.remove(); host = null; } document.removeEventListener('keydown', onKey, true); }
   function onKey(e) { if (e.key === 'Escape' && host && !busy) { e.stopPropagation(); close(); } }
-  async function open() {
+  const TITLES = { coo: ['COO approved · print page 1', "Invoices in CEO Approval after the COO's ESN. Print page 1 with the ESN for the MD's paper, also when the ESN only went into the PDF (CEO Approval on phone)."],
+    md: ['MD approved · print page 1', 'Invoices the MD approved in the app. Print ticked = his ESN (and the COO ESN) go on page 1 and into the invoice PDF, page 1 prints, and the invoice goes to With Accounts.'] };
+  function title() { const h = host && host.querySelector('header'); if (!h) return; h.querySelector('b').textContent = TITLES[mode][0]; h.querySelector('small').textContent = TITLES[mode][1]; }
+  async function open(opts) {
+    mode = opts && opts.mode === 'md' ? 'md' : 'coo';
     if (!isSuper()) { alert('COO approved printing is for the Super Admin.'); return; }
     if (!P()) { alert('The print module is not loaded on this page.'); return; }
     if (!document.getElementById('iba-coop-css')) { const s = document.createElement('style'); s.id = 'iba-coop-css'; s.textContent = CSS; document.head.appendChild(s); }
@@ -178,6 +227,7 @@
       if (e.target === host && !busy) return close();
       const b = e.target.closest('button'); if (!b || b.disabled) return;
       if (b.dataset.cpShow) { show = b.dataset.cpShow; return paint(); }
+      if (b.dataset.cpMode && !busy) { mode = b.dataset.cpMode; pick = {}; msg = ''; title(); return reload(false); }
       const a = b.dataset.cp;
       if (a === 'close') { if (!busy) close(); return; }
       if (a === 'reload') return reload(true);
@@ -185,7 +235,7 @@
       if (a === 'print') return printTicked();
     });
     host.addEventListener('change', (e) => { const c = e.target.closest('[data-cp-tick]'); if (!c) return; const tr = c.closest('tr'); pick[tr.dataset.k] = c.checked; paint(); });
-    paint(); helperCheck(); await reload(false);
+    title(); paint(); helperCheck(); await reload(false);
   }
 
   // ------------------------------------------------------------------ Invoice Management side menu (Super Admin)
@@ -196,5 +246,5 @@
   document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('[data-iba-coo-print]'); if (!a) return; e.preventDefault(); e.stopPropagation(); open(); }, true);
   setInterval(navTick, 4000); setTimeout(navTick, 800);
 
-  window.ibaCooPrint = { VERSION, open, count, list, _test: { cooApproved, printedAt, printRow } };
+  window.ibaCooPrint = { VERSION, open, count, list, mdCount: (rows) => { try { return (rows || (window.ibaOffice && window.ibaOffice.dna && window.ibaOffice.dna.rows()) || []).filter(mdApproved).length; } catch (_) { return 0; } }, _test: { cooApproved, printedAt, printRow, mdApproved, cooEsnOf, setMode: (m) => { mode = m; } } };
 })();

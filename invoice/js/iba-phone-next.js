@@ -3,7 +3,7 @@
    New phone view = IBA Information as the phone app. Plain dark screen, no background photo.
    Header: IRIS orb · IBA Information · your position · initials (menu: Screen Dark / Light, Refresh, Sounds, Logout).
    Invoice | Material switch, 4 tabs: Home · Approve · Folders · Tasks.
-     Invoice Approve : invoices sent to you For Approval (CEO Approval stays off the phone), Urgent | Normal,
+     Invoice Approve : invoices sent to you For Approval + CEO Approval for the MD (p810), Urgent | Normal,
                        tick / Select all / one Approve; Reject one by one with a note. Same routine as the
                        desktop (js/iba-approvals.js decide(): ESN, slots, vacation stand-ins).
      Material Approve: COO, the COO's vacation stand-in, or Super Admin. Same transfer engine as before
@@ -637,7 +637,7 @@ async function loadInv(force) {
     ]);
     st.dir = dir || [];
     st.hr = (await hrP) || [];
-    st.inv = (list || []).filter((t) => t && t.kind !== 'ceo'); // CEO Approval is signed on paper: not on the phone
+    st.inv = (list || []).filter(Boolean); // p810 (martin): the MD approves CEO Approval on the phone too (was: paper only)
     st.qs = qs || [];
     st.invReady = true;
     if (st.inv.length || st.dir.length) st.invSeen = true;
@@ -850,7 +850,7 @@ function nextItems() {
     ];
   }
   return [
-    ...st.inv.slice().sort((a, b) => isUrg(b) - isUrg(a)).map((t) => item('invoice', t.key, 'INV', t.vendorName || 'Invoice', ['PO ' + t.po, t.invNumber, isUrg(t) ? 'Urgent' : 'For Approval'].filter(Boolean).join(' · '))),
+    ...st.inv.slice().sort((a, b) => isUrg(b) - isUrg(a)).map((t) => item('invoice', t.key, 'INV', t.vendorName || 'Invoice', ['PO ' + t.po, t.invNumber, isUrg(t) ? 'Urgent' : t.kind === 'ceo' ? 'CEO Approval' : 'For Approval'].filter(Boolean).join(' · '))),
     ...st.dir.map((t) => item('direct', t.key, 'DIR', t.vendor || 'Direct approval', ['PO ' + t.po, t.invNo, 'Direct'].filter(Boolean).join(' · '))),
     ...asks().map((t) => item('ask', t.id, 'ASK', t.kind === 'now' ? 'Do this now' : 'Reminder', ['PO ' + t.po, t.inv, t.status].filter(Boolean).join(' · '))),
     ...st.qs.map((t) => item('question', t.key, 'ASK', t.vendorName || 'Question', t.status)),
@@ -893,7 +893,7 @@ function selBar(kind, list) {
 }
 function invCard(t) {
   const k = 'i' + t.key, pdf = A() ? A().pdfUrl(t) : '';
-  return `<article class="ac${st.sel.has(k) ? ' sel' : ''}" data-card="${esc(k)}"><div class="h"><div style="display:flex;align-items:center"><button type="button" class="tick" data-tick="${esc(k)}" aria-pressed="${st.sel.has(k)}" aria-label="Select"></button><div class="amt">${esc(money(amtOf(t)))}<small>QAR</small></div></div><span>${t.dna ? '<span class="tag t">DNA</span> ' : ''}${isUrg(t) ? '<span class="tag u">Urgent</span>' : `<span class="tag">${/^coo approval$/i.test(String(t.status || '')) ? 'COO Approval' : 'For Approval'}</span>`}</span></div>
+  return `<article class="ac${st.sel.has(k) ? ' sel' : ''}" data-card="${esc(k)}"><div class="h"><div style="display:flex;align-items:center"><button type="button" class="tick" data-tick="${esc(k)}" aria-pressed="${st.sel.has(k)}" aria-label="Select"></button><div class="amt">${esc(money(amtOf(t)))}<small>QAR</small></div></div><span>${t.dna ? '<span class="tag t">DNA</span> ' : ''}${isUrg(t) ? '<span class="tag u">Urgent</span>' : `<span class="tag${t.kind === 'ceo' ? ' u' : ''}">${t.kind === 'ceo' ? 'CEO Approval' : /^coo approval$/i.test(String(t.status || '')) ? 'COO Approval' : 'For Approval'}</span>`}</span></div>
     <h4>${esc(t.vendorName || 'Unknown vendor')}</h4>
     <div class="meta"><div><small>PO</small><b>${esc(t.po)}</b></div><div><small>Invoice</small><b>${esc(t.invNumber || '—')}</b></div><div><small>Site</small><b>${esc(t.site || '—')}</b></div></div>
     ${t.note ? `<div class="note">${esc(t.note)}</div>` : ''}
@@ -990,7 +990,7 @@ function vApprove(seg) {
   seg = seg || apSeg(apTabs());
   const dirOn = st.urg === 'direct';
   const sh = dirOn ? st.dir : shownInv();
-  const head = `<div class="sec" style="margin-top:4px"><h3>${dirOn ? 'Direct approvals sent to you' : 'Sent to you For Approval'}</h3>${st.invLoading ? '<span class="muted">Loading…</span>' : ''}</div>`;
+  const head = `<div class="sec" style="margin-top:4px"><h3>${dirOn ? 'Direct approvals sent to you' : (st.inv.some((t) => t.kind === 'ceo') ? 'Sent to you for approval' : 'Sent to you For Approval')}</h3>${st.invLoading ? '<span class="muted">Loading…</span>' : ''}</div>`;
   if (st.invErr) return head + `<p class="msg bad">${esc(st.invErr)}</p>`;
   if (!st.inv.length && !nd) return head + seg + `<div class="empty">${st.invLoading ? 'Loading your approvals…' : 'Nothing is waiting for your approval.'}</div>`;
   if (dirOn) return head + seg + (sh.length ? selBar('d', sh) + sh.map(dirCard).join('') : '<div class="empty">No Direct approval is waiting.</div>');
