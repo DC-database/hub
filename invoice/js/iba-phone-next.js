@@ -1300,12 +1300,12 @@ function vHrDetail() {
   // p700: HR step matches the PC (HR confirmation / Deployment confirmed; old requests before the step count as deployed)
   const waitHr = !!(X && X.awaitingRelease && X.awaitingRelease(x));
   const stepDone = (s) => s.k === 'hrm' && X && X.hrStepDone ? X.hrStepDone(x) : !!signs[s.k] || (s.k === 'md' && !!x.mdWaiver);
-  const stepLabel = (s) => s.k === 'hrm' && X && X.hrStepLabel ? X.hrStepLabel(x) : s.label + (signs[s.k] ? ' ✓' : s.k === 'md' && x.mdWaiver ? ' · Waived' : '');
+  const stepLabel = (s) => X && X.stepLabel ? X.stepLabel(x, s) : s.k === 'hrm' && X && X.hrStepLabel ? X.hrStepLabel(x) : s.label + (signs[s.k] ? ' ✓' : s.k === 'md' && x.mdWaiver ? ' · Waived' : '');
   const trk = STP.length ? `<div class="htrk">${STP.map((s, i) => `<i class="${stepDone(s) ? 'd' : x.status === 'Rejected' && x.decision && x.decision.step === s.st ? 'x' : i === idx || (s.k === 'hrm' && waitHr) ? 'c' : ''}"></i>`).join('')}</div>
     <div class="hstp">${STP.map((s) => `<span>${esc(stepLabel(s))}</span>`).join('')}</div>` : '';
   const signed = STP.filter((s) => signs[s.k]).map((s) => {
     const approval = signs[s.k];
-    return `<li><b>${esc(s.label)}</b><span>${approval.how === 'screen' ? 'Approved' : 'Signed on paper'} · ${esc(day(approval.at))}</span>${approval.esn ? '<code>' + esc(approval.esn) + '</code>' : ''}</li>`;
+    return `<li><b>${esc(s.label)}</b><span>${approval.how === 'screen' ? 'Approved' : 'Signed on paper, confirmed by ' + esc(String(approval.tickedBy || '').trim() || 'HR')} · ${esc(day(approval.at))}</span>${approval.esn ? '<code>' + esc(approval.esn) + '</code>' : ''}</li>`;
   });
   const tasks = [...new Set(emps.map((e) => e.task || x.task).filter(Boolean))];
   const today = ymdNow();

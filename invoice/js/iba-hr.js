@@ -157,6 +157,13 @@ function hrStepLabel(x) {
   if ((x?.signs || {}).hrm) return 'HR Manager ✓';
   return legacyDeployed(x) ? 'HR · Deployed ✓' : 'HR Manager';
 }
+// p801 (martin 2-Jan-2027): a paper signature (the MD) shows who in HR confirmed it, e.g. "signed on paper, confirmed by Mufahim Asraf"
+function paperBy(g) { return g && g.how === 'paper' ? 'signed on paper, confirmed by ' + (String(g.tickedBy || '').trim() || 'HR') : ''; }
+function stepLabel(x, s) {
+  if (s.k === 'hrm') return hrStepLabel(x);
+  const g = (x.signs || {})[s.k];
+  return s.label + (g ? ' ✓' + (g.how === 'paper' ? ' · ' + paperBy(g) : '') : s.k === 'md' && x.mdWaiver ? ' · Waived' : '');
+}
 function scheduledDeployment(x) { return x?.status === 'Active' && !awaitingRelease(x) && !x.cancelled && !x.deleted && !x.removed; }
 function employeeScheduleVisible(x) {
   return !x.removed && !x.deleted && !x.cancelled && !x.returnedForDates && x.status !== 'Rejected' &&
@@ -942,7 +949,7 @@ function signBox(x, s) {
   const who = printSigner((x.signers || {})[s.k]);
   let inner = '';
   if (g && g.how === 'screen') inner = `<span class="stamp">Approved ${esc(day(g.at))}<br>${esc(g.esn || '')}</span>`;
-  else if (g && g.how === 'paper') inner = `<span class="ppr">Signed on paper · ${esc(day(g.at))}</span>`;
+  else if (g && g.how === 'paper') inner = `<span class="ppr">Signed on paper · ${esc(day(g.at))}<br>Confirmed by ${esc(String(g.tickedBy || '').trim() || 'HR')}</span>`;
   else if (s.k === 'md' && x.mdWaiver) inner = `<span class="ppr">Signature not required · COO${printSigner(x.mdWaiver.by) ? ' ' + esc(printSigner(x.mdWaiver.by)) : ''}</span>`;
   return `<div class="sg"><div class="sp">${inner}</div><div class="ln">${esc(s.label)}${who ? '<small>' + esc(who) + '</small>' : ''}</div></div>`;
 }
@@ -2038,7 +2045,7 @@ function sideHtml() {
     : `<div class="iba-hr-chg"><b class="w">Change dates · ${esc(ce.name || ce.code || '')}</b><label class="iba-hr-f">Start<input type="date" data-ca value="${esc(ce.startDay || x.startDay || '')}"></label><label class="iba-hr-f">Last day<input type="date" data-cb value="${esc(ce.endDay || x.endDay || '')}"></label><label class="iba-hr-f w">Reason<input data-cr placeholder="e.g. rain delay"></label><div class="w" style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="iba-hr-btn ghost" data-chgx>Cancel</button><button type="button" class="iba-hr-btn ok" data-chgok="${esc(x.key)}">Save change</button></div></div>`;
   return `<div style="display:flex;gap:8px;align-items:center"><b style="font-size:16px">${esc(x.reqNo || '')}</b>${tag(x)}</div>
     <div class="iba-hr-track">${STEPS.map((s, i) => `<span class="${(s.k === 'hrm' ? hrStepDone(x) : signs[s.k] || s.k === 'md' && x.mdWaiver) ? 'd' : i === idx || s.k === 'hrm' && awaitingRelease(x) ? 'c' : ''}"></span>`).join('')}</div>
-    <div class="iba-hr-steps">${STEPS.map((s) => `<span>${s.k === 'hrm' ? esc(hrStepLabel(x)) : esc(s.label) + (signs[s.k] ? ' ✓' : s.k === 'md' && x.mdWaiver ? ' · Waived' : '')}</span>`).join('')}</div>
+    <div class="iba-hr-steps">${STEPS.map((s) => `<span>${esc(stepLabel(x, s))}</span>`).join('')}</div>
     ${nextAction}
     ${x.revision ? `<div class="iba-hr-note">Originally ${esc(day(x.revision.start))} – ${esc(day(x.revision.end))}. Revised to ${esc(day(x.revision.newStart))} – ${esc(day(x.revision.newEnd))}. ${esc(x.revision.reason)}</div>` : ''}
     <div class="iba-hr-meta">
@@ -2229,7 +2236,7 @@ function paintList() {
       if (!signature) continue;
       const detail = signature.how === 'screen'
         ? ['Approved ' + day(signature.at), signature.esn].filter(Boolean).join(' · ')
-        : 'Signed on paper · Recorded by ' + (signature.tickedBy || 'HR') + ' · ' + day(signature.at);
+        : 'Signed on paper · Confirmed by ' + (signature.tickedBy || 'HR') + ' · ' + day(signature.at);
       approvals.push(`<span><b>${esc(step.label)}</b> · ${esc(detail)}</span>`);
     }
     if (request?.mdWaiver) {
@@ -2869,7 +2876,7 @@ function boot() {
 
 window.ibaHr = { VERSION, CFG, STEPS, ready, loadAll, changeDates, schedCls, syncMe, republishEmployeeSchedule, empKey, employeeCode, wageGroups, canEmp, canEditEmployees, canSaveEmployee,
   _x: { hdb, splitCsv, openWin, closeWin, toast, esc, myName, sites, day, norm: (v) => norm(v), dropEmployees: () => { empCache = null; try { localStorage.removeItem(EMP_STORE); } catch (_) {} } }, canEnter, canUseHrForm, canList, canSchedule, isHrStaff, isApproverPosition, loadQueue, loadMine, create, canWaiveMd, sign, reject, closeRejected, remove,
-  canDeploymentReport, deploymentRows, openDeploymentReport, openEntry, openExtension, openContractual, openList, openSchedule, closePreview, printForm, formHtml, refreshCount, statusLine, stepOf, scheduledDeployment, awaitingRelease, hrStepDone, hrStepLabel, legacyDeployed, day, daysBetween, durationDays, durDays,
+  canDeploymentReport, deploymentRows, openDeploymentReport, openEntry, openExtension, openContractual, openList, openSchedule, closePreview, printForm, formHtml, refreshCount, statusLine, stepOf, scheduledDeployment, awaitingRelease, hrStepDone, hrStepLabel, stepLabel, paperBy, legacyDeployed, day, daysBetween, durationDays, durDays,
   remindSigner, canRemindSigner, signerOf, returnHrDates, takeGoHr, peekGoHr, count: () => counts.wait + counts.hr, counts: () => ({ wait: counts.wait, hr: counts.hr }) };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();
 })();

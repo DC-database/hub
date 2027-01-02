@@ -1,3 +1,8 @@
+18.0.0 patch 801 - 02-Jan-2027
+1. HR transfers (martin): when the HR officer presses MD signed on paper, the MD step now says "Managing Director ✓ · signed on paper, confirmed by <name>" on the PC request, the phone request page and approval list, and the printed form ("Signed on paper · date / Confirmed by <name>"). Older ticks without a name show "confirmed by HR".
+IRIS note: HR manpower transfers
+Files: index.html, js/iba-hr.js, js/iba-phone-next.js, js/iba-iris-brain.js
+
 18.0.0 patch 800 - 02-Jan-2027
 1. HR transfers final order (martin): COO approves in the app -> MD signs on paper and HR presses MD signed on paper (skipped if the COO waived the MD) -> HR Manager (Mr. Mostafa) approves the DEPLOYMENT in the app -> only then Ready for deployment for HR (Mufahim, Tousif backup). The HR Manager box is removed from the printed paper form (COO + Managing Director only). Part-way requests go to the first person in this order who has not signed yet.
 IRIS note: HR manpower transfers
