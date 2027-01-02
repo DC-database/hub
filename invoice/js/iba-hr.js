@@ -2520,26 +2520,9 @@ function setCounts(wait, mine) {
   counts.wait = wait.length; counts.hr = canEnter() ? hrTodo(mine).length : 0; counts.at = Date.now();
   window.dispatchEvent(new CustomEvent('iba-hr-count', { detail: { wait: counts.wait, hr: counts.hr } }));
   paintTab();
-  const hadHr = paintMenuBadge.n || 0; paintMenuBadge.n = counts.wait + counts.hr;
-  hookMenuBadge(); if (hadHr || paintMenuBadge.n) paintMenuBadge();
-  paintHrBell();
+  paintHrBell(); // p818 (martin): HR stays separate from Active Task (p815's Active Task badge add-on removed)
 }
 function bump() { counts.at = 0; setTimeout(() => refreshCount(true), 300); }
-// p814 (martin 2-Jan-2027): HR requests waiting for me (e.g. the HR Manager) also count on the side menu Active Task badge and
-// make it pulse, like invoice approvals. The invoice count is kept as the app gives it; the HR count is added on top.
-let menuBase = null;
-function paintMenuBadge() {
-  try {
-    if (menuBase && menuBase.module === 'inventory') return; // the inventory page keeps its own count
-    if (typeof setBadgeState !== 'function') return;
-    const n = ((menuBase && menuBase.urgent) || 0) + counts.wait + counts.hr;
-    [typeof wdActiveTaskBadge !== 'undefined' ? wdActiveTaskBadge : null, typeof imActiveTaskBadge !== 'undefined' ? imActiveTaskBadge : null,
-      typeof wdMobileNotifyBadge !== 'undefined' ? wdMobileNotifyBadge : null, typeof imMobileNavBadge !== 'undefined' ? imMobileNavBadge : null]
-      .forEach((b) => { if (b) setBadgeState(b, n); });
-    if (typeof setPulseState === 'function') ['.wd-nav-activetask a', '#im-activetask-button', '#im-mobile-activetask-link']
-      .forEach((q) => { const el = document.querySelector(q); if (el) setPulseState(el, n > 0); });
-  } catch (e) { console.warn('[hr] menu badge', e); }
-}
 // p817 (martin 2-Jan-2027): the new side menu hides Active Task under WorkDesk, so HR requests waiting for me (HR Manager, COO,
 // MD/CEO) also show a bell with the number in the top bar (next to Messages) and a number on "Manpower (HR)" / "HR requests".
 // Click the bell = HR Requests. Hidden when nothing waits.
@@ -2568,24 +2551,6 @@ function paintHrBell() {
       b.classList.add('nav-pulse-active');
     });
   } catch (e) { console.warn('[hr] bell', e); }
-}
-function hookMenuBadge() {
-  if (!menuBase) { // the invoice count already on the badge before the hook (not inventory)
-    const b0 = typeof imActiveTaskBadge !== 'undefined' && imActiveTaskBadge ? imActiveTaskBadge : null;
-    const shown = b0 && b0.style.display !== 'none' ? Number(b0.textContent) || 0 : 0;
-    menuBase = { urgent: shown, module: 'workdesk', guess: true };
-  }
-  const orig = window.updateActiveTaskModuleBadges;
-  if (typeof orig !== 'function' || orig.__ibaHr) return;
-  const wrapped = function (urgent, total, moduleName) {
-    const r = orig.apply(this, arguments);
-    menuBase = { urgent: Number(urgent) || 0, module: moduleName };
-    if (counts.wait + counts.hr) paintMenuBadge();
-    return r;
-  };
-  Object.keys(orig).forEach((k) => { wrapped[k] = orig[k]; });
-  wrapped.__ibaHr = true;
-  window.updateActiveTaskModuleBadges = wrapped;
 }
 async function refreshCount(force) {
   if (!myName() || !ready() || counts.busy) return;

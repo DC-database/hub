@@ -1,3 +1,8 @@
+18.0.0 patch 818 - 02-Jan-2027
+1. HR transfers (martin): HR works stays separate from Active Task. The HR count is no longer added to the Active Task menu badge (patch 815 undone); HR requests waiting for you show only on the top bar bell and the Manpower (HR) / HR requests menu.
+IRIS note: HR manpower transfers
+Files: index.html, js/iba-hr.js, js/iba-iris-brain.js
+
 18.0.0 patch 817 - 02-Jan-2027
 1. HR transfers (martin): HR requests waiting for you (HR Manager, COO, MD/CEO) now show a bell with the number in the top bar next to Messages (click opens HR Requests), and a number on Manpower (HR) and HR requests in the side menu. Hidden when nothing waits.
 IRIS note: HR manpower transfers
