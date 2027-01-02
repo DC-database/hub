@@ -1,3 +1,8 @@
+18.0.0 patch 838 - 02-Jan-2027
+1. MD phone turned (Duo landscape): an open note hides the top bar, side tabs and bottom bar and shows at normal size, so the Payment Summary gets the whole screen.
+IRIS note: CEO Approval
+Files: index.html, js/iba-phone-next.js, js/iba-iris-brain.js
+
 18.0.0 patch 837 - 02-Jan-2027
 1. MD phone Payment Summary: all lines start ticked OK (no need to open each invoice). Untick = Not OK: struck through and left out of the total, words and Per PO box. Approve N approves the ticked ones and sends the Not OK ones back with a note; Reject all sends the whole note back.
 2. Landscape phone (Duo turned): the page opens at its top, smaller Approve bar.

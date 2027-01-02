@@ -247,7 +247,7 @@ html.iba-phx-on,body.iba-phx{overscroll-behavior-y:none!important}#iba-phx .body
 #iba-phx .mdp .sg{display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:10px}#iba-phx .mdp .sg>div{border-top:1px solid #334;padding-top:3px;position:relative;margin-top:66px}#iba-phx .mdp .sg img{position:absolute;left:2px;bottom:16px;height:74px;max-width:60%}#iba-phx .mdp .sg i{position:absolute;left:58%;bottom:18px;font-size:8px;color:#1a3e8a;font-style:normal}
 #iba-phx .mdp .esn{position:absolute;left:0;right:0;bottom:18px;border:1.5px dashed #0a7a8a;color:#0a7a8a;border-radius:4px;padding:2px 4px;font-size:8px;font-weight:700;text-align:center}
 #iba-phx .mdp .pp{margin-top:12px;border:1px solid #C9D5DE;border-radius:8px;overflow:hidden}#iba-phx .mdp .pp p{padding:5px 7px;font-size:8px;color:#556;font-weight:700;background:#F1F5F8}#iba-phx .mdp .pp th{background:#F1F5F8;color:#556}
-#iba-phx .mdbar{position:sticky;bottom:0;z-index:3;display:grid;grid-template-columns:1fr 1.4fr;gap:8px;padding:8px;margin:0 -8px;background:#2B4759;border-radius:14px 14px 0 0;box-shadow:0 -4px 14px rgba(0,0,0,.18)}#iba-phx.light .mdbar{background:#E8EFF4}#iba-phx .mdp,#iba-phx .mdbar{max-width:900px;margin-left:auto;margin-right:auto}#iba-phx .mdbar .btn{line-height:1.25;padding:10px 12px;white-space:normal}#iba-phx .mdp tr.nok td{color:#9AA7B1;text-decoration:line-through}#iba-phx .mdp tr.nok td.c{text-decoration:none}#iba-phx .mdp .nk{display:block;color:#C0392B;font-size:9px;font-weight:700;text-decoration:none}@media (orientation:landscape) and (max-height:620px){#iba-phx .snhint{display:none}#iba-phx .mdbar{padding:5px 8px;gap:6px}#iba-phx .mdbar .btn{min-height:0;padding:5px 10px;font-size:13px}}
+#iba-phx .mdbar{position:sticky;bottom:0;z-index:3;display:grid;grid-template-columns:1fr 1.4fr;gap:8px;padding:8px;margin:0 -8px;background:#2B4759;border-radius:14px 14px 0 0;box-shadow:0 -4px 14px rgba(0,0,0,.18)}#iba-phx.light .mdbar{background:#E8EFF4}#iba-phx .mdp,#iba-phx .mdbar{max-width:900px;margin-left:auto;margin-right:auto}#iba-phx .mdbar .btn{line-height:1.25;padding:10px 12px;white-space:normal}#iba-phx .mdp tr.nok td{color:#9AA7B1;text-decoration:line-through}#iba-phx .mdp tr.nok td.c{text-decoration:none}#iba-phx .mdp .nk{display:block;color:#C0392B;font-size:9px;font-weight:700;text-decoration:none}@media (orientation:landscape) and (max-height:620px){#iba-phx.snfull .top,#iba-phx.snfull .side,#iba-phx.snfull .nav{display:none!important}#iba-phx.snfull .body{padding-top:6px}#iba-phx .snhint{display:none}#iba-phx .mdbar{padding:5px 8px;gap:6px}#iba-phx .mdbar .btn{min-height:0;padding:5px 10px;font-size:13px}}
 @media (max-width:380px){#iba-phx .mdp{padding:12px 8px}#iba-phx .mdp .cds{grid-template-columns:1fr 1fr}#iba-phx .mdp .cds>div:first-child{grid-column:1/-1;border-right:0;border-bottom:1px solid #C9D5DE}#iba-phx .mdp .bd{display:none}#iba-phx .mdp .dd{display:block!important;color:#667;font-size:9px}#iba-phx .mdp table{font-size:10px}#iba-phx .mdp td,#iba-phx .mdp th{padding:6px 2px}#iba-phx .mdp .tick{width:22px;height:22px}#iba-phx .mdbar{grid-template-columns:1fr 1.6fr}}
 #iba-phx .pobox{background:#284457;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:8px 10px;margin:0 0 12px;font-size:13px}
 #iba-phx .pobox .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}
@@ -607,7 +607,8 @@ function darkFollow(a, b, toCenter) {
 }
 function stopOrbs() { orbs.forEach((o) => o.stop()); orbs = []; if (headOrb) { headOrb.stop(); headOrb = null; } }
 // bigger on phones (martin, Z Flip 8: "all a bit tiny"): the screen is drawn as if it were about 375 px wide
-function zoomNow() { const w = Math.min(window.innerWidth || 390, 700); return Math.max(1.1, Math.min(1.3, w / 375)); }
+const wideLow = () => (window.innerWidth || 0) > (window.innerHeight || 0) && (window.innerHeight || 0) < 620; // p837: phone turned (Duo landscape)
+function zoomNow() { if (root && root.classList.contains('snfull') && wideLow()) return 1; const w = Math.min(window.innerWidth || 390, 700); return Math.max(1.1, Math.min(1.3, w / 375)); }
 function applyZoom() { if (root) root.style.zoom = String(zoomNow()); }
 window.addEventListener('resize', () => { if (st.on) applyZoom(); });
 
@@ -1502,6 +1503,7 @@ function hrRemind(kind, ref) {
 }
 function paint() {
   if (!root) return;
+  { const f = !!st.note && st.view === 'approve'; if (root.classList.contains('snfull') !== f) { root.classList.toggle('snfull', f); applyZoom(); } } // p837: an open note gets the whole screen when the phone is turned
   const u = me() || {};
   root.querySelector('[data-who]').textContent = u.Position || myName();
   root.querySelector('[data-menu]').textContent = initials();
