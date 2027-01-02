@@ -1,3 +1,8 @@
+18.0.0 patch 824 - 02-Jan-2027
+1. Invoice Management side menu (desktop, Super Admin): "CEO approver: MD / Me (test)" under COO Approved Print. Click to switch, with a confirm; no AI Office needed.
+IRIS note: CEO Approval
+Files: index.html, js/iba-coo-print.js, js/iba-iris-brain.js
+
 18.0.0 patch 823 - 02-Jan-2027
 1. CEO approver test switch also in the phone menu (Super Admin, Admin part). A change now applies at once on every open PC and phone (before: only after reload).
 IRIS note: CEO Approval
