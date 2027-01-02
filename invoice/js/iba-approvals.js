@@ -138,7 +138,7 @@
         const kind = waitingKind(rec);
         if (!kind) return false;
         const att = rec.attention || rec.Attention || rec.assignedTo || '';
-        if (kind === 'ceo') return isCEOUser() && namedForMe(att);
+        if (kind === 'ceo') return !rec.ceoHold && isCEOUser() && namedForMe(att); // p842: still in the pit stop = not for the MD yet
         return namedForMe(att);
     }
 

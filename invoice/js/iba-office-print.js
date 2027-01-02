@@ -161,13 +161,13 @@ async function handoffPrinted(row) {
     if (!current) return current;
     if (current.officeEsnHandoff?.esn === row.esn) return current;
     if (!wants(current) || String(current.esn).trim() !== row.esn) return;
-    if (isCooApproval(current)) return { ...current, status: 'CEO Approval', remarks: 'CEO Approval', ...(ceo ? { attention: ceo } : {}),
+    if (isCooApproval(current)) return { ...current, status: 'CEO Approval', remarks: 'CEO Approval', ...(row.noPaper ? { attention: me(), ceoHold: { at, by: me(), esn: row.esn } } : ceo ? { attention: ceo } : {}), // p842: phone route waits in the pit stop
       statusChangedAt: at, statusQueueAt: at, updatedAt: at, lastUpdated: at, updatedBy: me(), approvalReturnOpen: false,
       urgent: null, urgentBy: null, urgentAt: null,
       ...(row.noPaper ? { phoneEsn: row.esn, phoneEsnAt: at, phoneEsnFile: row.file || '', phonePrintedAt: null } : {}),
       officeEsnHandoff: { esn: row.esn, previousAttention: current.attention || '', at, to: 'CEO Approval' },
       history: { ...current.history, [historyKey]: { action: 'CEO Approval', by: me(), timestamp: at,
-        note: `${row.noPaper ? `Rafi put COO ESN ${row.esn} in the invoice PDF (not printed, CEO Approval on phone)` : `Rafi printed COO ESN ${row.esn}`}. Sent to CEO Approval${ceo ? ' (' + ceo + ')' : ''}.` } } };
+        note: row.noPaper ? `Rafi put COO ESN ${row.esn} in the invoice PDF (not printed, CEO Approval on phone). Waiting in the pit stop for ${me()} to send it to the MD.` : `Rafi printed COO ESN ${row.esn}. Sent to CEO Approval${ceo ? ' (' + ceo + ')' : ''}.` } } };
     return { ...current, status: 'In Process', remarks: 'In Process', attention: coo.Name.trim(),
       statusChangedAt: at, statusQueueAt: at, updatedAt: at, lastUpdated: at, updatedBy: me(), approvalReturnOpen: false,
       officeEsnHandoff: { esn: row.esn, previousAttention: current.attention || '', at },
@@ -450,9 +450,9 @@ async function phoneStampOne(x, place) {
     }
     const upd = { esn: x.esn, state: 'printed', noPaper: true, queue: '', place, file, printedAt: Date.now(), printedBy: me(), printer: null, error: null, claimAt: null, claimBy: null, handoffPending: true };
     Object.assign(Qd[x.id] = Qd[x.id] || {}, x, upd);
-    setRow(x.id, 'Step 3 of 3 · Moving to CEO Approval…', 85);
+    setRow(x.id, 'Step 3 of 3 · Moving to the pit stop…', 85);
     if (await markPrinted(ref, x.id, upd)) await handoffPrinted({ ...x, ...upd });
-    ctx.log(`<b>Rafi</b> put the COO ESN in the PDF of PO ${esc(x.po)} ${esc(x.invNumber || '')} (${esc(placeName(place))}), no paper. Sent to <b>CEO Approval</b>.`);
+    ctx.log(`<b>Rafi</b> put the COO ESN in the PDF of PO ${esc(x.po)} ${esc(x.invNumber || '')} (${esc(placeName(place))}), no paper. Waiting in the <b>pit stop</b> (send it to CEO Approval from there).`);
     setRow(x.id, 'Done · moved to History', 100);
     return true;
   } catch (e) {

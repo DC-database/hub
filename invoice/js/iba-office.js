@@ -1966,13 +1966,13 @@ function ceoListPrint(kind) {
   const d = f.contentDocument; d.open(); d.write(html); d.close();
   setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { log('Could not print: ' + esc(e.message || e)); } }, 250);
 }
-function openCeoList(tab = 'combine') { // p769: third tab 'md' = tick, Proceed, PDFs for MD Approval (js/iba-md-approval.js)
+function openCeoList(tab = 'combine') { // p769 'md' tab (PDFs for MD Approval) REMOVED p842: the MD approves in the app; the pit stop replaces it
+  if (tab === 'md') tab = 'combine';
   if (!isSuperNow() || GUEST) { log('The CEO list is for Super Admins.'); return; }
   const G2 = ceoListGroups(), cnt = (k) => G2[k].reduce((s, x) => s + x.items.length, 0);
   showList('Rafi · CEO list', tab === 'md' ? 'Tick what may go to the MD, then press Proceed. Each group becomes one PDF for him to sign.' : 'Every invoice in CEO Approval, by vendor. Combine = the vendor has 2 or more: keep them for the combined summary note. Single = only one: it can go to the CEO on its own now.', [], false);
   const panel = Q('.iba-off-popb');
-  panel.innerHTML = `<div class="iba-off-tabs"><button type="button" data-ceo-tab="combine" class="${tab === 'combine' ? 'on' : ''}">Combine · ${G2.combine.length} vendors · ${cnt('combine')} inv.</button><button type="button" data-ceo-tab="single" class="${tab === 'single' ? 'on' : ''}">Single · ${cnt('single')} inv.</button><button type="button" data-ceo-tab="md" class="${tab === 'md' ? 'on' : ''}">For MD · PDF</button>${tab === 'combine' ? '<button type="button" class="iba-off-sm" data-ceo-collect>Review &amp; combine now</button>' : ''}${tab === 'md' ? '' : '<button type="button" class="iba-off-sm" data-ceo-print>Print this tab</button>'}</div>${tab === 'md' ? '<div data-ceo-md></div>' : `<div class="iba-off-rows">${ceoListTable(G2[tab], tab)}</div>`}`;
-  if (tab === 'md') { const host = panel.querySelector('[data-ceo-md]'); if (window.ibaMdApproval) window.ibaMdApproval.render(host, [...G2.combine, ...G2.single]); else host.textContent = 'This part did not load. Refresh the page.'; }
+  panel.innerHTML = `<div class="iba-off-tabs"><button type="button" data-ceo-tab="combine" class="${tab === 'combine' ? 'on' : ''}">Combine · ${G2.combine.length} vendors · ${cnt('combine')} inv.</button><button type="button" data-ceo-tab="single" class="${tab === 'single' ? 'on' : ''}">Single · ${cnt('single')} inv.</button>${tab === 'combine' ? '<button type="button" class="iba-off-sm" data-ceo-collect>Review &amp; combine now</button>' : ''}${tab === 'md' ? '' : '<button type="button" class="iba-off-sm" data-ceo-print>Print this tab</button>'}</div>${tab === 'md' ? '<div data-ceo-md></div>' : `<div class="iba-off-rows">${ceoListTable(G2[tab], tab)}</div>`}`;
   panel.querySelectorAll('[data-ceo-tab]').forEach((b) => b.addEventListener('click', () => openCeoList(b.dataset.ceoTab)));
   panel.querySelector('[data-ceo-print]')?.addEventListener('click', () => ceoListPrint(tab));
   panel.querySelector('[data-ceo-collect]')?.addEventListener('click', () => sumcOpen(true));
@@ -4974,6 +4974,7 @@ const OFFICE_WINDOWS = [
   { id: 'srv', name: 'SRV Releases', say: ['srv releases', 'srv release', 'srv scans', 'srv scan list', 'accounts scans', 'release srv'], run: () => btAction('review-accounts-scans') },
   { id: 'inv', name: 'INV scan list', say: ['inv scans', 'inv scan list', 'invoice scans', 'invoice scan list'], run: () => btAction('inv-scans') },
   { id: 'mdprint', name: 'MD approved · print page 1', say: ['md approved', 'md print', 'print md', 'ceo approved', 'md approved print', 'print md approved'], run: () => window.ibaCooPrint ? window.ibaCooPrint.open({ mode: 'md' }) : null }, // p810
+  { id: 'pitstop', name: 'Pit stop · before CEO Approval', say: ['pit stop', 'pitstop', 'pit', 'before ceo', 'send to ceo', 'coo approved to ceo'], run: () => (window.ibaPitStop ? window.ibaPitStop.open() : log('The pit stop is not loaded. Reload the page.')) }, // p842
   { id: 'cooprint', name: 'COO approved · print page 1', say: ['coo approved', 'coo print', 'print coo', 'coo approved print', 'print coo approved', 'coo page 1'], run: () => btAction('coo-print') }, // p791
   { id: 'rtp', name: 'Ready to Print', say: ['ready to print', 'ready print', 'esn print', 'print esn', 'rtp'], run: () => btAction('rtp') },
   { id: 'dna', name: 'Scan folders (delivery notes)', say: ['scan folders', 'dn scans', 'delivery note scans', 'delivery notes', 'dna', 'ana scans'], run: () => { if (window.ibaDna?.open) window.ibaDna.open(); else log('The scan folders are not loaded on this page.'); } },

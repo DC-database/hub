@@ -44,11 +44,10 @@
             .then(function () {
                 if (window.ibaOffice?.ready) return;
                 return script('js/iba-office-layout.js?t=' + Date.now()).catch(function () { window.IBA_OFFICE_LAYOUT ||= null; })
-                    .then(function () { return script('js/iba-office.js?v=18.0.0-p810'); });
+                    .then(function () { return script('js/iba-office.js?v=18.0.0-p842'); });
             })
-            .then(function () { if (!window.ibaOfficePrint) return script('js/iba-office-print.js?v=18.0.0-p821'); })
-            .then(function () { if (!window.ibaDna) return script('js/iba-office-dna.js?v=18.0.0-p825'); }) // p626 DNA (Delivery Note Approval)
-            .then(function () { if (!window.ibaMdApproval) return script('js/iba-md-approval.js?v=18.0.0-p789').catch(function () {}); }) // p769 MD Approval pick list (CEO list tab)
+            .then(function () { if (!window.ibaOfficePrint) return script('js/iba-office-print.js?v=18.0.0-p842'); })
+            .then(function () { if (!window.ibaDna) return script('js/iba-office-dna.js?v=18.0.0-p842'); }) // p626 DNA (Delivery Note Approval)
             .catch(function (e) { coreLoading = null; throw e; });
         return coreLoading;
     }
@@ -115,7 +114,7 @@
         'postprocessing/EffectComposer.js', 'postprocessing/RenderPass.js', 'postprocessing/GTAOPass.js', 'postprocessing/UnrealBloomPass.js', 'postprocessing/OutputPass.js'];
     function warmList() {
         var three = 'https://cdn.jsdelivr.net/npm/three@0.187.0/';
-        return ['js/iba-office.js?v=18.0.0-p810', 'js/iba-office-print.js?v=18.0.0-p821', 'js/iba-office-dna.js?v=18.0.0-p825', 'css/iba-office.css?v=' + cssV,
+        return ['js/iba-office.js?v=18.0.0-p842', 'js/iba-office-print.js?v=18.0.0-p842', 'js/iba-office-dna.js?v=18.0.0-p842', 'css/iba-office.css?v=' + cssV,
             three + 'build/three.module.js', 'js/iba-office-hud.js?v=' + hudV, 'js/iba-office-3d.js?v=' + V, 'js/iba-office-real.js?v=' + realV,
             'js/iba-office-arcade.js?v=' + V, 'js/iba-office-basement.js?v=' + V, 'js/iba-office-homebuild.js?v=' + layoutV,
             'js/iba-office-info.js?v=18.0.0-p628'].concat(JSM_ADDONS.map(function (p) { return three + 'examples/jsm/' + p; }));

@@ -1,3 +1,11 @@
+18.0.0 patch 842 - 02-Jan-2027
+1. Pit stop before CEO Approval (CEO Approval on phone switch On): COO approved invoices wait (status CEO Approval, attention Super Admin, ceoHold) instead of going straight to the MD. New window js/iba-ceo-pitstop.js (COO Approved Print tab "Pit stop", command "pit stop"): vendor notes + singles by site, move to another note / Single, Edit, tick, Send to CEO Approval (note names saved, attention = MD). Switch Off = unchanged.
+2. MD cannot decide an invoice still in the pit stop (iba-approvals canDecide).
+3. MD phone: no Site summary any more (martin): vendor summary note or single, all sorted by site; Payment Summary adds Payment history (earlier invoices per PO with links).
+4. Removed: Rafi CEO list tab "For MD · PDF" with its OneDrive PDFs and email to the MD (js/iba-md-approval.js deleted). Approval is in this system only.
+IRIS note: CEO Approval
+Files: index.html, js/iba-ceo-pitstop.js (new), js/iba-coo-print.js, js/iba-office.js, js/iba-office-boot.js, js/iba-office-print.js, js/iba-office-dna.js, js/iba-approvals.js, js/iba-phone-next.js, js/iba-iris-brain.js, js/iba-md-approval.js (deleted)
+
 18.0.0 patch 841 - 02-Jan-2027
 1. FIX: patch 839 broke the whole phone view (a // comment swallowed the rest of zoomNow() in js/iba-phone-next.js -> syntax error, phone screen did not start). Comment closed; file checks OK.
 Files: index.html, js/iba-phone-next.js

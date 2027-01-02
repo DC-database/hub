@@ -935,8 +935,10 @@ function ceoNotes(list) {
   list.forEach((t) => { const v = low(t.vendorName) || '?'; if (!vend.has(v)) vend.set(v, []); vend.get(v).push(t); });
   [...vend].sort((a, b) => a[0].localeCompare(b[0])).forEach(([v, rows]) => { if (rows.length > 1 && v !== '?') out.push({ id: 'v:' + v, kind: 'vendor', label: rows[0].vendorName, rows }); else one.push(...rows); });
   const site = new Map(); one.forEach((t) => { const s = low(t.site) || '?'; if (!site.has(s)) site.set(s, []); site.get(s).push(t); });
-  [...site].sort((a, b) => a[0].localeCompare(b[0])).forEach(([s, rows]) => { if (rows.length > 1 && s !== '?') out.push({ id: 's:' + s, kind: 'site', label: 'Site ' + (rows[0].site || ''), rows }); else rows.forEach((t) => out.push({ id: 'i:' + t.key, kind: 'single', label: t.vendorName, rows: [t] })); });
-  return out;
+  [...site].sort((a, b) => a[0].localeCompare(b[0], 'en', { numeric: true })).forEach(([s, rows]) => rows.forEach((t) => out.push({ id: 'i:' + t.key, kind: 'single', label: t.vendorName, rows: [t] }))); // p842 (martin): no site summary any more: vendor summary note or single, singles sorted by site
+  // p842 (martin): sorted by site so the MD can sign site by site (a note on several sites goes under its main site)
+  const siteOf = (g) => { const c = new Map(); g.rows.forEach((t) => { const k = String(t.site || '').trim(); c.set(k, (c.get(k) || 0) + 1); }); return [...c].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'en', { numeric: true }))[0][0] || '~'; };
+  return out.map((g, i) => ({ g, i, s: siteOf(g) })).sort((a, b) => a.s.localeCompare(b.s, 'en', { numeric: true }) || a.i - b.i).map((x) => x.g);
 }
 // p840 (martin): the MD's note IS the Payment Summary page, drawn here from the invoices waiting (same look as the printed one):
 // tap a PO number = open that invoice (unlocks its tick), tick in the OK column, Approve / Reject the ticked ones. Prepared By shows
@@ -953,6 +955,9 @@ function mdPage(g) {
   const per = pos.map((po) => { const c = st.pobox[po] || {}, prev = (c.prev || []).filter((x) => !mine.has(po + '_' + x.key)).reduce((a, x) => a + x.amt, 0), now = rows.filter((t) => String(t.po) === po && okr(t)).reduce((a, t) => a + num(amtOf(t)), 0); return { po, prev, now, value: c.value || 0, ready: c.prev != null }; });
   const prevAll = per.reduce((a, x) => a + x.prev, 0), sent = Math.max(0, ...rows.map((t) => Number(t.requestedAt) || 0)) || Date.now();
   const vend = g.kind === 'vendor';
+  // p842 (martin): payment history = the earlier invoices of each PO (With Accounts / Paid, word Previous), each with its link
+  const hl = pos.flatMap((po) => ((st.pobox[po] || {}).prev || []).filter((x) => !mine.has(po + '_' + x.key)).map((x) => ({ po, ...x })));
+  const hist = hl.length ? `<p style="margin-top:10px">PAYMENT HISTORY · PREVIOUS INVOICES</p><table><thead><tr><th>PO</th><th>INVOICE</th><th>DATE</th><th class="r">AMOUNT</th></tr></thead><tbody>${hl.map((x) => `<tr><td>${esc(x.po)}</td><td>${x.url ? `<a class="lk" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.inv || 'Invoice')}</a>` : esc(x.inv || '')}</td><td>${esc(x.date ? day(x.date) : '')}</td><td class="r">${esc(fmtQ(x.amt))}</td></tr>`).join('')}</tbody></table>` : '';
   const tr = rows.map((t, i) => { const k = 'i' + t.key, lock = false, on = st.sel.has(k);
     return `<tr${on ? '' : ' class="nok"'}><td>${ORD(i)}</td><td><button type="button" class="lk" data-view="${esc(t.key)}">${esc(t.po)}</button>${st.seen.has(String(t.key)) ? ' <small class="ok">✓</small>' : ''}</td><td><span class="pill">${esc(t.site || '')}</span></td><td class="d">${vend ? '' : '<b>' + esc(t.vendorName || '') + '</b><br>'}${esc(t.invNumber || '')}<span class="dd" style="display:none">${esc(t.invoiceDate ? day(t.invoiceDate) : '')}</span></td><td class="bd">${esc(t.invoiceDate ? day(t.invoiceDate) : '')}</td><td class="r">${esc(money(amtOf(t)))}</td><td class="c"><button type="button" class="tick${lock ? ' lock' : ''}" data-tick="${esc(k)}" aria-pressed="${on}" aria-label="${on ? 'OK' : 'Not OK'}"></button>${on ? '' : '<small class="nk">Not OK</small>'}</td></tr>`; }).join('');
   return `<div class="mdp"><div class="lg">IBA</div><div class="ti"><h2>Payment <span>Summary</span></h2><p>Date <b>${esc(day(Date.now()))}</b><br>${rows.length} invoices · ${sites} site${sites === 1 ? '' : 's'}</p></div>
@@ -960,7 +965,7 @@ function mdPage(g) {
     <table><thead><tr><th>S/N</th><th>P.O. NO.</th><th>SITE</th><th>BILL DESCRIPTION</th><th class="bd">BILL DATE</th><th class="r">AMOUNT</th><th>OK</th></tr></thead><tbody>${tr}</tbody></table>
     <div class="wd"><div><small>AMOUNT IN WORDS</small>${esc(words(tot))}</div><div class="r"><small>TOTAL · QAR</small><b>${esc(fmtQ(tot))}</b>${off.length ? `<small class="nk">${off.length} not OK · ${esc(fmtQ(offTot))} left out</small>` : ''}</div></div>
     <div class="sg"><div>${mdSig ? `<img alt="" src="${esc(mdSig)}">` : ''}<i>Irwin<br>${esc(day(sent))}</i><b>Prepared By</b></div><div><span class="esn">Your ESN goes here when you approve</span><b>Managing Director</b></div></div>
-    <div class="pp"><p>FOR REFERENCE ONLY · NOT PART OF THE PAYMENT</p><table><thead><tr><th>PER PO · QAR</th><th class="r">PREVIOUS</th><th class="r">THIS NOTE</th><th class="r">TOTAL</th></tr></thead><tbody>${per.map((x) => `<tr><td><b>PO ${esc(x.po)}</b>${x.value ? '<br><small>PO value ' + esc(fmtQ(x.value)) + '</small>' : ''}</td><td class="r">${x.ready ? esc(fmtQ(x.prev)) : '…'}</td><td class="r">${esc(fmtQ(x.now))}</td><td class="r"><b>${esc(fmtQ(x.prev + x.now))}</b></td></tr>`).join('')}</tbody></table></div></div>`;
+    <div class="pp"><p>FOR REFERENCE ONLY · NOT PART OF THE PAYMENT</p><table><thead><tr><th>PER PO · QAR</th><th class="r">PREVIOUS</th><th class="r">THIS NOTE</th><th class="r">TOTAL</th></tr></thead><tbody>${per.map((x) => `<tr><td><b>PO ${esc(x.po)}</b>${x.value ? '<br><small>PO value ' + esc(fmtQ(x.value)) + '</small>' : ''}</td><td class="r">${x.ready ? esc(fmtQ(x.prev)) : '…'}</td><td class="r">${esc(fmtQ(x.now))}</td><td class="r"><b>${esc(fmtQ(x.prev + x.now))}</b></td></tr>`).join('')}</tbody></table>${hist}</div></div>`;
 }
 function noteCard(g) {
   const tot = g.rows.reduce((a, t) => a + num(amtOf(t)), 0), seen = g.rows.filter((t) => st.seen.has(String(t.key))).length;

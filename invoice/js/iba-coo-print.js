@@ -16,7 +16,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const VERSION = '18.0.0-p825';
+  const VERSION = '18.0.0-p842';
   const P = () => window.ibaOfficePrint || null;
   const G = (n) => { try { return eval('typeof ' + n + ' !== "undefined" ? ' + n + ' : undefined'); } catch (_) { return undefined; } };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -175,7 +175,7 @@
   function paint() {
     if (!host) return;
     const L = shown(), wait = rowsNow.filter((r) => !r.__printed).length, n = L.filter(ticked).length, all = L.length && L.every(ticked);
-    const tabs = `<button type="button" data-cp-mode="coo" class="${mode === 'coo' ? 'on' : ''}">COO approved</button><button type="button" data-cp-mode="md" class="${mode === 'md' ? 'on' : ''}">MD approved</button><span style="width:14px"></span>`;
+    const tabs = `<button type="button" data-cp-pit title="COO approved invoices waiting before CEO Approval (phone switch On)">Pit stop${window.ibaPitStop ? ' (' + window.ibaPitStop.count() + ')' : ''}</button><button type="button" data-cp-mode="coo" class="${mode === 'coo' ? 'on' : ''}">COO approved</button><button type="button" data-cp-mode="md" class="${mode === 'md' ? 'on' : ''}">MD approved</button><span style="width:14px"></span>`;
     host.querySelector('.bar').innerHTML = tabs + (mode === 'md' ? '<span class="sp"></span>' : `<button type="button" data-cp-show="wait" class="${show === 'wait' ? 'on' : ''}">Not printed (${wait})</button><button type="button" data-cp-show="all" class="${show === 'all' ? 'on' : ''}">All COO approved (${rowsNow.length})</button><span class="sp"></span>`)
       + `<button type="button" data-cp="reload" ${busy ? 'disabled' : ''}>Refresh</button>${L.length ? `<button type="button" data-cp="tickall" ${busy ? 'disabled' : ''}>${all ? 'Untick all' : 'Tick all'}</button>` : ''}<button type="button" class="go" data-cp="print" ${busy || !n ? 'disabled' : ''}>${busy ? esc(busy) : `Print page 1 (${n})`}</button>`;
     const hp = host.querySelector('.hp'); hp.textContent = helperTxt; hp.className = 'hp' + (/not|needs|older/i.test(helperTxt) ? ' bad' : '');
@@ -226,6 +226,7 @@
     host.addEventListener('click', (e) => {
       if (e.target === host && !busy) return close();
       const b = e.target.closest('button'); if (!b || b.disabled) return;
+      if (b.hasAttribute('data-cp-pit')) { if (busy) return; close(); return window.ibaPitStop ? window.ibaPitStop.open() : alert('The pit stop did not load. Reload the page.'); } // p842
       if (b.dataset.cpShow) { show = b.dataset.cpShow; return paint(); }
       if (b.dataset.cpMode && !busy) { mode = b.dataset.cpMode; pick = {}; msg = ''; title(); return reload(false); }
       const a = b.dataset.cp;

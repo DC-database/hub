@@ -371,9 +371,9 @@ async function stampEsn(r) {
   if (!phone) await printFirst(r, false);
   const ceo = ceoName();
   await saveEntry(r, (x) => holdApproved(x) && String(x.esn || '').trim() === esn,
-    { status: 'CEO Approval', remarks: 'CEO Approval', ...(ceo ? { attention: ceo } : {}), ...stamp(), approvalReturnOpen: false, urgent: null, urgentBy: null, urgentAt: null,
+    { status: 'CEO Approval', remarks: 'CEO Approval', ...(phone ? { attention: me(), ceoHold: { at: Date.now(), by: me(), esn } } : ceo ? { attention: ceo } : {}), ...stamp(), // p842: phone route waits in the pit stop approvalReturnOpen: false, urgent: null, urgentBy: null, urgentAt: null,
       ...(phone ? { phoneEsn: esn, phoneEsnAt: Date.now(), phonePrintedAt: null, dna: { phoneAt: Date.now() } } : {}) },
-    'COO ESN ' + esn + ' stamped on the DN page, ' + (phone ? 'not printed (CEO Approval on phone)' : 'page 1 printed on A4 Color') + '; sent to CEO Approval by Ana');
+    'COO ESN ' + esn + ' stamped on the DN page, ' + (phone ? 'not printed (CEO Approval on phone); waiting in the pit stop' : 'page 1 printed on A4 Color; sent to CEO Approval') + ' by Ana');
   O()?.paintSum?.();
 }
 async function printFirst(r, again) {
