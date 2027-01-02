@@ -827,7 +827,7 @@ function vHome() {
   return `${greeting('Ask me about any vendor, PO, invoice or site.')}
     <form class="ask" data-form="inv"><input type="search" name="q" placeholder="PO number or vendor" aria-label="Ask IBA Information" enterkeyhint="search" autocomplete="off"><button type="submit">Ask</button></form>
     ${chips('data-q')}
-    <div class="tiles">${tiles}</div>
+    <div class="tiles">${tiles}</div>${repDoor()}
     ${upNext(false)}`;
 }
 function vHomeMat() {
@@ -841,7 +841,7 @@ function vHomeMat() {
   return `${greeting('Ask me about any item, stock, vehicle or transfer.')}
     <form class="ask" data-form="mat"><input type="search" name="q" placeholder="Item, vehicle or TRF no." aria-label="Ask about material" enterkeyhint="search" autocomplete="off"><button type="submit">Ask</button></form>
     ${chips('data-mq')}
-    <div class="tiles">${tiles}</div>
+    <div class="tiles">${tiles}</div>${repDoor()}
     ${upNext(false)}`;
 }
 
@@ -1527,16 +1527,16 @@ function paint() {
   const nav = root.querySelector('.nav');
   nav.querySelector('[data-v=approve]').hidden = !(canAp || canInv() || canMat());
   nav.style.gridTemplateColumns = 'repeat(' + (!nav.querySelector('[data-v=approve]').hidden ? 4 : 3) + ',minmax(0,1fr))';
-  nav.querySelectorAll('[data-v]').forEach((b) => { if (b.dataset.v === st.view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  nav.querySelectorAll('[data-v]').forEach((b) => { if (b.dataset.v === (st.view === 'reports' ? 'home' : st.view)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   nav.querySelector('[data-bd=approve]').textContent = apN || '';
   nav.querySelector('[data-bd=tasks]').textContent = tkN || '';
   const hrS = st.side === 'hr';
   nav.querySelector('[data-v=search]').lastChild.textContent = hrS ? 'Search' : 'Folders';
   nav.querySelector('[data-v=tasks]').childNodes.forEach((n) => { if (n.nodeType === 3) n.textContent = hrS ? 'Schedule' : 'Tasks'; });
-  { const ab = nav.querySelector('[data-v=approve]'); ab.hidden = !apTabs().length; nav.style.gridTemplateColumns = 'repeat(' + (ab.hidden ? 3 : 4) + ',minmax(0,1fr))'; nav.querySelector('[data-bd=approve]').textContent = apSideCount() || ''; } // p829: Approve shows the picked side only
+  { const ab = nav.querySelector('[data-v=approve]'); ab.hidden = !apSideTabs().length; /* p831 (martin): Approve only when the picked side has approvals for you */ nav.style.gridTemplateColumns = 'repeat(' + (ab.hidden ? 3 : 4) + ',minmax(0,1fr))'; nav.querySelector('[data-bd=approve]').textContent = apSideCount() || ''; } // p829: Approve shows the picked side only
   if (hrS) nav.querySelector('[data-bd=tasks]').textContent = '';
   /* p701: Reports tab (js/iba-phone-reports.js) - Super Admin or Page access "Reports tab (phone)" + a report tick */
-  { const rb = nav.querySelector('[data-v=reports]'); rb.hidden = !repOk() || hrS; /* p829 (martin): no Reports on the Manpower side */ nav.style.gridTemplateColumns = 'repeat(' + nav.querySelectorAll('[data-v]:not([hidden])').length + ',minmax(0,1fr))'; if (st.view === 'reports' && rb.hidden) st.view = 'home'; }
+  { const rb = nav.querySelector('[data-v=reports]'); rb.hidden = true; /* p831 (martin): Reports opens from Home only (Invoice / Material), never on Manpower */ nav.style.gridTemplateColumns = 'repeat(' + nav.querySelectorAll('[data-v]:not([hidden])').length + ',minmax(0,1fr))'; if (st.view === 'reports' && (!repOk() || hrS)) st.view = 'home'; }
   if (st.view === 'reports') { root.querySelector('.side').hidden = true; }
   const V = hrS ? { home: vHomeHr, approve: vApproveAll, search: vSearchHr, tasks: vSchedHr, hrd: vHrDetail } : m ? { home: vHomeMat, approve: vApproveAll, search: vSearchMat, tasks: vTasksMat } : { home: vHome, approve: vApproveAll, search: vSearch, tasks: vTasks };
   if (repOk() && !hrS) V.reports = vReports;
@@ -1723,7 +1723,9 @@ async function remind(i) {
 /* p701: Reports tab */
 const RP = () => window.ibaPhoneReports;
 function repOk() { try { return !!RP() && RP().allowed(); } catch (_) { return false; } }
-function vReports() { const r = RP(); r.setPaint(() => { if (st.view === 'reports') paint(); }); return r.view(); }
+function vReports() { const r = RP(); r.setPaint(() => { if (st.view === 'reports') paint(); }); return '<button type="button" class="back" data-go="home">‹ Home</button>' + r.view(); }
+// p831 (martin): the Reports door sits on Home (Invoice and Material sides)
+const repDoor = () => repOk() ? `<button type="button" class="btn" style="width:100%;margin:10px 0 4px" data-go="reports">${ICON.reports.replace('<svg ', '<svg width="18" height="18" style="vertical-align:-4px" ')}<span style="margin-left:8px">Reports</span></button>` : '';
 function superMe() { try { return typeof imIsCurrentUserSuperAdmin === 'function' && !!imIsCurrentUserSuperAdmin(); } catch (_) { return false; } }
 async function menu() {
   const ver = esc(String(window.IBA_SYSTEM_VERSION || '') + (window.IBA_PATCH ? ' · patch ' + window.IBA_PATCH : '') + (window.IBA_PATCH_DATE ? ' · ' + window.IBA_PATCH_DATE : ''));

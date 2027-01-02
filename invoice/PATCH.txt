@@ -1,3 +1,9 @@
+18.0.0 patch 831 - 02-Jan-2027
+1. Phone: the Approve button shows only when the side picked on top (Invoice / Material / Manpower) has approvals for you; its number = that side only (p828 already lit the side and listed only that side).
+2. Phone: Reports left the bottom bar. It opens from a Reports button on Home (Invoice and Material sides, same people as before), with "< Home" to go back. Never on Manpower.
+IRIS note: Phone - Page access and HR
+Files: index.html, js/iba-phone-next.js, js/iba-iris-brain.js
+
 18.0.0 patch 830 - 02-Jan-2027
 1. MD phone Payment Summary: the saved copy now keeps martin's signature picture under Prepared By (martin's choice), as on paper.
 IRIS note: CEO Approval
