@@ -1,3 +1,8 @@
+18.0.0 patch 802 - 02-Jan-2027
+1. HR transfers (martin): the printed form no longer says "Confirmed by <name>" under the MD box (back to "Signed on paper · date"). The confirmed-by name stays on the PC and phone screens.
+IRIS note: HR manpower transfers
+Files: index.html, js/iba-hr.js, js/iba-iris-brain.js
+
 18.0.0 patch 801 - 02-Jan-2027
 1. HR transfers (martin): when the HR officer presses MD signed on paper, the MD step now says "Managing Director ✓ · signed on paper, confirmed by <name>" on the PC request, the phone request page and approval list, and the printed form ("Signed on paper · date / Confirmed by <name>"). Older ticks without a name show "confirmed by HR".
 IRIS note: HR manpower transfers

@@ -949,7 +949,7 @@ function signBox(x, s) {
   const who = printSigner((x.signers || {})[s.k]);
   let inner = '';
   if (g && g.how === 'screen') inner = `<span class="stamp">Approved ${esc(day(g.at))}<br>${esc(g.esn || '')}</span>`;
-  else if (g && g.how === 'paper') inner = `<span class="ppr">Signed on paper · ${esc(day(g.at))}<br>Confirmed by ${esc(String(g.tickedBy || '').trim() || 'HR')}</span>`;
+  else if (g && g.how === 'paper') inner = `<span class="ppr">Signed on paper · ${esc(day(g.at))}</span>`; // p802 (martin): no "Confirmed by" on the printed form (screens only)
   else if (s.k === 'md' && x.mdWaiver) inner = `<span class="ppr">Signature not required · COO${printSigner(x.mdWaiver.by) ? ' ' + esc(printSigner(x.mdWaiver.by)) : ''}</span>`;
   return `<div class="sg"><div class="sp">${inner}</div><div class="ln">${esc(s.label)}${who ? '<small>' + esc(who) + '</small>' : ''}</div></div>`;
 }
