@@ -1,3 +1,9 @@
+18.0.0 patch 790 - 02-Jan-2027
+1. AI Office command bar (martin): short or half-typed window names open the window instead of a PO search, with small typos allowed. "po pull" / "pull out" = PO Pull Out list, "srv rel" = SRV Releases, "ready print" = Ready to Print, "ceo lis" = CEO list, "hafiz" = Hafiz drawer, "dn scans" = Scan folders, and more. The IRIS ask box opens them too.
+2. When the words only partly fit, the office says "I don't quite get what you want" and shows the closest commands to pick, with Search records and All my commands. Numbers are still searched; questions still go to IRIS; commands that print or collect are only offered, never run by themselves.
+IRIS note: Office commands
+Files: index.html, js/iba-office.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 789 - 02-Jan-2027
 1. MD Approval (martin): on the vendor and site summaries the PO number is the link to the invoice. The bill description and the vendor name are plain text.
 IRIS note: Scan folders pipeline

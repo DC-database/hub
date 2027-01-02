@@ -3573,6 +3573,7 @@ async function showIrisInvoiceSearch(phrase, workspace, dialog) {
 function answerOfficeQuestion(question, answer, dialog) {
   answer.replaceChildren();
   if (window.ibaReportsBot?.wants(question)) { answer.textContent = 'Opening the Reports bot…'; window.ibaReportsBot.open(String(question).trim()); return; } // p628
+  if (!GUEST && isSuperNow()) { const wf = winFind(question); if (wf.best) { dialog.close(); log('Opening <b>' + esc(wf.best.name) + '</b>'); winRun(wf.best); return; } } // p790: window names typed in IRIS open the window
   if (UNDER_REVIEW_CMD.test(String(question || '').trim()) && !GUEST && isSuperNow()) { dialog.close(); openUnderReview(); return; } // p307
   { const ne = String(question || '').trim().match(NEW_ENTRY_CMD); if (ne && !GUEST && isSuperNow()) { dialog.close(); openNewEntry({ po: ne[1] || '' }); return; } } // p462
   { const cm = String(question || '').trim().match(COPY_INV) || String(question || '').trim().match(COPY_INV_ANY); // p306: copy the invoice no. here too
@@ -4959,6 +4960,89 @@ function openStaffPrintDesk(initialSearch = '') {
   dialog.showModal();
 }
 window.ibaOfficeOpenStaffPrint = openStaffPrintDesk;
+// 18.0.0 patch 790 (martin): the command bar understands short / half-typed window names ("po pull" = PO Pull Out,
+// "srv rel", "ready print", "ceo lis", "hafiz"), with small typos. A clear match opens the window; text that only
+// partly fits a window says "I don't quite get what you want" and offers the closest commands to pick. Text with
+// a number (PO / invoice / TRF) is never taken as a window name. Super Admin only (guests keep IBA Information).
+// act:true = it does something (prints, collects): only offered as a pick, never opened by itself.
+const OFFICE_WINDOWS = [
+  { id: 'pull', name: 'PO Pull Out list', say: ['po pull out', 'po pullout', 'pull out list', 'pull out', 'pull po', 'sami pull', 'sami pull out'], run: () => btAction('sami-pull') },
+  { id: 'pullcheck', name: 'Check open POs for pull-out', say: ['pull out check', 'check open pos'], act: true, run: () => sweepPullOut(true) },
+  { id: 'pullprint', name: 'Print pull-out', say: ['print pull out', 'pull out print'], run: () => openPullPrint() },
+  { id: 'pullwait', name: 'POs waiting to be pulled', say: ['which po to pull', 'waiting pull out'], run: () => checkWaitingPullOut() },
+  { id: 'srv', name: 'SRV Releases', say: ['srv releases', 'srv release', 'srv scans', 'srv scan list', 'accounts scans', 'release srv'], run: () => btAction('review-accounts-scans') },
+  { id: 'inv', name: 'INV scan list', say: ['inv scans', 'inv scan list', 'invoice scans', 'invoice scan list'], run: () => btAction('inv-scans') },
+  { id: 'rtp', name: 'Ready to Print', say: ['ready to print', 'ready print', 'esn print', 'print esn', 'rtp'], run: () => btAction('rtp') },
+  { id: 'dna', name: 'Scan folders (delivery notes)', say: ['scan folders', 'dn scans', 'delivery note scans', 'delivery notes', 'dna', 'ana scans'], run: () => { if (window.ibaDna?.open) window.ibaDna.open(); else log('The scan folders are not loaded on this page.'); } },
+  { id: 'pay', name: 'Payments', say: ['payments', 'payment list', 'payment report'], run: () => btAction('payments') },
+  { id: 'wa', name: 'WhatsApp approval review', say: ['whatsapp review', 'wa review', 'approval reminders', 'whatsapp approvals'], run: () => btAction('wa-review') },
+  { id: 'share', name: 'Share a status picture', say: ['share status', 'whatsapp status', 'status picture'], run: () => btAction('wa-status') },
+  { id: 'tasks', name: 'My invoice tasks', say: ['invoice tasks', 'my invoice tasks', 'receipts'], run: () => openMyInvoiceTasks('') },
+  { id: 'srvdone', name: 'SRV Done receipts', say: ['srv done', 'srv done receipts'], run: () => openMyInvoiceTasks('srv done') },
+  { id: 'inproc', name: 'In Process returns', say: ['in process', 'in process returns', 'process returns'], run: () => openMyInvoiceTasks('in process') },
+  { id: 'approved', name: 'Approved invoices', say: ['approved', 'approved invoices'], run: () => openMyInvoiceTasks('approved') },
+  { id: 'ur', name: 'Under Review (Rina’s set)', say: ['under review', 'rina set', 'review the set', 'review set'], run: () => openUnderReview() },
+  { id: 'sumset', name: 'Summary set', say: ['summary set', 'next summary'], run: () => sumcOpen() },
+  { id: 'ceo', name: 'CEO list', say: ['ceo list', 'ceo approval list', 'md list', 'md approval'], run: () => openCeoList() },
+  { id: 'sumprint', name: 'Print summary notes', say: ['print summary notes', 'summary notes', 'summary print'], run: () => command('print summary notes') },
+  { id: 'batch', name: 'Batch and summary lists', say: ['batch list', 'summary list', 'my batch'], run: () => openInvoiceQueue() },
+  { id: 'batchpick', name: 'Open batch (pick invoices)', say: ['open batch', 'batch pick', 'batch entry'], run: () => openBatchPicker() },
+  { id: 'hafiz', name: 'Hafiz drawer (Reception)', say: ['hafiz drawer', 'hafiz', 'reception drawer', 'reception'], run: () => openHafizDrawer() },
+  { id: 'admin', name: 'Admin tasks', say: ['admin tasks', 'all tasks'], run: () => openAdminTasks('') },
+  { id: 'desk', name: 'My desk', say: ['my desk', 'desk'], run: () => { if (!openMyDesk()) log('My Desk is not loaded yet. Press Refresh on the page.'); } },
+  { id: 'print', name: 'Print Bot', say: ['print bot', 'print area', 'rafi print'], run: () => openStaffPrintDesk('') },
+  { id: 'new', name: 'New invoice entry', say: ['new entry', 'new invoice entry', 'add entry'], run: () => openNewEntry({}) },
+  { id: 'urcsv', name: 'Under Review CSV', say: ['under review csv', 'rina csv'], run: () => exportRinaCsv() },
+  { id: 'iris', name: 'IRIS', say: ['iris', 'open iris'], run: () => window.ibaOfficeOpenIris() },
+  { id: 'setup', name: 'Office setup', say: ['office setup', 'setup rooms'], run: () => openSetup() },
+  { id: 'cmds', name: 'My commands', say: ['my commands', 'command list', 'commands'], run: () => openMyCommands() },
+  { id: 'collect', name: 'Rina collect from Reception', say: ['rina collect', 'collect reception'], act: true, run: () => command('rina collect') },
+];
+const WIN_FILLER = new Set(['open', 'show', 'me', 'the', 'a', 'go', 'to', 'please', 'pls', 'plz', 'my', 'list', 'window', 'page', 'tab', 'screen', 'bring', 'up', 'of', 'for', 'want', 'i', 'can', 'you', 'see']);
+const WIN_WEAK = new Set(['po', 'pos', 'print', 'check', 'invoice', 'invoices', 'inv', 'list', 'scan', 'scans', 'set', 'review', 'report', 'in', 'out', 'done', 'all', 'note', 'notes', 'status']);
+const winWords = (t) => norm(String(t || '').replace(/[’'`]/g, '').replace(/[^a-z0-9 ]+/gi, ' ')).split(' ').filter(Boolean).map((w) => (w === 'pos' ? 'po' : w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w));
+function winLev(a, b) { if (Math.abs(a.length - b.length) > 2) return 9; const d = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { let p = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = t; } }
+  let n = d[b.length]; if (n === 2 && a.length === b.length) { const k = [...a].findIndex((c, i) => c !== b[i]); if (k >= 0 && a[k] === b[k + 1] && a[k + 1] === b[k] && a.slice(k + 2) === b.slice(k + 2)) n = 1; } return n; } // swapped letters count as one typo
+function winTok(t, w) { // 3 exact, 2 start of the word, 1 one typo
+  if (t === w) return 3;
+  if (t.length >= 3 && w.startsWith(t)) return 2;
+  if (t.length >= 4 && (winLev(t, w) <= (t.length >= 7 ? 2 : 1) || (w.length > t.length && winLev(t, w.slice(0, t.length)) <= 1))) return 1;
+  return 0;
+}
+// { best, picks } : best = the one window the words clearly mean, picks = the closest windows when it is not clear
+function winFind(text) {
+  const s = String(text || '').trim();
+  if (!s || /\d{3,}/.test(s) || s.split(/\s+/).length > 6) return { best: null, picks: [] };
+  const all = winWords(s); const typed = all.filter((w) => !WIN_FILLER.has(w)); if (!typed.length) return { best: null, picks: [] };
+  const joined = typed.join('');
+  const scored = OFFICE_WINDOWS.map((w) => { let full = -1, part = 0, strong = 0;
+    w.say.forEach((p) => { const aw = winWords(p).filter((x) => x === 'list' || !WIN_FILLER.has(x)); // 'list' stays so 'ceo lis' still fits if (!aw.length) return;
+      if (aw.join('') === joined) { full = Math.max(full, 3 * typed.length + 2); strong = 1; return; }
+      let sum = 0, ok = 0, st = 0; typed.forEach((t) => { let q = 0; aw.forEach((x) => { q = Math.max(q, winTok(t, x)); }); if (q) { sum += q; ok++; if (!WIN_WEAK.has(t) || q === 3 && aw.length === 1) st = 1; } });
+      const cover = aw.filter((x) => typed.some((t) => winTok(t, x))).length / aw.length;
+      if (ok === typed.length && st) { full = Math.max(full, sum + 2 * cover); strong = 1; }
+      else if (st && ok) part = Math.max(part, sum * ok / typed.length); });
+    return { w, full, part, strong }; });
+  const full = scored.filter((x) => x.full >= 0).sort((a, b) => b.full - a.full);
+  const clear = full.length && (full.length === 1 || full[0].full - full[1].full >= 0.5);
+  if (clear && !full[0].w.act) return { best: full[0].w, picks: [] };
+  if (full.length) return { best: null, picks: full.map((x) => x.w).slice(0, 5), sure: true }; // every word fits: offer those (an action like a print is never run by itself)
+  const picks = full.map((x) => x.w).concat(scored.filter((x) => x.full < 0 && x.part > 0).sort((a, b) => b.part - a.part).map((x) => x.w));
+  return { best: null, picks: picks.slice(0, 5) };
+}
+function winPickHtml(text, picks) {
+  const btn = (w) => `<button type="button" class="iba-off-sm" data-off-win="${esc(w.id)}">${esc(w.name)}</button>`;
+  return `I don't quite get what you want with "<b>${esc(text)}</b>", but here are some commands. Pick one:<div class="iba-off-btns" style="flex-wrap:wrap;gap:6px;margin-top:6px">${picks.map(btn).join('')}<button type="button" class="iba-off-sm" data-off-win-ask="${esc(text)}">Search records for "${esc(text)}"</button><button type="button" class="iba-off-sm" data-off-win="cmds">All my commands</button></div>`;
+}
+function winRun(w) { if (!w) return; try { const r = w.run(); if (r && r.catch) r.catch((e) => { console.warn('Office window', e); log('Could not open ' + esc(w.name) + '.'); }); } catch (e) { console.warn('Office window', e); log('Could not open ' + esc(w.name) + '.'); } }
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-off-win],[data-off-win-ask]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  if (b.hasAttribute('data-off-win-ask')) { irisAsk(b.getAttribute('data-off-win-ask')); return; }
+  const w = OFFICE_WINDOWS.find((x) => x.id === b.getAttribute('data-off-win')); if (w) { const d = b.closest('dialog'); if (d && d.open && d.id === 'iba-office-iris-workspace') d.close(); log('Opening <b>' + esc(w.name) + '</b>'); winRun(w); }
+}, true);
+window.ibaOfficeWindowFind = winFind; // for testing in the console
 async function command(txt) {
   const s = String(txt || '').trim(); if (!s) return;
   const originalRequest = s.match(originalPoRequest);
@@ -5050,7 +5134,10 @@ async function command(txt) {
     btTab = 'bots'; btSel = b.name.toLowerCase(); paintBots(true); // p258: her card opens on the side panel
     if (b.name === 'Rina') { if (setRows().length) openTray(); else log('<b>Rina</b>: nothing in Under Review right now. Say "rina collect" to bring the new entries from Reception.'); }
     return; }
+  let win = null; if (irisMine()) { win = winFind(s); if (win.best) { log('Opening <b>' + esc(win.best.name) + '</b>'); winRun(win.best); return; } } // p790: short / half-typed window names
+  if (win && win.sure && win.picks.length) { log(winPickHtml(s, win.picks)); return; }
   if (irisMine()) { const q = irisLookup(s); if (q) { irisAsk(q); return; } } // p258: PO / invoice / TRF / site / vendor -> IRIS
+  if (win && win.picks.length && !/^(?:(?:bot\s*\d|rina|sami|rafi|ana)\b)/i.test(s) && !/^(?:find|search|look|where|check|status|what|why|how|when|who|which|is|are|can|could|do|does|did|tell)\b/i.test(s) && !/\?\s*$/.test(s)) { log(winPickHtml(s, win.picks)); return; } // p790 (martin): not clear = offer the closest commands
   // patch 135: "rina find PO for multilink", "find invoices of site 175", "search Imran" -> any word search
   if ((m = s.match(/^(?:(?:bot\s*\d|rina|sami|rafi|ana)\s*,?\s+)?(?:please\s+)?(?:find|search(?:\s+for)?|look\s*for|show(?:\s+me)?|get|where\s+is|check)\s+(.+)$/i))) {
     let term = m[1].trim().replace(/^(?:all\s+)?(?:the\s+)?(?:pos?|p\.o\.?|invoices?|inv|records?)\b\.?\s*(?:no\.?|number|#)?\s*(?:for|of|from|with|by)?\s*/i, '').replace(/[?.!]+$/, '').trim();
