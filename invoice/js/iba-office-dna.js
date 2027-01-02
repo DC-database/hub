@@ -561,7 +561,7 @@ async function tick(force) {
     } else {
       const id = activeBatchId(); if (id) { try { await helperReady(); await watchScans(id, force); } catch (e) { setMsg(e.message); } }
     }
-    const stampRows = allRows().filter((r) => holdApproved(r) && String(r.esn || '').trim());
+    const stampRows = allRows().filter((r) => holdApproved(r) && String(r.esn || '').trim() && !P()?.testHold?.(r)); // p843: Test mode On = real COO approvals left alone
     for (const r of stampRows) {
       try {
         const fresh = (await invDb().ref('invoice_entries/' + r.po + '/' + r.key).once('value')).val();

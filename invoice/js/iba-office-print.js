@@ -94,7 +94,17 @@ function defaultPlace(coo, occupied) {
 // p626 DNA (Delivery Note Approval): DNA invoices never get a sticker. js/iba-office-dna.js stamps their ESN on the
 // DN page of the combined PDF instead. Only a CEO decision on a DNA invoice follows the normal Ready to Print path.
 function dnaSkip(r) { return !!(r && r.dna && (r.approvalDecision || {}).kind !== 'ceo'); } // r.dna = record, or true on a task-index row
+// p843 (martin): while Test mode is On only martin's own test approvals run through COO -> pit stop -> CEO.
+// A real COO approval (approved by anyone but the Super Admin) is left alone by Rafi and Ana until Test mode is Off.
+function testHold(r) {
+  try {
+    if (!r || !window.ibaCeoTest?.on?.() || !isCooApproval(r)) return false;
+    const d = r.approvalDecision || {}, who = d.name || d.nameShort || r.last_approver || '';
+    return nameKey(who) !== nameKey(window.SUPER_ADMIN_NAME || (typeof SUPER_ADMIN_NAME !== 'undefined' ? SUPER_ADMIN_NAME : 'Irwin'));
+  } catch (_) { return false; }
+}
 function wants(r) {
+  if (testHold(r)) return false; // p843
   if (r && (r.approvalDecision || {}).kind === 'ceo') return false; // p810 (martin): MD approved in the app = "MD approved · print page 1" list (js/iba-coo-print.js), printed by hand, then With Accounts
   if (r && window.ibaDna?.dnWaits?.(r)) return false; // p660: an Approved invoice now waits for its delivery note scan (ESN stamped on the DN page), no sticker
   return r && !dnaSkip(r) && norm(r.status) === 'approved' && String(r.esn || '').trim() && r.approvalFlow !== 'site' && !r.esnState && (forMe(r.attention) || retainedCooApproval(r));
@@ -870,6 +880,6 @@ async function printPullList(job, s, opt) {
   return { printer: want, queue: receipt.queue || '' };
 }
 
-window.ibaOfficePrint = { VERSION, ceoPhone, helper, isPrimary, isCooName, PLACES, dnaSkip, printDailyPullOut, printPullList, pullPrinter, setPullPrinter, scan, count, open, loadQueue, stampPage1, pdfLib, checkHelper, inHours, fitA4, PRINTER, findPdf, findSrvPdf, scanBatch, list, resetRow, skipRow, helperState, retainedCooApproval, printOne: (id) => { const x = Object.assign({ id }, Qd[id] || {}); return x.place === '' ? Promise.resolve(false) : printOne(x, x.place || 'M', false); } };
+window.ibaOfficePrint = { VERSION, testHold, ceoPhone, helper, isPrimary, isCooName, PLACES, dnaSkip, printDailyPullOut, printPullList, pullPrinter, setPullPrinter, scan, count, open, loadQueue, stampPage1, pdfLib, checkHelper, inHours, fitA4, PRINTER, findPdf, findSrvPdf, scanBatch, list, resetRow, skipRow, helperState, retainedCooApproval, printOne: (id) => { const x = Object.assign({ id }, Qd[id] || {}); return x.place === '' ? Promise.resolve(false) : printOne(x, x.place || 'M', false); } };
 console.info('%cIBA Office Ready to Print ' + VERSION + ' loaded', 'color:#138A97;font-weight:700');
 })();
