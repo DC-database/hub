@@ -1,3 +1,8 @@
+18.0.0 patch 825 - 02-Jan-2027
+1. CEO approver test switch: one place on the PC = Settings, Super Admin card "CEO approver (test)"; one on the phone = menu, Admin part. Removed from Ana Scan folders and the Invoice Management side menu (one door each).
+IRIS note: CEO Approval
+Files: index.html, js/iba-1714-settabs.js, js/iba-coo-print.js, js/iba-office-dna.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 824 - 02-Jan-2027
 1. Invoice Management side menu (desktop, Super Admin): "CEO approver: MD / Me (test)" under COO Approved Print. Click to switch, with a confirm; no AI Office needed.
 IRIS note: CEO Approval

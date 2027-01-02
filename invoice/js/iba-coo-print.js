@@ -16,7 +16,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const VERSION = '18.0.0-p824';
+  const VERSION = '18.0.0-p825';
   const P = () => window.ibaOfficePrint || null;
   const G = (n) => { try { return eval('typeof ' + n + ' !== "undefined" ? ' + n + ' : undefined'); } catch (_) { return undefined; } };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -242,19 +242,7 @@
   function navTick() {
     const li = document.querySelector('.im-nav-coo-print'); if (!li) return;
     const on = isSuper(); if (li.hidden === on) li.hidden = !on;
-    // p824 (martin): the CEO approver test switch here too, so it can be turned on and off without the AI Office
-    const t = document.querySelector('.im-nav-ceo-test'); if (!t) return;
-    if (t.hidden === on) t.hidden = !on;
-    const lb = t.querySelector('[data-ceo-test-label]'), txt = 'CEO approver: ' + (window.ibaCeoTest?.on?.() ? 'Me (test)' : 'MD'); if (lb && lb.textContent !== txt) lb.textContent = txt;
   }
-  document.addEventListener('click', async (e) => {
-    const a = e.target.closest && e.target.closest('[data-iba-ceo-test]'); if (!a) return; e.preventDefault(); e.stopPropagation();
-    const T = window.ibaCeoTest; if (!T || !isSuper()) return; const to = !T.on();
-    if (!window.confirm(to ? 'CEO approver: Me (test)?\n\nYou count as the COO and the CEO. New CEO Approval invoices come to you instead of the MD.' : 'CEO approver: MD?\n\nOnly the real COO and MD count again. New CEO Approval invoices go to the MD.')) return;
-    try { await T.set(to); } catch (err) { window.alert('Could not change it: ' + ((err && err.message) || err)); }
-    navTick();
-  }, true);
-  window.addEventListener('iba:ceo-approver', () => navTick());
   document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('[data-iba-coo-print]'); if (!a) return; e.preventDefault(); e.stopPropagation(); open(); }, true);
   setInterval(navTick, 4000); setTimeout(navTick, 800);
 
