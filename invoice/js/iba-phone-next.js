@@ -1200,6 +1200,7 @@ function hrTag(x) {
   if (stp) return `<span class="tag u">${esc(stp.k === 'md' ? 'MD' : stp.k === 'hrm' ? 'HR Mgr' : stp.label)} to sign</span>`;
   if (x.cancelled) return '<span class="tag r">Cancelled</span>';
   // p700: approved by the MD but HR has yet to press Ready for deployment (same as the PC)
+  if (X && X.needsHrManager && X.needsHrManager(x)) return '<span class="tag u">Needs HR Manager</span>'; // p804
   if (X && X.awaitingRelease && X.awaitingRelease(x)) return '<span class="tag u">Waiting for HR to deploy</span>';
   if (x.status === 'Rejected') return '<span class="tag r">Rejected</span>';
   if (String(x.endDay || '') === ymdTomorrow()) return '<span class="tag r">Ends tomorrow</span>';

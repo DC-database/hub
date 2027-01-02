@@ -1,3 +1,8 @@
+18.0.0 patch 811 - 02-Jan-2027
+1. HR transfers (martin): the Finance Manager (HR Manager) approves every deployment. HR-TRF-0029 reached Ready for HR to schedule without him because no HR Manager was named on its form. Now the HR Manager box is required (filled with the Finance Manager if empty); open requests without one get him before the last signature; requests already at Ready for deployment without his approval show "Needs HR Manager approval", cannot be deployed, and HR presses "Send to HR Manager".
+IRIS note: HR manpower transfers
+Files: index.html, js/iba-hr.js, js/iba-phone-next.js, js/iba-iris-brain.js
+
 18.0.0 patch 810 - 02-Jan-2027
 1. The MD approves CEO Approval himself in the app (martin + MD). Phone: CEO Approval invoices now show in Approve (were hidden as "paper only"), tick several, Approve N, Reject with a note. PC: Active Task rows in CEO Approval get Approve / Reject (same window as For Approval), My Desk too. Same routine as every approval: his own ESN (CEO series + CEO slot), history line. "Managing Director" counts as the CEO position.
 2. After he approves: the invoice is Approved with Irwin and is NOT printed by Rafi. It waits in the new tab "MD approved" of the COO approved · print page 1 window (command "md approved"). Print ticked = COO ESN (if not in the PDF yet) + MD ESN go on page 1 and into the invoice PDF (helper keeps the original), page 1 prints on A4 Color, then the invoice goes straight to With Accounts (history: "MD approved in the app"). My Invoice Tasks Approved tab leaves these out.

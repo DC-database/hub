@@ -40,6 +40,8 @@ const CFG = {
 const ROOT = 'hr_requests', EMP = 'hr_employees', META = 'hr_meta', ESN_ROOT = 'hr_esn';
 const LOGO = 'https://raw.githubusercontent.com/DC-database/hub/refs/heads/main/logo%20(1).png';
 const SITE_URL = 'https://raw.githubusercontent.com/DC-database/Hub/main/Site.csv';
+// p804: the HR Manager = the Finance Manager (any position with "Finance ... Manager")
+const HRM_PICK = /\bfinance\b.*\bmanager\b/i;
 // Signing order (p800: COO, Managing Director, then the HR Manager approves the deployment)
 const STEPS = [
   { k: 'coo', st: 'For COO', label: 'COO', rx: /\b(coo|chief operating officer|chief operations officer)\b/i },
@@ -48,7 +50,7 @@ const STEPS = [
   // (Finance Manager) approves the DEPLOYMENT in the app -> only then HR presses Ready for deployment. He is not on the paper form.
   // (p767 had COO -> HR Manager -> MD.)
   // p766 (martin 28-Dec-2026): the HR Manager who signs transfers is the Finance Manager (Mr. Mostafa), so that position counts too
-  { k: 'hrm', st: 'For HR Manager', label: 'HR Manager', rx: /\b(hr|human resources?)\b.*\bmanager\b|\bhr manager\b|\bfinance manager\b/i, pick: /\bfinance manager\b/i }
+  { k: 'hrm', st: 'For HR Manager', label: 'HR Manager', rx: /\b(hr|human resources?)\b.*\bmanager\b|\bhr manager\b|\bfinance\b.*\bmanager\b/i, pick: HRM_PICK }
 ];
 const WAITING = STEPS.map((s) => s.st);
 
@@ -144,6 +146,9 @@ function canScheduleRelease(request) {
   return HR_RELEASERS.some(r => norm(u.Name) === r.name && mobile === r.mobile);
 }
 function awaitingRelease(x) { return x?.status === 'Active' && x.requireScheduleRelease === true && !x.scheduleRelease; }
+// p804 (martin 2-Jan-2027): the Finance Manager approves EVERY deployment. A request that reached Ready for deployment without his
+// approval (no HR Manager named on the form, e.g. HR-TRF-0029) cannot be deployed: HR sends it to him first.
+function needsHrManager(x) { return awaitingRelease(x) && !x.test && !(x.signs || {}).hrm; }
 // p700 (martin 23-Dec-2026): requests made before the HR deployment step (p618, no requireScheduleRelease) that reached Active
 // after the MD count as already deployed; new requests still need HR to press Ready for deployment. Display only, nothing is saved.
 function legacyDeployed(x) { return !!x && !x.requireScheduleRelease && x.status === 'Active' && !(x.signs || {}).hrm; }
@@ -153,6 +158,7 @@ function legacyDeployed(x) { return !!x && !x.requireScheduleRelease && x.status
 function hrStepDone(x) { return x?.requireScheduleRelease ? !!x.scheduleRelease : !!((x?.signs || {}).hrm || legacyDeployed(x)); }
 function hrStepLabel(x) {
   if (x?.requireScheduleRelease && (x.signs || {}).hrm) return x.scheduleRelease ? 'HR Manager ✓ · Deployed ✓' : 'HR Manager ✓ · HR confirmation';
+  if (needsHrManager(x)) return 'HR Manager · not approved yet';
   if (x?.requireScheduleRelease && (x.status === 'Active' || !String((x.signers || {}).hrm || '').trim())) return x.scheduleRelease ? 'HR · Deployment confirmed ✓' : 'HR confirmation';
   if ((x?.signs || {}).hrm) return 'HR Manager ✓';
   return legacyDeployed(x) ? 'HR · Deployed ✓' : 'HR Manager';
@@ -385,6 +391,7 @@ async function moveDeployment(key, start, reason) {
 function statusLine(x) {
   if (x.removed) return 'Removed';
   if (x.returnedForDates) return 'Returned for changes';
+  if (needsHrManager(x)) return 'Needs HR Manager approval';
   if (awaitingRelease(x)) return 'Ready for HR to schedule';
   if (x.cancelled) return 'Cancelled';
   const s = stepOf(x);
@@ -647,6 +654,7 @@ function check(r) {
   if (d < 0) throw new Error('The completion date is before the start date.');
   if (!r.requestedBy) throw new Error('Type who requested it.');
   if (!nextStep(r)) throw new Error('Choose at least one signer (COO).');
+  if (!r.test && !String((r.signers || {}).hrm || '').trim()) throw new Error('Choose the HR Manager (Finance Manager). He approves every deployment.');
   return durationDays(r.startDay, r.endDay);
 }
 // Super Admin tests use one approval and stay separate from live assignments.
@@ -666,6 +674,7 @@ async function create(e, test) {
     rec.test = true;
   }
   rec.requireScheduleRelease = true;
+  if (!rec.test && !String((rec.signers || {}).hrm || '').trim()) rec.signers = { ...(rec.signers || {}), hrm: await defaultHrManager() }; // p804
   rec.days = check(rec);
   if (!test) checkLiveWages(rec);
   const first = nextStep(rec);
@@ -713,6 +722,7 @@ async function createExtension(parentKey, selected, endDay, reason, fields) {
   const db = hdb(), parent = (await db.ref(ROOT + '/' + parentKey).once('value')).val();
   const rec = extensionRecord(parentKey, parent, selected, endDay, reason, fields);
   rec.requireScheduleRelease = true;
+  if (!rec.test && !String((rec.signers || {}).hrm || '').trim()) rec.signers = { ...(rec.signers || {}), hrm: await defaultHrManager() }; // p804
   rec.days = check(rec);
   if (!rec.test) checkLiveWages(rec);
   const first = nextStep(rec);
@@ -787,6 +797,9 @@ async function sign(entry, how, { waiveMd = false } = {}) {
   // p799 (martin 2-Jan-2027): the HR Manager (Finance Manager) must approve himself in the app; HR can no longer tick it for him
   if (how === 'paper' && step.k === 'hrm') throw new Error('The HR Manager approves in the app himself (phone or PC).');
   if (waiveMd && (how !== 'screen' || !canWaiveMd(cur))) throw new Error('Only the assigned COO can skip this signature.');
+  // p804: open requests saved without an HR Manager (0031-0035 style) get the Finance Manager before the last signature,
+  // so they go to him after the COO / MD instead of straight to Ready for deployment.
+  const defHrm = cur.requireScheduleRelease && !cur.test && !String((cur.signers || {}).hrm || '').trim() ? await defaultHrManager() : '';
   let esn = '', base = '';
   if (how === 'screen') {
     base = await newEsnBase();
@@ -804,6 +817,7 @@ async function sign(entry, how, { waiveMd = false } = {}) {
     x.signs = x.signs || {};
     x.signs[step.k] = sgn;
     if (waiveMd) x.mdWaiver = { by: me, at: sgn.at };
+    if (defHrm && !String((x.signers || {}).hrm || '').trim()) x.signers = { ...(x.signers || {}), hrm: defHrm };
     const nx = nextStep(x, step.k);
     if (nx) { x.status = nx.st; x.attention = x.signers[nx.k]; x.queueKey = x.attention + '|Waiting'; }
     else { x.status = 'Active'; x.attention = x.createdBy; x.queueKey = ''; x.activeAt = Date.now(); }
@@ -859,9 +873,22 @@ async function updateHrWorkflow(key, update, error) {
   bump();
   return result.snapshot.val();
 }
+// p804: the one HR Manager (Finance Manager) in the user list, '' if none or several
+async function defaultHrManager() {
+  const list = (await approverList()).filter((a) => HRM_PICK.test(a.pos));
+  return list.length === 1 ? list[0].name : '';
+}
+async function sendToHrManager(key) {
+  const name = await defaultHrManager();
+  if (!name) throw new Error('No single Finance Manager found in the users list. Check the Position of the HR Manager.');
+  return updateHrWorkflow(key, x => {
+    if (!needsHrManager(x) || x.cancelled || !(canMaintainHrRequest(x) || canScheduleRelease(x))) return;
+    return { ...x, signers: { ...(x.signers || {}), hrm: name }, status: 'For HR Manager', attention: name, queueKey: name + '|Waiting', updatedAt: Date.now() };
+  }, 'Only HR can send this request to the HR Manager.');
+}
 async function releaseHrSchedule(key) {
   const x = await updateHrWorkflow(key, request => {
-    if (!awaitingRelease(request) || !canScheduleRelease(request) || request.cancelled) return;
+    if (!awaitingRelease(request) || needsHrManager(request) || !canScheduleRelease(request) || request.cancelled) return;
     return { ...request, scheduleRelease: { by: myName(), at: Date.now() } };
   }, 'This request must be ready, and only the designated HR account can release it.');
   if (x.extension) await applyExtension(key, x);
@@ -1901,7 +1928,7 @@ async function openEntry(prefill, contractual = false) {
       const fit = list.filter((a) => s.rx.test(a.pos)), liked = s.pick ? fit.filter((a) => s.pick.test(a.pos)) : [];
       const pre = (p.signers && p.signers[s.k]) || (liked.length === 1 ? liked[0].name : fit.length === 1 ? fit[0].name : '');
       const opt = (a) => `<option value="${esc(a.name)}"${a.name === pre ? ' selected' : ''}>${esc(a.name)}${a.pos ? ' · ' + esc(a.pos) : ''}</option>`;
-      sel.innerHTML = '<option value="">' + (s.k === 'coo' ? 'Choose…' : 'None (skip)') + '</option>' + fit.map(opt).join('') + (fit.length ? '<option disabled>──────────</option>' : '') + list.filter((a) => !fit.includes(a)).map(opt).join('');
+      sel.innerHTML = '<option value="">' + (s.k !== 'md' ? 'Choose…' : 'None (skip)') + '</option>' + fit.map(opt).join('') + (fit.length ? '<option disabled>──────────</option>' : '') + list.filter((a) => !fit.includes(a)).map(opt).join('');
     });
   });
   setTimeout(() => q.focus(), 60);
@@ -1960,6 +1987,7 @@ function requestStage(x, today = hrDay()) {
 const stageLabel = { pending: 'Pending approval', scheduled: 'Scheduled', ongoing: 'Ongoing', completed: 'Completed', cancelled: 'Cancelled', rejected: 'Rejected', removed: 'Removed' };
 function requestStatusText(x) {
   if (x.returnedForDates) return 'Returned for changes';
+  if (needsHrManager(x)) return 'Needs HR Manager approval';
   if (awaitingRelease(x)) return 'Ready for HR to schedule';
   const stage = requestStage(x);
   if (stage === 'pending' && WAITING.includes(x.status)) return x.status;
@@ -1968,6 +1996,7 @@ function requestStatusText(x) {
 function ownPendingAction(x) {
   if (x.removed || x.cancelled) return false;
   if (canSignHrRequest(x) && !!stepOf(x)) return true;
+  if (needsHrManager(x)) return canMaintainHrRequest(x) || canScheduleRelease(x);
   if (awaitingRelease(x)) return canScheduleRelease(x);
   return canMaintainHrRequest(x) && norm(x.createdBy) === norm(myName()) &&
     (x.returnedForDates || x.status === 'For MD' || x.status === 'Rejected');
@@ -2033,10 +2062,13 @@ function sideHtml() {
   // p559: HR changes dates / ends a job early once the transfer is Active
   const canChg = maintain && scheduledDeployment(x) && !x.extension;
   const mdPaper = hr && st?.k === 'md' && x.requireScheduleRelease;
-  const canRelease = awaitingRelease(x) && canScheduleRelease(x);
+  const canRelease = awaitingRelease(x) && !needsHrManager(x) && canScheduleRelease(x);
+  const canSendHrm = needsHrManager(x) && (maintain || canScheduleRelease(x));
   const nextAction = mdPaper ? `<div class="iba-hr-next"><b>${x.mdPrintOpenedAt ? 'Next step · Confirm the Managing Director signed' : 'Next step · Print for the Managing Director'}</b>
     <p>${x.mdPrintOpenedAt ? 'When the signed paper is back, confirm it here. Then the request goes to ' + (String((x.signers || {}).hrm || '').trim() && !(x.signs || {}).hrm ? 'the HR Manager (' + esc(x.signers.hrm) + '), then to Ready for deployment.' : 'Ready for deployment.') : 'Print the form and send it to the Managing Director to sign on paper.'}</p>
     ${x.mdPrintOpenedAt ? `<button type="button" class="iba-hr-btn ok" data-paper="${esc(x.key)}">MD signed on paper</button>` : `<button type="button" class="iba-hr-btn ok" data-md-print="${esc(x.key)}">Print for MD</button>`}</div>`
+    : needsHrManager(x) ? `<div class="iba-hr-next"><b>Next step · HR Manager approval</b><p>The HR Manager (Finance Manager) has not approved this deployment yet. It cannot be deployed until he approves.</p>
+      ${canSendHrm ? `<button type="button" class="iba-hr-btn ok" data-send-hrm="${esc(x.key)}">Send to HR Manager</button>` : ''}</div>`
     : awaitingRelease(x) ? `<div class="iba-hr-next"><b>Next step · Confirm deployment</b><p>${canRelease ? 'Confirm the approved dates to release this deployment to the schedule.' : 'Waiting for HR (Mufahim Asraf or Mohammed Tousif) to confirm the deployment.'}</p>
       ${canRelease ? `<button type="button" class="iba-hr-btn ok" data-release-schedule="${esc(x.key)}">Ready for deployment</button>` : ''}</div>`
     : x.returnedForDates ? `<div class="iba-hr-next"><b>Returned for changes</b><p>${esc(x.returnedForDates.reason)}</p>
@@ -2422,7 +2454,7 @@ async function onListClick(ev) {
     return;
   }
   if (d.copy) { const x = find(d.copy); if (x) openEntry(x); return; }
-  const x = find(d.ok || d.rej || d.paper || d.close || d.del || d.mdPrint || d.releaseSchedule ||
+  const x = find(d.ok || d.rej || d.paper || d.close || d.del || d.mdPrint || d.sendHrm || d.releaseSchedule ||
     d.returnDates || d.resubmitDates || d.requestRemoval || d.approveRemoval || d.declineRemoval || '');
   if (!x) return;
   t.disabled = true;
@@ -2430,6 +2462,8 @@ async function onListClick(ev) {
     if (d.mdPrint) {
       printForm(x);
       await markMdPrint(x.key);
+    } else if (d.sendHrm) {
+      const sent = await sendToHrManager(x.key); toast((sent.reqNo || '') + ' · sent to ' + sent.attention);
     } else if (d.releaseSchedule) {
       if (!confirm('Ready for deployment: ' + x.reqNo + '?')) return;
       const released = await releaseHrSchedule(x.key);
@@ -2879,7 +2913,7 @@ function boot() {
 
 window.ibaHr = { VERSION, CFG, STEPS, ready, loadAll, changeDates, schedCls, syncMe, republishEmployeeSchedule, empKey, employeeCode, wageGroups, canEmp, canEditEmployees, canSaveEmployee,
   _x: { hdb, splitCsv, openWin, closeWin, toast, esc, myName, sites, day, norm: (v) => norm(v), dropEmployees: () => { empCache = null; try { localStorage.removeItem(EMP_STORE); } catch (_) {} } }, canEnter, canUseHrForm, canList, canSchedule, isHrStaff, isApproverPosition, loadQueue, loadMine, create, canWaiveMd, sign, reject, closeRejected, remove,
-  canDeploymentReport, deploymentRows, openDeploymentReport, openEntry, openExtension, openContractual, openList, openSchedule, closePreview, printForm, formHtml, refreshCount, statusLine, stepOf, scheduledDeployment, awaitingRelease, hrStepDone, hrStepLabel, stepLabel, paperBy, legacyDeployed, day, daysBetween, durationDays, durDays,
+  canDeploymentReport, deploymentRows, openDeploymentReport, openEntry, openExtension, openContractual, openList, openSchedule, closePreview, printForm, formHtml, refreshCount, statusLine, stepOf, scheduledDeployment, awaitingRelease, hrStepDone, hrStepLabel, stepLabel, needsHrManager, sendToHrManager, paperBy, legacyDeployed, day, daysBetween, durationDays, durDays,
   remindSigner, canRemindSigner, signerOf, returnHrDates, takeGoHr, peekGoHr, count: () => counts.wait + counts.hr, counts: () => ({ wait: counts.wait, hr: counts.hr }) };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();
 })();
