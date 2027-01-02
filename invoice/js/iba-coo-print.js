@@ -12,7 +12,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const VERSION = '18.0.0-p791';
+  const VERSION = '18.0.0-p804';
   const P = () => window.ibaOfficePrint || null;
   const G = (n) => { try { return eval('typeof ' + n + ' !== "undefined" ? ' + n + ' : undefined'); } catch (_) { return undefined; } };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -57,7 +57,8 @@
   function list(all) {
     return (all || []).filter((r) => r && norm(r.status) === 'ceo approval' && cooApproved(r))
       .map((r) => Object.assign({}, r, { __printed: printedAt(r) }))
-      .sort((a, b) => (!!a.__printed - !!b.__printed) || (Number(b.statusChangedAt || 0) - Number(a.statusChangedAt || 0)));
+      // p804 (martin): vendor A-Z (then PO), not printed first; pages print in this order
+      .sort((a, b) => (!!a.__printed - !!b.__printed) || poInfo(a).vendor.localeCompare(poInfo(b).vendor, 'en', { sensitivity: 'base' }) || String(a.po).localeCompare(String(b.po), 'en', { numeric: true }));
   }
   function flatten(data) { const out = []; Object.keys(data || {}).forEach((po) => { const g = data[po]; if (g && typeof g === 'object') Object.keys(g).forEach((key) => { const v = g[key]; if (v && typeof v === 'object') out.push(Object.assign({}, v, { po, key })); }); }); return out; }
   async function loadRows(fresh) {

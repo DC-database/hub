@@ -1,3 +1,7 @@
+18.0.0 patch 804 - 02-Jan-2027
+1. COO approved · print page 1 (martin): the list is in vendor order A-Z (then PO number), not-printed invoices first. Pages print in this order.
+Files: index.html, js/iba-coo-print.js
+
 18.0.0 patch 803 - 02-Jan-2027
 1. HR transfers (martin): the MD line now says just "MD signed · confirmed by <HR officer>" (e.g. Mufahim Asraf) on the PC request, the phone, and the printed form MD box.
 IRIS note: HR manpower transfers
