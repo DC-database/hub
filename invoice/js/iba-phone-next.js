@@ -1755,8 +1755,7 @@ async function menu() {
   if (v === 'pwd') { try { window.ibaPwd.openAdmin(); } catch (e) { toast('Passwords could not open.'); } return; }
   if (v === 'ceotest') { // p822 (martin): the test switch on the phone too (same as Ana · Scan folders)
     const T = window.ibaCeoTest; if (!T) return toast('Not ready yet, try again.'); const to = !T.on();
-    const ok = await sheet(`<h4>Turn Test mode ${to ? 'ON' : 'OFF'}?</h4><p>${to ? 'You approve as the COO and the CEO.' : 'The real COO and MD approve again.'}</p><div class="btns b2"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn ok" data-y>${to ? 'Turn on' : 'Turn off'}</button></div>`);
-    if (!ok) return; try { await T.set(to); toast('Test mode ' + (to ? 'on' : 'off')); } catch (e) { toast('Could not change it: ' + ((e && e.message) || e)); } return;
+    try /* p845 (martin): flips like a switch, no pop-up */ { await T.set(to); toast('Test mode ' + (to ? 'on' : 'off')); } catch (e) { toast('Could not change it: ' + ((e && e.message) || e)); } return;
   }
   if (v === 'access') { try { window.ibaPageAccess.open(); } catch (e) { toast('Page access could not open.'); } return; }
   if (v === 'snd-on' || v === 'snd-off') { const off = v === 'snd-off'; try { if (!!window.isAudioMuted !== off && typeof window.toggleSystemAudio === 'function') window.toggleSystemAudio(); } catch (_) {} toast(off ? 'Sounds off' : 'Sounds on'); }

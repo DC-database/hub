@@ -1,3 +1,8 @@
+18.0.0 patch 845 - 02-Jan-2027
+1. Test mode switch flips at once (Settings card and phone menu), no confirm pop-up. Off = normal rules (COO, pit stop, MD); On = Irwin can be COO and CEO to test.
+IRIS note: CEO Approval
+Files: index.html, js/iba-1714-settabs.js, js/iba-phone-next.js, js/iba-iris-brain.js
+
 18.0.0 patch 844 - 02-Jan-2027
 1. Test mode On = only martin's own test approvals run through COO -> pit stop -> CEO. A real COO approval is left alone by Rafi and Ana (stays Approved) and moves on when Test mode is Off (testHold in iba-office-print.js).
 IRIS note: CEO Approval
