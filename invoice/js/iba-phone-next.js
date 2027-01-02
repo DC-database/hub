@@ -238,6 +238,16 @@ html.iba-phx-on,body.iba-phx{overscroll-behavior-y:none!important}#iba-phx .body
 #iba-phx .sn b.l{font:700 15px "Space Grotesk",Inter,sans-serif}#iba-phx .sn .amt{font-weight:700}
 #iba-phx .sn small{color:#C3D3DE;font-size:12px}
 #iba-phx .tick.lock{opacity:.35;border-style:dashed}
+#iba-phx .mdp{background:#fff;color:#0F1F2B;border-radius:12px;padding:14px 12px;margin-bottom:10px;font-size:12px}#iba-phx .mdp *{color:inherit}
+#iba-phx .mdp .lg{font:800 18px Arial,sans-serif;color:#0E4C7A}#iba-phx .mdp .ti{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin:4px 0 10px}#iba-phx .mdp h2{font:800 22px/1.1 Arial,sans-serif}#iba-phx .mdp h2 span{color:#0E4C7A}#iba-phx .mdp .ti p{text-align:right;font-size:11px}
+#iba-phx .mdp .cds{display:grid;grid-template-columns:1.3fr 1fr 1fr;border:1px solid #C9D5DE;border-radius:8px;margin-bottom:10px}#iba-phx .mdp .cds div{padding:6px 7px;border-right:1px solid #C9D5DE}#iba-phx .mdp .cds .cu{border:0;background:#E9F2F8}#iba-phx .mdp small{display:block;font-size:8.5px;color:#556;font-weight:700;letter-spacing:.03em}#iba-phx .mdp .cds b{font-size:13px}
+#iba-phx .mdp table{width:100%;border-collapse:collapse;font-size:10.5px}#iba-phx .mdp th{background:#0E4C7A;color:#fff;font-size:8.5px;padding:6px 3px;text-align:left}#iba-phx .mdp td{padding:7px 3px;border-bottom:1px solid #DDE5EB;vertical-align:middle}#iba-phx .mdp .r{text-align:right}#iba-phx .mdp .c{text-align:center}#iba-phx .mdp td.d{font-size:10px}
+#iba-phx .mdp .lk{color:#0E7FA0;font-weight:700;text-decoration:underline}#iba-phx .mdp .pill{background:#E4EEF5;border-radius:4px;padding:1px 4px;font-weight:700}#iba-phx .mdp .ok{color:#1B8A4B;display:inline;font-size:11px}#iba-phx .mdp .tick{margin:0 auto;width:24px;height:24px}
+#iba-phx .mdp .wd{display:flex;justify-content:space-between;gap:10px;margin-top:10px;font-size:10px}#iba-phx .mdp .wd b{font-size:17px}
+#iba-phx .mdp .sg{display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:10px}#iba-phx .mdp .sg>div{border-top:1px solid #334;padding-top:3px;position:relative;margin-top:66px}#iba-phx .mdp .sg img{position:absolute;left:2px;bottom:16px;height:74px;max-width:60%}#iba-phx .mdp .sg i{position:absolute;left:58%;bottom:18px;font-size:8px;color:#1a3e8a;font-style:normal}
+#iba-phx .mdp .esn{position:absolute;left:0;right:0;bottom:18px;border:1.5px dashed #0a7a8a;color:#0a7a8a;border-radius:4px;padding:2px 4px;font-size:8px;font-weight:700;text-align:center}
+#iba-phx .mdp .pp{margin-top:12px;border:1px solid #C9D5DE;border-radius:8px;overflow:hidden}#iba-phx .mdp .pp p{padding:5px 7px;font-size:8px;color:#556;font-weight:700;background:#F1F5F8}#iba-phx .mdp .pp th{background:#F1F5F8;color:#556}
+#iba-phx .mdbar{position:sticky;bottom:0;display:grid;grid-template-columns:1fr 1.4fr;gap:8px;padding:8px 0}
 #iba-phx .pobox{background:#284457;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:8px 10px;margin:0 0 12px;font-size:13px}
 #iba-phx .pobox .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}
 #iba-phx .pobox small{display:block;color:#B8CAD6;font-size:11px}#iba-phx .pobox .ok{color:#7EE2A8}
@@ -926,37 +936,29 @@ function ceoNotes(list) {
   [...site].sort((a, b) => a[0].localeCompare(b[0])).forEach(([s, rows]) => { if (rows.length > 1 && s !== '?') out.push({ id: 's:' + s, kind: 'site', label: 'Site ' + (rows[0].site || ''), rows }); else rows.forEach((t) => out.push({ id: 'i:' + t.key, kind: 'single', label: t.vendorName, rows: [t] })); });
   return out;
 }
-// p829 (martin): the signed Payment Summary (saved when martin printed it, js/iba-17-p27.js) opens first; a PO number opens that invoice
-st.sumPage = {};
-async function loadSumPage(note, open) {
-  if (st.sumPage[note]) { if (open && st.sumPage[note].html) sumFull(note); return; }
-  const c = st.sumPage[note] = { loading: true };
-  try { const d = mainDb(); const v = d ? (await d.ref('system_settings/md_summary_pages/' + note.replace(/[.#$\[\]\/]/g, '_').slice(0, 200)).once('value')).val() : null; if (v && v.html) Object.assign(c, v); } catch (_) {}
-  c.loading = false; if (st.view === 'approve' && st.note) { paint(); if (open && c.html && st.note === 'n:' + note) sumFull(note); }
-}
-function sumBox(g) {
-  if (!g.note) return '';
-  const c = st.sumPage[g.note]; if (!c) { loadSumPage(g.note, true); return ''; }
-  if (c.loading || !c.html) return '';
-  return `<div class="pobox" style="display:flex;align-items:center;gap:10px"><div style="flex:1"><b>Payment Summary</b><small>Prepared by ${esc(c.by || 'Irwin')} · ${esc(day(c.at))} · tap a PO number to open its invoice</small></div><button type="button" class="btn ok" data-sum-page="${esc(g.note)}" style="padding:0 14px;min-height:40px;line-height:40px">View summary</button></div>`;
-}
-function sumFull(note) {
-  const c = st.sumPage[note]; if (!c || !c.html) return;
-  let o = root.querySelector('[data-hrfull]'); if (o) o.remove();
-  o = document.createElement('div'); o.setAttribute('data-hrfull', ''); o.style.cssText = 'position:fixed;inset:0;z-index:50;background:#0F2230;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)';
-  o.innerHTML = `<div style="display:flex;align-items:center;gap:8px;padding:8px 10px"><b style="flex:1;font-size:14px;color:#fff">Payment Summary · tap a PO number</b><button type="button" class="btn" data-hrzoom style="padding:0 14px;min-height:38px;line-height:38px">Zoom</button><button type="button" class="btn ok" data-hrclose style="padding:0 14px;min-height:38px;line-height:38px">Tick invoices</button></div>
-    <div data-hrbox style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;background:#fff"><div data-hrin><iframe sandbox="allow-same-origin" title="Payment Summary" style="width:780px;height:1100px;border:0;transform-origin:0 0;display:block;background:#fff"></iframe></div></div>`;
-  root.appendChild(o);
-  const W = 780, box = o.querySelector('[data-hrbox]'), inner = o.querySelector('[data-hrin]'), f = o.querySelector('iframe'); let zoom = false, h = 1100;
-  const fit = () => { const k = zoom ? 1 : Math.min(1, (box.clientWidth || 360) / W); f.style.transform = 'scale(' + k + ')'; inner.style.width = Math.ceil(W * k) + 'px'; inner.style.height = Math.ceil(h * k) + 'px'; o.querySelector('[data-hrzoom]').textContent = zoom ? 'Fit' : 'Zoom'; };
-  f.onload = () => { try { const doc = f.contentDocument; h = Math.max(900, doc.documentElement.scrollHeight); f.style.height = h + 'px';
-    doc.addEventListener('click', (e) => { const td = e.target.closest && e.target.closest('[data-k]'); if (!td) return; const t = st.inv.find((x) => String(x.key) === td.getAttribute('data-k'));
-      if (!t) return td.insertAdjacentText('beforeend', ' (done)'); st.seen.add(String(t.key)); if (!td.dataset.seen) { td.dataset.seen = '1'; td.insertAdjacentText('beforeend', ' ✓'); } openUrl(A() ? A().pdfUrl(t) : ''); });
-    doc.querySelectorAll('[data-k]').forEach((td) => { if (st.seen.has(td.getAttribute('data-k'))) { td.dataset.seen = '1'; td.insertAdjacentText('beforeend', ' ✓'); } }); } catch (_) {} fit(); };
-  f.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;padding:14px;background:#fff;font-family:Segoe UI,Arial,sans-serif}</style></head><body>' + c.html + '</body></html>';
-  const onR = () => { if (!o.isConnected) return removeEventListener('resize', onR); fit(); }; addEventListener('resize', onR);
-  o.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); if (b.hasAttribute('data-hrclose')) { o.remove(); removeEventListener('resize', onR); paint(); } else if (b.hasAttribute('data-hrzoom')) { zoom = !zoom; fit(); } });
-  fit();
+// p835 (martin): the MD's note IS the Payment Summary page, drawn here from the invoices waiting (same look as the printed one):
+// tap a PO number = open that invoice (unlocks its tick), tick in the OK column, Approve / Reject the ticked ones. Prepared By shows
+// martin's signature (system_settings/md_summary_sig, saved by his office PC, js/iba-17-p27.js) and the day the invoices were sent.
+let mdSig = null;
+function loadSig() { if (mdSig !== null) return; mdSig = ''; try { const d = mainDb(); d && d.ref('system_settings/md_summary_sig/png').once('value').then((x) => { mdSig = x.val() || ''; if (st.note) paint(); }); } catch (_) {} }
+const ORD = (i) => { const n = i + 1, s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+function words(n) { let w = ''; try { w = typeof numberToWords === 'function' ? numberToWords(n) : ''; } catch (_) {} if (!w) return ''; return /riyal/i.test(w) ? w : w + ' Qatari Riyals Only'; }
+function mdPage(g) {
+  loadSig();
+  const rows = g.rows, tot = rows.reduce((a, t) => a + num(amtOf(t)), 0), sites = new Set(rows.map((t) => t.site).filter(Boolean)).size;
+  const pos = [...new Set(rows.map((t) => String(t.po)))], mine = new Set(rows.map((t) => String(t.key)));
+  pos.forEach((po) => { if (!st.pobox[po]) loadPoBox(po); });
+  const per = pos.map((po) => { const c = st.pobox[po] || {}, prev = (c.prev || []).filter((x) => !mine.has(po + '_' + x.key)).reduce((a, x) => a + x.amt, 0), now = rows.filter((t) => String(t.po) === po).reduce((a, t) => a + num(amtOf(t)), 0); return { po, prev, now, value: c.value || 0, ready: c.prev != null }; });
+  const prevAll = per.reduce((a, x) => a + x.prev, 0), sent = Math.max(0, ...rows.map((t) => Number(t.requestedAt) || 0)) || Date.now();
+  const vend = g.kind === 'vendor';
+  const tr = rows.map((t, i) => { const k = 'i' + t.key, lock = !tickOk(t), on = st.sel.has(k);
+    return `<tr><td>${ORD(i)}</td><td><button type="button" class="lk" data-view="${esc(t.key)}">${esc(t.po)}</button>${st.seen.has(String(t.key)) ? ' <small class="ok">✓</small>' : ''}</td><td><span class="pill">${esc(t.site || '')}</span></td><td class="d">${vend ? '' : '<b>' + esc(t.vendorName || '') + '</b><br>'}${esc(t.invNumber || '')}</td><td>${esc(t.invoiceDate ? day(t.invoiceDate) : '')}</td><td class="r">${esc(money(amtOf(t)))}</td><td class="c"><button type="button" class="tick${lock ? ' lock' : ''}" data-tick="${esc(k)}" aria-pressed="${on}" aria-label="${lock ? 'Open the invoice first' : 'OK'}"></button></td></tr>`; }).join('');
+  return `<div class="mdp"><div class="lg">IBA</div><div class="ti"><h2>Payment <span>Summary</span></h2><p>Date <b>${esc(day(Date.now()))}</b><br>${rows.length} invoices · ${sites} site${sites === 1 ? '' : 's'}</p></div>
+    <div class="cds"><div><small>SUMMARY FOR</small><b>${esc(vend ? rows[0].vendorName || '' : g.label || '')}</b></div><div><small>PREVIOUS PAYMENT</small><b>${esc(fmtQ(prevAll))}</b></div><div class="cu"><small>CURRENT PAYMENT</small><b>${esc(fmtQ(tot))}</b></div></div>
+    <table><thead><tr><th>S/N</th><th>P.O. NO.</th><th>SITE</th><th>BILL DESCRIPTION</th><th>BILL DATE</th><th class="r">AMOUNT</th><th>OK</th></tr></thead><tbody>${tr}</tbody></table>
+    <div class="wd"><div><small>AMOUNT IN WORDS</small>${esc(words(tot))}</div><div class="r"><small>TOTAL · QAR</small><b>${esc(fmtQ(tot))}</b></div></div>
+    <div class="sg"><div>${mdSig ? `<img alt="" src="${esc(mdSig)}">` : ''}<i>Irwin<br>${esc(day(sent))}</i><b>Prepared By</b></div><div><span class="esn">Your ESN goes here when you approve</span><b>Managing Director</b></div></div>
+    <div class="pp"><p>FOR REFERENCE ONLY · NOT PART OF THE PAYMENT</p><table><thead><tr><th>PER PO · QAR</th><th class="r">PREVIOUS</th><th class="r">THIS NOTE</th><th class="r">TOTAL</th></tr></thead><tbody>${per.map((x) => `<tr><td><b>PO ${esc(x.po)}</b>${x.value ? '<br><small>PO value ' + esc(fmtQ(x.value)) + '</small>' : ''}</td><td class="r">${x.ready ? esc(fmtQ(x.prev)) : '…'}</td><td class="r">${esc(fmtQ(x.now))}</td><td class="r"><b>${esc(fmtQ(x.prev + x.now))}</b></td></tr>`).join('')}</tbody></table></div></div>`;
 }
 function noteCard(g) {
   const tot = g.rows.reduce((a, t) => a + num(amtOf(t)), 0), seen = g.rows.filter((t) => st.seen.has(String(t.key))).length;
@@ -965,12 +967,9 @@ function noteCard(g) {
     <div class="r" style="margin-top:6px"><b class="l">${esc(g.label || '')}</b><small>${g.rows.length} invoices${seen ? ' · ' + seen + ' viewed' : ''}</small></div>${sub ? `<small>${esc(sub)}</small>` : ''}<div style="margin-top:8px;color:#5CD3E3;font-weight:700;font-size:13px">Open note ›</div></button>`;
 }
 function vNote(g, seg) {
-  const keys = g.rows.map((t) => 'i' + t.key), n = keys.filter((k) => st.sel.has(k)).length;
-  const tot = g.rows.filter((t) => st.sel.has('i' + t.key)).reduce((a, t) => a + num(amtOf(t)), 0), open = g.rows.filter(tickOk);
-  return `<button type="button" class="back" data-sn-close>‹ All approvals</button><div class="sec" style="margin-top:0;flex-wrap:wrap"><h3 style="font-size:16px;color:inherit">${esc(g.label || '')}</h3><span class="muted">${g.kind === 'vendor' ? 'Vendor summary' : 'Site summary'} · ${g.rows.length} invoices · QAR ${esc(fmtQ(g.rows.reduce((a, t) => a + num(amtOf(t)), 0)))}</span></div>
-    ${sumBox(g)}<p class="muted" style="margin:0 0 10px">View each invoice, tick it, then approve the ticked ones. Unticked invoices stay in CEO Approval.</p>
-    <div class="selbar"><button type="button" class="all" data-sn-all="${esc(g.id)}"${open.length ? '' : ' disabled'}><span class="tick" aria-pressed="${n > 0 && n === open.length}"></span>Tick all viewed ${open.length}</button><button type="button" class="btn ok go" data-sn-ok="${esc(g.id)}"${n ? '' : ' disabled'}>Approve${n ? ' ' + n + ' · ' + fmtQ(tot) : ''}</button></div>
-    ${g.rows.map(invCard).join('')}`;
+  const n = g.rows.filter((t) => st.sel.has('i' + t.key)).length, tot = g.rows.filter((t) => st.sel.has('i' + t.key)).reduce((a, t) => a + num(amtOf(t)), 0);
+  return `<button type="button" class="back" data-sn-close>‹ All approvals</button><p class="muted" style="margin:0 0 10px">Tap a PO number to open that invoice. Its tick opens after you have seen it.</p>
+    ${mdPage(g)}<div class="mdbar"><button type="button" class="btn rej" data-sn-rej="${esc(g.id)}"${n ? '' : ' disabled'}>Reject${n ? ' ' + n : '…'}</button><button type="button" class="btn ok" data-sn-ok="${esc(g.id)}"${n ? '' : ' disabled'}>Approve${n ? ' ' + n + ' · ' + fmtQ(tot) : ''}</button></div>`;
 }
 // p814: PO box on each CEO card: PO value, the earlier invoices of this PO (With Accounts or Paid, same rule as the Summary Note Per PO box) with links,
 // this invoice, total and balance. Reads only invoice_entries/<PO>, once per PO. The word is "Previous", never "Paid".
@@ -1817,12 +1816,12 @@ function onClick(e) {
   if (d.snOpen) { st.note = d.snOpen; st.sel.clear(); return go('approve'); } // p814
   if (d.snClose !== undefined) { st.note = null; st.sel.clear(); return go('approve'); }
   if (d.view) { const t = st.inv.find((x) => String(x.key) === String(d.view)); if (t) { st.seen.add(String(t.key)); openUrl(A() ? A().pdfUrl(t) : ''); paint(); } return; }
+  if (d.snRej) { const g = ceoNotes(shownInv().filter((t) => t.kind === 'ceo')).find((x) => x.id === d.snRej); if (!g) return paint(); return (async () => { for (const t of g.rows.filter((r) => st.sel.has('i' + r.key))) await rejectInv(t.key); })(); }
   if (d.snAll || d.snOk) { const g = ceoNotes(shownInv().filter((t) => t.kind === 'ceo')).find((x) => x.id === (d.snAll || d.snOk)); if (!g) return paint();
     if (d.snOk) return approveInv(g.rows.filter((t) => st.sel.has('i' + t.key)).map((t) => t.key));
     const ok = g.rows.filter(tickOk).map((t) => 'i' + t.key), on = ok.length && ok.every((k) => st.sel.has(k)); ok.forEach((k) => (on ? st.sel.delete(k) : st.sel.add(k))); return paint(); }
   if (d.hrForm) return hrForm(d.hrForm);
   if (d.hrFull) return hrFull(d.hrFull);
-  if (d.sumPage) return sumFull(d.sumPage);
   if (d.tick && d.tick[0] === 'i' && !tickOk(st.inv.find((x) => 'i' + x.key === d.tick))) return toast('Open the invoice first (View invoice), then tick it.');
   if (d.tick) { st.sel.has(d.tick) ? st.sel.delete(d.tick) : st.sel.add(d.tick); return paint(); }
   if (d.all) { const list = d.all === 'i' ? ceoSingles().filter(tickOk) : d.all === 'd' ? st.dir : st.stk, keys = list.map((x) => d.all + x.key), on = keys.length && keys.every((k) => st.sel.has(k)); keys.forEach((k) => (on ? st.sel.delete(k) : st.sel.add(k))); return paint(); }
