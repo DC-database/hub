@@ -4972,6 +4972,7 @@ const OFFICE_WINDOWS = [
   { id: 'pullwait', name: 'POs waiting to be pulled', say: ['which po to pull', 'waiting pull out'], run: () => checkWaitingPullOut() },
   { id: 'srv', name: 'SRV Releases', say: ['srv releases', 'srv release', 'srv scans', 'srv scan list', 'accounts scans', 'release srv'], run: () => btAction('review-accounts-scans') },
   { id: 'inv', name: 'INV scan list', say: ['inv scans', 'inv scan list', 'invoice scans', 'invoice scan list'], run: () => btAction('inv-scans') },
+  { id: 'cooprint', name: 'COO approved · print page 1', say: ['coo approved', 'coo print', 'print coo', 'coo approved print', 'print coo approved', 'coo page 1'], run: () => btAction('coo-print') }, // p791
   { id: 'rtp', name: 'Ready to Print', say: ['ready to print', 'ready print', 'esn print', 'print esn', 'rtp'], run: () => btAction('rtp') },
   { id: 'dna', name: 'Scan folders (delivery notes)', say: ['scan folders', 'dn scans', 'delivery note scans', 'delivery notes', 'dna', 'ana scans'], run: () => { if (window.ibaDna?.open) window.ibaDna.open(); else log('The scan folders are not loaded on this page.'); } },
   { id: 'pay', name: 'Payments', say: ['payments', 'payment list', 'payment report'], run: () => btAction('payments') },
@@ -6603,7 +6604,7 @@ const PIPE = [
   { n: 'Delivery note', bots: ['Ana'], st: ['approved', 'dna'], when: 'when DN scans arrive', jobs: [['@dna', 'Scan folders']] },
   { n: 'Approval', bots: ['Rafi'], st: ['for approval', 'coo approval'], when: 'ESN prints 8:30 AM to 6:00 PM', jobs: [['rtp', 'Ready to Print']] },
   { n: 'Receipts', bots: ['Sami', 'Rafi'], st: ['srv done', 'in process'], when: 'when you open it', jobs: [['review-srv-done', 'SRV Done receipts'], ['review-in-process', 'In Process to CEO'], ['invoice-tasks', 'My invoice tasks']] },
-  { n: 'CEO set', bots: ['Rafi'], st: ['for summary', 'ceo approval'], when: '', jobs: [['rafi-close', 'Summary set'], ['rafi-summary', 'Summary notes to print'], ['ceo-list', 'CEO list']] },
+  { n: 'CEO set', bots: ['Rafi'], st: ['for summary', 'ceo approval'], when: '', jobs: [['rafi-close', 'Summary set'], ['rafi-summary', 'Summary notes to print'], ['ceo-list', 'CEO list'], ['@coo', 'COO approved · print']] }, // p791 (martin): print page 1 of every COO approved invoice
   { n: 'SRV release', bots: ['Sami'], st: ['for accounts'], when: 'when SRV scans arrive', jobs: [['review-accounts-scans', 'SRV Releases'], ['sami-pull', 'PO Pull Out'], ['sami-sweep', 'Check open POs'], ['sami-print', 'Print pull-out']] },
   { n: 'With Accounts', bots: ['Accounts'], st: ['with accounts'], when: 'Accounts marks Paid', jobs: [['payments', 'Payments']] },
   // p750 (martin: stage 4 = only invoices still waiting for approval): rejected and on-hold invoices park here. p751: Approved = waiting for its DN scan (Ana moves it to COO Approval / CEO Approval), so it sits in stage 3
@@ -6641,7 +6642,7 @@ function pipeHtml(asks, tile) {
     const n = pipeRows(i).length, run = pipeRunning(i), wait = by[i].length;
     const sched = st.when || ('next set ' + sumcLabel(due.next || due.today));
     const [lab, cls] = wait ? [`Waiting for you · ${wait}`, 'w'] : run ? [`Running · ${run}`, 'r'] : /when you open|Accounts marks/.test(sched) ? ['Open anytime', 'o'] : ['Scheduled', 's'];
-    const jobs = st.jobs.map(([a, l]) => a === '@dna' ? (window.ibaDna ? `<button type="button" class="iba-off-sm" data-ana-dna>${esc(l)}</button>` : '') : `<button type="button" class="iba-off-sm" data-bt="${a}">${esc(l)}</button>`).join('');
+    const jobs = st.jobs.map(([a, l]) => a === '@coo' ? (window.ibaCooPrint ? `<button type="button" class="iba-off-sm" data-bt="coo-print">${esc(l)}${window.ibaCooPrint.count(rows) ? ' (' + window.ibaCooPrint.count(rows) + ')' : ''}</button>` : '') : a === '@dna' ? (window.ibaDna ? `<button type="button" class="iba-off-sm" data-ana-dna>${esc(l)}</button>` : '') : `<button type="button" class="iba-off-sm" data-bt="${a}">${esc(l)}</button>`).join('');
     return `<details class="iba-pipe-st" data-pipe-i="${i}" ${i === pipeOpen ? 'open' : ''}><summary><span class="n">${i + 1}</span><span class="t"><b>${esc(st.n)}</b><small>${esc(st.bots.join(', '))} · ${esc(sched)}</small></span><span class="c">${n}</span><span class="iba-pipe-pill is-${cls}">${esc(lab)}</span></summary>
       <div class="iba-pipe-body">${by[i].map(tile).join('')}<div class="iba-pipe-jobs">${jobs}${i !== PIPE_ACC ? `<button type="button" class="iba-off-sm is-go" data-pipe-edit="${i}" ${n ? '' : 'disabled'}>Edit invoices (${n})</button>` : ''}</div></div></details>`;
   }).join('');
@@ -6660,7 +6661,7 @@ function pipeBoardHtml(asks, tile, by, due) {
     return `<button type="button" class="iba-pipe-card${i === pick ? ' on' : ''}" data-pipe-pick="${i}" aria-pressed="${i === pick}"><small>Stage ${i + 1}</small><b>${esc(st.n)}</b><span class="bt"><i style="background:${BOTC[st.bots[0]] || '#8892A0'}"></i>${esc(st.bots.join(', '))}</span><strong>${n}</strong><span class="iba-pipe-pill is-${S.cls}">${esc(S.lab)}</span></button>`; }).join('');
   const reps = window.ibaReportsBot?.allowed?.() ? `<div class="iba-pipe-reprow"><b>Reports</b>${PIPE_REPORTS.map(([l, q]) => `<button type="button" class="iba-off-sm" data-pipe-rep="${esc(q)}">${esc(l)}</button>`).join('')}</div>` : '';
   const st = PIPE[pick], n = pipeRows(pick).length, S = pipeStageState(pick, st, by[pick].length, pipeRunning(pick), due);
-  const jobs = st.jobs.map(([a, l]) => a === '@dna' ? (window.ibaDna ? `<button type="button" class="iba-off-sm" data-ana-dna>${esc(l)}</button>` : '') : `<button type="button" class="iba-off-sm" data-bt="${a}">${esc(l)}</button>`).join('');
+  const jobs = st.jobs.map(([a, l]) => a === '@coo' ? (window.ibaCooPrint ? `<button type="button" class="iba-off-sm" data-bt="coo-print">${esc(l)}${window.ibaCooPrint.count(rows) ? ' (' + window.ibaCooPrint.count(rows) + ')' : ''}</button>` : '') : a === '@dna' ? (window.ibaDna ? `<button type="button" class="iba-off-sm" data-ana-dna>${esc(l)}</button>` : '') : `<button type="button" class="iba-off-sm" data-bt="${a}">${esc(l)}</button>`).join('');
   const edit = pick !== PIPE_ACC && isSuperNow() && !GUEST;
   return `<section class="iba-pipe-board"><header class="iba-pipe-bh"><h3>Pipeline · <span>${asks.length}</span> waiting for you</h3><button type="button" class="iba-off-sm" data-pipe-wide="0" title="Back to the list"><i class="fa-solid fa-compress" aria-hidden="true"></i> List view</button></header>
     <div class="iba-pipe-cards">${cards}</div>${reps}
@@ -7019,6 +7020,7 @@ async function btAction(act) {
   if (act === 'rafi-close') return sumcOpen(); // p383
   if (act === 'rafi-combine-now') return sumcOpen(true);
   if (act === 'ceo-list') return openCeoList(); // p387
+  if (act === 'coo-print') return window.ibaCooPrint ? window.ibaCooPrint.open() : log('The COO approved print window is not loaded. Reload the page.'); // p791
   if (act === 'rafi-summary' && isSuperNow()) {
     rafiSummaryLater = '';
     paintBots(true);

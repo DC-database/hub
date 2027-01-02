@@ -1,3 +1,10 @@
+18.0.0 patch 791 - 02-Jan-2027
+1. COO approved printing (martin): one window lists every invoice in CEO Approval that came after the COO's ESN and prints page 1 with the ESN on A4 Color. Default tab "Not printed" = the CEO Approval (phone) switch put the ESN into the PDF and no paper came out; "All COO approved" lets you print one again. Tick, Print page 1 (N), one confirm, one by one.
+2. Opens from the AI Office Pipeline (stage 6 CEO set, button "COO approved · print (N)"), from the Invoice Management side menu "COO Approved Print" (Super Admin), and by typing "coo approved" in the office command bar.
+3. Uses the print helper on this PC (office PC). ESN already in the PDF = page 1 as it is; otherwise the ESN is stamped again in its Ready to Print place (Right bottom if unknown). Saves cooPagePrintedAt (+ phonePrintedAt) and a history line; status unchanged. Reads the office rows or the saved invoice copy, no new full read.
+IRIS note: ESN printing
+Files: index.html, js/iba-coo-print.js (new), js/iba-office.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 790 - 02-Jan-2027
 1. AI Office command bar (martin): short or half-typed window names open the window instead of a PO search, with small typos allowed. "po pull" / "pull out" = PO Pull Out list, "srv rel" = SRV Releases, "ready print" = Ready to Print, "ceo lis" = CEO list, "hafiz" = Hafiz drawer, "dn scans" = Scan folders, and more. The IRIS ask box opens them too.
 2. When the words only partly fit, the office says "I don't quite get what you want" and shows the closest commands to pick, with Search records and All my commands. Numbers are still searched; questions still go to IRIS; commands that print or collect are only offered, never run by themselves.
