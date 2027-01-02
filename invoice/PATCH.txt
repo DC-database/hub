@@ -1,3 +1,7 @@
+18.0.0 patch 840 - 02-Jan-2027
+1. Phone manpower form Full screen (MD's iPhone Duo): Fit now shows the WHOLE page on screen in every position (open wide, open upright, closed upright, closed turned); the page height is measured from the form itself (was at least 600 px, so turned screens cut the bottom). Upright = sideways form as in p833.
+Files: index.html, js/iba-phone-next.js
+
 18.0.0 patch 839 - 02-Jan-2027
 1. MD phone turned (iPhone Duo open / closed sideways): the Payment Summary is drawn larger (1.2 to 1.5x) so it is easy to read; top bar, tabs and bottom bar stay hidden.
 IRIS note: CEO Approval

@@ -938,7 +938,7 @@ function ceoNotes(list) {
   [...site].sort((a, b) => a[0].localeCompare(b[0])).forEach(([s, rows]) => { if (rows.length > 1 && s !== '?') out.push({ id: 's:' + s, kind: 'site', label: 'Site ' + (rows[0].site || ''), rows }); else rows.forEach((t) => out.push({ id: 'i:' + t.key, kind: 'single', label: t.vendorName, rows: [t] })); });
   return out;
 }
-// p835 (martin): the MD's note IS the Payment Summary page, drawn here from the invoices waiting (same look as the printed one):
+// p840 (martin): the MD's note IS the Payment Summary page, drawn here from the invoices waiting (same look as the printed one):
 // tap a PO number = open that invoice (unlocks its tick), tick in the OK column, Approve / Reject the ticked ones. Prepared By shows
 // martin's signature (system_settings/md_summary_sig, saved by his office PC, js/iba-17-p27.js) and the day the invoices were sent.
 let mdSig = null;
@@ -1069,12 +1069,12 @@ function hrFull(key) {
   const upright = () => innerWidth < innerHeight && innerWidth < 700;
   const fit = () => {
     const W = box.clientWidth || 360, Hh = box.clientHeight || 600, rot = turn == null ? upright() : turn;
-    const k = zoom ? 1 : rot ? Math.min(Hh / 1100, W / h) : W / 1100;
+    const k = zoom ? 1 : rot ? Math.min(Hh / 1100, W / h) : Math.min(W / 1100, Hh / h); // p840 (martin, iPhone Duo): Fit = the whole page on screen, upright and turned
     f.style.transform = rot ? 'translateX(' + (h * k) + 'px) rotate(90deg) scale(' + k + ')' : 'scale(' + k + ')';
     inner.style.width = Math.ceil((rot ? h : 1100) * k) + 'px'; inner.style.height = Math.ceil((rot ? 1100 : h) * k) + 'px'; inner.style.margin = zoom ? '0' : '0 auto';
     o.querySelector('[data-hrzoom]').textContent = zoom ? 'Fit' : 'Zoom';
   };
-  f.onload = () => { try { h = Math.max(600, f.contentDocument.documentElement.scrollHeight); f.style.height = h + 'px'; } catch (_) {} fit(); };
+  f.onload = () => { try { h = Math.max(300, f.contentDocument.body.scrollHeight + 28); f.style.height = h + 'px'; } catch (_) {} fit(); };
   f.srcdoc = H().formHtml(t);
   const onR = () => { if (!o.isConnected) return removeEventListener('resize', onR); fit(); }; addEventListener('resize', onR);
   o.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); if (b.hasAttribute('data-hrclose')) { o.remove(); removeEventListener('resize', onR); dispatchEvent(new Event('resize')); /* p834: still turned after Close = the app follows the screen as usual */ } else if (b.hasAttribute('data-hrzoom')) { zoom = !zoom; fit(); } else if (b.hasAttribute('data-hrturn')) { turn = !(turn == null ? upright() : turn); fit(); } });
