@@ -2522,6 +2522,7 @@ function setCounts(wait, mine) {
   paintTab();
   const hadHr = paintMenuBadge.n || 0; paintMenuBadge.n = counts.wait + counts.hr;
   hookMenuBadge(); if (hadHr || paintMenuBadge.n) paintMenuBadge();
+  paintHrBell();
 }
 function bump() { counts.at = 0; setTimeout(() => refreshCount(true), 300); }
 // p814 (martin 2-Jan-2027): HR requests waiting for me (e.g. the HR Manager) also count on the side menu Active Task badge and
@@ -2538,6 +2539,35 @@ function paintMenuBadge() {
     if (typeof setPulseState === 'function') ['.wd-nav-activetask a', '#im-activetask-button', '#im-mobile-activetask-link']
       .forEach((q) => { const el = document.querySelector(q); if (el) setPulseState(el, n > 0); });
   } catch (e) { console.warn('[hr] menu badge', e); }
+}
+// p817 (martin 2-Jan-2027): the new side menu hides Active Task under WorkDesk, so HR requests waiting for me (HR Manager, COO,
+// MD/CEO) also show a bell with the number in the top bar (next to Messages) and a number on "Manpower (HR)" / "HR requests".
+// Click the bell = HR Requests. Hidden when nothing waits.
+function paintHrBell() {
+  try {
+    const n = counts.wait + counts.hr;
+    const msg = document.getElementById('iba-shell-messages-btn');
+    let bell = document.getElementById('iba-hr-bell');
+    if (!n || !msg) { if (bell) bell.remove(); }
+    else {
+      if (!bell) {
+        bell = document.createElement('button');
+        bell.type = 'button'; bell.id = 'iba-hr-bell'; bell.className = 'iba-shell-icon-btn iba-hr-bell';
+        bell.title = 'HR requests waiting for you'; bell.setAttribute('aria-label', 'HR requests waiting for you');
+        bell.addEventListener('click', (e) => { e.preventDefault(); openList(); });
+        msg.parentNode.insertBefore(bell, msg);
+      }
+      const html = '<i class="fa-solid fa-bell"></i><span class="notification-badge" style="display:inline-block">' + n + '</span>';
+      if (bell.innerHTML !== html) bell.innerHTML = html;
+    }
+    document.querySelectorAll('#iba-app-shell [data-iba-hr-group] > .iba-nav-btn, #iba-app-shell [data-iba-hrlist]').forEach((b) => {
+      let c = b.querySelector('.iba-hr-navn');
+      if (!n) { if (c) c.remove(); b.classList.remove('nav-pulse-active'); return; }
+      if (!c) { c = document.createElement('span'); c.className = 'notification-badge iba-hr-navn'; c.style.cssText = 'display:inline-block;margin-left:6px'; b.appendChild(c); }
+      if (c.textContent !== String(n)) c.textContent = n;
+      b.classList.add('nav-pulse-active');
+    });
+  } catch (e) { console.warn('[hr] bell', e); }
 }
 function hookMenuBadge() {
   if (!menuBase) { // the invoice count already on the badge before the hook (not inventory)
@@ -2915,6 +2945,7 @@ function fixMenu() {
     (canEmp() ? '<li><button type="button" data-iba-hremp title="Employee list, CSV import, employee PINs">Employees</button></li>' : '') +
     (canDeploymentReport() ? '<li><button type="button" data-iba-hrdeploy>Manpower by site</button></li>' : '');
   if (ul.dataset.k !== want) { ul.innerHTML = want; ul.dataset.k = want; }
+  paintHrBell();
 }
 document.addEventListener('click', (e) => {
   const button = e.target?.closest?.('[data-iba-hrreq],[data-iba-hrext],[data-iba-hrcontract],[data-iba-hrsched],[data-iba-hrlist],[data-iba-hremp],[data-iba-hrdeploy]');
