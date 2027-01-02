@@ -64,12 +64,12 @@
             state: () => { const t = window.ibaDlMeter.today(); return (t.paused || t.globalPaused) ? ['Fail-safe ON', 'r'] : ['This PC ' + window.ibaDlMeter.fmt(t.total)]; },
             action: () => window.ibaDlMeter.open() },
         // p825 (martin): CEO approver test switch. Me (test) = the Super Admin counts as COO and CEO (see iba-approvals.js ibaCeoTest)
-        { id: 'ceotest', g: 'super', label: 'Test mode', sub: 'On = you approve as COO and CEO (for testing)', ic: 'user',
+        { id: 'ceotest', g: 'super', label: 'Test mode', sub: 'On = only your own test approvals run (you are COO and CEO); the real COO\'s approved invoices wait until Off', ic: 'user',
             cards: [], available: () => !!(window.ibaCeoTest && document.body.classList.contains('iba-is-super-admin')),
             state: () => window.ibaCeoTest.on() ? ['On', 'sw on'] : ['Off', 'sw'], // p843 (martin): drawn as a switch
             action: async () => {
                 const T = window.ibaCeoTest, to = !T.on();
-                if (!confirm(to ? 'Turn Test mode ON?\n\nYou approve as the COO and the CEO.' : 'Turn Test mode OFF?\n\nThe real COO and MD approve again.')) return;
+                if (!confirm(to ? 'Turn Test mode ON?\n\nYou approve as the COO and the CEO. Only your own test approvals run through COO, pit stop, CEO; the real COO\'s approved invoices wait as Approved until you switch it Off.' : 'Turn Test mode OFF?\n\nThe real COO and MD approve again.')) return;
                 try { await T.set(to); } catch (e) { alert('Could not change it: ' + ((e && e.message) || e)); }
             } },
         { id: 'bgopen', g: 'super', label: 'Backgrounds & opening', sub: 'Photos and sign-in animation for everyone', ic: 'play', cards: ['#iba-shell-bg-settings', '#iba-login-opening-settings'] }
