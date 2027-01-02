@@ -1060,15 +1060,23 @@ function hrFull(key) {
   const t = hrRec(key); if (!t || !H() || !H().formHtml) return;
   let o = root.querySelector('[data-hrfull]'); if (o) o.remove();
   o = document.createElement('div'); o.setAttribute('data-hrfull', ''); o.style.cssText = 'position:fixed;inset:0;z-index:50;background:#0F2230;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)';
-  o.innerHTML = `<div style="display:flex;align-items:center;gap:8px;padding:8px 10px"><b style="flex:1;font-size:15px;color:#fff">${esc(t.reqNo || 'Form')}</b><button type="button" class="btn" data-hrzoom style="padding:0 14px;min-height:38px;line-height:38px">Zoom</button><button type="button" class="btn ok" data-hrclose style="padding:0 14px;min-height:38px;line-height:38px">Close</button></div>
+  o.innerHTML = `<div style="display:flex;align-items:center;gap:8px;padding:8px 10px"><b style="flex:1;font-size:15px;color:#fff">${esc(t.reqNo || 'Form')}</b><button type="button" class="btn" data-hrturn style="padding:0 14px;min-height:38px;line-height:38px">Turn</button><button type="button" class="btn" data-hrzoom style="padding:0 14px;min-height:38px;line-height:38px">Zoom</button><button type="button" class="btn ok" data-hrclose style="padding:0 14px;min-height:38px;line-height:38px">Close</button></div>
     <div data-hrbox style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;background:#fff"><div data-hrin><iframe sandbox="allow-same-origin" title="Manpower form" style="width:1100px;height:800px;border:0;transform-origin:0 0;display:block;background:#fff"></iframe></div></div>`;
   root.appendChild(o);
-  const box = o.querySelector('[data-hrbox]'), inner = o.querySelector('[data-hrin]'), f = o.querySelector('iframe'); let zoom = false, h = 800;
-  const fit = () => { const k = zoom ? 1 : (box.clientWidth || 360) / 1100; f.style.transform = 'scale(' + k + ')'; inner.style.width = Math.ceil(1100 * k) + 'px'; inner.style.height = Math.ceil(h * k) + 'px'; o.querySelector('[data-hrzoom]').textContent = zoom ? 'Fit' : 'Zoom'; };
+  const box = o.querySelector('[data-hrbox]'), inner = o.querySelector('[data-hrin]'), f = o.querySelector('iframe'); let zoom = false, h = 800, turn = null;
+  // p833 (martin): a normal phone held upright shows the form sideways (landscape) so it fills the screen; a wide screen (phone turned, Fold / Duo open, tablet) shows it straight. Turn = switch by hand.
+  const upright = () => innerWidth < innerHeight && innerWidth < 700;
+  const fit = () => {
+    const W = box.clientWidth || 360, Hh = box.clientHeight || 600, rot = turn == null ? upright() : turn;
+    const k = zoom ? 1 : rot ? Math.min(Hh / 1100, W / h) : W / 1100;
+    f.style.transform = rot ? 'translateX(' + (h * k) + 'px) rotate(90deg) scale(' + k + ')' : 'scale(' + k + ')';
+    inner.style.width = Math.ceil((rot ? h : 1100) * k) + 'px'; inner.style.height = Math.ceil((rot ? 1100 : h) * k) + 'px'; inner.style.margin = zoom ? '0' : '0 auto';
+    o.querySelector('[data-hrzoom]').textContent = zoom ? 'Fit' : 'Zoom';
+  };
   f.onload = () => { try { h = Math.max(600, f.contentDocument.documentElement.scrollHeight); f.style.height = h + 'px'; } catch (_) {} fit(); };
   f.srcdoc = H().formHtml(t);
   const onR = () => { if (!o.isConnected) return removeEventListener('resize', onR); fit(); }; addEventListener('resize', onR);
-  o.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); if (b.hasAttribute('data-hrclose')) { o.remove(); removeEventListener('resize', onR); } else if (b.hasAttribute('data-hrzoom')) { zoom = !zoom; fit(); } });
+  o.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); if (b.hasAttribute('data-hrclose')) { o.remove(); removeEventListener('resize', onR); } else if (b.hasAttribute('data-hrzoom')) { zoom = !zoom; fit(); } else if (b.hasAttribute('data-hrturn')) { turn = !(turn == null ? upright() : turn); fit(); } });
   fit();
 }
 async function approveHr(key) {
