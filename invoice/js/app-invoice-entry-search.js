@@ -2032,7 +2032,7 @@ function ibaFilterAttention(status, siteRaw) {
     var st = String(status || '').trim().toLowerCase();
     var siteId = String(siteRaw || '').trim().split(/[\s\-]+/)[0].toLowerCase();
     if (st === 'in process' || st === 'coo approval') return names.filter(function (item) { return /coo|chief operating/i.test(item.position); }); // p698
-    if (st === 'ceo approval') return names.filter(function (item) { return /(^|[^a-z])ceo([^a-z]|$)/i.test(item.position); });
+    if (st === 'ceo approval') { var su = (window.ibaCeoTest && window.ibaCeoTest.on()) ? String((typeof SUPER_ADMIN_NAME !== 'undefined' && SUPER_ADMIN_NAME) || 'irwin').toLowerCase() : ''; return names.filter(function (item) { return /(^|[^a-z])ceo([^a-z]|$)|managing director/i.test(item.position) || (su && String(item.value || item.name || '').toLowerCase() === su); }); } // p827: Test mode adds the Super Admin
     if (st === 'report') return names.filter(function (item) { return /account/i.test(item.position); });
     if (st === 'ipc application') return names.filter(function (item) { return ibaIsQs(item.position); });
     if (st === 'for ipc') return names.filter(function (item) { return ibaIsQs(item.position) && ibaSiteHit(item.site, siteId); });
@@ -2077,7 +2077,7 @@ async function ibaPrepareAttention() {
     } else {
         names = ibaFilterAttention(status, siteRaw);
         if (st === 'in process' || st === 'coo approval' || st === 'ceo approval' || st === 'report') {
-            var keyword = (st === 'in process' || st === 'coo approval') ? 'coo' : (st === 'ceo approval' ? 'hamad' : 'gio');
+            var keyword = (st === 'in process' || st === 'coo approval') ? 'coo' : (st === 'ceo approval' ? ((window.ibaCeoTest && window.ibaCeoTest.on()) ? String((typeof SUPER_ADMIN_NAME !== 'undefined' && SUPER_ADMIN_NAME) || 'irwin').toLowerCase() : 'hamad') : 'gio');
             if (typeof findPersonByKeyword === 'function') {
                 try { auto = findPersonByKeyword(keyword, true) || ''; } catch (err) { auto = ''; }
             }

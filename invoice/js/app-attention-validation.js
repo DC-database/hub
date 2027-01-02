@@ -86,7 +86,7 @@ async function autoSetAttentionForStatus(status, siteCode, choicesInstance, grou
     const st = (status || '').toLowerCase().trim();
 
     if (st === 'ceo approval') {
-        targetName = findPersonByKeyword('hamad', true);
+        targetName = findPersonByKeyword(((window.ibaCeoTest && window.ibaCeoTest.on()) ? String((typeof SUPER_ADMIN_NAME !== 'undefined' && SUPER_ADMIN_NAME) || 'irwin').toLowerCase() : 'hamad'), true); // p827: Test mode = the Super Admin
     } else if (st === 'in process' || st === 'coo approval') { // p698: COO Approval = the COO too
         // 11.2.4: In Process should route to COO (not the old E.Ali fallback).
         targetName = findPersonByKeyword('coo', true);
