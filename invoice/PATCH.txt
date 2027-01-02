@@ -1,3 +1,8 @@
+18.0.0 patch 819 - 02-Jan-2027
+1. HR transfers (martin): the printed form has the HR Manager box again, next to the COO (COO | HR Manager | Managing Director), with his ESN once he approved.
+IRIS note: HR manpower transfers
+Files: index.html, js/iba-hr.js, js/iba-iris-brain.js
+
 18.0.0 patch 818 - 02-Jan-2027
 1. HR transfers (martin): HR works stays separate from Active Task. The HR count is no longer added to the Active Task menu badge (patch 815 undone); HR requests waiting for you show only on the top bar bell and the Manpower (HR) / HR requests menu.
 IRIS note: HR manpower transfers

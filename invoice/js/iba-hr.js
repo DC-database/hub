@@ -47,7 +47,8 @@ const STEPS = [
   { k: 'coo', st: 'For COO', label: 'COO', rx: /\b(coo|chief operating officer|chief operations officer)\b/i },
   { k: 'md', st: 'For MD', label: 'Managing Director', rx: /managing director|\bceo\b|chief executive/i },
   // p800 (martin 2-Jan-2027): COO approves in the app -> MD signs on paper (HR ticks it) unless the COO waived it -> the HR Manager
-  // (Finance Manager) approves the DEPLOYMENT in the app -> only then HR presses Ready for deployment. He is not on the paper form.
+  // (Finance Manager) approves the DEPLOYMENT in the app -> only then HR presses Ready for deployment.
+  // p819 (martin): the printed form shows his box again, next to the COO (COO | HR Manager | Managing Director), with his ESN once he approved.
   // (p767 had COO -> HR Manager -> MD.)
   // p766 (martin 28-Dec-2026): the HR Manager who signs transfers is the Finance Manager (Mr. Mostafa), so that position counts too
   { k: 'hrm', st: 'For HR Manager', label: 'HR Manager', rx: /\b(hr|human resources?)\b.*\bmanager\b|\bhr manager\b|\bfinance\b.*\bmanager\b/i, pick: HRM_PICK }
@@ -1022,7 +1023,7 @@ table{width:100%;border-collapse:collapse;font-size:8.4pt}th{background:#0b3a5b;
 td{border:1px solid #9aa5b1;padding:4px 5px;height:19px;vertical-align:middle}td.c{text-align:center}td.task{font-size:8.4pt}
 .tot{display:flex;justify-content:flex-end;margin-top:10px}.tot table{width:auto}.tot td{font-size:8.6pt;padding:4px 10px}
 .rq{margin:14px 0 4px;font-size:9.5pt}.rq small{display:block;margin:2px 0 0 88px;color:#475569}
-.sgs{display:grid;grid-template-columns:repeat(2,1fr);gap:36px;margin-top:18px}.sg{text-align:center}.sp{height:46px;display:flex;align-items:flex-end;justify-content:center}
+.sgs{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;margin-top:18px}.sg{text-align:center}.sp{height:46px;display:flex;align-items:flex-end;justify-content:center}
 .ln{border-top:1px solid #334155;padding-top:4px;font-size:9pt}.ln small{display:block;font-size:7.5pt;color:#64748b}
 .stamp{display:inline-block;border:1.5px solid #0a7a8a;color:#0a7a8a;border-radius:4px;padding:2px 8px;font-size:7.5pt;font-weight:700;line-height:1.3}
 .ppr{font-size:7.5pt;color:#64748b}
@@ -1034,7 +1035,7 @@ td{border:1px solid #9aa5b1;padding:4px 5px;height:19px;vertical-align:middle}td
 <table><thead><tr><th style="width:4%">SN</th><th style="width:9%">Employee Code</th><th style="width:20%">Employee Name</th><th style="width:13%">Designation</th><th>Assigned Task</th><th style="width:9%">Transfer Start Date</th><th style="width:9%">Completion Date</th><th style="width:6%">Duration</th></tr></thead><tbody>${body}</tbody></table>
 <div class="tot"><table>${MANPOWER_FIELDS.map(({ key, label }) => `<tr><td>Total Present ${key === "presentManpower" && x.presentCN == null && x.presentIndirect == null ? "Direct" : label} Manpower at site:</td><td><b>${esc(manpowerCount(x[key]))}</b></td></tr>`).join("")}<tr><td>${x.extension ? "Total:" : "Total (including " + n + " incoming):"}</td><td><b>${esc(manpowerTotal(x, x.extension ? 0 : n))}</b></td></tr></table></div>
 <div class="rq">Requested By: <b>${esc(printName(x.requestedBy))}</b>${x.requestedTitle ? '<small>' + esc(x.requestedTitle) + '</small>' : ''}</div>
-<div class="sgs">${STEPS.filter((s) => s.k !== 'hrm').map((s) => signBox(x, s)).join('')}</div>
+<div class="sgs">${['coo', 'hrm', 'md'].map((k) => STEPS.find((s) => s.k === k)).map((s) => signBox(x, s)).join('')}</div>
 <div class="cm"><b>Comments (if any)</b>${esc(x.comments || '')}${x.decision && x.decision.note ? '<br>Rejected note: ' + esc(x.decision.note) : ''}</div>
 </body></html>`;
 }
