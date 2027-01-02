@@ -1305,7 +1305,7 @@ function vHrDetail() {
     <div class="hstp">${STP.map((s) => `<span>${esc(stepLabel(s))}</span>`).join('')}</div>` : '';
   const signed = STP.filter((s) => signs[s.k]).map((s) => {
     const approval = signs[s.k];
-    return `<li><b>${esc(s.label)}</b><span>${approval.how === 'screen' ? 'Approved' : 'Signed on paper, confirmed by ' + esc(String(approval.tickedBy || '').trim() || 'HR')} · ${esc(day(approval.at))}</span>${approval.esn ? '<code>' + esc(approval.esn) + '</code>' : ''}</li>`;
+    return `<li><b>${esc(s.label)}</b><span>${approval.how === 'screen' ? 'Approved' : esc(X && X.paperBy ? X.paperBy(approval, s) : 'Signed on paper')} · ${esc(day(approval.at))}</span>${approval.esn ? '<code>' + esc(approval.esn) + '</code>' : ''}</li>`;
   });
   const tasks = [...new Set(emps.map((e) => e.task || x.task).filter(Boolean))];
   const today = ymdNow();

@@ -158,11 +158,14 @@ function hrStepLabel(x) {
   return legacyDeployed(x) ? 'HR · Deployed ✓' : 'HR Manager';
 }
 // p801 (martin 2-Jan-2027): a paper signature (the MD) shows who in HR confirmed it, e.g. "signed on paper, confirmed by Mufahim Asraf"
-function paperBy(g) { return g && g.how === 'paper' ? 'signed on paper, confirmed by ' + (String(g.tickedBy || '').trim() || 'HR') : ''; }
+// p803 (martin): just "MD signed · confirmed by Mufahim Asraf" on the MD line (screens and printed form)
+function paperWho(g) { return String((g && g.tickedBy) || '').trim() || 'HR'; }
+function paperBy(g, s) { return g && g.how === 'paper' ? (s && s.k === 'md' ? 'MD' : (s ? s.label : 'Signed')) + ' signed · confirmed by ' + paperWho(g) : ''; }
 function stepLabel(x, s) {
   if (s.k === 'hrm') return hrStepLabel(x);
   const g = (x.signs || {})[s.k];
-  return s.label + (g ? ' ✓' + (g.how === 'paper' ? ' · ' + paperBy(g) : '') : s.k === 'md' && x.mdWaiver ? ' · Waived' : '');
+  if (g && g.how === 'paper') return paperBy(g, s);
+  return s.label + (g ? ' ✓' : s.k === 'md' && x.mdWaiver ? ' · Waived' : '');
 }
 function scheduledDeployment(x) { return x?.status === 'Active' && !awaitingRelease(x) && !x.cancelled && !x.deleted && !x.removed; }
 function employeeScheduleVisible(x) {
@@ -949,7 +952,7 @@ function signBox(x, s) {
   const who = printSigner((x.signers || {})[s.k]);
   let inner = '';
   if (g && g.how === 'screen') inner = `<span class="stamp">Approved ${esc(day(g.at))}<br>${esc(g.esn || '')}</span>`;
-  else if (g && g.how === 'paper') inner = `<span class="ppr">Signed on paper · ${esc(day(g.at))}</span>`; // p802 (martin): no "Confirmed by" on the printed form (screens only)
+  else if (g && g.how === 'paper') inner = `<span class="ppr">${esc(paperBy(g, s))}</span>`; // p803 (martin): MD line = "MD signed · confirmed by <HR officer>", nothing more
   else if (s.k === 'md' && x.mdWaiver) inner = `<span class="ppr">Signature not required · COO${printSigner(x.mdWaiver.by) ? ' ' + esc(printSigner(x.mdWaiver.by)) : ''}</span>`;
   return `<div class="sg"><div class="sp">${inner}</div><div class="ln">${esc(s.label)}${who ? '<small>' + esc(who) + '</small>' : ''}</div></div>`;
 }
@@ -2236,7 +2239,7 @@ function paintList() {
       if (!signature) continue;
       const detail = signature.how === 'screen'
         ? ['Approved ' + day(signature.at), signature.esn].filter(Boolean).join(' · ')
-        : 'Signed on paper · Confirmed by ' + (signature.tickedBy || 'HR') + ' · ' + day(signature.at);
+        : paperBy(signature, step) + ' · ' + day(signature.at);
       approvals.push(`<span><b>${esc(step.label)}</b> · ${esc(detail)}</span>`);
     }
     if (request?.mdWaiver) {
