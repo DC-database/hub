@@ -1,3 +1,8 @@
+18.0.0 patch 809 - 02-Jan-2027
+1. Assistant typed commands (martin): "advance" / "advance payment" opens Advance payment; "decimal" / "decimals" / "po decimal check" / "fix decimals" opens PO decimal check (only for people who can use that skill).
+IRIS note: Invoice System skills
+Files: index.html, js/iba-assistant.js, js/iba-iris-brain.js
+
 18.0.0 patch 808 - 02-Jan-2027
 1. New assistant skill "PO decimal check" (All skills > LPO and PO file; Procurement + Super Admin, martin): a side helper for Procurement, separate from Advance payment. Drop a PO Excel file. The PO total is the base point and loses its small decimals (185,000.02 -> 185,000; above .5 up, .5 and below dropped). Every line becomes a whole number and the lines add up exactly to that total (each line rounded down, the biggest decimals get +1). Quantity stays, Unit Price = line total / qty (4 decimals); a line 4 decimals cannot make .00 is marked "not exact". Lists every changed line + old/new PO total, then Download "<name> - decimals fixed.xlsx". Browser only, original never changed.
 IRIS note: Invoice System skills

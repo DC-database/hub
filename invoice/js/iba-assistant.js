@@ -3431,6 +3431,9 @@
                 showView('chat'); addUser(text); addNote('Opening COO approved · print page 1. Nothing prints until you press Print.'); window.ibaCooPrint.open(); return;
             }
             if (SKILL_TPL.po_pull && /^(?:(?:open|show)\s+(?:the\s+)?)?(?:po\s*)?(?:pull[\s-]?out|pul+\s*out|pulout)(?:\s+list)?$|^po\s*pul+(?:[\s-]?out)?(?:\s+list)?$/i.test(t0)) { await runTemplateNow('po_pull', {}, text); return; }
+            // 18.0.0 patch 809 (martin): typed commands for the two Excel helpers
+            if (SKILL_TPL.advance_pay && tplAllowed('advance_pay') && /^(?:(?:open|show)\s+(?:the\s+)?)?(?:advance|adv)(?:\s*(?:payment|pay|pymt|lines?))?$/i.test(t0)) { await runTemplateNow('advance_pay', {}, text); return; }
+            if (SKILL_TPL.po_decimals && tplAllowed('po_decimals') && /^(?:(?:open|show|fix)\s+(?:the\s+)?)?(?:po\s*)?(?:decimals?|decimal\s*check|dec(?:imal)?\s*fix)(?:\s+(?:check|fix|checker))?$/i.test(t0)) { await runTemplateNow('po_decimals', {}, text); return; }
         }
         if (window.ibaReportsBot && window.ibaReportsBot.wants(text)) { addUser(text); addNote('Opening the Reports bot (Epicor CSV files).'); window.ibaReportsBot.open(text); return; } // 18.0.0 p628
         // 15.0.0 patch 4: a transfer number (TRF-0361, STK-, USE-, RET-) is
