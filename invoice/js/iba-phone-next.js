@@ -1008,10 +1008,12 @@ async function returnHr(key) {
   } catch (error) { toast(error.message || 'Could not return the request.'); }
 }
 // p814 (martin): the MD sees the printed HR form (COO's ESN already in its box) before he approves
+const hrRec = (key) => st.hr.find((x) => String(x.key) === String(key)) || st.hrAll.find((x) => String(x.key) === String(key));
 function hrForm(key) {
-  const t = st.hr.find((x) => String(x.key) === String(key)); if (!t || !H() || !H().formHtml) return toast('The form is not ready yet.');
+  const t = hrRec(key); if (!t || !H() || !H().formHtml) return toast('The form is not ready yet.');
+  const mine = st.hr.some((x) => x === t); // p828: from the schedule the form is view only (Approve / Reject only while it waits for me)
   sheet(`<h4>${esc(t.reqNo || 'Transfer')} · form</h4><div class="hrwrap" style="overflow:hidden;border-radius:10px;background:#fff;margin:8px 0"><iframe class="hrform" sandbox="allow-same-origin" title="Manpower form" style="width:1100px;height:800px;border:0;transform-origin:0 0;display:block"></iframe></div>
-    <div class="btns b2"><button type="button" class="btn rej" data-hrej="${esc(t.key)}">Reject</button><button type="button" class="btn ok" data-hok="${esc(t.key)}">Approve</button></div><button type="button" class="btn" style="width:100%;margin-top:8px" data-hr-full="${esc(t.key)}">Full screen</button><button type="button" class="btn" style="width:100%;margin-top:8px" data-x>Close</button>`);
+    ${mine ? `<div class="btns b2"><button type="button" class="btn rej" data-hrej="${esc(t.key)}">Reject</button><button type="button" class="btn ok" data-hok="${esc(t.key)}">Approve</button></div>` : ''}<button type="button" class="btn" style="width:100%;margin-top:8px" data-hr-full="${esc(t.key)}">Full screen</button><button type="button" class="btn" style="width:100%;margin-top:8px" data-x>Close</button>`);
   const f = root.querySelector('[data-sheet] iframe.hrform'); if (!f) return;
   // the A4 landscape form is drawn 1100 px wide and shrunk to the phone width, so the COO / MD boxes show without side scrolling
   f.onload = () => { try { const w = f.parentNode.clientWidth || 340, h = Math.max(500, f.contentDocument.documentElement.scrollHeight), k = w / 1100; f.style.height = h + 'px'; f.style.transform = 'scale(' + k + ')'; f.parentNode.style.height = Math.ceil(h * k) + 'px'; } catch (_) {} };
@@ -1019,7 +1021,7 @@ function hrForm(key) {
 }
 // p816 (martin): the form in full screen. Fit = whole width of the phone; Zoom = real size, move around with the finger. Turn the phone for a bigger view.
 function hrFull(key) {
-  const t = st.hr.find((x) => String(x.key) === String(key)); if (!t || !H() || !H().formHtml) return;
+  const t = hrRec(key); if (!t || !H() || !H().formHtml) return;
   let o = root.querySelector('[data-hrfull]'); if (o) o.remove();
   o = document.createElement('div'); o.setAttribute('data-hrfull', ''); o.style.cssText = 'position:fixed;inset:0;z-index:50;background:#0F2230;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)';
   o.innerHTML = `<div style="display:flex;align-items:center;gap:8px;padding:8px 10px"><b style="flex:1;font-size:15px;color:#fff">${esc(t.reqNo || 'Form')}</b><button type="button" class="btn" data-hrzoom style="padding:0 14px;min-height:38px;line-height:38px">Zoom</button><button type="button" class="btn ok" data-hrclose style="padding:0 14px;min-height:38px;line-height:38px">Close</button></div>
@@ -1067,12 +1069,16 @@ function apTabs() {
   if (sideOk('hr')) tabs.push(['hr', 'Manpower', nh, '']);
   return tabs;
 }
+// p828 (martin): Approve follows the top switch. Invoice = Urgent | Normal | Direct, Material = Material, Manpower = Manpower only.
+function apSideTabs() { return apTabs().filter((x) => AP_SIDE[x[0]] === st.side); }
+function apSideCount() { return apSideTabs().reduce((a, x) => a + (Number(x[2]) || 0), 0); }
+const AP_NONE = { inv: 'No invoice approvals for you on the phone.', mat: 'No material approvals for you on the phone.', hr: 'No manpower transfers for you to sign.' };
 function apSeg(tabs) {
   return `<div class="seg ap${tabs.length > 4 ? ' five' : ''}">${tabs.map(([k, l, n, c]) => `<button type="button"${c ? ' class="' + c + '"' : ''} data-urg="${k}" aria-pressed="${st.urg === k}">${l}<em${k === 'urgent' ? '' : ' class="t"'}>${n || ''}</em></button>`).join('')}</div>`;
 }
 function vApproveAll() {
-  const tabs = apTabs();
-  if (!tabs.length) return '<div class="empty">No approvals for you on the phone.</div>';
+  const tabs = apSideTabs();
+  if (!tabs.length) return `<div class="empty">${AP_NONE[st.side] || 'No approvals for you on the phone.'}</div>`;
   if (!tabs.some((x) => x[0] === st.urg) || (!st.apPick && !(tabs.find((x) => x[0] === st.urg) || [])[2])) { const f = tabs.find((x) => x[2]) || tabs[0]; st.urg = f[0]; }
   const seg = apSeg(tabs);
   if (st.urg === 'mat') { const h = vApproveMat(); const i = h.indexOf('</div>') + 6; return h.slice(0, i) + seg + h.slice(i); }
@@ -1082,7 +1088,7 @@ function vApproveAll() {
 function vApprove(seg) {
   if (!canInv()) return '<div class="empty">No invoice approvals for you on the phone.</div>';
   const nu = st.inv.filter(isUrg).length, nn = st.inv.length - nu, nd = st.dir.length, nh = st.hr.length;
-  seg = seg || apSeg(apTabs());
+  seg = seg || apSeg(apSideTabs());
   const dirOn = st.urg === 'direct';
   const sh = dirOn ? st.dir : shownInv();
   const head = `<div class="sec" style="margin-top:4px"><h3>${dirOn ? 'Direct approvals sent to you' : (st.inv.some((t) => t.kind === 'ceo') ? 'Sent to you for approval' : 'Sent to you For Approval')}</h3>${st.invLoading ? '<span class="muted">Loading…</span>' : ''}</div>`;
@@ -1387,7 +1393,7 @@ function vSchedHr() {
   if (tIn) setTimeout(() => { const g = root && root.querySelector('.hgs'); if (g && !g.dataset.sc) { g.dataset.sc = '1'; g.scrollLeft = Math.max(0, dayIx(today) * HR_DW - 90); } }, 0);
   return head + seg + `<div class="hgw"><div class="hgn"><div class="hgh">${esc(mName)}</div>${list.map((r) => `<div class="hgr"><b>${esc(r.name)}</b><small>${esc(r.code)}</small></div>`).join('')}</div>
     <div class="hgs"><div class="hgd" style="width:${n * HR_DW}px">${days}</div>${list.map((r) => `<div class="hgl" style="width:${n * HR_DW}px">${tl}${r.bars.map(bar).join('')}</div>`).join('')}</div></div>
-    <p class="hhint">Swipe sideways for the whole month. Red line = today. Dashed = first dates before a change. Tap a bar for details.</p>
+    <p class="hhint">Swipe sideways for the whole month. Red line = today. Dashed = first dates before a change. Tap a bar for details and the signed form.</p>
     <div class="hleg"><span><i class="t"></i>Active</span><span><i class="o"></i>Ending soon</span><span><i class="n"></i>Next</span><span><i class="w"></i>Waiting signatures</span><span><i class="g"></i>Completed</span><span><i class="r"></i>Ended early</span></div>`;
 }
 function vSearchHr() {
@@ -1430,6 +1436,7 @@ function vHrDetail() {
     <div class="meta"><div><small>Start</small><b>${esc(day(x.startDay))}</b></div><div><small>Completion</small><b>${esc(day(x.endDay))}</b></div><div><small>Duration</small><b>${esc(window.ibaHr && window.ibaHr.durDays ? window.ibaHr.durDays(x) : (x.days != null ? x.days + ' days' : '—'))}</b></div></div>
     ${x.status === 'Rejected' && x.decision ? `<div class="note r">Rejected by ${esc(x.decision.by || '')}${x.decision.note ? ': ' + esc(x.decision.note) : ''}</div>` : ''}
     ${x.comments ? `<div class="note">${esc(x.comments)}</div>` : ''}
+    <button type="button" class="btn" style="width:100%;margin:8px 0" data-hr-form="${esc(x.key)}">View form${Object.values(signs).some((g) => g && g.esn) ? ' · with ESNs' : ''}</button>
     ${mine ? `<div class="btns b2"><button type="button" class="btn rej" data-hrej="${esc(x.key)}">Reject</button><button type="button" class="btn ok" data-hok="${esc(x.key)}">Approve</button></div>` : ''}
     ${!mine && X && X.canRemindSigner && X.canRemindSigner(x) ? `<p class="muted">Waiting for ${esc(X.signerOf(x).name)} (${esc(X.signerOf(x).st.label)}). The reminder sends a link to the approval page; they approve in the app.</p><div class="btns b2"><button type="button" class="btn wa" data-hr-rem-wa="${esc(x.key)}">Remind on WhatsApp</button><button type="button" class="btn" data-hr-rem-mail="${esc(x.key)}">Remind by email</button></div>` : ''}</article>
     <article class="ac">${tasks.length === 1 ? `<b class="htask">${esc(tasks[0])}</b>` : ''}${hrWageGroups(emps, person)}</article>
@@ -1473,11 +1480,11 @@ function paint() {
     if (b.dataset.side === 'hr') { b.setAttribute('aria-pressed', String(st.side === 'hr')); const bg = b.querySelector('.side-count'); if (bg) { bg.textContent = st.hr.length || ''; bg.hidden = !st.hr.length; } return; }
     const mat = b.dataset.side === 'mat', badge = b.querySelector('.side-count');
     b.setAttribute('aria-pressed', String(b.dataset.side === st.side));
-    badge.hidden = st.view !== 'approve' || (mat ? canMat() && (!st.stkReady || !!st.stkErr) : !st.invReady || !!st.invErr);
+    badge.hidden = (mat ? !canMat() || !st.stkReady || !!st.stkErr || !st.stk.length : !st.invReady || !!st.invErr || !invoiceApprovalCount()); // p828: counts show on every page (Approve now lists one side)
     badge.textContent = mat ? (canMat() ? st.stk.length : 0) : invoiceApprovalCount();
     b.setAttribute('aria-label', (mat ? 'Material' : 'Invoice') + (badge.hidden ? '' : ', ' + badge.textContent + ' pending'));
   });
-  if (st.view === 'approve' && !st.apPick) { root.querySelector('.side').dataset.active = 'none'; root.querySelectorAll('[data-side]').forEach((b) => b.setAttribute('aria-pressed', 'false')); } // p566: nothing lit until a tab is picked
+  /* p828 (martin): Approve keeps the picked side lit (was p566: nothing lit until a tab is picked) */
   const m = st.side === 'mat', canAp = m ? canMat() : canInv();
 
   const apN = m ? st.stk.length : apCount(), tkN = m ? matJobs().length : invTaskCount();
@@ -1490,13 +1497,13 @@ function paint() {
   const hrS = st.side === 'hr';
   nav.querySelector('[data-v=search]').lastChild.textContent = hrS ? 'Search' : 'Folders';
   nav.querySelector('[data-v=tasks]').childNodes.forEach((n) => { if (n.nodeType === 3) n.textContent = hrS ? 'Schedule' : 'Tasks'; });
-  { const ab = nav.querySelector('[data-v=approve]'); ab.hidden = !apTabs().length; nav.style.gridTemplateColumns = 'repeat(' + (ab.hidden ? 3 : 4) + ',minmax(0,1fr))'; nav.querySelector('[data-bd=approve]').textContent = apCount() + (canMat() ? st.stk.length : 0) || ''; } // p566: one Approve for all sides
+  { const ab = nav.querySelector('[data-v=approve]'); ab.hidden = !apTabs().length; nav.style.gridTemplateColumns = 'repeat(' + (ab.hidden ? 3 : 4) + ',minmax(0,1fr))'; nav.querySelector('[data-bd=approve]').textContent = apSideCount() || ''; } // p828: Approve shows the picked side only
   if (hrS) nav.querySelector('[data-bd=tasks]').textContent = '';
   /* p701: Reports tab (js/iba-phone-reports.js) - Super Admin or Page access "Reports tab (phone)" + a report tick */
-  { const rb = nav.querySelector('[data-v=reports]'); rb.hidden = !repOk(); nav.style.gridTemplateColumns = 'repeat(' + nav.querySelectorAll('[data-v]:not([hidden])').length + ',minmax(0,1fr))'; if (st.view === 'reports' && rb.hidden) st.view = 'home'; }
+  { const rb = nav.querySelector('[data-v=reports]'); rb.hidden = !repOk() || hrS; /* p828 (martin): no Reports on the Manpower side */ nav.style.gridTemplateColumns = 'repeat(' + nav.querySelectorAll('[data-v]:not([hidden])').length + ',minmax(0,1fr))'; if (st.view === 'reports' && rb.hidden) st.view = 'home'; }
   if (st.view === 'reports') { root.querySelector('.side').hidden = true; }
   const V = hrS ? { home: vHomeHr, approve: vApproveAll, search: vSearchHr, tasks: vSchedHr, hrd: vHrDetail } : m ? { home: vHomeMat, approve: vApproveAll, search: vSearchMat, tasks: vTasksMat } : { home: vHome, approve: vApproveAll, search: vSearch, tasks: vTasks };
-  if (repOk()) V.reports = vReports;
+  if (repOk() && !hrS) V.reports = vReports;
   if (!V[st.view] && (hrS || !['next', 'detail'].includes(st.view))) st.view = 'home';
   const body = root.querySelector('[data-body]');
   const previousOrb = body.dataset.v ? activeOrb() : null;
@@ -1738,7 +1745,7 @@ function onClick(e) {
   if (d.noteOk !== undefined) { const n = root.querySelector('[data-note]'); const v = String((n && n.value) || '').trim(); if (!v) { root.querySelector('[data-err]').textContent = 'Please write a note.'; if (n) n.focus(); return; } return shut(v); }
   if (d.menu !== undefined) return menu();
   if (d.side && !sideOk(d.side)) return;
-  if (d.side && st.view === 'approve') { st.side = d.side; st.apPick = true; st.sel.clear(); const tb = apTabs(); const k = d.side === 'mat' ? 'mat' : d.side === 'hr' ? 'hr' : ((tb.find((x) => AP_SIDE[x[0]] === 'inv' && x[2]) || ['urgent'])[0]); if (tb.some((x) => x[0] === k)) st.urg = k; paint(); return; }
+  if (d.side && st.view === 'approve') { st.side = d.side; st.apPick = true; st.sel.clear(); st.note = null; const tb = apSideTabs(); const k = d.side === 'mat' ? 'mat' : d.side === 'hr' ? 'hr' : ((tb.find((x) => AP_SIDE[x[0]] === 'inv' && x[2]) || ['urgent'])[0]); if (tb.some((x) => x[0] === k)) st.urg = k; paint(); return; }
   if (d.side) { if (st.side !== d.side) { st.side = d.side; st.sel.clear(); if (!['approve', 'tasks', 'search', 'home'].includes(st.view)) st.view = 'home'; /* p531 (martin): stay on the same page when switching Invoice / Material */ } paint(); return; }
   if (d.hrOpen) { st.hrFrom = st.view; st.hrKey = d.hrOpen; return go('hrd'); }
   if (d.hrBack !== undefined) return go(st.hrFrom && st.hrFrom !== 'hrd' ? st.hrFrom : 'home');

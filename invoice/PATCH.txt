@@ -1,3 +1,10 @@
+18.0.0 patch 828 - 02-Jan-2027
+1. Phone: the bottom bar follows the Invoice / Material / Manpower switch. Approve shows only the picked side (Manpower = HR transfers to sign, Invoice = Urgent / Normal / Direct, Material = Material) and the switch stays lit, so Search / Schedule stay on Manpower after Approve. The Approve number = that side; each side button shows its own number on every page.
+2. Phone Manpower: no Reports tab.
+3. Phone Manpower: every request (tap a bar in Schedule, a search hit or a Home row) has "View form" = the printed form with each approver's ESN in the COO, HR Manager and Managing Director boxes (Full screen too). View only; Approve / Reject show only while it waits for you.
+IRIS note: Phone - Page access and HR
+Files: index.html, js/iba-phone-next.js, js/iba-iris-brain.js
+
 18.0.0 patch 827 - 02-Jan-2027
 1. Test mode On: Invoice Entry status CEO Approval fills Attention with the Super Admin (was still Hamad) and lists him in the CEO Approval picker.
 IRIS note: CEO Approval
