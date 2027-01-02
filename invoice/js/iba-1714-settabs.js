@@ -66,7 +66,7 @@
         // p825 (martin): CEO approver test switch. Me (test) = the Super Admin counts as COO and CEO (see iba-approvals.js ibaCeoTest)
         { id: 'ceotest', g: 'super', label: 'Test mode', sub: 'On = you approve as COO and CEO (for testing)', ic: 'user',
             cards: [], available: () => !!(window.ibaCeoTest && document.body.classList.contains('iba-is-super-admin')),
-            state: () => window.ibaCeoTest.on() ? ['On', 'r'] : ['Off', 'g'],
+            state: () => window.ibaCeoTest.on() ? ['On', 'sw on'] : ['Off', 'sw'], // p843 (martin): drawn as a switch
             action: async () => {
                 const T = window.ibaCeoTest, to = !T.on();
                 if (!confirm(to ? 'Turn Test mode ON?\n\nYou approve as the COO and the CEO.' : 'Turn Test mode OFF?\n\nThe real COO and MD approve again.')) return;
@@ -125,7 +125,7 @@ h1{font:700 28px/1.15 system-ui,sans-serif;margin:0;color:#fff}
 .t small{font:400 12.5px/1.35 system-ui,sans-serif;color:#9fb0bf}
 .st{margin-top:auto;padding-top:6px}
 .chip{display:inline-block;font:600 11.5px/1 system-ui,sans-serif;padding:5px 10px;border-radius:20px;background:rgba(255,255,255,.08);color:#cfd8e1}
-.chip.g{background:rgba(70,180,120,.18);color:#8fe0b0}.chip.r{background:rgba(229,72,77,.2);color:#ff9a9d}
+.chip.g{background:rgba(70,180,120,.18);color:#8fe0b0}.tgl{display:inline-block;vertical-align:middle;width:42px;height:24px;border-radius:12px;background:rgba(255,255,255,.18);position:relative;transition:background .2s}.tgl i{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.4)}.tgl.on{background:#2FB67C}.tgl.on i{left:21px}.tgl-t{margin-left:8px;vertical-align:middle;font:600 12px system-ui,sans-serif;color:#cfd8e1}.chip.r{background:rgba(229,72,77,.2);color:#ff9a9d}
 .none{color:#cfd8e1;font:400 14px/1.4 system-ui,sans-serif;margin:16px 4px;background:rgba(12,14,17,.86);border-radius:10px;padding:10px 14px;width:fit-content}
 @media (max-width:1100px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:760px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.srch{margin-left:0}}`;
@@ -309,7 +309,7 @@ ${S} .settings-message-line:empty, ${S} .error-message:empty{display:none !impor
             its.forEach((it) => {
                 const st = stateOf(it);
                 html += '<button type="button" class="t" data-st-item="' + esc(it.id) + '"><span class="ic">' + svg(it.ic) + '</span><b>' + esc(it.label) + '</b>' +
-                    (it.sub ? '<small>' + esc(it.sub) + '</small>' : '') + '<span class="st">' + (st ? '<span class="chip ' + (st[1] || '') + '">' + esc(st[0]) + '</span>' : '') + '</span></button>';
+                    (it.sub ? '<small>' + esc(it.sub) + '</small>' : '') + '<span class="st">' + (st ? (/^sw\b/.test(st[1] || '') ? '<span class="tgl' + (/\bon\b/.test(st[1]) ? ' on' : '') + '" role="switch" aria-checked="' + /\bon\b/.test(st[1]) + '"><i></i></span><span class="tgl-t">' + esc(st[0]) + '</span>' : '<span class="chip ' + (st[1] || '') + '">' + esc(st[0]) + '</span>') : '') + '</span></button>';
             });
             html += '</div>';
         });

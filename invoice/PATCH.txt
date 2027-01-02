@@ -1,3 +1,8 @@
+18.0.0 patch 843 - 02-Jan-2027
+1. Settings > Test mode is drawn as an On/Off switch (green knob right = On) instead of a red On pill.
+IRIS note: CEO Approval
+Files: index.html, js/iba-1714-settabs.js, js/iba-iris-brain.js
+
 18.0.0 patch 842 - 02-Jan-2027
 1. Pit stop before CEO Approval (CEO Approval on phone switch On): COO approved invoices wait (status CEO Approval, attention Super Admin, ceoHold) instead of going straight to the MD. New window js/iba-ceo-pitstop.js (COO Approved Print tab "Pit stop", command "pit stop"): vendor notes + singles by site, move to another note / Single, Edit, tick, Send to CEO Approval (note names saved, attention = MD). Switch Off = unchanged.
 2. MD cannot decide an invoice still in the pit stop (iba-approvals canDecide).
