@@ -1,3 +1,7 @@
+18.0.0 patch 822 - 02-Jan-2027
+1. HR transfers (martin): the printed form shows only the title "HR Manager" under his box, without his name (like the COO and Managing Director boxes).
+Files: index.html, js/iba-hr.js
+
 18.0.0 patch 821 - 02-Jan-2027
 1. CEO approver test switch (Me (test)): the Super Admin also counts as the COO, so a COO Approval he approves himself moves on to CEO Approval like the real COO's. Approvals made from COO Approval status always count as the COO step. Switch on MD = real COO and MD only.
 IRIS note: CEO Approval

@@ -984,7 +984,7 @@ function printName(v) { const t = String(v || '').trim(); return PRINT_NAMES[t.t
 function printSigner(v) { const t = String(v || '').trim(); return PRINT_HIDE_SIGNER.has(t.toLowerCase()) ? '' : printName(t); }
 function signBox(x, s) {
   const g = (x.signs || {})[s.k];
-  const who = printSigner((x.signers || {})[s.k]);
+  const who = s.k === 'hrm' ? '' : printSigner((x.signers || {})[s.k]); // p821 (martin): title only under the HR Manager box, no name
   let inner = '';
   if (g && g.how === 'screen') inner = `<span class="stamp">Approved ${esc(day(g.at))}<br>${esc(g.esn || '')}</span>`;
   else if (g && g.how === 'paper') inner = `<span class="ppr">${esc(paperBy(g, s))}</span>`; // p803 (martin): MD line = "MD signed · confirmed by <HR officer>", nothing more
