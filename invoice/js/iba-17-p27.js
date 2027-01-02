@@ -138,12 +138,9 @@
     }
     window.ibaSummarySignatureReady = () => !!sig && isIrwin();
 
-    function build(options) {
-        // 17.0.5 patch 130: "Print summary notes" has filled #sn-c with many notes
-        if (window.__ibaSnBatch) return;
+    // the page itself from the generated Summary Note (p788: also used by the MD Approval PDFs, iba-md-approval.js)
+    function pageHtml(options) {
         const area = document.getElementById('summary-note-printable-area');
-        // only when the Summary Note is really on screen (not for other prints)
-        if (!area || area.classList.contains('hidden') || !area.getClientRects().length) return;
         const rows = Array.from(document.querySelectorAll('#sn-table-body tr')).map((tr) => {
             const td = tr.children;
             return {
@@ -160,14 +157,10 @@
         const prevDate = txt('sn-prev-summary-date').replace(/[()]/g, '').trim();
         const noteInput = document.getElementById('summary-note-custom-notes-input');
         const note = noteInput ? String(noteInput.value || '').trim() : txt('sn-print-notes-content');
-        const val = (id) => { const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
-        const prevNote = val('summary-note-previous-input');
-        const curNote = val('summary-note-current-input');
         const qr = qrHtml();
         const logo = area.querySelector('.sn-print-company img');
 
-        ensureRoot().innerHTML =
-            '<style>' + STYLE + '</style><div class="p"><div class="hd">' + (logo ? '<img class="logo" alt="IBA" src="' + esc(logo.getAttribute('src')) + '">' : '<span></span>') +
+        return '<style>' + STYLE + '</style><div class="p"><div class="hd">' + (logo ? '<img class="logo" alt="IBA" src="' + esc(logo.getAttribute('src')) + '">' : '<span></span>') +
                 '</div>' +
             '<div class="title"><h1>Payment <span>Summary</span></h1>' +
                 '<p>Date <b>' + esc(date) + '</b><br><b>' + rows.length + '</b> invoice' + (rows.length === 1 ? '' : 's') + ' · <b>' + sites + '</b> site' + (sites === 1 ? '' : 's') + '</p></div>' +
@@ -187,6 +180,17 @@
             // 18.0.0 patch 62/64: Per PO box (Previous | This note | Total) UNDER the signatures (extra info, martin), iba-1800-snpo.js
             (options?.perPoHtml ?? (window.ibaSnPo ? window.ibaSnPo.printHtml() : '')) +
             '</div>';
+    }
+    function build(options) {
+        // 17.0.5 patch 130: "Print summary notes" has filled #sn-c with many notes
+        if (window.__ibaSnBatch) return;
+        const area = document.getElementById('summary-note-printable-area');
+        // only when the Summary Note is really on screen (not for other prints)
+        if (!area || area.classList.contains('hidden') || !area.getClientRects().length) return;
+        const val = (id) => { const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+        const prevNote = val('summary-note-previous-input');
+        const curNote = val('summary-note-current-input');
+        ensureRoot().innerHTML = pageHtml(options);
         pageFooter([prevNote ? 'Previous note: ' + prevNote : '', curNote ? 'Current note: ' + curNote : ''].filter(Boolean).join('   ·   '));
         document.body.classList.add('iba-sn-print-c');
     }
@@ -199,4 +203,5 @@
         if (e.target && e.target.closest && e.target.closest('#summary-note-print-btn')) setTimeout(build, 0);
     }, true);
     window.ibaSummaryPrintBuild = build;
+    window.ibaSummaryPageHtml = pageHtml;
 })();

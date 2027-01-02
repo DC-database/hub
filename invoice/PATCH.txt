@@ -1,3 +1,11 @@
+18.0.0 patch 788 - 02-Jan-2027
+1. MD Approval (martin): the vendor summary PDF is now the same page as the combined Payment Summary the system already prints. New on it: each line opens its invoice PDF.
+2. The site summary uses the same page, with the site name in place of the vendor and the vendor on each line. Previous payments are only in the Per PO box below, marked "For reference only, not part of the payment".
+3. Each line keeps a Not OK box; a marked line is taken off the total and the amount in words (in a viewer that runs PDF scripts, such as Adobe). No Prepared By and no comment box.
+4. Fix: Rafi's "Start printing" always showed Previous payment 0.00, because the previous note was not read. It is read now (also its QR).
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-md-approval.js, js/iba-17-p27.js, js/app-data-cache.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 787 - 31-Dec-2026
 1. Speed (martin: "the system is slow, both Invoice Management and the AI Office"). Settings > Speed Auto now picks Light on most office PCs: 4 cores or less, 4 GB or less, or built-in (Intel / basic) graphics with 8 cores or less. Auto also turns Light on if the page is stuck more than 10% of a minute twice in the first 20 minutes. Anyone can still pick Full.
 2. While the AI Office is open, the pages under it rest: no background video / rain / weather, no clocks, list fitting, Save as new, dashboard task buttons or announcement checks. All back when the office closes.

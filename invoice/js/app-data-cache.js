@@ -1134,7 +1134,7 @@ async function loadSummaryNoteInvoicesFromIndex(prevNote, currentNote, options =
     const currentText = imNormalizeInvoiceNoteText(currentNote);
     const notes = [prevText, currentText].filter(Boolean);
     const result = { previous: [], current: [], vendorBackfilled: false, currentVendor: '' };
-    if (!currentText) return result;
+    if (!notes.length) return result; // p788: a Previous note alone is read too (Rafi's locked prints showed Previous payment 0.00)
 
     // 11.4.3: Summary Note is strict to the note fields.
     // Current table must come from Current Note exact matches only.
@@ -1145,7 +1145,7 @@ async function loadSummaryNoteInvoicesFromIndex(prevNote, currentNote, options =
         ? loadInvoicesByNoteIndex
         : ((typeof loadInvoicesByNoteSearch === 'function') ? loadInvoicesByNoteSearch : loadInvoicesByNoteIndex);
 
-    result.current = await summaryNoteLoader(currentText, options);
+    if (currentText) result.current = await summaryNoteLoader(currentText, options);
     if (prevText) {
         result.previous = await summaryNoteLoader(prevText, options);
     }

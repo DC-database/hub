@@ -1,7 +1,7 @@
 /* 18.0.0 patch 769 (martin): MD Approval, the pick list in Rafi's CEO list (tab "For MD · PDF").
    martin ticks the CEO Approval invoices that may proceed; unticked ones stay in the list. Proceed makes the PDFs:
-     - vendor with 2+ ticked invoices             = one summary page for the vendor
-     - the other ticked ones, 2+ at the same site = one summary page for the site
+     - vendor with 2+ ticked invoices             = the combine summary of the vendor (p788: same page as the print)
+     - the other ticked ones, 2+ at the same site = the same summary for the site
      - only one left at a site                    = the invoice PDF itself (a copy) with the Not OK + sign box on page 1
    and saves them in DC Files\MD Approval (the folder is picked once in this browser), then opens an email with the links.
    Send to: Me (test) = marked TEST, email to the person who presses it. MD (p781) = no TEST marks, he types the MD's address.
@@ -10,8 +10,8 @@
 (function () {
 'use strict';
 if (window.ibaMdApproval) return;
-const VERSION = 'p786', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
-const MM = 72 / 25.4, MAX_LINES = 20;
+const VERSION = 'p788', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
+const MM = 72 / 25.4;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
 const cents = (v) => Math.round((parseFloat(String(v ?? '').replace(/,/g, '')) || 0) * 100);
@@ -44,12 +44,9 @@ const siteLabel = (code) => { const n = siteName(code); return code ? code + (n 
 function plan(items) { // items: { vendor, site, r }
   const by = (list, key) => { const m = new Map(); for (const x of list) { const k = key(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); } return m; };
   const out = [], rest = [];
-  const cut = (kind, name, list) => { // one page each: a longer list becomes page sets of its own
-    const n = Math.ceil(list.length / MAX_LINES), size = Math.ceil(list.length / n);
-    for (let i = 0; i < n; i++) out.push({ kind, name, part: n > 1 ? `${i + 1} of ${n}` : '', items: list.slice(i * size, (i + 1) * size) });
-  };
+  const cut = (kind, name, list) => out.push({ kind, name, items: list }); // p788: a long list runs onto the next page, like the printed summary
   for (const [, list] of by(items, (x) => noVendor(x.vendor) ? '?' + idOf(x) : norm(x.vendor))) list.length > 1 ? cut('vendor', list[0].vendor, list) : rest.push(list[0]);
-  for (const [, list] of by(rest, (x) => norm(x.site) || '?' + idOf(x))) list.length > 1 ? cut('site', siteLabel(list[0].site), list) : out.push({ kind: 'single', name: list[0].vendor, part: '', items: list });
+  for (const [, list] of by(rest, (x) => norm(x.site) || '?' + idOf(x))) list.length > 1 ? cut('site', siteLabel(list[0].site), list) : out.push({ kind: 'single', name: list[0].vendor, items: list });
   return out;
 }
 
@@ -62,7 +59,7 @@ async function addHistory(list) {
   await Promise.all([...by].map(async ([po, xs]) => {
     try {
       const all = (await db.ref('invoice_entries/' + po).once('value')).val() || {}, mine = new Set(xs.map((x) => String(x.r.key))); let prev = 0, n = 0;
-      for (const [k, v] of Object.entries(all)) { const st = norm(v?.status); if (mine.has(k) || !(/with accounts/.test(st) || (/\bpaid\b/.test(st) && !/unpaid/.test(st)))) continue; prev += toPay(v); n++; }
+      xs.forEach((x) => { x.full = all[x.r.key] || null; }); for (const [k, v] of Object.entries(all)) { const st = norm(v?.status); if (mine.has(k) || !(/with accounts/.test(st) || (/\bpaid\b/.test(st) && !/unpaid/.test(st)))) continue; prev += toPay(v); n++; }
       const d = (G('allPOData') || {})[po], now = xs.reduce((s, x) => s + pay(x), 0), h = { po, prev, n, now, k: xs.length, total: prev + now, value: cents(d?.Amount) };
       h.final = h.value > 0 && prev > 0 && h.total >= h.value - 1; xs.forEach((x) => { x.h = h; });
     } catch (_) { xs.forEach((x) => bad.push(x)); }
@@ -86,74 +83,93 @@ const COL = () => ({ blue: L.rgb(.055, .3, .48), red: L.rgb(.7, .1, .1), grey: L
 function clip(font, text, size, max) { let t = plain(text); if (font.widthOfTextAtSize(t, size) <= max) return t; while (t && font.widthOfTextAtSize(t + '...', size) > max) t = t.slice(0, -1); return t.trim() + '...'; }
 const js = (pdf, code) => pdf.context.obj({ Type: 'Action', S: 'JavaScript', JS: L.PDFHexString.fromText(code) });
 
-async function logoOf(pdf) { // the same logo as the Summary Note print; without it the page says IBA in letters
-  try {
-    const src = document.querySelector('.sn-print-company img')?.getAttribute('src'); if (!src) return null;
-    const b = new Uint8Array(await (await fetch(src)).arrayBuffer());
-    return b[0] === 0x89 ? await pdf.embedPng(b) : b[0] === 0xFF ? await pdf.embedJpg(b) : null;
-  } catch (_) { return null; }
+// p788 (martin): the vendor and site summaries ARE the combine summary the system already prints (same code: handleGenerateSummary fills the
+// Summary Note, ibaSummaryPageHtml of iba-17-p27.js makes the page). Added: each line opens its invoice, a Not OK box per line that is taken
+// off the total. Site summary = the site name in place of the vendor, and the vendor on each line. No Prepared By: only the MD signs.
+const PX = 96 / 25.4, PT = 72 / 96, PW = 196 * PX, PH = 273 * PX, MX = 7 * PX, MY = 6 * PX, SC = 3; // page box of the print: 7 mm sides, 6 mm top, 18 mm bottom
+const el = (id) => document.getElementById(id);
+function screenState() { // the Summary Note page is borrowed: put back what was there
+  const ids = ['sn-table-body', 'sn-vendor-name', 'sn-date', 'sn-prev-summary-date', 'sn-previous-payment', 'sn-current-payment', 'sn-total-numeric', 'sn-total-in-words', 'sn-prev-summary-qr', 'summary-note-count-display'].map(el).filter(Boolean);
+  const nodes = ids.map((e) => [e, [...e.childNodes]]), vals = ['summary-note-previous-input', 'summary-note-current-input', 'summary-note-custom-notes-input', 'summary-note-srv-input', 'summary-note-status-input'].map(el).filter(Boolean).map((e) => [e, e.value]);
+  const area = el('summary-note-printable-area'), hid = area?.classList.contains('hidden'), ss = ['imSummaryPrevNote', 'imSummaryCurrNote'].map((k) => [k, sessionStorage.getItem(k)]), al = window.alert;
+  return () => { window.alert = al; nodes.forEach(([e, n]) => e.replaceChildren(...n)); vals.forEach(([e, v]) => { e.value = v; }); area?.classList.toggle('hidden', !!hid); const w = el('iba-sn-vwarn'); if (w) w.hidden = true; ss.forEach(([k, v]) => v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v)); };
 }
-async function summaryPdf(g, ref, date, test) {
-  const pdf = await L.PDFDocument.create(), page = pdf.addPage([595.28, 841.89]), C = COL();
-  const reg = await pdf.embedFont(L.StandardFonts.Helvetica), bold = await pdf.embedFont(L.StandardFonts.HelveticaBold), form = pdf.getForm();
-  const LX = 34, RX = 561, H = 841.89, total = g.items.reduce((s, x) => s + pay(x), 0), n = g.items.length;
-  const t = (s, x, y, size, font, color, right) => { const v = plain(s); page.drawText(v, { x: right ? x - font.widthOfTextAtSize(v, size) : x, y, size, font, color: color || C.ink }); };
-  const logo = await logoOf(pdf); if (logo) { const s = Math.min(200 / logo.width, 46 / logo.height); page.drawImage(logo, { x: LX, y: H - 78 + (46 - logo.height * s) / 2, width: logo.width * s, height: logo.height * s }); } else t('IBA', LX, H - 64, 28, bold, C.blue);
-  const png = qrPng(ref); if (png) page.drawImage(await pdf.embedPng(png), { x: RX - 46, y: H - 78, width: 46, height: 46 });
-  t(ref, RX - 54, H - 46, 9, bold, C.ink, true); t(`Sent ${date}${g.part ? ' - part ' + g.part : ''}`, RX - 54, H - 59, 9, reg, C.grey, true);
-  if (test) t('TEST - no invoice changes', RX - 54, H - 73, 9.5, bold, C.red, true);
-  // p770 (martin: best layout): made to be read on an iPhone, where the page is shown at about 2/3 size. Name and total first, big rows, big boxes.
-  page.drawLine({ start: { x: LX, y: H - 92 }, end: { x: RX, y: H - 92 }, thickness: 1.2, color: C.blue });
-  let ns = 22; while (ns > 15 && bold.widthOfTextAtSize(plain(g.name), ns) > 320) ns -= 1;
-  t(clip(bold, g.name, ns, 320), LX, H - 122, ns, bold); t(`${g.kind === 'vendor' ? 'Vendor summary' : 'Site summary'} - ${n} invoice${n === 1 ? '' : 's'} for your approval`, LX, H - 141, 12, reg, C.grey);
-  t('Total QAR', RX, H - 108, 11, reg, C.grey, true);
-  const sy = H - 146, top = H - 158, big = n <= 5, floor = 200, gap = big ? 8 : 0, headH = big ? 0 : 20, room = top - headH - floor - 6, rowH = Math.min(big ? 94 : 42, room / n), box = big ? 32 : Math.min(24, rowH - 4);
-  if (!big) {
-    page.drawRectangle({ x: LX, y: top - 20, width: RX - LX, height: 20, color: C.blue });
-    t('Vendor / invoice', LX + 26, top - 14, 9, bold, C.white); t('Previous', 294, top - 14, 9, bold, C.white, true); t('This', 362, top - 14, 9, bold, C.white, true); t('PO total', 430, top - 14, 9, bold, C.white, true); t('Comment', 438, top - 14, 9, bold, C.white); t('Not OK', RX - 4, top - 14, 9, bold, C.white, true);
-  }
-  const amts = [], annots = [];
-  g.items.forEach((x, i) => {
-    const y1 = top - headH - rowH * i, y0 = y1 - rowH + gap, amt = pay(x), inv = 'Inv ' + (x.r.invNumber || x.r.invEntryID || '-'); amts.push(amt);
-    const f1 = big ? 15 : Math.min(10, rowH * .4), f2 = big ? 11 : Math.min(9, rowH * .34), nx = LX + (big ? 34 : 26), nw = big ? 272 : 172, base = big ? y1 - 21 : y0 + rowH / 2 + 1.5, sub = big ? base - 15 : base - f2 - 1.5, ax = big ? 488 : 362, lastOfPo = !g.items.slice(i + 1).some((o) => o.r.po === x.r.po), lineOf = 1 + g.items.map((o) => o.r.po).lastIndexOf(x.r.po);
-    if (big) page.drawRectangle({ x: LX, y: y0, width: RX - LX, height: rowH - gap, borderColor: C.line, borderWidth: 1 }); else page.drawLine({ start: { x: LX, y: y0 }, end: { x: RX, y: y0 }, thickness: .6, color: C.line });
-    t(String(i + 1), LX + (big ? 12 : 6), base, f1, big ? bold : reg, C.grey);
-    const name = clip(bold, x.vendor, f1, nw), w = bold.widthOfTextAtSize(name, f1); // vendor name = link to the invoice PDF
-    t(name, nx, base, f1, bold, C.blue); page.drawLine({ start: { x: nx, y: base - 2 }, end: { x: nx + w, y: base - 2 }, thickness: .8, color: C.blue });
-    annots.push(pdf.context.register(pdf.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [nx - 4, sub - 2, nx + Math.max(w, 120) + 4, base + f1 + 2], Border: [0, 0, 0], A: { Type: 'Action', S: 'URI', URI: L.PDFString.of(invUrl(x.file)) } })));
-    t(clip(reg, `PO ${x.r.po} - ${inv}${g.kind === 'vendor' && x.site ? ' - site ' + (big ? siteLabel(x.site) : x.site) : ''}`, f2, big ? 290 : nw), nx, sub, f2, reg, C.grey);
-    t(money(amt), ax, base, big ? 15 : f1, bold, C.ink, true);
-    const h = x.h; // previous payments on this PO: once per PO, on its last line
-    if (big) {
-      const y = sub - 18, txt = !h ? '' : !lastOfPo ? `PO ${h.po}: previous and total are on line ${lineOf}` : `Previous ${money(h.prev)} (${h.n} inv)  +  This ${money(h.now)}${h.k > 1 ? ` (${h.k} inv)` : ''}  =  `;
-      page.drawRectangle({ x: nx - 6, y: y - 5, width: ax - nx + 6, height: 17, color: C.pale }); t(txt, nx, y, 10.5, reg);
-      if (h && lastOfPo) { const w1 = reg.widthOfTextAtSize(txt, 10.5), tot = `Total ${money(h.total)}`; t(tot, nx + w1, y, 10.5, bold); if (h.final) t('PO complete', ax - 5, sub, 10, bold, L.rgb(.06, .42, .23), true); else if (h.value) t(`PO value ${money(h.value)}`, ax, sub, 9.5, reg, C.grey, true); }
-    } else if (h) {
-      const y = base; if (lastOfPo) { t(h.prev ? money(h.prev) : '-', 294, y, f1 * .92, reg, C.ink, true); t(money(h.total), 430, y, f1 * .92, bold, C.ink, true); t(h.n ? `${h.n} inv` : '', 294, sub, f2, reg, C.grey, true); t(h.final ? 'PO complete' : h.k > 1 ? `${h.k} inv + previous` : '', 430, sub, f2, reg, C.grey, true); } else t(`see line ${lineOf}`, 430, y, f2, reg, C.grey, true);
+const MMM = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+async function combinePage(g) { // -> { html, order: [item of each line], foot }
+  const gen = G('handleGenerateSummary'), B = window.ibaSummaryBatch; if (typeof gen !== 'function' || !window.ibaSummaryPageHtml || !B) throw new Error('the Summary Note did not load, refresh the page');
+  const vendor = g.kind === 'vendor', notes = [...new Set(g.items.map((x) => String(window.ibaSumNoteOf?.(x.full) || '').trim()))], real = vendor && notes.length === 1 ? notes[0] : '';
+  const q = new Date(Date.now() + 3 * 3600e3), note = real || `${String(g.name).replace(/\s+/g, ' ').slice(0, 16).trimEnd()} ${String(q.getUTCDate()).padStart(2, '0')}-${MMM[q.getUTCMonth()]}-${q.getUTCFullYear()}`; // no saved combined note yet = the name Rafi would give it
+  const prev = vendor ? (await B.verifiedPrevious(note, 1))[0] || '' : '', back = screenState(); let said = '';
+  try {
+    window.alert = (m) => { said = String(m || ''); };
+    el('summary-note-previous-input').value = prev; el('summary-note-current-input').value = note; if (el('summary-note-custom-notes-input')) el('summary-note-custom-notes-input').value = '';
+    await gen({ lockedRows: g.items.map((x) => ({ ...x.full, po: String(x.r.po), key: String(x.r.key), summaryNote: note })) });
+    const perPoHtml = await window.ibaSnPo?.preparePrint?.({ progressOnly: true }) || '';
+    await new Promise((r) => setTimeout(r, 60)); // the QR picture
+    const order = [...document.querySelectorAll('#sn-table-body tr')].map((tr) => g.items.find((x) => String(x.r.po) === tr.dataset.po && String(x.r.key) === tr.dataset.key)).filter(Boolean);
+    if (order.length !== g.items.length || el('summary-note-printable-area').classList.contains('hidden')) throw new Error(said || 'the summary could not be made');
+    return { html: window.ibaSummaryPageHtml({ perPoHtml }), order, foot: [prev ? 'Previous note: ' + prev : '', real ? 'Current note: ' + real : ''].filter(Boolean).join('   ·   ') };
+  } finally { back(); }
+}
+const dataUrl = async (src) => { const b = await (await fetch(src)).blob(); return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); }); };
+// the app's numberToWords in old JavaScript, for the script inside the PDF (t = the total in cents)
+const WORDS_JS = `var A=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'],B=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'],S=['','Thousand','Million','Billion'];function two(x){return x<20?A[x]:B[Math.floor(x/10)]+(x%10?' '+A[x%10]:'');}function three(x){var h=Math.floor(x/100),r=x%100;return h?A[h]+' Hundred'+(r?' and '+two(r):''):two(r);}var n=Math.floor(t/100),c=t%100,o='';for(var k=0;n>0;k++){var q=n%1000;if(q)o=three(q)+(S[k]?' '+S[k]:'')+(o?' '+o:'');n=Math.floor(n/1000);}if(!o)o='Zero';if(c)o+=' and '+(c<10?'0':'')+c+'/100';event.value=o+' Qatari Riyals Only';`;
+async function summaryPdf(g, ref, test) {
+  const { html, order, foot } = await combinePage(g), host = document.createElement('div'); host.style.cssText = `position:fixed;left:-9999px;top:0;width:${PW}px;background:#fff`;
+  const root = host.attachShadow({ mode: 'open' }); root.innerHTML = html.replace(/Inter,/g, ''); /* a web font is not there inside the picture, so measure without it */ document.body.appendChild(host);
+  try {
+    const Q = (s) => root.querySelector(s), page = Q('.p'), rows = [...root.querySelectorAll('.p>table tbody tr')], total = g.items.reduce((s, x) => s + pay(x), 0);
+    const st = document.createElement('style'); st.textContent = `.p{width:${PW}px;background:#fff;display:flow-root}.lk{color:#0b5cad;text-decoration:underline}.vn{display:block;font-weight:700}.cd b{white-space:nowrap}.cd.vendor b{white-space:normal}.th-no,.td-no{width:17mm;text-align:center!important}.th-no{background:#a32020!important}td{vertical-align:middle!important}.td-no{height:10.5mm}.mdref{text-align:right;font-size:8.5pt;color:#617180;line-height:1.4}.mdref b{display:block;color:#b31a1a;font-size:10pt}.sign small.ok{color:#0e4d7a;font-weight:700}.hole{visibility:hidden!important}`; root.appendChild(st);
+    page.querySelector('.hd').insertAdjacentHTML('beforeend', `<div class="mdref">${test ? '<b>TEST - no invoice changes</b>' : ''}${esc(ref)}</div>`);
+    Q('.p>table thead tr').insertAdjacentHTML('beforeend', '<th class="th-no">Not OK</th>');
+    rows.forEach((tr, i) => {
+      tr.insertAdjacentHTML('beforeend', '<td class="td-no"></td>'); const td = tr.children[3], s = document.createElement('span'); s.className = 'lk';
+      if (g.kind === 'site') { s.className = 'lk vn'; s.textContent = order[i].vendor; td.prepend(s); } // several vendors on one page: the vendor name is the link
+      else { const t = td.textContent.trim() ? td : tr.children[1]; s.append(...t.childNodes); t.append(s); }
+    });
+    if (g.kind === 'site') {
+      Q('.cd.vendor span').textContent = 'Site'; Q('.cd.vendor b').textContent = g.name; Q('.cards .cd.amt:not(.dark)').remove(); Q('.cards').style.gridTemplateColumns = '1.5fr 1fr'; // martin: previous payments only in the Per PO box below, as a guide
     }
-    const cm = form.createTextField('comment' + i); if (!big && rowH > 26) cm.enableMultiline();
-    cm.addToPage(page, { x: big ? nx + 58 : 438, y: big ? y0 + 5 : y0 + 3, width: big ? ax - nx - 58 : 88, height: big ? 19 : rowH - 6, borderWidth: .8, borderColor: C.cbd, backgroundColor: C.cbg, font: reg }); cm.setFontSize(big ? 11 : 8);
-    if (big) t('Comment', nx, y0 + 11, 10, reg, C.grey);
-    const bx = RX - box - (big ? 14 : 8), by = big ? y0 + (rowH - gap - box) / 2 - 7 : y0 + (rowH - box) / 2, nok = form.createCheckBox('nok' + i); if (big) t('Not OK', bx + box / 2 + bold.widthOfTextAtSize('Not OK', 10) / 2, by + box + 5, 10, bold, C.red, true);
-    nok.addToPage(page, { x: bx, y: by, width: box, height: box, borderColor: C.red, borderWidth: 1.2, backgroundColor: C.white }); redX(pdf, nok, box);
-    // red line through the row (hidden until X), shown by viewers that run the PDF's own script (Adobe)
-    const st = form.createTextField('strike' + i); st.addToPage(page, { x: LX + 6, y: base + f1 * .3, width: ax - LX - 6, height: 1.8, borderWidth: 0, backgroundColor: C.red, font: reg }); st.enableReadOnly();
-    st.acroField.getWidgets()[0].dict.set(L.PDFName.of('F'), L.PDFNumber.of(2));
-    nok.acroField.getWidgets()[0].dict.set(L.PDFName.of('A'), js(pdf, `var s=this.getField('strike${i}');s.display=event.target.value!='Off'?display.visible:display.hidden;this.calculateNow();`));
-  });
-  const list = page.node.lookupMaybe(L.PDFName.of('Annots'), L.PDFArray); annots.forEach((a) => list.push(a));
-  const co = [];
-  [[RX - 180, sy + 2, 180, 30, 24, C.ink, C.white]].forEach(([x, y, w, h, size, color, bg], n) => {
-    const f = form.createTextField('total' + n); f.setText(money(total)); f.setAlignment(L.TextAlignment.Right);
-    f.addToPage(page, { x, y, width: w, height: h, borderWidth: 0, backgroundColor: bg, textColor: color, font: bold }); f.setFontSize(size); f.updateAppearances(bold); f.enableReadOnly();
-    f.acroField.dict.set(L.PDFName.of('AA'), pdf.context.obj({ C: js(pdf, `var a=[${amts.join(',')}],t=0;for(var i=0;i<a.length;i++)if(this.getField('nok'+i).value=='Off')t+=a[i];event.value=util.printf('%,0.2f',t/100);`) })); co.push(f.ref);
-  });
-  form.acroForm.dict.set(L.PDFName.of('CO'), pdf.context.obj(co));
-  page.drawRectangle({ x: LX, y: 40, width: RX - LX, height: 146, borderColor: C.blue, borderWidth: 1.6, borderDashArray: [6, 4] });
-  t('Managing Director - sign here to approve', LX + 12, 167, 12, bold, C.blue);
-  t(ref, RX, 24, 8, reg, C.grey, true);
-  pdf.setTitle(ref); pdf.setSubject('IBA MD Approval'); pdf.setKeywords(['IBA-MDA:' + ref, ...(test ? ['IBA-MDA-TEST'] : [])]);
-  return pdf.save({ updateFieldAppearances: false });
+    const pb = Q('.sign .pb'); pb.replaceChildren(); pb.style.border = '0'; Q('.sign small').textContent = 'Sign above the line to approve'; Q('.sign small').className = 'ok';
+    const cur = Q('.cd.amt.dark b'), sum = Q('.total b'), words = Q('.words div'), wordsText = words.textContent.trim();
+    cur.firstChild.replaceWith(Object.assign(document.createElement('span'), { textContent: cur.firstChild.data, className: 'hole', style: 'display:inline-block;font-size:14.5pt;letter-spacing:0;padding-left:3mm' })); // the PDF writes these three itself, they change with Not OK
+    sum.classList.add('hole'); words.classList.add('hole'); words.style.minHeight = '11mm';
+    for (const im of root.querySelectorAll('img')) { try { im.src = await dataUrl(im.getAttribute('src')); await im.decode(); } catch (_) { im.remove(); } }
+    await document.fonts?.ready;
+    const o = page.getBoundingClientRect(), R = (e) => { const r = e.getBoundingClientRect(); return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height }; }, H = Math.ceil(o.height);
+    const head = R(Q('.p>table thead')), body = rows.map(R), bodyEnd = body.at(-1).y + body.at(-1).h, sign = R(Q('.sign')), before = R(Q('.sign').previousElementSibling);
+    const cuts = [...body.slice(1).map((r) => r.y), bodyEnd + 2, ...(Q('.note') ? [R(Q('.note')).y - 2] : []), before.y + before.h + 2, sign.y + sign.h + 2, ...[...root.querySelectorAll('.pob tbody tr:not(.pobl)')].slice(1).map((e) => R(e).y)].sort((a, b) => a - b);
+    const parts = []; for (let y = 0; y < H - 1;) { const rep = y > head.y && y < bodyEnd - 1 ? head.h : 0, room = PH - rep; let to = H; if (H - y > room) to = cuts.filter((c) => c > y + 1 && c <= y + room).pop() || y + room; parts.push({ y, to, rep }); y = to; } // never through a line; the column names repeat
+    const xml = new XMLSerializer().serializeToString(page), css = [...root.querySelectorAll('style')].map((s) => s.textContent).join('\n').replace(/<\/?style>/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const pic = async (y, h) => { const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${PW * SC}" height="${h * SC}" viewBox="0 ${y} ${PW} ${h}"><foreignObject x="0" y="0" width="${PW}" height="${H + 20}"><div xmlns="http://www.w3.org/1999/xhtml"><style>${css}</style>${xml}</div></foreignObject></svg>`); await im.decode(); return im; };
+    const pdf = await L.PDFDocument.create(), C = COL(), reg = await pdf.embedFont(L.StandardFonts.Helvetica), bold = await pdf.embedFont(L.StandardFonts.HelveticaBold), ital = await pdf.embedFont(L.StandardFonts.HelveticaOblique), form = pdf.getForm(), pages = [], amts = order.map(pay), co = [];
+    for (const [i, p] of parts.entries()) {
+      const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = Math.round(PW * SC); c.height = Math.round((p.to - p.y + p.rep) * SC); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+      if (p.rep) x.drawImage(await pic(head.y, head.h), 0, 0); x.drawImage(await pic(p.y, p.to - p.y), 0, p.rep * SC);
+      const jpg = await new Promise((r) => c.toBlob(r, 'image/jpeg', .9)), pg = pdf.addPage([595.28, 841.89]), h = (p.to - p.y + p.rep) * PT;
+      pg.drawImage(await pdf.embedJpg(await jpg.arrayBuffer()), { x: MX * PT, y: 841.89 - MY * PT - h, width: PW * PT, height: h });
+      if (foot) pg.drawText(clip(ital, foot, 7.5, 470), { x: MX * PT, y: 36, size: 7.5, font: ital, color: C.grey }); if (parts.length > 1) { const t = `${i + 1} / ${parts.length}`; pg.drawText(t, { x: 575 - reg.widthOfTextAtSize(t, 7.5), y: 36, size: 7.5, font: reg, color: C.grey }); }
+      pages.push(pg);
+    }
+    const at = (r) => { const i = parts.findIndex((p) => r.y + r.h / 2 < p.to), p = parts[i]; return { pg: pages[i], x: (MX + r.x) * PT, y: 841.89 - (MY + r.y - p.y + p.rep + r.h) * PT, width: r.w * PT, height: r.h * PT }; }; // place on the screen page -> place in the PDF
+    order.forEach((x, i) => {
+      const { pg, ...a } = at(body[i]), n = at(R(rows[i].lastElementChild)), box = Math.min(21, n.height - 5);
+      pg.node.addAnnot(pdf.context.register(pdf.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [a.x, a.y, n.x, a.y + a.height], Border: [0, 0, 0], A: { Type: 'Action', S: 'URI', URI: L.PDFString.of(invUrl(x.file)) } }))); // the whole line opens the invoice
+      const nok = form.createCheckBox('nok' + i); nok.addToPage(pg, { x: n.x + (n.width - box) / 2, y: n.y + (n.height - box) / 2, width: box, height: box, borderColor: C.red, borderWidth: 1.2, backgroundColor: C.white }); redX(pdf, nok, box);
+      // red line through the row (hidden until X), shown by viewers that run the PDF's own script (Adobe)
+      const s = form.createTextField('strike' + i); s.addToPage(pg, { x: a.x + 4, y: a.y + a.height / 2 - .9, width: n.x - a.x - 8, height: 1.8, borderWidth: 0, backgroundColor: C.red, font: reg }); s.enableReadOnly(); s.acroField.getWidgets()[0].dict.set(L.PDFName.of('F'), L.PDFNumber.of(2));
+      nok.acroField.getWidgets()[0].dict.set(L.PDFName.of('A'), js(pdf, `var s=this.getField('strike${i}');s.display=event.target.value!='Off'?display.visible:display.hidden;this.calculateNow();`));
+    });
+    const sumJs = `var a=[${amts.join(',')}],t=0;for(var i=0;i<a.length;i++)if(this.getField('nok'+i).value=='Off')t+=a[i];`;
+    const field = (name, r, text, font, size, color, bg, right, code) => { const { pg, ...b } = at(r), f = form.createTextField(name); if (!right) f.enableMultiline(); f.setText(plain(text)); f.setAlignment(right ? L.TextAlignment.Right : L.TextAlignment.Left); f.addToPage(pg, { ...b, borderWidth: 0, backgroundColor: bg, textColor: color, font }); f.setFontSize(size); f.updateAppearances(font); f.enableReadOnly(); f.acroField.dict.set(L.PDFName.of('AA'), pdf.context.obj({ C: js(pdf, sumJs + code) })); co.push(f.ref); };
+    const cash = "event.value=util.printf('%,0.2f',t/100);", grow = (r, l, v) => ({ x: r.x - l, y: r.y - v, w: r.w + l + 2, h: r.h + v * 2 });
+    field('total0', grow(R(cur.querySelector('.hole')), 0, 0), money(total), bold, 14, C.blue, L.rgb(.914, .949, .973), true, cash);
+    field('total1', R(sum), money(total), bold, 17, C.ink, C.white, true, cash);
+    field('words', grow(R(words), 2, 0), wordsText, reg, 10, C.ink, C.white, false, WORDS_JS);
+    form.acroForm.dict.set(L.PDFName.of('CO'), pdf.context.obj(co));
+    pdf.setTitle(ref); pdf.setSubject('IBA MD Approval'); pdf.setKeywords(['IBA-MDA:' + ref, ...order.map((x, i) => `nok${i}=${idOf(x)}`), ...(test ? ['IBA-MDA-TEST'] : [])]); // which invoice each Not OK box is
+    return await pdf.save({ updateFieldAppearances: false });
+  } finally { host.remove(); }
 }
 
 // One invoice: a copy of its own PDF. The boxes go where page 1 is empty (bottom right first); on a full page the page is made
@@ -248,18 +264,19 @@ async function proceed(picked, say, md) {
   const good = [];
   for (const x of picked) { say(`Looking for the invoice PDFs · ${good.length + out.problems.length + 1} of ${picked.length}`); try { x.file = await findInv(x); good.push(x); } catch (e) { out.problems.push(what(x) + ': ' + (e.message || e)); } }
   say('Reading the previous payments');
-  const lost = new Set(await addHistory(good)); lost.forEach((x) => out.problems.push(what(x) + ': the previous payments could not be read, try again'));
+  const lost = new Set(await addHistory(good)); lost.forEach((x) => out.problems.push(what(x) + ': the PO records could not be read, try again'));
+  good.forEach((x) => { if (!lost.has(x) && norm(x.full?.status) !== 'ceo approval') { lost.add(x); out.problems.push(what(x) + ': no longer in CEO Approval, refresh the office'); } });
+  try { await window.ibaSummaryBatch?._names?.(false); } catch (_) {} // the note names, for each vendor's previous note
   const groups = plan(good.filter((x) => !lost.has(x))), now = new Date(), q = new Date(now.getTime() + 3 * 3600e3).toISOString(), stamp = q.slice(0, 10).replace(/-/g, '') + '-' + q.slice(11, 19).replace(/:/g, '');
-  const date = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Qatar' });
   for (let i = 0; i < groups.length; i++) {
     const g = groups[i], ref = `MDA-${stamp}-${i + 1}`; say(`Making PDF ${i + 1} of ${groups.length}`);
     const one = g.items[0], label = g.kind === 'single' ? `PO ${one.r.po} ${fileText(noVendor(one.vendor) ? '' : one.vendor)}` : `${g.kind === 'vendor' ? 'Vendor' : 'Site'} ${fileText(g.name)}`;
     const name = `${md ? '' : 'TEST '}${label.trim()} ${ref}.pdf`;
     try {
-      const bytes = g.kind === 'single' ? await singlePdf(await P().helper('/pdf?kind=inv&file=' + encodeURIComponent(one.file), { bytes: true, timeout: 60000 }), ref, !md, one.h) : await summaryPdf(g, ref, date, !md);
+      const bytes = g.kind === 'single' ? await singlePdf(await P().helper('/pdf?kind=inv&file=' + encodeURIComponent(one.file), { bytes: true, timeout: 60000 }), ref, !md, one.h) : await summaryPdf(g, ref, !md);
       await saveFile(h, name, bytes);
       g.items.forEach((x) => { ticked.delete(idOf(x)); made.add(idOf(x)); }); // p776: done = unticked, so Proceed cannot make it twice by mistake
-      out.files.push({ name, kind: g.kind, title: `${label.trim()}${g.part ? ' (part ' + g.part + ')' : ''}`, n: g.items.length, total: g.items.reduce((s, x) => s + pay(x), 0) });
+      out.files.push({ name, kind: g.kind, title: `${label.trim()}`, n: g.items.length, total: g.items.reduce((s, x) => s + pay(x), 0) });
     } catch (e) { out.problems.push(`${label}: ${e.message || e}`); }
   }
   return out;
@@ -304,7 +321,7 @@ function render(host, groups) {
   const shown = plan(all), sumOf = (l) => l.reduce((n, x) => n + pay(x), 0), many = (n) => `${n} invoice${n === 1 ? '' : 's'}`;
   // p774 (martin): a tab each for vendor summary, site summary (single vendors at one site) and single invoice; one full-width list, one row per invoice.
   // Ticks in all three tabs count together. A group head = one PDF that Proceed would make.
-  const TABS = [['vendor', 'Vendor summary', 'Vendors with 2 or more invoices: one page for each vendor.'], ['site', 'Site summary · several vendors', 'Single vendors at the same site: one page for each site.'], ['single', 'Single invoice', 'Only one at the site: the invoice itself, with a sign box.']];
+  const TABS = [['vendor', 'Vendor summary', 'Vendors with 2 or more invoices: the same combined summary as the print, with links.'], ['site', 'Site summary · several vendors', 'Single vendors at the same site: the same summary, by site.'], ['single', 'Single invoice', 'Only one at the site: the invoice itself, with a sign box.']];
   const of = Object.fromEntries(TABS.map(([k]) => [k, shown.flatMap((g) => g.kind === k ? g.items : [])]));
   if (!of[pane].length) pane = (TABS.find(([k]) => of[k].length) || TABS[0])[0];
   const row = (x, kind) => { const po = 'PO ' + x.r.po, inv = 'Inv ' + (x.r.invNumber || x.r.invEntryID || '-'), c = kind === 'vendor' ? [po, inv, siteLabel(x.site)] : kind === 'site' ? [x.vendor, po, inv] : [x.vendor, po + ' · ' + inv, siteLabel(x.site)];
@@ -312,7 +329,7 @@ function render(host, groups) {
   const paneHtml = (k, note) => { const l = shown.map((g, i) => [g, i]).filter(([g]) => g.kind === k);
     if (!l.length) return '<p>Nothing here now.</p>';
     return `<label class="all"><input type="checkbox" data-mda-all="${k}" aria-label="Tick all in this tab"><span>Tick all ${of[k].length} in this tab</span><em>${note}</em></label>` + (k === 'single' ? `<section class="cd ${k}">${l.map(([g]) => row(g.items[0], k)).join('')}</section>`
-      : l.map(([g, i]) => `<section class="cd ${k}"><label class="hd"><input type="checkbox" data-mda-g="${i}" aria-label="Tick all of ${esc(g.name)}"><span><b>${esc(g.name)}</b><small>${many(g.items.length)}${g.part ? ' · part ' + g.part : ''}</small></span><i>${money(sumOf(g.items))}</i></label>${g.items.map((x) => row(x, k)).join('')}</section>`).join('')); };
+      : l.map(([g, i]) => `<section class="cd ${k}"><label class="hd"><input type="checkbox" data-mda-g="${i}" aria-label="Tick all of ${esc(g.name)}"><span><b>${esc(g.name)}</b><small>${many(g.items.length)}</small></span><i>${money(sumOf(g.items))}</i></label>${g.items.map((x) => row(x, k)).join('')}</section>`).join('')); };
   try { const bx = host.closest('.iba-off-box'); if (bx) { bx.style.width = 'min(1120px,96vw)'; } } catch (_) {}
   host.innerHTML = `<style>
     .iba-mda{font-size:14px;color:#EAF0F7;min-height:62vh}.iba-mda input[type=checkbox]{width:19px;height:19px;margin:0;flex:none;accent-color:#3FD1C1;cursor:pointer}
