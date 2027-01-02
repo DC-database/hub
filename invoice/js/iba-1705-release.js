@@ -662,5 +662,258 @@
     }
     hookNewInvoice();
 
-    window.ibaPoFile = { collectDailyPullOut, closeDailyPullOut, reprintDailyPullOut, watchList, pendingPullPOs: () => listReady ? [...new Set(rows().map(row => String(row.po)))] : null, startPullReview, savedPullCount: () => savedPull.length, savedPullPOs: () => savedPull.map(row => String(row.po)), clearPullReview: () => { if (!startingPull) savedPull = []; }, activeOf, isActive, lookup, addToList, addOne, openList, markButton, today, classify, requestOriginal, offerReq, queueReq };
+    // ---- 18.0.0 patch 798 (martin): the collected PO Pull Out list -------------------------------------------
+    // No automatic printing any more. Every PO Sami collects (Rina collection, confirmed receipt, daily check)
+    // whose original is Active in Progress-PO is marked Inactive AT ONCE and goes on this list (Pulled), with the
+    // time it was collected. A PO whose original is not Active (still with martin for approval, or approved and not
+    // put back in Progress-PO) goes under "Not found" with its PREVIOUS invoice (no., amount, status, date); nothing
+    // is changed for it. martin reviews it in the Pipeline and clears it himself; "Print list and clear" prints it
+    // and then empties the Pulled part. Not found rows stay until their original is Active again (then Sami marks it
+    // Inactive and moves it to Pulled) or martin removes them.
+    const LIVE = 'iba_assistant/po_pullout_live';
+    const LIVE_LAST = 'iba_assistant/po_pullout_live_printed';
+    let live = {}, liveOn = false, liveReady = false, liveBusy = false;
+    const liveSubs = new Set();
+    function watchLive() {
+        if (liveOn || !isSuper() || !mainDb()) return;
+        liveOn = true;
+        mainDb().ref(LIVE).on('value', (s) => {
+            live = s.val() || {}; liveReady = true;
+            liveSubs.forEach((fn) => { try { fn(); } catch (_) {} });
+        }, () => { liveOn = false; });
+    }
+    const liveRows = () => Object.keys(live).map((k) => Object.assign({ po: k }, live[k] || {})).sort((a, b) => (a.at || 0) - (b.at || 0) || Number(a.po) - Number(b.po));
+    function liveCounts() { const r = liveRows(); return { ready: liveReady, pulled: r.filter((x) => x.state === 'pulled').length, notFound: r.filter((x) => x.state !== 'pulled').length, total: r.length }; }
+    // same write as the manual list and the old daily list (p446: only Status + DateReleased), checked after
+    async function markInactive(key, po) {
+        const recRef = progDb().ref('records/' + key);
+        const cur = (await recRef.once('value')).val();
+        if (!cur) throw new Error('not in Progress-PO');
+        if (normPO(field(cur, 'PO')) !== po) throw new Error('record is now another PO');
+        if (!isActive(cur)) return;
+        await recRef.update({ [keyOf(cur, 'Status')]: 'Inactive', [keyOf(cur, 'DateReleased')]: today() });
+        const after = (await recRef.once('value')).val();
+        if (isActive(after)) throw new Error('still Active after saving');
+        // it was also on the manual +Del list and not ticked: it is pulled now
+        try { await mainDb().ref(LIST + '/' + key).transaction((row) => row === null ? null : (row && !row.givenTo && !row.pulled ? null : undefined)); } catch (_) {}
+    }
+    // the PO's newest invoice that is NOT one of the invoices just collected (one small read of that PO only)
+    async function previousInvoice(po, skip) {
+        const d = invDb();
+        if (!d) return null;
+        const all = (await d.ref('invoice_entries/' + po).once('value')).val() || {};
+        const skipKeys = new Set(skip.keys || []), skipNos = new Set((skip.invs || []).map((x) => String(x).trim().toLowerCase()).filter(Boolean));
+        const num = (v) => Number(String(v || '').replace(/\D/g, '')) || 0;
+        const pick = Object.keys(all).map((k) => Object.assign({ key: k }, all[k] || {}))
+            .filter((x) => !skipKeys.has(x.key) && !skipNos.has(String(x.invNumber || '').trim().toLowerCase()))
+            .sort((a, b) => num(b.invEntryID) - num(a.invEntryID))[0];
+        if (!pick) return null;
+        return { inv: String(pick.invNumber || ''), amount: pick.invValue == null ? '' : pick.invValue, status: String(pick.status || ''),
+            date: String(pick.releaseDate || pick.invoiceDate || '') };
+    }
+    // collected = [{ po, inv: { invNumber }, key }]; src = 'rina' | 'receipt' | 'sweep'
+    // The daily check (sweep) only adds POs still Active: every In Process / CEO Approval PO is normally with martin.
+    async function liveAdd(collected, src) {
+        const out = { pulled: [], notFound: [], errors: [] };
+        if (!isSuper() || !mainDb() || !progDb() || !collected || !collected.length) return out;
+        watchLive();
+        const byPO = new Map();
+        for (const item of collected) {
+            const po = normPO(item && item.po);
+            if (!po) continue;
+            if (!byPO.has(po)) byPO.set(po, { invs: new Set(), keys: new Set() });
+            if (item.inv && item.inv.invNumber) byPO.get(po).invs.add(String(item.inv.invNumber));
+            if (item.key) byPO.get(po).keys.add(String(item.key));
+        }
+        const cur = liveReady ? live : ((await mainDb().ref(LIVE).once('value')).val() || {});
+        for (const [po, refs] of byPO) {
+            const have = cur[po];
+            if (have && have.state === 'pulled') { // already pulled today: only remember the extra invoice no.
+                const invs = [...new Set([...(have.invs || []), ...refs.invs])];
+                if (invs.length !== (have.invs || []).length) await mainDb().ref(LIVE + '/' + po + '/invs').set(invs);
+                continue;
+            }
+            try {
+                const val = await lookup(po);
+                const hit = activeOf(val);
+                if (hit) {
+                    const [key, rec] = hit;
+                    await markInactive(key, po);
+                    const row = { state: 'pulled', key, supplier: String(field(rec, 'SupplierName') || ''), project: String(field(rec, 'ProjectID') || ''),
+                        invs: [...new Set([...((have && have.invs) || []), ...refs.invs])], src: have ? have.src : src, at: have ? have.at : Date.now(), pulledAt: Date.now(), by: me() };
+                    if (have) row.foundLater = true;
+                    await mainDb().ref(LIVE + '/' + po).set(row);
+                    out.pulled.push(po);
+                } else if (src !== 'sweep' && !have) {
+                    const c = await classify(po, val);
+                    let prev = null;
+                    try { prev = await previousInvoice(po, { invs: [...refs.invs], keys: [...refs.keys] }); } catch (_) {}
+                    await mainDb().ref(LIVE + '/' + po).set({ state: 'notfound', why: c.why || '', supplier: c.vendor || '', project: c.site || '',
+                        invs: [...refs.invs], prev, src, at: Date.now(), by: me() });
+                    out.notFound.push(po);
+                }
+            } catch (e) {
+                out.errors.push(po + ' (' + ((e && e.message) || e) + ')');
+                if (!have && src !== 'sweep') { try { await mainDb().ref(LIVE + '/' + po).set({ state: 'retry', why: 'Still Active: ' + ((e && e.message) || e), invs: [...refs.invs], src, at: Date.now(), by: me() }); } catch (_) {} }
+            }
+        }
+        return out;
+    }
+    // Not found / retry rows: is the original Active now? Then mark it Inactive and move it to Pulled.
+    async function liveRecheck() {
+        if (liveBusy || !isSuper()) return { pulled: [] };
+        liveBusy = true;
+        try {
+            const cur = liveReady ? live : ((await mainDb().ref(LIVE).once('value')).val() || {});
+            const rows = Object.keys(cur).filter((po) => cur[po] && cur[po].state !== 'pulled').map((po) => ({ po, inv: { invNumber: '' } }));
+            return rows.length ? await liveAdd(rows, 'recheck') : { pulled: [] };
+        } finally { liveBusy = false; }
+    }
+    async function liveClear(what) {
+        const cur = (await mainDb().ref(LIVE).once('value')).val() || {};
+        const upd = {};
+        Object.keys(cur).forEach((po) => { if (what === 'all' || (cur[po] && cur[po].state === 'pulled')) upd[po] = null; });
+        if (Object.keys(upd).length) await mainDb().ref(LIVE).update(upd);
+        return Object.keys(upd).length;
+    }
+    const liveSrc = (r) => r.foundLater ? 'Found later' : ({ rina: 'Rina collection', receipt: 'Receipt confirmed', sweep: 'Daily check', recheck: 'Found later' }[r.src] || '—');
+    function when(ms) {
+        if (!ms) return '—';
+        const d = new Date(ms);
+        const t = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Qatar', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true }).format(d);
+        return t.replace(',', '').replace(/\s(am|pm)$/i, (m) => m.toUpperCase());
+    }
+    const moneyTxt = (v) => { const n = Number(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) && String(v).trim() !== '' ? n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(v || '—'); };
+    function livePrintSections() {
+        const r = liveRows();
+        return {
+            pulled: r.filter((x) => x.state === 'pulled').map((x) => ({ collected: when(x.at), po: x.po, vendor: x.supplier || '', site: x.project || '', inv: (x.invs || []).join(', '), src: liveSrc(x) })),
+            notFound: r.filter((x) => x.state !== 'pulled').map((x) => ({ collected: when(x.at), po: x.po, vendor: x.supplier || '', site: x.project || '',
+                prevInv: (x.prev && x.prev.inv) || '—', prevAmount: x.prev ? moneyTxt(x.prev.amount) : '—', prevStatus: (x.prev && x.prev.status) || '—', prevDate: (x.prev && x.prev.date) || '—' }))
+        };
+    }
+    // Print list and clear: prints both tables, then empties Pulled (Not found stays). A snapshot is kept for "Print again".
+    async function livePrint(opt) {
+        opt = opt || {};
+        if (!isSuper()) throw new Error('Only the Super Admin can print the pull-out list.');
+        if (!window.ibaOfficePrint || !window.ibaOfficePrint.printPullList) throw new Error('Open the AI Office on the office PC (print helper) to print.');
+        const s = livePrintSections();
+        if (!s.pulled.length && !s.notFound.length) throw new Error('The list is empty.');
+        const stamp = Date.now();
+        // the print helper only takes job ids "daily-pullout-YYYY-MM-DD(-N)" and skips an id it printed before:
+        // the old automatic lists used -2 ... -59, so these take -60 ... -99 (40 prints a day)
+        const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Qatar', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(stamp));
+        const seq = await mainDb().ref(LIVE_LAST + '_seq/' + day).transaction((n) => (Number(n) || 59) + 1);
+        const n = Number(seq.snapshot.val()) || 60;
+        if (n > 99) throw new Error('Too many pull-out prints today (40). Print again tomorrow.');
+        const job = 'daily-pullout-' + day + '-' + n;
+        await window.ibaOfficePrint.printPullList(job, s, opt);
+        try { await mainDb().ref(LIVE_LAST).set(Object.assign({ at: stamp, job, by: me() }, s)); } catch (_) {}
+        const cleared = await liveClear('pulled');
+        return { pulled: s.pulled.length, notFound: s.notFound.length, cleared };
+    }
+    async function livePrintAgain(opt) {
+        const last = (await mainDb().ref(LIVE_LAST).once('value')).val();
+        if (!last) return null;
+        await window.ibaOfficePrint.printPullList(last.job || ('daily-pullout-' + new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Qatar', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(last.at)) + '-99'), { pulled: last.pulled || [], notFound: last.notFound || [] }, Object.assign({}, opt, { force: true }));
+        return { at: last.at, count: (last.pulled || []).length + (last.notFound || []).length };
+    }
+
+    // ---- the collected list window (Pipeline stage 7 "PO Pull Out", Sami's card, command "po pull") ----------
+    let lw = null;
+    function liveClose() { if (lw) { liveSubs.delete(lw.__draw); if (lw.isConnected) lw.remove(); } lw = null; }
+    function liveDraw(w) {
+        const r = liveRows(), pulled = r.filter((x) => x.state === 'pulled'), nf = r.filter((x) => x.state !== 'pulled');
+        const first = r.length ? Math.min(...r.map((x) => x.at || Date.now())) : 0;
+        w.querySelector('[data-live-stats]').innerHTML =
+            '<div class="iba-live-stat"><span>Collected</span><b>' + r.length + '</b></div>' +
+            '<div class="iba-live-stat is-ok"><span>Marked Inactive</span><b>' + pulled.length + '</b></div>' +
+            '<div class="iba-live-stat is-warn"><span>Not found in Progress-PO</span><b>' + nf.length + '</b></div>' +
+            '<div class="iba-live-stat"><span>List started</span><b class="is-sm">' + (first ? esc(when(first)) : '—') + '</b></div>';
+        const chip = (cls, t) => '<span class="iba-live-chip ' + cls + '">' + esc(t) + '</span>';
+        const stCls = (s) => /ceo|coo|approval|in process/i.test(s) ? 'is-warn' : /accounts|paid/i.test(s) ? 'is-ok' : 'is-info';
+        w.querySelector('[data-live-pulled]').innerHTML = pulled.length
+            ? '<table class="iba-live-t"><thead><tr><th scope="col">#</th><th scope="col">Collected</th><th scope="col">PO</th><th scope="col">Vendor</th><th scope="col">Site</th><th scope="col">Invoice no.</th><th scope="col">Found by</th><th scope="col">Progress-PO</th></tr></thead><tbody>' +
+              pulled.map((x, i) => '<tr><td class="is-dim">' + (i + 1) + '</td><td>' + esc(when(x.at)) + '</td><th scope="row">' + esc(x.po) + '</th><td>' + esc(x.supplier || '—') + '</td><td>' + esc(x.project ? 'Site ' + x.project : '—') + '</td><td>' + esc((x.invs || []).join(', ') || '—') + '</td><td>' + esc(liveSrc(x)) + '</td><td>' + chip('is-ok', 'Inactive ✓') + '</td></tr>').join('') + '</tbody></table>'
+            : '<p class="iba-esn-sub">Nothing pulled yet. Sami adds POs here when Rina collects, when you confirm a receipt, and in the daily check.</p>';
+        w.querySelector('[data-live-nf]').innerHTML = nf.length
+            ? '<table class="iba-live-t is-nf"><thead><tr><th scope="col">#</th><th scope="col">Collected</th><th scope="col">PO</th><th scope="col">Vendor</th><th scope="col">Site</th><th scope="col">Previous invoice no.</th><th scope="col">Prev. amount</th><th scope="col">Prev. status</th><th scope="col">Prev. date</th><th scope="col"><span class="iba-sr">Remove</span></th></tr></thead><tbody>' +
+              nf.map((x, i) => '<tr><td class="is-dim">' + (i + 1) + '</td><td>' + esc(when(x.at)) + '</td><th scope="row" title="' + esc(x.why || '') + '">' + esc(x.po) + (x.state === 'retry' ? '<small class="is-warn">' + esc(x.why || 'Still Active') + '</small>' : (x.why ? '<small>' + esc(x.why) + '</small>' : '')) + '</th><td>' + esc(x.supplier || '—') + '</td><td>' + esc(x.project ? 'Site ' + x.project : '—') + '</td>' +
+                (x.prev ? '<td>' + esc(x.prev.inv || '—') + '</td><td class="is-num">' + esc(moneyTxt(x.prev.amount)) + '</td><td>' + (x.prev.status ? chip(stCls(x.prev.status), x.prev.status) : '—') + '</td><td>' + esc(x.prev.date || '—') + '</td>'
+                        : '<td colspan="4" class="is-dim">No earlier invoice on this PO</td>') +
+                '<td><button type="button" class="iba-live-x" data-live-drop="' + esc(x.po) + '" aria-label="Remove PO ' + esc(x.po) + ' from the list" title="Remove from the list"><i class="fa-solid fa-xmark"></i></button></td></tr>').join('') + '</tbody></table>'
+            : '<p class="iba-esn-sub">None. Every collected PO was found Active and pulled.</p>';
+        w.querySelector('[data-live-nfn]').textContent = nf.length ? nf.length + ' PO' + (nf.length === 1 ? '' : 's') + ' · the original is not Active, so it is probably still with you' : '';
+        w.querySelector('[data-live-pn]').textContent = pulled.length + ' PO' + (pulled.length === 1 ? '' : 's') + ' · newest at the bottom';
+        w.querySelector('[data-live-print]').disabled = !r.length;
+        w.querySelector('[data-live-clear]').disabled = !pulled.length;
+        const m = Object.keys(list).length;
+        const man = w.querySelector('[data-live-manual]');
+        man.hidden = false; man.textContent = m ? 'Manual +Del list (' + m + ')' : 'Add PO by hand';
+    }
+    async function openLive(opts) {
+        if (!isSuper()) { say('The PO pull-out list is for the Super Admin only.'); return; }
+        liveClose(); close();
+        watchLive(); watchList();
+        const w = lw = document.createElement('div');
+        w.id = 'iba-esn';
+        w.className = 'iba-esn-ov iba-pull iba-live';
+        w.tabIndex = -1;
+        w.innerHTML = '<div class="iba-esn-box is-wide" role="dialog" aria-modal="true" aria-label="PO Pull Out list">' +
+            '<div class="iba-esn-head"><b><i class="fa-solid fa-folder-minus"></i> PO Pull Out list</b>' +
+            '<button type="button" class="iba-esn-x" data-live-x aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>' +
+            '<div class="iba-esn-body"><p class="iba-esn-sub">Sami keeps collecting here all day. Nothing prints by itself. Each PO is marked Inactive the moment it is collected. Print when you want, or clear the list when you are done.</p>' +
+            '<div class="iba-live-stats" data-live-stats></div>' +
+            '<h3 class="iba-live-h">Pulled · marked Inactive <small data-live-pn></small></h3><div class="iba-live-wrap" data-live-pulled></div>' +
+            '<h3 class="iba-live-h is-warn">Not found in Progress-PO <small data-live-nfn></small></h3>' +
+            '<p class="iba-esn-sub">A new invoice was collected, but the original is not back in Progress-PO yet (still in approval, or approved and not put back). Nothing was changed. The columns show the PO\'s previous invoice. When the original is Active again, Sami pulls it and moves it up.</p>' +
+            '<div class="iba-live-wrap is-nf" data-live-nf></div><div class="iba-esn-err" data-live-err></div></div>' +
+            '<div class="iba-esn-foot"><button type="button" class="iba-esn-btn" data-live-manual hidden></button>' +
+            '<label class="iba-live-prn">Printer <select data-live-printer><option>' + esc((window.ibaOfficePrint && window.ibaOfficePrint.pullPrinter && window.ibaOfficePrint.pullPrinter()) || 'THE NEW BLACK') + '</option></select></label>' +
+            '<button type="button" class="iba-esn-btn" data-live-again title="Print the last printed list again. Nothing changes.">Print last again</button><span class="iba-esn-sp"></span>' +
+            '<button type="button" class="iba-esn-btn" data-live-clear>Clear list</button>' +
+            '<button type="button" class="iba-esn-btn is-go" data-live-print><i class="fa-solid fa-print"></i> Print list and clear</button></div></div>';
+        const host = (opts && opts.host) || document.body;
+        host.appendChild(w);
+        if (host !== document.body) w.style.zIndex = '50';
+        const err = w.querySelector('[data-live-err]'), sel = w.querySelector('[data-live-printer]');
+        const note = (t) => { err.textContent = t || ''; };
+        w.__draw = () => { if (w.isConnected) liveDraw(w); };
+        liveSubs.add(w.__draw);
+        const P = window.ibaOfficePrint;
+        if (P && P.checkHelper) P.checkHelper().then((h) => {
+            if (!h || !h.ok || !Array.isArray(h.printers) || !h.printers.length) return;
+            const cur = sel.value, names = h.printers.includes(cur) ? h.printers : [cur].concat(h.printers);
+            sel.innerHTML = names.map((n) => '<option' + (n === cur ? ' selected' : '') + '>' + esc(n) + '</option>').join('');
+        }).catch(() => {});
+        w.addEventListener('click', async (e) => {
+            if (e.target === w || e.target.closest('[data-live-x]')) return liveClose();
+            const b = e.target.closest('button');
+            if (!b || b.disabled) return;
+            if (b.hasAttribute('data-live-manual')) { liveClose(); return openList({ host, add: true }); }
+            if (b.dataset.liveDrop) { await mainDb().ref(LIVE + '/' + b.dataset.liveDrop).remove(); return; }
+            if (b.hasAttribute('data-live-clear')) {
+                if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Sure? Clear pulled POs'; setTimeout(() => { if (b.isConnected) { b.dataset.sure = ''; b.textContent = 'Clear list'; } }, 4000); return; }
+                b.disabled = true; const n = await liveClear('pulled'); note(n + ' pulled PO(s) cleared. Not found POs stay.'); b.dataset.sure = ''; b.textContent = 'Clear list'; return;
+            }
+            if (b.hasAttribute('data-live-print') || b.hasAttribute('data-live-again')) {
+                const again = b.hasAttribute('data-live-again');
+                if (P && P.setPullPrinter) P.setPullPrinter(sel.value);
+                b.disabled = true; note((again ? 'Printing the last list again on ' : 'Printing on ') + sel.value + '…');
+                try {
+                    if (again) { const r = await livePrintAgain({ printer: sel.value }); note(r ? 'Printed again: ' + r.count + ' row(s).' : 'Nothing was printed yet.'); }
+                    else { const r = await livePrint({ printer: sel.value }); note('Printed ' + r.pulled + ' pulled + ' + r.notFound + ' not found on ' + sel.value + '. Pulled list cleared.'); }
+                } catch (x) { note('Not printed: ' + ((x && x.message) || x) + '. The list was not cleared.'); }
+                finally { b.disabled = false; liveDraw(w); }
+            }
+        });
+        w.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); liveClose(); } });
+        w.focus();
+        try { if (!liveReady) { live = (await mainDb().ref(LIVE).once('value')).val() || {}; liveReady = true; } } catch (e) { note('Could not load the list: ' + ((e && e.message) || e)); }
+        liveDraw(w);
+        liveRecheck().then((r) => { if (r && r.pulled && r.pulled.length) note('Found Active again and pulled: PO ' + r.pulled.join(', ') + '.'); }).catch(() => {});
+    }
+
+    window.ibaPoFile = { collectDailyPullOut, closeDailyPullOut, reprintDailyPullOut, watchList, pendingPullPOs: () => listReady ? [...new Set(rows().map(row => String(row.po)))] : null, startPullReview, savedPullCount: () => savedPull.length, savedPullPOs: () => savedPull.map(row => String(row.po)), clearPullReview: () => { if (!startingPull) savedPull = []; }, activeOf, isActive, lookup, addToList, addOne, openList, markButton, today, classify, requestOriginal, offerReq, queueReq,
+        liveAdd, liveRecheck, liveClear, livePrint, livePrintAgain, openLive, watchLive, liveCounts, onLive: (fn) => { liveSubs.add(fn); return () => liveSubs.delete(fn); } };
 })();

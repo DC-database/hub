@@ -25,7 +25,7 @@
 (function () {
 'use strict';
 if (window.ibaOfficePrint) return;
-const VERSION = '18.0.0-p797';
+const VERSION = '18.0.0-p798';
 const HELPER_MIN = '18.0.0-p151'; // patch 151: helper that checks the Windows queue
 const ROOT = 'system_settings/office_print_queue';
 const HELPER = 'http://localhost:47123';
@@ -805,6 +805,66 @@ async function printDailyPullOut(day, rows, opt) {
   return { printer: want, queue: receipt.queue || '' };
 }
 
-window.ibaOfficePrint = { VERSION, ceoPhone, helper, isPrimary, isCooName, PLACES, dnaSkip, printDailyPullOut, pullPrinter, setPullPrinter, scan, count, open, loadQueue, stampPage1, pdfLib, checkHelper, inHours, fitA4, PRINTER, findPdf, findSrvPdf, scanBatch, list, resetRow, skipRow, helperState, retainedCooApproval, printOne: (id) => { const x = Object.assign({ id }, Qd[id] || {}); return x.place === '' ? Promise.resolve(false) : printOne(x, x.place || 'M', false); } };
+// p798 (martin): the collected PO Pull Out list prints only when he presses "Print list and clear".
+// Two tables on A4: Pulled (marked Inactive) and Not found in Progress-PO (with the PO's previous invoice).
+async function printPullList(job, s, opt) {
+  opt = opt || {};
+  const want = opt.printer || pullPrinter();
+  const h = await checkHelper();
+  if (!h.ok) throw new Error('The print helper is not running on this PC.');
+  if (!h.dailyPullOutPrinter) throw new Error('The pull-out needs the updated local print helper.');
+  if (want !== h.dailyPullOutPrinter && !h.pullOutPick) throw new Error('To print on ' + want + ', update the print helper (run "Install print helper.bat" again).');
+  if (Array.isArray(h.printers) && h.printers.length && !h.printers.includes(want)) throw new Error('Windows has no printer called ' + want + '. Pick another printer.');
+  const lib = await pdfLib(), doc = await lib.PDFDocument.create();
+  const now = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Qatar', weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).format(new Date());
+  const A = { cols: [60, 250, 370, 650, 760], head: ['Collected', 'PO', 'Vendor', 'Site', 'Invoice no.'], get: (r) => [r.collected, r.po, r.vendor, r.site ? 'Site ' + r.site : '', r.inv] };
+  const B = { small: true, cols: [50, 205, 290, 500, 585, 735, 875, 1035], head: ['Collected', 'PO', 'Vendor', 'Site', 'Prev. invoice', 'Prev. amount', 'Prev. status', 'Date'], get: (r) => [r.collected, r.po, r.vendor, r.site ? 'Site ' + r.site : '', r.prevInv, r.prevAmount, r.prevStatus, r.prevDate] };
+  // flatten into lines so pages break anywhere
+  const lines = [];
+  lines.push({ t: 'h', text: 'Pulled · marked Inactive (' + s.pulled.length + ')', def: A });
+  if (s.pulled.length) { lines.push({ t: 'th', def: A }); s.pulled.forEach((r) => lines.push({ t: 'tr', def: A, r })); } else lines.push({ t: 'p', text: 'None.' });
+  if (s.notFound.length) {
+    lines.push({ t: 'gap' });
+    lines.push({ t: 'h', text: 'Not found in Progress-PO (' + s.notFound.length + ')', def: B });
+    lines.push({ t: 'th', def: B }); s.notFound.forEach((r) => lines.push({ t: 'tr', def: B, r }));
+  }
+  const H = { h: 58, th: 42, tr: 40, p: 40, gap: 24 }, TOP = 200, BOTTOM = 1620;
+  const pages = []; let cur = [], y = TOP;
+  for (const ln of lines) {
+    if (y + H[ln.t] > BOTTOM && cur.length) { pages.push(cur); cur = []; y = TOP; if (ln.t === 'tr') { cur.push({ t: 'th', def: ln.def, y }); y += H.th; } }
+    cur.push(Object.assign({}, ln, { y })); y += H[ln.t];
+  }
+  if (cur.length) pages.push(cur);
+  for (let pi = 0; pi < pages.length; pi++) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1190; canvas.height = 1684;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, canvas.height);
+    g.fillStyle = '#111'; g.font = 'bold 44px Arial'; g.fillText('PO Pull Out list', 60, 92);
+    g.font = '24px Arial';
+    g.fillText('Printed ' + now + '  |  ' + s.pulled.length + ' pulled · ' + s.notFound.length + ' not found  |  Page ' + (pi + 1) + ' of ' + pages.length, 60, 138);
+    for (const ln of pages[pi]) {
+      const cols = ln.def ? ln.def.cols : [];
+      const cell = (vals, font) => { g.font = font; vals.forEach((v, i) => g.fillText(String(v == null || v === '' ? '—' : v), cols[i], ln.y + 28, (cols[i + 1] || 1140) - cols[i] - 10)); };
+      g.fillStyle = '#111';
+      if (ln.t === 'h') { g.font = 'bold 30px Arial'; g.fillText(ln.text, 60, ln.y + 36); }
+      else if (ln.t === 'p') { g.font = 'italic 22px Arial'; g.fillStyle = '#555'; g.fillText(ln.text, 60, ln.y + 28); }
+      else if (ln.t === 'th') { g.fillStyle = '#eef1f4'; g.fillRect(50, ln.y, 1090, H.th - 2); g.fillStyle = '#111'; cell(ln.def.head, ln.def.small ? 'bold 18px Arial' : 'bold 20px Arial'); }
+      else if (ln.t === 'tr') { g.fillStyle = '#ddd'; g.fillRect(50, ln.y + H.tr - 1, 1090, 1); g.fillStyle = '#111'; cell(ln.def.get(ln.r), ln.def.small ? '18px Arial' : '20px Arial'); }
+    }
+    const png = await doc.embedPng(canvas.toDataURL('image/png'));
+    const page = doc.addPage([595, 842]);
+    page.drawImage(png, { x: 0, y: 0, width: 595, height: 842 });
+  }
+  const bytes = await doc.save();
+  const q = '/print-pullout?job=' + encodeURIComponent(job) +
+    (want !== h.dailyPullOutPrinter || h.pullOutPick ? '&printer=' + encodeURIComponent(want) : '') + (opt.force ? '&again=1' : '');
+  const receipt = await helper(q, { method: 'POST', body: bytes, headers: { 'Content-Type': 'application/pdf' }, timeout: 90000 });
+  if (receipt.printer !== want) throw new Error('The helper printed on ' + receipt.printer + ', not ' + want + '.');
+  if (!receipt.accepted && !opt.force) throw new Error('Windows did not show the page in the ' + want + ' queue.');
+  return { printer: want, queue: receipt.queue || '' };
+}
+
+window.ibaOfficePrint = { VERSION, ceoPhone, helper, isPrimary, isCooName, PLACES, dnaSkip, printDailyPullOut, printPullList, pullPrinter, setPullPrinter, scan, count, open, loadQueue, stampPage1, pdfLib, checkHelper, inHours, fitA4, PRINTER, findPdf, findSrvPdf, scanBatch, list, resetRow, skipRow, helperState, retainedCooApproval, printOne: (id) => { const x = Object.assign({ id }, Qd[id] || {}); return x.place === '' ? Promise.resolve(false) : printOne(x, x.place || 'M', false); } };
 console.info('%cIBA Office Ready to Print ' + VERSION + ' loaded', 'color:#138A97;font-weight:700');
 })();

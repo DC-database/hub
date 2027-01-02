@@ -3776,8 +3776,8 @@
         advance_pay: { name: 'Advance payment', icon: 'fa-hand-holding-dollar', superOnly: true, check: () => !!window.ibaAdvance,
             desc: 'Drop a PO Excel file named like 67905-25%.xlsx: the original lines get Unit Price 0 and 4 lines are added (Advance Payment 25% + Outstanding Payment, Qty Option Supplier, then the same with Our). Download the "- payment" copy. Runs in the browser; nothing uploaded.',
             ask: () => [], action: () => { if (window.ibaAdvance) window.ibaAdvance.open(); } },
-        po_pull: { name: 'PO pull-out list', icon: 'fa-folder-minus', superOnly: true, desc: 'Original POs to take out of your paper file: added with +Del / the folder button, or type PO numbers in the box. Optional Given to name makes an Original PO job (PO Revision). Tick Pulled, then Proceed: ticked POs become Inactive and the list is cleared.',
-            ask: () => [], action: () => { if (window.ibaPoFile) window.ibaPoFile.openList({ add: true }); } }, // 17.0.5 patch 116: one skill (Add PO to pull-out list merged in)
+        po_pull: { name: 'PO pull-out list', icon: 'fa-folder-minus', superOnly: true, desc: 'Original POs Sami collected and marked Inactive today (Pulled), plus POs not found Active in Progress-PO with their previous invoice. Nothing prints by itself: Print list and clear, or Clear list. Add PO by hand opens the +Del list.',
+            ask: () => [], action: () => { if (window.ibaPoFile) (window.ibaPoFile.openLive || window.ibaPoFile.openList)({ add: true }); } }, // p798: the collected PO Pull Out list (Add PO by hand inside); 17.0.5 patch 116: one skill (Add PO to pull-out list merged in)
         // 18.0.0 patch 28 (martin): everyone; hidden by default, kept per person on this PC (js/iba-1800-dash.js)
         dash_charts: { name: 'Hide / show Dashboard charts', icon: 'fa-chart-pie', check: () => !!window.ibaDash2,
             desc: 'Hide or show the pie and the Invoice Flow bars on your Dashboard (only on this PC). Amounts (QAR) still show only for money people.',

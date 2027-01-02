@@ -1,0 +1,43 @@
+/* ==========================================================================
+   css/iba-1800-pulllive.css — 18.0.0 patch 798
+   The collected PO Pull Out list window (js/iba-1705-release.js openLive):
+   Pulled (marked Inactive) + Not found in Progress-PO, no automatic print.
+   Inside @layer iba-ui (the app's table hover rule lives there with !important).
+   ========================================================================== */
+@layer iba-ui {
+  html body #iba-esn.iba-live .iba-esn-box { width: min(1240px, 100%) !important; }
+  html body #iba-esn.iba-live .iba-live-stats { display: flex; flex-wrap: wrap; gap: 10px; }
+  html body #iba-esn.iba-live .iba-live-stat { flex: 1 1 170px; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05); }
+  html body #iba-esn.iba-live .iba-live-stat span { display: block; font-size: 12px; color: #c9d4e0; }
+  html body #iba-esn.iba-live .iba-live-stat b { display: block; margin-top: 2px; font-size: 24px; color: #fff; }
+  html body #iba-esn.iba-live .iba-live-stat b.is-sm { font-size: 15px; margin-top: 7px; }
+  html body #iba-esn.iba-live .iba-live-stat.is-ok b { color: #7fd6a8; }
+  html body #iba-esn.iba-live .iba-live-stat.is-warn b { color: #f0b46a; }
+  html body #iba-esn.iba-live .iba-live-h { margin: 8px 0 0 !important; font-size: 16px !important; color: #fff !important; }
+  html body #iba-esn.iba-live .iba-live-h.is-warn { color: #f0b46a !important; }
+  html body #iba-esn.iba-live .iba-live-h small { margin-left: 8px; font-size: 12.5px; font-weight: 400; color: #c9d4e0; }
+  html body #iba-esn.iba-live .iba-live-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid rgba(255,255,255,0.12); }
+  html body #iba-esn.iba-live .iba-live-wrap.is-nf { border-color: rgba(240,180,106,0.45); }
+  html body #iba-esn.iba-live .iba-live-wrap > .iba-esn-sub { padding: 10px 12px; }
+  html body #iba-esn.iba-live table.iba-live-t { width: 100%; min-width: 860px; border-collapse: separate; border-spacing: 0; font-size: 13.5px; }
+  html body #iba-esn.iba-live table.iba-live-t th,
+  html body #iba-esn.iba-live table.iba-live-t td { padding: 8px 10px !important; text-align: left; vertical-align: middle; border-bottom: 1px solid rgba(255,255,255,0.08) !important; color: #eef3f8 !important; background: transparent !important; }
+  html body #iba-esn.iba-live table.iba-live-t thead th { background: rgba(255,255,255,0.07) !important; color: #c9d4e0 !important; font-size: 12px !important; font-weight: 600; white-space: nowrap; }
+  html body #iba-esn.iba-live table.iba-live-t tbody th { font-weight: 700; }
+  html body #iba-esn.iba-live table.iba-live-t tbody th small { display: block; font-weight: 400; font-size: 11.5px; color: #c9d4e0; max-width: 220px; }
+  html body #iba-esn.iba-live table.iba-live-t tbody th small.is-warn { color: #f0b46a; }
+  html body #iba-esn.iba-live table.iba-live-t tbody tr:last-child > * { border-bottom: 0 !important; }
+  html body #iba-esn.iba-live table.iba-live-t tbody tr:hover > * { background: rgba(255,255,255,0.05) !important; color: #fff !important; }
+  html body #iba-esn.iba-live table.iba-live-t .is-dim { color: #9fb0c2 !important; }
+  html body #iba-esn.iba-live table.iba-live-t .is-num { text-align: right; white-space: nowrap; }
+  html body #iba-esn.iba-live .iba-live-chip { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; background: rgba(143,186,240,0.16); color: #a9c8f3; }
+  html body #iba-esn.iba-live .iba-live-chip.is-ok { background: rgba(127,214,168,0.16); color: #8fe0b5; }
+  html body #iba-esn.iba-live .iba-live-chip.is-warn { background: rgba(240,180,106,0.16); color: #f3c083; }
+  html body #iba-esn.iba-live .iba-live-x { width: 30px; height: 30px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.18) !important; background: rgba(255,255,255,0.06) !important; color: #fff !important; cursor: pointer; }
+  html body #iba-esn.iba-live .iba-live-prn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #c9d4e0; }
+  html body #iba-esn.iba-live .iba-live-prn select { height: 32px; padding: 0 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.18); background: rgba(6,14,24,0.6); color: #fff; font: inherit; }
+  html body #iba-esn.iba-live .iba-live-prn option { background: #10233a; color: #fff; }
+  html body #iba-esn.iba-live .iba-esn-foot { flex-wrap: wrap; }
+  html body #iba-esn.iba-live .iba-esn-err { color: #f3c083 !important; font-size: 13px; }
+  html body #iba-esn.iba-live .iba-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}

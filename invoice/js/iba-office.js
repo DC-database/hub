@@ -2098,7 +2098,7 @@ async function saveReceivedInvoice(row, from, target, opt = {}) { // p317: opt.a
   const jobs = [
     async () => { await G('updateInvoiceTaskLookup')?.(row.po, row.key, saved, original.attention); },
     async () => { await window.logInvoiceHistory?.(row.po, row.key, target, opt.note || ((from === 'report' ? 'Report received in AI Office by ' : from === 'approved' ? 'Approved invoice moved on in AI Office by ' : 'Physical receipt confirmed in AI Office by ') + meName())); },
-    async () => { await window.ibaPoFile?.collectDailyPullOut?.(todayQ(), [{ po: row.po, inv: saved }]); }
+    async () => { const r = await window.ibaPoFile?.liveAdd?.([{ po: row.po, inv: saved, key: row.key }], 'receipt'); if (r && (r.pulled.length || r.notFound.length)) pullLog(r, 'from the receipt'); } // p798
   ];
   const pending = await Promise.allSettled(jobs.map(run => run()));
   pending.forEach(item => { if (item.status === 'rejected') log('Invoice receipt follow-up: ' + esc(item.reason?.message || item.reason)); });
@@ -3054,7 +3054,7 @@ window.ibaOfficeDesk = {
     if (k === 'accounts-csv') return copyAccountsCsv();
     if (k === 'scan-inv') return openScanBatch('inv');
     if (k === 'queue') return checkWaitingPullOut();
-    if (k === 'pull') { const file = window.ibaPoFile; if (file && file.openList) return file.openList({ host: root }); log('The PO Pull Out list is not loaded on this page.'); } }
+    if (k === 'pull') { const file = window.ibaPoFile; if (file && file.openLive) return file.openLive({ host: root }); if (file && file.openList) return file.openList({ host: root }); log('The PO Pull Out list is not loaded on this page.'); } }
 };
 // p176: "what can I do" = the commands for this person's position (Super Admin gets the bot commands too)
 function officeCommandEntries() {
@@ -5485,7 +5485,7 @@ async function rinaCollect(force, onePo) {
     /^new entry(?: \(with .+\))?$/i.test(String(r.job?.remarks || r.job?.status || r.status).trim()) &&
     (!morning || (r.timestamp > 0 && clock.format(new Date(r.timestamp)) < todayKey)) &&
     (!late || (r.timestamp > 0 && r.timestamp < cutoff)));
-  if (!todo.length && !force && isSuperNow() && rinaLate()) { await finishDailyPullOut(todayKey); await sweepPullOut(false); }
+  if (!todo.length && !force && isSuperNow() && rinaLate()) await sweepPullOut(false); // p798: no automatic pull-out print
   if (!todo.length) { if (force) { log(flt ? `<b>Rina</b>: ${esc(flt.label)} is at Reception but needs you first (see the Reception cabinet).` : '<b>Rina</b>: nothing new at Reception.'); say(b, 'Nothing new at Reception', 2600); } return; }
   collecting = true; paintBots(true);
   try {
@@ -5513,9 +5513,12 @@ async function rinaCollect(force, onePo) {
     if (unsure.length) log(`<b>Rina</b> left ${unsure.length} at Reception for you: ${unsure.join('; ')}.`);
     if (isSuperNow()) {
       try {
-        await window.ibaPoFile?.collectDailyPullOut?.(todayKey, made);
-        // p372 (martin): Sami prints the Active POs on THE NEW BLACK and marks them Inactive right after each collection
-        if (made.length) await finishDailyPullOut(todayKey);
+        // p798 (martin): no automatic print. Sami marks the Active originals Inactive at once and keeps them on the
+        // PO Pull Out list (collected time); POs not Active in Progress-PO go under Not found with their previous invoice.
+        if (made.length) {
+          const res = await window.ibaPoFile?.liveAdd?.(made, 'rina');
+          if (res) pullLog(res, 'from this collection');
+        }
         await sweepPullOut(false); // p388: once a day, In Process / CEO Approval POs too
       } catch (error) {
         // Keep the original review path available if saving the daily list failed.
@@ -5531,16 +5534,28 @@ async function finishDailyPullOut(day, opt) {
   catch (error) { console.warn('Could not finish the daily PO pull-out list', error); return { printed: [], empty: 0, errors: [String(error.message || error)], waiting: 0 }; }
 }
 const samiPullOut = new Set();
-let samiPullLater = '';
+let samiPullLater = '', pullLiveSub = null;
 function samiPullPOs() {
   const file = window.ibaPoFile;
   file?.watchList?.();
+  file?.watchLive?.(); // p798: the collected list repaints Sami's ask when it changes
+  if (!pullLiveSub && file?.onLive) pullLiveSub = file.onLive(() => { try { paintBots(false); } catch (_) {} });
   return file?.pendingPullPOs?.() || [...samiPullOut];
 }
 async function reviewSamiPullOut() {
   const file = window.ibaPoFile;
-  if (!isSuperNow() || GUEST || root.hidden || !file?.openList) return;
-  await file.openList({ host: root, review: true, reviewPOs: samiPullPOs(), onReviewSaved: () => paintBots(true) });
+  if (!isSuperNow() || GUEST || root.hidden) return;
+  if (file?.openLive) return file.openLive({ host: root }); // p798: the collected list (Pulled + Not found)
+  if (file?.openList) await file.openList({ host: root, review: true, reviewPOs: samiPullPOs(), onReviewSaved: () => paintBots(true) });
+}
+// p798: one office-log line for what Sami put on the PO Pull Out list
+function pullLog(res, where) {
+  const bits = [];
+  if (res.pulled.length) bits.push(`marked <b>${res.pulled.length}</b> PO(s) Inactive ${where} (${esc(res.pulled.join(', '))})`);
+  if (res.notFound.length) bits.push(`<b>${res.notFound.length}</b> not found in Progress-PO (${esc(res.notFound.join(', '))})`);
+  if (res.errors.length) bits.push(`could not mark ${esc(res.errors.join(', '))}`);
+  if (bits.length) log(`<b>Sami</b>: ${bits.join('; ')}. See <b>PO Pull Out</b> in the Pipeline. Nothing was printed.`);
+  try { paintBots(true); } catch (_) {}
 }
 async function openCollectedPullOut(collected, { fromSami = false } = {}) {
   const file = window.ibaPoFile;
@@ -5585,17 +5600,12 @@ async function sweepPullOut(force, opt) {
     for (const r of rows) if (/^(in process|ceo approval)$/.test(norm(r.status)) && r.po) items.push({ po: String(r.po), inv: { invNumber: r.invNumber || '' } });
     const pos = new Set(items.map((x) => x.po));
     if (force) log(`<b>Sami</b>: checking ${pos.size} PO(s) of In Process and CEO Approval in Progress-PO…`);
-    const added = await window.ibaPoFile.collectDailyPullOut(day, items);
-    let res = await finishDailyPullOut(day, opt);
-    // p389: another close was running -> wait for it, then try once more
-    for (let i = 0; i < 20 && res && res.busy; i++) { await new Promise((ok) => setTimeout(ok, 1500)); res = await finishDailyPullOut(day, opt); }
-    res = res || { printed: [], empty: 0, errors: [], waiting: 0 };
+    // p798: no print. Active originals are marked Inactive and go on the PO Pull Out list.
+    const res = (window.ibaPoFile.liveAdd ? await window.ibaPoFile.liveAdd(items, 'sweep') : null) || { pulled: [], notFound: [], errors: [] };
+    try { await window.ibaPoFile.liveRecheck?.(); } catch (_) {}
     try { if (!res.errors.length) localStorage.setItem(KEY, day); } catch (_) {}
-    const nPrinted = res.printed.reduce((t, x) => t + x.count, 0);
-    const pName = esc((opt && opt.printer) || window.ibaOfficePrint?.pullPrinter?.() || 'THE NEW BLACK');
-    if (res.errors.length) log(`<b>Sami</b>: ${pName} did not print the pull-out list: ${esc(res.errors.join(' · '))}. The POs stay Active until it prints. Use <b>Print pull-out</b> on Sami's card.`);
-    else if (nPrinted) log(`<b>Sami</b>: printed ${nPrinted} PO(s) on ${pName} and marked them Inactive: ${esc(res.printed.flatMap((x) => x.pos).join(', '))}.`);
-    else if (force) log(added ? `<b>Sami</b>: ${added} PO(s) found Active, but the list is still being handled (try again in 4 minutes).` : `<b>Sami</b>: nothing to print. None of the ${pos.size} PO(s) has an original that is still Active in Progress-PO.`);
+    if (res.pulled.length || res.errors.length) pullLog(res, 'in the daily check');
+    else if (force) log(`<b>Sami</b>: nothing to pull. None of the ${pos.size} PO(s) has an original that is still Active in Progress-PO.`);
   } catch (e) { console.warn('Sami pull-out sweep', e); log('<b>Sami</b>: could not check the open POs for the pull-out (' + esc(e.message || e) + ').'); }
   finally { pullSweeping = false; }
 }
@@ -5604,7 +5614,7 @@ async function openPullPrint() {
   if (!isSuperNow() || GUEST) { log('The PO pull-out is for Super Admins.'); return; }
   const P = window.ibaOfficePrint;
   if (!P?.checkHelper || !window.ibaPoFile?.closeDailyPullOut) { log('<b>Sami</b>: the print part of the office is not loaded yet.'); return; }
-  showList('Sami · Print pull-out', 'Pick the printer. Print now checks the In Process and CEO Approval POs, prints every original still Active, then marks them Inactive. Sami uses this printer from now on.', [], false);
+  showList('Sami · Print pull-out', 'Pick the printer. Print now prints the PO Pull Out list (Pulled + Not found), then clears the Pulled part. Sami uses this printer from now on.', [], false);
   const panel = Q('.iba-off-popb');
   panel.innerHTML = '<div class="iba-off-rows">Asking the print helper for the printers…</div>';
   const h = await P.checkHelper();
@@ -5613,19 +5623,19 @@ async function openPullPrint() {
   if (!list.includes(cur)) list.unshift(cur);
   const old = !h.pullOutPick ? '<p style="color:#b45309">The print helper on this PC is old: it can only print on ' + esc(h.dailyPullOutPrinter || 'THE NEW BLACK') + '. Run "Install print helper.bat" again to choose another printer.</p>' : '';
   panel.innerHTML = `<div class="iba-off-rows">${old}<label>Printer <select data-pp-printer>${list.map((n) => `<option${n === cur ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
-<p style="margin:10px 0 0"><button type="button" class="iba-off-sm" data-pp-go>Print now</button> <button type="button" class="iba-off-sm" data-pp-again title="Print today's last list again. Nothing changes in Progress-PO.">Print today's list again</button></p><p data-pp-out></p></div>`;
+<p style="margin:10px 0 0"><button type="button" class="iba-off-sm" data-pp-go>Print now</button> <button type="button" class="iba-off-sm" data-pp-again title="Print the last printed list again. Nothing changes in Progress-PO.">Print last list again</button></p><p data-pp-out></p></div>`;
   const sel = panel.querySelector('[data-pp-printer]'), out = panel.querySelector('[data-pp-out]');
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Qatar', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   panel.querySelector('[data-pp-go]').addEventListener('click', async () => {
     P.setPullPrinter(sel.value); out.textContent = 'Printing on ' + sel.value + '… (the result is in the office log)';
-    await sweepPullOut(true, { printer: sel.value, force: true });
-    out.textContent = 'Done. See the office log for what was printed.';
+    try { const r = await window.ibaPoFile.livePrint({ printer: sel.value }); out.textContent = `Printed ${r.pulled} pulled + ${r.notFound} not found on ${sel.value}. Pulled list cleared.`; } // p798
+    catch (e) { out.textContent = 'Not printed: ' + (e.message || e) + '. The list was not cleared.'; }
   });
   panel.querySelector('[data-pp-again]').addEventListener('click', async () => {
     P.setPullPrinter(sel.value); out.textContent = 'Printing today\'s list again on ' + sel.value + '…';
     try {
-      const r = await window.ibaPoFile.reprintDailyPullOut(day, { printer: sel.value });
-      out.textContent = r ? `Printed again: ${r.count} PO(s) on ${sel.value}.` : 'No list was printed today yet. Use Print now.';
+      const r = await window.ibaPoFile.livePrintAgain({ printer: sel.value }); // p798: the last printed list
+      out.textContent = r ? `Printed again: ${r.count} row(s) on ${sel.value}.` : 'No list was printed yet. Use Print now.';
     } catch (e) { out.textContent = 'Not printed: ' + (e.message || e); }
   });
 }
@@ -6791,12 +6801,15 @@ function botReviewHtml(only) { // only = a bot's name: just that bot's task tile
   else if (list.length && btLater !== list.length) asks.push({ b: 'Rina', t: `Under Review set: <b>${list.length} invoice${list.length > 1 ? 's' : ''}</b> (${nSrv} For SRV · ${list.length - nSrv} Report). ${saved ? 'Reviewed and saved. Press Start and I do the rest.' : 'Review the table once, Save, then Start.'}`, room: 'Your desk · ' + (saved ? 'Ready to start' : 'Review first'),
     btns: `<button type="button" data-bt="set">${saved ? 'Review again' : 'Review the set'}</button>${saved && invScan?.state !== 'waiting' ? '<button type="button" data-bt="inv-scans">Review INV scan list</button>' : ''}<div class="iba-off-btns"><button type="button" class="is-go" data-bt="start" ${saved ? '' : 'disabled title="Review the set and Save first"'}>Start</button><button type="button" class="is-cancel" data-bt="later">Later</button></div>` });
   const amb = prints().filter((x) => x.state === 'staged' && !x.file && x.candidates && x.candidates.length);
+  const lc = isSuperNow() ? window.ibaPoFile?.liveCounts?.() : null; // p798: collected PO Pull Out list
+  if (lc && lc.total) asks.push({ b: 'Sami', t: `PO Pull Out list: <b>${lc.pulled} pulled</b> (marked Inactive)${lc.notFound ? `, <b>${lc.notFound} not found</b> in Progress-PO` : ''}. Nothing printed. Review it, then print or clear it.`, room: 'PO Pull Out · Collected',
+    btns: `<button type="button" data-bt="sami-pull">Open the list</button>` });
   const savedPull = window.ibaPoFile?.savedPullCount?.() || 0;
   const pullPOs = isSuperNow() ? samiPullPOs().sort() : [];
   if ((savedPull || (pullPOs.length && samiPullLater !== JSON.stringify(pullPOs))) && isSuperNow()) asks.push({
     b: 'Sami', t: savedPull ? `<b>${savedPull} pulled PO(s)</b> saved. Press Start to mark them Inactive.` : `<b>${pullPOs.length} PO(s)</b> to check. Review, mark the ones you physically pulled, then Save.`,
-    room: 'PO Pull Out · Review first',
-    btns: `<button type="button" data-bt="sami-pull">Review the set</button><div class="iba-off-btns"><button type="button" class="is-go" data-bt="sami-pull-start" ${savedPull ? '' : 'disabled'}>Start</button><button type="button" class="is-cancel" data-bt="sami-pull-later">Later</button></div>`
+    room: 'Manual pull-out list · Review first',
+    btns: `<button type="button" data-bt="sami-manual">Review the set</button><div class="iba-off-btns"><button type="button" class="is-go" data-bt="sami-pull-start" ${savedPull ? '' : 'disabled'}>Start</button><button type="button" class="is-cancel" data-bt="sami-pull-later">Later</button></div>`
   });
   if (isSuperNow()) {
     const waiting = accountsWaitingRows().length, scan = window.ibaScanBatches?.status('srv');
@@ -6998,6 +7011,7 @@ async function btAction(act) {
   if (act === 'collect') { rinaCollect(true); paintBots(true); return; }
   if (act === 'call') { const B = BOTS.find((b) => b.name.toLowerCase() === btSel) || BOTS[0]; command('call ' + B.name); return; }
   if (act === 'sami-pull') return reviewSamiPullOut();
+  if (act === 'sami-manual') { const f = window.ibaPoFile; if (f?.openList && !root.hidden) return f.openList({ host: root, review: true, reviewPOs: samiPullPOs(), onReviewSaved: () => paintBots(true) }); return; } // p798: the +Del list
   if (act === 'sami-sweep') return sweepPullOut(true); // p388
   if (act === 'sami-print') return openPullPrint(); // p389
   if (act === 'sami-pull-start') {
