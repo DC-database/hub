@@ -608,7 +608,7 @@ function darkFollow(a, b, toCenter) {
 function stopOrbs() { orbs.forEach((o) => o.stop()); orbs = []; if (headOrb) { headOrb.stop(); headOrb = null; } }
 // bigger on phones (martin, Z Flip 8: "all a bit tiny"): the screen is drawn as if it were about 375 px wide
 const wideLow = () => (window.innerWidth || 0) > (window.innerHeight || 0) && (window.innerHeight || 0) < 620; // p837: phone turned (Duo landscape)
-function zoomNow() { if (root && root.classList.contains('snfull') && wideLow()) return Math.max(1.2, Math.min(1.5, (window.innerWidth || 700) / 600)); // p839: big enough to read, bars hidden const w = Math.min(window.innerWidth || 390, 700); return Math.max(1.1, Math.min(1.3, w / 375)); }
+function zoomNow() { if (root && root.classList.contains('snfull') && wideLow()) return Math.max(1.2, Math.min(1.5, (window.innerWidth || 700) / 600)); /* p839: big enough to read, bars hidden */ const w = Math.min(window.innerWidth || 390, 700); return Math.max(1.1, Math.min(1.3, w / 375)); }
 function applyZoom() { if (root) root.style.zoom = String(zoomNow()); }
 window.addEventListener('resize', () => { if (st.on) applyZoom(); });
 
