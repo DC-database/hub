@@ -3772,6 +3772,10 @@
             ask: () => [], action: () => { if (typeof window.ibaEsnPrinters === 'function') window.ibaEsnPrinters(); } },
         // 17.0.5 patch 38/39: POs to take out of the paper file (js/iba-1705-release.js)
         // 17.0.5 patch 68: forgot +Del? type POs into the pull-out list (cart)
+        // 18.0.0 patch 796 (martin): drop a PO Excel named like 67905-25%.xlsx, get Advance/Outstanding lines (js/iba-1800-advance.js)
+        advance_pay: { name: 'Advance payment', icon: 'fa-hand-holding-dollar', superOnly: true, check: () => !!window.ibaAdvance,
+            desc: 'Drop a PO Excel file named like 67905-25%.xlsx: the original lines get Unit Price 0 and 4 lines are added (Advance Payment 25% + Outstanding Payment, Qty Option Supplier, then the same with Our). Download the "- payment" copy. Runs in the browser; nothing uploaded.',
+            ask: () => [], action: () => { if (window.ibaAdvance) window.ibaAdvance.open(); } },
         po_pull: { name: 'PO pull-out list', icon: 'fa-folder-minus', superOnly: true, desc: 'Original POs to take out of your paper file: added with +Del / the folder button, or type PO numbers in the box. Optional Given to name makes an Original PO job (PO Revision). Tick Pulled, then Proceed: ticked POs become Inactive and the list is cleared.',
             ask: () => [], action: () => { if (window.ibaPoFile) window.ibaPoFile.openList({ add: true }); } }, // 17.0.5 patch 116: one skill (Add PO to pull-out list merged in)
         // 18.0.0 patch 28 (martin): everyone; hidden by default, kept per person on this PC (js/iba-1800-dash.js)
@@ -7453,7 +7457,7 @@
         po_report: ['Value, invoiced, paid, remaining', '#2a78d6'], approvals_list: ['Grouped list to print', '#b45309'],
         // 18.0.0 patch 5: the skills that sat in "More" get their short line too
         site_stock: ['All items of one site', '#0891b2'], find_lpo: ['Search LPO PDFs, send the link', '#C9A227'], ceo_sort: ['Single or Summary later', '#a855f7'], lpo_mail: ['One Outlook email per PO', '#2a78d6'],
-        po_pull: ['Originals out of the file', '#64748b'], dash_charts: ['Pie and bars on or off', '#2fa7a0'], dash_print: ['Pie and flow on A4', '#3b6fd8'], access_check: ['Who can see which pages', '#475569'], skill_access: ['Who can use each skill', '#b8901f']
+        po_pull: ['Originals out of the file', '#64748b'], advance_pay: ['Advance + outstanding lines', '#C9A227'], dash_charts: ['Pie and bars on or off', '#2fa7a0'], dash_print: ['Pie and flow on A4', '#3b6fd8'], access_check: ['Who can see which pages', '#475569'], skill_access: ['Who can use each skill', '#b8901f']
     };
     // 15.0.0 patch 45: skills in groups, most used on top, with a search box
     // 18.0.0 patch 5 (martin, mock-up https://claude.ai/artifact/S77GZiTiZ2mSHCd7cnvium): groups in work
@@ -7467,7 +7471,7 @@
         ['Approvals', ['approvals_list', 'apv_wa', 'urgent', 'stuck']],
         ['Inventory', ['merge_clean', 'photo_names', 'site_stock']],
         ['Reports and lists', ['xl_wa', 'xl_ur', 'po_report', 'sn_print_all', 'dash_print', 'site_list', 'weekly']],
-        ['LPO and PO file', ['find_lpo', 'lpo_mail', 'po_pull']],
+        ['LPO and PO file', ['find_lpo', 'lpo_mail', 'po_pull', 'advance_pay']],
         ['Admin tools', ['access_check', 'dbcheck', 'skill_access', 'handover']]
     ];
     const SKILL_NO_TILE = ['esn_printers', 'lpo_mailers'];
