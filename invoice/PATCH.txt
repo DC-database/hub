@@ -1,3 +1,11 @@
+18.0.0 patch 796 - 02-Jan-2027
+1. PO Pull Out (martin): nothing prints by itself any more. After a Rina collection, a confirmed receipt or the daily check, Sami marks every PO whose original is Active in Progress-PO Inactive at once and keeps it on the PO Pull Out list (Pulled), with the time it was collected, the invoice no. and what found it. The old automatic daily printed lists (p372-391) no longer print.
+2. Not found in Progress-PO: a collected or receipted PO whose original is not Active (still in approval, or approved and not put back) goes in its own table with the PO's PREVIOUS invoice (invoice no., amount, status, date). Nothing is changed for it. When its original is Active again, Sami marks it Inactive and moves it to Pulled (Found later); a row can also be removed with its x.
+3. The window (Pipeline stage 7 PO Pull Out, Sami's card, ask "PO Pull Out · Collected", command "po pull", IRIS skill PO pull-out list): counts, both tables, printer pick, Print list and clear (prints both tables, then empties Pulled; Not found stays), Clear list (press twice), Print last again, Add PO by hand (the manual +Del list). Print pull-out on Sami's card prints this list too.
+4. Print helper unchanged: job ids daily-pullout-<day>-60 to -99.
+IRIS note: PO Pull Out
+Files: index.html, css/iba-1800-pulllive.css (new), js/iba-1705-release.js, js/iba-office.js, js/iba-office-boot.js, js/iba-office-print.js, js/iba-assistant.js, js/iba-iris-brain.js
+
 18.0.0 patch 795 - 02-Jan-2027
 1. Speed, part 2 (martin: "do what is best for my system"). About half of the browser's style work came from one kind of style rule (ending in :is(...)), which the browser had to test on every element after every change. 373 of those rules are now written out one by one. Same look: every element was compared before and after in 12 page states, no differences apart from the moving clock. Style matching is about 25-30% less work.
 2. Opening the system no longer reloads itself once by mistake (the install file was counted as a missing update).
