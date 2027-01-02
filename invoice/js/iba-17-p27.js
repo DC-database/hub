@@ -197,7 +197,7 @@
     }
 
     // p829 (martin): the signed summary is kept for the MD. When Irwin prints a Summary Note with his signature, the same page
-    // (typed "Prepared by Irwin" + date, no signature picture) is saved in system_settings/md_summary_pages/<note>, with each line marked by its invoice (PO_key).
+    // (signature picture included, martin chose this 2-Jan-2027) is saved in system_settings/md_summary_pages/<note>, with each line marked by its invoice (PO_key).
     // The MD's phone opens it first when he opens that note in Approve; a PO number opens that invoice. Saved once per note + invoices.
     const mdSaved = {};
     function saveForMd(note) {
@@ -208,9 +208,6 @@
             const sig = note + '|' + keys.join(','); if (mdSaved[note] === sig) return;
             const root = ensureRoot(), d = (typeof db !== 'undefined' && db) || window.db; if (!root || !d) return;
             const wrap = document.createElement('div'); wrap.innerHTML = root.innerHTML;
-            // the signature PICTURE never leaves the office PC: the saved copy shows a typed line instead
-            wrap.querySelectorAll('img.sg').forEach((im) => im.remove());
-            wrap.querySelectorAll('.sgw').forEach((em) => { em.innerHTML = '<b style="font-size:10pt">Prepared by Irwin</b><br>' + em.innerHTML.replace(/^[^<]*<br>/, ''); });
             wrap.querySelectorAll('.p>table tbody tr').forEach((tr, i) => { const td = tr.children[1]; if (td && keys[i]) { td.setAttribute('data-k', keys[i]); td.classList.add('mdk'); } });
             const html = wrap.innerHTML + '<style>.mdk{color:#0b5cad;text-decoration:underline;font-weight:700;cursor:pointer}</style>';
             const id = note.replace(/[.#$\[\]\/]/g, '_').slice(0, 200);

@@ -1,3 +1,8 @@
+18.0.0 patch 830 - 02-Jan-2027
+1. MD phone Payment Summary: the saved copy now keeps martin's signature picture under Prepared By (martin's choice), as on paper.
+IRIS note: CEO Approval
+Files: index.html, js/iba-17-p27.js, js/iba-iris-brain.js
+
 18.0.0 patch 829 - 02-Jan-2027
 1. MD phone approval: the signed Payment Summary shows first. Printing a Summary Note with Irwin's signature saves the page (typed Prepared by Irwin + date; the signature picture stays on the office PC) (system_settings/md_summary_pages/<note>); on the phone the note's invoices are one card and opening it shows that page full screen. A PO number opens its invoice and unlocks its tick.
 IRIS note: CEO Approval
