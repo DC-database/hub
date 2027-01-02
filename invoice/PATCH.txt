@@ -1,3 +1,10 @@
+18.0.0 patch 792 - 02-Jan-2027
+1. Sums in the amount boxes (martin): Invoice Value and Amount to Pay, in Invoice Entry and on Batch Entry cards, take a sum like 500+200+300, 5000/5, 52,555 x 0.25 or 52,555 x 25%. Press Enter or leave the box and it turns into the answer (5000+10% = 5,500). Only the answer is saved.
+2. Invoice Value still copies into Amount to Pay in Invoice Entry, also when it came from a sum. Amount to Pay never copies back into Invoice Value.
+3. A sum that cannot be worked out (like 500+) stays as typed with a red edge, and the save refuses it, instead of keeping only the first number.
+IRIS note: Invoice flow
+Files: index.html, js/iba-1705-money.js, js/iba-iris-brain.js
+
 18.0.0 patch 791 - 02-Jan-2027
 1. COO approved printing (martin): one window lists every invoice in CEO Approval that came after the COO's ESN and prints page 1 with the ESN on A4 Color. Default tab "Not printed" = the CEO Approval (phone) switch put the ESN into the PDF and no paper came out; "All COO approved" lets you print one again. Tick, Print page 1 (N), one confirm, one by one.
 2. Opens from the AI Office Pipeline (stage 6 CEO set, button "COO approved · print (N)"), from the Invoice Management side menu "COO Approved Print" (Super Admin), and by typing "coo approved" in the office command bar.

@@ -8,6 +8,8 @@
    - Values the system puts in (open invoice, new card, "to Paid", retention
      0.00, assistant fill) are shown with commas at once.
    - While typing, commas appear live and the cursor stays in place.
+   - p792: a sum (500+200+300, 5000/5, 52,555 x 0.25, 52,555 x 25%) turns
+     into its answer on Enter or when leaving the box.
    ========================================================================== */
 (function () {
     'use strict';
@@ -77,10 +79,90 @@
         try { el.setSelectionRange(i, i); } catch (_) {}
     }, true);
 
+    // p792: a sum typed in the box (500+200+300, 5000/5, 52,555 x 0.25,
+    // 52,555 x 25%, 5000+10%) becomes its answer on Enter or when leaving the
+    // box. Only the answer is saved. Runs in the capture phase, so before the
+    // inline onblur formatCurrencyField (which would keep only the first number).
+    const isSum = (s) => { const t = String(s || '').replace(/[,\s]/g, ''); return /\d/.test(t) && /[+*xX\u00d7\/\u00f7%()]|.-/.test(t); };
+    function calc(s) {
+        const t = String(s || '').replace(/[,\s]/g, '').replace(/[xX\u00d7]/g, '*').replace(/\u00f7/g, '/');
+        if (!t || /[^0-9.+\-*\/%()]/.test(t)) return null;
+        let i = 0;
+        const peek = () => t[i];
+        function num() {
+            const m = /^\d*\.?\d+|^\d+\.?/.exec(t.slice(i));
+            if (!m) throw 0;
+            i += m[0].length;
+            return parseFloat(m[0]);
+        }
+        // factor: -x, (expr), number, each may end with % (= of 100)
+        function factor() {
+            let v, pct = false;
+            if (peek() === '-') { i++; const f = factor(); return { v: -f.v, pct: f.pct }; }
+            if (peek() === '+') { i++; return factor(); }
+            if (peek() === '(') { i++; v = expr(); if (peek() !== ')') throw 0; i++; } else v = num();
+            if (peek() === '%') { i++; v = v / 100; pct = true; }
+            return { v: v, pct: pct };
+        }
+        function term() {
+            let a = factor();
+            while (peek() === '*' || peek() === '/') {
+                const op = t[i++], b = factor();
+                if (op === '/' && b.v === 0) throw 0;
+                a = { v: op === '*' ? a.v * b.v : a.v / b.v, pct: false };
+            }
+            return a;
+        }
+        // 5000+10% = 5,500 (calculator style); 5000x10% = 500
+        function expr() {
+            let a = term().v;
+            while (peek() === '+' || peek() === '-') {
+                const op = t[i++], b = term();
+                const add = b.pct ? a * b.v : b.v;
+                a = op === '+' ? a + add : a - add;
+            }
+            return a;
+        }
+        try {
+            const v = expr();
+            if (i !== t.length || !isFinite(v)) return null;
+            return Math.round(v * 100) / 100;
+        } catch (_) { return null; }
+    }
+    // true when the box held a sum (worked out or marked wrong)
+    function solve(el) {
+        const v = desc.get.call(el);
+        if (!isSum(v)) { el.classList.remove('iba-money-bad'); return false; }
+        const n = calc(v);
+        if (n == null) {
+            el.classList.add('iba-money-bad');
+            el.title = 'This sum cannot be worked out. Use numbers with + - x / and %';
+            return true;
+        }
+        el.classList.remove('iba-money-bad');
+        if (el.title && /cannot be worked out/.test(el.title)) el.title = '';
+        desc.set.call(el, full(String(n)));
+        // same as typing the answer: Invoice Value still copies to Amount Paid
+        // (Invoice Entry), Amount Paid never copies back to Invoice Value
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+    }
+    document.addEventListener('keydown', (e) => {
+        const el = e.target;
+        if (e.key !== 'Enter' || !isMoney(el) || !isSum(desc.get.call(el))) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        solve(el);
+        try { el.select(); } catch (_) {}
+    }, true);
+
     // leaving the box: 100,000.00
     document.addEventListener('blur', (e) => {
         const el = e.target;
-        if (isMoney(el)) { const v = desc.get.call(el); if (v) desc.set.call(el, full(v)); }
+        if (!isMoney(el)) return;
+        if (solve(el)) return;
+        const v = desc.get.call(el); if (v) desc.set.call(el, full(v));
     }, true);
 
     // the old focus helper removed the commas while editing: keep them, just select
@@ -90,11 +172,24 @@
         if (typeof origClean === 'function') return origClean.apply(this, arguments);
     };
 
+    // p792: a wrong sum stays as typed (red edge) so the save refuses it,
+    // instead of the old formatter keeping only its first number
+    const origFormat = window.formatCurrencyField;
+    window.formatCurrencyField = function (input) {
+        if (isMoney(input) && isSum(desc.get.call(input))) return;
+        if (typeof origFormat === 'function') return origFormat.apply(this, arguments);
+    };
+
     function start() {
         wrapAll();
         const body = document.getElementById('im-batch-table-body');
         if (body) new MutationObserver(() => wrapAll(body)).observe(body, { childList: true });
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-    window.ibaMoney = { full: full, typed: typed };
+    window.ibaMoney = { full: full, typed: typed, calc: calc };
+
+    // wrong sum: red edge until fixed
+    const st = document.createElement('style');
+    st.textContent = 'input.iba-money-bad{outline:2px solid #ef4444 !important;outline-offset:1px}';
+    (document.head || document.documentElement).appendChild(st);
 })();
