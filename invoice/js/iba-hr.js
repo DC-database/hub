@@ -1038,12 +1038,13 @@ td{border:1px solid #9aa5b1;padding:4px 5px;height:19px;vertical-align:middle}td
 <div class="cm"><b>Comments (if any)</b>${esc(x.comments || '')}${x.decision && x.decision.note ? '<br>Rejected note: ' + esc(x.decision.note) : ''}</div>
 </body></html>`;
 }
-function previewForm(record) {
+function previewForm(record, draft = true) { // p814: draft false = the real form (approver's "View form")
   const dialog = document.createElement('dialog');
   dialog.id = 'iba-hr-print-preview';
   dialog.setAttribute('aria-label', 'Print preview');
   dialog.innerHTML = '<div class="iba-hr-preview-bar"><b>Print preview</b><button type="button" class="iba-hr-btn">Back to form</button></div><iframe title="Draft manpower print form" sandbox></iframe>';
-  dialog.querySelector('iframe').srcdoc = formHtml(record, { draft: true });
+  dialog.querySelector('iframe').srcdoc = formHtml(record, { draft });
+  if (!draft) { dialog.querySelector('.iba-hr-preview-bar b').textContent = 'Form · ' + (record.reqNo || ''); dialog.querySelector('.iba-hr-preview-bar button').textContent = 'Back'; }
   dialog.querySelector('button').onclick = () => dialog.close();
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
   document.body.appendChild(dialog);
@@ -2114,7 +2115,7 @@ function sideHtml() {
     ${forMe && canWaiveMd(x) ? '<label><input type="checkbox" data-waive-md> Managing Director signature not required</label>' : ''}
     ${forMe ? `<label class="iba-hr-f" style="margin-bottom:10px">Note (needed to reject)<textarea rows="2" data-note></textarea></label>` : ''}
     <div class="iba-hr-acts">
-      ${forMe ? `<button type="button" class="iba-hr-btn rej" data-rej="${esc(x.key)}">Reject</button><button type="button" class="iba-hr-btn ok" data-ok="${esc(x.key)}">Approve</button>
+      ${forMe ? `<button type="button" class="iba-hr-btn t" data-view-form="${esc(x.key)}">View form</button><button type="button" class="iba-hr-btn rej" data-rej="${esc(x.key)}">Reject</button><button type="button" class="iba-hr-btn ok" data-ok="${esc(x.key)}">Approve</button>
         ${st.k === 'coo' && !x.extension && !Object.keys(signs).length ? `<button type="button" class="iba-hr-btn" data-return-dates="${esc(x.key)}">Return to HR for changes</button>` : ''}` : ''}
       ${hr && st && !mdPaper && st.k !== 'hrm' && (!x.requireScheduleRelease || st.k !== 'coo') ? `<button type="button" class="iba-hr-btn or" data-paper="${esc(x.key)}">${esc(st.label)} signed on paper</button>` : ''}
       ${canRemindSigner(x) ? `<button type="button" class="iba-hr-btn" data-remind-mail="${esc(x.key)}" title="Email ${esc(signerOf(x).name)} a link to the approval page">Remind ${esc(signerOf(x).st.label)} by email</button><button type="button" class="iba-hr-btn" data-remind-wa="${esc(x.key)}" title="WhatsApp ${esc(signerOf(x).name)} a link to the approval page">Remind by WhatsApp</button>` : ''}
@@ -2440,6 +2441,7 @@ async function onListClick(ev) {
     finally { t.disabled = false; }
     return;
   }
+  if (d.viewForm) { const r = find(d.viewForm); if (r) previewForm(r, false); return; } // p814
   if (d.print) return printForm(find(d.print));
   if (d.moveDeployment) {
     const start = window.prompt('New start date (YYYY-MM-DD)', find(d.moveDeployment)?.startDay);

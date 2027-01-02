@@ -1,3 +1,10 @@
+18.0.0 patch 814 - 02-Jan-2027
+1. Phone Approve (MD, CEO Approval): invoices come as summary notes (Vendor summary / Site summary) and Single invoices. Open a note, View invoice, tick (tick unlocks only after viewing), Approve the ticked ones; unticked stay in CEO Approval.
+2. PO box on each CEO invoice card: PO value, Previous invoices of the PO (With Accounts or Paid) with links, This invoice, Total, Balance (PO complete at 0).
+3. HR transfers: View form button for the signer on the phone card and PC request, showing the printed form with the COO ESN before approving.
+IRIS note: CEO Approval
+Files: index.html, js/iba-phone-next.js, js/iba-hr.js, js/iba-iris-brain.js
+
 18.0.0 patch 813 - 02-Jan-2027
 1. HR transfers: no phone numbers in the code. The HR Manager (Mostafa) is found by name + Position Finance + Admin role; the two deploy accounts (Mufahim, Tousif) by full name + Admin role. Works the same as before.
 IRIS note: HR manpower transfers

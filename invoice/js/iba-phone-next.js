@@ -101,7 +101,7 @@ const st = {
   invReady: false, stkReady: false,
   inv: [], dir: [], hr: [], qs: [], invLoading: false, invErr: '', invSeen: false,
   stk: [], stkLoading: false, stkErr: '',
-  sel: new Set(), urg: '',
+  sel: new Set(), urg: '', note: null, seen: new Set(), pobox: {},
   q: '', track: null, tracking: false, fold: null, po: null,
   mq: '', mres: null, msearching: false, mfold: null, stockOpen: false
 };
@@ -232,6 +232,17 @@ html.iba-phx-on,body.iba-phx{overscroll-behavior-y:none!important}#iba-phx .body
 #iba-phx .selbar .all{display:flex;align-items:center;font-size:13px;font-weight:600;color:#E6F0F5;min-height:40px}
 #iba-phx .selbar .all .tick{width:22px;height:22px;margin-right:8px}
 #iba-phx .selbar .go{margin-left:auto;min-height:40px;line-height:38px}
+/* p814: MD summary notes, PO box, manpower form */
+#iba-phx .sn{display:block;width:100%;background:#2F4D61;border:1px solid rgba(92,211,227,.35);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+#iba-phx .sn .r{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#iba-phx .sn b.l{font:700 15px "Space Grotesk",Inter,sans-serif}#iba-phx .sn .amt{font-weight:700}
+#iba-phx .sn small{color:#C3D3DE;font-size:12px}
+#iba-phx .tick.lock{opacity:.35;border-style:dashed}
+#iba-phx .pobox{background:#284457;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:8px 10px;margin:0 0 12px;font-size:13px}
+#iba-phx .pobox .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}
+#iba-phx .pobox small{display:block;color:#B8CAD6;font-size:11px}#iba-phx .pobox .ok{color:#7EE2A8}
+#iba-phx .pobox ol{margin:6px 0 0;padding-left:18px}#iba-phx .pobox ol button{text-decoration:underline;color:#5CD3E3}
+#iba-phx.light .sn{background:#F3F8FB;border-color:rgba(31,163,181,.35)}#iba-phx.light .pobox{background:#EEF4F8;border-color:#D5E0E8}#iba-phx.light .sn small,#iba-phx.light .pobox small{color:#5B6E7C}
 #iba-phx .trk{display:flex;align-items:center;gap:8px;margin:10px 0}
 #iba-phx .trk .e{flex:1}#iba-phx .trk .e small{display:block;color:#D0DCE5;font-size:11px}#iba-phx .trk .e b{font-size:13px}
 #iba-phx .trk .e:last-child{text-align:right}
@@ -892,13 +903,70 @@ function selBar(kind, list) {
   return `<div class="selbar"><button type="button" class="all" data-all="${kind}"><span class="tick" aria-pressed="${all}"></span>Select all ${list.length}</button><button type="button" class="btn ok go" data-many="${kind}"${n ? '' : ' disabled'}>Approve${n ? ' ' + n : ''}${tot ? ' · ' + fmtQ(tot) : ''}</button></div>`;
 }
 function invCard(t) {
-  const k = 'i' + t.key, pdf = A() ? A().pdfUrl(t) : '';
-  return `<article class="ac${st.sel.has(k) ? ' sel' : ''}" data-card="${esc(k)}"><div class="h"><div style="display:flex;align-items:center"><button type="button" class="tick" data-tick="${esc(k)}" aria-pressed="${st.sel.has(k)}" aria-label="Select"></button><div class="amt">${esc(money(amtOf(t)))}<small>QAR</small></div></div><span>${t.dna ? '<span class="tag t">DNA</span> ' : ''}${isUrg(t) ? '<span class="tag u">Urgent</span>' : `<span class="tag${t.kind === 'ceo' ? ' u' : ''}">${t.kind === 'ceo' ? 'CEO Approval' : /^coo approval$/i.test(String(t.status || '')) ? 'COO Approval' : 'For Approval'}</span>`}</span></div>
+  const k = 'i' + t.key, pdf = A() ? A().pdfUrl(t) : '', ceo = t.kind === 'ceo', lock = !tickOk(t);
+  return `<article class="ac${st.sel.has(k) ? ' sel' : ''}" data-card="${esc(k)}"><div class="h"><div style="display:flex;align-items:center"><button type="button" class="tick${lock ? ' lock' : ''}" data-tick="${esc(k)}" aria-pressed="${st.sel.has(k)}" aria-label="${lock ? 'Open the invoice first' : 'Select'}"></button><div class="amt">${esc(money(amtOf(t)))}<small>QAR</small></div></div><span>${t.dna ? '<span class="tag t">DNA</span> ' : ''}${isUrg(t) ? '<span class="tag u">Urgent</span>' : `<span class="tag${t.kind === 'ceo' ? ' u' : ''}">${t.kind === 'ceo' ? 'CEO Approval' : /^coo approval$/i.test(String(t.status || '')) ? 'COO Approval' : 'For Approval'}</span>`}</span></div>
     <h4>${esc(t.vendorName || 'Unknown vendor')}</h4>
     <div class="meta"><div><small>PO</small><b>${esc(t.po)}</b></div><div><small>Invoice</small><b>${esc(t.invNumber || '—')}</b></div><div><small>Site</small><b>${esc(t.site || '—')}</b></div></div>
-    ${t.note ? `<div class="note">${esc(t.note)}</div>` : ''}
-    <div class="btns"><button type="button" class="btn pdf" data-pdfurl="${esc(pdf || '')}"${pdf ? '' : ' disabled'}>PDF</button><button type="button" class="btn rej" data-rej="${esc(t.key)}">Reject</button><button type="button" class="btn ok" data-ok="${esc(t.key)}">Approve</button></div></article>`;
+    ${t.note ? `<div class="note">${esc(t.note)}</div>` : ''}${ceo ? poBox(t) : ''}
+    <div class="btns"><button type="button" class="btn pdf" data-${ceo ? 'view' : 'pdfurl'}="${esc(ceo ? t.key : pdf || '')}"${pdf ? '' : ' disabled'}>${ceo ? 'View invoice' : 'PDF'}</button><button type="button" class="btn rej" data-rej="${esc(t.key)}">Reject</button><button type="button" class="btn ok" data-ok="${esc(t.key)}">Approve</button></div></article>`;
 }
+// p814 (martin): the MD's CEO Approval invoices come as summary notes, like his PDFs: vendor summary (2+ invoices of one vendor),
+// site summary (one-invoice vendors of one site), else single. He opens a note, views each invoice, ticks it and approves the ticked ones;
+// the rest stay in CEO Approval. A tick unlocks only after he opened that invoice (or it has no PDF).
+const tickOk = (t) => !t || t.kind !== 'ceo' || st.seen.has(String(t.key)) || !(A() && A().pdfUrl(t));
+function ceoNotes(list) {
+  const low = (v) => String(v || '').trim().replace(/\s+/g, ' ').toLowerCase(), vend = new Map(), out = [], one = [];
+  list.forEach((t) => { const v = low(t.vendorName) || '?'; if (!vend.has(v)) vend.set(v, []); vend.get(v).push(t); });
+  [...vend].sort((a, b) => a[0].localeCompare(b[0])).forEach(([v, rows]) => { if (rows.length > 1 && v !== '?') out.push({ id: 'v:' + v, kind: 'vendor', label: rows[0].vendorName, rows }); else one.push(...rows); });
+  const site = new Map(); one.forEach((t) => { const s = low(t.site) || '?'; if (!site.has(s)) site.set(s, []); site.get(s).push(t); });
+  [...site].sort((a, b) => a[0].localeCompare(b[0])).forEach(([s, rows]) => { if (rows.length > 1 && s !== '?') out.push({ id: 's:' + s, kind: 'site', label: 'Site ' + (rows[0].site || ''), rows }); else rows.forEach((t) => out.push({ id: 'i:' + t.key, kind: 'single', label: t.vendorName, rows: [t] })); });
+  return out;
+}
+function noteCard(g) {
+  const tot = g.rows.reduce((a, t) => a + num(amtOf(t)), 0), seen = g.rows.filter((t) => st.seen.has(String(t.key))).length;
+  const sub = g.kind === 'vendor' ? [...new Set(g.rows.map((t) => t.site).filter(Boolean))].map((x) => 'Site ' + x).join(' · ') : [...new Set(g.rows.map((t) => t.vendorName).filter(Boolean))].join(' · ');
+  return `<button type="button" class="sn" data-sn-open="${esc(g.id)}"><div class="r"><span class="tag${g.kind === 'vendor' ? ' u' : ' t'}">${g.kind === 'vendor' ? 'Vendor summary' : 'Site summary'}</span><span class="amt">${esc(fmtQ(tot))} <small>QAR</small></span></div>
+    <div class="r" style="margin-top:6px"><b class="l">${esc(g.label || '')}</b><small>${g.rows.length} invoices${seen ? ' · ' + seen + ' viewed' : ''}</small></div>${sub ? `<small>${esc(sub)}</small>` : ''}<div style="margin-top:8px;color:#5CD3E3;font-weight:700;font-size:13px">Open note ›</div></button>`;
+}
+function vNote(g, seg) {
+  const keys = g.rows.map((t) => 'i' + t.key), n = keys.filter((k) => st.sel.has(k)).length;
+  const tot = g.rows.filter((t) => st.sel.has('i' + t.key)).reduce((a, t) => a + num(amtOf(t)), 0), open = g.rows.filter(tickOk);
+  return `<button type="button" class="back" data-sn-close>‹ All approvals</button><div class="sec" style="margin-top:0;flex-wrap:wrap"><h3 style="font-size:16px;color:inherit">${esc(g.label || '')}</h3><span class="muted">${g.kind === 'vendor' ? 'Vendor summary' : 'Site summary'} · ${g.rows.length} invoices · QAR ${esc(fmtQ(g.rows.reduce((a, t) => a + num(amtOf(t)), 0)))}</span></div>
+    <p class="muted" style="margin:0 0 10px">View each invoice, tick it, then approve the ticked ones. Unticked invoices stay in CEO Approval.</p>
+    <div class="selbar"><button type="button" class="all" data-sn-all="${esc(g.id)}"${open.length ? '' : ' disabled'}><span class="tick" aria-pressed="${n > 0 && n === open.length}"></span>Tick all viewed ${open.length}</button><button type="button" class="btn ok go" data-sn-ok="${esc(g.id)}"${n ? '' : ' disabled'}>Approve${n ? ' ' + n + ' · ' + fmtQ(tot) : ''}</button></div>
+    ${g.rows.map(invCard).join('')}`;
+}
+// p814: PO box on each CEO card: PO value, the earlier invoices of this PO (With Accounts or Paid, same rule as the Summary Note Per PO box) with links,
+// this invoice, total and balance. Reads only invoice_entries/<PO>, once per PO. The word is "Previous", never "Paid".
+let poBase = null;
+async function loadPoBox(po) {
+  const c = st.pobox[po] = { loading: true };
+  try {
+    if (!poBase) poBase = Promise.resolve(window.ensureInvoicePOBaseDataFetched ? window.ensureInvoicePOBaseDataFetched() : null).catch(() => null);
+    const d = (() => { try { return (typeof invoiceDb !== 'undefined' && invoiceDb) || window.invoiceDb; } catch (_) { return window.invoiceDb; } })();
+    const all = d ? ((await d.ref('invoice_entries/' + po).once('value')).val() || {}) : {};
+    await Promise.race([poBase, new Promise((ok) => setTimeout(ok, 6000))]);
+    const pd = (() => { try { return (typeof allPOData !== 'undefined' && allPOData) || window.allPOData || {}; } catch (_) { return window.allPOData || {}; } })();
+    const row = pd[po] || pd[String(po).toUpperCase()] || null, pay = (v) => num(v && (v.amountPaid || v.amtPaid || v.paidAmount));
+    c.value = row ? num(row.Amount || row['PO Amount'] || row['PO Value']) : 0;
+    c.prev = Object.entries(all).filter(([, v]) => { const s = String((v && v.status) || '').toLowerCase(); return /with accounts/.test(s) || (/\bpaid\b/.test(s) && !/unpaid/.test(s)); })
+      .map(([k, v]) => ({ key: k, amt: pay(v), inv: v.invNumber || '', date: v.invoiceDate || '', url: A() ? A().pdfUrl(v) : '' })).filter((x) => x.amt > 0)
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  } catch (e) { c.err = true; }
+  c.loading = false; if (st.view === 'approve') paint();
+}
+function poBox(t) {
+  const po = String(t.po || ''); if (!po) return '';
+  const c = st.pobox[po]; if (!c) { loadPoBox(po); return '<div class="pobox"><small>Reading PO ' + esc(po) + '…</small></div>'; }
+  if (c.loading) return '<div class="pobox"><small>Reading PO ' + esc(po) + '…</small></div>';
+  if (c.err) return '<div class="pobox"><small>Could not read PO ' + esc(po) + '.</small></div>';
+  const prev = c.prev.filter((x) => String(po + '_' + x.key) !== String(t.key)), p = prev.reduce((a, x) => a + x.amt, 0), now = num(amtOf(t)), tot = p + now, bal = c.value ? c.value - tot : null;
+  return `<div class="pobox"><div class="g"><div><small>PO value</small><b>${c.value ? esc(fmtQ(c.value)) : '—'}</b></div><div><small>Previous (${prev.length})</small><b>${esc(fmtQ(p))}</b></div>
+    <div><small>This invoice</small><b>${esc(fmtQ(now))}</b></div><div><small>Total</small><b>${esc(fmtQ(tot))}</b></div>
+    ${bal != null ? `<div><small>Balance</small><b class="${Math.abs(bal) < 1 ? 'ok' : ''}">${Math.abs(bal) < 1 ? 'PO complete · 0.00' : esc(fmtQ(bal))}</b></div>` : ''}</div>
+    ${prev.length ? `<ol>${prev.map((x) => `<li>${x.url ? `<button type="button" data-pdfurl="${esc(x.url)}">${esc(x.inv || 'Invoice')}</button>` : esc(x.inv || 'Invoice')} · ${esc(fmtQ(x.amt))}</li>`).join('')}</ol>` : ''}</div>`;
+}
+const ceoSingles = () => { const sh = shownInv(); return sh.some((t) => t.kind === 'ceo') ? ceoNotes(sh.filter((t) => t.kind === 'ceo')).filter((x) => x.kind === 'single').map((x) => x.rows[0]) : sh; }; // p814
 const shownInv = () => st.inv.filter((t) => st.urg === 'urgent' ? isUrg(t) : !isUrg(t));
 function dirCard(t) {
   const k = 'd' + t.key, pdf = D() ? D().pdfUrl(t.pdfName) : '';
@@ -922,6 +990,7 @@ function hrCard(t) {
     <h4>${esc([t.toSite && t.toSite.code, t.toSite && t.toSite.name].filter(Boolean).join(' · ') || 'Transfer')}</h4><span class="muted">From ${esc([t.fromSite && t.fromSite.code, t.fromSite && t.fromSite.name].filter(Boolean).join(' · ') || '—')} · by ${esc(t.createdBy || 'HR')}</span>
     <div class="meta"><div><small>Start</small><b>${esc(day(t.startDay))}</b></div><div><small>Completion</small><b>${esc(day(t.endDay))}</b></div><div><small>People</small><b>${emps.length}</b></div></div>
     ${hrWageGroups(emps, e => `<small>${esc(e.task || t.task || '')}</small>`)}
+    <button type="button" class="btn" style="width:100%;margin-bottom:8px" data-hr-form="${esc(t.key)}">View form</button>
     <div class="btns b2"><button type="button" class="btn rej" data-hrej="${esc(t.key)}">Reject</button><button type="button" class="btn ok" data-hok="${esc(t.key)}">Approve</button></div>
     ${stp?.k === 'coo' && !t.extension && !Object.keys(t.signs || {}).length ? `<button type="button" class="btn" data-hreturn="${esc(t.key)}">Return to HR for changes</button>` : ''}</article>`;
 }
@@ -937,6 +1006,16 @@ async function returnHr(key) {
     toast('Returned to HR for changes');
     loadInv(true);
   } catch (error) { toast(error.message || 'Could not return the request.'); }
+}
+// p814 (martin): the MD sees the printed HR form (COO's ESN already in its box) before he approves
+function hrForm(key) {
+  const t = st.hr.find((x) => String(x.key) === String(key)); if (!t || !H() || !H().formHtml) return toast('The form is not ready yet.');
+  sheet(`<h4>${esc(t.reqNo || 'Transfer')} · form</h4><div class="hrwrap" style="overflow:hidden;border-radius:10px;background:#fff;margin:8px 0"><iframe class="hrform" sandbox="allow-same-origin" title="Manpower form" style="width:1100px;height:800px;border:0;transform-origin:0 0;display:block"></iframe></div>
+    <div class="btns b2"><button type="button" class="btn rej" data-hrej="${esc(t.key)}">Reject</button><button type="button" class="btn ok" data-hok="${esc(t.key)}">Approve</button></div><button type="button" class="btn" style="width:100%;margin-top:8px" data-x>Close</button>`);
+  const f = root.querySelector('[data-sheet] iframe.hrform'); if (!f) return;
+  // the A4 landscape form is drawn 1100 px wide and shrunk to the phone width, so the COO / MD boxes show without side scrolling
+  f.onload = () => { try { const w = f.parentNode.clientWidth || 340, h = Math.max(500, f.contentDocument.documentElement.scrollHeight), k = w / 1100; f.style.height = h + 'px'; f.style.transform = 'scale(' + k + ')'; f.parentNode.style.height = Math.ceil(h * k) + 'px'; } catch (_) {} };
+  f.srcdoc = H().formHtml(t);
 }
 async function approveHr(key) {
   const t = st.hr.find((x) => String(x.key) === String(key)); if (!t || !H()) return;
@@ -995,6 +1074,16 @@ function vApprove(seg) {
   if (!st.inv.length && !nd) return head + seg + `<div class="empty">${st.invLoading ? 'Loading your approvals…' : 'Nothing is waiting for your approval.'}</div>`;
   if (dirOn) return head + seg + (sh.length ? selBar('d', sh) + sh.map(dirCard).join('') : '<div class="empty">No Direct approval is waiting.</div>');
   if (!sh.length) return head + seg + `<div class="empty">Nothing ${st.urg} is waiting.</div>`;
+  const ceo = sh.filter((t) => t.kind === 'ceo');
+  if (ceo.length) { // p814
+    const notes = ceoNotes(ceo), g = st.note && notes.find((x) => x.id === st.note);
+    if (g && g.kind !== 'single') return head + vNote(g, seg);
+    st.note = null;
+    const rest = sh.filter((t) => t.kind !== 'ceo'), sn = notes.filter((x) => x.kind !== 'single'), one = notes.filter((x) => x.kind === 'single').map((x) => x.rows[0]);
+    return head + seg + (sn.length ? `<div class="sec"><h3>Summary notes</h3></div>` + sn.map(noteCard).join('') : '') +
+      (one.length ? `<div class="sec"><h3>Single invoices</h3></div>` + selBar('i', one) + one.map(invCard).join('') : '') +
+      (rest.length ? `<div class="sec"><h3>Other approvals</h3></div>` + rest.map(invCard).join('') : '');
+  }
   const groups = A().groupInvoiceApprovals(sh);
   // p626: one Select all for the whole tab, then a Select all per vendor group
   return head + seg + selBar('i', sh) +
@@ -1651,8 +1740,16 @@ function onClick(e) {
   if (d.mf) { st.mfold = d.mf; return go('search'); }
   if (d.mback !== undefined) { st.mfold = null; return go('search'); }
   if (d.urg) { st.sel.clear(); st.urg = d.urg; st.apPick = true; const sd = AP_SIDE[d.urg]; if (sd && sideOk(sd)) st.side = sd; return paint(); } // p566 (martin): the tab lights its side on the top switch
+  if (d.snOpen) { st.note = d.snOpen; st.sel.clear(); return go('approve'); } // p814
+  if (d.snClose !== undefined) { st.note = null; st.sel.clear(); return go('approve'); }
+  if (d.view) { const t = st.inv.find((x) => String(x.key) === String(d.view)); if (t) { st.seen.add(String(t.key)); openUrl(A() ? A().pdfUrl(t) : ''); paint(); } return; }
+  if (d.snAll || d.snOk) { const g = ceoNotes(shownInv().filter((t) => t.kind === 'ceo')).find((x) => x.id === (d.snAll || d.snOk)); if (!g) return paint();
+    if (d.snOk) return approveInv(g.rows.filter((t) => st.sel.has('i' + t.key)).map((t) => t.key));
+    const ok = g.rows.filter(tickOk).map((t) => 'i' + t.key), on = ok.length && ok.every((k) => st.sel.has(k)); ok.forEach((k) => (on ? st.sel.delete(k) : st.sel.add(k))); return paint(); }
+  if (d.hrForm) return hrForm(d.hrForm);
+  if (d.tick && d.tick[0] === 'i' && !tickOk(st.inv.find((x) => 'i' + x.key === d.tick))) return toast('Open the invoice first (View invoice), then tick it.');
   if (d.tick) { st.sel.has(d.tick) ? st.sel.delete(d.tick) : st.sel.add(d.tick); return paint(); }
-  if (d.all) { const list = d.all === 'i' ? shownInv() : d.all === 'd' ? st.dir : st.stk, keys = list.map((x) => d.all + x.key), on = keys.length && keys.every((k) => st.sel.has(k)); keys.forEach((k) => (on ? st.sel.delete(k) : st.sel.add(k))); return paint(); }
+  if (d.all) { const list = d.all === 'i' ? ceoSingles().filter(tickOk) : d.all === 'd' ? st.dir : st.stk, keys = list.map((x) => d.all + x.key), on = keys.length && keys.every((k) => st.sel.has(k)); keys.forEach((k) => (on ? st.sel.delete(k) : st.sel.add(k))); return paint(); }
   if (d.invGroup !== undefined) {
     const group = A().groupInvoiceApprovals(shownInv())[Number(d.invGroup)];
     if (!group) return;
