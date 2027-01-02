@@ -1,3 +1,6 @@
+/* 18.0.0 patch 795 (speed): selectors that ended in :is(a, b, c) are written out one by one, so the browser files each
+   under its id / class / tag instead of testing it on every element. :not(#iba-sp) / :not(.iba-sp) / :not(iba-sp) are
+   no-ops that keep each one's weight (specificity) exactly as the :is() had it. Same look. */
 /* ==========================================================================
    css/iba-phone.css — 14.0.0 patch 5 (patch 6: hidden desktop shell after a resize)
    Phone workspace (js/iba-phone.js). Active only while <body> has the class
@@ -738,7 +741,16 @@ body.iba-phone #iba-phone #wd-inv-mobile-material-finder .inv-mobile-material-st
 }
 
 /* cards and boxes */
-body.iba-phone #iba-phone #wd-inv-mobile-material-finder :is(.inv-mobile-material-card, .inv-mobile-material-empty, .inv-mobile-material-suggestion-item, .inv-mobile-qr-label-card, .inv-transfer-request-form, .inv-transfer-request-cart, .inv-shopping-cart, .inv-shopping-form, .inv-transfer-source-box, .inv-mobile-barcode-box) {
+body.iba-phone #iba-phone #wd-inv-mobile-material-finder .inv-mobile-material-card,
+body.iba-phone #iba-phone #wd-inv-mobile-material-finder .inv-mobile-material-empty,
+body.iba-phone #iba-phone #wd-inv-mobile-material-finder .inv-mobile-material-suggestion-item,
+body.iba-phone #iba-phone #wd-inv-mobile-material-finder .inv-mobile-qr-label-card,
+body.iba-phone #iba-phone #wd-inv-mobile-material-finder .inv-transfer-request-form,
+body.iba-phone #iba-phone #wd-inv-mobile-material-finder .inv-transfer-request-cart,
+body.iba-phone #iba-phone #wd-inv-mobile-material-finder .inv-shopping-cart,
+body.iba-phone #iba-phone #wd-inv-mobile-material-finder .inv-shopping-form,
+body.iba-phone #iba-phone #wd-inv-mobile-material-finder .inv-transfer-source-box,
+body.iba-phone #iba-phone #wd-inv-mobile-material-finder .inv-mobile-barcode-box {
   border: 1px solid var(--ph-line) !important;
   border-radius: 16px !important;
   background: var(--ph-card) !important;
@@ -756,7 +768,9 @@ body.iba-phone #iba-phone #wd-inv-mobile-material-finder :is(.inv-mobile-materia
   -webkit-text-fill-color: var(--ph-text-2) !important;
   box-shadow: none !important;
 }
-body.iba-phone #iba-phone #wd-inv-mobile-material-finder :is(.inv-mobile-material-photo, .inv-mobile-material-suggestion-photo, .inv-mobile-material-photo-placeholder) {
+body.iba-phone #iba-phone #wd-inv-mobile-material-finder .inv-mobile-material-photo,
+body.iba-phone #iba-phone #wd-inv-mobile-material-finder .inv-mobile-material-suggestion-photo,
+body.iba-phone #iba-phone #wd-inv-mobile-material-finder .inv-mobile-material-photo-placeholder {
   border-color: var(--ph-line) !important;
   background: rgba(255, 255, 255, 0.05) !important;
   background-image: none !important;
@@ -783,7 +797,9 @@ body.iba-phone #iba-phone #wd-inv-mobile-material-finder .inv-mobile-material-st
 body.iba-phone #iba-phone #wd-inv-mobile-material-finder .inv-mobile-material-stats .danger strong { color: var(--ph-red) !important; -webkit-text-fill-color: var(--ph-red) !important; }
 body.iba-phone #iba-phone #wd-inv-mobile-material-finder .inv-mobile-material-stats span { color: var(--ph-text-3) !important; -webkit-text-fill-color: var(--ph-text-3) !important; }
 body.iba-phone #iba-phone #wd-inv-mobile-material-finder i { -webkit-text-fill-color: currentColor !important; }
-body.iba-phone #iba-phone #wd-inv-mobile-material-finder :is(input, select, textarea):not(#inv-mobile-material-search-input) {
+body.iba-phone #iba-phone #wd-inv-mobile-material-finder input:not(#inv-mobile-material-search-input),
+body.iba-phone #iba-phone #wd-inv-mobile-material-finder select:not(#inv-mobile-material-search-input),
+body.iba-phone #iba-phone #wd-inv-mobile-material-finder textarea:not(#inv-mobile-material-search-input) {
   border: 1px solid var(--ph-line) !important;
   border-radius: 11px !important;
   background: rgba(255, 255, 255, 0.05) !important;

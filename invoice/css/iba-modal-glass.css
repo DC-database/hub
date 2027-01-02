@@ -1,3 +1,6 @@
+/* 18.0.0 patch 795 (speed): selectors that ended in :is(a, b, c) are written out one by one, so the browser files each
+   under its id / class / tag instead of testing it on every element. :not(#iba-sp) / :not(.iba-sp) / :not(iba-sp) are
+   no-ops that keep each one's weight (specificity) exactly as the :is() had it. Same look. */
 /* ==========================================================================
    css/iba-modal-glass.css — 18.0.0 patch 535
    martin (15-Dec-2026): "uniform all the modal look". Every pop-up window
@@ -34,8 +37,11 @@
     box-shadow: var(--iba-mg-shadow) !important;
   }
   /* header / body / footer of the classic windows: no own solid colour */
-  html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(.modal-overlay, #standard-job-modal#standard-job-modal) > .modal-container > :is(.modal-header, .modal-content, .modal-body) ,
-  html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) #iba-esn .iba-esn-box > :is(.iba-esn-head, .iba-esn-body) {
+  html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(.modal-overlay, #standard-job-modal#standard-job-modal) > .modal-container > .modal-header,
+html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(.modal-overlay, #standard-job-modal#standard-job-modal) > .modal-container > .modal-content,
+html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(.modal-overlay, #standard-job-modal#standard-job-modal) > .modal-container > .modal-body,
+html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) #iba-esn .iba-esn-box > .iba-esn-head,
+html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) #iba-esn .iba-esn-box > .iba-esn-body {
     background: transparent !important;
     background-color: transparent !important;
     background-image: none !important;
@@ -52,12 +58,19 @@
     border-top: 1px solid rgba(130, 190, 235, 0.12) !important;
   }
   /* cards inside the windows: a little darker blue, still see-through */
-  html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(#standard-job-modal .iba-ni-st, .iba-dir-side, .iba-hr-card, .iba-hr-side, .hr-deploy-panel, .hr-deploy-metrics > *) {
+  html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) #standard-job-modal .iba-ni-st,
+html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) .iba-dir-side:not(#iba-sp),
+html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) .iba-hr-card:not(#iba-sp),
+html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) .iba-hr-side:not(#iba-sp),
+html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) .hr-deploy-panel:not(#iba-sp),
+html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) .hr-deploy-metrics > *:not(#iba-sp) {
     background: var(--iba-mg-card) !important;
     background-image: none !important;
   }
   /* the dim behind: light, never blurred */
-  html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(#iba-dir-dim, #iba-esn.iba-esn-ov, .modal-overlay:not(.hidden):not(#standard-job-modal)) {
+  html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) #iba-dir-dim:not(.iba-sp):not(.iba-sp),
+html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) #iba-esn.iba-esn-ov:not(.iba-sp),
+html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) .modal-overlay:not(.hidden):not(#standard-job-modal) {
     background: var(--iba-mg-dim) !important;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
@@ -75,8 +88,11 @@
       border: 1px solid var(--iba-mg-border) !important;
       box-shadow: var(--iba-mg-shadow) !important;
     }
-    html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(.modal-overlay, #standard-job-modal#standard-job-modal) > .modal-container > :is(.modal-header, .modal-content, .modal-body),
-    html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) #iba-esn .iba-esn-box > :is(.iba-esn-head, .iba-esn-body) {
+    html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(.modal-overlay, #standard-job-modal#standard-job-modal) > .modal-container > .modal-header,
+html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(.modal-overlay, #standard-job-modal#standard-job-modal) > .modal-container > .modal-content,
+html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(.modal-overlay, #standard-job-modal#standard-job-modal) > .modal-container > .modal-body,
+html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) #iba-esn .iba-esn-box > .iba-esn-head,
+html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) #iba-esn .iba-esn-box > .iba-esn-body {
       background: transparent !important;
       background-color: transparent !important;
       background-image: none !important;
@@ -92,11 +108,18 @@
       background-image: none !important;
       border-top: 1px solid rgba(130, 190, 235, 0.12) !important;
     }
-    html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(#standard-job-modal .iba-ni-st, .iba-dir-side, .iba-hr-card, .iba-hr-side, .hr-deploy-panel, .hr-deploy-metrics > *) {
+    html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) #standard-job-modal .iba-ni-st,
+html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) .iba-dir-side:not(#iba-sp),
+html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) .iba-hr-card:not(#iba-sp),
+html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) .iba-hr-side:not(#iba-sp),
+html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) .hr-deploy-panel:not(#iba-sp),
+html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) .hr-deploy-metrics > *:not(#iba-sp) {
       background: var(--iba-mg-card) !important;
       background-image: none !important;
     }
-    html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(#iba-dir-dim, #iba-esn.iba-esn-ov, .modal-overlay:not(.hidden):not(#standard-job-modal)) {
+    html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) #iba-dir-dim:not(.iba-sp):not(.iba-sp),
+html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) #iba-esn.iba-esn-ov:not(.iba-sp),
+html body:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) .modal-overlay:not(.hidden):not(#standard-job-modal) {
       background: var(--iba-mg-dim) !important;
       -webkit-backdrop-filter: none !important;
       backdrop-filter: none !important;
@@ -107,7 +130,8 @@
 /* p537 (martin: "the header and side panel is too see-through, add a little shade"):
    the top header and the side menu get a dark blue shade so they read on any wallpaper. */
 @media screen and (min-width: 769px) {
-  html body.iba-shell-on:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(.iba-shell-header, .iba-shell-sidebar) {
+  html body.iba-shell-on:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) .iba-shell-header,
+html body.iba-shell-on:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) .iba-shell-sidebar {
     background-color: rgba(6, 16, 32, 0.30) !important;
     background-image: linear-gradient(180deg, rgba(10, 24, 44, 0.12), rgba(4, 12, 24, 0.12)) !important;
     -webkit-backdrop-filter: blur(12px) saturate(1.2) !important;
@@ -116,7 +140,8 @@
 }
 @layer iba-ui {
   @media screen and (min-width: 769px) {
-    html body.iba-shell-on:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) :is(.iba-shell-header, .iba-shell-sidebar) {
+    html body.iba-shell-on:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) .iba-shell-header,
+html body.iba-shell-on:not(#iba-mg1):not(#iba-mg2):not(#iba-mg3):not(#iba-mg4) .iba-shell-sidebar {
       background-color: rgba(6, 16, 32, 0.30) !important;
       background-image: linear-gradient(180deg, rgba(10, 24, 44, 0.12), rgba(4, 12, 24, 0.12)) !important;
       -webkit-backdrop-filter: blur(12px) saturate(1.2) !important;

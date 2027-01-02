@@ -1,3 +1,6 @@
+/* 18.0.0 patch 795 (speed): selectors that ended in :is(a, b, c) are written out one by one, so the browser files each
+   under its id / class / tag instead of testing it on every element. :not(#iba-sp) / :not(.iba-sp) / :not(iba-sp) are
+   no-ops that keep each one's weight (specificity) exactly as the :is() had it. Same look. */
 /* IBA 12.9.2 — Sample A glass shell. Header + sidebar + full leftover viewer. */
 :root {
   --iba-shell-header-h: 64px;
@@ -445,7 +448,14 @@ html body.iba-shell-on #invoice-management-view #im-content-area::before {
 }
 
 /* Flatten nested card-in-card: wrappers are not vessels. */
-html body.iba-shell-on #workdesk-view :is(.wd-active-dashboard-cards, .wd-dashboard-card-section, .wd-active-dashboard-toolbar, .settings-grid, .premium-settings-form, .search-and-filter-group, .report-controls, .wd-records-controls) {
+html body.iba-shell-on #workdesk-view .wd-active-dashboard-cards,
+html body.iba-shell-on #workdesk-view .wd-dashboard-card-section,
+html body.iba-shell-on #workdesk-view .wd-active-dashboard-toolbar,
+html body.iba-shell-on #workdesk-view .settings-grid,
+html body.iba-shell-on #workdesk-view .premium-settings-form,
+html body.iba-shell-on #workdesk-view .search-and-filter-group,
+html body.iba-shell-on #workdesk-view .report-controls,
+html body.iba-shell-on #workdesk-view .wd-records-controls {
   background: transparent !important;
   background-color: transparent !important;
   border: 0 !important;
@@ -462,8 +472,14 @@ html body.iba-shell-on #workdesk-view .wd-dashboard-card-section-head,
 html body.iba-shell-on #workdesk-view .wd-dashboard-card-section-head span,
 html body.iba-shell-on #workdesk-view .wd-dashboard-card-section-head small,
 html body.iba-shell-on #workdesk-view .wd-control-center-hero,
-html body.iba-shell-on #workdesk-view .wd-control-center-hero :is(h1, h2, p, span, small),
-html body.iba-shell-on #workdesk-view .wd-active-dashboard-toolbar :is(h2, p, span) {
+html body.iba-shell-on #workdesk-view .wd-control-center-hero h1,
+html body.iba-shell-on #workdesk-view .wd-control-center-hero h2,
+html body.iba-shell-on #workdesk-view .wd-control-center-hero p,
+html body.iba-shell-on #workdesk-view .wd-control-center-hero span,
+html body.iba-shell-on #workdesk-view .wd-control-center-hero small,
+html body.iba-shell-on #workdesk-view .wd-active-dashboard-toolbar h2,
+html body.iba-shell-on #workdesk-view .wd-active-dashboard-toolbar p,
+html body.iba-shell-on #workdesk-view .wd-active-dashboard-toolbar span {
   color: var(--iba-text) !important;
   -webkit-text-fill-color: var(--iba-text) !important;
 }
@@ -476,7 +492,16 @@ html body.iba-shell-on #workdesk-view .wd-control-center-hero {
 }
 
 /* One glass card only — the actual cards / tables / settings tiles. */
-html body.iba-shell-on #workdesk-view :is(.wd-dashboard-card, .wd-person-task-card, .wd-active-status-card, .wd-task-card, .task-card, .summary-card, .metric-card, .settings-card, .calendar-container, .wd-dashboard-mini-empty) {
+html body.iba-shell-on #workdesk-view .wd-dashboard-card,
+html body.iba-shell-on #workdesk-view .wd-person-task-card,
+html body.iba-shell-on #workdesk-view .wd-active-status-card,
+html body.iba-shell-on #workdesk-view .wd-task-card,
+html body.iba-shell-on #workdesk-view .task-card,
+html body.iba-shell-on #workdesk-view .summary-card,
+html body.iba-shell-on #workdesk-view .metric-card,
+html body.iba-shell-on #workdesk-view .settings-card,
+html body.iba-shell-on #workdesk-view .calendar-container,
+html body.iba-shell-on #workdesk-view .wd-dashboard-mini-empty {
   background: var(--iba-glass-card) !important;
   background-color: var(--iba-glass-card) !important;
   background-image: none !important;
@@ -487,7 +512,17 @@ html body.iba-shell-on #workdesk-view :is(.wd-dashboard-card, .wd-person-task-ca
   color: var(--iba-text) !important;
 }
 
-html body.iba-shell-on #workdesk-view :is(.wd-dashboard-card, .wd-person-task-card, .wd-active-status-card, .wd-task-card) :is(h1, h2, h3, h4, p, span, small, strong, label, td, th) {
+html body.iba-shell-on #workdesk-view :is(.wd-dashboard-card, .wd-person-task-card, .wd-active-status-card, .wd-task-card) h1,
+html body.iba-shell-on #workdesk-view :is(.wd-dashboard-card, .wd-person-task-card, .wd-active-status-card, .wd-task-card) h2,
+html body.iba-shell-on #workdesk-view :is(.wd-dashboard-card, .wd-person-task-card, .wd-active-status-card, .wd-task-card) h3,
+html body.iba-shell-on #workdesk-view :is(.wd-dashboard-card, .wd-person-task-card, .wd-active-status-card, .wd-task-card) h4,
+html body.iba-shell-on #workdesk-view :is(.wd-dashboard-card, .wd-person-task-card, .wd-active-status-card, .wd-task-card) p,
+html body.iba-shell-on #workdesk-view :is(.wd-dashboard-card, .wd-person-task-card, .wd-active-status-card, .wd-task-card) span,
+html body.iba-shell-on #workdesk-view :is(.wd-dashboard-card, .wd-person-task-card, .wd-active-status-card, .wd-task-card) small,
+html body.iba-shell-on #workdesk-view :is(.wd-dashboard-card, .wd-person-task-card, .wd-active-status-card, .wd-task-card) strong,
+html body.iba-shell-on #workdesk-view :is(.wd-dashboard-card, .wd-person-task-card, .wd-active-status-card, .wd-task-card) label,
+html body.iba-shell-on #workdesk-view :is(.wd-dashboard-card, .wd-person-task-card, .wd-active-status-card, .wd-task-card) td,
+html body.iba-shell-on #workdesk-view :is(.wd-dashboard-card, .wd-person-task-card, .wd-active-status-card, .wd-task-card) th {
   color: var(--iba-text) !important;
   -webkit-text-fill-color: var(--iba-text) !important;
 }
@@ -501,7 +536,10 @@ html body.iba-shell-on #wd-settings .settings-hero {
   color: var(--iba-text) !important;
 }
 
-html body.iba-shell-on #wd-settings .settings-hero :is(h1, p, span, small) {
+html body.iba-shell-on #wd-settings .settings-hero h1,
+html body.iba-shell-on #wd-settings .settings-hero p,
+html body.iba-shell-on #wd-settings .settings-hero span,
+html body.iba-shell-on #wd-settings .settings-hero small {
   color: var(--iba-text) !important;
 }
 
@@ -915,10 +953,21 @@ html body.iba-shell-on #wd-dashboard .wd-dashboard-empty-state {
   display: none !important;
 }
 
-html body.iba-shell-on #wd-dashboard .wd-active-dashboard-toolbar :is(h2, p, span, small, label, i),
-html body.iba-shell-on #wd-dashboard .wd-payment-pocket-tools :is(label, span, small, i),
+html body.iba-shell-on #wd-dashboard .wd-active-dashboard-toolbar h2,
+html body.iba-shell-on #wd-dashboard .wd-active-dashboard-toolbar p,
+html body.iba-shell-on #wd-dashboard .wd-active-dashboard-toolbar span,
+html body.iba-shell-on #wd-dashboard .wd-active-dashboard-toolbar small,
+html body.iba-shell-on #wd-dashboard .wd-active-dashboard-toolbar label,
+html body.iba-shell-on #wd-dashboard .wd-active-dashboard-toolbar i,
+html body.iba-shell-on #wd-dashboard .wd-payment-pocket-tools label,
+html body.iba-shell-on #wd-dashboard .wd-payment-pocket-tools span,
+html body.iba-shell-on #wd-dashboard .wd-payment-pocket-tools small,
+html body.iba-shell-on #wd-dashboard .wd-payment-pocket-tools i,
 html body.iba-shell-on #wd-dashboard .wd-payment-pocket-month-tabs,
-html body.iba-shell-on #wd-dashboard .wd-paid-history-filters :is(label, span, small, i) {
+html body.iba-shell-on #wd-dashboard .wd-paid-history-filters label,
+html body.iba-shell-on #wd-dashboard .wd-paid-history-filters span,
+html body.iba-shell-on #wd-dashboard .wd-paid-history-filters small,
+html body.iba-shell-on #wd-dashboard .wd-paid-history-filters i {
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
   text-shadow: 0 1px 2px rgba(0,0,0,0.9), 0 0 10px rgba(0,0,0,0.55) !important;
@@ -939,7 +988,11 @@ html body.iba-shell-on #wd-dashboard .wd-payment-pocket-status {
 html body.iba-shell-on #workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr td,
 html body.iba-shell-on #workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr:nth-child(even) td,
 html body.iba-shell-on #workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr:nth-child(odd) td,
-html body.iba-shell-on #workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr td :is(span, strong, em, a, small),
+html body.iba-shell-on #workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr td span,
+html body.iba-shell-on #workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr td strong,
+html body.iba-shell-on #workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr td em,
+html body.iba-shell-on #workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr td a,
+html body.iba-shell-on #workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr td small,
 html body.iba-shell-on #workdesk-view #wd-dashboard .wd-payment-pocket-table td.wd-payment-pocket-po-cell,
 html body.iba-shell-on #workdesk-view #wd-dashboard .wd-payment-pocket-table td.wd-payment-pocket-po-cell .wd-payment-pocket-po-text {
   background: transparent !important;
@@ -972,7 +1025,11 @@ html body.iba-shell-on #workdesk-view #wd-dashboard .wd-payment-pocket-table tbo
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
-html body.iba-shell-on #workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr:hover td :is(span, strong, em, a, small),
+html body.iba-shell-on #workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr:hover td span,
+html body.iba-shell-on #workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr:hover td strong,
+html body.iba-shell-on #workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr:hover td em,
+html body.iba-shell-on #workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr:hover td a,
+html body.iba-shell-on #workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr:hover td small,
 html body.iba-shell-on #workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr:hover td.wd-payment-pocket-po-cell,
 html body.iba-shell-on #workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr:hover td.wd-payment-pocket-po-cell .wd-payment-pocket-po-text,
 html body.iba-shell-on #workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr:hover .wd-payment-pocket-status {
@@ -1027,7 +1084,11 @@ html body.iba-shell-on #workdesk-view #wd-dashboard .wd-payment-pocket-table tbo
 html body.iba-shell-on #workdesk-view #wd-dashboard .wd-paid-po-history-table tbody tr td,
 html body.iba-shell-on #workdesk-view #wd-dashboard .wd-paid-po-history-table tbody tr:nth-child(even) td,
 html body.iba-shell-on #workdesk-view #wd-dashboard .wd-paid-po-history-table tbody tr:nth-child(odd) td,
-html body.iba-shell-on #workdesk-view #wd-dashboard .wd-paid-po-history-table tbody tr td :is(span, strong, em, a, small),
+html body.iba-shell-on #workdesk-view #wd-dashboard .wd-paid-po-history-table tbody tr td span,
+html body.iba-shell-on #workdesk-view #wd-dashboard .wd-paid-po-history-table tbody tr td strong,
+html body.iba-shell-on #workdesk-view #wd-dashboard .wd-paid-po-history-table tbody tr td em,
+html body.iba-shell-on #workdesk-view #wd-dashboard .wd-paid-po-history-table tbody tr td a,
+html body.iba-shell-on #workdesk-view #wd-dashboard .wd-paid-po-history-table tbody tr td small,
 html body.iba-shell-on #workdesk-view #wd-dashboard .wd-paid-po-history-table td.wd-paid-po-history-po-cell,
 html body.iba-shell-on #workdesk-view #wd-dashboard .wd-paid-po-history-table td.wd-paid-po-history-po-cell .wd-paid-po-link {
   background: transparent !important;
@@ -1048,7 +1109,11 @@ html body.iba-shell-on #workdesk-view #wd-dashboard .wd-paid-po-history-table tb
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
-html body.iba-shell-on #workdesk-view #wd-dashboard .wd-paid-po-history-table tbody tr:hover td :is(span, strong, em, a, small),
+html body.iba-shell-on #workdesk-view #wd-dashboard .wd-paid-po-history-table tbody tr:hover td span,
+html body.iba-shell-on #workdesk-view #wd-dashboard .wd-paid-po-history-table tbody tr:hover td strong,
+html body.iba-shell-on #workdesk-view #wd-dashboard .wd-paid-po-history-table tbody tr:hover td em,
+html body.iba-shell-on #workdesk-view #wd-dashboard .wd-paid-po-history-table tbody tr:hover td a,
+html body.iba-shell-on #workdesk-view #wd-dashboard .wd-paid-po-history-table tbody tr:hover td small,
 html body.iba-shell-on #workdesk-view #wd-dashboard .wd-paid-po-history-table tbody tr:hover td.wd-paid-po-history-po-cell {
   background: transparent !important;
   background-color: transparent !important;
@@ -1208,7 +1273,14 @@ html body.iba-shell-on #wd-dashboard .wd-cork-note {
   border: 1px solid rgba(180,130,40,0.35) !important;
   box-shadow: 0 10px 18px rgba(60,30,10,0.22) !important;
 }
-html body.iba-shell-on #wd-dashboard .wd-cork-note :is(h3, h4, p, span, small, strong, em, a) {
+html body.iba-shell-on #wd-dashboard .wd-cork-note h3,
+html body.iba-shell-on #wd-dashboard .wd-cork-note h4,
+html body.iba-shell-on #wd-dashboard .wd-cork-note p,
+html body.iba-shell-on #wd-dashboard .wd-cork-note span,
+html body.iba-shell-on #wd-dashboard .wd-cork-note small,
+html body.iba-shell-on #wd-dashboard .wd-cork-note strong,
+html body.iba-shell-on #wd-dashboard .wd-cork-note em,
+html body.iba-shell-on #wd-dashboard .wd-cork-note a {
   color: #3a2a12 !important;
   -webkit-text-fill-color: #3a2a12 !important;
 }
@@ -1487,7 +1559,11 @@ html body.iba-shell-on #wd-activetask table tbody td {
   box-shadow: none !important;
   text-shadow: 0 1px 2px rgba(0,0,0,0.85) !important;
 }
-html body.iba-shell-on #wd-activetask table tbody td :is(span, strong, small, a, em) {
+html body.iba-shell-on #wd-activetask table tbody td span,
+html body.iba-shell-on #wd-activetask table tbody td strong,
+html body.iba-shell-on #wd-activetask table tbody td small,
+html body.iba-shell-on #wd-activetask table tbody td a,
+html body.iba-shell-on #wd-activetask table tbody td em {
   background: transparent !important;
   box-shadow: none !important;
   color: #ffffff !important;
@@ -1499,7 +1575,11 @@ html body.iba-shell-on #wd-activetask table tbody tr:hover td {
   -webkit-text-fill-color: #0b1c2e !important;
   text-shadow: none !important;
 }
-html body.iba-shell-on #wd-activetask table tbody tr:hover td :is(span, strong, small, a, em) {
+html body.iba-shell-on #wd-activetask table tbody tr:hover td span,
+html body.iba-shell-on #wd-activetask table tbody tr:hover td strong,
+html body.iba-shell-on #wd-activetask table tbody tr:hover td small,
+html body.iba-shell-on #wd-activetask table tbody tr:hover td a,
+html body.iba-shell-on #wd-activetask table tbody tr:hover td em {
   color: #0b1c2e !important;
   -webkit-text-fill-color: #0b1c2e !important;
   text-shadow: none !important;
@@ -1756,7 +1836,12 @@ html body.iba-shell-on #wd-reporting#wd-reporting table tbody td {
   -webkit-text-fill-color: #ffffff !important;
   text-shadow: 0 1px 2px rgba(0,0,0,0.85) !important;
 }
-html body.iba-shell-on #wd-reporting#wd-reporting table tbody td :is(span, strong, small, em, div, a) {
+html body.iba-shell-on #wd-reporting#wd-reporting table tbody td span,
+html body.iba-shell-on #wd-reporting#wd-reporting table tbody td strong,
+html body.iba-shell-on #wd-reporting#wd-reporting table tbody td small,
+html body.iba-shell-on #wd-reporting#wd-reporting table tbody td em,
+html body.iba-shell-on #wd-reporting#wd-reporting table tbody td div,
+html body.iba-shell-on #wd-reporting#wd-reporting table tbody td a {
   background: transparent !important;
   background-color: transparent !important;
   border: 0 !important;
@@ -1770,7 +1855,12 @@ html body.iba-shell-on #wd-reporting#wd-reporting table tbody tr:hover td {
   -webkit-text-fill-color: #0b1c2e !important;
   text-shadow: none !important;
 }
-html body.iba-shell-on #wd-reporting#wd-reporting table tbody tr:hover td :is(span, strong, small, em, div, a) {
+html body.iba-shell-on #wd-reporting#wd-reporting table tbody tr:hover td span,
+html body.iba-shell-on #wd-reporting#wd-reporting table tbody tr:hover td strong,
+html body.iba-shell-on #wd-reporting#wd-reporting table tbody tr:hover td small,
+html body.iba-shell-on #wd-reporting#wd-reporting table tbody tr:hover td em,
+html body.iba-shell-on #wd-reporting#wd-reporting table tbody tr:hover td div,
+html body.iba-shell-on #wd-reporting#wd-reporting table tbody tr:hover td a {
   color: #0b1c2e !important;
   -webkit-text-fill-color: #0b1c2e !important;
   background: transparent !important;
@@ -2924,9 +3014,21 @@ html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody
   -webkit-text-fill-color: #ffffff !important;
   text-shadow: 0 1px 2px rgba(0,0,0,0.85) !important;
 }
-html body.iba-shell-on #inv-active-job .wd-inventory-section-heading :is(span, small, b, i),
-html body.iba-shell-on #inv-active-job .wd-inventory-batch-card :is(span, strong, small, i, div),
-html body.iba-shell-on #inv-active-job table tbody td :is(span, strong, small, em, a, div) {
+html body.iba-shell-on #inv-active-job .wd-inventory-section-heading span,
+html body.iba-shell-on #inv-active-job .wd-inventory-section-heading small,
+html body.iba-shell-on #inv-active-job .wd-inventory-section-heading b,
+html body.iba-shell-on #inv-active-job .wd-inventory-section-heading i,
+html body.iba-shell-on #inv-active-job .wd-inventory-batch-card span,
+html body.iba-shell-on #inv-active-job .wd-inventory-batch-card strong,
+html body.iba-shell-on #inv-active-job .wd-inventory-batch-card small,
+html body.iba-shell-on #inv-active-job .wd-inventory-batch-card i,
+html body.iba-shell-on #inv-active-job .wd-inventory-batch-card div,
+html body.iba-shell-on #inv-active-job table tbody td span,
+html body.iba-shell-on #inv-active-job table tbody td strong,
+html body.iba-shell-on #inv-active-job table tbody td small,
+html body.iba-shell-on #inv-active-job table tbody td em,
+html body.iba-shell-on #inv-active-job table tbody td a,
+html body.iba-shell-on #inv-active-job table tbody td div {
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
@@ -2941,13 +3043,24 @@ html body.iba-shell-on #inv-active-job table tbody tr:hover .wd-inventory-batch-
   -webkit-text-fill-color: #0b1c2e !important;
   text-shadow: none !important;
 }
-html body.iba-shell-on #inv-active-job table tbody tr:hover td :is(span, strong, small, em, a, div, i),
-html body.iba-shell-on #inv-active-job table tbody tr:hover .wd-inventory-batch-card :is(span, strong, small, i, div) {
+html body.iba-shell-on #inv-active-job table tbody tr:hover td span,
+html body.iba-shell-on #inv-active-job table tbody tr:hover td strong,
+html body.iba-shell-on #inv-active-job table tbody tr:hover td small,
+html body.iba-shell-on #inv-active-job table tbody tr:hover td em,
+html body.iba-shell-on #inv-active-job table tbody tr:hover td a,
+html body.iba-shell-on #inv-active-job table tbody tr:hover td div,
+html body.iba-shell-on #inv-active-job table tbody tr:hover td i,
+html body.iba-shell-on #inv-active-job table tbody tr:hover .wd-inventory-batch-card span,
+html body.iba-shell-on #inv-active-job table tbody tr:hover .wd-inventory-batch-card strong,
+html body.iba-shell-on #inv-active-job table tbody tr:hover .wd-inventory-batch-card small,
+html body.iba-shell-on #inv-active-job table tbody tr:hover .wd-inventory-batch-card i,
+html body.iba-shell-on #inv-active-job table tbody tr:hover .wd-inventory-batch-card div {
   color: #0b1c2e !important;
   -webkit-text-fill-color: #0b1c2e !important;
   text-shadow: none !important;
 }
-html body.iba-shell-on #inv-active-job table tbody td:last-child :is(button, a) {
+html body.iba-shell-on #inv-active-job table tbody td:last-child button,
+html body.iba-shell-on #inv-active-job table tbody td:last-child a {
   background: rgba(11,42,74,0.92) !important;
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;

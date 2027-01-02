@@ -1,3 +1,6 @@
+/* 18.0.0 patch 795 (speed): selectors that ended in :is(a, b, c) are written out one by one, so the browser files each
+   under its id / class / tag instead of testing it on every element. :not(#iba-sp) / :not(.iba-sp) / :not(iba-sp) are
+   no-ops that keep each one's weight (specificity) exactly as the :is() had it. Same look. */
 /* ========================================================================== 
    IBA 11.8.8 — Corrective patch
    Scope:
@@ -94,14 +97,12 @@ body:not(.inventory-mode)
         text-shadow: none !important;
     }
 
-    body:not(.inventory-mode)
-    #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view
-    #workdesk-nav.workdesk-navigation a:not(.active):not(#mobile-nav-logout) :is(i, span:not(.notification-badge)),
-    body.inventory-mode
-    #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view
-    #workdesk-nav.workdesk-navigation a:not(.active):not(#mobile-nav-logout) :is(i, span:not(.notification-badge)),
-    #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view
-    #im-nav.workdesk-navigation a:not(.active):not(#im-mobile-nav-logout) :is(i, span:not(.notification-badge)) {
+    body:not(.inventory-mode) #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #workdesk-nav.workdesk-navigation a:not(.active):not(#mobile-nav-logout) i:not(.iba-sp),
+body:not(.inventory-mode) #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #workdesk-nav.workdesk-navigation a:not(.active):not(#mobile-nav-logout) span:not(.notification-badge),
+body.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #workdesk-nav.workdesk-navigation a:not(.active):not(#mobile-nav-logout) i:not(.iba-sp),
+body.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #workdesk-nav.workdesk-navigation a:not(.active):not(#mobile-nav-logout) span:not(.notification-badge),
+#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-nav.workdesk-navigation a:not(.active):not(#im-mobile-nav-logout) i:not(.iba-sp),
+#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-nav.workdesk-navigation a:not(.active):not(#im-mobile-nav-logout) span:not(.notification-badge) {
         color: inherit !important;
         -webkit-text-fill-color: currentColor !important;
         opacity: 1 !important;
@@ -252,7 +253,8 @@ body #im-invoice-entry-modal#im-invoice-entry-modal .modal-footer.im-entry-modal
 
 body #im-invoice-entry-modal#im-invoice-entry-modal .im-footer-po-summary,
 body #im-invoice-entry-modal#im-invoice-entry-modal .im-footer-po-item,
-body #im-invoice-entry-modal#im-invoice-entry-modal .im-footer-po-item :is(strong, span) {
+body #im-invoice-entry-modal#im-invoice-entry-modal .im-footer-po-item strong,
+body #im-invoice-entry-modal#im-invoice-entry-modal .im-footer-po-item span {
     background: transparent !important;
     background-color: transparent !important;
     background-image: none !important;

@@ -1,3 +1,6 @@
+/* 18.0.0 patch 795 (speed): selectors that ended in :is(a, b, c) are written out one by one, so the browser files each
+   under its id / class / tag instead of testing it on every element. :not(#iba-sp) / :not(.iba-sp) / :not(iba-sp) are
+   no-ops that keep each one's weight (specificity) exactly as the :is() had it. Same look. */
 /* ==========================================================================
    css/iba-assistant.css  —  14.0.0 patch 12 : IBA Assistant
    Same cascade layer as css/iba-ui.css ("iba-ui"); same glass look as the
@@ -121,7 +124,19 @@
   }
   .iba-ai-panel[hidden] { display: none !important; }
   .iba-ai-panel *, .iba-ai-panel *::before, .iba-ai-panel *::after { box-sizing: border-box !important; }
-  .iba-ai-panel :is(p, li, dd, dt, td, th, span, small, strong, b, h3, label, code) { -webkit-text-fill-color: currentColor !important; text-shadow: none !important; }
+  .iba-ai-panel p,
+.iba-ai-panel li,
+.iba-ai-panel dd,
+.iba-ai-panel dt,
+.iba-ai-panel td,
+.iba-ai-panel th,
+.iba-ai-panel span,
+.iba-ai-panel small,
+.iba-ai-panel strong,
+.iba-ai-panel b,
+.iba-ai-panel h3,
+.iba-ai-panel label,
+.iba-ai-panel code { -webkit-text-fill-color: currentColor !important; text-shadow: none !important; }
   .iba-ai-head {
     flex: 0 0 auto !important;
     display: flex !important;
@@ -415,7 +430,8 @@
   .iba-ai-field { display: flex !important; flex-direction: column !important; gap: 4px !important; margin: 0 0 10px !important; }
   .iba-ai-field[hidden] { display: none !important; }
   .iba-ai-field > span { color: #EBD8A8 !important; font-size: 11px !important; font-weight: 700 !important; letter-spacing: .06em !important; text-transform: uppercase !important; }
-  .iba-ai-field :is(input, select) {
+  .iba-ai-field input,
+.iba-ai-field select {
     width: 100% !important;
     height: 38px !important;
     margin: 0 !important;
@@ -430,7 +446,8 @@
     box-shadow: none !important;
   }
   .iba-ai-field select option { background: #0F1C2B !important; color: #EEF3F8 !important; }
-  .iba-ai-field :is(input, select):focus { border-color: rgba(227, 201, 138, 0.7) !important; }
+  .iba-ai-field input:focus,
+.iba-ai-field select:focus { border-color: rgba(227, 201, 138, 0.7) !important; }
   .iba-ai-setup-actions { display: flex !important; gap: 8px !important; margin-top: 4px !important; }
   .iba-ai-status { min-height: 18px !important; margin: 10px 0 0 !important; color: #EBD8A8 !important; font-size: 12.5px !important; }
   .iba-ai-status.is-ok { color: #A8EBCB !important; }
@@ -642,7 +659,14 @@
   .iba-ai-bot .bot-visor { fill: #07121C; }
   .iba-ai-bot .bot-eye { fill: #5ED6C4; }
   .iba-ai-bot .bot-mouth { fill: none; stroke: #5ED6C4; stroke-width: 2; stroke-linecap: round; }
-  .iba-ai-bot :is(.bot-all, .bot-head, .bot-eyes, .bot-eye, .bot-arm, .bot-mouth, .bot-bulb, .bot-heart) { transform-box: fill-box; }
+  .iba-ai-bot .bot-all,
+.iba-ai-bot .bot-head,
+.iba-ai-bot .bot-eyes,
+.iba-ai-bot .bot-eye,
+.iba-ai-bot .bot-arm,
+.iba-ai-bot .bot-mouth,
+.iba-ai-bot .bot-bulb,
+.iba-ai-bot .bot-heart { transform-box: fill-box; }
   /* idle: gentle bob, head tilt now and then, blink, look around */
   .iba-ai-bot .bot-all { transform-origin: 50% 100%; animation: ibaBotBob 3.4s ease-in-out infinite; }
   .iba-ai-bot .bot-head { transform-origin: 50% 90%; animation: ibaBotTilt 9s ease-in-out infinite; }
@@ -715,7 +739,10 @@
   .iba-ai-bot .bot-stripe { fill: #E5E7EB; opacity: .92; }
   .iba-ai-bot .bot-heart { fill: #F8FAFC; stroke: #0E2A40; stroke-width: .6; }
   .iba-ai-bot .bot-boots rect { fill: #3F2A14; stroke: #E3C98A; stroke-width: .8; }
-  .iba-ai-bot :is(.bot-hat, .bot-brim, .bot-ridge, .bot-vest) { transform-box: fill-box; }
+  .iba-ai-bot .bot-hat,
+.iba-ai-bot .bot-brim,
+.iba-ai-bot .bot-ridge,
+.iba-ai-bot .bot-vest { transform-box: fill-box; }
   .iba-ai-fab.is-bot.has-items .bot-bulb { fill: #FDE047; }
   .iba-ai-fab.is-bot.has-reminder .bot-bulb { fill: #F07A68; }
 
@@ -774,7 +801,8 @@
   body.iba-phone #iba-ai-panel [data-open-task], body.iba-phone #iba-ai-panel [data-open-job], body.iba-phone #iba-ai-panel [data-show-batch],
   body.iba-phone #iba-ai-panel [data-chip-fill^="New invoice"], body.iba-phone #iba-ai-panel [data-ai-new-inv], body.iba-phone #iba-ai-panel [data-ai-open-po] { display: none !important; }
   /* a ready-made skill's answers stay readable after Run (the form is locked) */
-  #iba-ai-panel .iba-ai-skill-ask :is(select, input):disabled { color: #C9D3DD !important; -webkit-text-fill-color: #C9D3DD !important; opacity: .8 !important; }
+  #iba-ai-panel .iba-ai-skill-ask select:disabled,
+#iba-ai-panel .iba-ai-skill-ask input:disabled { color: #C9D3DD !important; -webkit-text-fill-color: #C9D3DD !important; opacity: .8 !important; }
   body.iba-phone #iba-ai-panel input, body.iba-phone #iba-ai-panel textarea, body.iba-phone #iba-ai-panel select { font-size: 16px !important; }
   .iba-ph-ai[hidden] { display: none !important; }
   .iba-ph-ai.has-items { position: relative !important; }
@@ -785,7 +813,10 @@
 @layer iba-ui {
   .iba-aph-only { display: none !important; }
   body.iba-phone #iba-ai-panel .iba-aph-only { display: inline-flex !important; }
-  body.iba-phone #iba-ai-panel .iba-ai-head :is([data-ai="brief"], [data-ai="track"], [data-ai="skills"], [data-ai="new"]) { display: none !important; }
+  body.iba-phone #iba-ai-panel .iba-ai-head [data-ai="brief"],
+body.iba-phone #iba-ai-panel .iba-ai-head [data-ai="track"],
+body.iba-phone #iba-ai-panel .iba-ai-head [data-ai="skills"],
+body.iba-phone #iba-ai-panel .iba-ai-head [data-ai="new"] { display: none !important; }
   body.iba-phone #iba-ai-panel #iba-ai-chips { display: none !important; }
   body.iba-phone #iba-ai-panel .iba-ai-head .iba-ai-mark { display: none !important; }
 
@@ -1028,7 +1059,8 @@
     bottom: auto !important;
   }
   #iba-ai-panel.is-wide .iba-ai-wide-bar, #iba-ai-panel.is-wide .iba-ai-head { cursor: move !important; touch-action: none !important; user-select: none !important; }
-  #iba-ai-panel.is-wide .iba-ai-wide-bar :is(button, a) { cursor: pointer !important; }
+  #iba-ai-panel.is-wide .iba-ai-wide-bar button,
+#iba-ai-panel.is-wide .iba-ai-wide-bar a { cursor: pointer !important; }
   #iba-ai-panel .iba-ai-wide-handle { color: rgba(227, 201, 138, 0.6) !important; -webkit-text-fill-color: rgba(227, 201, 138, 0.6) !important; flex: 0 0 auto !important; }
   #iba-ai-panel .iba-ai-wide-grip { display: none !important; }
   #iba-ai-panel.is-wide .iba-ai-wide-grip {
@@ -1069,7 +1101,8 @@
 @layer iba-ui {
   #iba-ai-panel .iba-ai-mdtable { margin: 6px 0 !important; overflow-x: auto !important; }
   #iba-ai-panel .iba-ai-mdtable table { border-collapse: collapse !important; width: 100% !important; font-size: 12px !important; }
-  #iba-ai-panel .iba-ai-mdtable :is(th, td) { padding: 4px 6px !important; border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important; text-align: left !important; white-space: nowrap !important; color: #DCE4EC !important; -webkit-text-fill-color: #DCE4EC !important; }
+  #iba-ai-panel .iba-ai-mdtable th,
+#iba-ai-panel .iba-ai-mdtable td { padding: 4px 6px !important; border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important; text-align: left !important; white-space: nowrap !important; color: #DCE4EC !important; -webkit-text-fill-color: #DCE4EC !important; }
   #iba-ai-panel .iba-ai-mdtable th { color: #E3C98A !important; -webkit-text-fill-color: #E3C98A !important; font-weight: 700 !important; }
 }
 
@@ -1387,8 +1420,10 @@
   #iba-ai-panel .iba-ai-urg-table td.is-note { max-width: 260px !important; overflow: hidden !important; text-overflow: ellipsis !important; color: #7FE3D6 !important; -webkit-text-fill-color: #7FE3D6 !important; }
   #iba-ai-panel .iba-ai-urg-table td.is-files { display: table-cell !important; }
   #iba-ai-panel .iba-ai-urg-table td.is-files a.iba-ai-mini { margin-right: 4px !important; text-decoration: none !important; }
-  #iba-ai-panel .iba-ai-urg-table :is(th, td):first-child { width: 28px !important; }
-  #iba-ai-panel .iba-ai-urg-table.is-urgent :is(th, td):first-child { width: auto !important; }
+  #iba-ai-panel .iba-ai-urg-table th:first-child,
+#iba-ai-panel .iba-ai-urg-table td:first-child { width: 28px !important; }
+  #iba-ai-panel .iba-ai-urg-table.is-urgent th:first-child,
+#iba-ai-panel .iba-ai-urg-table.is-urgent td:first-child { width: auto !important; }
   #iba-ai-panel .iba-ai-urg-table input[type="checkbox"] { width: 16px !important; height: 16px !important; accent-color: #dc2626 !important; cursor: pointer !important; }
   #iba-ai-panel .iba-ai-urg-table.is-urgent td.is-status { color: #F8A39A !important; -webkit-text-fill-color: #F8A39A !important; font-weight: 700 !important; }
 }

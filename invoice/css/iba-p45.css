@@ -1,3 +1,6 @@
+/* 18.0.0 patch 795 (speed): selectors that ended in :is(a, b, c) are written out one by one, so the browser files each
+   under its id / class / tag instead of testing it on every element. :not(#iba-sp) / :not(.iba-sp) / :not(iba-sp) are
+   no-ops that keep each one's weight (specificity) exactly as the :is() had it. Same look. */
 /* ==========================================================================
    css/iba-p45.css — 15.0.0 patch 45
    1. No scrollbar visuals anywhere (desktop, phone, assistant). Scrolling by
@@ -10,7 +13,9 @@
     scrollbar-width: none !important;
     -ms-overflow-style: none !important;
   }
-  :is(html, body, *)::-webkit-scrollbar {
+  html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+*:not(iba-sp)::-webkit-scrollbar {
     width: 0 !important;
     height: 0 !important;
     display: none !important;

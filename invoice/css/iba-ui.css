@@ -1,3 +1,6 @@
+/* 18.0.0 patch 795 (speed): selectors that ended in :is(a, b, c) are written out one by one, so the browser files each
+   under its id / class / tag instead of testing it on every element. :not(#iba-sp) / :not(.iba-sp) / :not(iba-sp) are
+   no-ops that keep each one's weight (specificity) exactly as the :is() had it. Same look. */
 /* ==========================================================================
    css/iba-ui.css  —  14.0.0 patch 3 : design foundation
    (patch 4: pages themed; patch 6: Invoice Records list, Active Task panel,
@@ -145,8 +148,27 @@
      --------------------------------------------------------------------- */
 
   /* 2a. Typography reset inside the scoped pages: no italics, steady sizes */
-  body.iba-shell-on #wd-reporting[data-iba-surface="workdesk"] :is(td, th, input, select, button, p, span, strong, small, div),
-  body.iba-shell-on #wd-material-stock :is(td, th, input, select, button, p, span, strong, small, div, h4) {
+  body.iba-shell-on #wd-reporting[data-iba-surface="workdesk"] td,
+body.iba-shell-on #wd-reporting[data-iba-surface="workdesk"] th,
+body.iba-shell-on #wd-reporting[data-iba-surface="workdesk"] input,
+body.iba-shell-on #wd-reporting[data-iba-surface="workdesk"] select,
+body.iba-shell-on #wd-reporting[data-iba-surface="workdesk"] button,
+body.iba-shell-on #wd-reporting[data-iba-surface="workdesk"] p,
+body.iba-shell-on #wd-reporting[data-iba-surface="workdesk"] span,
+body.iba-shell-on #wd-reporting[data-iba-surface="workdesk"] strong,
+body.iba-shell-on #wd-reporting[data-iba-surface="workdesk"] small,
+body.iba-shell-on #wd-reporting[data-iba-surface="workdesk"] div,
+body.iba-shell-on #wd-material-stock td,
+body.iba-shell-on #wd-material-stock th,
+body.iba-shell-on #wd-material-stock input,
+body.iba-shell-on #wd-material-stock select,
+body.iba-shell-on #wd-material-stock button,
+body.iba-shell-on #wd-material-stock p,
+body.iba-shell-on #wd-material-stock span,
+body.iba-shell-on #wd-material-stock strong,
+body.iba-shell-on #wd-material-stock small,
+body.iba-shell-on #wd-material-stock div,
+body.iba-shell-on #wd-material-stock h4 {
     font-style: normal !important;
   }
 
@@ -228,10 +250,11 @@
   }
 
   /* 2c. Buttons: one main action, quiet secondary, red outline for delete */
-  body.iba-shell-on #wd-reporting[data-iba-surface="workdesk"] :is(#reporting-clear-button, #print-report-button),
-  body.iba-shell-on #wd-material-stock .ms-premium-toolbar button,
-  body.iba-shell-on #wd-material-stock #ms-search-clear-btn,
-  body.iba-shell-on #wd-material-stock .ms-stock-action-btn {
+  body.iba-shell-on #wd-reporting[data-iba-surface="workdesk"] #reporting-clear-button,
+body.iba-shell-on #wd-reporting[data-iba-surface="workdesk"] #print-report-button,
+body.iba-shell-on #wd-material-stock .ms-premium-toolbar button,
+body.iba-shell-on #wd-material-stock #ms-search-clear-btn,
+body.iba-shell-on #wd-material-stock .ms-stock-action-btn {
     height: 38px !important;
     min-height: 0 !important;
     padding: 0 14px !important;
@@ -256,10 +279,11 @@
     cursor: pointer !important;
     transition: background-color .15s ease, border-color .15s ease !important;
   }
-  body.iba-shell-on #wd-reporting[data-iba-surface="workdesk"] :is(#reporting-clear-button, #print-report-button):hover:not(:disabled),
-  body.iba-shell-on #wd-material-stock .ms-premium-toolbar button:hover:not(:disabled),
-  body.iba-shell-on #wd-material-stock #ms-search-clear-btn:hover,
-  body.iba-shell-on #wd-material-stock .ms-stock-action-btn:hover {
+  body.iba-shell-on #wd-reporting[data-iba-surface="workdesk"] #reporting-clear-button:hover:not(:disabled),
+body.iba-shell-on #wd-reporting[data-iba-surface="workdesk"] #print-report-button:hover:not(:disabled),
+body.iba-shell-on #wd-material-stock .ms-premium-toolbar button:hover:not(:disabled),
+body.iba-shell-on #wd-material-stock #ms-search-clear-btn:hover,
+body.iba-shell-on #wd-material-stock .ms-stock-action-btn:hover {
     background: var(--ui-field-hover) !important;
     background-color: var(--ui-field-hover) !important;
     border-color: rgba(255, 255, 255, 0.26) !important;
@@ -583,7 +607,14 @@
   }
 
   /* cells: plain text instead of chips; numbers right-aligned */
-  body.iba-shell-on :is(#wd-reporting[data-iba-surface="workdesk"] #job-records-table, #wd-activetask table.wd-active-modern-table) :is(.wd-table-kicker, .wd-ref-chip, .wd-site-badge, .wd-po-code, .wd-user-chip, .wd-date-chip, .wd-attention-chip, .wd-vendor-name) {
+  body.iba-shell-on :is(#wd-reporting[data-iba-surface="workdesk"] #job-records-table, #wd-activetask table.wd-active-modern-table) .wd-table-kicker,
+body.iba-shell-on :is(#wd-reporting[data-iba-surface="workdesk"] #job-records-table, #wd-activetask table.wd-active-modern-table) .wd-ref-chip,
+body.iba-shell-on :is(#wd-reporting[data-iba-surface="workdesk"] #job-records-table, #wd-activetask table.wd-active-modern-table) .wd-site-badge,
+body.iba-shell-on :is(#wd-reporting[data-iba-surface="workdesk"] #job-records-table, #wd-activetask table.wd-active-modern-table) .wd-po-code,
+body.iba-shell-on :is(#wd-reporting[data-iba-surface="workdesk"] #job-records-table, #wd-activetask table.wd-active-modern-table) .wd-user-chip,
+body.iba-shell-on :is(#wd-reporting[data-iba-surface="workdesk"] #job-records-table, #wd-activetask table.wd-active-modern-table) .wd-date-chip,
+body.iba-shell-on :is(#wd-reporting[data-iba-surface="workdesk"] #job-records-table, #wd-activetask table.wd-active-modern-table) .wd-attention-chip,
+body.iba-shell-on :is(#wd-reporting[data-iba-surface="workdesk"] #job-records-table, #wd-activetask table.wd-active-modern-table) .wd-vendor-name {
     padding: 0 !important;
     margin: 0 !important;
     border: 0 !important;
@@ -603,7 +634,8 @@
     min-height: 0 !important;
     line-height: 1.35 !important;
   }
-  body.iba-shell-on :is(#wd-reporting[data-iba-surface="workdesk"] #job-records-table, #wd-activetask table.wd-active-modern-table) :is(.wd-ref-chip, .wd-po-code) {
+  body.iba-shell-on :is(#wd-reporting[data-iba-surface="workdesk"] #job-records-table, #wd-activetask table.wd-active-modern-table) .wd-ref-chip,
+body.iba-shell-on :is(#wd-reporting[data-iba-surface="workdesk"] #job-records-table, #wd-activetask table.wd-active-modern-table) .wd-po-code {
     font-weight: 600 !important;
     font-variant-numeric: tabular-nums !important;
   }
@@ -629,7 +661,9 @@
     -webkit-text-fill-color: var(--ui-text-3) !important;
     font-size: 11px !important;
   }
-  body.iba-shell-on :is(#wd-reporting[data-iba-surface="workdesk"] #job-records-table, #wd-activetask table.wd-active-modern-table) :is(.wd-date-chip, .wd-user-chip, .wd-attention-chip) {
+  body.iba-shell-on :is(#wd-reporting[data-iba-surface="workdesk"] #job-records-table, #wd-activetask table.wd-active-modern-table) .wd-date-chip,
+body.iba-shell-on :is(#wd-reporting[data-iba-surface="workdesk"] #job-records-table, #wd-activetask table.wd-active-modern-table) .wd-user-chip,
+body.iba-shell-on :is(#wd-reporting[data-iba-surface="workdesk"] #job-records-table, #wd-activetask table.wd-active-modern-table) .wd-attention-chip {
     color: var(--ui-text-2) !important;
     -webkit-text-fill-color: var(--ui-text-2) !important;
     font-variant-numeric: tabular-nums !important;
@@ -684,7 +718,8 @@
     -webkit-text-fill-color: inherit !important;
     font-size: 12px !important;
   }
-  body.iba-shell-on :is(#wd-reporting[data-iba-surface="workdesk"] #job-records-table, #wd-activetask table.wd-active-modern-table) td :is(.wd-fade-left, .wd-fade-right) { -webkit-mask-image: none !important; mask-image: none !important; }
+  body.iba-shell-on :is(#wd-reporting[data-iba-surface="workdesk"] #job-records-table, #wd-activetask table.wd-active-modern-table) td .wd-fade-left,
+body.iba-shell-on :is(#wd-reporting[data-iba-surface="workdesk"] #job-records-table, #wd-activetask table.wd-active-modern-table) td .wd-fade-right { -webkit-mask-image: none !important; mask-image: none !important; }
   body.iba-shell-on #wd-reporting[data-iba-surface="workdesk"] .wd-modern-empty-row {
     padding: 40px 16px !important;
     background: transparent !important;
@@ -791,7 +826,8 @@
     color: var(--ui-text) !important;
     -webkit-text-fill-color: var(--ui-text) !important;
   }
-  body.iba-shell-on #wd-material-stock .ms-family-chip :is(.ms-family-code, .ms-family-name) {
+  body.iba-shell-on #wd-material-stock .ms-family-chip .ms-family-code,
+body.iba-shell-on #wd-material-stock .ms-family-chip .ms-family-name {
     padding: 0 !important;
     margin: 0 !important;
     min-width: 0 !important;
@@ -835,7 +871,8 @@
     font-size: 14px !important;
     font-weight: 600 !important;
   }
-  body.iba-shell-on #wd-material-stock #ms-table :is(.ms-family-badge, .ms-relation-text) {
+  body.iba-shell-on #wd-material-stock #ms-table .ms-family-badge,
+body.iba-shell-on #wd-material-stock #ms-table .ms-relation-text {
     padding: 0 !important;
     border: 0 !important;
     background: transparent !important;
@@ -1100,19 +1137,32 @@
   /* the search icon already sits inside these wrappers */
   body.iba-shell-on #im-reporting #im-reporting-search { padding-left: 40px !important; }
   body.iba-shell-on #wd-dashboard #wd-active-dashboard-search { padding-left: 40px !important; }
-  body.iba-shell-on :is(#inv-active-job-search, #wd-active-dashboard-search, #im-reporting-search, #im-po-closeout-search)::placeholder {
+  body.iba-shell-on #inv-active-job-search::placeholder,
+body.iba-shell-on #wd-active-dashboard-search::placeholder,
+body.iba-shell-on #im-reporting-search::placeholder,
+body.iba-shell-on #im-po-closeout-search::placeholder {
     color: var(--ui-text-3) !important;
     -webkit-text-fill-color: var(--ui-text-3) !important;
     font-style: normal !important;
     font-weight: 400 !important;
   }
-  body.iba-shell-on :is(#inv-active-job-search, #wd-active-dashboard-search, #im-reporting-search, #im-po-closeout-search, #wd-inventory-intransit-contact-filter, #im-po-closeout-site-sort):hover,
-  body.iba-shell-on #im-reporting .iba-records-filters select:hover {
+  body.iba-shell-on #inv-active-job-search:hover,
+body.iba-shell-on #wd-active-dashboard-search:hover,
+body.iba-shell-on #im-reporting-search:hover,
+body.iba-shell-on #im-po-closeout-search:hover,
+body.iba-shell-on #wd-inventory-intransit-contact-filter:hover,
+body.iba-shell-on #im-po-closeout-site-sort:hover,
+body.iba-shell-on #im-reporting .iba-records-filters select:hover {
     background: var(--ui-field-hover) !important;
     background-color: var(--ui-field-hover) !important;
   }
-  body.iba-shell-on :is(#inv-active-job-search, #wd-active-dashboard-search, #im-reporting-search, #im-po-closeout-search, #wd-inventory-intransit-contact-filter, #im-po-closeout-site-sort):focus,
-  body.iba-shell-on #im-reporting .iba-records-filters select:focus {
+  body.iba-shell-on #inv-active-job-search:focus,
+body.iba-shell-on #wd-active-dashboard-search:focus,
+body.iba-shell-on #im-reporting-search:focus,
+body.iba-shell-on #im-po-closeout-search:focus,
+body.iba-shell-on #wd-inventory-intransit-contact-filter:focus,
+body.iba-shell-on #im-po-closeout-site-sort:focus,
+body.iba-shell-on #im-reporting .iba-records-filters select:focus {
     border-color: var(--ui-gold) !important;
     box-shadow: 0 0 0 3px rgba(227, 201, 138, 0.22) !important;
   }
@@ -1187,14 +1237,27 @@
     cursor: pointer !important;
     transition: background-color .15s ease, border-color .15s ease !important;
   }
-  body.iba-shell-on :is(#active-task-clear-button, #inv-active-job-clear-button, #reporting-clear-button, #wd-inventory-intransit-report-btn, #wd-active-dashboard-clear, #wd-active-dashboard-refresh, #im-reporting-clear-button, #im-po-closeout-clear-btn, #im-po-closeout-print-btn, #im-po-closeout-excel-btn, #im-po-closeout-excel-both-btn):hover:not(:disabled),
-  body.iba-shell-on #im-reporting .iba-im-records-actions > button:hover:not(:disabled) {
+  body.iba-shell-on #active-task-clear-button:hover:not(:disabled),
+body.iba-shell-on #inv-active-job-clear-button:hover:not(:disabled),
+body.iba-shell-on #reporting-clear-button:hover:not(:disabled),
+body.iba-shell-on #wd-inventory-intransit-report-btn:hover:not(:disabled),
+body.iba-shell-on #wd-active-dashboard-clear:hover:not(:disabled),
+body.iba-shell-on #wd-active-dashboard-refresh:hover:not(:disabled),
+body.iba-shell-on #im-reporting-clear-button:hover:not(:disabled),
+body.iba-shell-on #im-po-closeout-clear-btn:hover:not(:disabled),
+body.iba-shell-on #im-po-closeout-print-btn:hover:not(:disabled),
+body.iba-shell-on #im-po-closeout-excel-btn:hover:not(:disabled),
+body.iba-shell-on #im-po-closeout-excel-both-btn:hover:not(:disabled),
+body.iba-shell-on #im-reporting .iba-im-records-actions > button:hover:not(:disabled) {
     background: var(--ui-field-hover) !important;
     background-color: var(--ui-field-hover) !important;
     border-color: rgba(255, 255, 255, 0.26) !important;
   }
-  body.iba-shell-on :is(#active-task-clear-button, #inv-active-job-clear-button, #reporting-clear-button, #wd-inventory-intransit-report-btn, #wd-active-dashboard-clear, #wd-active-dashboard-refresh, #im-reporting-clear-button, #im-po-closeout-clear-btn, #im-po-closeout-print-btn, #im-po-closeout-excel-btn, #im-po-closeout-excel-both-btn) :is(i, svg, img),
-  body.iba-shell-on #im-reporting .iba-im-records-actions > button :is(i, svg) {
+  body.iba-shell-on :is(#active-task-clear-button, #inv-active-job-clear-button, #reporting-clear-button, #wd-inventory-intransit-report-btn, #wd-active-dashboard-clear, #wd-active-dashboard-refresh, #im-reporting-clear-button, #im-po-closeout-clear-btn, #im-po-closeout-print-btn, #im-po-closeout-excel-btn, #im-po-closeout-excel-both-btn) i,
+body.iba-shell-on :is(#active-task-clear-button, #inv-active-job-clear-button, #reporting-clear-button, #wd-inventory-intransit-report-btn, #wd-active-dashboard-clear, #wd-active-dashboard-refresh, #im-reporting-clear-button, #im-po-closeout-clear-btn, #im-po-closeout-print-btn, #im-po-closeout-excel-btn, #im-po-closeout-excel-both-btn) svg,
+body.iba-shell-on :is(#active-task-clear-button, #inv-active-job-clear-button, #reporting-clear-button, #wd-inventory-intransit-report-btn, #wd-active-dashboard-clear, #wd-active-dashboard-refresh, #im-reporting-clear-button, #im-po-closeout-clear-btn, #im-po-closeout-print-btn, #im-po-closeout-excel-btn, #im-po-closeout-excel-both-btn) img,
+body.iba-shell-on #im-reporting .iba-im-records-actions > button i,
+body.iba-shell-on #im-reporting .iba-im-records-actions > button svg {
     color: var(--ui-text-2) !important;
     -webkit-text-fill-color: var(--ui-text-2) !important;
     font-size: 13px !important;
@@ -1219,7 +1282,8 @@
     color: #fff !important;
     -webkit-text-fill-color: #fff !important;
   }
-  body.iba-shell-on :is(#im-reporting-search-btn, #im-po-closeout-search-btn):hover {
+  body.iba-shell-on #im-reporting-search-btn:hover,
+body.iba-shell-on #im-po-closeout-search-btn:hover {
     background: var(--ui-teal-hover) !important;
     background-color: var(--ui-teal-hover) !important;
     border-color: var(--ui-teal-hover) !important;
@@ -1247,9 +1311,10 @@
     border-bottom: 1px solid var(--ui-line) !important;
   }
   body.iba-shell-on #wd-activetask #active-task-filters > button,
-  body.iba-shell-on #inv-active-job #iba-aj-tabs > .iba-aj-tab,
-  body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] #report-tabs > button,
-  body.iba-shell-on #im-po-closeout #im-po-closeout-tabs > :is(#im-po-closeout-tab-waiting, #im-po-closeout-tab-ready) {
+body.iba-shell-on #inv-active-job #iba-aj-tabs > .iba-aj-tab,
+body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] #report-tabs > button,
+body.iba-shell-on #im-po-closeout #im-po-closeout-tabs > #im-po-closeout-tab-waiting,
+body.iba-shell-on #im-po-closeout #im-po-closeout-tabs > #im-po-closeout-tab-ready {
     position: relative !important;
     height: 42px !important;
     min-height: 0 !important;
@@ -1282,9 +1347,10 @@
     transition: color .15s ease, border-color .15s ease !important;
   }
   body.iba-shell-on #wd-activetask #active-task-filters > button:hover,
-  body.iba-shell-on #inv-active-job #iba-aj-tabs > .iba-aj-tab:hover,
-  body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] #report-tabs > button:hover,
-  body.iba-shell-on #im-po-closeout #im-po-closeout-tabs > :is(#im-po-closeout-tab-waiting, #im-po-closeout-tab-ready):hover {
+body.iba-shell-on #inv-active-job #iba-aj-tabs > .iba-aj-tab:hover,
+body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] #report-tabs > button:hover,
+body.iba-shell-on #im-po-closeout #im-po-closeout-tabs > #im-po-closeout-tab-waiting:hover,
+body.iba-shell-on #im-po-closeout #im-po-closeout-tabs > #im-po-closeout-tab-ready:hover {
     color: var(--ui-text) !important;
     -webkit-text-fill-color: var(--ui-text) !important;
   }
@@ -1394,8 +1460,9 @@
     font-variant-numeric: tabular-nums !important;
     text-decoration: none !important;
   }
-  body.iba-shell-on #inv-active-job #iba-aj-stage :is(.iba-aj-stage-line, span[aria-hidden]),
-  body.iba-shell-on #wd-reporting #inv-wh-txn-switch .inv-wh-txn-line {
+  body.iba-shell-on #inv-active-job #iba-aj-stage .iba-aj-stage-line:not(iba-sp),
+body.iba-shell-on #inv-active-job #iba-aj-stage span[aria-hidden],
+body.iba-shell-on #wd-reporting #inv-wh-txn-switch .inv-wh-txn-line {
     background: var(--ui-line) !important;
   }
   body.iba-shell-on #wd-reporting #inv-wh-txn-switch .inv-wh-txn-btn {
@@ -1486,7 +1553,18 @@
     font-weight: 500 !important;
   }
   body.iba-shell-on #wd-activetask > .table-wrapper { max-height: calc(100vh - 360px) !important; }
-  body.iba-shell-on #wd-activetask :is(td, th, p, span, div, strong, em, small, button, label, select, input) { font-style: normal !important; }
+  body.iba-shell-on #wd-activetask td,
+body.iba-shell-on #wd-activetask th,
+body.iba-shell-on #wd-activetask p,
+body.iba-shell-on #wd-activetask span,
+body.iba-shell-on #wd-activetask div,
+body.iba-shell-on #wd-activetask strong,
+body.iba-shell-on #wd-activetask em,
+body.iba-shell-on #wd-activetask small,
+body.iba-shell-on #wd-activetask button,
+body.iba-shell-on #wd-activetask label,
+body.iba-shell-on #wd-activetask select,
+body.iba-shell-on #wd-activetask input { font-style: normal !important; }
   body.iba-shell-on #wd-activetask table.wd-active-modern-table th:nth-child(5),
   body.iba-shell-on #wd-activetask table.wd-active-modern-table td.wd-amount-cell {
     text-align: right !important;
@@ -1545,16 +1623,18 @@
     background: var(--ui-field-hover) !important;
     background-color: var(--ui-field-hover) !important;
   }
-  body.iba-shell-on #wd-activetask table.wd-active-modern-table :is(.wd-action-srv, .wd-action-gold),
-  body.iba-shell-on #inv-active-job table.wd-inventory-modern-table .wd-inventory-action-btn {
+  body.iba-shell-on #wd-activetask table.wd-active-modern-table .wd-action-srv,
+body.iba-shell-on #wd-activetask table.wd-active-modern-table .wd-action-gold,
+body.iba-shell-on #inv-active-job table.wd-inventory-modern-table .wd-inventory-action-btn {
     border-color: var(--ui-teal) !important;
     background: var(--ui-teal) !important;
     background-color: var(--ui-teal) !important;
     color: #fff !important;
     -webkit-text-fill-color: #fff !important;
   }
-  body.iba-shell-on #wd-activetask table.wd-active-modern-table :is(.wd-action-srv, .wd-action-gold):hover,
-  body.iba-shell-on #inv-active-job table.wd-inventory-modern-table .wd-inventory-action-btn:hover {
+  body.iba-shell-on #wd-activetask table.wd-active-modern-table .wd-action-srv:hover,
+body.iba-shell-on #wd-activetask table.wd-active-modern-table .wd-action-gold:hover,
+body.iba-shell-on #inv-active-job table.wd-inventory-modern-table .wd-inventory-action-btn:hover {
     border-color: var(--ui-teal-hover) !important;
     background: var(--ui-teal-hover) !important;
     background-color: var(--ui-teal-hover) !important;
@@ -1604,7 +1684,15 @@
   }
   body.iba-shell-on #inv-active-job #iba-aj-folder #iba-aj-stage { margin: 0 0 6px auto !important; }
   body.iba-shell-on #inv-active-job > .table-wrapper { max-height: calc(100vh - 250px) !important; }
-  body.iba-shell-on #inv-active-job :is(td, th, p, span, div, strong, em, small, button) { font-style: normal !important; }
+  body.iba-shell-on #inv-active-job td,
+body.iba-shell-on #inv-active-job th,
+body.iba-shell-on #inv-active-job p,
+body.iba-shell-on #inv-active-job span,
+body.iba-shell-on #inv-active-job div,
+body.iba-shell-on #inv-active-job strong,
+body.iba-shell-on #inv-active-job em,
+body.iba-shell-on #inv-active-job small,
+body.iba-shell-on #inv-active-job button { font-style: normal !important; }
   body.iba-shell-on #inv-active-job table.wd-inventory-modern-table .wd-inventory-single-badge {
     display: block !important;
     margin: 0 0 2px !important;
@@ -1618,14 +1706,16 @@
     text-transform: none !important;
     letter-spacing: 0 !important;
   }
-  body.iba-shell-on #inv-active-job table.wd-inventory-modern-table :is(.wd-inventory-control-id, .wd-inventory-product-name) {
+  body.iba-shell-on #inv-active-job table.wd-inventory-modern-table .wd-inventory-control-id,
+body.iba-shell-on #inv-active-job table.wd-inventory-modern-table .wd-inventory-product-name {
     color: var(--ui-text) !important;
     -webkit-text-fill-color: var(--ui-text) !important;
     font-size: 13px !important;
     font-weight: 600 !important;
     font-variant-numeric: tabular-nums !important;
   }
-  body.iba-shell-on #inv-active-job table.wd-inventory-modern-table :is(.wd-inventory-detail-text, .wd-inventory-movement) {
+  body.iba-shell-on #inv-active-job table.wd-inventory-modern-table .wd-inventory-detail-text,
+body.iba-shell-on #inv-active-job table.wd-inventory-modern-table .wd-inventory-movement {
     color: var(--ui-text-2) !important;
     -webkit-text-fill-color: var(--ui-text-2) !important;
     font-size: 13px !important;
@@ -1663,7 +1753,17 @@
      8. Page: Inventory > Work History (shares the Job Records section;
      only rules marked inventory apply here)
      ===================================================================== */
-  body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] :is(td, th, p, span, div, strong, em, small, button, input, select) { font-style: normal !important; }
+  body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] td,
+body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] th,
+body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] p,
+body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] span,
+body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] div,
+body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] strong,
+body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] em,
+body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] small,
+body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] button,
+body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] input,
+body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] select { font-style: normal !important; }
   body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] > .search-and-filter-group {
     gap: 8px !important;
     align-items: center !important;
@@ -1779,12 +1879,17 @@
     box-shadow: none !important;
   }
   body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] #job-records-table .inv-product-cell { font-weight: 600 !important; }
-  body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] #job-records-table :is(.inv-route-cell, td:nth-child(6), td:nth-child(7), td:nth-child(8)) {
+  body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] #job-records-table .inv-route-cell:not(iba-sp),
+body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] #job-records-table td:nth-child(6),
+body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] #job-records-table td:nth-child(7),
+body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] #job-records-table td:nth-child(8) {
     color: var(--ui-text-2) !important;
     -webkit-text-fill-color: var(--ui-text-2) !important;
     font-variant-numeric: tabular-nums !important;
   }
-  body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] #job-records-table :is(th:nth-child(4), th:nth-child(5), td.inv-qty-cell) {
+  body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] #job-records-table th:nth-child(4),
+body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] #job-records-table th:nth-child(5),
+body.iba-shell-on #wd-reporting[data-iba-surface="inventory"] #job-records-table td.inv-qty-cell {
     text-align: right !important;
     font-variant-numeric: tabular-nums !important;
   }
@@ -1881,7 +1986,8 @@
     font-size: 13px !important;
     font-variant-numeric: tabular-nums !important;
   }
-  body.iba-shell-on #im-reporting .im-entries-title-strip :is(.im-entries-title-label, .im-entries-title-po) {
+  body.iba-shell-on #im-reporting .im-entries-title-strip .im-entries-title-label,
+body.iba-shell-on #im-reporting .im-entries-title-strip .im-entries-title-po {
     color: var(--ui-text-2) !important;
     -webkit-text-fill-color: var(--ui-text-2) !important;
     text-shadow: none !important;
@@ -1935,7 +2041,8 @@
   }
 
   /* summary boxes (inside an open PO and under the list) */
-  body.iba-shell-on #im-reporting :is(.im-records-summary, .summary-wrapper) {
+  body.iba-shell-on #im-reporting .im-records-summary,
+body.iba-shell-on #im-reporting .summary-wrapper {
     border: 1px solid var(--ui-line) !important;
     border-radius: var(--ui-radius-m) !important;
     background: var(--ui-panel) !important;
@@ -1995,7 +2102,9 @@
     padding-top: 6px !important;
     padding-bottom: 0 !important;
   }
-  body.iba-shell-on #im-po-closeout #im-po-closeout-tabs > :is(#im-po-closeout-print-btn, #im-po-closeout-excel-btn, #im-po-closeout-excel-both-btn) {
+  body.iba-shell-on #im-po-closeout #im-po-closeout-tabs > #im-po-closeout-print-btn,
+body.iba-shell-on #im-po-closeout #im-po-closeout-tabs > #im-po-closeout-excel-btn,
+body.iba-shell-on #im-po-closeout #im-po-closeout-tabs > #im-po-closeout-excel-both-btn {
     margin-bottom: 6px !important;
   }
   body.iba-shell-on #im-po-closeout #im-po-closeout-print-btn { margin-left: auto !important; }
@@ -2050,7 +2159,9 @@
     text-shadow: none !important;
   }
   /* the scripted frost bars are not used any more */
-  body.iba-shell-on :is(.iba-row-frost, .iba-aj-row-frost, .ms-row-frost) {
+  body.iba-shell-on .iba-row-frost,
+body.iba-shell-on .iba-aj-row-frost,
+body.iba-shell-on .ms-row-frost {
     display: none !important;
   }
   /* Invoice Records list rows (built from boxes, not a table) */
@@ -2086,7 +2197,10 @@
     box-shadow: inset 3px 0 0 var(--ui-gold) !important;
   }
   /* clickable rows say so */
-  body.iba-shell-on :is(tr.clickable-pdf, tr[title^="Click"], .master-grid-row, .nested-invoice-row) { cursor: pointer !important; }
+  body.iba-shell-on tr.clickable-pdf,
+body.iba-shell-on tr[title^="Click"],
+body.iba-shell-on .master-grid-row:not(iba-sp),
+body.iba-shell-on .nested-invoice-row:not(iba-sp) { cursor: pointer !important; }
 
   /* Invoice Management pages line up with WorkDesk / Inventory pages
      (same left and right margin; before, they sat 24px further right) */
@@ -2100,7 +2214,14 @@
      Status cards become dark glass with their status colour on the left
      edge, in the icon and in a soft corner wash. Same click behaviour.
      ===================================================================== */
-  body.iba-shell-on #wd-dashboard :is(p, span, em, small, strong, b, div, button) { font-style: normal !important; }
+  body.iba-shell-on #wd-dashboard p,
+body.iba-shell-on #wd-dashboard span,
+body.iba-shell-on #wd-dashboard em,
+body.iba-shell-on #wd-dashboard small,
+body.iba-shell-on #wd-dashboard strong,
+body.iba-shell-on #wd-dashboard b,
+body.iba-shell-on #wd-dashboard div,
+body.iba-shell-on #wd-dashboard button { font-style: normal !important; }
   body.iba-shell-on #wd-dashboard .wd-active-dashboard-toolbar {
     margin: 0 0 18px !important;
     padding: 0 !important;
@@ -2338,7 +2459,20 @@
   body.iba-shell-on #im-batch-entry > .iba-batch-search-row { grid-area: tools !important; }
   body.iba-shell-on #im-batch-entry > #im-batch-global-controls { grid-area: global !important; }
   body.iba-shell-on #im-batch-entry > #im-batch-table-body { grid-area: list !important; }
-  body.iba-shell-on #im-batch-entry :is(h1, h2, h3, h4, p, span, label, small, em, strong, div, button, input, select) { font-style: normal !important; }
+  body.iba-shell-on #im-batch-entry h1,
+body.iba-shell-on #im-batch-entry h2,
+body.iba-shell-on #im-batch-entry h3,
+body.iba-shell-on #im-batch-entry h4,
+body.iba-shell-on #im-batch-entry p,
+body.iba-shell-on #im-batch-entry span,
+body.iba-shell-on #im-batch-entry label,
+body.iba-shell-on #im-batch-entry small,
+body.iba-shell-on #im-batch-entry em,
+body.iba-shell-on #im-batch-entry strong,
+body.iba-shell-on #im-batch-entry div,
+body.iba-shell-on #im-batch-entry button,
+body.iba-shell-on #im-batch-entry input,
+body.iba-shell-on #im-batch-entry select { font-style: normal !important; }
   body.iba-shell-on #im-batch-entry > .iba-batch-header {
     min-height: 0 !important;
     height: auto !important;
@@ -2428,9 +2562,11 @@
     font-size: 14px !important;
     pointer-events: none !important;
   }
-  body.iba-shell-on #im-batch-entry :is(#im-batch-po-input, #im-batch-global-status, #im-batch-global-note),
-  body.iba-shell-on #im-batch-entry .batch-note-search-wrapper .choices__inner,
-  body.iba-shell-on #im-batch-entry #im-batch-global-controls .choices__inner {
+  body.iba-shell-on #im-batch-entry #im-batch-po-input,
+body.iba-shell-on #im-batch-entry #im-batch-global-status,
+body.iba-shell-on #im-batch-entry #im-batch-global-note,
+body.iba-shell-on #im-batch-entry .batch-note-search-wrapper .choices__inner,
+body.iba-shell-on #im-batch-entry #im-batch-global-controls .choices__inner {
     height: 40px !important;
     min-height: 40px !important;
     width: 100% !important;
@@ -2449,13 +2585,16 @@
     outline: none !important;
   }
   body.iba-shell-on #im-batch-entry #im-batch-po-input { padding-left: 38px !important; }
-  body.iba-shell-on #im-batch-entry :is(#im-batch-po-input, #im-batch-global-note)::placeholder {
+  body.iba-shell-on #im-batch-entry #im-batch-po-input::placeholder,
+body.iba-shell-on #im-batch-entry #im-batch-global-note::placeholder {
     color: var(--ui-text-3) !important;
     -webkit-text-fill-color: var(--ui-text-3) !important;
     font-weight: 400 !important;
     font-style: normal !important;
   }
-  body.iba-shell-on #im-batch-entry :is(#im-batch-po-input, #im-batch-global-status, #im-batch-global-note):focus {
+  body.iba-shell-on #im-batch-entry #im-batch-po-input:focus,
+body.iba-shell-on #im-batch-entry #im-batch-global-status:focus,
+body.iba-shell-on #im-batch-entry #im-batch-global-note:focus {
     border-color: var(--ui-gold) !important;
     box-shadow: 0 0 0 3px rgba(227, 201, 138, 0.22) !important;
   }
@@ -2469,7 +2608,13 @@
     background: transparent !important;
     box-shadow: none !important;
   }
-  body.iba-shell-on #im-batch-entry :is(#im-refresh-batch-button, #im-batch-save-button, #im-batch-add-po-button, #im-batch-search-existing-button, #im-batch-search-by-status-button, #im-batch-search-by-note-button, #im-batch-clear-button) {
+  body.iba-shell-on #im-batch-entry #im-refresh-batch-button,
+body.iba-shell-on #im-batch-entry #im-batch-save-button,
+body.iba-shell-on #im-batch-entry #im-batch-add-po-button,
+body.iba-shell-on #im-batch-entry #im-batch-search-existing-button,
+body.iba-shell-on #im-batch-entry #im-batch-search-by-status-button,
+body.iba-shell-on #im-batch-entry #im-batch-search-by-note-button,
+body.iba-shell-on #im-batch-entry #im-batch-clear-button {
     height: 38px !important;
     min-height: 0 !important;
     width: auto !important;
@@ -2496,7 +2641,12 @@
     cursor: pointer !important;
   }
   body.iba-shell-on #im-batch-entry #im-batch-clear-button { width: 38px !important; padding: 0 !important; }
-  body.iba-shell-on #im-batch-entry :is(#im-refresh-batch-button, #im-batch-add-po-button, #im-batch-search-existing-button, #im-batch-search-by-status-button, #im-batch-search-by-note-button, #im-batch-clear-button):hover {
+  body.iba-shell-on #im-batch-entry #im-refresh-batch-button:hover,
+body.iba-shell-on #im-batch-entry #im-batch-add-po-button:hover,
+body.iba-shell-on #im-batch-entry #im-batch-search-existing-button:hover,
+body.iba-shell-on #im-batch-entry #im-batch-search-by-status-button:hover,
+body.iba-shell-on #im-batch-entry #im-batch-search-by-note-button:hover,
+body.iba-shell-on #im-batch-entry #im-batch-clear-button:hover {
     background: var(--ui-field-hover) !important;
     background-color: var(--ui-field-hover) !important;
     border-color: rgba(255, 255, 255, 0.26) !important;
@@ -2624,7 +2774,9 @@
   body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .bc-att { grid-column: 2 !important; grid-row: 2 !important; position: relative !important; }
   body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .bc-status { grid-column: 3 !important; grid-row: 2 !important; }
   body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .bc-note { grid-column: 4 / span 2 !important; grid-row: 2 !important; }
-  body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] :is(.bc-po, .bc-site, .bc-vendor) {
+  body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .bc-po,
+body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .bc-site,
+body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .bc-vendor {
     align-self: center !important;
     color: var(--ui-text) !important;
     -webkit-text-fill-color: var(--ui-text) !important;
@@ -2685,7 +2837,9 @@
     gap: 4px !important;
     align-items: center !important;
   }
-  body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] :is(input.batch-input, select.batch-input, .batch-attention-btn) {
+  body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] input.batch-input,
+body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] select.batch-input,
+body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .batch-attention-btn:not(iba-sp) {
     width: 100% !important;
     height: 36px !important;
     min-height: 0 !important;
@@ -2727,14 +2881,23 @@
     transform: rotate(45deg) !important;
     pointer-events: none !important;
   }
-  body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] :is(input.batch-input, select.batch-input, .batch-attention-btn):hover { border-color: rgba(255, 255, 255, 0.26) !important; }
-  body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] :is(input.batch-input, select.batch-input, .batch-attention-btn):focus {
+  body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] input.batch-input:hover,
+body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] select.batch-input:hover,
+body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .batch-attention-btn:not(iba-sp):hover { border-color: rgba(255, 255, 255, 0.26) !important; }
+  body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] input.batch-input:focus,
+body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] select.batch-input:focus,
+body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .batch-attention-btn:not(iba-sp):focus {
     border-color: var(--ui-gold) !important;
     box-shadow: 0 0 0 3px rgba(227, 201, 138, 0.22) !important;
   }
   body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.85) !important; cursor: pointer !important; }
   /* quick-fill buttons: small chips, each keeps its own colour */
-  body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] :is(.btn-quick-ipc, .btn-quick-f, .btn-quick-five, .btn-quick-status-report, .btn-quick-status-srv, .btn-quick-status-sum) {
+  body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .btn-quick-ipc,
+body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .btn-quick-f,
+body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .btn-quick-five,
+body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .btn-quick-status-report,
+body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .btn-quick-status-srv,
+body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .btn-quick-status-sum {
     height: 20px !important;
     min-height: 0 !important;
     max-height: 20px !important;
@@ -2757,7 +2920,12 @@
   body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .btn-quick-status-report { background: rgba(125, 183, 240, 0.16) !important; border-color: rgba(125, 183, 240, 0.55) !important; color: #C3DDF8 !important; -webkit-text-fill-color: #C3DDF8 !important; }
   body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .btn-quick-status-srv { background: rgba(242, 193, 78, 0.16) !important; border-color: rgba(242, 193, 78, 0.55) !important; color: #F8DC97 !important; -webkit-text-fill-color: #F8DC97 !important; }
   body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .btn-quick-status-sum { background: rgba(185, 164, 245, 0.16) !important; border-color: rgba(185, 164, 245, 0.55) !important; color: #D8CCFB !important; -webkit-text-fill-color: #D8CCFB !important; }
-  body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] :is(.btn-quick-ipc, .btn-quick-f, .btn-quick-five, .btn-quick-status-report, .btn-quick-status-srv, .btn-quick-status-sum):hover { filter: brightness(1.15) !important; }
+  body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .btn-quick-ipc:hover,
+body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .btn-quick-f:hover,
+body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .btn-quick-five:hover,
+body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .btn-quick-status-report:hover,
+body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .btn-quick-status-srv:hover,
+body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .btn-quick-status-sum:hover { filter: brightness(1.15) !important; }
   body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .batch-remove-btn {
     display: inline-flex !important;
     align-items: center !important;
@@ -2797,7 +2965,19 @@
      buttons; right: the summary paper stays white (it is what gets printed).
      ===================================================================== */
   body.iba-shell-on #im-summary-note { height: calc(100vh - 150px) !important; padding-top: 0 !important; gap: 0 !important; }
-  body.iba-shell-on #im-summary-note :is(h1, h3, p, span, label, small, em, strong, div, button, input, select, textarea):not(#summary-note-printable-area *) { font-style: normal !important; }
+  body.iba-shell-on #im-summary-note h1:not(#summary-note-printable-area *),
+body.iba-shell-on #im-summary-note h3:not(#summary-note-printable-area *),
+body.iba-shell-on #im-summary-note p:not(#summary-note-printable-area *),
+body.iba-shell-on #im-summary-note span:not(#summary-note-printable-area *),
+body.iba-shell-on #im-summary-note label:not(#summary-note-printable-area *),
+body.iba-shell-on #im-summary-note small:not(#summary-note-printable-area *),
+body.iba-shell-on #im-summary-note em:not(#summary-note-printable-area *),
+body.iba-shell-on #im-summary-note strong:not(#summary-note-printable-area *),
+body.iba-shell-on #im-summary-note div:not(#summary-note-printable-area *),
+body.iba-shell-on #im-summary-note button:not(#summary-note-printable-area *),
+body.iba-shell-on #im-summary-note input:not(#summary-note-printable-area *),
+body.iba-shell-on #im-summary-note select:not(#summary-note-printable-area *),
+body.iba-shell-on #im-summary-note textarea:not(#summary-note-printable-area *) { font-style: normal !important; }
   body.iba-shell-on #im-summary-note > .iba-summary-page-head {
     min-height: 0 !important;
     height: auto !important;
@@ -2874,7 +3054,11 @@
     -webkit-text-fill-color: var(--ui-text-3) !important;
     font-size: 11.5px !important;
   }
-  body.iba-shell-on #im-summary-note :is(#summary-note-previous-input, #summary-note-current-input, #summary-note-status-input, #summary-note-srv-input, #summary-note-custom-notes-input) {
+  body.iba-shell-on #im-summary-note #summary-note-previous-input,
+body.iba-shell-on #im-summary-note #summary-note-current-input,
+body.iba-shell-on #im-summary-note #summary-note-status-input,
+body.iba-shell-on #im-summary-note #summary-note-srv-input,
+body.iba-shell-on #im-summary-note #summary-note-custom-notes-input {
     width: 100% !important;
     height: 40px !important;
     min-height: 0 !important;
@@ -2893,15 +3077,23 @@
     outline: none !important;
     box-sizing: border-box !important;
   }
-  body.iba-shell-on #im-summary-note :is(#summary-note-previous-input, #summary-note-current-input) { padding-left: 34px !important; }
+  body.iba-shell-on #im-summary-note #summary-note-previous-input,
+body.iba-shell-on #im-summary-note #summary-note-current-input { padding-left: 34px !important; }
   body.iba-shell-on #im-summary-note #summary-note-current-input { border-color: rgba(227, 201, 138, 0.55) !important; font-weight: 600 !important; }
   body.iba-shell-on #im-summary-note #summary-note-custom-notes-input { height: 64px !important; padding: 10px 12px !important; resize: vertical !important; }
-  body.iba-shell-on #im-summary-note :is(#summary-note-previous-input, #summary-note-current-input, #summary-note-srv-input, #summary-note-custom-notes-input)::placeholder {
+  body.iba-shell-on #im-summary-note #summary-note-previous-input::placeholder,
+body.iba-shell-on #im-summary-note #summary-note-current-input::placeholder,
+body.iba-shell-on #im-summary-note #summary-note-srv-input::placeholder,
+body.iba-shell-on #im-summary-note #summary-note-custom-notes-input::placeholder {
     color: var(--ui-text-3) !important;
     -webkit-text-fill-color: var(--ui-text-3) !important;
     font-weight: 400 !important;
   }
-  body.iba-shell-on #im-summary-note :is(#summary-note-previous-input, #summary-note-current-input, #summary-note-status-input, #summary-note-srv-input, #summary-note-custom-notes-input):focus {
+  body.iba-shell-on #im-summary-note #summary-note-previous-input:focus,
+body.iba-shell-on #im-summary-note #summary-note-current-input:focus,
+body.iba-shell-on #im-summary-note #summary-note-status-input:focus,
+body.iba-shell-on #im-summary-note #summary-note-srv-input:focus,
+body.iba-shell-on #im-summary-note #summary-note-custom-notes-input:focus {
     border-color: var(--ui-gold) !important;
     box-shadow: 0 0 0 3px rgba(227, 201, 138, 0.22) !important;
   }
@@ -2930,7 +3122,12 @@
   body.iba-shell-on #im-summary-note > .iba-summary-page-head + div > div:first-child > div:last-child > * { margin: 0 !important; }
   body.iba-shell-on #im-summary-note #summary-note-generate-btn { grid-column: 1 / -1 !important; }
   body.iba-shell-on #im-summary-note > .iba-summary-page-head + div > div:first-child > div:last-child > div:last-child { grid-column: 1 / -1 !important; display: flex !important; }
-  body.iba-shell-on #im-summary-note :is(#summary-note-generate-btn, #summary-note-clear-btn, #summary-note-update-btn, #im-refresh-summary-button, #summary-note-prev-pdf-btn, #summary-note-print-btn) {
+  body.iba-shell-on #im-summary-note #summary-note-generate-btn,
+body.iba-shell-on #im-summary-note #summary-note-clear-btn,
+body.iba-shell-on #im-summary-note #summary-note-update-btn,
+body.iba-shell-on #im-summary-note #im-refresh-summary-button,
+body.iba-shell-on #im-summary-note #summary-note-prev-pdf-btn,
+body.iba-shell-on #im-summary-note #summary-note-print-btn {
     width: 100% !important;
     height: 40px !important;
     min-height: 0 !important;
@@ -2958,7 +3155,11 @@
     color: var(--ui-text-2) !important;
     -webkit-text-fill-color: var(--ui-text-2) !important;
   }
-  body.iba-shell-on #im-summary-note :is(#summary-note-clear-btn, #summary-note-update-btn, #im-refresh-summary-button, #summary-note-prev-pdf-btn, #summary-note-print-btn):hover:not(:disabled) {
+  body.iba-shell-on #im-summary-note #summary-note-clear-btn:hover:not(:disabled),
+body.iba-shell-on #im-summary-note #summary-note-update-btn:hover:not(:disabled),
+body.iba-shell-on #im-summary-note #im-refresh-summary-button:hover:not(:disabled),
+body.iba-shell-on #im-summary-note #summary-note-prev-pdf-btn:hover:not(:disabled),
+body.iba-shell-on #im-summary-note #summary-note-print-btn:hover:not(:disabled) {
     background: var(--ui-field-hover) !important;
     background-color: var(--ui-field-hover) !important;
     border-color: rgba(255, 255, 255, 0.26) !important;
@@ -2999,7 +3200,8 @@
     border: 0 !important;
     box-shadow: none !important;
   }
-  body.iba-shell-on #im-summary-note .iba-summary-pdf-tools > :is(#summary-note-prev-pdf-btn, #summary-note-print-btn) { width: auto !important; }
+  body.iba-shell-on #im-summary-note .iba-summary-pdf-tools > #summary-note-prev-pdf-btn,
+body.iba-shell-on #im-summary-note .iba-summary-pdf-tools > #summary-note-print-btn { width: auto !important; }
   body.iba-shell-on #im-summary-note #summary-placeholder-msg { color: var(--ui-text-2) !important; -webkit-text-fill-color: var(--ui-text-2) !important; font-family: inherit !important; margin-top: 80px !important; }
   body.iba-shell-on #im-summary-note #summary-placeholder-msg h3 {
     margin: 0 0 6px !important;
@@ -3018,7 +3220,20 @@
      16. Page: Invoice Management > Invoice Entry
      (the invoice form itself is a popup: themed with the other popups)
      ===================================================================== */
-  body.iba-shell-on #im-invoice-entry :is(h2, h3, p, span, label, small, em, strong, div, button, input, a, td, th):not(.modal-overlay *) { font-style: normal !important; }
+  body.iba-shell-on #im-invoice-entry h2:not(.modal-overlay *),
+body.iba-shell-on #im-invoice-entry h3:not(.modal-overlay *),
+body.iba-shell-on #im-invoice-entry p:not(.modal-overlay *),
+body.iba-shell-on #im-invoice-entry span:not(.modal-overlay *),
+body.iba-shell-on #im-invoice-entry label:not(.modal-overlay *),
+body.iba-shell-on #im-invoice-entry small:not(.modal-overlay *),
+body.iba-shell-on #im-invoice-entry em:not(.modal-overlay *),
+body.iba-shell-on #im-invoice-entry strong:not(.modal-overlay *),
+body.iba-shell-on #im-invoice-entry div:not(.modal-overlay *),
+body.iba-shell-on #im-invoice-entry button:not(.modal-overlay *),
+body.iba-shell-on #im-invoice-entry input:not(.modal-overlay *),
+body.iba-shell-on #im-invoice-entry a:not(.modal-overlay *),
+body.iba-shell-on #im-invoice-entry td:not(.modal-overlay *),
+body.iba-shell-on #im-invoice-entry th:not(.modal-overlay *) { font-style: normal !important; }
   body.iba-shell-on #im-invoice-entry #im-po-search-container {
     display: flex !important;
     flex-wrap: wrap !important;
@@ -3074,17 +3289,22 @@
     -webkit-backdrop-filter: var(--ui-blur) !important;
   }
   body.iba-shell-on #im-entry-sidebar #im-sidebar-search { padding-left: 14px !important; }
-  body.iba-shell-on :is(#im-po-search-input, #im-sidebar-search)::placeholder {
+  body.iba-shell-on #im-po-search-input::placeholder,
+body.iba-shell-on #im-sidebar-search::placeholder {
     color: var(--ui-text-3) !important;
     -webkit-text-fill-color: var(--ui-text-3) !important;
     font-style: normal !important;
     font-weight: 400 !important;
   }
-  body.iba-shell-on :is(#im-po-search-input, #im-sidebar-search):focus {
+  body.iba-shell-on #im-po-search-input:focus,
+body.iba-shell-on #im-sidebar-search:focus {
     border-color: var(--ui-gold) !important;
     box-shadow: 0 0 0 3px rgba(227, 201, 138, 0.22) !important;
   }
-  body.iba-shell-on #im-invoice-entry :is(#im-po-search-button, #im-refresh-entry-button, #im-po-clear-button, #im-open-invoice-form-btn) {
+  body.iba-shell-on #im-invoice-entry #im-po-search-button,
+body.iba-shell-on #im-invoice-entry #im-refresh-entry-button,
+body.iba-shell-on #im-invoice-entry #im-po-clear-button,
+body.iba-shell-on #im-invoice-entry #im-open-invoice-form-btn {
     height: 38px !important;
     min-height: 0 !important;
     width: auto !important;
@@ -3110,16 +3330,19 @@
     cursor: pointer !important;
   }
   body.iba-shell-on #im-invoice-entry #im-refresh-entry-button { width: 38px !important; padding: 0 !important; }
-  body.iba-shell-on #im-invoice-entry :is(#im-refresh-entry-button, #im-po-clear-button):hover { background: var(--ui-field-hover) !important; background-color: var(--ui-field-hover) !important; border-color: rgba(255, 255, 255, 0.26) !important; }
+  body.iba-shell-on #im-invoice-entry #im-refresh-entry-button:hover,
+body.iba-shell-on #im-invoice-entry #im-po-clear-button:hover { background: var(--ui-field-hover) !important; background-color: var(--ui-field-hover) !important; border-color: rgba(255, 255, 255, 0.26) !important; }
   body.iba-shell-on #im-invoice-entry :is(#im-refresh-entry-button, #im-po-clear-button) i { color: var(--ui-text-2) !important; -webkit-text-fill-color: var(--ui-text-2) !important; }
-  body.iba-shell-on #im-invoice-entry :is(#im-po-search-button, #im-open-invoice-form-btn) {
+  body.iba-shell-on #im-invoice-entry #im-po-search-button,
+body.iba-shell-on #im-invoice-entry #im-open-invoice-form-btn {
     border-color: var(--ui-teal) !important;
     background: var(--ui-teal) !important;
     background-color: var(--ui-teal) !important;
     color: #fff !important;
     -webkit-text-fill-color: #fff !important;
   }
-  body.iba-shell-on #im-invoice-entry :is(#im-po-search-button, #im-open-invoice-form-btn):hover { background: var(--ui-teal-hover) !important; background-color: var(--ui-teal-hover) !important; border-color: var(--ui-teal-hover) !important; }
+  body.iba-shell-on #im-invoice-entry #im-po-search-button:hover,
+body.iba-shell-on #im-invoice-entry #im-open-invoice-form-btn:hover { background: var(--ui-teal-hover) !important; background-color: var(--ui-teal-hover) !important; border-color: var(--ui-teal-hover) !important; }
   body.iba-shell-on #im-invoice-entry :is(#im-po-search-button, #im-open-invoice-form-btn) i { color: #fff !important; -webkit-text-fill-color: #fff !important; }
   /* PO strip */
   body.iba-shell-on #im-invoice-entry #im-modal-po-details {
@@ -3143,7 +3366,10 @@
     font-size: 12.5px !important;
     font-weight: 600 !important;
   }
-  body.iba-shell-on #im-invoice-entry #im-modal-po-details :is(.im-po-no, .im-po-site, .im-po-value, .im-po-vendor) {
+  body.iba-shell-on #im-invoice-entry #im-modal-po-details .im-po-no,
+body.iba-shell-on #im-invoice-entry #im-modal-po-details .im-po-site,
+body.iba-shell-on #im-invoice-entry #im-modal-po-details .im-po-value,
+body.iba-shell-on #im-invoice-entry #im-modal-po-details .im-po-vendor {
     color: var(--ui-text) !important;
     -webkit-text-fill-color: var(--ui-text) !important;
     font-size: 13.5px !important;
@@ -3236,7 +3462,8 @@
   }
   body.iba-shell-on #im-invoice-entry #im-existing-invoices-container tfoot td:first-child { color: var(--ui-text-2) !important; -webkit-text-fill-color: var(--ui-text-2) !important; }
   body.iba-shell-on #im-invoice-entry #im-existing-invoices-container .action-btn-group { display: inline-flex !important; gap: 6px !important; align-items: center !important; flex-wrap: wrap !important; }
-  body.iba-shell-on #im-invoice-entry #im-existing-invoices-container .action-btn-group > :is(a, button) {
+  body.iba-shell-on #im-invoice-entry #im-existing-invoices-container .action-btn-group > a,
+body.iba-shell-on #im-invoice-entry #im-existing-invoices-container .action-btn-group > button {
     height: 28px !important;
     min-height: 0 !important;
     width: auto !important;
@@ -3258,8 +3485,11 @@
     text-decoration: none !important;
     box-shadow: none !important;
   }
-  body.iba-shell-on #im-invoice-entry #im-existing-invoices-container .action-btn-group > :is(a, button):hover { background: var(--ui-field-hover) !important; background-color: var(--ui-field-hover) !important; }
-  body.iba-shell-on #im-invoice-entry #im-existing-invoices-container .action-btn-group > :is(.invoice-pdf-btn, .srv-pdf-btn, .report-pdf-btn) { border-color: rgba(23, 160, 174, 0.6) !important; background: var(--ui-teal-soft) !important; background-color: var(--ui-teal-soft) !important; }
+  body.iba-shell-on #im-invoice-entry #im-existing-invoices-container .action-btn-group > a:hover,
+body.iba-shell-on #im-invoice-entry #im-existing-invoices-container .action-btn-group > button:hover { background: var(--ui-field-hover) !important; background-color: var(--ui-field-hover) !important; }
+  body.iba-shell-on #im-invoice-entry #im-existing-invoices-container .action-btn-group > .invoice-pdf-btn,
+body.iba-shell-on #im-invoice-entry #im-existing-invoices-container .action-btn-group > .srv-pdf-btn,
+body.iba-shell-on #im-invoice-entry #im-existing-invoices-container .action-btn-group > .report-pdf-btn { border-color: rgba(23, 160, 174, 0.6) !important; background: var(--ui-teal-soft) !important; background-color: var(--ui-teal-soft) !important; }
   body.iba-shell-on #im-invoice-entry #im-existing-invoices-container .action-btn-group > .history-btn { padding: 0 !important; width: 28px !important; color: var(--ui-text-2) !important; -webkit-text-fill-color: var(--ui-text-2) !important; }
   body.iba-shell-on #im-invoice-entry #im-existing-invoices-container .action-btn-group > .delete-btn {
     border-color: rgba(239, 138, 122, 0.55) !important;
@@ -3309,7 +3539,8 @@
     border-right-color: rgba(227, 201, 138, 0.45) !important;
     border-bottom-color: rgba(227, 201, 138, 0.45) !important;
   }
-  body.iba-shell-on #im-entry-sidebar .im-sidebar-item :is(.im-compact-po, .im-compact-amount) {
+  body.iba-shell-on #im-entry-sidebar .im-sidebar-item .im-compact-po,
+body.iba-shell-on #im-entry-sidebar .im-sidebar-item .im-compact-amount {
     color: var(--ui-text) !important;
     -webkit-text-fill-color: var(--ui-text) !important;
     font-size: 13.5px !important;
@@ -3334,7 +3565,17 @@
   /* =====================================================================
      17. Page: Invoice Management > Payments
      ===================================================================== */
-  body.iba-shell-on #im-payments :is(h1, p, span, strong, small, em, div, button, input, td, th) { font-style: normal !important; }
+  body.iba-shell-on #im-payments h1,
+body.iba-shell-on #im-payments p,
+body.iba-shell-on #im-payments span,
+body.iba-shell-on #im-payments strong,
+body.iba-shell-on #im-payments small,
+body.iba-shell-on #im-payments em,
+body.iba-shell-on #im-payments div,
+body.iba-shell-on #im-payments button,
+body.iba-shell-on #im-payments input,
+body.iba-shell-on #im-payments td,
+body.iba-shell-on #im-payments th { font-style: normal !important; }
   body.iba-shell-on #im-payments .im-payment-empty-state {
     margin: 0 0 14px !important;
     padding: 34px 20px !important;
@@ -3450,7 +3691,8 @@
   body.iba-shell-on #im-payments .im-payment-vendor-group-heading span { color: var(--ui-text-2) !important; -webkit-text-fill-color: var(--ui-text-2) !important; }
   body.iba-shell-on #im-payments .im-payment-vendor-group-heading i { color: var(--ui-text-3) !important; -webkit-text-fill-color: var(--ui-text-3) !important; }
   body.iba-shell-on #im-payments .im-payment-vendor-group-heading > div:last-child strong { color: var(--ui-gold) !important; -webkit-text-fill-color: var(--ui-gold) !important; font-variant-numeric: tabular-nums !important; }
-  body.iba-shell-on #im-payments #im-payments-table :is(.im-payment-amount-input, .im-payment-paid-date-input) {
+  body.iba-shell-on #im-payments #im-payments-table .im-payment-amount-input,
+body.iba-shell-on #im-payments #im-payments-table .im-payment-paid-date-input {
     height: 34px !important;
     min-height: 0 !important;
     width: 100% !important;
@@ -3472,7 +3714,8 @@
     color-scheme: dark !important;
   }
   body.iba-shell-on #im-payments #im-payments-table .im-payment-amount-input { text-align: right !important; margin-left: auto !important; display: block !important; }
-  body.iba-shell-on #im-payments #im-payments-table :is(.im-payment-amount-input, .im-payment-paid-date-input):focus { border-color: var(--ui-gold) !important; box-shadow: 0 0 0 3px rgba(227, 201, 138, 0.22) !important; }
+  body.iba-shell-on #im-payments #im-payments-table .im-payment-amount-input:focus,
+body.iba-shell-on #im-payments #im-payments-table .im-payment-paid-date-input:focus { border-color: var(--ui-gold) !important; box-shadow: 0 0 0 3px rgba(227, 201, 138, 0.22) !important; }
   body.iba-shell-on #im-payments #im-payments-table .im-payment-paid-date-input:disabled { opacity: 0.7 !important; }
   body.iba-shell-on #im-payments #im-payments-table .im-payment-with-accounts-date {
     color: var(--ui-text-2) !important;
@@ -3551,7 +3794,9 @@
     font-variant-numeric: tabular-nums !important;
   }
   body.iba-shell-on #im-payments .im-payment-checkout-actions { display: flex !important; gap: 8px !important; align-items: center !important; }
-  body.iba-shell-on #im-payments :is(#im-clear-payments-button, #im-add-payment-button, #im-save-payments-button) {
+  body.iba-shell-on #im-payments #im-clear-payments-button,
+body.iba-shell-on #im-payments #im-add-payment-button,
+body.iba-shell-on #im-payments #im-save-payments-button {
     height: 40px !important;
     min-height: 0 !important;
     width: auto !important;
@@ -3572,7 +3817,8 @@
     box-shadow: none !important;
     cursor: pointer !important;
   }
-  body.iba-shell-on #im-payments :is(#im-clear-payments-button, #im-add-payment-button):hover:not(:disabled) { background: var(--ui-field-hover) !important; background-color: var(--ui-field-hover) !important; border-color: rgba(255, 255, 255, 0.26) !important; }
+  body.iba-shell-on #im-payments #im-clear-payments-button:hover:not(:disabled),
+body.iba-shell-on #im-payments #im-add-payment-button:hover:not(:disabled) { background: var(--ui-field-hover) !important; background-color: var(--ui-field-hover) !important; border-color: rgba(255, 255, 255, 0.26) !important; }
   body.iba-shell-on #im-payments :is(#im-clear-payments-button, #im-add-payment-button) i { color: var(--ui-text-2) !important; -webkit-text-fill-color: var(--ui-text-2) !important; }
   body.iba-shell-on #im-payments #im-clear-payments-button i { color: var(--ui-red) !important; -webkit-text-fill-color: var(--ui-red) !important; }
   body.iba-shell-on #im-payments #im-save-payments-button {
@@ -3584,7 +3830,8 @@
   }
   body.iba-shell-on #im-payments #im-save-payments-button:hover:not(:disabled) { background: var(--ui-teal-hover) !important; background-color: var(--ui-teal-hover) !important; border-color: var(--ui-teal-hover) !important; }
   body.iba-shell-on #im-payments #im-save-payments-button i { color: #fff !important; -webkit-text-fill-color: #fff !important; }
-  body.iba-shell-on #im-payments :is(#im-clear-payments-button, #im-save-payments-button):disabled { opacity: 0.45 !important; cursor: not-allowed !important; }
+  body.iba-shell-on #im-payments #im-clear-payments-button:disabled,
+body.iba-shell-on #im-payments #im-save-payments-button:disabled { opacity: 0.45 !important; cursor: not-allowed !important; }
   body.iba-shell-on #im-payments .im-payment-status-message { color: var(--ui-text-2) !important; -webkit-text-fill-color: var(--ui-text-2) !important; }
 
   /* =====================================================================
@@ -3592,7 +3839,20 @@
      No white boxes: every field uses the same dark field as the other pages.
      The big "Account Settings" banner goes, like the other page banners.
      ===================================================================== */
-  body.iba-shell-on #wd-settings :is(h1, h2, h3, p, span, label, small, em, strong, div, button, input, select, textarea) { font-style: normal !important; }
+  body.iba-shell-on #wd-settings h1,
+body.iba-shell-on #wd-settings h2,
+body.iba-shell-on #wd-settings h3,
+body.iba-shell-on #wd-settings p,
+body.iba-shell-on #wd-settings span,
+body.iba-shell-on #wd-settings label,
+body.iba-shell-on #wd-settings small,
+body.iba-shell-on #wd-settings em,
+body.iba-shell-on #wd-settings strong,
+body.iba-shell-on #wd-settings div,
+body.iba-shell-on #wd-settings button,
+body.iba-shell-on #wd-settings input,
+body.iba-shell-on #wd-settings select,
+body.iba-shell-on #wd-settings textarea { font-style: normal !important; }
   body.iba-shell-on #wd-settings .settings-hero { display: none !important; }
   body.iba-shell-on #wd-settings .settings-grid { gap: 16px !important; }
   body.iba-shell-on #wd-settings .settings-card {
@@ -3644,7 +3904,8 @@
   }
   body.iba-shell-on #wd-settings .settings-card-header h2::after { content: none !important; }
   body.iba-shell-on #wd-settings .settings-card-header p,
-  body.iba-shell-on #wd-settings :is(.input-note, .small-muted) {
+body.iba-shell-on #wd-settings .input-note,
+body.iba-shell-on #wd-settings .small-muted {
     margin: 0 !important;
     color: var(--ui-text-2) !important;
     -webkit-text-fill-color: var(--ui-text-2) !important;
@@ -3670,7 +3931,17 @@
     letter-spacing: 0 !important;
     text-transform: none !important;
   }
-  body.iba-shell-on #wd-settings :is(input[type="text"], input[type="email"], input[type="password"], input[type="tel"], input[type="url"], input[type="date"], input[type="datetime-local"], input[type="number"], input:not([type]), select, textarea) {
+  body.iba-shell-on #wd-settings input[type="text"],
+body.iba-shell-on #wd-settings input[type="email"],
+body.iba-shell-on #wd-settings input[type="password"],
+body.iba-shell-on #wd-settings input[type="tel"],
+body.iba-shell-on #wd-settings input[type="url"],
+body.iba-shell-on #wd-settings input[type="date"],
+body.iba-shell-on #wd-settings input[type="datetime-local"],
+body.iba-shell-on #wd-settings input[type="number"],
+body.iba-shell-on #wd-settings input:not([type]),
+body.iba-shell-on #wd-settings select:not(.iba-sp),
+body.iba-shell-on #wd-settings textarea:not(.iba-sp) {
     width: 100% !important;
     height: 40px !important;
     min-height: 0 !important;
@@ -3698,8 +3969,12 @@
     -webkit-text-fill-color: var(--ui-text-2) !important;
     border-style: dashed !important;
   }
-  body.iba-shell-on #wd-settings :is(input, select, textarea)::placeholder { color: var(--ui-text-3) !important; -webkit-text-fill-color: var(--ui-text-3) !important; font-weight: 400 !important; }
-  body.iba-shell-on #wd-settings :is(input, select, textarea):not([readonly]):focus { border-color: var(--ui-gold) !important; box-shadow: 0 0 0 3px rgba(227, 201, 138, 0.22) !important; }
+  body.iba-shell-on #wd-settings input::placeholder,
+body.iba-shell-on #wd-settings select::placeholder,
+body.iba-shell-on #wd-settings textarea::placeholder { color: var(--ui-text-3) !important; -webkit-text-fill-color: var(--ui-text-3) !important; font-weight: 400 !important; }
+  body.iba-shell-on #wd-settings input:not([readonly]):focus,
+body.iba-shell-on #wd-settings select:not([readonly]):focus,
+body.iba-shell-on #wd-settings textarea:not([readonly]):focus { border-color: var(--ui-gold) !important; box-shadow: 0 0 0 3px rgba(227, 201, 138, 0.22) !important; }
   body.iba-shell-on #wd-settings select option { background: var(--ui-night) !important; color: var(--ui-text) !important; }
   body.iba-shell-on #wd-settings input[type="checkbox"] { width: 17px !important; height: 17px !important; accent-color: var(--ui-teal) !important; }
   body.iba-shell-on #wd-settings .checkbox-group.settings-toggle {
@@ -3766,7 +4041,9 @@
   body.iba-shell-on #wd-settings #update-settings-button { height: 42px !important; padding: 0 22px !important; }
   body.iba-shell-on #wd-settings .settings-message-line:empty { display: none !important; }
   /* manual PO mode panel */
-  body.iba-shell-on #wd-settings :is(.im-admin-mode-panel, .im-admin-toggle-row, .im-admin-rule) {
+  body.iba-shell-on #wd-settings .im-admin-mode-panel,
+body.iba-shell-on #wd-settings .im-admin-toggle-row,
+body.iba-shell-on #wd-settings .im-admin-rule {
     border-radius: var(--ui-radius-m) !important;
     border: 1px solid var(--ui-line) !important;
     background: rgba(255, 255, 255, 0.04) !important;
@@ -3776,8 +4053,11 @@
     color: var(--ui-text) !important;
     -webkit-text-fill-color: var(--ui-text) !important;
   }
-  body.iba-shell-on #wd-settings :is(.im-admin-mode-panel, .im-admin-toggle-row, .im-admin-rule) :is(strong, b) { color: var(--ui-text) !important; -webkit-text-fill-color: var(--ui-text) !important; }
-  body.iba-shell-on #wd-settings :is(.im-admin-mode-panel, .im-admin-toggle-row, .im-admin-rule) :is(p, span:not(.im-admin-status-pill):not(.im-admin-switch-track):not(.im-admin-switch-knob), small) { color: var(--ui-text-2) !important; -webkit-text-fill-color: var(--ui-text-2) !important; }
+  body.iba-shell-on #wd-settings :is(.im-admin-mode-panel, .im-admin-toggle-row, .im-admin-rule) strong,
+body.iba-shell-on #wd-settings :is(.im-admin-mode-panel, .im-admin-toggle-row, .im-admin-rule) b { color: var(--ui-text) !important; -webkit-text-fill-color: var(--ui-text) !important; }
+  body.iba-shell-on #wd-settings :is(.im-admin-mode-panel, .im-admin-toggle-row, .im-admin-rule) p:not(.iba-sp):not(.iba-sp):not(.iba-sp),
+body.iba-shell-on #wd-settings :is(.im-admin-mode-panel, .im-admin-toggle-row, .im-admin-rule) span:not(.im-admin-status-pill):not(.im-admin-switch-track):not(.im-admin-switch-knob),
+body.iba-shell-on #wd-settings :is(.im-admin-mode-panel, .im-admin-toggle-row, .im-admin-rule) small:not(.iba-sp):not(.iba-sp):not(.iba-sp) { color: var(--ui-text-2) !important; -webkit-text-fill-color: var(--ui-text-2) !important; }
   body.iba-shell-on #wd-settings .im-admin-mode-icon,
   body.iba-shell-on #wd-settings .im-admin-mode-icon i { color: var(--ui-gold) !important; -webkit-text-fill-color: var(--ui-gold) !important; background: transparent !important; }
   body.iba-shell-on #wd-settings .im-admin-rule i { color: var(--ui-text-2) !important; -webkit-text-fill-color: var(--ui-text-2) !important; }
@@ -3831,7 +4111,8 @@
     text-transform: none !important;
   }
   body.iba-shell-on #wd-settings .iba-bg-filename { color: var(--ui-text-3) !important; -webkit-text-fill-color: var(--ui-text-3) !important; font-size: 12px !important; }
-  body.iba-shell-on #wd-settings .iba-bg-row :is(.iba-bg-browse, .iba-bg-save) { height: 34px !important; padding: 0 14px !important; }
+  body.iba-shell-on #wd-settings .iba-bg-row .iba-bg-browse,
+body.iba-shell-on #wd-settings .iba-bg-row .iba-bg-save { height: 34px !important; padding: 0 14px !important; }
   /* opening picker: five cards, each with a small picture of its opening */
   body.iba-shell-on #wd-settings .iba-open-choices {
     display: grid !important;
@@ -4106,8 +4387,14 @@
   body.iba-shell-on :is(#workdesk-content-area, #im-content-area) .choices:not([data-type*="select-one"]) .choices__button { filter: invert(1) !important; opacity: .6 !important; }
 
   /* keyboard focus visible on every control in these pages */
-  body.iba-shell-on #wd-reporting[data-iba-surface="workdesk"] :is(button, a, input, select):focus-visible,
-  body.iba-shell-on #wd-material-stock :is(button, a, input, select):focus-visible {
+  body.iba-shell-on #wd-reporting[data-iba-surface="workdesk"] button:focus-visible,
+body.iba-shell-on #wd-reporting[data-iba-surface="workdesk"] a:focus-visible,
+body.iba-shell-on #wd-reporting[data-iba-surface="workdesk"] input:focus-visible,
+body.iba-shell-on #wd-reporting[data-iba-surface="workdesk"] select:focus-visible,
+body.iba-shell-on #wd-material-stock button:focus-visible,
+body.iba-shell-on #wd-material-stock a:focus-visible,
+body.iba-shell-on #wd-material-stock input:focus-visible,
+body.iba-shell-on #wd-material-stock select:focus-visible {
     outline: 2px solid var(--ui-gold) !important;
     outline-offset: 2px !important;
   }
@@ -4270,12 +4557,14 @@
   body.iba-shell-on #im-reporting#im-reporting .im-nested-invoice-table col.im-col-entry { width: 8% !important; }
   body.iba-shell-on #im-reporting#im-reporting .im-nested-invoice-table col.im-col-no { width: 12% !important; }
   body.iba-shell-on #im-reporting#im-reporting .im-nested-invoice-table col.im-col-date { width: 9% !important; }
-  body.iba-shell-on #im-reporting#im-reporting .im-nested-invoice-table :is(col.im-col-value, col.im-col-paid) { width: 10% !important; }
+  body.iba-shell-on #im-reporting#im-reporting .im-nested-invoice-table col.im-col-value,
+body.iba-shell-on #im-reporting#im-reporting .im-nested-invoice-table col.im-col-paid { width: 10% !important; }
   body.iba-shell-on #im-reporting#im-reporting .im-nested-invoice-table col.im-col-release { width: 9% !important; }
   body.iba-shell-on #im-reporting#im-reporting .im-nested-invoice-table col.im-col-status { width: 10% !important; }
   body.iba-shell-on #im-reporting#im-reporting .im-nested-invoice-table col.im-col-note { width: 13% !important; }
   body.iba-shell-on #im-reporting#im-reporting .im-nested-invoice-table col.im-col-action { width: 19% !important; }
-  body.iba-shell-on #im-reporting#im-reporting#im-reporting .im-nested-invoice-table :is(th:last-child, td.actions) {
+  body.iba-shell-on #im-reporting#im-reporting#im-reporting .im-nested-invoice-table th:last-child,
+body.iba-shell-on #im-reporting#im-reporting#im-reporting .im-nested-invoice-table td.actions {
     width: auto !important;
     min-width: 0 !important;
     white-space: normal !important;
@@ -4518,7 +4807,9 @@
     text-transform: uppercase !important;
     text-shadow: none !important;
   }
-  body.iba-shell-on.iba-add-job-page #standard-job-modal :is(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  body.iba-shell-on.iba-add-job-page #standard-job-modal input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
+body.iba-shell-on.iba-add-job-page #standard-job-modal select:not(.iba-sp):not(.iba-sp):not(.iba-sp),
+body.iba-shell-on.iba-add-job-page #standard-job-modal textarea:not(.iba-sp):not(.iba-sp):not(.iba-sp) {
     box-sizing: border-box !important;
     min-height: 40px !important;
     margin: 0 !important;
@@ -4548,13 +4839,16 @@
   body.iba-shell-on.iba-add-job-page #standard-job-modal select option { background: #13293F !important; color: var(--ui-text) !important; }
   body.iba-shell-on.iba-add-job-page #standard-job-modal #job-other-specify { margin-top: 8px !important; }
   body.iba-shell-on.iba-add-job-page #standard-job-modal textarea { min-height: 84px !important; line-height: 1.45 !important; resize: vertical !important; }
-  body.iba-shell-on.iba-add-job-page #standard-job-modal :is(input, textarea)::placeholder {
+  body.iba-shell-on.iba-add-job-page #standard-job-modal input::placeholder,
+body.iba-shell-on.iba-add-job-page #standard-job-modal textarea::placeholder {
     color: var(--ui-text-3) !important;
     -webkit-text-fill-color: var(--ui-text-3) !important;
     font-weight: 400 !important;
     opacity: 1 !important;
   }
-  body.iba-shell-on.iba-add-job-page #standard-job-modal :is(input, select, textarea):focus {
+  body.iba-shell-on.iba-add-job-page #standard-job-modal input:focus,
+body.iba-shell-on.iba-add-job-page #standard-job-modal select:focus,
+body.iba-shell-on.iba-add-job-page #standard-job-modal textarea:focus {
     border-color: var(--ui-teal) !important;
     box-shadow: 0 0 0 3px var(--ui-teal-soft) !important;
   }
@@ -4646,14 +4940,16 @@
     transform: none !important;
   }
   body.iba-shell-on.iba-add-job-page #standard-job-modal .modal-footer button:hover { background: rgba(255, 255, 255, 0.1) !important; background-color: rgba(255, 255, 255, 0.1) !important; }
-  body.iba-shell-on.iba-add-job-page #standard-job-modal .modal-footer :is(#add-job-button, #update-job-button) {
+  body.iba-shell-on.iba-add-job-page #standard-job-modal .modal-footer #add-job-button,
+body.iba-shell-on.iba-add-job-page #standard-job-modal .modal-footer #update-job-button {
     border-color: transparent !important;
     background: var(--ui-teal) !important;
     background-color: var(--ui-teal) !important;
     color: #ffffff !important;
     -webkit-text-fill-color: #ffffff !important;
   }
-  body.iba-shell-on.iba-add-job-page #standard-job-modal .modal-footer :is(#add-job-button, #update-job-button):hover { background: var(--ui-teal-hover) !important; background-color: var(--ui-teal-hover) !important; }
+  body.iba-shell-on.iba-add-job-page #standard-job-modal .modal-footer #add-job-button:hover,
+body.iba-shell-on.iba-add-job-page #standard-job-modal .modal-footer #update-job-button:hover { background: var(--ui-teal-hover) !important; background-color: var(--ui-teal-hover) !important; }
   body.iba-shell-on.iba-add-job-page #standard-job-modal .modal-footer #delete-job-button {
     border-color: rgba(239, 138, 122, 0.55) !important;
     background: transparent !important;
@@ -4814,7 +5110,9 @@
 
   /* side menu: the number on Active Task / Active Job, a blinking dot on the
      WorkDesk / Inventory headings */
-  body.iba-shell-on #iba-app-shell :is([data-iba-nav="wd-active-task"], [data-iba-nav="inv-active-job"], [data-iba-dash-park]) { position: relative !important; }
+  body.iba-shell-on #iba-app-shell [data-iba-nav="wd-active-task"],
+body.iba-shell-on #iba-app-shell [data-iba-nav="inv-active-job"],
+body.iba-shell-on #iba-app-shell [data-iba-dash-park] { position: relative !important; }
   body.iba-shell-on #iba-app-shell .iba-live-badge {
     position: absolute !important;
     right: 10px !important;
@@ -5546,7 +5844,9 @@
      colour as a strip on top and a small pin, and read light on dark.
      Same notes, same buttons, same order; only the look changes.
      --------------------------------------------------------------------- */
-  html body.iba-shell-on #wd-dashboard :is(.wd-cork-board, .wd-cork-notes-board, .wd-personal-cork-board) {
+  html body.iba-shell-on #wd-dashboard .wd-cork-board,
+html body.iba-shell-on #wd-dashboard .wd-cork-notes-board,
+html body.iba-shell-on #wd-dashboard .wd-personal-cork-board {
     padding: 16px !important;
     border: 1px solid var(--ui-line) !important;
     outline: none !important;
@@ -5561,8 +5861,12 @@
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
-  html body.iba-shell-on #wd-dashboard :is(.wd-cork-board, .wd-cork-notes-board, .wd-personal-cork-board)::before,
-  html body.iba-shell-on #wd-dashboard :is(.wd-cork-board, .wd-cork-notes-board, .wd-personal-cork-board)::after { content: none !important; display: none !important; }
+  html body.iba-shell-on #wd-dashboard .wd-cork-board::before,
+html body.iba-shell-on #wd-dashboard .wd-cork-notes-board::before,
+html body.iba-shell-on #wd-dashboard .wd-personal-cork-board::before,
+html body.iba-shell-on #wd-dashboard .wd-cork-board::after,
+html body.iba-shell-on #wd-dashboard .wd-cork-notes-board::after,
+html body.iba-shell-on #wd-dashboard .wd-personal-cork-board::after { content: none !important; display: none !important; }
   html body.iba-shell-on #wd-dashboard .wd-cork-note-grid {
     display: grid !important;
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)) !important;
@@ -5645,10 +5949,25 @@
   html body.iba-shell-on #wd-dashboard .wd-cork-note .wd-note-pin::before,
   html body.iba-shell-on #wd-dashboard .wd-cork-note .wd-note-pin::after { content: none !important; display: none !important; }
   /* every text inside: light on dark (the old note forced dark brown) */
-  html body.iba-shell-on #wd-dashboard .wd-cork-note :is(h3, h4, p, span, small, strong, em, a, i, div) {
+  html body.iba-shell-on #wd-dashboard .wd-cork-note h3,
+html body.iba-shell-on #wd-dashboard .wd-cork-note h4,
+html body.iba-shell-on #wd-dashboard .wd-cork-note p,
+html body.iba-shell-on #wd-dashboard .wd-cork-note span,
+html body.iba-shell-on #wd-dashboard .wd-cork-note small,
+html body.iba-shell-on #wd-dashboard .wd-cork-note strong,
+html body.iba-shell-on #wd-dashboard .wd-cork-note em,
+html body.iba-shell-on #wd-dashboard .wd-cork-note a,
+html body.iba-shell-on #wd-dashboard .wd-cork-note i,
+html body.iba-shell-on #wd-dashboard .wd-cork-note div {
     text-shadow: none !important;
   }
-  html body.iba-shell-on #wd-dashboard .wd-cork-note :is(h3, h4, p, span, strong, em, div) {
+  html body.iba-shell-on #wd-dashboard .wd-cork-note h3,
+html body.iba-shell-on #wd-dashboard .wd-cork-note h4,
+html body.iba-shell-on #wd-dashboard .wd-cork-note p,
+html body.iba-shell-on #wd-dashboard .wd-cork-note span,
+html body.iba-shell-on #wd-dashboard .wd-cork-note strong,
+html body.iba-shell-on #wd-dashboard .wd-cork-note em,
+html body.iba-shell-on #wd-dashboard .wd-cork-note div {
     color: var(--ui-text) !important;
     -webkit-text-fill-color: var(--ui-text) !important;
   }
@@ -5804,7 +6123,8 @@
   html body.iba-shell-on #wd-dashboard .wd-cork-note .wd-note-age::before,
   html body.iba-shell-on #wd-dashboard .wd-cork-note .wd-note-age::after { content: none !important; display: none !important; }
   /* current note (keeps a touch of the yellow note) and current status */
-  html body.iba-shell-on #wd-dashboard .wd-cork-note :is(.wd-note-current-note, .wd-note-current-status) {
+  html body.iba-shell-on #wd-dashboard .wd-cork-note .wd-note-current-note,
+html body.iba-shell-on #wd-dashboard .wd-cork-note .wd-note-current-status {
     margin: 0 !important;
     padding: 8px 10px 8px 12px !important;
     border: 0 !important;
@@ -5863,7 +6183,8 @@
     overflow: hidden !important;
     text-overflow: ellipsis !important;
   }
-  html body.iba-shell-on #wd-dashboard .wd-cork-note .wd-note-responsible > span :is(strong, i) { color: inherit !important; -webkit-text-fill-color: currentColor !important; font-weight: inherit !important; }
+  html body.iba-shell-on #wd-dashboard .wd-cork-note .wd-note-responsible > span strong,
+html body.iba-shell-on #wd-dashboard .wd-cork-note .wd-note-responsible > span i { color: inherit !important; -webkit-text-fill-color: currentColor !important; font-weight: inherit !important; }
   html body.iba-shell-on #wd-dashboard .wd-cork-note .wd-note-responsible > span i { color: var(--ui-text-3) !important; -webkit-text-fill-color: var(--ui-text-3) !important; font-size: 11px !important; }
   /* buttons in one tidy row */
   html body.iba-shell-on #wd-dashboard .wd-cork-note .wd-note-actions {
@@ -5877,7 +6198,8 @@
     border-top: 1px solid rgba(255, 255, 255, 0.07) !important;
     background: transparent !important;
   }
-  html body.iba-shell-on #wd-dashboard .wd-cork-note .wd-note-actions :is(a.wd-dashboard-pdf-btn, .wd-forward-task-btn) {
+  html body.iba-shell-on #wd-dashboard .wd-cork-note .wd-note-actions a.wd-dashboard-pdf-btn,
+html body.iba-shell-on #wd-dashboard .wd-cork-note .wd-note-actions .wd-forward-task-btn:not(iba-sp) {
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -5938,7 +6260,9 @@
     -webkit-text-fill-color: var(--ui-text-2) !important;
     transform: none !important;
   }
-  html body.iba-shell-on #wd-dashboard .wd-date-tab :is(span, small, strong) { color: inherit !important; -webkit-text-fill-color: currentColor !important; text-shadow: none !important; }
+  html body.iba-shell-on #wd-dashboard .wd-date-tab span,
+html body.iba-shell-on #wd-dashboard .wd-date-tab small,
+html body.iba-shell-on #wd-dashboard .wd-date-tab strong { color: inherit !important; -webkit-text-fill-color: currentColor !important; text-shadow: none !important; }
   html body.iba-shell-on #wd-dashboard .wd-date-tab .wd-date-tab-day { display: block !important; margin: 0 !important; padding: 0 !important; font-size: 13px !important; font-weight: 700 !important; line-height: 1 !important; }
   html body.iba-shell-on #wd-dashboard .wd-date-tab:hover { background: rgba(30, 52, 76, 0.85) !important; color: var(--ui-text) !important; -webkit-text-fill-color: var(--ui-text) !important; }
   html body.iba-shell-on #wd-dashboard .wd-date-tab.active {
@@ -5960,7 +6284,10 @@
     -webkit-text-fill-color: var(--ui-text) !important;
     transform: none !important;
   }
-  html body.iba-shell-on #wd-dashboard .wd-cork-site-card :is(span, small, strong, i) { color: inherit !important; -webkit-text-fill-color: currentColor !important; text-shadow: none !important; }
+  html body.iba-shell-on #wd-dashboard .wd-cork-site-card span,
+html body.iba-shell-on #wd-dashboard .wd-cork-site-card small,
+html body.iba-shell-on #wd-dashboard .wd-cork-site-card strong,
+html body.iba-shell-on #wd-dashboard .wd-cork-site-card i { color: inherit !important; -webkit-text-fill-color: currentColor !important; text-shadow: none !important; }
   html body.iba-shell-on #wd-dashboard .wd-cork-site-card .wd-site-card-name { color: var(--ui-text-2) !important; -webkit-text-fill-color: var(--ui-text-2) !important; }
   html body.iba-shell-on #wd-dashboard .wd-cork-site-card:hover { background: rgba(30, 52, 76, 0.9) !important; border-color: rgba(255, 255, 255, 0.22) !important; }
   html body.iba-shell-on #wd-dashboard .wd-cork-site-card.active {
@@ -6058,11 +6385,14 @@
    small space next to the date chips. Check all, Weekly report and Refresh
    belong to the main Dashboard only; the search and Clear get proper room. */
 @layer iba-ui {
-  html body #wd-dashboard .wd-dash-search-slot :is(#iba-task-check-btn, #iba-wr-btn, #wd-active-dashboard-refresh) { display: none !important; }
+  html body #wd-dashboard .wd-dash-search-slot #iba-task-check-btn,
+html body #wd-dashboard .wd-dash-search-slot #iba-wr-btn,
+html body #wd-dashboard .wd-dash-search-slot #wd-active-dashboard-refresh { display: none !important; }
   html body #wd-dashboard .wd-dash-search-slot .wd-active-dashboard-search-row { display: flex !important; flex-wrap: nowrap !important; justify-content: flex-end !important; align-items: center !important; gap: 8px !important; width: auto !important; max-width: 100% !important; }
   html body #wd-dashboard .wd-dash-search-slot .wd-active-dashboard-search-wrap { flex: 0 1 290px !important; width: 290px !important; max-width: 290px !important; min-width: 200px !important; }
   html body #wd-dashboard .wd-dash-search-slot #wd-active-dashboard-clear { flex: 0 0 auto !important; width: auto !important; min-width: 96px !important; white-space: nowrap !important; overflow: visible !important; }
 }
 @layer iba-ui {
-  html body.iba-shell-on #wd-dashboard :is(#iba-task-check-btn, #iba-wr-btn) { height: 38px !important; min-height: 0 !important; padding: 0 14px !important; border-radius: var(--ui-radius-m, 10px) !important; box-shadow: none !important; }
+  html body.iba-shell-on #wd-dashboard #iba-task-check-btn,
+html body.iba-shell-on #wd-dashboard #iba-wr-btn { height: 38px !important; min-height: 0 !important; padding: 0 14px !important; border-radius: var(--ui-radius-m, 10px) !important; box-shadow: none !important; }
 }

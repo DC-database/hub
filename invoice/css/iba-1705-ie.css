@@ -1,3 +1,6 @@
+/* 18.0.0 patch 795 (speed): selectors that ended in :is(a, b, c) are written out one by one, so the browser files each
+   under its id / class / tag instead of testing it on every element. :not(#iba-sp) / :not(.iba-sp) / :not(iba-sp) are
+   no-ops that keep each one's weight (specificity) exactly as the :is() had it. Same look. */
 /* 17.0.5 patch 200: Invoice Entry pop-up, design A (js/iba-1705-ie.js adds .iba-ie-a). */
 @layer iba-ui {
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-invoice-entry-modal.iba-ie-a {
@@ -85,15 +88,18 @@
     display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 10px !important; flex-wrap: wrap; padding: 14px 20px !important;
     border-top: 1px solid var(--ie-line) !important; background: rgba(0, 0, 0, .18) !important; flex: none;
   }
-  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-invoice-entry-modal.iba-ie-a .iba-ie-ft > :is(.im-footer-po-summary, .im-footer-close-area) { display: none !important; }
-  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-invoice-entry-modal.iba-ie-a :is(.iba-ie-ft-l, .iba-ie-ft-r) { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-invoice-entry-modal.iba-ie-a .iba-ie-ft > .im-footer-po-summary,
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-invoice-entry-modal.iba-ie-a .iba-ie-ft > .im-footer-close-area { display: none !important; }
+  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-invoice-entry-modal.iba-ie-a .iba-ie-ft-l,
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-invoice-entry-modal.iba-ie-a .iba-ie-ft-r { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-invoice-entry-modal.iba-ie-a :is(.iba-ie-ft-l, .iba-ie-ft-r) > button {
     height: 40px !important; min-height: 40px !important; padding: 0 16px !important; border-radius: 11px !important; font-weight: 700 !important; display: inline-flex !important; align-items: center !important; gap: 8px !important; margin: 0 !important; width: auto !important;
     border: 1px solid var(--ie-line) !important; background: rgba(255, 255, 255, .05) !important; color: var(--ie-txt) !important; -webkit-text-fill-color: var(--ie-txt) !important; box-shadow: none !important;
   }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-invoice-entry-modal.iba-ie-a :is(.iba-ie-ft-l, .iba-ie-ft-r) > button i { color: inherit !important; -webkit-text-fill-color: inherit !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-invoice-entry-modal.iba-ie-a #im-delete-invoice-btn { background: transparent !important; border-color: rgba(239, 68, 68, .55) !important; color: #F87171 !important; -webkit-text-fill-color: #F87171 !important; }
-  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-invoice-entry-modal.iba-ie-a :is(#im-add-invoice-button, #im-update-invoice-button) {
+  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-invoice-entry-modal.iba-ie-a #im-add-invoice-button,
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-invoice-entry-modal.iba-ie-a #im-update-invoice-button {
     background: linear-gradient(180deg, #16A394, #0D7E85) !important; border-color: #5ED6C4 !important; color: #fff !important; -webkit-text-fill-color: #fff !important; padding: 0 22px !important;
   }
   /* the footer buttons follow the app's own show/hide (Add vs Update, Delete only when editing ...) */

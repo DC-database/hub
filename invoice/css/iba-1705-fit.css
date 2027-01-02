@@ -1,3 +1,6 @@
+/* 18.0.0 patch 795 (speed): selectors that ended in :is(a, b, c) are written out one by one, so the browser files each
+   under its id / class / tag instead of testing it on every element. :not(#iba-sp) / :not(.iba-sp) / :not(iba-sp) are
+   no-ops that keep each one's weight (specificity) exactly as the :is() had it. Same look. */
 /* ==========================================================================
    iba-1705-fit.css — 17.0.5 patch 3
    Fit to the screen (js/iba-1705-fit.js marks what does not fit):
@@ -20,7 +23,10 @@
   html body .iba-fit-tight:not(#iba-fit-x):not(#iba-fit-y):not(#iba-fit-z) { padding-left: 8px !important; padding-right: 8px !important; gap: 4px !important; letter-spacing: 0 !important; font-size: 0.9em !important; }
   html body .iba-fit-icon:not(#iba-fit-x):not(#iba-fit-y):not(#iba-fit-z) { font-size: 0 !important; gap: 0 !important; padding-left: 8px !important; padding-right: 8px !important; min-width: 34px !important; justify-content: center !important; }
   html body .iba-fit-icon:not(#iba-fit-x):not(#iba-fit-y):not(#iba-fit-z) > :is(i, svg, img, .fa, .fa-solid, .fa-regular) { font-size: 14px !important; margin: 0 !important; }
-  html body .iba-fit-icon:not(#iba-fit-x):not(#iba-fit-y):not(#iba-fit-z) > :is(span, b, small, em):not(:has(i, svg, img)) { display: none !important; }
+  html body .iba-fit-icon:not(#iba-fit-x):not(#iba-fit-y):not(#iba-fit-z) > span:not(:has(i, svg, img)),
+html body .iba-fit-icon:not(#iba-fit-x):not(#iba-fit-y):not(#iba-fit-z) > b:not(:has(i, svg, img)),
+html body .iba-fit-icon:not(#iba-fit-x):not(#iba-fit-y):not(#iba-fit-z) > small:not(:has(i, svg, img)),
+html body .iba-fit-icon:not(#iba-fit-x):not(#iba-fit-y):not(#iba-fit-z) > em:not(:has(i, svg, img)) { display: none !important; }
   html body .iba-fit-cut:not(#iba-fit-x):not(#iba-fit-y):not(#iba-fit-z) { display: inline-block !important; max-width: 100% !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; vertical-align: middle !important; }
 
   html body .iba-fit-note:not(#iba-fit-x):not(#iba-fit-y):not(#iba-fit-z):not(.is-fit-open) {
@@ -201,17 +207,23 @@
      print and Excel buttons are hidden there. The inventory QR item
      label keeps its buttons: that one is made for the phone.
      ------------------------------------------------------------------ */
-  body:is(.iba-mobile-ui, .iba-phone) :is(
-    #print-report-button,
-    #summary-note-print-btn,
-    #printSummaryBtn, #printDetailedBtn,
-    #im-po-closeout-print-btn, #im-po-closeout-excel-btn, #im-po-closeout-excel-both-btn,
-    #im-reporting-download-btn, #im-download-excel-custom-btn,
-    #im-download-daily-report-button, #im-download-with-accounts-report-button,
-    #im-finance-print-report-btn,
-    #ms-download-titles-btn, #ms-open-report-modal-btn,
-    #ms-modal-print-btn, #ms-modal-excel-btn, #ms-requestlist-print-btn
-  ) { display: none !important; }
+  body:is(.iba-mobile-ui, .iba-phone) #print-report-button,
+body:is(.iba-mobile-ui, .iba-phone) #summary-note-print-btn,
+body:is(.iba-mobile-ui, .iba-phone) #printSummaryBtn,
+body:is(.iba-mobile-ui, .iba-phone) #printDetailedBtn,
+body:is(.iba-mobile-ui, .iba-phone) #im-po-closeout-print-btn,
+body:is(.iba-mobile-ui, .iba-phone) #im-po-closeout-excel-btn,
+body:is(.iba-mobile-ui, .iba-phone) #im-po-closeout-excel-both-btn,
+body:is(.iba-mobile-ui, .iba-phone) #im-reporting-download-btn,
+body:is(.iba-mobile-ui, .iba-phone) #im-download-excel-custom-btn,
+body:is(.iba-mobile-ui, .iba-phone) #im-download-daily-report-button,
+body:is(.iba-mobile-ui, .iba-phone) #im-download-with-accounts-report-button,
+body:is(.iba-mobile-ui, .iba-phone) #im-finance-print-report-btn,
+body:is(.iba-mobile-ui, .iba-phone) #ms-download-titles-btn,
+body:is(.iba-mobile-ui, .iba-phone) #ms-open-report-modal-btn,
+body:is(.iba-mobile-ui, .iba-phone) #ms-modal-print-btn,
+body:is(.iba-mobile-ui, .iba-phone) #ms-modal-excel-btn,
+body:is(.iba-mobile-ui, .iba-phone) #ms-requestlist-print-btn { display: none !important; }
   /* 17.0.5 patch 12: only the 3 most used skills in the chip row */
   #iba-ai-panel #iba-ai-chips > .is-chip-off { display: none !important; }
   #iba-ai-panel #iba-ai-chips > .iba-chip-all { border-style: dashed !important; opacity: .85 !important; }
@@ -219,15 +231,20 @@
   body.iba-dash-updating #wd-active-dashboard-refresh i { animation: fa-spin 1.2s linear infinite !important; }
   /* 17.0.5 patch 11: the assistant on the phone too (Print / Excel under
      result cards, brief Print, Print list) */
-  body:is(.iba-mobile-ui, .iba-phone) #iba-ai-panel :is(.iba-ai-cardacts, [data-rep], [data-brief-print], [data-brief-apv-print]) { display: none !important; }
+  body:is(.iba-mobile-ui, .iba-phone) #iba-ai-panel .iba-ai-cardacts,
+body:is(.iba-mobile-ui, .iba-phone) #iba-ai-panel [data-rep],
+body:is(.iba-mobile-ui, .iba-phone) #iba-ai-panel [data-brief-print],
+body:is(.iba-mobile-ui, .iba-phone) #iba-ai-panel [data-brief-apv-print] { display: none !important; }
   /* 17.0.5 patch 15: no "Open in Invoice Records" on the phone (a desktop page) */
   body:is(.iba-mobile-ui, .iba-phone) #iba-ai-panel [data-ai-records] { display: none !important; }
   /* ---- 17.0.5 patch 14: "Where is my invoice?" list + one-invoice receipt (iba-assistant.js) */
-  #iba-ai-panel :is(.iba-trk-po, .iba-trk-rcpt) {
+  #iba-ai-panel .iba-trk-po,
+#iba-ai-panel .iba-trk-rcpt {
     --t-card: #13263A; --t-row: #0F2033; --t-line: #22384D; --t-text: #E8EEF4; --t-muted: #A9B9C7; --t-gold: #E3C98A;
     --t-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
   }
-  #iba-ai-panel :is(.iba-trk-row, .iba-trk-r-body) { --c: #4DA3FF; --cb: rgba(77, 163, 255, .16); }
+  #iba-ai-panel .iba-trk-row,
+#iba-ai-panel .iba-trk-r-body { --c: #4DA3FF; --cb: rgba(77, 163, 255, .16); }
   #iba-ai-panel :is(.iba-trk-row, .iba-trk-r-body).is-apv { --c: #F2B84B; --cb: rgba(242, 184, 75, .16); }
   #iba-ai-panel :is(.iba-trk-row, .iba-trk-r-body).is-acc { --c: #4FD1C5; --cb: rgba(79, 209, 197, .15); }
   #iba-ai-panel :is(.iba-trk-row, .iba-trk-r-body).is-ipc { --c: #C9B8FF; --cb: rgba(180, 156, 255, .16); }
@@ -235,7 +252,8 @@
   #iba-ai-panel :is(.iba-trk-row, .iba-trk-r-body).is-stop { --c: #FF8A8A; --cb: rgba(255, 107, 107, .16); }
   #iba-ai-panel .iba-trk-hint { margin: 2px 0 8px !important; font-size: 13px !important; color: #A9B9C7 !important; -webkit-text-fill-color: #A9B9C7 !important; }
   #iba-ai-panel .iba-trk-po { display: flex !important; flex-direction: column !important; gap: 8px !important; margin: 0 0 14px !important; }
-  #iba-ai-panel :is(.iba-trk-pohead, .iba-trk-r-po) {
+  #iba-ai-panel .iba-trk-pohead,
+#iba-ai-panel .iba-trk-r-po {
     display: flex !important; flex-direction: column !important; gap: 4px !important; padding: 14px !important; border-radius: 16px !important;
     background: var(--t-card) !important; border: 1px solid var(--t-line) !important;
   }
@@ -295,7 +313,8 @@
   }
   #iba-ai-panel .iba-trk-r-x i { font-size: 18px !important; color: var(--t-gold) !important; -webkit-text-fill-color: var(--t-gold) !important; }
   #iba-ai-panel .iba-trk-r-body { flex: 1 1 auto !important; min-height: 0 !important; overflow-y: auto !important; padding: 14px 16px 18px !important; display: flex !important; flex-direction: column !important; gap: 16px !important; }
-  #iba-ai-panel :is(.iba-trk-r-left, .iba-trk-r-right) { display: flex !important; flex-direction: column !important; gap: 16px !important; min-width: 0 !important; }
+  #iba-ai-panel .iba-trk-r-left,
+#iba-ai-panel .iba-trk-r-right { display: flex !important; flex-direction: column !important; gap: 16px !important; min-width: 0 !important; }
   #iba-ai-panel .iba-trk-r-hero { display: flex !important; flex-direction: column !important; align-items: center !important; gap: 6px !important; text-align: center !important; padding: 6px 0 2px !important; }
   #iba-ai-panel .iba-trk-r-hero .iba-trk-ic { width: 58px !important; height: 58px !important; }
   #iba-ai-panel .iba-trk-r-hero .iba-trk-ic i { font-size: 26px !important; }
@@ -473,7 +492,8 @@
     max-width: calc(100vw - var(--iba-free-l, 0px) - var(--iba-free-r, 0px) - 24px) !important;
     max-height: calc(100vh - var(--iba-free-t, 12px) - 12px) !important;
   }
-  .modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2) > .modal-container > :is(.modal-header, .modal-footer) { flex: 0 0 auto !important; }
+  .modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2) > .modal-container > .modal-header,
+.modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2) > .modal-container > .modal-footer { flex: 0 0 auto !important; }
   .modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2) > .modal-container > :not(.modal-header):not(.modal-footer) {
     flex: 1 1 auto !important;
     min-height: 0 !important;
@@ -481,11 +501,14 @@
     overflow: auto !important;
   }
   .modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2) > .modal-container .modal-footer { flex-wrap: wrap !important; row-gap: 8px !important; }
-  .modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2) > .modal-container :is(input, select, textarea) { max-width: 100% !important; min-width: 0 !important; }
+  .modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2) > .modal-container input,
+.modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2) > .modal-container select,
+.modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2) > .modal-container textarea { max-width: 100% !important; min-width: 0 !important; }
   .modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2) > .modal-container .form-group { min-width: 0 !important; }
   @container iba-fit (max-width: 980px) {
     :is(.modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2)) :is(.im-pocket-transfer-stats, #ms-report-stats) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-    :is(.modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2)) :is(.ms-reg-board, .tf-board) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+    :is(.modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2)) .ms-reg-board,
+:is(.modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2)) .tf-board { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   }
   @container iba-fit (max-width: 820px) {
     :is(.modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2)) :is(.im-entry-body-shell) { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: none !important; grid-auto-rows: max-content !important; align-content: start !important; }
@@ -493,8 +516,10 @@
     :is(.modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2)) :is(.im-entry-body-shell > .im-entry-quick-panel) { max-height: none !important; }
     :is(.modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2)) .im-quick-status-buttons { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)) !important; gap: 8px !important; }
     :is(.modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2)) .im-quick-status-buttons > .im-quick-status-btn { width: auto !important; min-width: 0 !important; margin: 0 !important; }
-    :is(.modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2)) :is(.im-toolbar-row, .im-toolbar-buttons) { flex-wrap: wrap !important; row-gap: 8px !important; }
-    :is(.modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2)) :is(.ms-reg-board, .tf-board) { grid-template-columns: minmax(0, 1fr) !important; }
+    :is(.modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2)) .im-toolbar-row,
+:is(.modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2)) .im-toolbar-buttons { flex-wrap: wrap !important; row-gap: 8px !important; }
+    :is(.modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2)) .ms-reg-board,
+:is(.modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2)) .tf-board { grid-template-columns: minmax(0, 1fr) !important; }
   }
   @container iba-fit (max-width: 600px) {
     .form-grid-compact, .transfer-2col-grid, :is(.modal-overlay.iba-fit:not(#iba-no1):not(#iba-no2)) :is(.im-pocket-transfer-stats, #ms-report-stats) { grid-template-columns: minmax(0, 1fr) !important; }
@@ -537,12 +562,13 @@
   html body #iba-esn.iba-invperm td.c input { width: 18px; height: 18px; accent-color: #40C4CE; cursor: pointer; }
   html body #iba-esn.iba-invperm tr.is-changed td { background: rgba(227, 201, 138, 0.10) !important; }
   html body #iba-esn.iba-invperm .iba-esn-picked { white-space: normal; }
-  html body.iba-inv-off-download:not(#iba-no1):not(#iba-no2):not(#iba-no3) :is(#ms-download-titles-btn, #ms-template-btn),
-  html body.iba-inv-off-report:not(#iba-no1):not(#iba-no2):not(#iba-no3) #ms-open-report-modal-btn,
-  html body.iba-inv-off-required:not(#iba-no1):not(#iba-no2):not(#iba-no3) :is(#ms-open-requestlist-btn, .ms-add-to-required-btn),
-  html body.iba-inv-off-register:not(#iba-no1):not(#iba-no2):not(#iba-no3) #ms-add-new-btn,
-  html body.iba-inv-off-upload:not(#iba-no1):not(#iba-no2):not(#iba-no3) #ms-upload-csv-btn,
-  html body.iba-inv-off-titles:not(#iba-no1):not(#iba-no2):not(#iba-no3) #ms-upload-titles-btn { display: none !important; }
+  html body.iba-inv-off-download:not(#iba-no1):not(#iba-no2):not(#iba-no3) #ms-download-titles-btn,
+html body.iba-inv-off-download:not(#iba-no1):not(#iba-no2):not(#iba-no3) #ms-template-btn,
+html body.iba-inv-off-report:not(#iba-no1):not(#iba-no2):not(#iba-no3) #ms-open-report-modal-btn,
+html body.iba-inv-off-required:not(#iba-no1):not(#iba-no2):not(#iba-no3) :is(#ms-open-requestlist-btn, .ms-add-to-required-btn),
+html body.iba-inv-off-register:not(#iba-no1):not(#iba-no2):not(#iba-no3) #ms-add-new-btn,
+html body.iba-inv-off-upload:not(#iba-no1):not(#iba-no2):not(#iba-no3) #ms-upload-csv-btn,
+html body.iba-inv-off-titles:not(#iba-no1):not(#iba-no2):not(#iba-no3) #ms-upload-titles-btn { display: none !important; }
 
   /* 17.0.5 patch 46: Material Stock "More tools" menu (js/iba-1705-msmenu.js) + Movement History Trans no. */
   html body #wd-material-stock .ms-premium-toolbar.iba-msm-empty { display: none !important; }
@@ -743,7 +769,8 @@
   @container (min-width: 640px) {
     #iba-ai-panel .iba-ai-ttab.is-watch2 li,
     #iba-ai-panel .iba-ai-ttab.is-watch2 li:not(.iba-ai-ttab-head) { display: grid !important; flex-wrap: nowrap !important; gap: 10px !important; align-items: center !important; grid-template-columns: 70px minmax(140px, 1.5fr) 80px minmax(100px, 1fr) 100px 130px 230px !important; }
-    #iba-ai-panel .iba-ai-ttab.is-watch2 li :is(.c-vend, .c-no) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #iba-ai-panel .iba-ai-ttab.is-watch2 li .c-vend,
+#iba-ai-panel .iba-ai-ttab.is-watch2 li .c-no { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #iba-ai-panel .iba-ai-ttab.is-watch2 li .c-site { text-align: left !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; justify-self: start; }
     #iba-ai-panel .iba-ai-ttab.is-watch2 li .c-st { justify-self: start; }
     #iba-ai-panel .iba-ai-ttab.is-watch2 li:not(.iba-ai-ttab-head) .c-act { justify-content: flex-end; }
@@ -836,11 +863,17 @@
     html body.iba-phone #iba-phone .inv-mobile-material-suggestion-qty { font-size: 16px !important; min-width: 44px !important; padding: 6px 10px !important; text-align: center !important; }
     html body.iba-phone #iba-phone #inv-mobile-material-status { font-size: 14px !important; }
     html body.iba-phone #iba-phone #inv-mobile-material-results strong { font-size: 17px; }
-    html body.iba-phone #iba-phone #inv-mobile-material-results :is(p, span, small, td, li) { font-size: 14.5px; }
+    html body.iba-phone #iba-phone #inv-mobile-material-results p,
+html body.iba-phone #iba-phone #inv-mobile-material-results span,
+html body.iba-phone #iba-phone #inv-mobile-material-results small,
+html body.iba-phone #iba-phone #inv-mobile-material-results td,
+html body.iba-phone #iba-phone #inv-mobile-material-results li { font-size: 14.5px; }
     /* invoice record cards */
     html body.iba-phone #iba-phone .iba-mob-v2-po-number { font-size: 30px !important; }
     html body.iba-phone #iba-phone .iba-mob-v2-vendor { font-size: 19px !important; }
-    html body.iba-phone #iba-phone .iba-mob-v2-metrics :is(strong, b, span:not(.iba-mob-v2-label)) { font-size: 15.5px !important; }
+    html body.iba-phone #iba-phone .iba-mob-v2-metrics strong:not(.iba-sp),
+html body.iba-phone #iba-phone .iba-mob-v2-metrics b:not(.iba-sp),
+html body.iba-phone #iba-phone .iba-mob-v2-metrics span:not(.iba-mob-v2-label) { font-size: 15.5px !important; }
     html body.iba-phone #iba-phone .iba-mob-invoice-number { font-size: 18px !important; }
     html body.iba-phone #iba-phone .iba-mob-invoice-meta, html body.iba-phone #iba-phone .iba-mob-invoice-attention { font-size: 15px !important; }
     html body.iba-phone #iba-phone .iba-mob-status { font-size: 13.5px !important; padding: 5px 11px !important; }
@@ -962,7 +995,8 @@
 
   /* 17.0.5 p95: tracking PO card - PO + PO value left, SITE big coloured number + name right, vendor below */
   #iba-ai-panel .iba-trk-pc { display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; gap: 10px 16px !important; align-items: start !important; }
-  #iba-ai-panel :is(.iba-trk-pc-l, .iba-trk-pc-r) { display: flex !important; flex-direction: column !important; gap: 3px !important; min-width: 0 !important; }
+  #iba-ai-panel .iba-trk-pc-l,
+#iba-ai-panel .iba-trk-pc-r { display: flex !important; flex-direction: column !important; gap: 3px !important; min-width: 0 !important; }
   #iba-ai-panel .iba-trk-pc-r { align-items: flex-end !important; text-align: right !important; max-width: 220px !important; }
   #iba-ai-panel .iba-trk-pc-site { font-family: var(--t-mono) !important; font-size: 24px !important; font-weight: 700 !important; line-height: 1.2 !important; color: #7FE3D6 !important; -webkit-text-fill-color: #7FE3D6 !important; }
   body.iba-phone #iba-ai-panel .iba-trk-pc-site { font-size: 27px !important; }
@@ -987,7 +1021,9 @@
   #iba-ai-panel .iba-aph-tcard { display: flex !important; flex-direction: column !important; gap: 10px !important; width: 100% !important; box-sizing: border-box !important; padding: 16px 18px !important; border-radius: 18px !important;
     background: var(--tc-bg) !important; border: 1px solid var(--tc-line) !important; box-shadow: 0 8px 20px rgba(0,0,0,.3) !important; color: #EEF3F8 !important; -webkit-text-fill-color: #EEF3F8 !important; text-align: left !important; font: inherit !important; cursor: pointer; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3) #iba-ai-panel .iba-aph-tc-open { all: unset; background: transparent !important; border: 0 !important; padding: 0 !important; box-shadow: none !important; display: flex !important; flex-direction: column !important; gap: 10px !important; cursor: pointer; }
-  #iba-ai-panel :is(.iba-aph-tc-head, .iba-aph-tc-mid, .iba-aph-tc-foot) { display: flex !important; justify-content: space-between !important; gap: 10px !important; width: 100% !important; }
+  #iba-ai-panel .iba-aph-tc-head,
+#iba-ai-panel .iba-aph-tc-mid,
+#iba-ai-panel .iba-aph-tc-foot { display: flex !important; justify-content: space-between !important; gap: 10px !important; width: 100% !important; }
   #iba-ai-panel .iba-aph-tc-head { align-items: center !important; }
   #iba-ai-panel .iba-aph-tc-st { font-size: 12px !important; font-weight: 800 !important; letter-spacing: .08em !important; color: var(--tc-c) !important; -webkit-text-fill-color: var(--tc-c) !important; }
   #iba-ai-panel .iba-aph-tc-age { font-size: 12px !important; color: var(--tc-sub) !important; -webkit-text-fill-color: var(--tc-sub) !important; white-space: nowrap !important; }
@@ -1110,7 +1146,8 @@
   html body:not(#iba-no1):not(#iba-no2) #iba-ai-panel .iba-fin-tbl .is-n { text-align: right !important; }
   html body:not(#iba-no1):not(#iba-no2) #iba-ai-panel .iba-fin-sheet .iba-fin-foot { font-size: 11.5px !important; color: #9FB3C2 !important; -webkit-text-fill-color: #9FB3C2 !important; }
   html body:not(#iba-no1):not(#iba-no2) #iba-ai-panel:not(.is-wide) .iba-fin-tbl table { font-size: 11.5px !important; }
-  html body:not(#iba-no1):not(#iba-no2) #iba-ai-panel:not(.is-wide) .iba-fin-tbl :is(th, td) { padding: 5px 3px !important; }
+  html body:not(#iba-no1):not(#iba-no2) #iba-ai-panel:not(.is-wide) .iba-fin-tbl th,
+html body:not(#iba-no1):not(#iba-no2) #iba-ai-panel:not(.is-wide) .iba-fin-tbl td { padding: 5px 3px !important; }
   html body:not(#iba-no1):not(#iba-no2) #iba-ai-panel:not(.is-wide) .iba-fin-tbl th { font-size: 9.5px !important; letter-spacing: .03em !important; }
 
   /* 17.0.5 p108: Sort for CEO signal cards */
@@ -1211,7 +1248,10 @@
   html body.iba-ie-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-modal-po-details .po-compact-grid > .iba-ie-fact { display: flex !important; flex-direction: column !important; align-items: flex-start !important; gap: 2px !important; padding: 0 18px !important; border-right: 1px solid rgba(255,255,255,.1) !important; min-width: 0 !important; }
   html body.iba-ie-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-modal-po-details .po-compact-grid > .iba-ie-fact:nth-child(4) { border-right: 0 !important; }
   html body.iba-ie-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-modal-po-details .po-compact-grid .iba-ie-lab { font-size: 10px !important; font-weight: 800 !important; letter-spacing: .08em !important; text-transform: uppercase !important; color: #8FA3B8 !important; -webkit-text-fill-color: #8FA3B8 !important; line-height: 1.2 !important; }
-  html body.iba-ie-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-modal-po-details :is(.im-po-no, .im-po-site, .im-po-value, .im-po-vendor) { font-size: 15px !important; font-weight: 800 !important; line-height: 1.25 !important; }
+  html body.iba-ie-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-modal-po-details .im-po-no,
+html body.iba-ie-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-modal-po-details .im-po-site,
+html body.iba-ie-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-modal-po-details .im-po-value,
+html body.iba-ie-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-modal-po-details .im-po-vendor { font-size: 15px !important; font-weight: 800 !important; line-height: 1.25 !important; }
   html body.iba-ie-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-modal-po-details .im-po-no { color: #8FB8FF !important; -webkit-text-fill-color: #8FB8FF !important; font-family: ui-monospace, Consolas, monospace !important; }
   html body.iba-ie-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-modal-po-details .im-po-site { color: #7FE3D6 !important; -webkit-text-fill-color: #7FE3D6 !important; }
   html body.iba-ie-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-modal-po-details .im-po-vendor { color: #E3C98A !important; -webkit-text-fill-color: #E3C98A !important; }
@@ -1241,7 +1281,8 @@
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #iba-bt-panel .search-bar-local > input { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; height: 100% !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; background-image: none !important; box-shadow: none !important; -webkit-box-shadow: none !important; color: #fff !important; -webkit-text-fill-color: #fff !important; font-size: 13.5px !important; outline: 0 !important; }
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #iba-bt-panel .iba-bt-grp { display: inline-flex !important; align-items: stretch !important; height: 38px !important; border: 1px solid rgba(255,255,255,.18) !important; border-radius: 10px !important; overflow: hidden !important; background: rgba(19,32,54,.55) !important; flex: none !important; }
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #iba-bt-panel .iba-bt-grp.is-right, html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #iba-bt-panel .iba-bt-lab.is-right { margin-left: auto !important; }
-  html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #iba-bt-panel .iba-bt-grp > :is(button, span) { display: inline-flex !important; align-items: center !important; justify-content: center !important; gap: 7px !important; height: 100% !important; min-height: 0 !important; width: auto !important; margin: 0 !important; padding: 0 14px !important; border: 0 !important; border-right: 1px solid rgba(255,255,255,.12) !important; border-radius: 0 !important; background: transparent !important; background-image: none !important; box-shadow: none !important; color: #E6EDF6 !important; -webkit-text-fill-color: #E6EDF6 !important; font-size: 13px !important; font-weight: 700 !important; white-space: nowrap !important; text-shadow: none !important; transform: none !important; }
+  html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #iba-bt-panel .iba-bt-grp > button,
+html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #iba-bt-panel .iba-bt-grp > span { display: inline-flex !important; align-items: center !important; justify-content: center !important; gap: 7px !important; height: 100% !important; min-height: 0 !important; width: auto !important; margin: 0 !important; padding: 0 14px !important; border: 0 !important; border-right: 1px solid rgba(255,255,255,.12) !important; border-radius: 0 !important; background: transparent !important; background-image: none !important; box-shadow: none !important; color: #E6EDF6 !important; -webkit-text-fill-color: #E6EDF6 !important; font-size: 13px !important; font-weight: 700 !important; white-space: nowrap !important; text-shadow: none !important; transform: none !important; }
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #iba-bt-panel .iba-bt-grp > :last-child { border-right: 0 !important; }
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #iba-bt-panel .iba-bt-grp > button:hover { background: rgba(255,255,255,.08) !important; }
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #iba-bt-panel .iba-bt-grp > :is(button, span) i { color: inherit !important; -webkit-text-fill-color: inherit !important; }
@@ -1268,17 +1309,28 @@
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #iba-bt-panel #im-batch-global-controls #iba-batch-sum-all { margin-left: auto !important; }
   /* glass batch cards */
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card { background: rgba(17,27,46,.55) !important; background-image: none !important; border: 1px solid rgba(255,255,255,.16) !important; }
-  html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card :is(.btn-quick-ipc, .btn-quick-f, .btn-quick-five) { background: transparent !important; background-image: none !important; border: 1px solid #38BDF8 !important; color: #7DD3FC !important; -webkit-text-fill-color: #7DD3FC !important; box-shadow: none !important; }
+  html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .btn-quick-ipc,
+html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .btn-quick-f,
+html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .btn-quick-five { background: transparent !important; background-image: none !important; border: 1px solid #38BDF8 !important; color: #7DD3FC !important; -webkit-text-fill-color: #7DD3FC !important; box-shadow: none !important; }
   /* 17.0.5 patch 116: batch card fields regrouped (CSS only, no DOM change):
      row 1 PO · Site · Vendor · remove | row 2 must-fill (Inv No, Date, Value, Paid) + Status, Attention, Note | row 3 filled by system */
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card { display: grid !important; grid-template-columns: repeat(16, minmax(0, 1fr)) !important; column-gap: 10px !important; row-gap: 8px !important; align-items: end !important; padding: 10px 16px 12px !important; }
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card > .batch-card-header, html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card > .batch-card-body, html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card > .batch-card-body > .batch-input-grid { display: contents !important; }
-  html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card :is(.bc-po, .bc-site, .bc-vendor, .bc-remove) { grid-row: 1 !important; align-self: center !important; margin: 0 !important; }
+  html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-po,
+html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-site,
+html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-vendor,
+html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-remove { grid-row: 1 !important; align-self: center !important; margin: 0 !important; }
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-po { grid-column: 1 / 5 !important; }
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-site { grid-column: 5 / 7 !important; }
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-vendor { grid-column: 7 / 15 !important; min-width: 0 !important; }
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-remove { grid-column: 15 / 17 !important; justify-self: end !important; }
-  html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card :is(.bc-inv, .bc-att, .bc-status, .bc-note, .bc-f:has([name="invoiceDate"]), .bc-f:has([name="invValue"]), .bc-f:has([name="amountPaid"])) { grid-row: 2 !important; min-width: 0 !important; margin: 0 !important; }
+  html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-inv:not(.iba-sp),
+html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-att:not(.iba-sp),
+html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-status:not(.iba-sp),
+html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-note:not(.iba-sp),
+html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-f:has([name="invoiceDate"]),
+html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-f:has([name="invValue"]),
+html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-f:has([name="amountPaid"]) { grid-row: 2 !important; min-width: 0 !important; margin: 0 !important; }
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-inv { grid-column: 1 / 3 !important; }
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-f:has([name="invoiceDate"]) { grid-column: 3 / 5 !important; }
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-f:has([name="invValue"]) { grid-column: 5 / 7 !important; }
@@ -1286,7 +1338,10 @@
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-status { grid-column: 9 / 13 !important; }
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-att { grid-column: 13 / 15 !important; }
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-note { grid-column: 15 / 17 !important; }
-  html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card :is(.bc-f:has([name="invName"]), .bc-f:has([name="srvName"]), .bc-f:has([name="details"]), .bc-f:has([name="releaseDate"])) { grid-row: 3 !important; min-width: 0 !important; margin: 0 !important; padding-top: 8px !important; border-top: 1px dashed rgba(148,163,184,.25) !important; }
+  html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-f:has([name="invName"]),
+html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-f:has([name="srvName"]),
+html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-f:has([name="details"]),
+html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-f:has([name="releaseDate"]) { grid-row: 3 !important; min-width: 0 !important; margin: 0 !important; padding-top: 8px !important; border-top: 1px dashed rgba(148,163,184,.25) !important; }
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-f:has([name="invName"]) { grid-column: 1 / 5 !important; }
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-f:has([name="srvName"]) { grid-column: 5 / 9 !important; }
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-f:has([name="details"]) { grid-column: 9 / 14 !important; }
@@ -1443,7 +1498,8 @@ html body:not(#iba-no1):not(#iba-no2) .iba-nav-sub .iba-newinv-nav { color: #E3C
 
 /* 17.0.5 patch 120: New invoice boxes stay dark with white text when typing (focus / browser autofill turned them light) */
 html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #standard-job-modal.iba-ni-on #iba-ni :is(input, textarea, select):is(:focus, :hover, :active, :not(:placeholder-shown)) { background-color: rgba(8,16,28,.85) !important; color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; caret-color: #FFFFFF !important; }
-html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #standard-job-modal.iba-ni-on #iba-ni :is(input, textarea):focus { border-color: #7FE3D6 !important; box-shadow: 0 0 0 3px rgba(127,227,214,.18) !important; outline: none !important; }
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #standard-job-modal.iba-ni-on #iba-ni input:focus,
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #standard-job-modal.iba-ni-on #iba-ni textarea:focus { border-color: #7FE3D6 !important; box-shadow: 0 0 0 3px rgba(127,227,214,.18) !important; outline: none !important; }
 html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #standard-job-modal.iba-ni-on #iba-ni input:-webkit-autofill, html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #standard-job-modal.iba-ni-on #iba-ni input:-webkit-autofill:hover, html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) #standard-job-modal.iba-ni-on #iba-ni input:-webkit-autofill:focus { -webkit-box-shadow: 0 0 0 1000px #0E1B2B inset !important; box-shadow: 0 0 0 1000px #0E1B2B inset !important; -webkit-text-fill-color: #FFFFFF !important; caret-color: #FFFFFF !important; transition: background-color 9999s ease-out 0s !important; }
 
 /* 17.0.5 patch 124: New requisition (Procurement) */
@@ -1548,7 +1604,8 @@ html body:not(#iba-no1):not(#iba-no2):not(#iba-no3) .iba-ai-remme.is-cancelled .
     html body.iba-phone #iba-phone .iba-mh-cnt span { font-size: 14px !important; font-weight: 700 !important; }
     html body.iba-phone #iba-phone .iba-mh-head b { font-size: 14px !important; color: #E3C98A !important; }
     html body.iba-phone #iba-phone .iba-mh-head.is-big b { font-size: 19px !important; }
-    html body.iba-phone #iba-phone .iba-mh-head :is(span, button) { font-size: 14px !important; }
+    html body.iba-phone #iba-phone .iba-mh-head span,
+html body.iba-phone #iba-phone .iba-mh-head button { font-size: 14px !important; }
     html body.iba-phone #iba-phone .iba-mh-card { padding: 14px !important; row-gap: 5px !important; border-radius: 16px !important; }
     html body.iba-phone #iba-phone .iba-mh-po { font-size: 18px !important; }
     html body.iba-phone #iba-phone .iba-mh-val { font-size: 18px !important; }
@@ -1613,7 +1670,8 @@ html body:not(#iba-no1):not(#iba-no2):not(#iba-no3) .iba-ai-remme.is-cancelled .
   html body.iba-phone #iba-phone .iba-ph-road > span > i { font-size: 20px !important; color: #7FE3D6 !important; }
   /* 17.0.5 patch 153: Requested | Approve as two even halves, labels on one line, numbers on one line */
   html body.iba-phone #iba-phone .iba-ph-qty3 { display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; align-items: start !important; column-gap: 12px !important; padding: 12px 12px 12px 14px !important; border-radius: 12px !important; border: 1px solid rgba(255, 255, 255, .12) !important; background: rgba(255, 255, 255, .05) !important; }
-  html body.iba-phone #iba-phone .iba-ph-qty3 :is(small, label) { display: block !important; margin: 0 0 6px !important; font-size: 12px !important; line-height: 16px !important; color: #E3C98A !important; font-weight: 700 !important; text-transform: uppercase !important; letter-spacing: .06em !important; text-align: left !important; }
+  html body.iba-phone #iba-phone .iba-ph-qty3 small,
+html body.iba-phone #iba-phone .iba-ph-qty3 label { display: block !important; margin: 0 0 6px !important; font-size: 12px !important; line-height: 16px !important; color: #E3C98A !important; font-weight: 700 !important; text-transform: uppercase !important; letter-spacing: .06em !important; text-align: left !important; }
   html body.iba-phone #iba-phone .iba-ph-req b { display: block !important; font-size: 28px !important; line-height: 44px !important; color: #fff !important; }
   html body.iba-phone #iba-phone .iba-ph-step { text-align: left !important; }
   html body.iba-phone #iba-phone .iba-ph-step > div { display: flex !important; align-items: center !important; gap: 6px !important; margin: 0 !important; }
@@ -1694,7 +1752,9 @@ html body:not(#iba-no1):not(#iba-no2):not(#iba-no3) .iba-ai-remme.is-cancelled .
     background: var(--g-bg) !important; border: 1px solid var(--g-line) !important;
     -webkit-backdrop-filter: blur(4px) saturate(1.2) !important; backdrop-filter: blur(4px) saturate(1.2) !important;
     box-shadow: 0 8px 22px rgba(0,0,0,.22) !important; }
-  html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone :is(.iba-ph-main, .iba-ph-head, .iba-ph-switch) { text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+  html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-main,
+html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-head,
+html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-switch { text-shadow: 0 1px 3px rgba(0,0,0,.7); }
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone :is(input, .iba-ph-sb, .iba-ph-acts button, .iba-ph-chip, .iba-mh-chip, .iba-ph-count) { text-shadow: none; }
   /* top: name bar + Invoice/Inventory switch = one glass panel */
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-head { margin: 8px 10px 0 !important; padding: 10px 12px !important; border-radius: 20px 20px 0 0 !important; border-bottom: 0 !important; box-shadow: none !important; }
@@ -1742,7 +1802,8 @@ html body:not(#iba-no1):not(#iba-no2):not(#iba-no3) .iba-ai-remme.is-cancelled .
     background: var(--g-bg) !important; border: 1px solid var(--g-line) !important; border-radius: 16px !important;
     -webkit-backdrop-filter: blur(4px) saturate(1.2) !important; backdrop-filter: blur(4px) saturate(1.2) !important; box-shadow: 0 8px 22px rgba(0,0,0,.22) !important; }
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone #iba-ph-rec-host div:has(> h3) { padding: 18px 14px !important; margin-top: 4px !important; }
-  html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone #iba-ph-rec-host div:has(> h3) :is(h3, p) { color: #fff !important; }
+  html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone #iba-ph-rec-host div:has(> h3) h3,
+html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone #iba-ph-rec-host div:has(> h3) p { color: #fff !important; }
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .inv-mobile-finder-head { padding: 10px 14px !important; margin-bottom: 8px !important; }
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .inv-mobile-finder-head :is(h1, h1 i) { color: #fff !important; }
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .inv-mobile-finder-head p { color: #E3C98A !important; margin: 2px 0 0 !important; }
@@ -1765,7 +1826,8 @@ html body:not(#iba-no1):not(#iba-no2):not(#iba-no3) .iba-ai-remme.is-cancelled .
      Claude-orange bottom bar; red outline Reject. Phone shell only. */
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-ai-fab { transform: scale(.8) !important; transform-origin: bottom right !important; opacity: .4 !important; }
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-qty3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; align-items: start !important; padding: 8px 12px !important; column-gap: 12px !important; }
-  html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-qty3 :is(small, label) { margin: 0 0 3px !important; }
+  html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-qty3 small,
+html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-qty3 label { margin: 0 0 3px !important; }
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-req b { font-size: 22px !important; line-height: 1.2 !important; overflow-wrap: anywhere !important; padding-block: 9px !important; }
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-step > div { display: block !important; min-width: 0 !important; }
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-step .iba-ph-qty-in { appearance: textfield !important; box-sizing: border-box !important; width: 100% !important; min-width: 0 !important; height: 44px !important; font-size: 20px !important; text-align: left !important; padding-inline: 8px !important; font-variant-numeric: tabular-nums; }
@@ -1789,7 +1851,8 @@ html body:not(#iba-no1):not(#iba-no2):not(#iba-no3) .iba-ai-remme.is-cancelled .
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-trk-ends div:last-child { text-align: right; }
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-trk-ends small { font-size: 12.5px; color: #B9C6D3; }
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-trk-ends b { font-size: 17px; color: #fff; }
-  html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone :is(.iba-ph-switch, .iba-ph-urg) { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 4px !important; padding: 5px !important; border-radius: 999px !important; background: rgba(8,12,18,.78) !important; border: 1px solid rgba(255,255,255,.1) !important; box-shadow: inset 0 1px 3px rgba(0,0,0,.5) !important; }
+  html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-switch,
+html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-urg { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 4px !important; padding: 5px !important; border-radius: 999px !important; background: rgba(8,12,18,.78) !important; border: 1px solid rgba(255,255,255,.1) !important; box-shadow: inset 0 1px 3px rgba(0,0,0,.5) !important; }
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-switch { margin: 0 10px !important; }
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone :is(.iba-ph-switch, .iba-ph-urg) button { min-height: 46px !important; border-radius: 999px !important; background: transparent !important; border: 0 !important; box-shadow: none !important; color: #AEB8C4 !important; font-weight: 800 !important; text-shadow: none !important; transition: background .2s, color .2s !important; }
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone :is(.iba-ph-switch, .iba-ph-urg) button.is-on { color: #1A1206 !important; box-shadow: 0 4px 14px rgba(0,0,0,.35) !important; }
@@ -1811,7 +1874,8 @@ html body:not(#iba-no1):not(#iba-no2):not(#iba-no3) .iba-ai-remme.is-cancelled .
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone[data-side=inventory] { --btn: linear-gradient(180deg, #FF8AA6, #F05A7E); --btn-fg: #2A0610; --btn-glow: rgba(240,90,126,.45); }
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone button.iba-ph-btn.is-primary.iba-ph-btn { background: var(--btn) !important; color: var(--btn-fg) !important; border-color: rgba(255,255,255,.35) !important; box-shadow: 0 4px 14px var(--btn-glow), inset 0 1px 0 rgba(255,255,255,.35) !important; text-shadow: none !important; }
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-btn.is-primary i { color: inherit !important; }
-  html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone :is(.iba-ph-btn.is-ghost-danger, .iba-ph-btn[data-act=stk-reject]) { background: transparent !important; color: #FF5A5A !important; border: 1.5px solid #FF5A5A !important; box-shadow: none !important; text-shadow: none !important; }
+  html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-btn.is-ghost-danger,
+html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-btn[data-act=stk-reject] { background: transparent !important; color: #FF5A5A !important; border: 1.5px solid #FF5A5A !important; box-shadow: none !important; text-shadow: none !important; }
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-head .iba-ph-icon { background: transparent !important; border: 0 !important; box-shadow: none !important; color: #fff !important; }
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone header.iba-ph-head.iba-ph-head { background: transparent !important; border: 0 !important; border-bottom: 2px solid rgba(255,255,255,.55) !important; border-radius: 0 !important; box-shadow: 0 1px 0 rgba(0,0,0,.25) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; margin: 6px 14px 10px !important; padding: 6px 2px 10px !important; }
   html body.iba-phone:not(#iba-g1):not(#iba-g2) #iba-phone .iba-ph-head :is(.iba-ph-who strong, .iba-ph-icon) { text-shadow: 0 1px 4px rgba(0,0,0,.85) !important; }
@@ -2024,7 +2088,8 @@ html body:not(#iba-g1) #iba-rcv .rcv-bg { font-size: 14px !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) .iba-u-pono-w { display: flex !important; flex-direction: column !important; flex: none !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) .iba-u-pono { font-size: 30px !important; line-height: 1.1 !important; font-weight: 800 !important; letter-spacing: .5px !important; color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; white-space: nowrap !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) .iba-u-pills { flex: 1 1 auto !important; min-width: 0 !important; margin-left: auto !important; display: flex !important; flex-wrap: wrap !important; justify-content: flex-end !important; gap: 6px !important; }
-  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) .iba-u-pills :is(.iba-u-cnt, .iba-fin-btn) { display: inline-flex !important; align-items: center !important; gap: 8px !important; min-height: 36px !important; padding: 0 14px !important; border-radius: 999px !important; border: 0 !important; background: rgba(255,255,255,.1) !important; color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; font: inherit !important; font-size: 14px !important; font-weight: 700 !important; cursor: pointer !important; white-space: nowrap !important; box-shadow: none !important; width: auto !important; }
+  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) .iba-u-pills .iba-u-cnt,
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) .iba-u-pills .iba-fin-btn { display: inline-flex !important; align-items: center !important; gap: 8px !important; min-height: 36px !important; padding: 0 14px !important; border-radius: 999px !important; border: 0 !important; background: rgba(255,255,255,.1) !important; color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; font: inherit !important; font-size: 14px !important; font-weight: 700 !important; cursor: pointer !important; white-space: nowrap !important; box-shadow: none !important; width: auto !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) .iba-u-pills .iba-fin-btn { background: rgba(94,214,196,.14) !important; color: #5ED6C4 !important; -webkit-text-fill-color: #5ED6C4 !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) .iba-u-pills .iba-fin-btn[aria-expanded="true"] { background: rgba(94,214,196,.28) !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) .iba-u-cnt i { font-size: 11px !important; transition: transform .2s !important; }
@@ -2104,7 +2169,8 @@ html body:not(#iba-g1) #iba-rcv .rcv-bg { font-size: 14px !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) .iba-txundo-box p { margin: 0 !important; line-height: 1.45 !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) .iba-txundo-muted { color: #B9C7D6 !important; -webkit-text-fill-color: #B9C7D6 !important; font-size: 12.5px !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) .iba-txundo-tbl { width: 100% !important; border-collapse: collapse !important; font-size: 14px !important; background: none !important; }
-  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) .iba-txundo-tbl :is(th, td) { padding: 7px 6px !important; border: 0 !important; border-bottom: 1px solid rgba(255,255,255,.1) !important; text-align: left !important; background: none !important; color: inherit !important; -webkit-text-fill-color: currentColor !important; }
+  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) .iba-txundo-tbl th,
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) .iba-txundo-tbl td { padding: 7px 6px !important; border: 0 !important; border-bottom: 1px solid rgba(255,255,255,.1) !important; text-align: left !important; background: none !important; color: inherit !important; -webkit-text-fill-color: currentColor !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) .iba-txundo-tbl th { font-size: 11px !important; letter-spacing: .5px !important; text-transform: uppercase !important; color: #B9C7D6 !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) .iba-txundo-tbl td.is-neg b { color: #F7A531 !important; -webkit-text-fill-color: #F7A531 !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4) .iba-txundo-warn { padding: 9px 11px !important; border-radius: 10px !important; background: rgba(247,165,49,.1) !important; border: 1px solid rgba(247,165,49,.45) !important; color: #F7C77A !important; -webkit-text-fill-color: #F7C77A !important; font-size: 13px !important; }
@@ -2237,12 +2303,13 @@ html body:not(#iba-g1) #iba-rcv .rcv-bg { font-size: 14px !important; }
     background: rgba(8, 12, 22, .42) !important; border: 1px solid rgba(255,255,255,.10); color: #CFE3EA !important; -webkit-text-fill-color: #CFE3EA !important; font-size: 14px; }
   html body.iba-empty-on:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) .iba-empty-hint i { color: #5EEAD4 !important; -webkit-text-fill-color: #5EEAD4 !important; }
   html body.iba-empty-on:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #wd-activetask.iba-empty > :is(.wd-premium-searchbar, #active-task-filters, #active-task-date-tabs, #active-task-summary-strip, .form-buttons-container, #financeBatchControls, .table-wrapper),
-  html body.iba-empty-on:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #inv-active-job.iba-empty > :is(.inv-job-searchbar, #inv-active-job-filters, #inv-active-job-date-tabs, #inv-active-job-summary-strip, .table-wrapper),
-  html body.iba-empty-on:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-reporting.iba-empty :is(.iba-records-sheet, #im-reporting-grand-total-container),
-  html body.iba-empty-on:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-invoice-entry.iba-empty #im-modal-po-details,
-  html body.iba-empty-on:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #wd-reporting.iba-empty :is(#job-records-summary-strip, #reporting-printable-area),
-  html body.iba-empty-on:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #wd-material-stock.iba-empty .ms-premium-tablewrap,
-  html body.iba-empty-on:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-summary-note.iba-sn-empty .iba-summary-pdf-pane { display: none !important; }
+html body.iba-empty-on:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #inv-active-job.iba-empty > :is(.inv-job-searchbar, #inv-active-job-filters, #inv-active-job-date-tabs, #inv-active-job-summary-strip, .table-wrapper),
+html body.iba-empty-on:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-reporting.iba-empty :is(.iba-records-sheet, #im-reporting-grand-total-container),
+html body.iba-empty-on:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-invoice-entry.iba-empty #im-modal-po-details,
+html body.iba-empty-on:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #wd-reporting.iba-empty #job-records-summary-strip,
+html body.iba-empty-on:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #wd-reporting.iba-empty #reporting-printable-area,
+html body.iba-empty-on:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #wd-material-stock.iba-empty .ms-premium-tablewrap,
+html body.iba-empty-on:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-summary-note.iba-sn-empty .iba-summary-pdf-pane { display: none !important; }
   /* Summary Note left panel: Prev Summary + Print above Full refresh */
   html body.iba-empty-on:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-summary-note .iba-sn-tools { grid-column: 1 / -1 !important; display: flex; gap: 8px; margin: 0 0 8px; }
   html body.iba-empty-on:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-summary-note .iba-sn-tools > button { flex: 1 1 0; min-width: 0; justify-content: center; display: inline-flex !important; align-items: center; gap: 8px; padding: 9px 10px !important; font-size: .85rem !important; border-radius: 10px !important; }
@@ -2408,7 +2475,8 @@ html body.iba-sidebar-pinned #wd-reporting #job-records-table.inv-job-records-ta
   html body #iba-d2 .iba-d2-t tbody tr:hover td { background: rgba(255,255,255,.05) !important; }
   html body #iba-d2 .iba-d2-yours { font-size: 11px !important; font-weight: 700 !important; color: #f0d27a !important; margin-left: 4px !important; }
   html body #iba-d2 .iba-d2-tag { display: inline-block !important; font-size: 11.5px !important; padding: 2px 8px !important; border-radius: 4px !important; background: rgba(255,255,255,.07) !important; color: var(--d2-soft) !important; }
-  html body #iba-d2 :is(.iba-d2-note, .iba-d2-lock) { margin: 0 !important; font-size: 12.5px !important; color: var(--d2-mute) !important; }
+  html body #iba-d2 .iba-d2-note,
+html body #iba-d2 .iba-d2-lock { margin: 0 !important; font-size: 12.5px !important; color: var(--d2-mute) !important; }
   html body #iba-d2 .iba-d2-lock { display: inline-flex !important; gap: 6px !important; align-items: center !important; }
   html body #iba-d2 .iba-d2-acts { display: flex !important; gap: 10px !important; }
   html body #iba-d2 .iba-d2-paid { cursor: pointer !important; font-size: 12px !important; font-weight: 600 !important; padding: 4px 10px !important; border-radius: 6px !important; border: 1px solid rgba(63,174,122,.45) !important; background: rgba(63,174,122,.12) !important; color: #6fd3a3 !important; }
@@ -2472,7 +2540,12 @@ html body.iba-sidebar-pinned #wd-reporting #job-records-table.inv-job-records-ta
 @layer iba-ui {
   /* 18.0.0 patch 16 (martin): the Dashboard pieces were too see-through to read on bright videos ->
      frosted glass like the side panel + stronger text */
-  html body #iba-d2 :is(.iba-d2-head, .iba-d2-chart, .iba-d2-lg, .iba-d2-list, .iba-d2-old, .iba-d2-trend) {
+  html body #iba-d2 .iba-d2-head,
+html body #iba-d2 .iba-d2-chart,
+html body #iba-d2 .iba-d2-lg,
+html body #iba-d2 .iba-d2-list,
+html body #iba-d2 .iba-d2-old,
+html body #iba-d2 .iba-d2-trend {
     background: rgba(8,12,20,.62) !important; border: 1px solid rgba(255,255,255,.12) !important; border-radius: 14px !important;
     backdrop-filter: blur(14px) saturate(1.15) !important; -webkit-backdrop-filter: blur(14px) saturate(1.15) !important;
     box-shadow: 0 8px 26px rgba(0,0,0,.28) !important; }
@@ -2481,7 +2554,12 @@ html body.iba-sidebar-pinned #wd-reporting #job-records-table.inv-job-records-ta
   html body #iba-d2 .iba-d2-lg:hover { background: rgba(20,28,42,.75) !important; }
   html body #iba-d2 .iba-d2-lg.is-sel { background: rgba(60,48,18,.72) !important; border-color: rgba(201,164,76,.7) !important; }
   html body #iba-d2 .iba-d2-lg span b { font-size: 15px !important; color: #ffffff !important; }
-  html body #iba-d2 .iba-d2-lg span small, html body #iba-d2 .iba-d2-head p, html body #iba-d2 .iba-d2-hint, html body #iba-d2 :is(.iba-d2-note, .iba-d2-lock), html body #iba-d2 .iba-d2-oh span { color: #d3dae5 !important; }
+  html body #iba-d2 .iba-d2-lg span small,
+html body #iba-d2 .iba-d2-head p,
+html body #iba-d2 .iba-d2-hint,
+html body #iba-d2 .iba-d2-note,
+html body #iba-d2 .iba-d2-lock,
+html body #iba-d2 .iba-d2-oh span { color: #d3dae5 !important; }
   html body #iba-d2 .iba-d2-lg em { font-size: 16px !important; color: #ffffff !important; }
   html body #iba-d2 .iba-d2-t td { color: #f2f5f9 !important; }
   html body #iba-d2 .iba-d2-t th { background: rgba(14,21,33,.96) !important; color: #c9d2de !important; }
@@ -2496,12 +2574,15 @@ html body.iba-sidebar-pinned #wd-reporting #job-records-table.inv-job-records-ta
 @layer iba-ui {
   /* 18.0.0 patch 17 (martin): Dashboard lighter. Title has no box, only a line under it;
      pie chart sits on the background; Paid count = dark side-panel glass; cards + tables lighter glass */
-  html body #iba-d2 :is(.iba-d2-head, .iba-d2-chart) { background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  html body #iba-d2 .iba-d2-head,
+html body #iba-d2 .iba-d2-chart { background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
   html body #iba-d2 .iba-d2-head { padding: 0 2px 12px !important; border-bottom: 1px solid rgba(255,255,255,.38) !important; }
   html body #iba-d2 .iba-d2-chart { padding: 0 !important; }
   html body #iba-d2 .iba-d2-paidn { background: rgba(8,12,20,.6) !important; border: 1px solid rgba(255,255,255,.16) !important; color: #e6ecf3 !important;
     backdrop-filter: blur(14px) saturate(1.15) !important; -webkit-backdrop-filter: blur(14px) saturate(1.15) !important; box-shadow: 0 6px 18px rgba(0,0,0,.25) !important; padding: 7px 14px !important; }
-  html body #iba-d2 :is(.iba-d2-list, .iba-d2-old, .iba-d2-trend) { background: rgba(8,12,20,.40) !important; }
+  html body #iba-d2 .iba-d2-list,
+html body #iba-d2 .iba-d2-old,
+html body #iba-d2 .iba-d2-trend { background: rgba(8,12,20,.40) !important; }
   /* the 3 steps (Preliminary / Approval / Finance): no card, a line under each */
   html body #iba-d2 .iba-d2-lg { background: none !important; border: 0 !important; border-bottom: 1px solid rgba(255,255,255,.30) !important; border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
   html body #iba-d2 .iba-d2-lg:hover { background: rgba(255,255,255,.06) !important; }
@@ -2514,7 +2595,8 @@ html body.iba-sidebar-pinned #wd-reporting #job-records-table.inv-job-records-ta
 
 @layer iba-ui {
   /* 18.0.0 patch 17 (martin): Active Task top card (dates / filters) and the result table header were too dark -> lighter glass */
-  html body:not(#iba-at1):not(#iba-at2):not(#iba-at3):not(#iba-at4) #wd-activetask :is(#active-task-filters, #active-task-date-tabs) {
+  html body:not(#iba-at1):not(#iba-at2):not(#iba-at3):not(#iba-at4) #wd-activetask #active-task-filters,
+html body:not(#iba-at1):not(#iba-at2):not(#iba-at3):not(#iba-at4) #wd-activetask #active-task-date-tabs {
     background-color: rgba(8,12,20,.30) !important; background-image: none !important; border-color: rgba(255,255,255,.16) !important;
     backdrop-filter: blur(14px) saturate(1.15) !important; -webkit-backdrop-filter: blur(14px) saturate(1.15) !important; }
   html body:not(#iba-at1):not(#iba-at2):not(#iba-at3):not(#iba-at4) #wd-activetask table thead tr { background: transparent !important; background-image: none !important; }
@@ -2594,7 +2676,8 @@ html body.iba-sidebar-pinned #wd-reporting #job-records-table.inv-job-records-ta
     padding: 0 0 0 24px !important; border-left: 2px solid rgba(255,255,255,.45) !important; }
   html body #iba-d2 .iba-d2-right .iba-d2-trh b, html body #iba-d2 .iba-d2-right .iba-d2-trk { text-shadow: 0 1px 3px rgba(0,0,0,.75) !important; }
   html body #iba-d2 .iba-d2-right .iba-d2-trk { color: #ffffff !important; }
-  html body #iba-d2 .iba-d2-right .iba-d2-trsvg :is(.ax, .vl) { paint-order: stroke !important; stroke: rgba(5,8,14,.6) !important; stroke-width: 2.2px !important; }
+  html body #iba-d2 .iba-d2-right .iba-d2-trsvg .ax,
+html body #iba-d2 .iba-d2-right .iba-d2-trsvg .vl { paint-order: stroke !important; stroke: rgba(5,8,14,.6) !important; stroke-width: 2.2px !important; }
   html body #iba-d2 .iba-d2-right .iba-d2-trsvg .gl { stroke: rgba(255,255,255,.18) !important; }
   html body #iba-d2 .iba-d2-right .iba-d2-note { text-shadow: 0 1px 2px rgba(0,0,0,.7) !important; }
   /* side panel pinned (less room): the 3 steps stay on one line, a bit smaller */
@@ -2687,7 +2770,8 @@ html body.iba-sidebar-pinned #wd-reporting #job-records-table.inv-job-records-ta
   html body.iba-bt-v2.iba-bb3:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5) #im-batch-entry #iba-bt-panel.iba-bt3 > .iba-bt-row.iba-bt-r1 { flex-wrap: nowrap !important; gap: 8px !important; padding: 9px 12px !important; }
   html body.iba-bt-v2.iba-bb3:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5) #im-batch-entry #iba-bt-panel.iba-bt3 > .iba-bt-r2 { display: none !important; }
   html body.iba-bt-v2.iba-bb3:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5) #im-batch-entry #iba-bt-panel.iba-bt3 .iba-bt-grp { height: 36px !important; }
-  html body.iba-bt-v2.iba-bb3:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5) #im-batch-entry #iba-bt-panel.iba-bt3 .iba-bt-grp > :is(button, span) { padding: 0 12px !important; font-size: 13px !important; }
+  html body.iba-bt-v2.iba-bb3:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5) #im-batch-entry #iba-bt-panel.iba-bt3 .iba-bt-grp > button,
+html body.iba-bt-v2.iba-bb3:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5) #im-batch-entry #iba-bt-panel.iba-bt3 .iba-bt-grp > span { padding: 0 12px !important; font-size: 13px !important; }
   html body.iba-bt-v2.iba-bb3:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5) #im-batch-entry #iba-bt-panel.iba-bt3 .iba-bb-seg { display: inline-flex !important; flex: none !important; height: 36px !important; padding: 2px !important; gap: 2px !important; border: 1px solid rgba(255,255,255,.18) !important; border-radius: 10px !important; background: rgba(11,19,36,.6) !important; }
   html body.iba-bt-v2.iba-bb3:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5) #im-batch-entry #iba-bt-panel.iba-bt3 .iba-bb-seg > button { all: unset !important; box-sizing: border-box !important; cursor: pointer !important; display: inline-flex !important; align-items: center !important; padding: 0 11px !important; border-radius: 8px !important; font-size: 12.5px !important; font-weight: 700 !important; color: #9FB3C2 !important; -webkit-text-fill-color: #9FB3C2 !important; }
   html body.iba-bt-v2.iba-bb3:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5) #im-batch-entry #iba-bt-panel.iba-bt3 .iba-bb-seg > button.is-on { background: rgba(232,197,71,.18) !important; color: #E8C547 !important; -webkit-text-fill-color: #E8C547 !important; box-shadow: inset 0 0 0 1px rgba(232,197,71,.55) !important; }
@@ -2720,7 +2804,8 @@ html body.iba-sidebar-pinned #wd-reporting #job-records-table.inv-job-records-ta
   html body.iba-bt-v2.iba-bb3:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5) #im-batch-entry #iba-bt-panel.iba-bt3 #im-batch-global-controls > .iba-bt-grp.is-quick { order: 4 !important; }
   html body.iba-bt-v2.iba-bb3:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5) #im-batch-entry #iba-bt-panel.iba-bt3 #im-batch-global-controls > .iba-bb-ticks { order: 5 !important; }
   html body.iba-bt-v2.iba-bb3:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5) #im-batch-entry #iba-bt-panel.iba-bt3 #im-batch-global-controls > .form-group > label, html body.iba-bt-v2.iba-bb3:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5) #im-batch-entry #iba-bt-panel.iba-bt3 #im-batch-global-controls .iba-ret-note-row { display: none !important; }
-  html body.iba-bt-v2.iba-bb3:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5) #im-batch-entry #iba-bt-panel.iba-bt3 #im-batch-global-controls :is(#im-batch-global-status, #im-batch-global-note) { height: 36px !important; min-height: 36px !important; padding: 0 10px !important; margin: 0 !important; font-size: 13px !important; }
+  html body.iba-bt-v2.iba-bb3:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5) #im-batch-entry #iba-bt-panel.iba-bt3 #im-batch-global-controls #im-batch-global-status,
+html body.iba-bt-v2.iba-bb3:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5) #im-batch-entry #iba-bt-panel.iba-bt3 #im-batch-global-controls #im-batch-global-note { height: 36px !important; min-height: 36px !important; padding: 0 10px !important; margin: 0 !important; font-size: 13px !important; }
   html body.iba-bt-v2.iba-bb3:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5) #im-batch-entry #iba-bt-panel.iba-bt3 #im-batch-global-controls .choices { margin: 0 !important; width: 100% !important; }
   html body.iba-bt-v2.iba-bb3:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5) #im-batch-entry #iba-bt-panel.iba-bt3 #im-batch-global-controls .choices__inner { min-height: 36px !important; height: 36px !important; padding: 4px 8px !important; overflow: hidden !important; }
   html body.iba-bt-v2.iba-bb3:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5) #im-batch-entry #iba-bt-panel.iba-bt3 #im-batch-global-controls .iba-bt-grp.is-quick > button { flex-direction: row !important; padding: 0 12px !important; }
@@ -3105,7 +3190,8 @@ html body.iba-sidebar-pinned #wd-reporting #job-records-table.inv-job-records-ta
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #iba-ie2-page { margin: 10px 0 4px !important; padding: 14px 16px !important; border-radius: 14px !important; border: 1px solid rgba(255,255,255,.12) !important; background: rgba(255,255,255,.03) !important; }
   /* page: Existing Invoices table */
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) table.iba-ie2-tbl td.iba-ie2-no { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace !important; font-weight: 700 !important; }
-  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) table.iba-ie2-tbl :is(td, th) + :is(td, th) { border-left: 1px solid rgba(255,255,255,.07) !important; }
+  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) table.iba-ie2-tbl :is(td, th) + td,
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) table.iba-ie2-tbl :is(td, th) + th { border-left: 1px solid rgba(255,255,255,.07) !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) table.iba-ie2-tbl td.iba-ie2-n { font-variant-numeric: tabular-nums !important; font-weight: 700 !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) .iba-ie2-st, html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) .iba-rc-st { display: inline-flex !important; align-items: center !important; gap: 7px !important; background: none !important; padding: 0 !important; border: 0 !important; font-size: 13px !important; font-weight: 600 !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) .iba-ie2-st > i { width: 8px !important; height: 8px !important; border-radius: 50% !important; background: currentColor !important; flex: 0 0 auto !important; }
@@ -3154,7 +3240,9 @@ html body.iba-sidebar-pinned #wd-reporting #job-records-table.inv-job-records-ta
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-note > label::after { content: "Remark" !important; width: calc(50% - 5px) !important; text-align: left !important; }
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-note > input[name="note"] { grid-column: 1 !important; }
   html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-note > input[name="remark"] { grid-column: 2 !important; grid-row: 2 !important; display: block !important; height: 40px !important; width: 100% !important; box-sizing: border-box !important; margin: 0 !important; }
-  html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-batch-entry #im-batch-table-body .batch-invoice-card :is(.bc-note, .bc-f:has([name="invName"]), .bc-f:has([name="releaseDate"])) { align-self: start !important; }
+  html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-note:not(.iba-sp),
+html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-f:has([name="invName"]),
+html body.iba-bt-v2:not(.iba-mobile-ui):not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-batch-entry #im-batch-table-body .batch-invoice-card .bc-f:has([name="releaseDate"]) { align-self: start !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-invoice-entry-modal .iba-ie-nrow { display: grid !important; grid-template-columns: 118px minmax(0, 1fr) !important; align-items: center !important; column-gap: 10px !important; margin: 0 0 10px !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-invoice-entry-modal .iba-ie-nrow > label { grid-column: 1 !important; margin: 0 !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-invoice-entry-modal .iba-ie-nrow > :not(label) { grid-column: 2 !important; min-width: 0 !important; }
@@ -3272,14 +3360,22 @@ html body.iba-sidebar-pinned #wd-reporting #job-records-table.inv-job-records-ta
   /* p81: Invoice Records: the "Results kept from … Refresh" line is HIDDEN (martin: not needed; Search refreshes). Remove this rule to bring it back */
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) #iba-keep-note { display: none !important; }
   /* p81: Action buttons in Invoice Records + Invoice Entry table = dark buttons with a coloured icon and a word (like the Add / Edit buttons) */
-  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) :is(#im-reporting-content .im-record-actions, #im-invoices-table-body .action-btn-group) { display: inline-flex !important; flex-wrap: wrap !important; gap: 6px !important; align-items: center !important; justify-content: flex-end !important; }
-  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) :is(#im-reporting-content .im-record-actions, #im-invoices-table-body .action-btn-group) :is(.action-btn, .history-btn, .delete-btn) { display: inline-flex !important; align-items: center !important; gap: 6px !important; width: auto !important; min-width: 0 !important; height: 30px !important; padding: 0 11px !important; margin: 0 !important; border-radius: 9px !important; border: 1px solid rgba(255,255,255,.10) !important; background: #12171d !important; background-image: none !important; color: #fff !important; -webkit-text-fill-color: #fff !important; font-size: 12.5px !important; font-weight: 700 !important; letter-spacing: .01em !important; line-height: 1 !important; text-decoration: none !important; box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 4px 10px rgba(0,0,0,.25) !important; white-space: nowrap !important; cursor: pointer !important; transition: background .15s, border-color .15s !important; }
-  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) :is(#im-reporting-content .im-record-actions, #im-invoices-table-body .action-btn-group) :is(.action-btn, .history-btn, .delete-btn):hover { background: #1b232b !important; border-color: rgba(227,201,138,.45) !important; }
+  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) #im-reporting-content .im-record-actions,
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) #im-invoices-table-body .action-btn-group { display: inline-flex !important; flex-wrap: wrap !important; gap: 6px !important; align-items: center !important; justify-content: flex-end !important; }
+  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) :is(#im-reporting-content .im-record-actions, #im-invoices-table-body .action-btn-group) .action-btn,
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) :is(#im-reporting-content .im-record-actions, #im-invoices-table-body .action-btn-group) .history-btn,
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) :is(#im-reporting-content .im-record-actions, #im-invoices-table-body .action-btn-group) .delete-btn { display: inline-flex !important; align-items: center !important; gap: 6px !important; width: auto !important; min-width: 0 !important; height: 30px !important; padding: 0 11px !important; margin: 0 !important; border-radius: 9px !important; border: 1px solid rgba(255,255,255,.10) !important; background: #12171d !important; background-image: none !important; color: #fff !important; -webkit-text-fill-color: #fff !important; font-size: 12.5px !important; font-weight: 700 !important; letter-spacing: .01em !important; line-height: 1 !important; text-decoration: none !important; box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 4px 10px rgba(0,0,0,.25) !important; white-space: nowrap !important; cursor: pointer !important; transition: background .15s, border-color .15s !important; }
+  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) :is(#im-reporting-content .im-record-actions, #im-invoices-table-body .action-btn-group) .action-btn:hover,
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) :is(#im-reporting-content .im-record-actions, #im-invoices-table-body .action-btn-group) .history-btn:hover,
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) :is(#im-reporting-content .im-record-actions, #im-invoices-table-body .action-btn-group) .delete-btn:hover { background: #1b232b !important; border-color: rgba(227,201,138,.45) !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) :is(#im-reporting-content .im-record-actions, #im-invoices-table-body .action-btn-group) :is(.action-btn, .history-btn, .delete-btn) i { font-size: 12.5px !important; margin: 0 !important; }
-  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) :is(#im-reporting-content .im-record-actions, #im-invoices-table-body .action-btn-group) :is(.action-btn, .history-btn, .delete-btn)::before { font-family: "Font Awesome 6 Free" !important; font-weight: 900 !important; font-size: 12.5px !important; }
+  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) :is(#im-reporting-content .im-record-actions, #im-invoices-table-body .action-btn-group) .action-btn::before,
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) :is(#im-reporting-content .im-record-actions, #im-invoices-table-body .action-btn-group) .history-btn::before,
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) :is(#im-reporting-content .im-record-actions, #im-invoices-table-body .action-btn-group) .delete-btn::before { font-family: "Font Awesome 6 Free" !important; font-weight: 900 !important; font-size: 12.5px !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) :is(#im-reporting-content .im-record-actions, #im-invoices-table-body .action-btn-group) .invoice-pdf-btn::before { content: "\f15c" !important; color: #2fd3c2 !important; -webkit-text-fill-color: #2fd3c2 !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) :is(#im-reporting-content .im-record-actions, #im-invoices-table-body .action-btn-group) .srv-pdf-btn::before { content: "\f46c" !important; color: #4ade80 !important; -webkit-text-fill-color: #4ade80 !important; }
-  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) :is(#im-reporting-content .im-record-actions, #im-invoices-table-body .action-btn-group) :is(.report-pdf-btn, a.action-btn[title="View Report PDF"])::before { content: "\f1c1" !important; color: #b794f6 !important; -webkit-text-fill-color: #b794f6 !important; }
+  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) :is(#im-reporting-content .im-record-actions, #im-invoices-table-body .action-btn-group) .report-pdf-btn:not(.iba-sp):not(iba-sp)::before,
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) :is(#im-reporting-content .im-record-actions, #im-invoices-table-body .action-btn-group) a.action-btn[title="View Report PDF"]::before { content: "\f1c1" !important; color: #b794f6 !important; -webkit-text-fill-color: #b794f6 !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) :is(#im-reporting-content .im-record-actions, #im-invoices-table-body .action-btn-group) .im-enter-inv-btn i { color: #E3C98A !important; -webkit-text-fill-color: #E3C98A !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) :is(#im-reporting-content .im-record-actions, #im-invoices-table-body .action-btn-group) .im-enter-inv-btn::after { content: "Edit" !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10):not(#iba-no11) :is(#im-reporting-content .im-record-actions, #im-invoices-table-body .action-btn-group) .history-btn i { color: #7cc4ff !important; -webkit-text-fill-color: #7cc4ff !important; }
@@ -3309,14 +3405,20 @@ html body.iba-sidebar-pinned #wd-reporting #job-records-table.inv-job-records-ta
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8).iba-fab-T #iba-ai-tip.iba-ai-tip::after { top: -9px !important; bottom: auto !important; border-top: 0 !important; border-bottom: 8px solid #FACC15 !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8).iba-fab-L #iba-ai-panel.iba-ai-panel:not(.is-wide):not(.is-moved) { left: var(--iba-fab-pl, 16px) !important; right: auto !important; }
   /* p76: a dragged IRIS robot (and its speech bubbles) sits IN FRONT of the side menu (layer 99990), but drops back under any open pop-up (9999) */
-  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8).iba-fab-is-moved :is(#iba-ai-fab.iba-fab-moved, #iba-ai-tip, #iba-ai-bubble) { z-index: 99996 !important; }
-  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8).iba-fab-is-moved.iba-fab-under-modal :is(#iba-ai-fab.iba-fab-moved, #iba-ai-tip, #iba-ai-bubble) { z-index: 9990 !important; }
+  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8).iba-fab-is-moved #iba-ai-fab.iba-fab-moved,
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8).iba-fab-is-moved #iba-ai-tip:not(.iba-sp),
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8).iba-fab-is-moved #iba-ai-bubble:not(.iba-sp) { z-index: 99996 !important; }
+  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8).iba-fab-is-moved.iba-fab-under-modal #iba-ai-fab.iba-fab-moved,
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8).iba-fab-is-moved.iba-fab-under-modal #iba-ai-tip:not(.iba-sp),
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8).iba-fab-is-moved.iba-fab-under-modal #iba-ai-bubble:not(.iba-sp) { z-index: 9990 !important; }
   /* p76: open PO details + column header nearly SOLID (martin: scrolled rows showing through the frosted head were confusing). Still a slight glass tint */
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8):not(#iba-no9):not(#iba-no10) #im-reporting#im-reporting #im-reporting-content .invoice-card.iba-rc.expanded :is(.iba-rc-head, .im-nested-invoice-table thead) { background-color: rgba(12, 22, 35, .95) !important; background: rgba(12, 22, 35, .95) !important; }
   /* p75: clean round corners on every Records card (martin saw broken-looking corners): everything inside is clipped to the
      same 14px round shape (clip-path, keeps the fixed PO details working) and the edge line is a bit clearer */
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-reporting#im-reporting #im-reporting-content .invoice-card.iba-rc { border: 1px solid rgba(255, 255, 255, .2) !important; border-radius: 14px !important; clip-path: inset(0 round 14px) !important; isolation: isolate !important; }
-  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-reporting#im-reporting #im-reporting-content .invoice-card.iba-rc :is(.iba-rc-head, .detail-grid-row, .im-nested-invoice-table) { border-left: 0 !important; border-right: 0 !important; outline: 0 !important; }
+  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-reporting#im-reporting #im-reporting-content .invoice-card.iba-rc .iba-rc-head,
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-reporting#im-reporting #im-reporting-content .invoice-card.iba-rc .detail-grid-row,
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-reporting#im-reporting #im-reporting-content .invoice-card.iba-rc .im-nested-invoice-table { border-left: 0 !important; border-right: 0 !important; outline: 0 !important; }
   /* p73: fixed PO details + column header = FROSTED glass (martin: not solid). Light mode (no blur) keeps them dark so rows stay readable */
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-reporting#im-reporting #im-reporting-content .invoice-card.iba-rc.expanded .im-nested-invoice-table thead th { box-shadow: none !important; background: transparent !important; position: static !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-reporting#im-reporting #im-reporting-content .invoice-card.iba-rc.expanded .im-nested-invoice-table thead { position: sticky !important; top: var(--rch, 0px) !important; z-index: 3 !important; background: rgba(11, 21, 34, .5) !important; -webkit-backdrop-filter: blur(14px) saturate(1.2) !important; backdrop-filter: blur(14px) saturate(1.2) !important; }
@@ -3369,7 +3471,8 @@ html body.iba-sidebar-pinned #wd-reporting #job-records-table.inv-job-records-ta
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-reporting-content .iba-rc-head .iba-ie2-figs { border-top: 1px solid rgba(255,255,255,.12) !important; padding-top: 12px !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-reporting-content .iba-rc-head .iba-ie2-bar { margin-top: 0 !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-reporting-content .invoice-card.iba-rc .detail-grid-row { padding: 0 16px 12px !important; }
-  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-reporting-content .invoice-card.iba-rc .im-nested-invoice-table :is(td, th) + :is(td, th) { border-left: 1px solid rgba(255,255,255,.07) !important; }
+  html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-reporting-content .invoice-card.iba-rc .im-nested-invoice-table :is(td, th) + td,
+html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-reporting-content .invoice-card.iba-rc .im-nested-invoice-table :is(td, th) + th { border-left: 1px solid rgba(255,255,255,.07) !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-reporting-content .invoice-card.iba-rc .im-nested-invoice-table td.iba-rc-no { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace !important; color: #fff !important; -webkit-text-fill-color: #fff !important; }
   html body:not(#iba-no1):not(#iba-no2):not(#iba-no3):not(#iba-no4):not(#iba-no5):not(#iba-no6):not(#iba-no7):not(#iba-no8) #im-reporting-content .invoice-card.iba-rc .im-entries-title-strip { display: none !important; }
   /* Summary Note: Per PO box (screen; the print copy is inside #sn-c) */

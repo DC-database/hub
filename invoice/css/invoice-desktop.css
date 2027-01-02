@@ -1,3 +1,6 @@
+/* 18.0.0 patch 795 (speed): selectors that ended in :is(a, b, c) are written out one by one, so the browser files each
+   under its id / class / tag instead of testing it on every element. :not(#iba-sp) / :not(.iba-sp) / :not(iba-sp) are
+   no-ops that keep each one's weight (specificity) exactly as the :is() had it. Same look. */
 /*
   IBA 8.8.5 CSS MODULE SPLIT
   This file is a module-specific override layer.
@@ -80,15 +83,19 @@
         -webkit-text-fill-color: currentColor !important;
     }
 
-    #invoice-management-view#invoice-management-view #im-batch-entry :is(input, select, textarea):focus,
-    #invoice-management-view#invoice-management-view #im-batch-entry .choices.is-focused .choices__inner,
-    #invoice-management-view#invoice-management-view #im-batch-entry .search-bar-local:focus-within {
+    #invoice-management-view#invoice-management-view #im-batch-entry input:focus,
+#invoice-management-view#invoice-management-view #im-batch-entry select:focus,
+#invoice-management-view#invoice-management-view #im-batch-entry textarea:focus,
+#invoice-management-view#invoice-management-view #im-batch-entry .choices.is-focused .choices__inner,
+#invoice-management-view#invoice-management-view #im-batch-entry .search-bar-local:focus-within {
         border-color: var(--batch-peach) !important;
         box-shadow: 0 0 0 4px rgba(254,176,136,.18), 0 8px 18px rgba(20,41,63,.08) !important;
         outline: none !important;
     }
 
-    #invoice-management-view#invoice-management-view #im-batch-entry :is(#im-batch-add-po-button, #im-batch-save-button, #im-batch-search-by-status-button) {
+    #invoice-management-view#invoice-management-view #im-batch-entry #im-batch-add-po-button,
+#invoice-management-view#invoice-management-view #im-batch-entry #im-batch-save-button,
+#invoice-management-view#invoice-management-view #im-batch-entry #im-batch-search-by-status-button {
         background: linear-gradient(135deg, var(--batch-teal), var(--batch-navy)) !important;
         border-color: rgba(254,176,136,.42) !important;
         color: #ffffff !important;
@@ -96,7 +103,9 @@
         box-shadow: 0 9px 18px rgba(20,41,63,.13) !important;
     }
 
-    #invoice-management-view#invoice-management-view #im-batch-entry :is(#im-batch-search-existing-button, #im-batch-search-by-note-button, #im-refresh-batch-button) {
+    #invoice-management-view#invoice-management-view #im-batch-entry #im-batch-search-existing-button,
+#invoice-management-view#invoice-management-view #im-batch-entry #im-batch-search-by-note-button,
+#invoice-management-view#invoice-management-view #im-batch-entry #im-refresh-batch-button {
         background: #ffffff !important;
         border: 1px solid var(--batch-border) !important;
         color: var(--batch-teal) !important;
@@ -127,7 +136,8 @@
         border-bottom-color: var(--batch-peach) !important;
     }
 
-    #invoice-management-view#invoice-management-view #im-batch-table-body .batch-card-header :is(label, label[style]) {
+    #invoice-management-view#invoice-management-view #im-batch-table-body .batch-card-header label:not(.iba-sp),
+#invoice-management-view#invoice-management-view #im-batch-table-body .batch-card-header label[style] {
         color: #ffffff !important;
         -webkit-text-fill-color: currentColor !important;
     }
@@ -165,8 +175,10 @@
         -webkit-text-fill-color: currentColor !important;
     }
 
-    #invoice-management-view#invoice-management-view #im-batch-entry table thead :is(tr, th),
-    #im-batch-search-modal#im-batch-search-modal table.batch-existing-invoices-table thead :is(tr, th) {
+    #invoice-management-view#invoice-management-view #im-batch-entry table thead tr,
+#invoice-management-view#invoice-management-view #im-batch-entry table thead th,
+#im-batch-search-modal#im-batch-search-modal table.batch-existing-invoices-table thead tr,
+#im-batch-search-modal#im-batch-search-modal table.batch-existing-invoices-table thead th {
         background: var(--iba-im-navy, #14293f) !important;
         background-color: var(--iba-im-navy, #14293f) !important;
         background-image: none !important;
@@ -180,7 +192,8 @@
         border-bottom-color: var(--iba-im-peach, #feb088) !important;
     }
 
-    #im-batch-search-modal#im-batch-search-modal :is(#im-batch-modal-search-btn, #im-batch-modal-add-selected-btn) {
+    #im-batch-search-modal#im-batch-search-modal #im-batch-modal-search-btn,
+#im-batch-search-modal#im-batch-search-modal #im-batch-modal-add-selected-btn {
         background: linear-gradient(135deg, var(--iba-im-teal, #0d7e85), var(--iba-im-navy, #14293f)) !important;
         border-color: rgba(254,176,136,.46) !important;
         color: #ffffff !important;
@@ -946,7 +959,8 @@
         box-shadow: 0 13px 26px rgba(20,41,63,.18) !important;
     }
 
-    #invoice-management-view#invoice-management-view #im-entry-sidebar :is(.im-compact-po, .im-compact-vendor) {
+    #invoice-management-view#invoice-management-view #im-entry-sidebar .im-compact-po,
+#invoice-management-view#invoice-management-view #im-entry-sidebar .im-compact-vendor {
         color: var(--iba-im-navy, #14293f) !important;
         -webkit-text-fill-color: currentColor !important;
     }

@@ -1,3 +1,6 @@
+/* 18.0.0 patch 795 (speed): selectors that ended in :is(a, b, c) are written out one by one, so the browser files each
+   under its id / class / tag instead of testing it on every element. :not(#iba-sp) / :not(.iba-sp) / :not(iba-sp) are
+   no-ops that keep each one's weight (specificity) exactly as the :is() had it. Same look. */
 /* 12.9.8 patch 2. Active Task guide, Request Review glass, Material Stock glass, Active Job folder. */
 
 html body.iba-shell-on #workdesk-view #wd-activetask #active-task-search::placeholder {
@@ -119,7 +122,12 @@ html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view
   color: #fff !important;
   -webkit-text-fill-color: #fff !important;
 }
-html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-inv-request-review .inventory-request-review-card :is(h3, span, small, b, strong, p),
+html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-inv-request-review .inventory-request-review-card h3,
+html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-inv-request-review .inventory-request-review-card span,
+html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-inv-request-review .inventory-request-review-card small,
+html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-inv-request-review .inventory-request-review-card b,
+html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-inv-request-review .inventory-request-review-card strong,
+html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-inv-request-review .inventory-request-review-card p,
 html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-inv-request-review .inventory-request-review-status {
   color: #fff !important;
   -webkit-text-fill-color: #fff !important;
@@ -1195,7 +1203,12 @@ html body #ms-requestlist-modal#ms-requestlist-modal#ms-requestlist-modal .table
   overflow: auto !important;
 }
 html body #ms-requestlist-modal#ms-requestlist-modal#ms-requestlist-modal .modal-content,
-html body #ms-requestlist-modal#ms-requestlist-modal#ms-requestlist-modal .modal-content :is(div, span, strong, small, p, label) {
+html body #ms-requestlist-modal#ms-requestlist-modal#ms-requestlist-modal .modal-content div,
+html body #ms-requestlist-modal#ms-requestlist-modal#ms-requestlist-modal .modal-content span,
+html body #ms-requestlist-modal#ms-requestlist-modal#ms-requestlist-modal .modal-content strong,
+html body #ms-requestlist-modal#ms-requestlist-modal#ms-requestlist-modal .modal-content small,
+html body #ms-requestlist-modal#ms-requestlist-modal#ms-requestlist-modal .modal-content p,
+html body #ms-requestlist-modal#ms-requestlist-modal#ms-requestlist-modal .modal-content label {
   color: #fff !important;
   -webkit-text-fill-color: #fff !important;
   text-shadow: 0 1px 2px rgba(0,0,0,0.55) !important;
@@ -1300,7 +1313,10 @@ html body #ms-new-material-modal#ms-new-material-modal#ms-new-material-modal #ms
   margin-top: 0 !important;
 }
 html body #ms-requestlist-modal#ms-requestlist-modal#ms-requestlist-modal td,
-html body #ms-requestlist-modal#ms-requestlist-modal#ms-requestlist-modal td :is(div, span, strong, small) {
+html body #ms-requestlist-modal#ms-requestlist-modal#ms-requestlist-modal td div,
+html body #ms-requestlist-modal#ms-requestlist-modal#ms-requestlist-modal td span,
+html body #ms-requestlist-modal#ms-requestlist-modal#ms-requestlist-modal td strong,
+html body #ms-requestlist-modal#ms-requestlist-modal#ms-requestlist-modal td small {
   background: transparent !important;
   color: #fff !important;
   -webkit-text-fill-color: #fff !important;
@@ -1426,7 +1442,11 @@ html body #transfer-approval-modal#transfer-approval-modal#transfer-approval-mod
 }
 html body #transfer-approval-modal#transfer-approval-modal#transfer-approval-modal .modal-header h2,
 html body #transfer-approval-modal#transfer-approval-modal#transfer-approval-modal .modal-content,
-html body #transfer-approval-modal#transfer-approval-modal#transfer-approval-modal .modal-content :is(label, p, strong, span, div) {
+html body #transfer-approval-modal#transfer-approval-modal#transfer-approval-modal .modal-content label,
+html body #transfer-approval-modal#transfer-approval-modal#transfer-approval-modal .modal-content p,
+html body #transfer-approval-modal#transfer-approval-modal#transfer-approval-modal .modal-content strong,
+html body #transfer-approval-modal#transfer-approval-modal#transfer-approval-modal .modal-content span,
+html body #transfer-approval-modal#transfer-approval-modal#transfer-approval-modal .modal-content div {
   color: #fff !important;
   -webkit-text-fill-color: #fff !important;
   text-shadow: 0 1px 2px rgba(0,0,0,0.55) !important;
@@ -1597,7 +1617,14 @@ html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view
   color: #fff !important;
   -webkit-text-fill-color: #fff !important;
 }
-html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-material-stock .ms-glass-panel :is(h4, p, span, small, strong, em, div, td),
+html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-material-stock .ms-glass-panel h4,
+html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-material-stock .ms-glass-panel p,
+html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-material-stock .ms-glass-panel span,
+html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-material-stock .ms-glass-panel small,
+html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-material-stock .ms-glass-panel strong,
+html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-material-stock .ms-glass-panel em,
+html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-material-stock .ms-glass-panel div,
+html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-material-stock .ms-glass-panel td,
 html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-material-stock .ms-glass-panel .stock-detail-table tbody td {
   color: #122033 !important;
   -webkit-text-fill-color: #122033 !important;
@@ -2267,7 +2294,11 @@ html body.iba-shell-on.inventory-mode #wd-reporting .iba-open-frost {
   z-index: 0 !important;
   display: none;
 }
-html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-reporting#wd-reporting #job-records-table tr.inv-job-group-row.is-open td :is(span, strong, small, em, div) {
+html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-reporting#wd-reporting #job-records-table tr.inv-job-group-row.is-open td span,
+html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-reporting#wd-reporting #job-records-table tr.inv-job-group-row.is-open td strong,
+html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-reporting#wd-reporting #job-records-table tr.inv-job-group-row.is-open td small,
+html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-reporting#wd-reporting #job-records-table tr.inv-job-group-row.is-open td em,
+html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-reporting#wd-reporting #job-records-table tr.inv-job-group-row.is-open td div {
   color: #122033 !important;
   -webkit-text-fill-color: #122033 !important;
   text-shadow: none !important;

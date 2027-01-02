@@ -1,3 +1,6 @@
+/* 18.0.0 patch 795 (speed): selectors that ended in :is(a, b, c) are written out one by one, so the browser files each
+   under its id / class / tag instead of testing it on every element. :not(#iba-sp) / :not(.iba-sp) / :not(iba-sp) are
+   no-ops that keep each one's weight (specificity) exactly as the :is() had it. Same look. */
 /* ========================================================================== 
    IBA 11.9.1 — Inventory mobile Logout normal-state visibility correction
    Scope:
@@ -60,9 +63,8 @@ body.inventory-mode
     pointer-events: auto !important;
 }
 
-body.inventory-mode
-#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view
-#workdesk-nav.workdesk-navigation #mobile-nav-logout :is(i, span),
+body.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #workdesk-nav.workdesk-navigation #mobile-nav-logout i,
+body.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #workdesk-nav.workdesk-navigation #mobile-nav-logout span,
 body.inventory-mode
 #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view
 #workdesk-nav.workdesk-navigation #mobile-nav-logout i::before {
@@ -92,9 +94,8 @@ body.inventory-mode
     outline: none !important;
 }
 
-body.inventory-mode
-#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view
-#workdesk-nav.workdesk-navigation #mobile-nav-logout:is(:hover, :focus, :focus-visible, :active) :is(i, span),
+body.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #workdesk-nav.workdesk-navigation #mobile-nav-logout:is(:hover, :focus, :focus-visible, :active) i,
+body.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #workdesk-nav.workdesk-navigation #mobile-nav-logout:is(:hover, :focus, :focus-visible, :active) span,
 body.inventory-mode
 #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view
 #workdesk-nav.workdesk-navigation #mobile-nav-logout:is(:hover, :focus, :focus-visible, :active) i::before {

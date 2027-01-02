@@ -1,3 +1,9 @@
+18.0.0 patch 795 - 02-Jan-2027
+1. Speed, part 2 (martin: "do what is best for my system"). About half of the browser's style work came from one kind of style rule (ending in :is(...)), which the browser had to test on every element after every change. 373 of those rules are now written out one by one. Same look: every element was compared before and after in 12 page states, no differences apart from the moving clock. Style matching is about 25-30% less work.
+2. Opening the system no longer reloads itself once by mistake (the install file was counted as a missing update).
+IRIS note: Speed (Light mode)
+Files: index.html, js/iba-silent-update.js, js/iba-iris-brain.js, css/mobile.css, css/invoice-desktop.css, css/patch-11.8.8.css, css/patch-11.8.9.css, css/patch-11.9.0.css, css/patch-11.9.1.css, css/patch-11.9.3.css, css/patch-11.9.4.css, css/invoice-mobile.css, css/iba-shell.css, css/inv-pages.css, css/wd-row-fade.css, css/iba-1298.css, css/iba-invoice-entry.css, css/iba-ui.css, css/iba-ui-popups.css, css/iba-assistant.css, css/iba-ui-tables.css, css/iba-phone.css, css/iba-p45.css, css/iba-17.css, css/iba-1702-glass.css, css/iba-1702-p10.css, css/iba-1703-p14.css, css/iba-1703-desk.css, css/iba-1705-fit.css, css/iba-1717-slide.css, css/iba-1705-ie.css, css/iba-modal-glass.css, css/iba-1705-black.css, css/iba-1705-nostripe.css
+
 18.0.0 patch 794 - 02-Jan-2027
 1. Invoice System assistant (IRIS chat in the main app, martin): "coo approved", "print coo", "coo print", "coo" open the COO approved · print page 1 window instead of skill picks (nothing prints until you press Print). "po pull" / "pull out" open the PO pull-out list.
 IRIS note: Office commands

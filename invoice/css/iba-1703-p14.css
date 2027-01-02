@@ -1,3 +1,6 @@
+/* 18.0.0 patch 795 (speed): selectors that ended in :is(a, b, c) are written out one by one, so the browser files each
+   under its id / class / tag instead of testing it on every element. :not(#iba-sp) / :not(.iba-sp) / :not(iba-sp) are
+   no-ops that keep each one's weight (specificity) exactly as the :is() had it. Same look. */
 /* ==========================================================================
    iba-1703-p14.css — 17.0.3 patch 14
    Assistant Now Brief, big window:
@@ -13,7 +16,10 @@
 @layer iba-ui {
   /* ---- approvals table ------------------------------------------------ */
   #iba-ai-panel .iba-ai-ttab.is-co.is-co2 li > span { min-width: 0 !important; }
-  #iba-ai-panel .iba-ai-ttab.is-co.is-co2 li :is(.c-with, .c-vend, .c-no, .c-rem) { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+  #iba-ai-panel .iba-ai-ttab.is-co.is-co2 li .c-with,
+#iba-ai-panel .iba-ai-ttab.is-co.is-co2 li .c-vend,
+#iba-ai-panel .iba-ai-ttab.is-co.is-co2 li .c-no,
+#iba-ai-panel .iba-ai-ttab.is-co.is-co2 li .c-rem { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
   #iba-ai-panel .iba-ai-ttab.is-co.is-co2 li .c-vend { font-weight: 700 !important; color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; }
   #iba-ai-panel .iba-ai-ttab.is-co.is-co2 li .c-with { font-size: 12.5px !important; color: #EBD8A8 !important; -webkit-text-fill-color: #EBD8A8 !important; }
   #iba-ai-panel .iba-ai-ttab.is-co.is-co2 li .c-no { font-size: 12.5px !important; }
@@ -56,8 +62,10 @@
       display: grid !important; gap: 8px !important; flex-wrap: nowrap !important;
       grid-template-columns: 74px 88px minmax(80px, 1fr) 84px 118px 92px 44px !important;
     }
-    #iba-ai-panel .iba-ai-ttab.is-co.is-co2 li :is(.c-urg, .c-rem, .c-act),
-    #iba-ai-panel .iba-ai-ttab.is-co.is-co2 li:not(.iba-ai-ttab-head) .c-urg:has(.iba-ai-dash) { display: none !important; }
+    #iba-ai-panel .iba-ai-ttab.is-co.is-co2 li .c-urg,
+#iba-ai-panel .iba-ai-ttab.is-co.is-co2 li .c-rem,
+#iba-ai-panel .iba-ai-ttab.is-co.is-co2 li .c-act,
+#iba-ai-panel .iba-ai-ttab.is-co.is-co2 li:not(.iba-ai-ttab-head) .c-urg:has(.iba-ai-dash) { display: none !important; }
   }
   /* + Urgent column */
   @container (min-width: 760px) {
@@ -70,7 +78,8 @@
   @container (min-width: 980px) {
     #iba-ai-panel .iba-ai-ttab.is-co.is-co2 li,
     #iba-ai-panel .iba-ai-ttab.is-co.is-co2 li:not(.iba-ai-ttab-head) { gap: 10px !important; grid-template-columns: 74px 92px minmax(130px, 1.4fr) 84px 92px 124px 100px minmax(100px, 1fr) 46px 96px !important; }
-    #iba-ai-panel .iba-ai-ttab.is-co.is-co2 li :is(.c-rem, .c-act) { display: block !important; }
+    #iba-ai-panel .iba-ai-ttab.is-co.is-co2 li .c-rem,
+#iba-ai-panel .iba-ai-ttab.is-co.is-co2 li .c-act { display: block !important; }
     #iba-ai-panel .iba-ai-ttab.is-co.is-co2 li:not(.iba-ai-ttab-head) .c-act { display: inline-flex !important; }
   }
   #iba-ai-panel .iba-ai-ttab.is-co.is-co2 li[hidden] { display: none !important; }
@@ -177,18 +186,29 @@
 /* ---- tasks by status + inventory: one fact per column too -------------- */
 @layer iba-ui {
   #iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li > span { min-width: 0 !important; }
-  #iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li :is(.c-vend, .c-no, .c-rem, .c-item, .c-next, .c-from, .c-to) { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
-  #iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li:not(.iba-ai-ttab-head) :is(.c-vend, .c-item) { font-weight: 700 !important; color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; }
-  #iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li :is(.c-no, .c-from, .c-to) { font-size: 12.5px !important; }
+  #iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li .c-vend,
+#iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li .c-no,
+#iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li .c-rem,
+#iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li .c-item,
+#iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li .c-next,
+#iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li .c-from,
+#iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li .c-to { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+  #iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li:not(.iba-ai-ttab-head) .c-vend,
+#iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li:not(.iba-ai-ttab-head) .c-item { font-weight: 700 !important; color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; }
+  #iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li .c-no,
+#iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li .c-from,
+#iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li .c-to { font-size: 12.5px !important; }
   #iba-ai-panel .iba-ai-ttab.is-tk2 li .c-val { font-variant-numeric: tabular-nums !important; font-weight: 700 !important; text-align: right !important; }
-  #iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li:not(.iba-ai-ttab-head) :is(.c-rem, .c-next) { font-size: 12px !important; font-style: italic !important; color: #7FE3D6 !important; -webkit-text-fill-color: #7FE3D6 !important; }
+  #iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li:not(.iba-ai-ttab-head) .c-rem,
+#iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li:not(.iba-ai-ttab-head) .c-next { font-size: 12px !important; font-style: italic !important; color: #7FE3D6 !important; -webkit-text-fill-color: #7FE3D6 !important; }
   #iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) .iba-ai-dash { opacity: .45 !important; }
   #iba-ai-panel .iba-ai-ttab.is-jb2 li .c-to i { font-size: 10px !important; opacity: .7 !important; }
 
   /* narrow side panel: wrapped block per row */
   @container (max-width: 639px) {
     #iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li:not(.iba-ai-ttab-head) { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 4px 10px !important; }
-    #iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li :is(.c-vend, .c-item) { flex: 1 1 45% !important; }
+    #iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li .c-vend,
+#iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li .c-item { flex: 1 1 45% !important; }
     #iba-ai-panel .iba-ai-ttab.is-tk2 li .c-po { order: 1 !important; }
     #iba-ai-panel .iba-ai-ttab.is-tk2 li .c-vend { order: 2 !important; }
     #iba-ai-panel .iba-ai-ttab.is-tk2 li .c-urg { order: 3 !important; }
@@ -205,7 +225,9 @@
   @container (min-width: 640px) {
     #iba-ai-panel .iba-ai-ttab.is-tk2 li { display: grid !important; gap: 8px !important; grid-template-columns: 70px 52px minmax(90px, 1fr) 110px 96px 44px minmax(150px, 300px) !important; }
     #iba-ai-panel .iba-ai-ttab.is-jb2 li { display: grid !important; gap: 8px !important; grid-template-columns: 92px 64px 72px minmax(100px, 1fr) 140px 50px 92px !important; }
-    #iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li :is(.c-urg, .c-rem, .c-next) { display: none !important; }
+    #iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li .c-urg,
+#iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li .c-rem,
+#iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li .c-next { display: none !important; }
   }
   @container (min-width: 760px) {
     #iba-ai-panel .iba-ai-ttab.is-tk2 li { grid-template-columns: 70px 52px minmax(110px, 1fr) 84px 110px 96px 44px minmax(150px, 300px) !important; }
@@ -214,7 +236,8 @@
   @container (min-width: 980px) {
     #iba-ai-panel .iba-ai-ttab.is-tk2 li { gap: 10px !important; grid-template-columns: 74px 56px minmax(130px, 1.3fr) 84px 120px 104px minmax(100px, 1fr) 46px minmax(170px, 300px) !important; }
     #iba-ai-panel .iba-ai-ttab.is-jb2 li { gap: 10px !important; grid-template-columns: 96px 70px 80px minmax(140px, 1.4fr) 150px minmax(120px, 1fr) 50px 96px !important; }
-    #iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li :is(.c-rem, .c-next) { display: block !important; }
+    #iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li .c-rem,
+#iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li .c-next { display: block !important; }
   }
   #iba-ai-panel .iba-ai-ttab:is(.is-tk2, .is-jb2) li[hidden] { display: none !important; }
 }

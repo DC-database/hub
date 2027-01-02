@@ -1,3 +1,6 @@
+/* 18.0.0 patch 795 (speed): selectors that ended in :is(a, b, c) are written out one by one, so the browser files each
+   under its id / class / tag instead of testing it on every element. :not(#iba-sp) / :not(.iba-sp) / :not(iba-sp) are
+   no-ops that keep each one's weight (specificity) exactly as the :is() had it. Same look. */
 /* ========================================================================== 
    IBA 11.9.3 — Logout navigation scope and visibility correction
    Scope:
@@ -130,21 +133,18 @@ body.im-mobile-reporting-mode
     pointer-events: auto !important;
 }
 
-body.iba-mobile-ui
-#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view
-#workdesk-nav.workdesk-navigation #mobile-nav-logout :is(i, span),
+body.iba-mobile-ui #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #workdesk-nav.workdesk-navigation #mobile-nav-logout i,
+body.iba-mobile-ui #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #workdesk-nav.workdesk-navigation #mobile-nav-logout span,
 body.iba-mobile-ui
 #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view
 #workdesk-nav.workdesk-navigation #mobile-nav-logout i::before,
-body.iba-mobile-ui
-#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view
-#im-nav.workdesk-navigation #im-mobile-nav-logout :is(i, span),
+body.iba-mobile-ui #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-nav.workdesk-navigation #im-mobile-nav-logout i,
+body.iba-mobile-ui #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-nav.workdesk-navigation #im-mobile-nav-logout span,
 body.iba-mobile-ui
 #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view
 #im-nav.workdesk-navigation #im-mobile-nav-logout i::before,
-body.im-mobile-reporting-mode
-#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view
-#im-nav.workdesk-navigation #im-mobile-nav-logout :is(i, span),
+body.im-mobile-reporting-mode #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-nav.workdesk-navigation #im-mobile-nav-logout i,
+body.im-mobile-reporting-mode #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-nav.workdesk-navigation #im-mobile-nav-logout span,
 body.im-mobile-reporting-mode
 #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view
 #im-nav.workdesk-navigation #im-mobile-nav-logout i::before {
@@ -228,13 +228,13 @@ body.im-mobile-reporting-mode
         pointer-events: auto !important;
     }
 
-    #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view
-    #workdesk-nav.workdesk-navigation #mobile-nav-logout :is(i, span),
-    #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view
+    #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #workdesk-nav.workdesk-navigation #mobile-nav-logout i,
+#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #workdesk-nav.workdesk-navigation #mobile-nav-logout span,
+#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view
     #workdesk-nav.workdesk-navigation #mobile-nav-logout i::before,
-    #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view
-    #im-nav.workdesk-navigation #im-mobile-nav-logout :is(i, span),
-    #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view
+#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-nav.workdesk-navigation #im-mobile-nav-logout i,
+#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-nav.workdesk-navigation #im-mobile-nav-logout span,
+#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view
     #im-nav.workdesk-navigation #im-mobile-nav-logout i::before {
         display: block !important;
         visibility: visible !important;

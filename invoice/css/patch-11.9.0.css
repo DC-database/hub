@@ -1,3 +1,6 @@
+/* 18.0.0 patch 795 (speed): selectors that ended in :is(a, b, c) are written out one by one, so the browser files each
+   under its id / class / tag instead of testing it on every element. :not(#iba-sp) / :not(.iba-sp) / :not(iba-sp) are
+   no-ops that keep each one's weight (specificity) exactly as the :is() had it. Same look. */
 /* ========================================================================== 
    IBA 11.9.0 — Mobile visibility correction + unified desktop page titles
    Scope:
@@ -66,8 +69,10 @@ body:is(.iba-mobile-ui, .im-mobile-reporting-mode) #invoice-management-view#invo
     z-index: 3 !important;
 }
 
-body.iba-mobile-ui #workdesk-view#workdesk-view #workdesk-nav #mobile-nav-logout :is(i, span),
-body:is(.iba-mobile-ui, .im-mobile-reporting-mode) #invoice-management-view#invoice-management-view #im-nav #im-mobile-nav-logout :is(i, span) {
+body.iba-mobile-ui #workdesk-view#workdesk-view #workdesk-nav #mobile-nav-logout i,
+body.iba-mobile-ui #workdesk-view#workdesk-view #workdesk-nav #mobile-nav-logout span,
+body:is(.iba-mobile-ui, .im-mobile-reporting-mode) #invoice-management-view#invoice-management-view #im-nav #im-mobile-nav-logout i,
+body:is(.iba-mobile-ui, .im-mobile-reporting-mode) #invoice-management-view#invoice-management-view #im-nav #im-mobile-nav-logout span {
     display: block !important;
     visibility: visible !important;
     opacity: 1 !important;
@@ -94,10 +99,9 @@ body:is(.iba-mobile-ui, .im-mobile-reporting-mode) #invoice-management-view#invo
 
 /* Invoice Records PO summary: dark text on every pale inner surface at rest.
    The card/status background and connected accordion layout are preserved. */
-body:is(.iba-mobile-ui, .im-mobile-reporting-mode)
-#invoice-management-view#invoice-management-view
-#im-reporting #im-reporting-mobile-view button.im-po-balance-card
-:is(.po-card-vendor-block, .po-card-site, .po-card-metric) {
+body:is(.iba-mobile-ui, .im-mobile-reporting-mode) #invoice-management-view#invoice-management-view #im-reporting #im-reporting-mobile-view button.im-po-balance-card .po-card-vendor-block,
+body:is(.iba-mobile-ui, .im-mobile-reporting-mode) #invoice-management-view#invoice-management-view #im-reporting #im-reporting-mobile-view button.im-po-balance-card .po-card-site,
+body:is(.iba-mobile-ui, .im-mobile-reporting-mode) #invoice-management-view#invoice-management-view #im-reporting #im-reporting-mobile-view button.im-po-balance-card .po-card-metric {
     opacity: 1 !important;
     text-shadow: none !important;
 }
@@ -106,10 +110,8 @@ body:is(.iba-mobile-ui, .im-mobile-reporting-mode)
 #invoice-management-view#invoice-management-view
 #im-reporting #im-reporting-mobile-view button.im-po-balance-card
 .po-card-vendor-block :is(.po-card-label, strong),
-body:is(.iba-mobile-ui, .im-mobile-reporting-mode)
-#invoice-management-view#invoice-management-view
-#im-reporting #im-reporting-mobile-view button.im-po-balance-card
-.po-card-metric :is(.po-card-label, .po-card-value),
+body:is(.iba-mobile-ui, .im-mobile-reporting-mode) #invoice-management-view#invoice-management-view #im-reporting #im-reporting-mobile-view button.im-po-balance-card .po-card-metric .po-card-label,
+body:is(.iba-mobile-ui, .im-mobile-reporting-mode) #invoice-management-view#invoice-management-view #im-reporting #im-reporting-mobile-view button.im-po-balance-card .po-card-metric .po-card-value,
 body:is(.iba-mobile-ui, .im-mobile-reporting-mode)
 #invoice-management-view#invoice-management-view
 #im-reporting #im-reporting-mobile-view button.im-po-balance-card
@@ -161,10 +163,9 @@ body:is(.iba-mobile-ui, .im-mobile-reporting-mode)
     text-shadow: none !important;
 }
 
-body:is(.iba-mobile-ui, .im-mobile-reporting-mode)
-#invoice-management-view#invoice-management-view
-#im-reporting #im-reporting-mobile-view button.im-po-balance-card
-.po-card-metric.balance-metric :is(.po-card-label, .po-card-value, .po-card-balance) {
+body:is(.iba-mobile-ui, .im-mobile-reporting-mode) #invoice-management-view#invoice-management-view #im-reporting #im-reporting-mobile-view button.im-po-balance-card .po-card-metric.balance-metric .po-card-label,
+body:is(.iba-mobile-ui, .im-mobile-reporting-mode) #invoice-management-view#invoice-management-view #im-reporting #im-reporting-mobile-view button.im-po-balance-card .po-card-metric.balance-metric .po-card-value,
+body:is(.iba-mobile-ui, .im-mobile-reporting-mode) #invoice-management-view#invoice-management-view #im-reporting #im-reporting-mobile-view button.im-po-balance-card .po-card-metric.balance-metric .po-card-balance {
     color: #7c2d12 !important;
     -webkit-text-fill-color: #7c2d12 !important;
 }
@@ -182,10 +183,8 @@ body:is(.iba-mobile-ui, .im-mobile-reporting-mode)
 #invoice-management-view#invoice-management-view
 #im-reporting #im-reporting-mobile-view button.im-po-balance-card:is(:hover, :focus, :focus-visible, :active)
 .po-card-vendor-block :is(.po-card-label, strong),
-body:is(.iba-mobile-ui, .im-mobile-reporting-mode)
-#invoice-management-view#invoice-management-view
-#im-reporting #im-reporting-mobile-view button.im-po-balance-card:is(:hover, :focus, :focus-visible, :active)
-.po-card-metric :is(.po-card-label, .po-card-value),
+body:is(.iba-mobile-ui, .im-mobile-reporting-mode) #invoice-management-view#invoice-management-view #im-reporting #im-reporting-mobile-view button.im-po-balance-card:is(:hover, :focus, :focus-visible, :active) .po-card-metric .po-card-label,
+body:is(.iba-mobile-ui, .im-mobile-reporting-mode) #invoice-management-view#invoice-management-view #im-reporting #im-reporting-mobile-view button.im-po-balance-card:is(:hover, :focus, :focus-visible, :active) .po-card-metric .po-card-value,
 body:is(.iba-mobile-ui, .im-mobile-reporting-mode)
 #invoice-management-view#invoice-management-view
 #im-reporting #im-reporting-mobile-view button.im-po-balance-card:is(:hover, :focus, :focus-visible, :active)
@@ -200,9 +199,12 @@ body:is(.iba-mobile-ui, .im-mobile-reporting-mode)
    -------------------------------------------------------------------------- */
 @media (min-width: 901px) {
     /* WorkDesk / Inventory labels above the true page title. */
-    #workdesk-view#workdesk-view :is(.wd-page-eyebrow, .wd-control-eyebrow),
-    #inventory-view#inventory-view :is(.wd-page-eyebrow, .wd-control-eyebrow),
-    body.inventory-mode #workdesk-view#workdesk-view :is(.wd-page-eyebrow, .wd-control-eyebrow) {
+    #workdesk-view#workdesk-view .wd-page-eyebrow,
+#workdesk-view#workdesk-view .wd-control-eyebrow,
+#inventory-view#inventory-view .wd-page-eyebrow,
+#inventory-view#inventory-view .wd-control-eyebrow,
+body.inventory-mode #workdesk-view#workdesk-view .wd-page-eyebrow,
+body.inventory-mode #workdesk-view#workdesk-view .wd-control-eyebrow {
         display: none !important;
         visibility: hidden !important;
         content: none !important;
@@ -215,17 +217,15 @@ body:is(.iba-mobile-ui, .im-mobile-reporting-mode)
     }
 
     /* Invoice Management real and generated eyebrow/kicker labels. */
-    #invoice-management-view#invoice-management-view :is(
-        .im-standard-eyebrow,
-        .im-dashboard-eyebrow,
-        .wd-page-eyebrow,
-        .hero-eyebrow,
-        .section-eyebrow
-    ),
-    #invoice-management-view#invoice-management-view #im-batch-entry > .header-top .header-title::before,
-    #invoice-management-view#invoice-management-view #im-summary-note > div:first-of-type > div:first-child::before,
-    #invoice-management-view#invoice-management-view #im-reporting > .header .header-title::before,
-    #invoice-management-view#invoice-management-view #im-reporting > .header .im-reporting-hero-copy::before {
+    #invoice-management-view#invoice-management-view .im-standard-eyebrow,
+#invoice-management-view#invoice-management-view .im-dashboard-eyebrow,
+#invoice-management-view#invoice-management-view .wd-page-eyebrow,
+#invoice-management-view#invoice-management-view .hero-eyebrow,
+#invoice-management-view#invoice-management-view .section-eyebrow,
+#invoice-management-view#invoice-management-view #im-batch-entry > .header-top .header-title::before,
+#invoice-management-view#invoice-management-view #im-summary-note > div:first-of-type > div:first-child::before,
+#invoice-management-view#invoice-management-view #im-reporting > .header .header-title::before,
+#invoice-management-view#invoice-management-view #im-reporting > .header .im-reporting-hero-copy::before {
         display: none !important;
         visibility: hidden !important;
         content: none !important;
@@ -239,13 +239,15 @@ body:is(.iba-mobile-ui, .im-mobile-reporting-mode)
 
     /* One consistent hero-title presentation across all three modules. */
     #workdesk-view#workdesk-view :is(.wd-control-center-hero, .wd-page-hero) h1,
-    #inventory-view#inventory-view :is(.wd-control-center-hero, .wd-page-hero, .inventory-hero) h1,
-    body.inventory-mode #workdesk-view#workdesk-view :is(.wd-control-center-hero, .wd-page-hero, .inventory-hero) h1,
-    #invoice-management-view#invoice-management-view .im-standard-hero :is(h1, h2),
-    #invoice-management-view#invoice-management-view :is(.im-dashboard-hero, .im-dashboard-standby-hero, .im-reporting-hero, .im-finance-hero, .section-header, .report-hero, .finance-report-header) :is(h1, h2),
-    #invoice-management-view#invoice-management-view #im-batch-entry > .header-top h1,
-    #invoice-management-view#invoice-management-view #im-summary-note > div:first-of-type h1,
-    #invoice-management-view#invoice-management-view #im-reporting > .header h1 {
+#inventory-view#inventory-view :is(.wd-control-center-hero, .wd-page-hero, .inventory-hero) h1,
+body.inventory-mode #workdesk-view#workdesk-view :is(.wd-control-center-hero, .wd-page-hero, .inventory-hero) h1,
+#invoice-management-view#invoice-management-view .im-standard-hero h1,
+#invoice-management-view#invoice-management-view .im-standard-hero h2,
+#invoice-management-view#invoice-management-view :is(.im-dashboard-hero, .im-dashboard-standby-hero, .im-reporting-hero, .im-finance-hero, .section-header, .report-hero, .finance-report-header) h1,
+#invoice-management-view#invoice-management-view :is(.im-dashboard-hero, .im-dashboard-standby-hero, .im-reporting-hero, .im-finance-hero, .section-header, .report-hero, .finance-report-header) h2,
+#invoice-management-view#invoice-management-view #im-batch-entry > .header-top h1,
+#invoice-management-view#invoice-management-view #im-summary-note > div:first-of-type h1,
+#invoice-management-view#invoice-management-view #im-reporting > .header h1 {
         display: block !important;
         width: fit-content !important;
         max-width: 100% !important;
@@ -265,24 +267,29 @@ body:is(.iba-mobile-ui, .im-mobile-reporting-mode)
 
     /* Remove the vacated kicker gap so every title starts at the same height. */
     #workdesk-view#workdesk-view :is(.wd-page-hero-main, .wd-control-center-hero > div:first-child),
-    #inventory-view#inventory-view :is(.wd-page-hero-main, .wd-control-center-hero > div:first-child),
-    body.inventory-mode #workdesk-view#workdesk-view :is(.wd-page-hero-main, .wd-control-center-hero > div:first-child),
-    #invoice-management-view#invoice-management-view :is(.im-standard-hero-main, .im-dashboard-hero-main, .im-dashboard-standby-hero-main),
-    #invoice-management-view#invoice-management-view #im-batch-entry > .header-top .header-title,
-    #invoice-management-view#invoice-management-view #im-reporting > .header :is(.header-title, .im-reporting-hero-copy) {
+#inventory-view#inventory-view :is(.wd-page-hero-main, .wd-control-center-hero > div:first-child),
+body.inventory-mode #workdesk-view#workdesk-view :is(.wd-page-hero-main, .wd-control-center-hero > div:first-child),
+#invoice-management-view#invoice-management-view .im-standard-hero-main,
+#invoice-management-view#invoice-management-view .im-dashboard-hero-main,
+#invoice-management-view#invoice-management-view .im-dashboard-standby-hero-main,
+#invoice-management-view#invoice-management-view #im-batch-entry > .header-top .header-title,
+#invoice-management-view#invoice-management-view #im-reporting > .header .header-title,
+#invoice-management-view#invoice-management-view #im-reporting > .header .im-reporting-hero-copy {
         padding-top: 0 !important;
         row-gap: 0 !important;
     }
 
     /* Use the same underline proportion and spacing under every hero title. */
     #workdesk-view#workdesk-view :is(.wd-control-center-hero, .wd-page-hero) h1::after,
-    #inventory-view#inventory-view :is(.wd-control-center-hero, .wd-page-hero, .inventory-hero) h1::after,
-    body.inventory-mode #workdesk-view#workdesk-view :is(.wd-control-center-hero, .wd-page-hero, .inventory-hero) h1::after,
-    #invoice-management-view#invoice-management-view .im-standard-hero :is(h1, h2)::after,
-    #invoice-management-view#invoice-management-view :is(.im-dashboard-hero, .im-dashboard-standby-hero, .im-reporting-hero, .im-finance-hero, .section-header, .report-hero, .finance-report-header) :is(h1, h2)::after,
-    #invoice-management-view#invoice-management-view #im-batch-entry > .header-top h1::after,
-    #invoice-management-view#invoice-management-view #im-summary-note > div:first-of-type h1::after,
-    #invoice-management-view#invoice-management-view #im-reporting > .header h1::after {
+#inventory-view#inventory-view :is(.wd-control-center-hero, .wd-page-hero, .inventory-hero) h1::after,
+body.inventory-mode #workdesk-view#workdesk-view :is(.wd-control-center-hero, .wd-page-hero, .inventory-hero) h1::after,
+#invoice-management-view#invoice-management-view .im-standard-hero h1::after,
+#invoice-management-view#invoice-management-view .im-standard-hero h2::after,
+#invoice-management-view#invoice-management-view :is(.im-dashboard-hero, .im-dashboard-standby-hero, .im-reporting-hero, .im-finance-hero, .section-header, .report-hero, .finance-report-header) h1::after,
+#invoice-management-view#invoice-management-view :is(.im-dashboard-hero, .im-dashboard-standby-hero, .im-reporting-hero, .im-finance-hero, .section-header, .report-hero, .finance-report-header) h2::after,
+#invoice-management-view#invoice-management-view #im-batch-entry > .header-top h1::after,
+#invoice-management-view#invoice-management-view #im-summary-note > div:first-of-type h1::after,
+#invoice-management-view#invoice-management-view #im-reporting > .header h1::after {
         content: "" !important;
         display: block !important;
         width: min(300px, 100%) !important;

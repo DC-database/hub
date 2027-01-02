@@ -1,3 +1,6 @@
+/* 18.0.0 patch 795 (speed): selectors that ended in :is(a, b, c) are written out one by one, so the browser files each
+   under its id / class / tag instead of testing it on every element. :not(#iba-sp) / :not(.iba-sp) / :not(iba-sp) are
+   no-ops that keep each one's weight (specificity) exactly as the :is() had it. Same look. */
 /* Invoice Entry only. Repeated IDs beat the older 3-ID invoice rules. */
 html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-invoice-entry#im-invoice-entry,
 html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-invoice-entry .im-standard-hero,
@@ -284,7 +287,8 @@ html body.iba-shell-on #im-invoice-entry-modal#im-invoice-entry-modal#im-invoice
   border: 1px solid rgba(255,255,255,0.30) !important;
   box-shadow: none !important;
 }
-html body.iba-shell-on #im-invoice-entry-modal#im-invoice-entry-modal#im-invoice-entry-modal :is(input, textarea)::placeholder {
+html body.iba-shell-on #im-invoice-entry-modal#im-invoice-entry-modal#im-invoice-entry-modal input::placeholder,
+html body.iba-shell-on #im-invoice-entry-modal#im-invoice-entry-modal#im-invoice-entry-modal textarea::placeholder {
   color: rgba(255,255,255,0.55) !important;
   -webkit-text-fill-color: rgba(255,255,255,0.55) !important;
   font-style: italic !important;
@@ -469,7 +473,10 @@ html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-
   -webkit-text-fill-color: #e8d9b6 !important;
   font-weight: 700 !important;
 }
-html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-modal-po-details :is(.im-po-no, .im-po-site, .im-po-value, .im-po-vendor) {
+html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-modal-po-details .im-po-no,
+html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-modal-po-details .im-po-site,
+html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-modal-po-details .im-po-value,
+html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-modal-po-details .im-po-vendor {
   color: #fff !important;
   -webkit-text-fill-color: #fff !important;
 }
@@ -761,7 +768,8 @@ html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-
   -webkit-text-fill-color: #122033 !important;
   text-shadow: none !important;
 }
-html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-existing-invoices-container tbody tr:hover :is(button, a) ,
+html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-existing-invoices-container tbody tr:hover button,
+html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-existing-invoices-container tbody tr:hover a,
 html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-existing-invoices-container tbody tr:hover :is(button, a) * {
   color: #fff !important;
   -webkit-text-fill-color: #fff !important;
@@ -873,7 +881,8 @@ html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-
   -webkit-text-fill-color: #122033 !important;
   text-shadow: none !important;
 }
-html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-existing-invoices-container tbody tr:hover :is(button, a),
+html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-existing-invoices-container tbody tr:hover button,
+html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-existing-invoices-container tbody tr:hover a,
 html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-existing-invoices-container tbody tr:hover :is(button, a) * {
   color: #fff !important;
   -webkit-text-fill-color: #fff !important;
@@ -988,7 +997,8 @@ html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-
   -webkit-text-fill-color: #122033 !important;
   text-shadow: none !important;
 }
-html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-existing-invoices-container tbody tr:hover :is(button, a),
+html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-existing-invoices-container tbody tr:hover button,
+html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-existing-invoices-container tbody tr:hover a,
 html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-existing-invoices-container tbody tr:hover :is(button, a) * {
   color: #fff !important;
   -webkit-text-fill-color: #fff !important;
@@ -1863,7 +1873,8 @@ html body.iba-shell-on #im-reporting#im-reporting .im-record-actions {
   justify-content: flex-end !important;
   flex-wrap: nowrap !important;
 }
-html body.iba-shell-on #im-reporting#im-reporting .im-record-actions :is(button, a) {
+html body.iba-shell-on #im-reporting#im-reporting .im-record-actions button,
+html body.iba-shell-on #im-reporting#im-reporting .im-record-actions a {
   height: 30px !important;
   width: auto !important;
   min-width: 30px !important;
@@ -1937,7 +1948,10 @@ html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-
   -webkit-backdrop-filter: blur(16px) !important;
   color: #ffffff !important;
 }
-html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-reporting#im-reporting #im-reporting-grand-total-container .summary-wrapper :is(span, strong, small, i) {
+html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-reporting#im-reporting #im-reporting-grand-total-container .summary-wrapper span,
+html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-reporting#im-reporting #im-reporting-grand-total-container .summary-wrapper strong,
+html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-reporting#im-reporting #im-reporting-grand-total-container .summary-wrapper small,
+html body.iba-shell-on #invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view#invoice-management-view #im-reporting#im-reporting #im-reporting-grand-total-container .summary-wrapper i {
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
 }

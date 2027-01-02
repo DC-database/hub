@@ -1,3 +1,6 @@
+/* 18.0.0 patch 795 (speed): selectors that ended in :is(a, b, c) are written out one by one, so the browser files each
+   under its id / class / tag instead of testing it on every element. :not(#iba-sp) / :not(.iba-sp) / :not(iba-sp) are
+   no-ops that keep each one's weight (specificity) exactly as the :is() had it. Same look. */
 /* Inventory Active Job + Work History — loaded last. 12.9.5 patch 1 */
 
 html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job .inv-job-searchbar {
@@ -41,9 +44,22 @@ html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job .wd-invento
   text-shadow: 0 1px 2px rgba(0,0,0,0.85) !important;
 }
 
-html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job .wd-inventory-section-heading :is(span, small, b, i),
-html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job .wd-inventory-batch-card :is(span, strong, small, i, div),
-html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody td :is(span, strong, small, em, a, div, i) {
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job .wd-inventory-section-heading span,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job .wd-inventory-section-heading small,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job .wd-inventory-section-heading b,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job .wd-inventory-section-heading i,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job .wd-inventory-batch-card span,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job .wd-inventory-batch-card strong,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job .wd-inventory-batch-card small,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job .wd-inventory-batch-card i,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job .wd-inventory-batch-card div,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody td span,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody td strong,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody td small,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody td em,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody td a,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody td div,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody td i {
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
@@ -59,14 +75,25 @@ html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody
   -webkit-text-fill-color: #0b1c2e !important;
   text-shadow: none !important;
 }
-html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody tr:hover td :is(span, strong, small, em, a, div, i),
-html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody tr:hover .wd-inventory-batch-card :is(span, strong, small, i, div) {
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody tr:hover td span,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody tr:hover td strong,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody tr:hover td small,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody tr:hover td em,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody tr:hover td a,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody tr:hover td div,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody tr:hover td i,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody tr:hover .wd-inventory-batch-card span,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody tr:hover .wd-inventory-batch-card strong,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody tr:hover .wd-inventory-batch-card small,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody tr:hover .wd-inventory-batch-card i,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody tr:hover .wd-inventory-batch-card div {
   color: #0b1c2e !important;
   -webkit-text-fill-color: #0b1c2e !important;
   text-shadow: none !important;
   background: transparent !important;
 }
-html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody td:last-child :is(button, a) {
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody td:last-child button,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody td:last-child a {
   background: rgba(11,42,74,0.92) !important;
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
@@ -131,7 +158,12 @@ html body.iba-shell-on.inventory-mode #workdesk-view #inventory-job-records-stag
 }
 
 html body.iba-shell-on.inventory-mode #workdesk-view #wd-reporting table tbody td,
-html body.iba-shell-on.inventory-mode #workdesk-view #wd-reporting table tbody td :is(span, strong, small, em, a, div) {
+html body.iba-shell-on.inventory-mode #workdesk-view #wd-reporting table tbody td span,
+html body.iba-shell-on.inventory-mode #workdesk-view #wd-reporting table tbody td strong,
+html body.iba-shell-on.inventory-mode #workdesk-view #wd-reporting table tbody td small,
+html body.iba-shell-on.inventory-mode #workdesk-view #wd-reporting table tbody td em,
+html body.iba-shell-on.inventory-mode #workdesk-view #wd-reporting table tbody td a,
+html body.iba-shell-on.inventory-mode #workdesk-view #wd-reporting table tbody td div {
   background: transparent !important;
   background-color: transparent !important;
   box-shadow: none !important;
@@ -146,7 +178,12 @@ html body.iba-shell-on.inventory-mode #workdesk-view #wd-reporting table tbody t
   -webkit-text-fill-color: #0b1c2e !important;
   text-shadow: none !important;
 }
-html body.iba-shell-on.inventory-mode #workdesk-view #wd-reporting table tbody tr:hover td :is(span, strong, small, em, a, div) {
+html body.iba-shell-on.inventory-mode #workdesk-view #wd-reporting table tbody tr:hover td span,
+html body.iba-shell-on.inventory-mode #workdesk-view #wd-reporting table tbody tr:hover td strong,
+html body.iba-shell-on.inventory-mode #workdesk-view #wd-reporting table tbody tr:hover td small,
+html body.iba-shell-on.inventory-mode #workdesk-view #wd-reporting table tbody tr:hover td em,
+html body.iba-shell-on.inventory-mode #workdesk-view #wd-reporting table tbody tr:hover td a,
+html body.iba-shell-on.inventory-mode #workdesk-view #wd-reporting table tbody tr:hover td div {
   color: #0b1c2e !important;
   -webkit-text-fill-color: #0b1c2e !important;
   text-shadow: none !important;

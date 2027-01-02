@@ -1,3 +1,6 @@
+/* 18.0.0 patch 795 (speed): selectors that ended in :is(a, b, c) are written out one by one, so the browser files each
+   under its id / class / tag instead of testing it on every element. :not(#iba-sp) / :not(.iba-sp) / :not(iba-sp) are
+   no-ops that keep each one's weight (specificity) exactly as the :is() had it. Same look. */
 /* ==========================================================================
    css/iba-ui-popups.css  —  14.0.0 patch 6 : one look for every popup
    (patch 7: Paid History popup, popups below the top bar; patch 8: Attention
@@ -102,7 +105,8 @@
     overflow: visible !important;
     color: var(--ui-text) !important;
   }
-  .modal-overlay:not(#standard-job-modal) > .modal-container > .modal-header :is(h2, h3) {
+  .modal-overlay:not(#standard-job-modal) > .modal-container > .modal-header h2,
+.modal-overlay:not(#standard-job-modal) > .modal-container > .modal-header h3 {
     position: static !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -189,12 +193,17 @@
   /* ---------------------------------------------------------------------
      21.4 Text
      --------------------------------------------------------------------- */
-  .modal-overlay:not(#standard-job-modal) > .modal-container :is(p, li) {
+  .modal-overlay:not(#standard-job-modal) > .modal-container p,
+.modal-overlay:not(#standard-job-modal) > .modal-container li {
     color: var(--ui-text-2) !important;
     font-size: 13.5px !important;
     line-height: 1.55 !important;
   }
-  .modal-overlay:not(#standard-job-modal) > .modal-container :is(strong, b, h3, h4, h5) {
+  .modal-overlay:not(#standard-job-modal) > .modal-container strong,
+.modal-overlay:not(#standard-job-modal) > .modal-container b,
+.modal-overlay:not(#standard-job-modal) > .modal-container h3,
+.modal-overlay:not(#standard-job-modal) > .modal-container h4,
+.modal-overlay:not(#standard-job-modal) > .modal-container h5 {
     color: var(--ui-text) !important;
   }
   .modal-overlay:not(#standard-job-modal) > .modal-container label {
@@ -209,7 +218,9 @@
   /* ---------------------------------------------------------------------
      21.5 Fields
      --------------------------------------------------------------------- */
-  .modal-overlay:not(#standard-job-modal) > .modal-container :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="color"]), select, textarea) {
+  .modal-overlay:not(#standard-job-modal) > .modal-container input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="color"]),
+.modal-overlay:not(#standard-job-modal) > .modal-container select:not(.iba-sp):not(.iba-sp):not(.iba-sp):not(.iba-sp):not(.iba-sp):not(.iba-sp),
+.modal-overlay:not(#standard-job-modal) > .modal-container textarea:not(.iba-sp):not(.iba-sp):not(.iba-sp):not(.iba-sp):not(.iba-sp):not(.iba-sp) {
     min-height: 40px !important;
     padding: 8px 12px !important;
     border: 1px solid var(--ui-line) !important;
@@ -237,13 +248,16 @@
     color: var(--ui-text) !important;
   }
   .modal-overlay:not(#standard-job-modal) > .modal-container textarea { min-height: 80px !important; line-height: 1.45 !important; resize: vertical !important; }
-  .modal-overlay:not(#standard-job-modal) > .modal-container :is(input, textarea)::placeholder {
+  .modal-overlay:not(#standard-job-modal) > .modal-container input::placeholder,
+.modal-overlay:not(#standard-job-modal) > .modal-container textarea::placeholder {
     color: var(--ui-text-3) !important;
     -webkit-text-fill-color: var(--ui-text-3) !important;
     font-weight: 400 !important;
     opacity: 1 !important;
   }
-  .modal-overlay:not(#standard-job-modal) > .modal-container :is(input, select, textarea):focus {
+  .modal-overlay:not(#standard-job-modal) > .modal-container input:focus,
+.modal-overlay:not(#standard-job-modal) > .modal-container select:focus,
+.modal-overlay:not(#standard-job-modal) > .modal-container textarea:focus {
     border-color: var(--ui-teal) !important;
     box-shadow: 0 0 0 3px var(--ui-teal-soft) !important;
   }
@@ -252,7 +266,8 @@
     color: var(--ui-text-2) !important;
   }
   .modal-overlay:not(#standard-job-modal) > .modal-container input::-webkit-calendar-picker-indicator { filter: invert(0.8) !important; cursor: pointer !important; }
-  .modal-overlay:not(#standard-job-modal) > .modal-container :is(input[type="checkbox"], input[type="radio"]) {
+  .modal-overlay:not(#standard-job-modal) > .modal-container input[type="checkbox"],
+.modal-overlay:not(#standard-job-modal) > .modal-container input[type="radio"] {
     accent-color: var(--ui-teal) !important;
     width: 16px !important;
     height: 16px !important;
@@ -345,7 +360,8 @@
   .modal-overlay:not(#standard-job-modal) :is(.choices__placeholder, .choices__list--single .choices__item.choices__placeholder) { color: var(--ui-text-3) !important; -webkit-text-fill-color: var(--ui-text-3) !important; opacity: 1 !important; font-weight: 400 !important; }
   .modal-overlay:not(#standard-job-modal) .choices[data-type*="select-one"]::after { border-color: var(--ui-text-2) transparent transparent !important; right: 14px !important; }
   .modal-overlay:not(#standard-job-modal) .choices[data-type*="select-one"].is-open::after { border-color: transparent transparent var(--ui-text-2) !important; }
-  .modal-overlay:not(#standard-job-modal) :is(.choices__list--dropdown, .choices__list[aria-expanded]) {
+  .modal-overlay:not(#standard-job-modal) .choices__list--dropdown:not(.iba-sp),
+.modal-overlay:not(#standard-job-modal) .choices__list[aria-expanded] {
     margin-top: 6px !important;
     border: 1px solid var(--ui-line) !important;
     border-radius: 10px !important;
@@ -394,7 +410,8 @@
     cursor: pointer !important;
     white-space: nowrap !important;
   }
-  .modal-overlay:not(#standard-job-modal) > .modal-container :is(.modal-close-btn.secondary-btn, .modal-close-btn.im-footer-close-btn) {
+  .modal-overlay:not(#standard-job-modal) > .modal-container .modal-close-btn.secondary-btn,
+.modal-overlay:not(#standard-job-modal) > .modal-container .modal-close-btn.im-footer-close-btn {
     display: inline-flex !important;
     flex: 0 0 auto !important;
     align-items: center !important;
@@ -414,7 +431,8 @@
     font-weight: 600 !important;
     box-shadow: none !important;
   }
-  .modal-overlay:not(#standard-job-modal) > .modal-container :is(.modal-close-btn.secondary-btn, .modal-close-btn.im-footer-close-btn):hover { background: rgba(255, 255, 255, 0.10) !important; }
+  .modal-overlay:not(#standard-job-modal) > .modal-container .modal-close-btn.secondary-btn:hover,
+.modal-overlay:not(#standard-job-modal) > .modal-container .modal-close-btn.im-footer-close-btn:hover { background: rgba(255, 255, 255, 0.10) !important; }
   .modal-overlay:not(#standard-job-modal) > .modal-container button:not(.modal-close-btn):not(.choices__button):hover:not(:disabled) {
     background: rgba(255, 255, 255, 0.10) !important;
   }
@@ -427,12 +445,18 @@
   .modal-overlay:not(#standard-job-modal) > .modal-container :is(.download-btn, .primary-btn, .print-btn, button[type="submit"], #ceo-modal-approve-btn, #transfer-modal-approve-btn, #im-batch-modal-search-btn, #im-payment-modal-search-btn, #im-ipc-recovery-convert, #ms-photo-browser-use, #im-attention-picker-apply, #ms-sc-approve-all, .ms-sc-approve-one, #process-report-submit-btn, #im-save-manual-po-btn, #ms-save-stock-btn, #ms-save-new-btn, #calendar-modal-view-tasks-btn, #modify-task-save-btn):hover:not(:disabled) {
     background: var(--ui-teal-hover) !important;
   }
-  .modal-overlay:not(#standard-job-modal) > .modal-container :is(.delete-btn, [id*="reject"], [id*="delete"], .reject-btn) {
+  .modal-overlay:not(#standard-job-modal) > .modal-container .delete-btn,
+.modal-overlay:not(#standard-job-modal) > .modal-container [id*="reject"],
+.modal-overlay:not(#standard-job-modal) > .modal-container [id*="delete"],
+.modal-overlay:not(#standard-job-modal) > .modal-container .reject-btn {
     border-color: rgba(239, 138, 122, 0.55) !important;
     background: transparent !important;
     color: var(--ui-red) !important;
   }
-  .modal-overlay:not(#standard-job-modal) > .modal-container :is(.delete-btn, [id*="reject"], [id*="delete"], .reject-btn):hover:not(:disabled) {
+  .modal-overlay:not(#standard-job-modal) > .modal-container .delete-btn:hover:not(:disabled),
+.modal-overlay:not(#standard-job-modal) > .modal-container [id*="reject"]:hover:not(:disabled),
+.modal-overlay:not(#standard-job-modal) > .modal-container [id*="delete"]:hover:not(:disabled),
+.modal-overlay:not(#standard-job-modal) > .modal-container .reject-btn:hover:not(:disabled) {
     background: var(--ui-red-soft) !important;
   }
   /* small buttons inside table rows */
@@ -468,7 +492,8 @@
     color: var(--ui-text) !important;
     font-size: 13px !important;
   }
-  .modal-overlay:not(#standard-job-modal) > .modal-container thead :is(th, td) {
+  .modal-overlay:not(#standard-job-modal) > .modal-container thead th,
+.modal-overlay:not(#standard-job-modal) > .modal-container thead td {
     position: sticky !important;
     top: 0 !important;
     z-index: 2 !important;
@@ -504,8 +529,10 @@
   /* ---------------------------------------------------------------------
      21.7b Inner panels, notes and chips (were white / pale boxes)
      --------------------------------------------------------------------- */
-  .modal-overlay:not(#standard-job-modal) > .modal-container > .modal-header :is(h2, h3)::before,
-  .modal-overlay:not(#standard-job-modal) > .modal-container > .modal-header :is(h2, h3)::after { content: none !important; display: none !important; }
+  .modal-overlay:not(#standard-job-modal) > .modal-container > .modal-header h2::before,
+.modal-overlay:not(#standard-job-modal) > .modal-container > .modal-header h3::before,
+.modal-overlay:not(#standard-job-modal) > .modal-container > .modal-header h2::after,
+.modal-overlay:not(#standard-job-modal) > .modal-container > .modal-header h3::after { content: none !important; display: none !important; }
   .modal-overlay:not(#standard-job-modal) > .modal-container :is(.search-and-filter-group, .batch-modal-result-summary, .im-payment-search-row, .im-payment-result-summary, .tf-card, .ms-reg-card, #ceo-modal-details, .im-ipc-recovery-note, .im-pocket-transfer-help, .report-summary, #transfer-modal-details, .ms-photo-browser-target, .ms-photo-browser-note, .ms-photo-browser-status, .ms-photo-browser-preview, .history-modal-summary, .im-entry-quick-panel),
   #vacation-replacement-modal .modal-content > ul {
     border: 1px solid var(--ui-line-soft) !important;
@@ -540,16 +567,20 @@
   #im-batch-search-modal .search-and-filter-group > button,
   #im-add-payment-modal .im-payment-search-row > button { flex: 0 0 auto !important; min-height: 40px !important; }
   /* result summary strips above the tables */
-  .modal-overlay:not(#standard-job-modal) > .modal-container :is(.batch-modal-result-summary, .im-payment-result-summary) {
+  .modal-overlay:not(#standard-job-modal) > .modal-container .batch-modal-result-summary,
+.modal-overlay:not(#standard-job-modal) > .modal-container .im-payment-result-summary {
     margin: 0 0 10px !important;
     padding: 8px 12px !important;
     color: var(--ui-text-2) !important;
     font-size: 12.5px !important;
   }
-  .modal-overlay:not(#standard-job-modal) > .modal-container :is(.batch-modal-result-summary, .im-payment-result-summary) :is(strong, b) { color: var(--ui-text) !important; }
+  .modal-overlay:not(#standard-job-modal) > .modal-container :is(.batch-modal-result-summary, .im-payment-result-summary) strong,
+.modal-overlay:not(#standard-job-modal) > .modal-container :is(.batch-modal-result-summary, .im-payment-result-summary) b { color: var(--ui-text) !important; }
   .modal-overlay:not(#standard-job-modal) > .modal-container :is(.batch-modal-result-summary, .im-payment-result-summary) i { color: var(--ui-gold) !important; }
   /* status chips in result tables */
-  .modal-overlay:not(#standard-job-modal) > .modal-container :is(.batch-modal-status-chip, .im-payment-status-chip, .status-chip) {
+  .modal-overlay:not(#standard-job-modal) > .modal-container .batch-modal-status-chip,
+.modal-overlay:not(#standard-job-modal) > .modal-container .im-payment-status-chip,
+.modal-overlay:not(#standard-job-modal) > .modal-container .status-chip {
     display: inline-flex !important;
     align-items: center !important;
     padding: 2px 9px !important;
@@ -577,7 +608,8 @@
     box-shadow: none !important;
   }
   #im-add-payment-modal .im-payment-legacy-controls label { display: flex !important; align-items: center !important; gap: 10px !important; margin: 0 !important; text-transform: none !important; letter-spacing: 0 !important; }
-  #im-add-payment-modal .im-payment-legacy-controls :is(strong, small) { display: block !important; text-transform: none !important; letter-spacing: 0 !important; }
+  #im-add-payment-modal .im-payment-legacy-controls strong,
+#im-add-payment-modal .im-payment-legacy-controls small { display: block !important; text-transform: none !important; letter-spacing: 0 !important; }
   #im-add-payment-modal .im-payment-legacy-controls strong { color: var(--ui-amber) !important; font-size: 13px !important; }
   #im-add-payment-modal .im-payment-legacy-controls small { color: var(--ui-text-2) !important; font-size: 12px !important; font-weight: 400 !important; }
   /* Pocket / Paid pocket / Mark paid: help line and the four figures */
@@ -606,8 +638,10 @@
   .modal-overlay:not(#standard-job-modal) > .modal-container .im-ipc-recovery-note { margin-top: 12px !important; padding: 10px 12px !important; border-color: rgba(125, 183, 240, 0.3) !important; background: rgba(125, 183, 240, 0.08) !important; }
   .modal-overlay:not(#standard-job-modal) > .modal-container .im-ipc-recovery-note i { color: var(--ui-blue) !important; }
   /* Transfer / Register Material: the three column cards */
-  .modal-overlay:not(#standard-job-modal) > .modal-container :is(.tf-card, .ms-reg-card) { padding: 12px !important; }
-  .modal-overlay:not(#standard-job-modal) > .modal-container :is(.tf-board, .ms-reg-board) { background: transparent !important; box-shadow: none !important; }
+  .modal-overlay:not(#standard-job-modal) > .modal-container .tf-card,
+.modal-overlay:not(#standard-job-modal) > .modal-container .ms-reg-card { padding: 12px !important; }
+  .modal-overlay:not(#standard-job-modal) > .modal-container .tf-board,
+.modal-overlay:not(#standard-job-modal) > .modal-container .ms-reg-board { background: transparent !important; box-shadow: none !important; }
   #transfer-job-modal .tf-mode { display: inline-flex !important; gap: 4px !important; margin: 0 0 12px !important; padding: 4px !important; border: 1px solid var(--ui-line) !important; border-radius: 12px !important; background: rgba(255, 255, 255, 0.035) !important; }
   #transfer-job-modal .tf-mode label {
     display: inline-flex !important; align-items: center !important; gap: 8px !important;
@@ -619,7 +653,10 @@
   #transfer-job-modal .tf-mode label::before, #transfer-job-modal .tf-mode label::after { content: none !important; display: none !important; }
   #transfer-job-modal .tf-mode label:has(input:checked) { background: rgba(19, 138, 151, 0.28) !important; color: #fff !important; box-shadow: inset 0 0 0 1px rgba(19, 138, 151, 0.55) !important; }
   /* Photo library text */
-  #ms-photo-browser-modal :is(.ms-photo-browser-target, .ms-photo-browser-note, .ms-photo-browser-status, .ms-photo-browser-preview) { padding: 10px 12px !important; margin: 0 0 10px !important; font-size: 12.5px !important; line-height: 1.5 !important; }
+  #ms-photo-browser-modal .ms-photo-browser-target,
+#ms-photo-browser-modal .ms-photo-browser-note,
+#ms-photo-browser-modal .ms-photo-browser-status,
+#ms-photo-browser-modal .ms-photo-browser-preview { padding: 10px 12px !important; margin: 0 0 10px !important; font-size: 12.5px !important; line-height: 1.5 !important; }
   #ms-photo-browser-modal .ms-photo-browser-top small,
   #ms-photo-browser-modal .ms-photo-browser-top p { color: var(--ui-text-3) !important; }
   /* Invoice Entry popup: footer Close as a button, quick panel buttons */
@@ -631,7 +668,8 @@
     font-size: 13.5px !important; font-weight: 600 !important;
   }
   #im-invoice-entry-modal .im-footer-po-summary { color: var(--ui-text-2) !important; font-size: 12.5px !important; }
-  #im-invoice-entry-modal .im-footer-po-summary :is(strong, b) { color: var(--ui-text) !important; }
+  #im-invoice-entry-modal .im-footer-po-summary strong,
+#im-invoice-entry-modal .im-footer-po-summary b { color: var(--ui-text) !important; }
   #im-invoice-entry-modal .im-entry-quick-panel { margin: 12px !important; padding: 10px !important; }
   #im-invoice-entry-modal .im-entry-quick-panel button { width: 100% !important; justify-content: center !important; }
   /* the payments search popup fits the screen: big enough for a long list,
@@ -811,7 +849,10 @@
   }
   #wd-paid-history-modal .wd-paid-history-close:hover { background: rgba(255, 255, 255, 0.07) !important; color: var(--ui-text) !important; }
   #wd-paid-history-modal .wd-paid-history-body { padding: 16px 20px !important; background: transparent !important; }
-  #wd-paid-history-modal :is(.wd-paid-history-info, .wd-paid-history-outline, .wd-paid-history-empty, .wd-paid-history-list) {
+  #wd-paid-history-modal .wd-paid-history-info,
+#wd-paid-history-modal .wd-paid-history-outline,
+#wd-paid-history-modal .wd-paid-history-empty,
+#wd-paid-history-modal .wd-paid-history-list {
     border: 1px solid var(--ui-line-soft) !important;
     border-radius: 12px !important;
     background: rgba(255, 255, 255, 0.04) !important;
@@ -877,7 +918,8 @@
     box-shadow: none !important;
   }
   #wd-paid-history-modal .wd-paid-history-empty > span { color: var(--ui-gold) !important; }
-  #wd-paid-history-modal .wd-paid-history-empty :is(strong, p) { color: var(--ui-text-2) !important; }
+  #wd-paid-history-modal .wd-paid-history-empty strong,
+#wd-paid-history-modal .wd-paid-history-empty p { color: var(--ui-text-2) !important; }
   #wd-paid-history-modal .wd-paid-history-empty strong { color: var(--ui-text) !important; }
   #wd-paid-history-modal .wd-paid-history-footer {
     padding: 14px 20px !important;
@@ -886,7 +928,8 @@
   }
   #wd-paid-history-modal .wd-paid-history-footer-note strong { color: var(--ui-text) !important; font-size: 13px !important; }
   #wd-paid-history-modal .wd-paid-history-footer-note p { color: var(--ui-text-2) !important; font-size: 12.5px !important; }
-  #wd-paid-history-modal :is(.wd-paid-history-secondary, .wd-paid-history-primary) {
+  #wd-paid-history-modal .wd-paid-history-secondary,
+#wd-paid-history-modal .wd-paid-history-primary {
     min-height: 38px !important;
     height: auto !important;
     padding: 0 16px !important;

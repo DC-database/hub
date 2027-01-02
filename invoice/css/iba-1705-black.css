@@ -1,3 +1,6 @@
+/* 18.0.0 patch 795 (speed): selectors that ended in :is(a, b, c) are written out one by one, so the browser files each
+   under its id / class / tag instead of testing it on every element. :not(#iba-sp) / :not(.iba-sp) / :not(iba-sp) are
+   no-ops that keep each one's weight (specificity) exactly as the :is() had it. Same look. */
 /* 17.0.5 patch 205 (martin): one black glass look - plain CSS version of js/iba-1705-black.js.
    Patch 206: glass panels (anything with a backdrop blur) as see-through as the header/side panel:
    dark backgrounds at 55% of their old strength, blur max 10px.
@@ -147,7 +150,10 @@ body.im-mobile-reporting-mode #im-reporting .im-po-balance-card::before, body.ib
 .inventory-request-convert-backdrop { background-color: rgba(9, 11, 14, 0.58); }
 .inv-stage-btn.active { background-color: rgb(16, 18, 21); }
 @media (max-width: 900px) { .inv-mobile-qr-label-actions button:nth-child(2) { background-image: linear-gradient(135deg, rgb(21, 23, 26), rgb(13, 15, 18)); } }
-@media (min-width: 769px) { #invoice-management-view#invoice-management-view #im-batch-entry table thead :is(tr, th), #im-batch-search-modal#im-batch-search-modal table.batch-existing-invoices-table thead :is(tr, th) { background-color: var(--iba-im-navy, rgb(13, 15, 18)) !important; } }
+@media (min-width: 769px) { #invoice-management-view#invoice-management-view #im-batch-entry table thead tr,
+#invoice-management-view#invoice-management-view #im-batch-entry table thead th,
+#im-batch-search-modal#im-batch-search-modal table.batch-existing-invoices-table thead tr,
+#im-batch-search-modal#im-batch-search-modal table.batch-existing-invoices-table thead th { background-color: var(--iba-im-navy, rgb(13, 15, 18)) !important; } }
 @media (max-width: 768px) { #workdesk-view .wd-mobile-header, #workdesk-view .mobile-page-header, #workdesk-view .wd-page-hero { background-image: linear-gradient(135deg, rgb(16, 18, 21), rgb(22, 24, 27) 60%, rgb(13, 110, 150)) !important; } }
 @media (max-width: 768px) { .wd-themed-modal .modal-header, #standard-job-modal .modal-header, #modify-task-modal .modal-header, #calendar-task-modal .modal-header { background-image: linear-gradient(135deg, rgb(16, 18, 21), rgb(13, 110, 150)) !important; } }
 @media (max-width: 900px) { body.iba-mobile-ui:not(.inventory-mode) #workdesk-view #workdesk-nav a.active::before { background-color: rgb(22, 24, 27) !important; } }
@@ -191,7 +197,16 @@ body.im-mobile-reporting-mode #im-reporting .im-po-balance-card::before, body.ib
 html, html body:not(.iba-shell-on), html body.login-background:not(.iba-shell-on) { background-color: rgb(7, 9, 12) !important; }
 html body:not(.iba-shell-on) #iba-bg-layer { background-color: rgb(7, 9, 12) !important; }
 html body.iba-shell-on, html body.iba-shell-on #iba-bg-layer { background-color: rgb(7, 9, 12) !important; }
-html body.iba-shell-on #workdesk-view :is(.wd-dashboard-card, .wd-person-task-card, .wd-active-status-card, .wd-task-card, .task-card, .summary-card, .metric-card, .settings-card, .calendar-container, .wd-dashboard-mini-empty) { backdrop-filter: blur(10px) saturate(1.15) !important; }
+html body.iba-shell-on #workdesk-view .wd-dashboard-card,
+html body.iba-shell-on #workdesk-view .wd-person-task-card,
+html body.iba-shell-on #workdesk-view .wd-active-status-card,
+html body.iba-shell-on #workdesk-view .wd-task-card,
+html body.iba-shell-on #workdesk-view .task-card,
+html body.iba-shell-on #workdesk-view .summary-card,
+html body.iba-shell-on #workdesk-view .metric-card,
+html body.iba-shell-on #workdesk-view .settings-card,
+html body.iba-shell-on #workdesk-view .calendar-container,
+html body.iba-shell-on #workdesk-view .wd-dashboard-mini-empty { backdrop-filter: blur(10px) saturate(1.15) !important; }
 html body.iba-shell-on #wd-settings .settings-hero { backdrop-filter: blur(10px) !important; }
 .iba-open-sample.is-b { background-color: rgb(14, 16, 19); }
 .iba-open-sample.is-c { background-image: linear-gradient(90deg, rgb(16, 18, 21), rgb(215, 161, 90) 50%, rgb(14, 16, 19)); }
@@ -201,7 +216,8 @@ html body.iba-shell-on.iba-add-job-page #standard-job-modal .modal-container { b
 html body.iba-shell-on.iba-add-job-page #standard-job-modal#standard-job-modal .modal-container { backdrop-filter: blur(10px) saturate(1.2) !important; }
 html body.iba-shell-on.iba-add-job-page #standard-job-modal#standard-job-modal .modal-container { background-color: rgba(7, 9, 12, 0.55) !important; }
 .iba-dash-rail[data-iba-dash-rail="01"] { background-image: linear-gradient(90deg, rgba(16, 18, 21, 0.92), rgba(16, 18, 21, 0.35)) !important; }
-html body.iba-shell-on #inv-active-job table tbody td:last-child :is(button, a) { background-color: rgba(14, 16, 19, 0.92) !important; }
+html body.iba-shell-on #inv-active-job table tbody td:last-child button,
+html body.iba-shell-on #inv-active-job table tbody td:last-child a { background-color: rgba(14, 16, 19, 0.92) !important; }
 html body.iba-shell-on #wd-activetask#wd-activetask table tbody tr::before, html body.iba-shell-on #inv-active-job#inv-active-job table tbody tr::before, html body.iba-shell-on #wd-reporting#wd-reporting table tbody tr::before, html body.iba-shell-on #workdesk-view#workdesk-view #wd-dashboard#wd-dashboard .wd-payment-pocket-table tbody tr::before { background-color: rgba(6, 16, 24, 0.23) !important; }
 .iba-open-sample.is-f { background-image: radial-gradient(circle, rgb(16, 18, 21), rgb(5, 11, 18) 70%); }
 #iba-login-opening.iba-op-f { background-image: radial-gradient(75% 60%, rgb(12, 14, 17) 0%, rgb(5, 11, 18) 72%); }
@@ -210,7 +226,8 @@ html body.iba-shell-on #wd-activetask#wd-activetask table tbody tr::before, html
 #iba-login-opening.iba-op-g .sb-sky { background-image: linear-gradient(rgb(8, 10, 13) 0%, rgb(16, 18, 21) 40%, rgb(77, 63, 94) 66%, rgb(180, 112, 74) 88%, rgb(216, 144, 86) 100%); }
 .iba-wr-launch { background-color: rgba(5, 11, 18, 0.33); }
 .iba-wr-card { background-color: rgb(10, 12, 15); }
-html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody td:last-child :is(button, a) { background-color: rgba(14, 16, 19, 0.92) !important; }
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody td:last-child button,
+html body.iba-shell-on.inventory-mode #workdesk-view #inv-active-job table tbody td:last-child a { background-color: rgba(14, 16, 19, 0.92) !important; }
 html body.iba-shell-on.inventory-mode #workdesk-view #wd-reporting .report-tabs-container #report-tabs button, html body.iba-shell-on.inventory-mode #workdesk-view #inventory-job-records-stage-switch .inv-stage-btn { background-color: rgba(14, 16, 19, 0.55) !important; }
 html body.iba-shell-on.inventory-mode #workdesk-view #wd-reporting table tbody td .history-btn, html body.iba-shell-on.inventory-mode #workdesk-view #wd-reporting table tbody td .wd-action-history { background-color: rgba(14, 16, 19, 0.92) !important; }
 html body.iba-shell-on #workdesk-view#workdesk-view table tbody tr:hover td, html body.iba-shell-on #workdesk-view#workdesk-view #wd-dashboard table tbody tr:hover td, html body.iba-shell-on #workdesk-view#workdesk-view #wd-activetask table tbody tr:hover td, html body.iba-shell-on #workdesk-view#workdesk-view #wd-reporting table tbody tr:hover td, html body.iba-shell-on #workdesk-view#workdesk-view #inv-active-job table tbody tr:hover td, html body.iba-shell-on #workdesk-view#workdesk-view #wd-reporting .wd-modern-table tbody tr.wd-modern-row:hover td, html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view #wd-reporting .inv-job-records-body tr:hover td { background-color: rgba(6, 8, 11, 0.32) !important; }
@@ -221,7 +238,12 @@ html body.iba-shell-on:not(.inventory-mode) #workdesk-view#workdesk-view #wd-act
 html body.iba-shell-on:not(.inventory-mode) #wd-activetask #active-task-filters button .wd-at-count, html body.iba-shell-on:not(.inventory-mode) #wd-activetask #active-task-filters button.active .wd-at-count, html body.iba-shell-on:not(.inventory-mode) #wd-activetask #active-task-filters button:not(.active) .wd-at-count, html body.iba-shell-on:not(.inventory-mode) #workdesk-view #wd-activetask #active-task-filters.report-tabs button .notification-badge, html body.iba-shell-on:not(.inventory-mode) #workdesk-view #wd-activetask #active-task-filters.report-tabs button.active .notification-badge, html body.iba-shell-on:not(.inventory-mode) #workdesk-view #wd-activetask #active-task-filters.report-tabs button:not(.active) .notification-badge, html body.iba-shell-on:not(.inventory-mode) #workdesk-view #wd-activetask #active-task-filters.report-tabs button.blink-tab .notification-badge { background-color: rgb(12, 14, 17) !important; }
 html body.iba-shell-on:not(.inventory-mode) #workdesk-view#workdesk-view #wd-activetask .wd-at-date-pill, html body.iba-shell-on:not(.inventory-mode) #workdesk-view#workdesk-view #wd-activetask .wd-at-queue[data-tone="srv"] .wd-at-date-pill, html body.iba-shell-on:not(.inventory-mode) #workdesk-view#workdesk-view #wd-activetask .wd-at-queue[data-tone="entry"] .wd-at-date-pill { backdrop-filter: blur(10px) saturate(1.15) !important; }
 html body.iba-shell-on:not(.inventory-mode) #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-activetask #active-task-filters button .notification-badge, html body.iba-shell-on:not(.inventory-mode) #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-activetask #active-task-filters button.active .notification-badge, html body.iba-shell-on:not(.inventory-mode) #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-activetask #active-task-filters button:not(.active) .notification-badge, html body.iba-shell-on:not(.inventory-mode) #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-activetask #active-task-filters button.blink-tab:not(.active) .notification-badge { background-color: rgb(12, 14, 17) !important; }
-html body.iba-shell-on:not(.inventory-mode) #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-reporting #job-records-table tbody tr:hover .history-btn, html body.iba-shell-on:not(.inventory-mode) #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-reporting #job-records-table tbody tr:hover .wd-action-history, html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-reporting #job-records-table tbody tr:hover .history-btn, html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-reporting #job-records-table tbody tr:hover .wd-action-history, html body.iba-shell-on:not(.inventory-mode) #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-activetask table tbody tr:hover td:last-child :is(button, a) { background-color: rgba(14, 16, 19, 0.92) !important; }
+html body.iba-shell-on:not(.inventory-mode) #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-reporting #job-records-table tbody tr:hover .history-btn,
+html body.iba-shell-on:not(.inventory-mode) #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-reporting #job-records-table tbody tr:hover .wd-action-history,
+html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-reporting #job-records-table tbody tr:hover .history-btn,
+html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-reporting #job-records-table tbody tr:hover .wd-action-history,
+html body.iba-shell-on:not(.inventory-mode) #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-activetask table tbody tr:hover td:last-child button,
+html body.iba-shell-on:not(.inventory-mode) #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-activetask table tbody tr:hover td:last-child a { background-color: rgba(14, 16, 19, 0.92) !important; }
 #iba-aj-stage, #iba-aj-stage.iba-aj-tone-transfer, #iba-aj-stage.iba-aj-tone-restock, #iba-aj-stage.iba-aj-tone-return, #iba-aj-stage.iba-aj-tone-usage { backdrop-filter: blur(10px) !important; }
 /* 18.0.0 p5: NO blur per cell any more. Every cell of every Material Stock row blurred the video behind it, so a long list ("All") had thousands of blurs redrawn on every frame: only this page was laggy. The table panel itself stays glass. */
 html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-material-stock #ms-table tbody tr.ms-parent-row td, html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-material-stock #ms-table tbody tr.ms-parent-row:hover td { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
@@ -266,11 +288,28 @@ html body.iba-shell-on #im-reporting#im-reporting .master-grid-row::before, html
 @media screen and (min-width: 901px) { @layer iba-ui { body.iba-shell-on #wd-material-stock #ms-table tr.stock-child-row > td.ms-glass-detail { background-color: rgba(5, 7, 10, 0.28) !important; } } }
 @media screen and (min-width: 901px) { @layer iba-ui { body.iba-shell-on #wd-activetask #active-task-filters, body.iba-shell-on #inv-active-job #iba-aj-folder, body.iba-shell-on #im-po-closeout #im-po-closeout-tabs { background-color: rgba(9, 11, 14, 0.25) !important; } } }
 @media screen and (min-width: 901px) { @layer iba-ui { body.iba-shell-on #wd-dashboard .wd-active-status-card { background-color: rgba(9, 11, 14, 0.39) !important; } } }
-@media screen and (min-width: 901px) { @layer iba-ui { body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] :is(input.batch-input, select.batch-input, .batch-attention-btn) { background-color: rgba(6, 8, 11, 0.55) !important; } } }
-@media screen and (min-width: 901px) { @layer iba-ui { body.iba-shell-on #im-summary-note :is(#summary-note-previous-input, #summary-note-current-input, #summary-note-status-input, #summary-note-srv-input, #summary-note-custom-notes-input) { background-color: rgba(6, 8, 11, 0.55) !important; } } }
+@media screen and (min-width: 901px) { @layer iba-ui { body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] input.batch-input,
+body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] select.batch-input,
+body.iba-shell-on #im-batch-entry .batch-invoice-card[data-ui-skin] .batch-attention-btn:not(iba-sp) { background-color: rgba(6, 8, 11, 0.55) !important; } } }
+@media screen and (min-width: 901px) { @layer iba-ui { body.iba-shell-on #im-summary-note #summary-note-previous-input,
+body.iba-shell-on #im-summary-note #summary-note-current-input,
+body.iba-shell-on #im-summary-note #summary-note-status-input,
+body.iba-shell-on #im-summary-note #summary-note-srv-input,
+body.iba-shell-on #im-summary-note #summary-note-custom-notes-input { background-color: rgba(6, 8, 11, 0.55) !important; } } }
 @media screen and (min-width: 901px) { @layer iba-ui { body.iba-shell-on #invoice-management-view #im-entry-sidebar#im-entry-sidebar { background-color: rgba(7, 9, 12, 0.44) !important; } } }
-@media screen and (min-width: 901px) { @layer iba-ui { body.iba-shell-on #im-payments #im-payments-table :is(.im-payment-amount-input, .im-payment-paid-date-input) { background-color: rgba(6, 8, 11, 0.55) !important; } } }
-@media screen and (min-width: 901px) { @layer iba-ui { body.iba-shell-on #wd-settings :is(input[type="text"], input[type="email"], input[type="password"], input[type="tel"], input[type="url"], input[type="date"], input[type="datetime-local"], input[type="number"], input:not([type]), select, textarea) { background-color: rgba(6, 8, 11, 0.55) !important; } } }
+@media screen and (min-width: 901px) { @layer iba-ui { body.iba-shell-on #im-payments #im-payments-table .im-payment-amount-input,
+body.iba-shell-on #im-payments #im-payments-table .im-payment-paid-date-input { background-color: rgba(6, 8, 11, 0.55) !important; } } }
+@media screen and (min-width: 901px) { @layer iba-ui { body.iba-shell-on #wd-settings input[type="text"],
+body.iba-shell-on #wd-settings input[type="email"],
+body.iba-shell-on #wd-settings input[type="password"],
+body.iba-shell-on #wd-settings input[type="tel"],
+body.iba-shell-on #wd-settings input[type="url"],
+body.iba-shell-on #wd-settings input[type="date"],
+body.iba-shell-on #wd-settings input[type="datetime-local"],
+body.iba-shell-on #wd-settings input[type="number"],
+body.iba-shell-on #wd-settings input:not([type]),
+body.iba-shell-on #wd-settings select:not(.iba-sp),
+body.iba-shell-on #wd-settings textarea:not(.iba-sp) { background-color: rgba(6, 8, 11, 0.55) !important; } } }
 @media screen and (min-width: 901px) { @layer iba-ui { body.iba-shell-on #wd-settings .iba-open-sample.is-a { background-color: rgb(6, 8, 11) !important; } } }
 @media screen and (min-width: 901px) { @layer iba-ui { body.iba-shell-on #wd-settings .iba-open-sample.is-b { background-image: radial-gradient(circle, rgb(17, 19, 22), rgb(10, 21, 25) 72%) !important; } } }
 @media screen and (min-width: 901px) { @layer iba-ui { body.iba-shell-on #wd-settings .iba-open-sample.is-d { background-color: rgb(8, 10, 13) !important; } } }
@@ -294,7 +333,9 @@ html body.iba-shell-on #im-reporting#im-reporting .master-grid-row::before, html
 #iba-login-opening.iba-op-e { background-image: linear-gradient(rgb(7, 9, 12) 0%, rgb(12, 14, 17) 55%, rgb(17, 19, 22) 100%); }
 #iba-login-opening.iba-op-e .iba-op-tower { background-image: repeating-linear-gradient(transparent 0px, transparent 14px, rgba(227, 201, 138, 0.16) 14px, rgba(227, 201, 138, 0.16) 16px), linear-gradient(rgb(19, 21, 24), rgb(10, 12, 15)); }
 @layer iba-ui { @media (max-width: 768px) { #login-view .mobile-login-container .mobile-login-form-wrapper { background-image: linear-gradient(rgba(14, 16, 19, 0.47) 0%, rgba(9, 11, 14, 0.5) 100%) !important; backdrop-filter: blur(10px) saturate(1.1) !important; } } }
-@layer iba-ui { html body.iba-shell-on #wd-dashboard :is(.wd-cork-board, .wd-cork-notes-board, .wd-personal-cork-board) { background-image: radial-gradient(circle, rgba(255, 255, 255, 0.055) 1px, transparent 1.6px), linear-gradient(rgba(13, 15, 18, 0.58) 0%, rgba(8, 10, 13, 0.62) 100%) !important; } }
+@layer iba-ui { html body.iba-shell-on #wd-dashboard .wd-cork-board,
+html body.iba-shell-on #wd-dashboard .wd-cork-notes-board,
+html body.iba-shell-on #wd-dashboard .wd-personal-cork-board { background-image: radial-gradient(circle, rgba(255, 255, 255, 0.055) 1px, transparent 1.6px), linear-gradient(rgba(13, 15, 18, 0.58) 0%, rgba(8, 10, 13, 0.62) 100%) !important; } }
 @layer iba-ui { html body.iba-shell-on #wd-dashboard .wd-cork-note { background-color: rgb(15, 17, 20) !important; } }
 @layer iba-ui { html body.iba-shell-on #wd-dashboard .wd-date-tab { background-color: rgba(10, 12, 15, 0.72) !important; } }
 @layer iba-ui { html body.iba-shell-on #wd-dashboard .wd-date-tab:hover { background-color: rgba(17, 19, 22, 0.85) !important; } }
@@ -303,7 +344,8 @@ html body.iba-shell-on #im-reporting#im-reporting .master-grid-row::before, html
 @layer iba-ui { @media screen { .modal-overlay:not(#standard-job-modal):not(.hidden) { background-color: rgba(4, 12, 22, 0.35) !important; } } }
 @layer iba-ui { @media screen { .modal-overlay:not(#standard-job-modal) > .modal-container { background-image: linear-gradient(rgb(16, 18, 21) 0%, rgb(11, 13, 16) 100%) !important; background-color: rgb(13, 15, 18) !important; } } }
 @layer iba-ui { @media screen { .modal-overlay:not(#standard-job-modal) > .modal-container select option { background-color: rgb(13, 15, 18) !important; } } }
-@layer iba-ui { @media screen { .modal-overlay:not(#standard-job-modal) :is(.choices__list--dropdown, .choices__list[aria-expanded]) { background-color: rgb(9, 11, 14) !important; } } }
+@layer iba-ui { @media screen { .modal-overlay:not(#standard-job-modal) .choices__list--dropdown:not(.iba-sp),
+.modal-overlay:not(#standard-job-modal) .choices__list[aria-expanded] { background-color: rgb(9, 11, 14) !important; } } }
 @layer iba-ui { @media screen { #ms-stock-check-modal { background-color: rgba(4, 12, 22, 0.35) !important; } } }
 @layer iba-ui { @media screen { #ms-stock-check-modal > div { background-image: linear-gradient(rgb(16, 18, 21) 0%, rgb(11, 13, 16) 100%) !important; } } }
 @layer iba-ui { @media screen { #iba-srv-confirm-modal { background-color: rgba(4, 12, 22, 0.35) !important; } } }
@@ -371,7 +413,17 @@ body.iba-phone #iba-phone #wd-inv-mobile-material-finder select option { backgro
 @layer iba-ui { html body.iba-shell-on #im-reporting#im-reporting#im-reporting .iba-records-sheet { background-image: linear-gradient(170deg, rgba(17, 19, 22, 0.25) 0%, rgba(7, 9, 12, 0.33) 100%) !important; backdrop-filter: blur(10px) saturate(1.4) !important; } }
 @layer iba-ui { html body.iba-shell-on #im-reporting#im-reporting#im-reporting .iba-records-sheet .grid-header { background-color: rgba(12, 14, 17, 0.43) !important; backdrop-filter: blur(10px) saturate(1.3) !important; } }
 @layer iba-ui { html body.iba-shell-on #im-reporting#im-reporting#im-reporting .im-nested-invoice-table :is(thead th, thead td) { background-color: rgba(12, 14, 17, 0.6) !important; } }
-@layer iba-ui { html body.iba-shell-on:not(#iba-p10a):not(#iba-p10b) :is(#wd-reporting #reporting-printable-area > .table-wrapper, #wd-activetask > .table-wrapper, #inv-active-job > .table-wrapper, #wd-material-stock .ms-premium-tablewrap, #im-existing-invoices-container > .table-wrapper, #im-payments .im-payment-cart-table-wrap, #wd-dashboard .wd-payment-pocket-table-wrap, #wd-dashboard .wd-paid-po-history-table-wrap, #inv-active-job #iba-aj-folder, #im-po-closeout #im-po-closeout-tabs, #im-invoice-entry #im-modal-po-details) { background-image: linear-gradient(170deg, rgba(17, 19, 22, 0.25) 0%, rgba(7, 9, 12, 0.33) 100%) !important; backdrop-filter: blur(10px) saturate(1.4) !important; } }
+@layer iba-ui { html body.iba-shell-on:not(#iba-p10a):not(#iba-p10b) #wd-reporting #reporting-printable-area > .table-wrapper,
+html body.iba-shell-on:not(#iba-p10a):not(#iba-p10b) #wd-activetask > .table-wrapper:not(#iba-sp),
+html body.iba-shell-on:not(#iba-p10a):not(#iba-p10b) #inv-active-job > .table-wrapper:not(#iba-sp),
+html body.iba-shell-on:not(#iba-p10a):not(#iba-p10b) #wd-material-stock .ms-premium-tablewrap:not(#iba-sp),
+html body.iba-shell-on:not(#iba-p10a):not(#iba-p10b) #im-existing-invoices-container > .table-wrapper:not(#iba-sp),
+html body.iba-shell-on:not(#iba-p10a):not(#iba-p10b) #im-payments .im-payment-cart-table-wrap:not(#iba-sp),
+html body.iba-shell-on:not(#iba-p10a):not(#iba-p10b) #wd-dashboard .wd-payment-pocket-table-wrap:not(#iba-sp),
+html body.iba-shell-on:not(#iba-p10a):not(#iba-p10b) #wd-dashboard .wd-paid-po-history-table-wrap:not(#iba-sp),
+html body.iba-shell-on:not(#iba-p10a):not(#iba-p10b) #inv-active-job #iba-aj-folder:not(.iba-sp),
+html body.iba-shell-on:not(#iba-p10a):not(#iba-p10b) #im-po-closeout #im-po-closeout-tabs:not(.iba-sp),
+html body.iba-shell-on:not(#iba-p10a):not(#iba-p10b) #im-invoice-entry #im-modal-po-details:not(.iba-sp) { background-image: linear-gradient(170deg, rgba(17, 19, 22, 0.25) 0%, rgba(7, 9, 12, 0.33) 100%) !important; backdrop-filter: blur(10px) saturate(1.4) !important; } }
 @layer iba-ui { html body.iba-shell-on:not(#iba-p10a):not(#iba-p10b) #im-po-closeout #im-po-closeout-list > div { background-image: linear-gradient(160deg, rgba(17, 19, 22, 0.24) 0%, rgba(7, 9, 12, 0.31) 100%) !important; backdrop-filter: blur(10px) saturate(1.4) !important; } }
 @layer iba-ui { html body.iba-shell-on:not(#iba-p10a):not(#iba-p10b):not(#iba-p10c):not(#iba-p10d) :is(#workdesk-view, #invoice-management-view, #inventory-view, .modal-overlay, #ms-stock-check-modal) table:not(td table) > thead > tr > th { background-color: rgba(12, 14, 17, 0.44) !important; backdrop-filter: blur(10px) saturate(1.3) !important; } }
 @layer iba-ui { html body.iba-shell-on:not(#iba-p10a):not(#iba-p10b) #im-existing-invoices-container tfoot td { background-color: rgba(12, 14, 17, 0.55) !important; } }

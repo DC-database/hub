@@ -63,7 +63,9 @@
         var have = loadedSet();
         var listed = listedIn(html);
         if (listed.length < 5) return ''; // not the real page (error page, login wall...)
-        var miss = listed.filter(function (u) { return !have[u]; });
+        // 18.0.0 patch 793: the app-install file (manifest) is picked by code (IRIS app or normal), only one of the two ever loads:
+        // it counted as "missing" and gave everyone one extra reload. Manifests are not code, so they are not compared.
+        var miss = listed.filter(function (u) { return !have[u] && !/(^|\/)(manifest\.json|[\w.-]*\.webmanifest)\?/i.test(u); });
         return miss.length ? miss.sort().join('|') : '';
     }
 

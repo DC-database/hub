@@ -1,3 +1,6 @@
+/* 18.0.0 patch 795 (speed): selectors that ended in :is(a, b, c) are written out one by one, so the browser files each
+   under its id / class / tag instead of testing it on every element. :not(#iba-sp) / :not(.iba-sp) / :not(iba-sp) are
+   no-ops that keep each one's weight (specificity) exactly as the :is() had it. Same look. */
 /* 17.0.5 patch 205 (martin): no coloured side stripe on cards and rows - plain CSS version.
    Made from the app's own style sheets (same rules as js/iba-1705-nostripe.js) so it works even where
    the browser does not let scripts read style sheets (page opened as a file). Loaded last. Print untouched. */
@@ -82,7 +85,8 @@
 /* iba-ui.css */ @media screen and (min-width: 901px) { @layer iba-ui { body.iba-shell-on #im-reporting#im-reporting .iba-records-sheet .invoice-card > .master-grid-row:hover { box-shadow: none !important; } } }
 /* iba-ui.css */ @media screen and (min-width: 901px) { @layer iba-ui { body.iba-shell-on #im-reporting#im-reporting .iba-records-sheet .invoice-card.expanded { box-shadow: none !important; } } }
 /* iba-ui.css */ @media screen and (min-width: 901px) { @layer iba-ui { body.iba-shell-on #im-reporting#im-reporting .iba-records-sheet .invoice-card.expanded > .master-grid-row { box-shadow: none !important; } } }
-/* iba-ui.css */ @layer iba-ui { html body.iba-shell-on #wd-dashboard .wd-cork-note :is(.wd-note-current-note, .wd-note-current-status) { border-left-width: 0 !important; } }
+/* iba-ui.css */ @layer iba-ui { html body.iba-shell-on #wd-dashboard .wd-cork-note .wd-note-current-note,
+html body.iba-shell-on #wd-dashboard .wd-cork-note .wd-note-current-status { border-left-width: 0 !important; } }
 /* iba-ui-popups.css */ @layer iba-ui { @media screen { .modal-overlay:not(#standard-job-modal) :is(.choices__list--dropdown, .choices__list[aria-expanded]) .choices__item.is-highlighted { box-shadow: none !important; } } }
 /* iba-ui-popups.css */ @layer iba-ui { @media screen { .modal-overlay:not(#standard-job-modal) > .modal-container tbody tr.iba-row-checked > td:first-child { box-shadow: none !important; } } }
 /* iba-ui-popups.css */ @layer iba-ui { @media screen { #iba-attention-menu .iba-attn-opt { border-left-width: 0 !important; } } }

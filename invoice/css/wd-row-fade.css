@@ -1,3 +1,6 @@
+/* 18.0.0 patch 795 (speed): selectors that ended in :is(a, b, c) are written out one by one, so the browser files each
+   under its id / class / tag instead of testing it on every element. :not(#iba-sp) / :not(.iba-sp) / :not(iba-sp) are
+   no-ops that keep each one's weight (specificity) exactly as the :is() had it. Same look. */
 /* Soft end fade. Left fade starts on the first visible cell, not a hidden column. */
 html body.iba-shell-on:not(.inventory-mode) #workdesk-view#workdesk-view#workdesk-view #wd-activetask table,
 html body.iba-shell-on:not(.inventory-mode) #workdesk-view#workdesk-view#workdesk-view #wd-reporting #job-records-table {
@@ -115,8 +118,18 @@ html body.iba-shell-on #workdesk-view#workdesk-view#workdesk-view#workdesk-view#
   background-color: transparent !important;
   background-image: linear-gradient(90deg, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0.20) calc(100% - 72px), rgba(255,255,255,0) 100%) !important;
 }
-html body.iba-shell-on #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr:hover td :is(span, strong, em, a, small, div),
-html body.iba-shell-on #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-dashboard .wd-paid-po-history-table tbody tr:hover td :is(span, strong, em, a, small, div) {
+html body.iba-shell-on #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr:hover td span,
+html body.iba-shell-on #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr:hover td strong,
+html body.iba-shell-on #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr:hover td em,
+html body.iba-shell-on #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr:hover td a,
+html body.iba-shell-on #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr:hover td small,
+html body.iba-shell-on #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-dashboard .wd-payment-pocket-table tbody tr:hover td div,
+html body.iba-shell-on #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-dashboard .wd-paid-po-history-table tbody tr:hover td span,
+html body.iba-shell-on #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-dashboard .wd-paid-po-history-table tbody tr:hover td strong,
+html body.iba-shell-on #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-dashboard .wd-paid-po-history-table tbody tr:hover td em,
+html body.iba-shell-on #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-dashboard .wd-paid-po-history-table tbody tr:hover td a,
+html body.iba-shell-on #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-dashboard .wd-paid-po-history-table tbody tr:hover td small,
+html body.iba-shell-on #workdesk-view#workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-dashboard .wd-paid-po-history-table tbody tr:hover td div {
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
   background: transparent !important;
@@ -247,7 +260,8 @@ html body.iba-shell-on:not(.inventory-mode) #workdesk-view#workdesk-view#workdes
 html body.iba-shell-on:not(.inventory-mode) #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-reporting #job-records-table tbody tr:hover .wd-action-history,
 html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-reporting #job-records-table tbody tr:hover .history-btn,
 html body.iba-shell-on.inventory-mode #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-reporting #job-records-table tbody tr:hover .wd-action-history,
-html body.iba-shell-on:not(.inventory-mode) #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-activetask table tbody tr:hover td:last-child :is(button, a) {
+html body.iba-shell-on:not(.inventory-mode) #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-activetask table tbody tr:hover td:last-child button,
+html body.iba-shell-on:not(.inventory-mode) #workdesk-view#workdesk-view#workdesk-view#workdesk-view #wd-activetask table tbody tr:hover td:last-child a {
   background: rgba(11,42,74,0.92) !important;
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;

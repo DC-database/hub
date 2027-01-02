@@ -1,3 +1,6 @@
+/* 18.0.0 patch 795 (speed): selectors that ended in :is(a, b, c) are written out one by one, so the browser files each
+   under its id / class / tag instead of testing it on every element. :not(#iba-sp) / :not(.iba-sp) / :not(iba-sp) are
+   no-ops that keep each one's weight (specificity) exactly as the :is() had it. Same look. */
 /*
  * IBA INVOICE RECORDS — STANDALONE MOBILE UI
  * Version 12.3.0
@@ -542,7 +545,10 @@
     border-color: #183d63 !important;
   }
 
-  #invoice-management-view #im-nav :is(a, button, i, span) {
+  #invoice-management-view #im-nav a,
+#invoice-management-view #im-nav button,
+#invoice-management-view #im-nav i,
+#invoice-management-view #im-nav span {
     color: #ffffff !important;
   }
 

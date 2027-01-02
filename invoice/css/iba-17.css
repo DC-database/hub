@@ -1,3 +1,6 @@
+/* 18.0.0 patch 795 (speed): selectors that ended in :is(a, b, c) are written out one by one, so the browser files each
+   under its id / class / tag instead of testing it on every element. :not(#iba-sp) / :not(.iba-sp) / :not(iba-sp) are
+   no-ops that keep each one's weight (specificity) exactly as the :is() had it. Same look. */
 /* ==========================================================================
    css/iba-17.css — 17.0.0 patch 4
    Pop-up windows (Process, approvals, payments, history, ...) in the same
@@ -143,7 +146,8 @@
   body #im-batch-entry #iba-batch-sum-all {
     background: rgba(185, 164, 245, 0.16) !important; border: 1px solid rgba(185, 164, 245, 0.55) !important; color: #D8CCFB !important; -webkit-text-fill-color: #D8CCFB !important;
   }
-  :is(#im-batch-table-body .btn-quick-status-app, #iba-batch-sum-all):hover { filter: brightness(1.15) !important; }
+  #im-batch-table-body .btn-quick-status-app:hover,
+#iba-batch-sum-all:not(.iba-sp):hover { filter: brightness(1.15) !important; }
 }
 
 /* 17.0.0 patch 20: no blur on the page behind any pop-up (only the dim) */
@@ -168,8 +172,12 @@
     border: 1px solid rgba(227, 201, 138, 0.3) !important;
     box-shadow: 0 28px 70px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
   }
-  html body.iba-shell-on.iba-add-job-page #standard-job-modal#standard-job-modal > .modal-container :is(.modal-header, .modal-footer, .modal-content),
-  html body #transfer-job-modal#transfer-job-modal#transfer-job-modal > .modal-container :is(.modal-header, .modal-footer, .modal-content) {
+  html body.iba-shell-on.iba-add-job-page #standard-job-modal#standard-job-modal > .modal-container .modal-header,
+html body.iba-shell-on.iba-add-job-page #standard-job-modal#standard-job-modal > .modal-container .modal-footer,
+html body.iba-shell-on.iba-add-job-page #standard-job-modal#standard-job-modal > .modal-container .modal-content,
+html body #transfer-job-modal#transfer-job-modal#transfer-job-modal > .modal-container .modal-header,
+html body #transfer-job-modal#transfer-job-modal#transfer-job-modal > .modal-container .modal-footer,
+html body #transfer-job-modal#transfer-job-modal#transfer-job-modal > .modal-container .modal-content {
     background: transparent !important;
     background-color: transparent !important;
   }
@@ -177,8 +185,14 @@
   html body #transfer-job-modal#transfer-job-modal#transfer-job-modal > .modal-container > .modal-header {
     background: rgba(8, 18, 30, 0.22) !important;
   }
-  html body.iba-shell-on.iba-add-job-page #standard-job-modal#standard-job-modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea, .choices__inner),
-  html body #transfer-job-modal#transfer-job-modal#transfer-job-modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea, .choices__inner) {
+  html body.iba-shell-on.iba-add-job-page #standard-job-modal#standard-job-modal input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+html body.iba-shell-on.iba-add-job-page #standard-job-modal#standard-job-modal select:not(.iba-sp):not(.iba-sp):not(.iba-sp),
+html body.iba-shell-on.iba-add-job-page #standard-job-modal#standard-job-modal textarea:not(.iba-sp):not(.iba-sp):not(.iba-sp),
+html body.iba-shell-on.iba-add-job-page #standard-job-modal#standard-job-modal .choices__inner:not(.iba-sp):not(.iba-sp):not(iba-sp),
+html body #transfer-job-modal#transfer-job-modal#transfer-job-modal input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+html body #transfer-job-modal#transfer-job-modal#transfer-job-modal select:not(.iba-sp):not(.iba-sp):not(.iba-sp),
+html body #transfer-job-modal#transfer-job-modal#transfer-job-modal textarea:not(.iba-sp):not(.iba-sp):not(.iba-sp),
+html body #transfer-job-modal#transfer-job-modal#transfer-job-modal .choices__inner:not(.iba-sp):not(.iba-sp):not(iba-sp) {
     background-color: rgba(6, 14, 24, 0.42) !important;
     border-color: rgba(255, 255, 255, 0.16) !important;
   }
@@ -208,12 +222,14 @@
     border: 1px solid rgba(255, 255, 255, 0.18) !important;
     color: #fff !important;
   }
-  html body #wd-forward-task-modal#wd-forward-task-modal :is(.wd-forward-modal-body, .wd-forward-modal-actions) {
+  html body #wd-forward-task-modal#wd-forward-task-modal .wd-forward-modal-body,
+html body #wd-forward-task-modal#wd-forward-task-modal .wd-forward-modal-actions {
     background: transparent !important;
     background-color: transparent !important;
   }
   html body #wd-forward-task-modal#wd-forward-task-modal .wd-forward-field > span { color: #E3C98A !important; }
-  html body #wd-forward-task-modal#wd-forward-task-modal :is(select, textarea) {
+  html body #wd-forward-task-modal#wd-forward-task-modal select,
+html body #wd-forward-task-modal#wd-forward-task-modal textarea {
     background-color: rgba(6, 14, 24, 0.42) !important;
     border: 1px solid rgba(255, 255, 255, 0.16) !important;
     color: #F3EAD3 !important;
@@ -312,7 +328,8 @@
 .iba-shell-left .iba-analog-clock[data-face="square"] .iba-clock-minute { width: 2px; background: #F3EAD3; }
 .iba-shell-left .iba-analog-clock[data-face="square"] .iba-clock-second { background: #F59E0B; }
 .iba-shell-left .iba-analog-clock[data-face="square"] .iba-clock-dot { width: 4px; height: 4px; margin: -2px 0 0 -2px; background: #F59E0B; box-shadow: 0 0 0 1.5px #0b1220; }
-.iba-shell-left .iba-analog-clock[data-face="digital"] :is(.iba-clock-num, .iba-clock-face) { display: none; }
+.iba-shell-left .iba-analog-clock[data-face="digital"] .iba-clock-num,
+.iba-shell-left .iba-analog-clock[data-face="digital"] .iba-clock-face { display: none; }
 .iba-shell-left .iba-analog-clock[data-face="digital"] .iba-clock-digital {
   display: flex; position: absolute; inset: 0; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
 }

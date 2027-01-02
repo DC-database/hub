@@ -1,3 +1,6 @@
+/* 18.0.0 patch 795 (speed): selectors that ended in :is(a, b, c) are written out one by one, so the browser files each
+   under its id / class / tag instead of testing it on every element. :not(#iba-sp) / :not(.iba-sp) / :not(iba-sp) are
+   no-ops that keep each one's weight (specificity) exactly as the :is() had it. Same look. */
 /* ==========================================================================
    css/iba-1702-glass.css — 17.0.2 patch 6
    1) Batch Entry cards, the Set All panel and the Invoice Records list in
@@ -26,7 +29,9 @@
     background: rgba(255, 255, 255, 0.035) !important;
     border-bottom-color: rgba(255, 255, 255, 0.09) !important;
   }
-  html body.iba-shell-on #im-batch-entry#im-batch-entry .batch-invoice-card[data-ui-skin] :is(input.batch-input, select.batch-input, .batch-attention-btn) {
+  html body.iba-shell-on #im-batch-entry#im-batch-entry .batch-invoice-card[data-ui-skin] input.batch-input,
+html body.iba-shell-on #im-batch-entry#im-batch-entry .batch-invoice-card[data-ui-skin] select.batch-input,
+html body.iba-shell-on #im-batch-entry#im-batch-entry .batch-invoice-card[data-ui-skin] .batch-attention-btn:not(iba-sp) {
     background-color: rgba(6, 14, 24, 0.45) !important;
     border-color: rgba(255, 255, 255, 0.16) !important;
   }
