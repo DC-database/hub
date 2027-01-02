@@ -1,3 +1,8 @@
+18.0.0 patch 812 - 02-Jan-2027
+1. HR transfers (martin): "No single Finance Manager found" on Send to HR Manager. Mostafa's Position is "Finance", not "Finance Manager", so the app could not find him. Now the HR Manager is found by his account (name + mobile); the form picks him, open requests get him after the MD / COO, and Send to HR Manager works.
+IRIS note: HR manpower transfers
+Files: index.html, js/iba-hr.js, js/iba-iris-brain.js
+
 18.0.0 patch 811 - 02-Jan-2027
 1. HR transfers (martin): the Finance Manager (HR Manager) approves every deployment. HR-TRF-0029 reached Ready for HR to schedule without him because no HR Manager was named on its form. Now the HR Manager box is required (filled with the Finance Manager if empty); open requests without one get him before the last signature; requests already at Ready for deployment without his approval show "Needs HR Manager approval", cannot be deployed, and HR presses "Send to HR Manager".
 IRIS note: HR manpower transfers

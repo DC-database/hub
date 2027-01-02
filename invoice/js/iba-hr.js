@@ -523,7 +523,7 @@ async function approverList() {
     if (norm(u.Status) === 'disabled' || norm(u.Status) === 'inactive') return;
     const n = String(u.Name).trim();
     if (seen.has(n)) return; seen.add(n);
-    out.push({ name: n, pos: String(u.Position || '').trim() });
+    out.push({ name: n, pos: String(u.Position || '').trim(), mobile: String(u.Mobile || '').replace(/\D/g, '').replace(/^(?:00)?974(?=\d{8}$)/, ''), role: String(u.Role || '').trim() });
   });
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -874,13 +874,20 @@ async function updateHrWorkflow(key, update, error) {
   return result.snapshot.val();
 }
 // p804: the one HR Manager (Finance Manager) in the user list, '' if none or several
+// p812: Mr. Mostafa's Position in the app is just "Finance", so he is found by his account (name + mobile, like HR_RELEASERS);
+// a single "Finance ... Manager" position is the fallback.
+const HR_MANAGER = { name: 'mostafa', mobile: '50992090' };
+function isHrManagerAccount(a) { return !!a && norm(a.name) === HR_MANAGER.name && a.mobile === HR_MANAGER.mobile; }
 async function defaultHrManager() {
-  const list = (await approverList()).filter((a) => HRM_PICK.test(a.pos));
+  const all = await approverList();
+  const named = all.filter(isHrManagerAccount);
+  if (named.length === 1) return named[0].name;
+  const list = all.filter((a) => HRM_PICK.test(a.pos));
   return list.length === 1 ? list[0].name : '';
 }
 async function sendToHrManager(key) {
   const name = await defaultHrManager();
-  if (!name) throw new Error('No single Finance Manager found in the users list. Check the Position of the HR Manager.');
+  if (!name) throw new Error('The HR Manager (Mostafa) was not found in the users list. Check his account name and mobile.');
   return updateHrWorkflow(key, x => {
     if (!needsHrManager(x) || x.cancelled || !(canMaintainHrRequest(x) || canScheduleRelease(x))) return;
     return { ...x, signers: { ...(x.signers || {}), hrm: name }, status: 'For HR Manager', attention: name, queueKey: name + '|Waiting', updatedAt: Date.now() };
@@ -1925,7 +1932,8 @@ async function openEntry(prefill, contractual = false) {
     const list = accounts.filter(account => norm(account.name) !== norm(adminName));
     STEPS.forEach((s) => {
       const sel = w.querySelector('[data-sign="' + s.k + '"]');
-      const fit = list.filter((a) => s.rx.test(a.pos)), liked = s.pick ? fit.filter((a) => s.pick.test(a.pos)) : [];
+      const fit = list.filter((a) => s.rx.test(a.pos) || (s.k === 'hrm' && isHrManagerAccount(a))), hrmAcc = s.k === 'hrm' ? fit.filter(isHrManagerAccount) : [];
+      const liked = hrmAcc.length ? hrmAcc : s.pick ? fit.filter((a) => s.pick.test(a.pos)) : [];
       const pre = (p.signers && p.signers[s.k]) || (liked.length === 1 ? liked[0].name : fit.length === 1 ? fit[0].name : '');
       const opt = (a) => `<option value="${esc(a.name)}"${a.name === pre ? ' selected' : ''}>${esc(a.name)}${a.pos ? ' · ' + esc(a.pos) : ''}</option>`;
       sel.innerHTML = '<option value="">' + (s.k !== 'md' ? 'Choose…' : 'None (skip)') + '</option>' + fit.map(opt).join('') + (fit.length ? '<option disabled>──────────</option>' : '') + list.filter((a) => !fit.includes(a)).map(opt).join('');
