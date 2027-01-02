@@ -40,13 +40,15 @@ const CFG = {
 const ROOT = 'hr_requests', EMP = 'hr_employees', META = 'hr_meta', ESN_ROOT = 'hr_esn';
 const LOGO = 'https://raw.githubusercontent.com/DC-database/hub/refs/heads/main/logo%20(1).png';
 const SITE_URL = 'https://raw.githubusercontent.com/DC-database/Hub/main/Site.csv';
-// Signing order (p767: COO, HR Manager, Managing Director)
+// Signing order (p800: COO, Managing Director, then the HR Manager approves the deployment)
 const STEPS = [
   { k: 'coo', st: 'For COO', label: 'COO', rx: /\b(coo|chief operating officer|chief operations officer)\b/i },
-  // p767 (martin + HR 28-Dec-2026): real order is COO -> HR Manager -> Managing Director (MD waived: COO -> HR Manager)
+  { k: 'md', st: 'For MD', label: 'Managing Director', rx: /managing director|\bceo\b|chief executive/i },
+  // p800 (martin 2-Jan-2027): COO approves in the app -> MD signs on paper (HR ticks it) unless the COO waived it -> the HR Manager
+  // (Finance Manager) approves the DEPLOYMENT in the app -> only then HR presses Ready for deployment. He is not on the paper form.
+  // (p767 had COO -> HR Manager -> MD.)
   // p766 (martin 28-Dec-2026): the HR Manager who signs transfers is the Finance Manager (Mr. Mostafa), so that position counts too
-  { k: 'hrm', st: 'For HR Manager', label: 'HR Manager', rx: /\b(hr|human resources?)\b.*\bmanager\b|\bhr manager\b|\bfinance manager\b/i, pick: /\bfinance manager\b/i },
-  { k: 'md', st: 'For MD', label: 'Managing Director', rx: /managing director|\bceo\b|chief executive/i }
+  { k: 'hrm', st: 'For HR Manager', label: 'HR Manager', rx: /\b(hr|human resources?)\b.*\bmanager\b|\bhr manager\b|\bfinance manager\b/i, pick: /\bfinance manager\b/i }
 ];
 const WAITING = STEPS.map((s) => s.st);
 
@@ -147,10 +149,10 @@ function awaitingRelease(x) { return x?.status === 'Active' && x.requireSchedule
 function legacyDeployed(x) { return !!x && !x.requireScheduleRelease && x.status === 'Active' && !(x.signs || {}).hrm; }
 // p766: since this patch the HR Manager signs again after the MD (then HR confirms deployment), so on those requests
 // the third step is done only when HR has confirmed the deployment too.
-// p767: the HR Manager now signs before the MD, so his box is just his signature; deployment shows in the status / Next step box.
-function hrStepDone(x) { return x?.requireScheduleRelease ? !!((x.signs || {}).hrm || x.scheduleRelease) : !!((x?.signs || {}).hrm || legacyDeployed(x)); }
+// p800: the HR Manager is last again (he approves the deployment), so his box is done when HR has confirmed the deployment.
+function hrStepDone(x) { return x?.requireScheduleRelease ? !!x.scheduleRelease : !!((x?.signs || {}).hrm || legacyDeployed(x)); }
 function hrStepLabel(x) {
-  if (x?.requireScheduleRelease && (x.signs || {}).hrm) return 'HR Manager ✓';
+  if (x?.requireScheduleRelease && (x.signs || {}).hrm) return x.scheduleRelease ? 'HR Manager ✓ · Deployed ✓' : 'HR Manager ✓ · HR confirmation';
   if (x?.requireScheduleRelease && (x.status === 'Active' || !String((x.signers || {}).hrm || '').trim())) return x.scheduleRelease ? 'HR · Deployment confirmed ✓' : 'HR confirmation';
   if ((x?.signs || {}).hrm) return 'HR Manager ✓';
   return legacyDeployed(x) ? 'HR · Deployed ✓' : 'HR Manager';
@@ -976,7 +978,7 @@ table{width:100%;border-collapse:collapse;font-size:8.4pt}th{background:#0b3a5b;
 td{border:1px solid #9aa5b1;padding:4px 5px;height:19px;vertical-align:middle}td.c{text-align:center}td.task{font-size:8.4pt}
 .tot{display:flex;justify-content:flex-end;margin-top:10px}.tot table{width:auto}.tot td{font-size:8.6pt;padding:4px 10px}
 .rq{margin:14px 0 4px;font-size:9.5pt}.rq small{display:block;margin:2px 0 0 88px;color:#475569}
-.sgs{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;margin-top:18px}.sg{text-align:center}.sp{height:46px;display:flex;align-items:flex-end;justify-content:center}
+.sgs{display:grid;grid-template-columns:repeat(2,1fr);gap:36px;margin-top:18px}.sg{text-align:center}.sp{height:46px;display:flex;align-items:flex-end;justify-content:center}
 .ln{border-top:1px solid #334155;padding-top:4px;font-size:9pt}.ln small{display:block;font-size:7.5pt;color:#64748b}
 .stamp{display:inline-block;border:1.5px solid #0a7a8a;color:#0a7a8a;border-radius:4px;padding:2px 8px;font-size:7.5pt;font-weight:700;line-height:1.3}
 .ppr{font-size:7.5pt;color:#64748b}
@@ -988,7 +990,7 @@ td{border:1px solid #9aa5b1;padding:4px 5px;height:19px;vertical-align:middle}td
 <table><thead><tr><th style="width:4%">SN</th><th style="width:9%">Employee Code</th><th style="width:20%">Employee Name</th><th style="width:13%">Designation</th><th>Assigned Task</th><th style="width:9%">Transfer Start Date</th><th style="width:9%">Completion Date</th><th style="width:6%">Duration</th></tr></thead><tbody>${body}</tbody></table>
 <div class="tot"><table>${MANPOWER_FIELDS.map(({ key, label }) => `<tr><td>Total Present ${key === "presentManpower" && x.presentCN == null && x.presentIndirect == null ? "Direct" : label} Manpower at site:</td><td><b>${esc(manpowerCount(x[key]))}</b></td></tr>`).join("")}<tr><td>${x.extension ? "Total:" : "Total (including " + n + " incoming):"}</td><td><b>${esc(manpowerTotal(x, x.extension ? 0 : n))}</b></td></tr></table></div>
 <div class="rq">Requested By: <b>${esc(printName(x.requestedBy))}</b>${x.requestedTitle ? '<small>' + esc(x.requestedTitle) + '</small>' : ''}</div>
-<div class="sgs">${STEPS.map((s) => signBox(x, s)).join('')}</div>
+<div class="sgs">${STEPS.filter((s) => s.k !== 'hrm').map((s) => signBox(x, s)).join('')}</div>
 <div class="cm"><b>Comments (if any)</b>${esc(x.comments || '')}${x.decision && x.decision.note ? '<br>Rejected note: ' + esc(x.decision.note) : ''}</div>
 </body></html>`;
 }
