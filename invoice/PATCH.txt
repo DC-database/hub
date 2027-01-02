@@ -1,3 +1,8 @@
+18.0.0 patch 797 - 02-Jan-2027
+1. ESN page 1 size (martin: the COO approved page 1 printed "so small", ESN box 41 mm instead of 46). Since patch 758 every page 1 was shrunk to about 90% to fit inside A4 with 10 mm margins, also pages that already have their own white border. Now the system looks where the printing on the page actually is: if it already sits 10 mm inside the paper, the page prints at full size; it shrinks only as much as needed to keep the printing 10 mm from the edges (never bigger than 100%), and moves a little if the printing is off-centre. Same for Rafi's Ready to Print, Ana's page 1, Printed today and the COO approved window (one shared fit). If the page cannot be checked, the old 90% fit is used.
+IRIS note: ESN printing
+Files: index.html, js/iba-office-print.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 796 - 02-Jan-2027
 1. New assistant skill "Advance payment" (All skills > LPO and PO file, Super Admin, martin): a window with a drop box. Drop a PO Excel file named like 67905-25%.xlsx (or click to pick, several at once). The % comes from the file name (type it in the window if missing). Total = sum of Document Extended Cost of all PO lines. Original lines get Unit Price 0; 4 lines are added under the last one, copied from it: Advance Payment 25% (Unit Price total, Our Quantity 0.25, Supplier), Outstanding Payment (Unit Price 1, Our Quantity total - advance, Supplier), then the same two with Qty Option Our; UOM SUM; Line numbers continue. Shows total / advance / outstanding, then Download "<name> - payment.xlsx".
 2. Runs in the browser only (ExcelJS loaded on first use from jsdelivr); nothing uploaded or saved in Firebase. Same result as the office PC helper (D:\IBA OFFICE\Advance\Drop here).

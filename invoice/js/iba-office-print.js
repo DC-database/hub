@@ -25,7 +25,7 @@
 (function () {
 'use strict';
 if (window.ibaOfficePrint) return;
-const VERSION = '18.0.0-p768';
+const VERSION = '18.0.0-p797';
 const HELPER_MIN = '18.0.0-p151'; // patch 151: helper that checks the Windows queue
 const ROOT = 'system_settings/office_print_queue';
 const HELPER = 'http://localhost:47123';
@@ -355,6 +355,28 @@ async function stampPage1(bytes, x, place, opt) {
 // so EVERY page 1 is now fitted inside A4 with a 10 mm safe margin on each side (about 90%, centred, same shape).
 // 10 mm, not 5: the A4 Color driver also seems to enlarge the page ~2.7% (ESN drifted toward the corner on the scan).
 const A4W = 595.28, A4H = 841.89, SAFE_MM = 10; // p759: the ESN is stamped BEFORE this fit, so it shrinks and moves with the page
+// p797 (martin: the COO approved page 1 came out "so small", ESN box 41 mm instead of 46): p758 shrank EVERY page to ~90%,
+// also pages that already have their own white border. Now the printed part of the page (ink, found by drawing the page
+// small with pdf.js) must sit 10 mm inside the paper: the page shrinks only as much as that needs (never enlarged),
+// and moves a little if the ink is off-centre. No pdf.js, or it fails = the old p758 fit.
+async function inkBox(bytes, Wv, Hv) {
+  if (!window.pdfjsLib) return null;
+  try {
+    const doc = await window.pdfjsLib.getDocument({ data: bytes.slice(0) }).promise, pg = await doc.getPage(1);
+    const v0 = pg.getViewport({ scale: 1 }), sc = Math.min(1, 700 / Math.max(v0.width, v0.height)), v = pg.getViewport({ scale: sc });
+    const c = document.createElement('canvas'); c.width = Math.ceil(v.width); c.height = Math.ceil(v.height);
+    const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    await pg.render({ canvasContext: x, viewport: v }).promise; try { doc.destroy(); } catch (_) {}
+    const W = c.width, H = c.height, d = x.getImageData(0, 0, W, H).data, col = new Uint16Array(W), row = new Uint16Array(H);
+    for (let y = 0; y < H; y++) for (let i = 0; i < W; i++) { const k = (y * W + i) * 4; if (d[k] * 0.3 + d[k + 1] * 0.59 + d[k + 2] * 0.11 < 200) { col[i]++; row[y]++; } }
+    const MIN = 3; // a column / row counts as printed with 3+ dark dots (scanner dust is ignored)
+    let l = 0, r = W - 1, t = 0, b = H - 1;
+    while (l < W && col[l] < MIN) l++; while (r > l && col[r] < MIN) r--; while (t < H && row[t] < MIN) t++; while (b > t && row[b] < MIN) b--;
+    if (l >= r || t >= b) return null;
+    const fx = Wv / W, fy = Hv / H; // canvas dots -> page points (visible page, top-left origin)
+    return { l: l * fx, r: (r + 1) * fx, t: t * fy, b: (b + 1) * fy };
+  } catch (e) { console.warn('[ready to print] ink check skipped', e); return null; }
+}
 async function fitA4(bytes) {
   const L = await pdfLib();
   const src = await L.PDFDocument.load(bytes, { ignoreEncryption: true });
@@ -363,14 +385,24 @@ async function fitA4(bytes) {
   const rot = ((pg.getRotation().angle % 360) + 360) % 360, side = rot === 90 || rot === 270;
   const Wv = side ? box.height : box.width, Hv = side ? box.width : box.height;
   const land = Wv > Hv, TW = land ? A4H : A4W, TH = land ? A4W : A4H, M = SAFE_MM * 72 / 25.4;
-  const s = Math.min(1, (TW - 2 * M) / Wv, (TH - 2 * M) / Hv), dx = (TW - Wv * s) / 2, dy = (TH - Hv * s) / 2;
+  const ink = await inkBox(bytes, Wv, Hv);
+  let s, dx, dy;
+  if (ink) {
+    s = Math.min(1, (TW - 2 * M) / (ink.r - ink.l), (TH - 2 * M) / (ink.b - ink.t));
+    dx = (TW - Wv * s) / 2; dy = (TH - Hv * s) / 2;
+    const iL = dx + ink.l * s, iR = dx + ink.r * s, iTop = dy + (Hv - ink.t) * s, iBot = dy + (Hv - ink.b) * s; // on the A4 sheet, y up
+    if (iL < M) dx += M - iL; else if (iR > TW - M) dx -= iR - (TW - M);
+    if (iBot < M) dy += M - iBot; else if (iTop > TH - M) dy -= iTop - (TH - M);
+  } else {
+    s = Math.min(1, (TW - 2 * M) / Wv, (TH - 2 * M) / Hv); dx = (TW - Wv * s) / 2; dy = (TH - Hv * s) / 2;
+  }
   const out = await L.PDFDocument.create(), page = out.addPage([TW, TH]);
   const emb = await out.embedPage(pg, { left: box.x, bottom: box.y, right: box.x + box.width, top: box.y + box.height });
   const w = box.width * s, h = box.height * s; // unrotated size after scaling
   // /Rotate turns the page clockwise; drawPage turns counter-clockwise around (x, y)
   const at = { 0: [dx, dy, 0], 90: [dx, dy + w, -90], 180: [dx + w, dy + h, 180], 270: [dx + h, dy, 90] }[rot] || [dx, dy, 0];
   page.drawPage(emb, { x: at[0], y: at[1], xScale: s, yScale: s, rotate: L.degrees(at[2]) });
-  console.info('[ready to print] page 1 ' + Math.round(Wv / 72 * 25.4) + 'x' + Math.round(Hv / 72 * 25.4) + ' mm fitted inside A4 with ' + SAFE_MM + ' mm margins (' + Math.round(s * 1000) / 10 + '%)');
+  console.info('[ready to print] page 1 ' + Math.round(Wv / 72 * 25.4) + 'x' + Math.round(Hv / 72 * 25.4) + ' mm printed at ' + Math.round(s * 1000) / 10 + '%' + (ink ? ' (printed part kept ' + SAFE_MM + ' mm inside the paper)' : ' (fitted with ' + SAFE_MM + ' mm margins, ink not checked)'));
   return await out.save();
 }
 
