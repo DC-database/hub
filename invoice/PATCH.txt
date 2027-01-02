@@ -1,6 +1,7 @@
 18.0.0 patch 827 - 02-Jan-2027
 1. Test mode On: Invoice Entry status CEO Approval fills Attention with the Super Admin (was still Hamad) and lists him in the CEO Approval picker.
-Files: index.html, js/app-attention-validation.js, js/app-invoice-entry-search.js
+IRIS note: CEO Approval
+Files: index.html, js/app-attention-validation.js, js/app-invoice-entry-search.js, js/iba-iris-brain.js
 
 18.0.0 patch 826 - 02-Jan-2027
 1. The CEO approver test switch is now simply "Test mode" On / Off (Settings card on PC, phone menu). On = you approve as COO and CEO.
