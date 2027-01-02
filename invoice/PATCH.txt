@@ -1,3 +1,8 @@
+18.0.0 patch 799 - 02-Jan-2027
+1. HR transfers (martin): HR can no longer complete the HR Manager step for Mr. Mostafa. The "HR Manager signed on paper" button is removed and the save refuses it, so the HR Manager must press Approve himself in the app (phone or PC, H- ESN), like the COO. Ready for deployment shows only after the real approvals. MD paper signing unchanged; requests already ticked stay as they are.
+IRIS note: HR manpower transfers
+Files: index.html, js/iba-hr.js, js/iba-iris-brain.js
+
 18.0.0 patch 798 - 02-Jan-2027
 1. PO Pull Out (martin): nothing prints by itself any more. After a Rina collection, a confirmed receipt or the daily check, Sami marks every PO whose original is Active in Progress-PO Inactive at once and keeps it on the PO Pull Out list (Pulled), with the time it was collected, the invoice no. and what found it. The old automatic daily printed lists (p372-391) no longer print.
 2. Not found in Progress-PO: a collected or receipted PO whose original is not Active (still in approval, or approved and not put back) goes in its own table with the PO's PREVIOUS invoice (invoice no., amount, status, date). Nothing is changed for it. When its original is Active again, Sami marks it Inactive and moves it to Pulled (Found later); a row can also be removed with its x.

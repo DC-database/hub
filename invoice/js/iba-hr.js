@@ -772,6 +772,8 @@ async function sign(entry, how, { waiveMd = false } = {}) {
   if (!step) throw new Error('Already ' + (cur.status || 'done') + '.');
   if (how === 'screen' && !canSignHrRequest(cur)) throw new Error('This request is not waiting for you.');
   if (how === 'paper' && !canMaintainHrRequest(cur)) throw new Error('Only HR can record live paper signatures.');
+  // p799 (martin 2-Jan-2027): the HR Manager (Finance Manager) must approve himself in the app; HR can no longer tick it for him
+  if (how === 'paper' && step.k === 'hrm') throw new Error('The HR Manager approves in the app himself (phone or PC).');
   if (waiveMd && (how !== 'screen' || !canWaiveMd(cur))) throw new Error('Only the assigned COO can skip this signature.');
   let esn = '', base = '';
   if (how === 'screen') {
@@ -783,6 +785,7 @@ async function sign(entry, how, { waiveMd = false } = {}) {
     if (x === null) return null; // p564: Firebase first runs a transaction with an empty local copy; answer null so it retries with the real record (was "It changed meanwhile")
     if (!x || stepOf(x)?.st !== step.st || (x.revision?.at || 0) !== (cur.revision?.at || 0) ||
         (how === 'paper' && step.k === 'coo' && x.requireScheduleRelease) ||
+        (how === 'paper' && step.k === 'hrm') ||
         (how === 'paper' && step.k === 'md' && x.requireScheduleRelease && !x.mdPrintOpenedAt) ||
         (how === 'screen' && !canSignHrRequest(x)) ||
         (how === 'paper' && !canMaintainHrRequest(x)) || (waiveMd && !canWaiveMd(x))) return;
@@ -2061,7 +2064,7 @@ function sideHtml() {
     <div class="iba-hr-acts">
       ${forMe ? `<button type="button" class="iba-hr-btn rej" data-rej="${esc(x.key)}">Reject</button><button type="button" class="iba-hr-btn ok" data-ok="${esc(x.key)}">Approve</button>
         ${st.k === 'coo' && !x.extension && !Object.keys(signs).length ? `<button type="button" class="iba-hr-btn" data-return-dates="${esc(x.key)}">Return to HR for changes</button>` : ''}` : ''}
-      ${hr && st && !mdPaper && (!x.requireScheduleRelease || st.k !== 'coo') ? `<button type="button" class="iba-hr-btn or" data-paper="${esc(x.key)}">${esc(st.label)} signed on paper</button>` : ''}
+      ${hr && st && !mdPaper && st.k !== 'hrm' && (!x.requireScheduleRelease || st.k !== 'coo') ? `<button type="button" class="iba-hr-btn or" data-paper="${esc(x.key)}">${esc(st.label)} signed on paper</button>` : ''}
       ${canRemindSigner(x) ? `<button type="button" class="iba-hr-btn" data-remind-mail="${esc(x.key)}" title="Email ${esc(signerOf(x).name)} a link to the approval page">Remind ${esc(signerOf(x).st.label)} by email</button><button type="button" class="iba-hr-btn" data-remind-wa="${esc(x.key)}" title="WhatsApp ${esc(signerOf(x).name)} a link to the approval page">Remind by WhatsApp</button>` : ''}
       ${canExtendRequest(x) ? `<button type="button" class="iba-hr-btn" data-ext-open="${esc(x.key)}">${x.test ? 'Test extension' : 'Request extension'}</button>` : ''}
       ${maintain && x.extension && scheduledDeployment(x) && !x.extensionAppliedAt ? `<button type="button" class="iba-hr-btn" data-ext-retry="${esc(x.key)}">Apply approved extension</button>` : ''}
