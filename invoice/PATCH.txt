@@ -1,3 +1,8 @@
+18.0.0 patch 826 - 02-Jan-2027
+1. The CEO approver test switch is now simply "Test mode" On / Off (Settings card on PC, phone menu). On = you approve as COO and CEO.
+IRIS note: CEO Approval
+Files: index.html, js/iba-1714-settabs.js, js/iba-phone-next.js, js/iba-iris-brain.js
+
 18.0.0 patch 825 - 02-Jan-2027
 1. CEO approver test switch: one place on the PC = Settings, Super Admin card "CEO approver (test)"; one on the phone = menu, Admin part. Removed from Ana Scan folders and the Invoice Management side menu (one door each).
 IRIS note: CEO Approval

@@ -64,12 +64,12 @@
             state: () => { const t = window.ibaDlMeter.today(); return (t.paused || t.globalPaused) ? ['Fail-safe ON', 'r'] : ['This PC ' + window.ibaDlMeter.fmt(t.total)]; },
             action: () => window.ibaDlMeter.open() },
         // p825 (martin): CEO approver test switch. Me (test) = the Super Admin counts as COO and CEO (see iba-approvals.js ibaCeoTest)
-        { id: 'ceotest', g: 'super', label: 'CEO approver (test)', sub: 'Me (test) = you count as COO and CEO', ic: 'user',
+        { id: 'ceotest', g: 'super', label: 'Test mode', sub: 'On = you approve as COO and CEO (for testing)', ic: 'user',
             cards: [], available: () => !!(window.ibaCeoTest && document.body.classList.contains('iba-is-super-admin')),
-            state: () => window.ibaCeoTest.on() ? ['Me (test)', 'r'] : ['MD', 'g'],
+            state: () => window.ibaCeoTest.on() ? ['On', 'r'] : ['Off', 'g'],
             action: async () => {
                 const T = window.ibaCeoTest, to = !T.on();
-                if (!confirm(to ? 'CEO approver: Me (test)?\n\nYou count as the COO and the CEO. New CEO Approval invoices come to you instead of the MD, until you switch back.' : 'CEO approver: MD?\n\nOnly the real COO and MD count again. New CEO Approval invoices go to the MD.')) return;
+                if (!confirm(to ? 'Turn Test mode ON?\n\nYou approve as the COO and the CEO.' : 'Turn Test mode OFF?\n\nThe real COO and MD approve again.')) return;
                 try { await T.set(to); } catch (e) { alert('Could not change it: ' + ((e && e.message) || e)); }
             } },
         { id: 'bgopen', g: 'super', label: 'Backgrounds & opening', sub: 'Photos and sign-in animation for everyone', ic: 'play', cards: ['#iba-shell-bg-settings', '#iba-login-opening-settings'] }
