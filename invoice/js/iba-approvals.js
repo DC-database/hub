@@ -75,7 +75,8 @@
         }
     };
     window.ibaCeoTest = ceoTest;
-    setTimeout(() => { ceoTest.load(); }, 4000);
+    // p822: listen (one tiny value) so a switch on the phone or another PC applies here at once, not only after a reload
+    setTimeout(() => { try { const d = mainDb(); if (!d) return ceoTest.load(); d.ref(CEO_TEST_PATH).on('value', (x) => { const v = x.val() === 'test'; if (v === ceoTest.v) return; ceoTest.v = v; try { localStorage.setItem(CEO_TEST_LS, v ? 'test' : ''); window.dispatchEvent(new CustomEvent('iba:ceo-approver', { detail: { test: v } })); } catch (_) {} }); } catch (_) { ceoTest.load(); } }, 4000);
 
     function superAdminName() {
         try { return (typeof SUPER_ADMIN_NAME !== 'undefined' && SUPER_ADMIN_NAME) ? SUPER_ADMIN_NAME : 'Irwin'; } catch (_) { return 'Irwin'; }
