@@ -10,7 +10,7 @@
 (function () {
 'use strict';
 if (window.ibaMdApproval) return;
-const VERSION = 'p788', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
+const VERSION = 'p789', ROOT = 'https://ibaqatar-my.sharepoint.com/personal/dc_iba_com_qa/Documents/DC%20Files/', FOLDER = 'MD Approval';
 const MM = 72 / 25.4;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -84,7 +84,7 @@ function clip(font, text, size, max) { let t = plain(text); if (font.widthOfText
 const js = (pdf, code) => pdf.context.obj({ Type: 'Action', S: 'JavaScript', JS: L.PDFHexString.fromText(code) });
 
 // p788 (martin): the vendor and site summaries ARE the combine summary the system already prints (same code: handleGenerateSummary fills the
-// Summary Note, ibaSummaryPageHtml of iba-17-p27.js makes the page). Added: each line opens its invoice, a Not OK box per line that is taken
+// Summary Note, ibaSummaryPageHtml of iba-17-p27.js makes the page). Added: the PO number opens its invoice, a Not OK box per line that is taken
 // off the total. Site summary = the site name in place of the vendor, and the vendor on each line. No Prepared By: only the MD signs.
 const PX = 96 / 25.4, PT = 72 / 96, PW = 196 * PX, PH = 273 * PX, MX = 7 * PX, MY = 6 * PX, SC = 3; // page box of the print: 7 mm sides, 6 mm top, 18 mm bottom
 const el = (id) => document.getElementById(id);
@@ -119,13 +119,12 @@ async function summaryPdf(g, ref, test) {
   const root = host.attachShadow({ mode: 'open' }); root.innerHTML = html.replace(/Inter,/g, ''); /* a web font is not there inside the picture, so measure without it */ document.body.appendChild(host);
   try {
     const Q = (s) => root.querySelector(s), page = Q('.p'), rows = [...root.querySelectorAll('.p>table tbody tr')], total = g.items.reduce((s, x) => s + pay(x), 0);
-    const st = document.createElement('style'); st.textContent = `.p{width:${PW}px;background:#fff;display:flow-root}.lk{color:#0b5cad;text-decoration:underline}.vn{display:block;font-weight:700}.cd b{white-space:nowrap}.cd.vendor b{white-space:normal}.th-no,.td-no{width:17mm;text-align:center!important}.th-no{background:#a32020!important}td{vertical-align:middle!important}.td-no{height:10.5mm}.mdref{text-align:right;font-size:8.5pt;color:#617180;line-height:1.4}.mdref b{display:block;color:#b31a1a;font-size:10pt}.sign small.ok{color:#0e4d7a;font-weight:700}.hole{visibility:hidden!important}`; root.appendChild(st);
+    const st = document.createElement('style'); st.textContent = `.p{width:${PW}px;background:#fff;display:flow-root}.lk{color:#0b5cad;text-decoration:underline;font-weight:700}.vn{display:block;font-weight:700}.cd b{white-space:nowrap}.cd.vendor b{white-space:normal}.th-no,.td-no{width:17mm;text-align:center!important}.th-no{background:#a32020!important}td{vertical-align:middle!important}.td-no{height:10.5mm}.mdref{text-align:right;font-size:8.5pt;color:#617180;line-height:1.4}.mdref b{display:block;color:#b31a1a;font-size:10pt}.sign small.ok{color:#0e4d7a;font-weight:700}.hole{visibility:hidden!important}`; root.appendChild(st);
     page.querySelector('.hd').insertAdjacentHTML('beforeend', `<div class="mdref">${test ? '<b>TEST - no invoice changes</b>' : ''}${esc(ref)}</div>`);
     Q('.p>table thead tr').insertAdjacentHTML('beforeend', '<th class="th-no">Not OK</th>');
     rows.forEach((tr, i) => {
-      tr.insertAdjacentHTML('beforeend', '<td class="td-no"></td>'); const td = tr.children[3], s = document.createElement('span'); s.className = 'lk';
-      if (g.kind === 'site') { s.className = 'lk vn'; s.textContent = order[i].vendor; td.prepend(s); } // several vendors on one page: the vendor name is the link
-      else { const t = td.textContent.trim() ? td : tr.children[1]; s.append(...t.childNodes); t.append(s); }
+      tr.insertAdjacentHTML('beforeend', '<td class="td-no"></td>'); const po = tr.children[1], s = document.createElement('span'); s.className = 'lk'; s.append(...po.childNodes); po.append(s); // p789 (martin): the PO number is the link, not the description
+      if (g.kind === 'site') { const v = document.createElement('span'); v.className = 'vn'; v.textContent = order[i].vendor; tr.children[3].prepend(v); } // several vendors on one page
     });
     if (g.kind === 'site') {
       Q('.cd.vendor span').textContent = 'Site'; Q('.cd.vendor b').textContent = g.name; Q('.cards .cd.amt:not(.dark)').remove(); Q('.cards').style.gridTemplateColumns = '1.5fr 1fr'; // martin: previous payments only in the Per PO box below, as a guide
@@ -153,8 +152,8 @@ async function summaryPdf(g, ref, test) {
     }
     const at = (r) => { const i = parts.findIndex((p) => r.y + r.h / 2 < p.to), p = parts[i]; return { pg: pages[i], x: (MX + r.x) * PT, y: 841.89 - (MY + r.y - p.y + p.rep + r.h) * PT, width: r.w * PT, height: r.h * PT }; }; // place on the screen page -> place in the PDF
     order.forEach((x, i) => {
-      const { pg, ...a } = at(body[i]), n = at(R(rows[i].lastElementChild)), box = Math.min(21, n.height - 5);
-      pg.node.addAnnot(pdf.context.register(pdf.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [a.x, a.y, n.x, a.y + a.height], Border: [0, 0, 0], A: { Type: 'Action', S: 'URI', URI: L.PDFString.of(invUrl(x.file)) } }))); // the whole line opens the invoice
+      const { pg, ...a } = at(body[i]), l = at(R(rows[i].children[1])), n = at(R(rows[i].lastElementChild)), box = Math.min(21, n.height - 5);
+      pg.node.addAnnot(pdf.context.register(pdf.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [a.x, a.y, l.x + l.width, a.y + a.height], Border: [0, 0, 0], A: { Type: 'Action', S: 'URI', URI: L.PDFString.of(invUrl(x.file)) } }))); // S/N + PO number open the invoice (easy to tap)
       const nok = form.createCheckBox('nok' + i); nok.addToPage(pg, { x: n.x + (n.width - box) / 2, y: n.y + (n.height - box) / 2, width: box, height: box, borderColor: C.red, borderWidth: 1.2, backgroundColor: C.white }); redX(pdf, nok, box);
       // red line through the row (hidden until X), shown by viewers that run the PDF's own script (Adobe)
       const s = form.createTextField('strike' + i); s.addToPage(pg, { x: a.x + 4, y: a.y + a.height / 2 - .9, width: n.x - a.x - 8, height: 1.8, borderWidth: 0, backgroundColor: C.red, font: reg }); s.enableReadOnly(); s.acroField.getWidgets()[0].dict.set(L.PDFName.of('F'), L.PDFNumber.of(2));

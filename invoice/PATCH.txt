@@ -1,3 +1,8 @@
+18.0.0 patch 789 - 02-Jan-2027
+1. MD Approval (martin): on the vendor and site summaries the PO number is the link to the invoice. The bill description and the vendor name are plain text.
+IRIS note: Scan folders pipeline
+Files: index.html, js/iba-md-approval.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 788 - 02-Jan-2027
 1. MD Approval (martin): the vendor summary PDF is now the same page as the combined Payment Summary the system already prints. New on it: each line opens its invoice PDF.
 2. The site summary uses the same page, with the site name in place of the vendor and the vendor on each line. Previous payments are only in the Per PO box below, marked "For reference only, not part of the payment".
