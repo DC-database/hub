@@ -1,3 +1,8 @@
+18.0.0 patch 793 - 02-Jan-2027
+1. AI Office command bar (martin): "print" followed by words it does not know (for example "print xyz") now says "I don't quite get what you want" and shows the print windows to pick (Ready to Print, COO approved · print page 1, Print summary notes, Print pull-out, Print Bot) instead of sending it to IRIS. "print coo" already opens COO approved · print page 1.
+IRIS note: Office commands
+Files: index.html, js/iba-office.js, js/iba-office-boot.js, js/iba-iris-brain.js
+
 18.0.0 patch 792 - 02-Jan-2027
 1. Sums in the amount boxes (martin): Invoice Value and Amount to Pay, in Invoice Entry and on Batch Entry cards, take a sum like 500+200+300, 5000/5, 52,555 x 0.25 or 52,555 x 25%. Press Enter or leave the box and it turns into the answer (5000+10% = 5,500). Only the answer is saved.
 2. Invoice Value still copies into Amount to Pay in Invoice Entry, also when it came from a sum. Amount to Pay never copies back into Invoice Value.

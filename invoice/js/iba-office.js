@@ -5017,19 +5017,21 @@ function winFind(text) {
   if (!s || /\d{3,}/.test(s) || s.split(/\s+/).length > 6) return { best: null, picks: [] };
   const all = winWords(s); const typed = all.filter((w) => !WIN_FILLER.has(w)); if (!typed.length) return { best: null, picks: [] };
   const joined = typed.join('');
-  const scored = OFFICE_WINDOWS.map((w) => { let full = -1, part = 0, strong = 0;
+  const scored = OFFICE_WINDOWS.map((w) => { let full = -1, part = 0, strong = 0, weak = 0;
     w.say.forEach((p) => { const aw = winWords(p).filter((x) => x === 'list' || !WIN_FILLER.has(x)); // 'list' stays so 'ceo lis' still fits if (!aw.length) return;
       if (aw.join('') === joined) { full = Math.max(full, 3 * typed.length + 2); strong = 1; return; }
       let sum = 0, ok = 0, st = 0; typed.forEach((t) => { let q = 0; aw.forEach((x) => { q = Math.max(q, winTok(t, x)); }); if (q) { sum += q; ok++; if (!WIN_WEAK.has(t) || q === 3 && aw.length === 1) st = 1; } });
       const cover = aw.filter((x) => typed.some((t) => winTok(t, x))).length / aw.length;
       if (ok === typed.length && st) { full = Math.max(full, sum + 2 * cover); strong = 1; }
-      else if (st && ok) part = Math.max(part, sum * ok / typed.length); });
-    return { w, full, part, strong }; });
+      else if (st && ok) part = Math.max(part, sum * ok / typed.length);
+      else if (ok) weak = Math.max(weak, sum); });
+    return { w, full, part, strong, weak }; });
   const full = scored.filter((x) => x.full >= 0).sort((a, b) => b.full - a.full);
   const clear = full.length && (full.length === 1 || full[0].full - full[1].full >= 0.5);
   if (clear && !full[0].w.act) return { best: full[0].w, picks: [] };
   if (full.length) return { best: null, picks: full.map((x) => x.w).slice(0, 5), sure: true }; // every word fits: offer those (an action like a print is never run by itself)
   const picks = full.map((x) => x.w).concat(scored.filter((x) => x.full < 0 && x.part > 0).sort((a, b) => b.part - a.part).map((x) => x.w));
+  if (!picks.length && /^print\b/i.test(s)) return { best: null, picks: scored.filter((x) => x.weak > 0).sort((a, b) => b.weak - a.weak).map((x) => x.w).slice(0, 6) }; // p793 (martin "print coo"): "print <something unknown>" = offer the print windows
   return { best: null, picks: picks.slice(0, 5) };
 }
 function winPickHtml(text, picks) {
