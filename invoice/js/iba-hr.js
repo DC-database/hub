@@ -2276,7 +2276,7 @@ function paintList() {
   const approvalSummary = w.querySelector('[data-approval-summary]');
   if (approvalSummary) {
     const approvals = [];
-    for (const step of STEPS) {
+    for (const step of ['coo', 'hrm', 'md'].map((k) => STEPS.find((s) => s.k === k))) { // p820: HR Manager next to the COO (like the print)
       const signature = request?.signs?.[step.k];
       if (!signature) continue;
       const detail = signature.how === 'screen'
