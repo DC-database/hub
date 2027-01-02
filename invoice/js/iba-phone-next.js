@@ -1076,7 +1076,7 @@ function hrFull(key) {
   f.onload = () => { try { h = Math.max(600, f.contentDocument.documentElement.scrollHeight); f.style.height = h + 'px'; } catch (_) {} fit(); };
   f.srcdoc = H().formHtml(t);
   const onR = () => { if (!o.isConnected) return removeEventListener('resize', onR); fit(); }; addEventListener('resize', onR);
-  o.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); if (b.hasAttribute('data-hrclose')) { o.remove(); removeEventListener('resize', onR); } else if (b.hasAttribute('data-hrzoom')) { zoom = !zoom; fit(); } else if (b.hasAttribute('data-hrturn')) { turn = !(turn == null ? upright() : turn); fit(); } });
+  o.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); if (b.hasAttribute('data-hrclose')) { o.remove(); removeEventListener('resize', onR); dispatchEvent(new Event('resize')); /* p834: still turned after Close = the app follows the screen as usual */ } else if (b.hasAttribute('data-hrzoom')) { zoom = !zoom; fit(); } else if (b.hasAttribute('data-hrturn')) { turn = !(turn == null ? upright() : turn); fit(); } });
   fit();
 }
 async function approveHr(key) {

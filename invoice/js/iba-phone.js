@@ -1120,6 +1120,8 @@
         window.addEventListener('resize', () => {
             clearTimeout(resizeTimer);
             resizeTimer = setTimeout(() => {
+                // p834 (martin): turning the phone while the manpower form is in Full screen keeps the form (no jump to Invoice Management)
+                if (state.on && !isPhone() && document.querySelector('#iba-phx [data-hrfull]')) return;
                 if (state.on && !isPhone()) {
                     leave();
                     try {

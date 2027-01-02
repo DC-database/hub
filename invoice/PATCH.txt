@@ -1,3 +1,7 @@
+18.0.0 patch 834 - 02-Jan-2027
+1. Phone: turning the phone while the manpower form is in Full screen keeps the form on screen (before, the wider screen switched to the desktop Invoice Management). After Close, the app follows the screen as usual.
+Files: index.html, js/iba-phone.js, js/iba-phone-next.js
+
 18.0.0 patch 833 - 02-Jan-2027
 1. Phone Manpower form Full screen: a normal phone held upright shows the form sideways (landscape) so it fills the screen; a wide screen (phone turned, Fold / Duo open, tablet) shows it straight. New "Turn" button switches by hand; Zoom / Fit as before.
 Files: index.html, js/iba-phone-next.js
