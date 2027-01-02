@@ -1,5 +1,10 @@
+18.0.0 patch 813 - 02-Jan-2027
+1. HR transfers: no phone numbers in the code. The HR Manager (Mostafa) is found by name + Position Finance + Admin role; the two deploy accounts (Mufahim, Tousif) by full name + Admin role. Works the same as before.
+IRIS note: HR manpower transfers
+Files: index.html, js/iba-hr.js, js/iba-iris-brain.js
+
 18.0.0 patch 812 - 02-Jan-2027
-1. HR transfers (martin): "No single Finance Manager found" on Send to HR Manager. Mostafa's Position is "Finance", not "Finance Manager", so the app could not find him. Now the HR Manager is found by his account (name + mobile); the form picks him, open requests get him after the MD / COO, and Send to HR Manager works.
+1. HR transfers (martin): "No single Finance Manager found" on Send to HR Manager. Mostafa's Position is "Finance", not "Finance Manager", so the app could not find him. Now the HR Manager is found by his account; the form picks him, open requests get him after the MD / COO, and Send to HR Manager works.
 IRIS note: HR manpower transfers
 Files: index.html, js/iba-hr.js, js/iba-iris-brain.js
 

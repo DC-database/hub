@@ -136,14 +136,14 @@ function ownsHrTest(request) {
   return !!(request?.test && isSuper() && myName() && norm(request.createdBy) === norm(myName()));
 }
 function canMaintainHrRequest(request) { return !!request && !request.removed && (ownsHrTest(request) || (!request.test && isHrStaff())); }
-// p646: the two HR accounts that may press Proceed to schedule (Irwin 21-Dec-2026). Name + mobile must both match.
-const HR_RELEASERS = [{ name: 'mufahim asraf', mobile: '50992102' }, { name: 'mohammed tousif', mobile: '50992088' }];
+// p646: the two HR accounts that may press Proceed to schedule (Irwin 21-Dec-2026). p813: matched by full name + Admin role
+// (no phone numbers in the public code any more).
+const HR_RELEASERS = [{ name: 'mufahim asraf' }, { name: 'mohammed tousif' }];
 function canScheduleRelease(request) {
   const u = user();
   if (ownsHrTest(request)) return true;
   if (request?.test || isSuper() || !u?.key || norm(u.Role) !== 'admin') return false;
-  const mobile = String(u.Mobile || '').replace(/\D/g, '').replace(/^(?:00)?974(?=\d{8}$)/, '');
-  return HR_RELEASERS.some(r => norm(u.Name) === r.name && mobile === r.mobile);
+  return HR_RELEASERS.some(r => norm(u.Name) === r.name);
 }
 function awaitingRelease(x) { return x?.status === 'Active' && x.requireScheduleRelease === true && !x.scheduleRelease; }
 // p804 (martin 2-Jan-2027): the Finance Manager approves EVERY deployment. A request that reached Ready for deployment without his
@@ -523,7 +523,7 @@ async function approverList() {
     if (norm(u.Status) === 'disabled' || norm(u.Status) === 'inactive') return;
     const n = String(u.Name).trim();
     if (seen.has(n)) return; seen.add(n);
-    out.push({ name: n, pos: String(u.Position || '').trim(), mobile: String(u.Mobile || '').replace(/\D/g, '').replace(/^(?:00)?974(?=\d{8}$)/, ''), role: String(u.Role || '').trim() });
+    out.push({ name: n, pos: String(u.Position || '').trim(), role: String(u.Role || '').trim() });
   });
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -874,10 +874,10 @@ async function updateHrWorkflow(key, update, error) {
   return result.snapshot.val();
 }
 // p804: the one HR Manager (Finance Manager) in the user list, '' if none or several
-// p812: Mr. Mostafa's Position in the app is just "Finance", so he is found by his account (name + mobile, like HR_RELEASERS);
-// a single "Finance ... Manager" position is the fallback.
-const HR_MANAGER = { name: 'mostafa', mobile: '50992090' };
-function isHrManagerAccount(a) { return !!a && norm(a.name) === HR_MANAGER.name && a.mobile === HR_MANAGER.mobile; }
+// p812: Mr. Mostafa's Position in the app is just "Finance", so he is found by his account; a single "Finance ... Manager"
+// position is the fallback. p813: name + Position "Finance" + Admin role (no phone number in the public code).
+const HR_MANAGER = { name: 'mostafa', pos: 'finance', role: 'admin' };
+function isHrManagerAccount(a) { return !!a && norm(a.name) === HR_MANAGER.name && norm(a.pos) === HR_MANAGER.pos && norm(a.role) === HR_MANAGER.role; }
 async function defaultHrManager() {
   const all = await approverList();
   const named = all.filter(isHrManagerAccount);
