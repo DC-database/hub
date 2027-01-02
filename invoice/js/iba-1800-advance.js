@@ -4,7 +4,7 @@
    nothing is uploaded or saved in Firebase. martin's rule (same as the PC helper in
    D:\IBA OFFICE\Advance Payment tool, 2026-12-28):
      - total = sum of "Document Extended Cost" of the PO lines (row 2 down to the last filled Line);
-       within 0.10 of a whole number it becomes that whole number (p806: 175,000.01 -> 175,000)
+       rounded to a whole number unless it ends in exactly .50 (p806/807: 175,000.01 -> 175,000)
      - original lines: Unit Price = 0
      - 4 new lines under the last one, copied from it (Part Num, Description, Open, format):
          Advance Payment N%   Unit Price = total  Our Quantity = N/100          Qty Option Supplier
@@ -61,7 +61,8 @@
     }
 
     // Core: returns { buffer, total, advance, remain, pct, lines, outName }. Throws with a plain reason.
-    function snap(n) { const w = Math.round(n); return Math.abs(n - w) <= 0.1 + 1e-9 ? w : r2(n); }
+    // p807 (martin): .50 stays, anything else goes to the nearest whole number (.01 down, .60 up)
+    function snap(n) { const v = r2(n), f = v - Math.floor(v); return Math.abs(f - 0.5) < 1e-9 ? v : Math.round(v); }
     async function build(buf, fileName, pctIn) {
         const pct = pctIn != null && pctIn !== '' ? Number(pctIn) : pctFromName(fileName);
         if (pct == null || !isFinite(pct)) throw new Error('No percentage in the file name (it must look like 67905-25%.xlsx). Type the % below.');
@@ -87,12 +88,12 @@
             const l = num(row.getCell(col.Line).value);
             if (l != null && l > maxLine) maxLine = l;
         }
-        // 18.0.0 patch 806 (martin): no small leftover decimals. A total within 0.10 of a whole number
-        // (175,000.01 / 174,999.99 / 175,000.1) becomes that whole number; bigger decimals (1,234.50) stay.
+        // 18.0.0 patch 806/807 (martin): no leftover decimals. Total and advance go to the nearest whole
+        // number (175,000.01 -> 175,000, 1,234.60 -> 1,235); exactly .50 stays (1,234.50).
         const lineTotal = r2(total);
         total = snap(lineTotal);
         if (total <= 0) throw new Error('The Document Extended Cost total is 0.');
-        const frac = pct / 100, advance = r2(total * frac), remain = r2(total - advance);
+        const frac = pct / 100, advance = snap(total * frac), remain = r2(total - advance);
 
         for (let r = 2; r <= last; r++) ws.getRow(r).getCell(col['Unit Price']).value = 0;
 
@@ -200,7 +201,7 @@
                         '<div><small>Total</small><strong>' + money(res.total) + '</strong></div>' +
                         '<div><small>Advance ' + esc(res.pct) + '%</small><strong>' + money(res.advance) + '</strong></div>' +
                         '<div><small>Outstanding</small><strong>' + money(res.remain) + '</strong></div></div>' +
-                        (res.lineTotal !== res.total ? '<div class="iba-adv-row" style="margin:-2px 0 8px;opacity:.8"><i class="fa-solid fa-broom"></i> PO lines add up to ' + money(res.lineTotal) + ', rounded to ' + money(res.total) + ' (small decimals dropped).</div>' : '') +
+                        (res.lineTotal !== res.total ? '<div class="iba-adv-row" style="margin:-2px 0 8px;opacity:.8"><i class="fa-solid fa-broom"></i> PO lines add up to ' + money(res.lineTotal) + ', rounded to ' + money(res.total) + ' (decimals dropped, .50 kept).</div>' : '') +
                         '<div class="iba-adv-row"><button type="button" class="primary-btn" data-adv-dl><i class="fa-solid fa-download"></i> Download ' + esc(res.outName) + '</button></div>';
                     el.querySelector('[data-adv-dl]').addEventListener('click', () => download(res.buffer, res.outName));
                 } catch (e) {
